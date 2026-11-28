@@ -31,9 +31,6 @@ const (
 	AgentService_ListAgentRuntimeStatuses_FullMethodName = "/agents.v1.AgentService/ListAgentRuntimeStatuses"
 	AgentService_CancelAgentInvocation_FullMethodName    = "/agents.v1.AgentService/CancelAgentInvocation"
 	AgentService_StreamAgent_FullMethodName              = "/agents.v1.AgentService/StreamAgent"
-	AgentService_AssignAgentID_FullMethodName            = "/agents.v1.AgentService/AssignAgentID"
-	AgentService_GetMigrationReadiness_FullMethodName    = "/agents.v1.AgentService/GetMigrationReadiness"
-	AgentService_MigrateAgentsV2_FullMethodName          = "/agents.v1.AgentService/MigrateAgentsV2"
 	AgentService_VerifyAgentIDCutover_FullMethodName     = "/agents.v1.AgentService/VerifyAgentIDCutover"
 	AgentService_UpdateAgentConfiguration_FullMethodName = "/agents.v1.AgentService/UpdateAgentConfiguration"
 	AgentService_RestoreAgent_FullMethodName             = "/agents.v1.AgentService/RestoreAgent"
@@ -83,21 +80,6 @@ type AgentServiceClient interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(ctx context.Context, in *StreamAgentRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamAgentResponse], error)
-	// Deprecated: Do not use.
-	// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-	// every Agent carries an immutable agent_id assigned at creation, and the
-	// repository no longer resolves Agents by name. Always returns
-	// Unimplemented.
-	AssignAgentID(ctx context.Context, in *AssignAgentIDRequest, opts ...grpc.CallOption) (*AssignAgentIDResponse, error)
-	// Deprecated: Do not use.
-	// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-	// for post-cutover diagnostics. Always returns Unimplemented.
-	GetMigrationReadiness(ctx context.Context, in *GetMigrationReadinessRequest, opts ...grpc.CallOption) (*GetMigrationReadinessResponse, error)
-	// Deprecated: Do not use.
-	// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-	// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-	// Always returns Unimplemented.
-	MigrateAgentsV2(ctx context.Context, in *MigrateAgentsV2Request, opts ...grpc.CallOption) (*MigrateAgentsV2Response, error)
 	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
 	// #241) across every workspace: it confirms all Agents carry valid,
 	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
@@ -266,39 +248,6 @@ func (c *agentServiceClient) StreamAgent(ctx context.Context, in *StreamAgentReq
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_StreamAgentClient = grpc.ServerStreamingClient[StreamAgentResponse]
 
-// Deprecated: Do not use.
-func (c *agentServiceClient) AssignAgentID(ctx context.Context, in *AssignAgentIDRequest, opts ...grpc.CallOption) (*AssignAgentIDResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(AssignAgentIDResponse)
-	err := c.cc.Invoke(ctx, AgentService_AssignAgentID_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// Deprecated: Do not use.
-func (c *agentServiceClient) GetMigrationReadiness(ctx context.Context, in *GetMigrationReadinessRequest, opts ...grpc.CallOption) (*GetMigrationReadinessResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetMigrationReadinessResponse)
-	err := c.cc.Invoke(ctx, AgentService_GetMigrationReadiness_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// Deprecated: Do not use.
-func (c *agentServiceClient) MigrateAgentsV2(ctx context.Context, in *MigrateAgentsV2Request, opts ...grpc.CallOption) (*MigrateAgentsV2Response, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MigrateAgentsV2Response)
-	err := c.cc.Invoke(ctx, AgentService_MigrateAgentsV2_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *agentServiceClient) VerifyAgentIDCutover(ctx context.Context, in *VerifyAgentIDCutoverRequest, opts ...grpc.CallOption) (*VerifyAgentIDCutoverResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(VerifyAgentIDCutoverResponse)
@@ -409,21 +358,6 @@ type AgentServiceServer interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(*StreamAgentRequest, grpc.ServerStreamingServer[StreamAgentResponse]) error
-	// Deprecated: Do not use.
-	// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-	// every Agent carries an immutable agent_id assigned at creation, and the
-	// repository no longer resolves Agents by name. Always returns
-	// Unimplemented.
-	AssignAgentID(context.Context, *AssignAgentIDRequest) (*AssignAgentIDResponse, error)
-	// Deprecated: Do not use.
-	// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-	// for post-cutover diagnostics. Always returns Unimplemented.
-	GetMigrationReadiness(context.Context, *GetMigrationReadinessRequest) (*GetMigrationReadinessResponse, error)
-	// Deprecated: Do not use.
-	// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-	// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-	// Always returns Unimplemented.
-	MigrateAgentsV2(context.Context, *MigrateAgentsV2Request) (*MigrateAgentsV2Response, error)
 	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
 	// #241) across every workspace: it confirms all Agents carry valid,
 	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
@@ -498,15 +432,6 @@ func (UnimplementedAgentServiceServer) CancelAgentInvocation(context.Context, *C
 }
 func (UnimplementedAgentServiceServer) StreamAgent(*StreamAgentRequest, grpc.ServerStreamingServer[StreamAgentResponse]) error {
 	return status.Error(codes.Unimplemented, "method StreamAgent not implemented")
-}
-func (UnimplementedAgentServiceServer) AssignAgentID(context.Context, *AssignAgentIDRequest) (*AssignAgentIDResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method AssignAgentID not implemented")
-}
-func (UnimplementedAgentServiceServer) GetMigrationReadiness(context.Context, *GetMigrationReadinessRequest) (*GetMigrationReadinessResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetMigrationReadiness not implemented")
-}
-func (UnimplementedAgentServiceServer) MigrateAgentsV2(context.Context, *MigrateAgentsV2Request) (*MigrateAgentsV2Response, error) {
-	return nil, status.Error(codes.Unimplemented, "method MigrateAgentsV2 not implemented")
 }
 func (UnimplementedAgentServiceServer) VerifyAgentIDCutover(context.Context, *VerifyAgentIDCutoverRequest) (*VerifyAgentIDCutoverResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method VerifyAgentIDCutover not implemented")
@@ -759,60 +684,6 @@ func _AgentService_StreamAgent_Handler(srv interface{}, stream grpc.ServerStream
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_StreamAgentServer = grpc.ServerStreamingServer[StreamAgentResponse]
 
-func _AgentService_AssignAgentID_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(AssignAgentIDRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(AgentServiceServer).AssignAgentID(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: AgentService_AssignAgentID_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AgentServiceServer).AssignAgentID(ctx, req.(*AssignAgentIDRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _AgentService_GetMigrationReadiness_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetMigrationReadinessRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(AgentServiceServer).GetMigrationReadiness(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: AgentService_GetMigrationReadiness_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AgentServiceServer).GetMigrationReadiness(ctx, req.(*GetMigrationReadinessRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _AgentService_MigrateAgentsV2_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MigrateAgentsV2Request)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(AgentServiceServer).MigrateAgentsV2(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: AgentService_MigrateAgentsV2_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AgentServiceServer).MigrateAgentsV2(ctx, req.(*MigrateAgentsV2Request))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _AgentService_VerifyAgentIDCutover_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(VerifyAgentIDCutoverRequest)
 	if err := dec(in); err != nil {
@@ -989,18 +860,6 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CancelAgentInvocation",
 			Handler:    _AgentService_CancelAgentInvocation_Handler,
-		},
-		{
-			MethodName: "AssignAgentID",
-			Handler:    _AgentService_AssignAgentID_Handler,
-		},
-		{
-			MethodName: "GetMigrationReadiness",
-			Handler:    _AgentService_GetMigrationReadiness_Handler,
-		},
-		{
-			MethodName: "MigrateAgentsV2",
-			Handler:    _AgentService_MigrateAgentsV2_Handler,
 		},
 		{
 			MethodName: "VerifyAgentIDCutover",

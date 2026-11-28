@@ -1012,10 +1012,6 @@ func (s *AgentServiceServer) ListAgentRuntimeStatuses(ctx context.Context, req *
 	if err != nil {
 		return nil, toConnectError(err)
 	}
-	if len(req.Msg.GetNames()) > 0 {
-		return nil, connectx.InvalidArgument("names",
-			"is no longer supported; filter by agent_ids")
-	}
 	byID := make(map[string]*agentsv1.Agent, len(agents))
 	for _, a := range agents {
 		if id := a.GetAgentId(); id != "" {
@@ -1099,29 +1095,6 @@ func (s *AgentServiceServer) runtimeStatuses(ctx context.Context, workspaceID st
 		}
 	}
 	return out, nil
-}
-
-// AssignAgentID is retired (issue #241): the Agent ID rollout is complete and
-// the repository no longer resolves Agents by name, so there is nothing left
-// to assign an ID to. The RPC is kept only so stale clients get a precise
-// error instead of a routing failure.
-func (s *AgentServiceServer) AssignAgentID(context.Context, *connect.Request[agentsv1.AssignAgentIDRequest]) (*connect.Response[agentsv1.AssignAgentIDResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented,
-		errors.New("AssignAgentID is retired: every agent carries an immutable agent_id assigned at creation (issue #241)"))
-}
-
-// GetMigrationReadiness is retired (issue #241). VerifyAgentIDCutover is the
-// post-cutover diagnostic surface.
-func (s *AgentServiceServer) GetMigrationReadiness(context.Context, *connect.Request[agentsv1.GetMigrationReadinessRequest]) (*connect.Response[agentsv1.GetMigrationReadinessResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented,
-		errors.New("GetMigrationReadiness is retired: use VerifyAgentIDCutover (issue #241)"))
-}
-
-// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-// window is closed and embedded sub_agents are no longer expandable.
-func (s *AgentServiceServer) MigrateAgentsV2(context.Context, *connect.Request[agentsv1.MigrateAgentsV2Request]) (*connect.Response[agentsv1.MigrateAgentsV2Response], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented,
-		errors.New("MigrateAgentsV2 is retired: use VerifyAgentIDCutover (issue #241)"))
 }
 
 // ── Agent lifecycle Saga RPCs (issue #218) ───────────────────────────────────

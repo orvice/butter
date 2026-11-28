@@ -236,69 +236,6 @@ extension type AgentServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-  /// every Agent carries an immutable agent_id assigned at creation, and the
-  /// repository no longer resolves Agents by name. Always returns
-  /// Unimplemented.
-@deprecated
-  Future<agentsv1agent_service.AssignAgentIDResponse> assignAgentID(
-    agentsv1agent_service.AssignAgentIDRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.AgentService.assignAgentID,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-  /// for post-cutover diagnostics. Always returns Unimplemented.
-@deprecated
-  Future<agentsv1agent_service.GetMigrationReadinessResponse> getMigrationReadiness(
-    agentsv1agent_service.GetMigrationReadinessRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.AgentService.getMigrationReadiness,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-  /// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-  /// Always returns Unimplemented.
-@deprecated
-  Future<agentsv1agent_service.MigrateAgentsV2Response> migrateAgentsV2(
-    agentsv1agent_service.MigrateAgentsV2Request input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.AgentService.migrateAgentsV2,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
   /// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
   /// #241) across every workspace: it confirms all Agents carry valid,
   /// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based

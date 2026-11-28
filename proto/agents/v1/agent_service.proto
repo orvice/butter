@@ -50,24 +50,6 @@ service AgentService {
   // gets typed cancellation / failed-precondition codes instead of an
   // ad-hoc string payload.
   rpc StreamAgent(StreamAgentRequest) returns (stream StreamAgentResponse);
-  // AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-  // every Agent carries an immutable agent_id assigned at creation, and the
-  // repository no longer resolves Agents by name. Always returns
-  // Unimplemented.
-  rpc AssignAgentID(AssignAgentIDRequest) returns (AssignAgentIDResponse) {
-    option deprecated = true;
-  }
-  // GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-  // for post-cutover diagnostics. Always returns Unimplemented.
-  rpc GetMigrationReadiness(GetMigrationReadinessRequest) returns (GetMigrationReadinessResponse) {
-    option deprecated = true;
-  }
-  // MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-  // window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-  // Always returns Unimplemented.
-  rpc MigrateAgentsV2(MigrateAgentsV2Request) returns (MigrateAgentsV2Response) {
-    option deprecated = true;
-  }
   // VerifyAgentIDCutover runs the read-only final cutover verifier (issue
   // #241) across every workspace: it confirms all Agents carry valid,
   // workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
@@ -222,9 +204,8 @@ message AgentRuntimeStatus {
 }
 
 message GetAgentRuntimeStatusRequest {
-  // Legacy name lookup. Deprecated (issue #241): names never select an
-  // Agent; requests without agent_id are rejected.
-  string name = 1 [deprecated = true];
+  reserved 1;
+  reserved "name";
   // Immutable agent_id of the agent. Required.
   string agent_id = 2;
 }
@@ -234,9 +215,8 @@ message GetAgentRuntimeStatusResponse {
 }
 
 message ListAgentRuntimeStatusesRequest {
-  // Legacy name filter. Deprecated (issue #241): names never select Agents;
-  // requests carrying names are rejected.
-  repeated string names = 1 [deprecated = true];
+  reserved 1;
+  reserved "names";
   // Filter by immutable agent_ids. Empty returns statuses for all agents.
   repeated string agent_ids = 2;
 }
@@ -257,9 +237,8 @@ message CancelAgentInvocationResponse {
 // --- StreamAgent messages ---
 
 message StreamAgentRequest {
-  // Legacy agent name. Deprecated (issue #241): never resolved as an input;
-  // agent_id is the sole agent reference.
-  string agent_name = 1 [deprecated = true];
+  reserved 1;
+  reserved "agent_name";
   // User prompt to send to the agent. Required, non-empty.
   string message = 2;
   // ADK app name. Defaults to "api" when empty.
@@ -276,7 +255,7 @@ message StreamAgentRequest {
   // empty, `message` is used as before. Validation (MIME whitelist,
   // size and count limits) happens in the application layer.
   repeated InputPart parts = 7;
-  // Immutable agent_id of the agent to invoke. Preferred over agent_name.
+  // Immutable agent_id of the agent to invoke. Required.
   string agent_id = 8;
 }
 
@@ -344,9 +323,8 @@ message StreamAgentFinal {
 }
 
 message GetAgentRequest {
-  // Legacy name lookup key. Deprecated (issue #241): names never select an
-  // Agent; requests without agent_id are rejected.
-  string name = 1 [deprecated = true];
+  reserved 1;
+  reserved "name";
   // Immutable agent_id of the Agent. Required.
   string agent_id = 2;
 }
@@ -468,9 +446,8 @@ message UpdateAgentResponse {
 }
 
 message DeleteAgentRequest {
-  // Legacy name lookup key. Deprecated (issue #241): names never select an
-  // Agent; requests without agent_id are rejected.
-  string name = 1 [deprecated = true];
+  reserved 1;
+  reserved "name";
   // Immutable agent_id of the Agent. Required.
   string agent_id = 2;
 
@@ -482,88 +459,6 @@ message DeleteAgentResponse {
   // The durable tombstone operation. Nil only when lifecycle Saga support is
   // unavailable and the legacy single-step path is used.
   AgentOperation operation = 1;
-}
-
-// --- AssignAgentID messages (retired, issue #241) ---
-
-message AssignAgentIDRequest {
-  option deprecated = true;
-
-  // Name of the existing agent (the former lookup key).
-  string name = 1;
-  // The slug to assign as the Agent ID.
-  string agent_id = 2;
-}
-
-message AssignAgentIDResponse {
-  Agent agent = 1;
-}
-
-// --- Migration readiness messages ---
-
-message GetMigrationReadinessRequest {}
-
-message GetMigrationReadinessResponse {
-  repeated AgentMigrationStatus statuses = 1;
-}
-
-// MigrationReadiness classifies an agent's readiness for the identity
-// migration.
-enum MigrationReadiness {
-  MIGRATION_READINESS_UNSPECIFIED = 0;
-  // The agent has a valid Agent ID and all dependencies are resolved.
-  MIGRATION_READINESS_READY = 1;
-  // The agent has not been assigned an Agent ID.
-  MIGRATION_READINESS_MISSING_ID = 2;
-  // The agent's Agent ID conflicts with another agent in the workspace.
-  MIGRATION_READINESS_CONFLICT = 3;
-  // The agent references sub-agents or workflow nodes whose targets
-  // have not been assigned an Agent ID.
-  MIGRATION_READINESS_INCOMPLETE_DEPS = 4;
-}
-
-message AgentMigrationStatus {
-  string name = 1;
-  string agent_id = 2;
-  MigrationReadiness readiness = 3;
-  // Human-readable detail when readiness is not READY.
-  string detail = 4;
-}
-
-// --- MigrateAgentsV2 messages ---
-
-enum MigrateMode {
-  MIGRATE_MODE_UNSPECIFIED = 0;
-  // Report what would be migrated without making changes.
-  MIGRATE_MODE_DRY_RUN = 1;
-  // Expand eligible legacy trees into independent Agent records.
-  MIGRATE_MODE_APPLY = 2;
-  // Verify that all agents are fully migrated.
-  MIGRATE_MODE_VERIFY = 3;
-}
-
-message MigrateAgentsV2Request {
-  MigrateMode mode = 1;
-}
-
-// MigrateAgentResult describes what happened (or would happen) for one agent.
-message MigrateAgentResult {
-  string name = 1;
-  string agent_id = 2;
-  // Action taken: "expanded", "skipped", "already_independent",
-  // "missing_id", "error", "ok", or "migration_required".
-  string action = 3;
-  string detail = 4;
-}
-
-message MigrateAgentsV2Response {
-  MigrateMode mode = 1;
-  repeated MigrateAgentResult results = 2;
-  // Summary counts.
-  int32 total = 3;
-  int32 migrated = 4;
-  int32 skipped = 5;
-  int32 errors = 6;
 }
 
 // --- VerifyAgentIDCutover messages (issue #241) ---
@@ -601,9 +496,8 @@ message VerifyAgentIDCutoverResponse {
 }
 
 message InvokeAgentRequest {
-  // Legacy agent name. Deprecated (issue #241): never resolved as an input;
-  // agent_id is the sole agent reference.
-  string agent_name = 1 [deprecated = true];
+  reserved 1;
+  reserved "agent_name";
   // Input message text (required).
   string input = 2;
   // App / channel name for the invocation context. Defaults to "api" if empty.
@@ -614,7 +508,7 @@ message InvokeAgentRequest {
   string session_id = 5;
   // Optional model override alias or full name.
   string model_override = 6;
-  // Immutable agent_id of the agent to invoke. Preferred over agent_name.
+  // Immutable agent_id of the agent to invoke. Required.
   string agent_id = 7;
 }
 
@@ -1178,9 +1072,8 @@ message DeleteSessionRequest {
 message DeleteSessionResponse {}
 
 message ReplySessionRequest {
-  // Legacy agent name. Deprecated (issue #241): never resolved as an input;
-  // agent_id is the sole agent reference.
-  string agent_name = 1 [deprecated = true];
+  reserved 1;
+  reserved "agent_name";
   // App name (channel name) for session lookup.
   string app_name = 2;
   string user_id = 3;
@@ -1194,7 +1087,7 @@ message ReplySessionRequest {
   // empty, `message` is used as before. Validation (MIME whitelist,
   // size and count limits) happens in the application layer.
   repeated InputPart parts = 7;
-  // Immutable agent_id of the agent to invoke. Preferred over agent_name.
+  // Immutable agent_id of the agent to invoke. Required.
   string agent_id = 8;
 }
 

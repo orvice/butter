@@ -81,9 +81,8 @@ func TestInvokeAgent_UnknownAgentIDIsNotFound(t *testing.T) {
 	svc, ctx := newInvokeTestService(fake)
 
 	_, err := svc.InvokeAgent(ctx, connect.NewRequest(&agentsv1.InvokeAgentRequest{
-		AgentId:   "ghost",
-		AgentName: "helper", // must not fall back to the legacy name
-		Input:     "hello",
+		AgentId: "ghost",
+		Input:   "hello",
 	}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v, want CodeNotFound", err)

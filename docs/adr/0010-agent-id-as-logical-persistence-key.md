@@ -28,10 +28,12 @@ explicit partial unique index on `(workspace_id, name)`; the memory adapter
 enforces the same invariant explicitly because its map is now keyed by
 `agent_id`.
 
-**The migration-era surface is retired, replaced by a read-only verifier.**
-`AssignAgentID`, `GetMigrationReadiness`, and `MigrateAgentsV2` return
-`Unimplemented` (their proto shapes stay so historical clients get a precise
-error). `VerifyAgentIDCutover` (global admin) and a non-fatal startup pass
+**The migration-era surface is removed, replaced by a read-only verifier.**
+`AssignAgentID`, `GetMigrationReadiness`, and `MigrateAgentsV2` were first
+retired to `Unimplemented`, then deleted from the proto once every deployment
+passed `VerifyAgentIDCutover`; the deprecated request-side name fields
+(`name`, `names`, `agent_name`) are `reserved` so the field numbers can never
+be reused. `VerifyAgentIDCutover` (global admin) and a non-fatal startup pass
 (`application.RunAgentIDCutoverVerifier`, replacing the retired #213
 `backfillConsumerAgentIDs`) report exactly which workspace/entity still
 violates the contract: missing/invalid/duplicate agent IDs, embedded

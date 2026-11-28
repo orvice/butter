@@ -108,10 +108,10 @@ func TestAgentServiceServer_CRUD(t *testing.T) {
 		t.Fatalf("expected test, got %s", getResp.Msg.GetAgent().GetDescription())
 	}
 
-	// Get without agent_id is rejected — names never select an agent.
-	_, err = svc.GetAgent(ctx, connect.NewRequest(&agentsv1.GetAgentRequest{Name: "a1"}))
+	// Get without agent_id is rejected.
+	_, err = svc.GetAgent(ctx, connect.NewRequest(&agentsv1.GetAgentRequest{}))
 	if twerr, ok := err.(*connect.Error); !ok || twerr.Code() != connect.CodeInvalidArgument {
-		t.Fatalf("expected InvalidArgument for name-only get, got %v", err)
+		t.Fatalf("expected InvalidArgument for get without agent_id, got %v", err)
 	}
 
 	// Get not found
@@ -162,9 +162,9 @@ func TestAgentServiceServer_CRUD(t *testing.T) {
 	}
 
 	// Delete without agent_id is rejected.
-	_, err = svc.DeleteAgent(ctx, connect.NewRequest(&agentsv1.DeleteAgentRequest{Name: "a1"}))
+	_, err = svc.DeleteAgent(ctx, connect.NewRequest(&agentsv1.DeleteAgentRequest{}))
 	if twerr, ok := err.(*connect.Error); !ok || twerr.Code() != connect.CodeInvalidArgument {
-		t.Fatalf("expected InvalidArgument for name-only delete, got %v", err)
+		t.Fatalf("expected InvalidArgument for delete without agent_id, got %v", err)
 	}
 
 	// Deleting a never-existing agent is NotFound.

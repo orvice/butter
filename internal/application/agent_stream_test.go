@@ -424,9 +424,8 @@ func TestStreamAgent_UnknownAgentIDIsNotFound(t *testing.T) {
 	client := newStreamAgentTestClient(t, fake)
 
 	_, err := runStreamAgent(t, client, &agentsv1.StreamAgentRequest{
-		AgentId:   "ghost",
-		AgentName: "vision-agent", // must not fall back to the legacy name
-		Message:   "hello",
+		AgentId: "ghost",
+		Message: "hello",
 	})
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v, want CodeNotFound", err)

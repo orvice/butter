@@ -28,40 +28,6 @@ func seedAgentFull(t *testing.T, store *memory.Store, wsID string, a *agentsv1.A
 
 // --- tests ---
 
-// TestMigrationRPCs_Retired locks the issue #241 cutover: the Agent ID
-// rollout RPCs are gone for good, so every call answers Unimplemented no
-// matter how well-formed the request is.
-func TestMigrationRPCs_Retired(t *testing.T) {
-	store := memory.New()
-	svc := NewAgentServiceServer(store)
-	seedAgentWithID(t, store, wsTest, "my-agent", "my-agent")
-	ctx := testCtx()
-
-	t.Run("AssignAgentID", func(t *testing.T) {
-		_, err := svc.AssignAgentID(ctx, connect.NewRequest(&agentsv1.AssignAgentIDRequest{
-			Name:    "my-agent",
-			AgentId: "my-agent",
-		}))
-		if connect.CodeOf(err) != connect.CodeUnimplemented {
-			t.Fatalf("err = %v, want CodeUnimplemented", err)
-		}
-	})
-
-	t.Run("GetMigrationReadiness", func(t *testing.T) {
-		_, err := svc.GetMigrationReadiness(ctx, connect.NewRequest(&agentsv1.GetMigrationReadinessRequest{}))
-		if connect.CodeOf(err) != connect.CodeUnimplemented {
-			t.Fatalf("err = %v, want CodeUnimplemented", err)
-		}
-	})
-
-	t.Run("MigrateAgentsV2", func(t *testing.T) {
-		_, err := svc.MigrateAgentsV2(ctx, connect.NewRequest(&agentsv1.MigrateAgentsV2Request{}))
-		if connect.CodeOf(err) != connect.CodeUnimplemented {
-			t.Fatalf("err = %v, want CodeUnimplemented", err)
-		}
-	})
-}
-
 // TestCreateAgent_RequiresAgentID locks the V2 contract: the identity-less
 // create path was removed, so every new agent must carry an agent_id.
 func TestCreateAgent_RequiresAgentID(t *testing.T) {
@@ -259,8 +225,7 @@ func TestUpdateAgent_SubAgentsReadOnly(t *testing.T) {
 	}
 }
 
-// TestDeleteAgent_RequiresAgentID: name-only deletion was removed with the
-// name fallback (issue #241).
+// TestDeleteAgent_RequiresAgentID: deletion is keyed by agent_id alone.
 func TestDeleteAgent_RequiresAgentID(t *testing.T) {
 	store := memory.New()
 	svc := NewAgentServiceServer(store)
@@ -268,14 +233,13 @@ func TestDeleteAgent_RequiresAgentID(t *testing.T) {
 
 	seedAgentWithID(t, store, wsTest, "keep-me", "keep-me")
 
-	_, err := svc.DeleteAgent(ctx, connect.NewRequest(&agentsv1.DeleteAgentRequest{Name: "keep-me"}))
+	_, err := svc.DeleteAgent(ctx, connect.NewRequest(&agentsv1.DeleteAgentRequest{}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want CodeInvalidArgument (agent_id required)", err)
 	}
 }
 
-// TestGetAgent_RequiresAgentID: name-only reads were removed with the name
-// fallback (issue #241).
+// TestGetAgent_RequiresAgentID: reads are keyed by agent_id alone.
 func TestGetAgent_RequiresAgentID(t *testing.T) {
 	store := memory.New()
 	svc := NewAgentServiceServer(store)
@@ -283,7 +247,7 @@ func TestGetAgent_RequiresAgentID(t *testing.T) {
 
 	seedAgentWithID(t, store, wsTest, "readable", "readable")
 
-	_, err := svc.GetAgent(ctx, connect.NewRequest(&agentsv1.GetAgentRequest{Name: "readable"}))
+	_, err := svc.GetAgent(ctx, connect.NewRequest(&agentsv1.GetAgentRequest{}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want CodeInvalidArgument (agent_id required)", err)
 	}

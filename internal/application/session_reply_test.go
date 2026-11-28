@@ -195,7 +195,6 @@ func TestReplySession_UnknownAgentIDIsNotFound(t *testing.T) {
 
 	_, err := svc.ReplySession(testAPITokenContext("ws-test"), connect.NewRequest(&agentsv1.ReplySessionRequest{
 		AgentId:   "ghost",
-		AgentName: "chat-agent", // must not fall back to the legacy name
 		AppName:   "api",
 		UserId:    "u1",
 		SessionId: "s1",

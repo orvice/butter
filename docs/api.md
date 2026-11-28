@@ -2340,7 +2340,11 @@ each finding carries `workspace_id`, a machine-readable `check`,
 `detail`.
 
 The migration-era RPCs `AssignAgentID`, `GetMigrationReadiness`, and
-`MigrateAgentsV2` are retired and always return `unimplemented`.
+`MigrateAgentsV2` have been removed from the API, along with the deprecated
+name request fields (`name`, `names`, `agent_name`) on `GetAgent`,
+`DeleteAgent`, `GetAgentRuntimeStatus`, `ListAgentRuntimeStatuses`,
+`InvokeAgent`, `StreamAgent`, and `ReplySession`. Agents are addressed by
+`agent_id` only.
 
 #### Agent lifecycle operations
 
