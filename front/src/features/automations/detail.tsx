@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { useAgents } from '@/api/agents'
 import { useCronJob, useCronExecutions, useRunCronJobNow } from '@/api/cron'
 import { Page } from '@/components/butter/page-parts'
 import { AgentAvatar, StatusBadge, type RunStatus } from '@/components/butter/primitives'
@@ -132,6 +133,7 @@ export function AutomationDetailPage() {
   const navigate = useNavigate()
   const { data, isLoading } = useCronJob(name ?? '')
   const { data: execData, isLoading: loadingExecs } = useCronExecutions(name, 100)
+  const { data: agentsData } = useAgents()
   const runNow = useRunCronJobNow()
   const [tab, setTab] = useState<'overview' | 'runs' | 'trigger'>('overview')
 
@@ -155,6 +157,13 @@ export function AutomationDetailPage() {
     )
   }
 
+  // The job references its agent by immutable agent_id; the stored
+  // agent_name is only a historical display snapshot.
+  const agentLabel =
+    agentsData?.agents?.find((a) => a.agent_id === job.agent_id)?.name ||
+    job.agent_name ||
+    job.agent_id ||
+    ''
   const enabled = job.enabled ?? false
   const status: RunStatus = enabled ? cronExecStatus(latest?.status ?? '') : 'disabled'
   const delivery = job.delivery?.type?.replace('CRON_DELIVERY_TYPE_', '').toLowerCase() ?? 'log'
@@ -180,14 +189,14 @@ export function AutomationDetailPage() {
         </Link>
         <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
           <div className='flex min-w-0 items-start gap-3'>
-            <AgentAvatar name={job.agent_name} size='lg' />
+            <AgentAvatar name={agentLabel} size='lg' />
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
                 <h1 className='text-lg font-semibold tracking-tight'>{job.name}</h1>
                 <StatusBadge status={status} />
               </div>
               <p className='mt-0.5 text-sm text-muted-foreground'>
-                Runs <span className='text-foreground'>{job.agent_name}</span> on{' '}
+                Runs <span className='text-foreground'>{agentLabel}</span> on{' '}
                 <code className='rounded bg-muted px-1 py-0.5 font-mono text-xs'>{job.schedule}</code>
               </p>
             </div>
@@ -246,7 +255,7 @@ export function AutomationDetailPage() {
                   label='Schedule'
                   value={<code className='font-mono text-xs'>{job.schedule}</code>}
                 />
-                <Stat label='Agent' value={job.agent_name} />
+                <Stat label='Agent' value={agentLabel} />
                 <Stat label='Last run' value={latest ? formatTime(latest.started_at) : 'Never'} />
                 <Stat label='Delivery' value={delivery} />
               </div>

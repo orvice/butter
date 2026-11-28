@@ -7,12 +7,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 interface AgentIconUploadProps {
-  agentName: string
+  /** The agent's immutable agent_id; keys the uploaded object path. */
+  agentId: string
   value?: string
   onChange: (url: string) => void
 }
 
-export function AgentIconUpload({ agentName, value, onChange }: AgentIconUploadProps) {
+export function AgentIconUpload({ agentId, value, onChange }: AgentIconUploadProps) {
   const uploadAvatar = useUploadAvatar()
   const [file, setFile] = useState<File | null>(null)
 
@@ -40,9 +41,9 @@ export function AgentIconUpload({ agentName, value, onChange }: AgentIconUploadP
   }
 
   function handleUpload() {
-    const ownerId = agentName.trim()
+    const ownerId = agentId.trim()
     if (!ownerId) {
-      toast.error('Enter the agent name first')
+      toast.error('Enter the Agent ID first')
       return
     }
     if (!file) {

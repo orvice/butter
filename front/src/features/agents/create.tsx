@@ -143,6 +143,7 @@ export function AgentCreate() {
     },
   })
   const agentName = useWatch({ control: form.control, name: 'name' })
+  const agentIdValue = useWatch({ control: form.control, name: 'agent_id' })
   const iconUrl = useWatch({ control: form.control, name: 'icon_url' })
   const agentType = useWatch({ control: form.control, name: 'type' })
   const contextGuardValues = useWatch({ control: form.control, name: 'context_guard' })
@@ -350,7 +351,7 @@ export function AgentCreate() {
             </CardHeader>
             <CardContent>
               <AgentIconUpload
-                agentName={agentName}
+                agentId={agentIdValue ?? ''}
                 value={iconUrl}
                 onChange={(url) => form.setValue('icon_url', url, { shouldDirty: true })}
               />

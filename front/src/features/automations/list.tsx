@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { useAgents } from '@/api/agents'
 import {
   useCronJobs,
   useCronExecutions,
@@ -84,10 +85,12 @@ const priority: Record<RunStatus, number> = {
 
 function AutomationRow({
   job,
+  agentLabel,
   lastExec,
   onDelete,
 }: {
   job: CronJob
+  agentLabel: string
   lastExec?: CronExecution
   onDelete: () => void
 }) {
@@ -124,10 +127,10 @@ function AutomationRow({
       className='group grid w-full cursor-pointer grid-cols-2 gap-x-4 gap-y-3 border-b border-border px-4 py-4 text-start transition-colors last:border-b-0 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-3 md:px-5 xl:grid-cols-[minmax(190px,1.5fr)_minmax(100px,.72fr)_minmax(110px,.75fr)_90px_125px_190px] xl:items-center xl:gap-4 xl:px-5 xl:py-3.5'
     >
       <div className='col-span-2 flex min-w-0 items-center gap-3 md:col-span-3 xl:col-span-1'>
-        <AgentAvatar name={job.agent_name} size='md' />
+        <AgentAvatar name={agentLabel} size='md' />
         <div className='min-w-0 flex-1'>
           <div className='truncate text-sm font-semibold'>{job.name}</div>
-          <div className='mt-0.5 truncate text-xs text-muted-foreground'>{job.agent_name}</div>
+          <div className='mt-0.5 truncate text-xs text-muted-foreground'>{agentLabel}</div>
         </div>
       </div>
 
@@ -221,6 +224,7 @@ type StatusFilter = 'all' | 'failed' | 'waiting' | 'success' | 'disabled'
 export function AutomationListPage() {
   const { data, isLoading } = useCronJobs()
   const { data: execData } = useCronExecutions(undefined, 200)
+  const { data: agentsData } = useAgents()
   const deleteMutation = useDeleteCronJob()
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -229,6 +233,17 @@ export function AutomationListPage() {
   const jobs = useMemo(() => data?.cron_jobs ?? [], [data?.cron_jobs])
   const lastByJob = useMemo(() => lastExecMap(execData?.executions ?? []), [execData?.executions])
 
+  // The job references its agent by immutable agent_id; the stored
+  // agent_name is only a historical display snapshot.
+  const agentLabel = useCallback(
+    (job: CronJob) =>
+      agentsData?.agents?.find((a) => a.agent_id === job.agent_id)?.name ||
+      job.agent_name ||
+      job.agent_id ||
+      '',
+    [agentsData?.agents],
+  )
+
   const sorted = useMemo(() => {
     return jobs
       .filter((j) => {
@@ -236,7 +251,7 @@ export function AutomationListPage() {
         return (
           (filter === 'all' || status === filter) &&
           (j.name.toLowerCase().includes(query.toLowerCase()) ||
-            j.agent_name.toLowerCase().includes(query.toLowerCase()))
+            agentLabel(j).toLowerCase().includes(query.toLowerCase()))
         )
       })
       .slice()
@@ -245,7 +260,7 @@ export function AutomationListPage() {
           priority[jobStatus(a, lastByJob.get(a.name))] -
           priority[jobStatus(b, lastByJob.get(b.name))],
       )
-  }, [jobs, query, filter, lastByJob])
+  }, [jobs, query, filter, lastByJob, agentLabel])
 
   const enabledCount = jobs.filter((j) => j.enabled).length
   const needsAttention = jobs.filter((j) => {
@@ -406,6 +421,7 @@ export function AutomationListPage() {
                   <AutomationRow
                     key={j.name}
                     job={j}
+                    agentLabel={agentLabel(j)}
                     lastExec={lastByJob.get(j.name)}
                     onDelete={() => setDeleteTarget(j.name)}
                   />

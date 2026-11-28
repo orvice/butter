@@ -1,6 +1,6 @@
 // Client-side mirror of the Agent ID slug rules enforced by the backend
 // (internal/agent/agentid.go). The server remains the source of truth; this
-// exists to give immediate feedback before submitting AssignAgentID.
+// exists to give immediate feedback before submitting the create/update request.
 
 export const AGENT_ID_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 

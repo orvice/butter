@@ -27,18 +27,6 @@ export type RemoteAgentProtocol =
   | "REMOTE_AGENT_PROTOCOL_DAEMON"
   | "REMOTE_AGENT_PROTOCOL_OPENCODE_HTTP";
 
-export type AgentChannelPlatform =
-  | "AGENT_CHANNEL_PLATFORM_UNSPECIFIED"
-  | "AGENT_CHANNEL_PLATFORM_TELEGRAM"
-  | "AGENT_CHANNEL_PLATFORM_DISCORD";
-
-export type AgentTriggerType =
-  | "AGENT_TRIGGER_TYPE_UNSPECIFIED"
-  | "AGENT_TRIGGER_TYPE_MESSAGE"
-  | "AGENT_TRIGGER_TYPE_COMMAND"
-  | "AGENT_TRIGGER_TYPE_MENTION"
-  | "AGENT_TRIGGER_TYPE_PRIVATE_CHAT";
-
 export type InvocationStatus =
   | "INVOCATION_STATUS_UNSPECIFIED"
   | "INVOCATION_STATUS_RUNNING"
@@ -62,13 +50,6 @@ export type DaemonState =
   | "STATE_ONLINE"
   | "STATE_IDLE"
   | "STATE_OFFLINE";
-
-export type ChannelState =
-  | "STATE_UNSPECIFIED"
-  | "STATE_LIVE"
-  | "STATE_PAUSED"
-  | "STATE_DISABLED"
-  | "STATE_ERROR";
 
 export type MCPServerState =
   | "STATE_UNSPECIFIED"
@@ -459,49 +440,6 @@ export interface SessionDetail {
   session: SessionInfo;
   events: SessionEvent[];
   duration?: string; // protobuf Duration as "3.5s"
-}
-
-// --- Channels ---
-
-export interface AgentTrigger {
-  type?: AgentTriggerType;
-  commands?: string[];
-  prefixes?: string[];
-  require_mention?: boolean;
-}
-
-export interface TelegramChannelConfig {
-  bot_token?: string;
-  allowed_chat_ids?: string[];
-  allow_chat_ids?: string[];
-}
-
-export interface DiscordChannelConfig {
-  bot_token?: string;
-  allowed_channel_ids?: string[];
-  allow_channel_ids?: string[];
-}
-
-export interface AgentChannel {
-  name: string;
-  agent_name: string;
-  /** Immutable agent_id of the bound agent. Preferred over agent_name. */
-  agent_id?: string;
-  platform?: AgentChannelPlatform;
-  enabled?: boolean;
-  triggers?: AgentTrigger[];
-  telegram?: TelegramChannelConfig;
-  discord?: DiscordChannelConfig;
-  model?: string;
-  metadata?: Record<string, string>;
-}
-
-export interface ChannelStatus {
-  name: string;
-  platform?: AgentChannelPlatform;
-  state?: ChannelState;
-  last_poll_at?: string;
-  detail?: string;
 }
 
 // --- Invocations ---

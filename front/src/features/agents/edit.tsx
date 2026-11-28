@@ -28,7 +28,7 @@ import {
   FormLabel,
 } from '@/components/ui/form'
 import { Page, PageActions, PageHeader, PageScroll } from '@/components/butter/page-parts'
-import { AGENT_TYPE_LABELS, enumLabel } from '@/lib/constants'
+import { enumLabel } from '@/lib/constants'
 import { useTheme } from '@/context/theme-provider'
 import { AgentModelSelect } from './model-select'
 import { AgentIconUpload } from './icon-upload'
@@ -185,7 +185,6 @@ export function AgentEdit() {
       human_inputs: [],
     },
   })
-  const agentName = useWatch({ control: form.control, name: 'name' })
   const iconUrl = useWatch({ control: form.control, name: 'icon_url' })
   const agentType = useWatch({ control: form.control, name: 'type' })
   const contextGuardValues = useWatch({ control: form.control, name: 'context_guard' })
@@ -486,7 +485,7 @@ export function AgentEdit() {
                 </CardHeader>
                 <CardContent>
                   <AgentIconUpload
-                    agentName={agentName}
+                    agentId={agentRef ?? ''}
                     value={iconUrl}
                     onChange={(url) => form.setValue('icon_url', url, { shouldDirty: true })}
                   />
@@ -700,21 +699,6 @@ export function AgentEdit() {
               </Card>
 
                 </>
-              )}
-
-              {/* Sub-agents - read-only list */}
-              {data?.agent?.sub_agents && data.agent.sub_agents.length > 0 && (
-                <Card>
-                  <CardHeader><CardTitle>Sub-Agents (read-only, edit in JSON mode)</CardTitle></CardHeader>
-                  <CardContent className='space-y-2'>
-                    {data.agent.sub_agents.map((sa) => (
-                      <div key={sa.name} className='flex items-center gap-2'>
-                        <span className='text-sm font-medium'>{sa.name}</span>
-                        <Badge variant='outline'>{AGENT_TYPE_LABELS[sa.type ?? 'AGENT_TYPE_UNSPECIFIED']}</Badge>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
               )}
 
               <PageActions>
