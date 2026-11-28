@@ -81,9 +81,6 @@ const (
 	// AgentServiceStreamAgentProcedure is the fully-qualified name of the AgentService's StreamAgent
 	// RPC.
 	AgentServiceStreamAgentProcedure = "/agents.v1.AgentService/StreamAgent"
-	// AgentServiceVerifyAgentIDCutoverProcedure is the fully-qualified name of the AgentService's
-	// VerifyAgentIDCutover RPC.
-	AgentServiceVerifyAgentIDCutoverProcedure = "/agents.v1.AgentService/VerifyAgentIDCutover"
 	// AgentServiceUpdateAgentConfigurationProcedure is the fully-qualified name of the AgentService's
 	// UpdateAgentConfiguration RPC.
 	AgentServiceUpdateAgentConfigurationProcedure = "/agents.v1.AgentService/UpdateAgentConfiguration"
@@ -290,14 +287,6 @@ type AgentServiceClient interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(context.Context, *connect.Request[v1.StreamAgentRequest]) (*connect.ServerStreamForClient[v1.StreamAgentResponse], error)
-	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-	// #241) across every workspace: it confirms all Agents carry valid,
-	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-	// workflow references remain, all child/workflow references resolve, no
-	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-	// jobs, automations) carry Agent IDs, and no runtime-name
-	// conflict violates the runner's naming constraints. Global admins only.
-	VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error)
 	// UpdateAgentConfiguration is the composite-save command: it coordinates an
 	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
 	// under a single durable operation while keeping ownership separate. The
@@ -404,12 +393,6 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("StreamAgent")),
 			connect.WithClientOptions(opts...),
 		),
-		verifyAgentIDCutover: connect.NewClient[v1.VerifyAgentIDCutoverRequest, v1.VerifyAgentIDCutoverResponse](
-			httpClient,
-			baseURL+AgentServiceVerifyAgentIDCutoverProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("VerifyAgentIDCutover")),
-			connect.WithClientOptions(opts...),
-		),
 		updateAgentConfiguration: connect.NewClient[v1.UpdateAgentConfigurationRequest, v1.UpdateAgentConfigurationResponse](
 			httpClient,
 			baseURL+AgentServiceUpdateAgentConfigurationProcedure,
@@ -463,7 +446,6 @@ type agentServiceClient struct {
 	listAgentRuntimeStatuses *connect.Client[v1.ListAgentRuntimeStatusesRequest, v1.ListAgentRuntimeStatusesResponse]
 	cancelAgentInvocation    *connect.Client[v1.CancelAgentInvocationRequest, v1.CancelAgentInvocationResponse]
 	streamAgent              *connect.Client[v1.StreamAgentRequest, v1.StreamAgentResponse]
-	verifyAgentIDCutover     *connect.Client[v1.VerifyAgentIDCutoverRequest, v1.VerifyAgentIDCutoverResponse]
 	updateAgentConfiguration *connect.Client[v1.UpdateAgentConfigurationRequest, v1.UpdateAgentConfigurationResponse]
 	restoreAgent             *connect.Client[v1.RestoreAgentRequest, v1.RestoreAgentResponse]
 	getAgentInvocation       *connect.Client[v1.GetAgentInvocationRequest, v1.GetAgentInvocationResponse]
@@ -532,11 +514,6 @@ func (c *agentServiceClient) StreamAgent(ctx context.Context, req *connect.Reque
 	return c.streamAgent.CallServerStream(ctx, req)
 }
 
-// VerifyAgentIDCutover calls agents.v1.AgentService.VerifyAgentIDCutover.
-func (c *agentServiceClient) VerifyAgentIDCutover(ctx context.Context, req *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error) {
-	return c.verifyAgentIDCutover.CallUnary(ctx, req)
-}
-
 // UpdateAgentConfiguration calls agents.v1.AgentService.UpdateAgentConfiguration.
 func (c *agentServiceClient) UpdateAgentConfiguration(ctx context.Context, req *connect.Request[v1.UpdateAgentConfigurationRequest]) (*connect.Response[v1.UpdateAgentConfigurationResponse], error) {
 	return c.updateAgentConfiguration.CallUnary(ctx, req)
@@ -603,14 +580,6 @@ type AgentServiceHandler interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(context.Context, *connect.Request[v1.StreamAgentRequest], *connect.ServerStream[v1.StreamAgentResponse]) error
-	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-	// #241) across every workspace: it confirms all Agents carry valid,
-	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-	// workflow references remain, all child/workflow references resolve, no
-	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-	// jobs, automations) carry Agent IDs, and no runtime-name
-	// conflict violates the runner's naming constraints. Global admins only.
-	VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error)
 	// UpdateAgentConfiguration is the composite-save command: it coordinates an
 	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
 	// under a single durable operation while keeping ownership separate. The
@@ -713,12 +682,6 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("StreamAgent")),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentServiceVerifyAgentIDCutoverHandler := connect.NewUnaryHandler(
-		AgentServiceVerifyAgentIDCutoverProcedure,
-		svc.VerifyAgentIDCutover,
-		connect.WithSchema(agentServiceMethods.ByName("VerifyAgentIDCutover")),
-		connect.WithHandlerOptions(opts...),
-	)
 	agentServiceUpdateAgentConfigurationHandler := connect.NewUnaryHandler(
 		AgentServiceUpdateAgentConfigurationProcedure,
 		svc.UpdateAgentConfiguration,
@@ -781,8 +744,6 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceCancelAgentInvocationHandler.ServeHTTP(w, r)
 		case AgentServiceStreamAgentProcedure:
 			agentServiceStreamAgentHandler.ServeHTTP(w, r)
-		case AgentServiceVerifyAgentIDCutoverProcedure:
-			agentServiceVerifyAgentIDCutoverHandler.ServeHTTP(w, r)
 		case AgentServiceUpdateAgentConfigurationProcedure:
 			agentServiceUpdateAgentConfigurationHandler.ServeHTTP(w, r)
 		case AgentServiceRestoreAgentProcedure:
@@ -850,10 +811,6 @@ func (UnimplementedAgentServiceHandler) CancelAgentInvocation(context.Context, *
 
 func (UnimplementedAgentServiceHandler) StreamAgent(context.Context, *connect.Request[v1.StreamAgentRequest], *connect.ServerStream[v1.StreamAgentResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.StreamAgent is not implemented"))
-}
-
-func (UnimplementedAgentServiceHandler) VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.VerifyAgentIDCutover is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) UpdateAgentConfiguration(context.Context, *connect.Request[v1.UpdateAgentConfigurationRequest]) (*connect.Response[v1.UpdateAgentConfigurationResponse], error) {

@@ -647,32 +647,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	// a later release, once it has run in production.
 	newWebChatCleanup(cfg.Maintenance, db, rdb, live.instanceID, logger).start(ctx)
 
-	// Final Agent-ID cutover verifier (issue #241, replaces the retired #213
-	// startup backfill): read-only, logs each record that still violates the
-	// agent_id contract so operators can fix it. Never blocks startup.
-	if findings, vErr := application.RunAgentIDCutoverVerifier(ctx, application.AgentCutoverSources{
-		Agents:       agentRepo,
-		Channels:     channelRepo,
-		CronJobs:     cronJobRepo,
-		Automations:  automationDefRepo,
-		ReservedName: runnerSvc.IsReservedAgentName,
-	}); vErr != nil {
-		logger.Warn("agent-id cutover verifier failed", "err", vErr)
-	} else if len(findings) > 0 {
-		for _, f := range findings {
-			logger.Warn("agent-id cutover finding",
-				"workspace_id", f.GetWorkspaceId(),
-				"check", f.GetCheck(),
-				"entity_kind", f.GetEntityKind(),
-				"entity", f.GetEntity(),
-				"detail", f.GetDetail(),
-			)
-		}
-		logger.Warn("agent-id cutover verifier found violations", "count", len(findings))
-	} else {
-		logger.Info("agent-id cutover verifier passed")
-	}
-
 	planeDeliveryStore := planedeliverymongo.New(db)
 	if err := planeDeliveryStore.EnsureIndexes(ctx); err != nil {
 		return nil, err

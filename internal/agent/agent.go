@@ -66,8 +66,7 @@ func NewFromProtoWithMCPHTTPClientFactory(ctx context.Context, pb *agentsv1.Agen
 
 // NewFromProtoWithToolsetFactory creates an ADK agent with custom MCP HTTP,
 // built-in toolset, and box-backed (PI, CURSOR) agent factories. Children are declared via
-// child_agent_ids and resolved from the pool; embedded sub_agents are never
-// consumed (issue #241). pb is the root of the tree it builds, so its Card
+// child_agent_ids and resolved from the pool. pb is the root of the tree it builds, so its Card
 // Policy starts from a run's root (ADR-0014).
 //
 // The returned Resources own the live MCP connections of every agent in the

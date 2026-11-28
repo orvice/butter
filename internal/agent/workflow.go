@@ -253,8 +253,7 @@ func (n *scopedWorkflowAgentNode) Run(ctx agent.Context, input any) iter.Seq2[*s
 
 // resolveWorkflowAgentNode looks up the built ADK agent for a workflow AGENT
 // node by its agent_id: the pool maps the id to the proto, whose runtime name
-// keys the built map. The legacy name-based `agent` field is never resolved
-// (issue #241).
+// keys the built map.
 func resolveWorkflowAgentNode(n *agentsv1.WorkflowNode, built map[string]agent.Agent, pool AgentPool) agent.Agent {
 	aid := n.GetAgentId()
 	if aid == "" || pool == nil {

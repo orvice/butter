@@ -41,23 +41,6 @@ func TestCreateAgent_RequiresAgentID(t *testing.T) {
 	}
 }
 
-// TestCreateAgent_RejectsEmbeddedSubAgents locks the V2 contract: the
-// embedded sub_agents write path was removed in favor of child_agent_ids.
-func TestCreateAgent_RejectsEmbeddedSubAgents(t *testing.T) {
-	svc := NewAgentServiceServer(memory.New())
-
-	_, err := svc.CreateAgent(testCtx(), connect.NewRequest(&agentsv1.CreateAgentRequest{
-		Agent: &agentsv1.Agent{
-			Name:      "parent",
-			AgentId:   "parent",
-			SubAgents: []*agentsv1.Agent{{Name: "child"}},
-		},
-	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("err = %v, want CodeInvalidArgument (sub_agents not writable)", err)
-	}
-}
-
 // TestCreateAgent_ValidationRejectsInvalidAgentID exercises the slug rules
 // on the only remaining path that assigns an Agent ID: CreateAgent.
 func TestCreateAgent_ValidationRejectsInvalidAgentID(t *testing.T) {
@@ -176,52 +159,6 @@ func TestUpdateAgent_ServerPreservesName(t *testing.T) {
 	}
 	if updated.Msg.GetAgent().GetDescription() != "new desc" {
 		t.Fatalf("expected description updated, got %q", updated.Msg.GetAgent().GetDescription())
-	}
-}
-
-// TestUpdateAgent_SubAgentsReadOnly: a historical record with an embedded
-// tree round-trips unchanged through UpdateAgent, mutating the embedded tree
-// is rejected, and the record is deletable by its agent_id.
-func TestUpdateAgent_SubAgentsReadOnly(t *testing.T) {
-	store := memory.New()
-	svc := NewAgentServiceServer(store)
-	ctx := testCtx()
-
-	seedAgentFull(t, store, wsTest, &agentsv1.Agent{
-		Name:        "historical",
-		AgentId:     "historical",
-		Description: "embedded tree",
-		SubAgents:   []*agentsv1.Agent{{Name: "embedded-child"}},
-	})
-
-	updated, err := svc.UpdateAgent(ctx, connect.NewRequest(&agentsv1.UpdateAgentRequest{
-		Agent: &agentsv1.Agent{
-			AgentId:     "historical",
-			Description: "updated",
-			SubAgents:   []*agentsv1.Agent{{Name: "embedded-child"}}, // unchanged round-trip
-		},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated.Msg.GetAgent().GetDescription() != "updated" {
-		t.Fatalf("expected description updated, got %q", updated.Msg.GetAgent().GetDescription())
-	}
-
-	// Mutating the embedded tree is a removed write path.
-	_, err = svc.UpdateAgent(ctx, connect.NewRequest(&agentsv1.UpdateAgentRequest{
-		Agent: &agentsv1.Agent{
-			AgentId:     "historical",
-			Description: "updated",
-			SubAgents:   []*agentsv1.Agent{{Name: "embedded-child"}, {Name: "new-child"}},
-		},
-	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("err = %v, want CodeInvalidArgument (sub_agents not writable)", err)
-	}
-
-	if _, err := svc.DeleteAgent(ctx, connect.NewRequest(&agentsv1.DeleteAgentRequest{AgentId: "historical"})); err != nil {
-		t.Fatal(err)
 	}
 }
 

@@ -118,20 +118,6 @@ abstract final class AgentService {
     agentsv1agent_service.StreamAgentResponse.new,
   );
 
-  /// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-  /// #241) across every workspace: it confirms all Agents carry valid,
-  /// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-  /// workflow references remain, all child/workflow references resolve, no
-  /// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-  /// jobs, automations) carry Agent IDs, and no runtime-name
-  /// conflict violates the runner's naming constraints. Global admins only.
-  static const verifyAgentIDCutover = connect.Spec(
-    '/$name/VerifyAgentIDCutover',
-    connect.StreamType.unary,
-    agentsv1agent_service.VerifyAgentIDCutoverRequest.new,
-    agentsv1agent_service.VerifyAgentIDCutoverResponse.new,
-  );
-
   /// UpdateAgentConfiguration is the composite-save command: it coordinates an
   /// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
   /// under a single durable operation while keeping ownership separate. The

@@ -80,7 +80,6 @@ describe('asPiAgent', () => {
         name: 'coordinator',
         type: 'AGENT_TYPE_SEQUENTIAL',
         child_agent_ids: ['researcher'],
-        sub_agents: [{ name: 'researcher' }],
         config: { instruction: 'Coordinate the child.' },
       },
       {
@@ -95,7 +94,6 @@ describe('asPiAgent', () => {
 
     expect(converted.type).toBe('AGENT_TYPE_PI')
     expect(converted.child_agent_ids).toEqual([])
-    expect(converted.sub_agents).toEqual([{ name: 'researcher' }])
     expect(converted.config).toEqual({
       pi: {
         butterbox_id: 'box-1',

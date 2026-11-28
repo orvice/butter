@@ -32,7 +32,7 @@ function stripUndefined(value: unknown): unknown {
   return value;
 }
 
-// Agent / AgentConfig is deeply nested (sub_agents, mcp_servers, file_mounts,
+// Agent / AgentConfig is deeply nested (child_agent_ids, mcp_servers, file_mounts,
 // context_guard, ...). Rather than hand-rolling a 200-line toProto/fromProto,
 // we leverage protojson: the proto-es runtime's fromJson accepts both
 // snake_case and camelCase keys, and toJson with useProtoFieldName=true emits

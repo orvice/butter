@@ -607,12 +607,10 @@ func applyConfigPatch(prev, patch *agentsv1.Agent) *agentsv1.Agent {
 	out := proto.Clone(patch).(*agentsv1.Agent)
 	out.Name = prev.GetName()
 	out.AgentId = prev.GetAgentId()
-	out.LegacyName = prev.GetLegacyName()
 	out.LifecycleStatus = prev.GetLifecycleStatus()
 	out.WorkspaceId = prev.GetWorkspaceId()
 	out.CreatedAt = prev.GetCreatedAt()
 	out.DeletedAt = prev.GetDeletedAt()
-	out.SubAgents = nil
 	// Git-owned content fields: these are the sole source of truth for bound
 	// workspaces and must never be written to the DB config store.
 	out.Description = prev.GetDescription()

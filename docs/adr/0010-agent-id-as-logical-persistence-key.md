@@ -28,25 +28,22 @@ explicit partial unique index on `(workspace_id, name)`; the memory adapter
 enforces the same invariant explicitly because its map is now keyed by
 `agent_id`.
 
-**The migration-era surface is removed, replaced by a read-only verifier.**
-`AssignAgentID`, `GetMigrationReadiness`, and `MigrateAgentsV2` were first
-retired to `Unimplemented`, then deleted from the proto once every deployment
-passed `VerifyAgentIDCutover`; the deprecated request-side name fields
-(`name`, `names`, `agent_name`) are `reserved` so the field numbers can never
-be reused. `VerifyAgentIDCutover` (global admin) and a non-fatal startup pass
-(`application.RunAgentIDCutoverVerifier`, replacing the retired #213
-`backfillConsumerAgentIDs`) report exactly which workspace/entity still
-violates the contract: missing/invalid/duplicate agent IDs, embedded
-`sub_agents`, legacy name-based workflow node refs, unresolved
-`child_agent_ids`/workflow refs, `MIGRATION_REQUIRED` lifecycle, consumer
-records (channel/cron/automation/forum) without agent IDs, and runtime-name
-conflicts under the runner's global-uniqueness constraint.
+**The migration-era surface is removed.** `AssignAgentID`,
+`GetMigrationReadiness`, and `MigrateAgentsV2` were first retired to
+`Unimplemented`; once every deployment passed the read-only
+`VerifyAgentIDCutover` verifier, the RPCs, the verifier (RPC and startup
+pass), and the deprecated request-side name fields (`name`, `names`,
+`agent_name`) were deleted from the proto. The corresponding field numbers are
+`reserved` so they can never be reused.
 
 **Legacy composition paths are gone.** Agent construction consumes only
-`child_agent_ids` + the per-workspace pool; embedded `sub_agents` are never
-built (the field remains readable so historical records decode). Workflow
-AGENT nodes must reference their target via `agent_id`; the legacy `agent`
-name field is never resolved.
+`child_agent_ids` + the per-workspace pool. The embedded `Agent.sub_agents`
+tree, `Agent.legacy_name`, the name-based `WorkflowNode.agent` field, and the
+`MIGRATION_REQUIRED` lifecycle status no longer exist in the proto (all
+`reserved`); Workflow AGENT nodes reference their target via `agent_id` only.
+Historical documents that still carry these keys decode fine — unknown fields
+are ignored — and a record whose stored lifecycle is the removed value is not
+runnable.
 
 ## Deferred: the internal ADK runtime `Agent.name`
 
@@ -67,6 +64,3 @@ server-controlled: preserved on update, never a selector.
 - The shared conformance suite (`internal/repo/config/repotest.RunAgents`)
   runs against both adapters; Mongo-specific tests pin the legacy-`_id`
   preservation and new-`_id` collision-avoidance behavior.
-- A deployment that still has violating records sees them logged at startup
-  and via `VerifyAgentIDCutover` instead of being silently patched — the
-  backfill era is over; remaining fixes are explicit operator actions.

@@ -258,7 +258,6 @@ export interface AgentConfig {
 export type AgentLifecycleStatus =
   | "AGENT_LIFECYCLE_STATUS_UNSPECIFIED"
   | "AGENT_LIFECYCLE_STATUS_ACTIVE"
-  | "AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED"
   | "AGENT_LIFECYCLE_STATUS_PROVISIONING"
   | "AGENT_LIFECYCLE_STATUS_ERROR"
   | "AGENT_LIFECYCLE_STATUS_DELETING"
@@ -268,7 +267,6 @@ export interface Agent {
   name: string;
   agent_id?: string;
   description?: string;
-  sub_agents?: Agent[];
   child_agent_ids?: string[];
   labels?: Record<string, string>;
   metadata?: Record<string, string>;

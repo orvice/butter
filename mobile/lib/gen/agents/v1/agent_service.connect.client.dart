@@ -236,30 +236,6 @@ extension type AgentServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-  /// #241) across every workspace: it confirms all Agents carry valid,
-  /// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-  /// workflow references remain, all child/workflow references resolve, no
-  /// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-  /// jobs, automations) carry Agent IDs, and no runtime-name
-  /// conflict violates the runner's naming constraints. Global admins only.
-  Future<agentsv1agent_service.VerifyAgentIDCutoverResponse> verifyAgentIDCutover(
-    agentsv1agent_service.VerifyAgentIDCutoverRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.AgentService.verifyAgentIDCutover,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
   /// UpdateAgentConfiguration is the composite-save command: it coordinates an
   /// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
   /// under a single durable operation while keeping ownership separate. The

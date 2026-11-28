@@ -34,9 +34,6 @@ func TestV2_CreateWithChildAgentIDs(t *testing.T) {
 	if len(a.GetChildAgentIds()) != 2 {
 		t.Fatalf("expected 2 child_agent_ids, got %d", len(a.GetChildAgentIds()))
 	}
-	if len(a.GetSubAgents()) != 0 {
-		t.Fatalf("expected sub_agents to be stripped, got %d", len(a.GetSubAgents()))
-	}
 }
 
 func TestV2_CreateRequiresAgentIDWhenChildrenSet(t *testing.T) {
@@ -158,7 +155,6 @@ func TestV2_UpdatePreservesImmutableFields(t *testing.T) {
 		Name:            "a1",
 		AgentId:         "a1",
 		LifecycleStatus: agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE,
-		LegacyName:      "old-name",
 	})
 
 	resp, err := svc.UpdateAgent(ctx, connect.NewRequest(&agentsv1.UpdateAgentRequest{
@@ -173,9 +169,6 @@ func TestV2_UpdatePreservesImmutableFields(t *testing.T) {
 	}
 	if updated.GetLifecycleStatus() != agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE {
 		t.Fatalf("expected lifecycle_status preserved, got %v", updated.GetLifecycleStatus())
-	}
-	if updated.GetLegacyName() != "old-name" {
-		t.Fatalf("expected legacy_name preserved, got %q", updated.GetLegacyName())
 	}
 }
 

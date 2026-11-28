@@ -930,56 +930,6 @@ final $typed_data.Uint8List deleteAgentResponseDescriptor = $convert.base64Decod
     'ChNEZWxldGVBZ2VudFJlc3BvbnNlEjcKCW9wZXJhdGlvbhgBIAEoCzIZLmFnZW50cy52MS5BZ2'
     'VudE9wZXJhdGlvblIJb3BlcmF0aW9u');
 
-@$core.Deprecated('Use verifyAgentIDCutoverRequestDescriptor instead')
-const VerifyAgentIDCutoverRequest$json = {
-  '1': 'VerifyAgentIDCutoverRequest',
-};
-
-/// Descriptor for `VerifyAgentIDCutoverRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List verifyAgentIDCutoverRequestDescriptor =
-    $convert.base64Decode('ChtWZXJpZnlBZ2VudElEQ3V0b3ZlclJlcXVlc3Q=');
-
-@$core.Deprecated('Use agentIDCutoverFindingDescriptor instead')
-const AgentIDCutoverFinding$json = {
-  '1': 'AgentIDCutoverFinding',
-  '2': [
-    {'1': 'workspace_id', '3': 1, '4': 1, '5': 9, '10': 'workspaceId'},
-    {'1': 'check', '3': 2, '4': 1, '5': 9, '10': 'check'},
-    {'1': 'entity_kind', '3': 3, '4': 1, '5': 9, '10': 'entityKind'},
-    {'1': 'entity', '3': 4, '4': 1, '5': 9, '10': 'entity'},
-    {'1': 'detail', '3': 5, '4': 1, '5': 9, '10': 'detail'},
-  ],
-};
-
-/// Descriptor for `AgentIDCutoverFinding`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List agentIDCutoverFindingDescriptor = $convert.base64Decode(
-    'ChVBZ2VudElEQ3V0b3ZlckZpbmRpbmcSIQoMd29ya3NwYWNlX2lkGAEgASgJUgt3b3Jrc3BhY2'
-    'VJZBIUCgVjaGVjaxgCIAEoCVIFY2hlY2sSHwoLZW50aXR5X2tpbmQYAyABKAlSCmVudGl0eUtp'
-    'bmQSFgoGZW50aXR5GAQgASgJUgZlbnRpdHkSFgoGZGV0YWlsGAUgASgJUgZkZXRhaWw=');
-
-@$core.Deprecated('Use verifyAgentIDCutoverResponseDescriptor instead')
-const VerifyAgentIDCutoverResponse$json = {
-  '1': 'VerifyAgentIDCutoverResponse',
-  '2': [
-    {'1': 'passed', '3': 1, '4': 1, '5': 8, '10': 'passed'},
-    {
-      '1': 'findings',
-      '3': 2,
-      '4': 3,
-      '5': 11,
-      '6': '.agents.v1.AgentIDCutoverFinding',
-      '10': 'findings'
-    },
-  ],
-};
-
-/// Descriptor for `VerifyAgentIDCutoverResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List verifyAgentIDCutoverResponseDescriptor =
-    $convert.base64Decode(
-        'ChxWZXJpZnlBZ2VudElEQ3V0b3ZlclJlc3BvbnNlEhYKBnBhc3NlZBgBIAEoCFIGcGFzc2VkEj'
-        'wKCGZpbmRpbmdzGAIgAygLMiAuYWdlbnRzLnYxLkFnZW50SURDdXRvdmVyRmluZGluZ1IIZmlu'
-        'ZGluZ3M=');
-
 @$core.Deprecated('Use invokeAgentRequestDescriptor instead')
 const InvokeAgentRequest$json = {
   '1': 'InvokeAgentRequest',
@@ -3068,11 +3018,6 @@ const $core.Map<$core.String, $core.dynamic> AgentServiceBase$json = {
       '6': true
     },
     {
-      '1': 'VerifyAgentIDCutover',
-      '2': '.agents.v1.VerifyAgentIDCutoverRequest',
-      '3': '.agents.v1.VerifyAgentIDCutoverResponse'
-    },
-    {
       '1': 'UpdateAgentConfiguration',
       '2': '.agents.v1.UpdateAgentConfigurationRequest',
       '3': '.agents.v1.UpdateAgentConfigurationResponse'
@@ -3171,9 +3116,6 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.StreamAgentRunEvent': StreamAgentRunEvent$json,
   '.agents.v1.StreamAgentTextDelta': StreamAgentTextDelta$json,
   '.agents.v1.StreamAgentFinal': StreamAgentFinal$json,
-  '.agents.v1.VerifyAgentIDCutoverRequest': VerifyAgentIDCutoverRequest$json,
-  '.agents.v1.VerifyAgentIDCutoverResponse': VerifyAgentIDCutoverResponse$json,
-  '.agents.v1.AgentIDCutoverFinding': AgentIDCutoverFinding$json,
   '.agents.v1.UpdateAgentConfigurationRequest':
       UpdateAgentConfigurationRequest$json,
   '.agents.v1.ContentFileAction': $4.ContentFileAction$json,
@@ -3212,19 +3154,18 @@ final $typed_data.Uint8List agentServiceDescriptor = $convert.base64Decode(
     'Y2VsQWdlbnRJbnZvY2F0aW9uEicuYWdlbnRzLnYxLkNhbmNlbEFnZW50SW52b2NhdGlvblJlcX'
     'Vlc3QaKC5hZ2VudHMudjEuQ2FuY2VsQWdlbnRJbnZvY2F0aW9uUmVzcG9uc2USTgoLU3RyZWFt'
     'QWdlbnQSHS5hZ2VudHMudjEuU3RyZWFtQWdlbnRSZXF1ZXN0Gh4uYWdlbnRzLnYxLlN0cmVhbU'
-    'FnZW50UmVzcG9uc2UwARJnChRWZXJpZnlBZ2VudElEQ3V0b3ZlchImLmFnZW50cy52MS5WZXJp'
-    'ZnlBZ2VudElEQ3V0b3ZlclJlcXVlc3QaJy5hZ2VudHMudjEuVmVyaWZ5QWdlbnRJREN1dG92ZX'
-    'JSZXNwb25zZRJzChhVcGRhdGVBZ2VudENvbmZpZ3VyYXRpb24SKi5hZ2VudHMudjEuVXBkYXRl'
-    'QWdlbnRDb25maWd1cmF0aW9uUmVxdWVzdBorLmFnZW50cy52MS5VcGRhdGVBZ2VudENvbmZpZ3'
-    'VyYXRpb25SZXNwb25zZRJPCgxSZXN0b3JlQWdlbnQSHi5hZ2VudHMudjEuUmVzdG9yZUFnZW50'
-    'UmVxdWVzdBofLmFnZW50cy52MS5SZXN0b3JlQWdlbnRSZXNwb25zZRJhChJHZXRBZ2VudEludm'
-    '9jYXRpb24SJC5hZ2VudHMudjEuR2V0QWdlbnRJbnZvY2F0aW9uUmVxdWVzdBolLmFnZW50cy52'
-    'MS5HZXRBZ2VudEludm9jYXRpb25SZXNwb25zZRJeChFHZXRBZ2VudE9wZXJhdGlvbhIjLmFnZW'
-    '50cy52MS5HZXRBZ2VudE9wZXJhdGlvblJlcXVlc3QaJC5hZ2VudHMudjEuR2V0QWdlbnRPcGVy'
-    'YXRpb25SZXNwb25zZRJkChNMaXN0QWdlbnRPcGVyYXRpb25zEiUuYWdlbnRzLnYxLkxpc3RBZ2'
-    'VudE9wZXJhdGlvbnNSZXF1ZXN0GiYuYWdlbnRzLnYxLkxpc3RBZ2VudE9wZXJhdGlvbnNSZXNw'
-    'b25zZRJkChNSZXRyeUFnZW50T3BlcmF0aW9uEiUuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcGVyYX'
-    'Rpb25SZXF1ZXN0GiYuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcGVyYXRpb25SZXNwb25zZQ==');
+    'FnZW50UmVzcG9uc2UwARJzChhVcGRhdGVBZ2VudENvbmZpZ3VyYXRpb24SKi5hZ2VudHMudjEu'
+    'VXBkYXRlQWdlbnRDb25maWd1cmF0aW9uUmVxdWVzdBorLmFnZW50cy52MS5VcGRhdGVBZ2VudE'
+    'NvbmZpZ3VyYXRpb25SZXNwb25zZRJPCgxSZXN0b3JlQWdlbnQSHi5hZ2VudHMudjEuUmVzdG9y'
+    'ZUFnZW50UmVxdWVzdBofLmFnZW50cy52MS5SZXN0b3JlQWdlbnRSZXNwb25zZRJhChJHZXRBZ2'
+    'VudEludm9jYXRpb24SJC5hZ2VudHMudjEuR2V0QWdlbnRJbnZvY2F0aW9uUmVxdWVzdBolLmFn'
+    'ZW50cy52MS5HZXRBZ2VudEludm9jYXRpb25SZXNwb25zZRJeChFHZXRBZ2VudE9wZXJhdGlvbh'
+    'IjLmFnZW50cy52MS5HZXRBZ2VudE9wZXJhdGlvblJlcXVlc3QaJC5hZ2VudHMudjEuR2V0QWdl'
+    'bnRPcGVyYXRpb25SZXNwb25zZRJkChNMaXN0QWdlbnRPcGVyYXRpb25zEiUuYWdlbnRzLnYxLk'
+    'xpc3RBZ2VudE9wZXJhdGlvbnNSZXF1ZXN0GiYuYWdlbnRzLnYxLkxpc3RBZ2VudE9wZXJhdGlv'
+    'bnNSZXNwb25zZRJkChNSZXRyeUFnZW50T3BlcmF0aW9uEiUuYWdlbnRzLnYxLlJldHJ5QWdlbn'
+    'RPcGVyYXRpb25SZXF1ZXN0GiYuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcGVyYXRpb25SZXNwb25z'
+    'ZQ==');
 
 const $core.Map<$core.String, $core.dynamic> MCPServerServiceBase$json = {
   '1': 'MCPServerService',

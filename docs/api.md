@@ -82,19 +82,13 @@ the OpenAI-compatible API. A missing `agent_id` fails with `invalid_argument`
 ("agent_id is required"); an id that matches no agent fails with `not_found` —
 there is never a fallback to the name.
 
-The legacy `agent_name` request fields still exist on the wire for backward
-compatibility but **never select an agent**. On lookup interfaces
-(`GetAgent`, `DeleteAgent`, the runtime-status RPCs) a request without
-`agent_id` — or carrying a legacy `names` filter — is rejected with
+Name-based request fields have been removed from the API (their field numbers
+are `reserved`): lookup interfaces (`GetAgent`, `DeleteAgent`, the runtime-status
+RPCs) take only `agent_id`, and a request without it is rejected with
 `invalid_argument`. Names survive only as read-only output: invocation and
 execution history carries `agent_name` as a display snapshot, and
-`ListAgentInvocations` still accepts a legacy name filter for those
+`ListAgentInvocations` still accepts an `agent_name` filter for those
 historical rows.
-
-Consumer records (channels, cron jobs, automations) must carry
-an `agent_id`; the read-only cutover verifier (`VerifyAgentIDCutover`, also
-run non-fatally at startup) reports any record that still references an agent
-only by legacy name instead of silently rewriting it.
 
 ### Agent ContextGuard configuration
 
@@ -2020,9 +2014,9 @@ POST /api/agents.v1.AgentService/CreateAgent
   slugs `user`, `system`, `admin`, `start`, `default`, `api`, `new` are
   rejected, as is an `agent_id` already used in the workspace
   (`already_exists`).
-- Embedded `agent.sub_agents` are **rejected** (`invalid_argument`): create
-  child agents as independent records and reference them via
-  `child_agent_ids` (validated against the workspace's agents).
+- Compose agents by creating child agents as independent records and
+  referencing them via `child_agent_ids` (validated against the workspace's
+  agents).
 - New agents are created with `lifecycle_status: ACTIVE`.
 
 #### UpdateAgent
@@ -2044,9 +2038,7 @@ POST /api/agents.v1.AgentService/UpdateAgent
 | `agent` | Agent | Updated agent |
 
 `lifecycle_status` cannot be changed here, and `agent.name` is preserved by
-the server. Embedded `sub_agents` are read-only legacy state: any change to
-them is rejected, while unchanged round-trips of historical records are
-allowed. Composition is expressed via `child_agent_ids`.
+the server. Composition is expressed via `child_agent_ids`.
 
 #### DeleteAgent
 
@@ -2147,7 +2139,7 @@ Image-only requests (no text part) are accepted.
 | `final` | Terminal success. `response` text; server closes the stream after this. |
 
 Every stream variant carries the resolved agent's `agent_id` alongside the
-legacy `agent_name` (empty for agents without an assigned ID).
+runtime `agent_name`.
 
 Terminal failures are **`connect.Error`** on the RPC (e.g. `failed_precondition`
 when the runner is unavailable or workspace header is missing), not an in-stream
@@ -2303,8 +2295,8 @@ count only what the caller may see.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `agent_id` | string | Optional filter by immutable Agent ID (preferred over `agent_name`) |
-| `agent_name` | string | Legacy name filter. Deprecated: use `agent_id`. Historical records written before the migration carry only `agent_name` |
+| `agent_id` | string | Optional filter by immutable Agent ID |
+| `agent_name` | string | Filter by the `agent_name` display snapshot, for historical records that carry no `agent_id` |
 | `session_id` | string | Optional filter |
 | `page_size` | int32 | Defaults to 20 |
 | `page_token` | string | Pagination token |
@@ -2316,35 +2308,6 @@ count only what the caller may see.
 | `invocations` | Invocation[] | Page of records (newest first) |
 | `next_page_token` | string | Empty if last page |
 | `total` | int32 | Total matching records |
-
-#### VerifyAgentIDCutover
-
-```
-POST /api/agents.v1.AgentService/VerifyAgentIDCutover
-```
-
-Runs the read-only final Agent-ID cutover verifier (issue #241) across every
-workspace. Global admins only; no workspace header required. Reports each
-record that still violates the agent_id contract: missing/invalid/duplicate
-Agent IDs, embedded `sub_agents`, legacy name-based workflow node refs,
-unresolved `child_agent_ids`/workflow refs, `MIGRATION_REQUIRED` lifecycle,
-consumer records (channels, cron jobs, automations) without
-Agent IDs, and runtime-name conflicts.
-
-**Request:** `{}`
-
-**Response:** `{ "passed": bool, "findings": AgentIDCutoverFinding[] }` —
-each finding carries `workspace_id`, a machine-readable `check`,
-`entity_kind` (`agent`, `channel`, `cron_job`, `automation`), the offending
-`entity` identifier, and a human-readable
-`detail`.
-
-The migration-era RPCs `AssignAgentID`, `GetMigrationReadiness`, and
-`MigrateAgentsV2` have been removed from the API, along with the deprecated
-name request fields (`name`, `names`, `agent_name`) on `GetAgent`,
-`DeleteAgent`, `GetAgentRuntimeStatus`, `ListAgentRuntimeStatuses`,
-`InvokeAgent`, `StreamAgent`, and `ReplySession`. Agents are addressed by
-`agent_id` only.
 
 #### Agent lifecycle operations
 
@@ -2371,10 +2334,8 @@ replayed; clients must call `RetryAgentOperation` explicitly.
 | `name` | string | Legacy runtime name (required, cannot be "user"; must be globally unique across workspaces while the runtime keeps a flat view). Deprecated as a reference — use `agent_id` |
 | `display_name` | string | Mutable human-readable UI label; never participates in lookup |
 | `description` | string | Description for LLM delegation |
-| `sub_agents` | Agent[] | Deprecated legacy nested sub-agents. Read-only: rejected on create, immutable on update, never used for construction |
-| `child_agent_ids` | string[] | Ordered child Agent ID references for LLM/Loop/Sequential/Parallel composition (replaces embedded `sub_agents` for V2 agents) |
+| `child_agent_ids` | string[] | Ordered child Agent ID references for LLM/Loop/Sequential/Parallel composition |
 | `lifecycle_status` | enum | Whether the agent is runnable; new agents are created `ACTIVE` |
-| `legacy_name` | string | Original name retained on historical records for display/audit; never used for lookup |
 | `labels` | map\<string,string\> | Routing/indexing labels |
 | `metadata` | map\<string,string\> | Custom annotations |
 | `config` | AgentConfig | Execution settings (see below) |
@@ -2430,7 +2391,6 @@ Declares a Workflow Agent's directed graph. See [ADR 0001](adr/0001-workflow-gra
 | `name` | string | Unique node name within the graph |
 | `kind` | enum | `WORKFLOW_NODE_KIND_AGENT`, `WORKFLOW_NODE_KIND_HUMAN_INPUT`, `WORKFLOW_NODE_KIND_ROUTER`, `WORKFLOW_NODE_KIND_JOIN` |
 | `agent_id` | string | AGENT nodes: Agent ID of the independent agent to run. **Required** |
-| `agent` | string | Deprecated legacy name reference. Never resolved; retained only so historical records decode |
 | `question` | string | HUMAN_INPUT nodes: the question presented to the human |
 | `form` | HumanInputForm | HUMAN_INPUT nodes only: optional form presentation of the question for A2UI clients (see [Human Input forms](#human-input-forms)); unset keeps the plain question |
 | `parallel_worker` | bool | AGENT nodes only: fan-out concurrently over list-typed input |
@@ -2516,13 +2476,11 @@ An empty form (no title, no fields) keeps the plain question.
 ```
 
 Create the independent `draft` and `publish` Agents first, then create
-`approval` with those `agent_id` references. Embedded `sub_agents` and the
-legacy workflow `agent` name field are retained only for decoding historical
-records and are never resolved.
+`approval` with those `agent_id` references.
 
 **Workflow pause/resume:** when a workflow reaches a HUMAN_INPUT node, the turn ends with the question as the reply text. The next plain-text message on the same session is automatically taken as the answer (implicit FIFO resume, [ADR 0002](adr/0002-interrupt-state-derived-from-session-events.md)). This works identically via `StreamAgent`, `ReplySession`, or channel messages. Delete the session to abandon a paused workflow.
 
-**Validation rules:** `CreateAgent`/`UpdateAgent` reject graphs with unknown node references, duplicate node names, AGENT nodes without an `agent_id` reference (the legacy `agent` name field is never resolved), HUMAN_INPUT nodes without a question, Router nodes without a default outgoing edge, routed/default edges targeting JOIN nodes, and graphs without a START entry edge.
+**Validation rules:** `CreateAgent`/`UpdateAgent` reject graphs with unknown node references, duplicate node names, AGENT nodes without an `agent_id` reference, HUMAN_INPUT nodes without a question, Router nodes without a default outgoing edge, routed/default edges targeting JOIN nodes, and graphs without a START entry edge.
 
 ---
 

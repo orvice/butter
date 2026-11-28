@@ -495,15 +495,14 @@ void main() {
     });
   });
 
-  test('an unrelated edit keeps unknown kinds, unknown fields and the legacy '
-      'agent reference on the wire', () {
+  test('an unrelated edit keeps unknown kinds and unknown fields on the '
+      'wire', () {
     final config = WorkflowConfig(
       nodes: [
         WorkflowNode(name: 'known', kind: agentKind, agentId: 'a')
           ..mergeFromBuffer([0xd0, 0x07, 4]), // future node field 122
         WorkflowNode(name: 'future'), // kind 99, below
-        // ignore: deprecated_member_use_from_same_package
-        WorkflowNode(name: 'legacy', kind: agentKind, agent: 'by-name'),
+        WorkflowNode(name: 'unbound', kind: agentKind),
       ],
       edges: [
         WorkflowEdge(from: 'START', to: 'known')
