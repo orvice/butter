@@ -34,6 +34,7 @@ const DELIVERY_TYPE_NAMES: LegacyDeliveryType[] = [
   "CRON_DELIVERY_TYPE_WEBHOOK",
   "CRON_DELIVERY_TYPE_CHANNEL",
   "CRON_DELIVERY_TYPE_NOTIFY_GROUP",
+  "CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION",
 ];
 
 const EXECUTION_STATUS_NAMES: LegacyExecStatus[] = [
@@ -96,6 +97,7 @@ function deliveryFromProto(d: PbCronJob["delivery"]): CronDelivery | undefined {
     channel_name: d.channelName,
     chat_id: d.chatId,
     notify_group_name: d.notifyGroupName,
+    telegram_destination_id: d.telegramDestinationId,
   };
 }
 
@@ -104,9 +106,8 @@ function deliveryToProto(d: CronDelivery | undefined): PbCronJob["delivery"] | u
   return create(CronDeliverySchema, {
     type: deliveryTypeToProto(d.type),
     webhookUrl: d.webhook_url ?? "",
-    channelName: d.channel_name ?? "",
-    chatId: d.chat_id ?? "",
     notifyGroupName: d.notify_group_name ?? "",
+    telegramDestinationId: d.telegram_destination_id ?? "",
   });
 }
 
