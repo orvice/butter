@@ -54,10 +54,6 @@ int? unknownEnum(GeneratedMessage message, int tag) {
 }
 
 bool canEditAgent(Agent agent) =>
-    // Legacy content must be detected to prevent the composite backend from
-    // discarding it; it is never edited or resolved through this field.
-    // ignore: deprecated_member_use_from_same_package
-    agent.subAgents.isEmpty &&
     !leafHoldsForbiddenFields(agent) &&
     unknownEnum(agent, 20) == null &&
     unknownEnum(agent, 26) == null &&

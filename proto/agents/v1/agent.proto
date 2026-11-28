@@ -21,11 +21,10 @@ message Agent {
   // @gotags: json:"description,omitempty" yaml:"description,omitempty"
   string description = 2;
 
-  // Legacy embedded sub-agent tree. Deprecated (issue #241): not writable,
-  // never used for construction — children are referenced via
-  // child_agent_ids. Retained only so historical records decode.
-  // @gotags: json:"sub_agents,omitempty" yaml:"sub_agents,omitempty"
-  repeated Agent sub_agents = 3 [deprecated = true];
+  // Field 3 was the embedded sub_agents tree; children are independent Agents
+  // referenced via child_agent_ids.
+  reserved 3;
+  reserved "sub_agents";
 
   // Labels are intended for indexing, routing, or coarse-grained filtering.
   // @gotags: json:"labels,omitempty" yaml:"labels,omitempty"
@@ -78,10 +77,8 @@ message Agent {
   // @gotags: json:"lifecycle_status,omitempty" yaml:"lifecycle_status,omitempty" bson:"lifecycle_status,omitempty"
   AgentLifecycleStatus lifecycle_status = 26;
 
-  // Original agent name preserved during the V2 migration observation period
-  // so the cutover can be rolled back without data loss.
-  // @gotags: json:"legacy_name,omitempty" yaml:"legacy_name,omitempty" bson:"legacy_name,omitempty"
-  string legacy_name = 27;
+  reserved 27;
+  reserved "legacy_name";
 
   // Monotonic optimistic-concurrency counter, bumped on every operational
   // config write. Composite saves (UpdateAgentConfiguration) pass the version
@@ -332,18 +329,15 @@ message WorkflowNode {
   // @gotags: json:"kind,omitempty" yaml:"kind,omitempty"
   WorkflowNodeKind kind = 2;
 
-  // Legacy AGENT node reference by runtime name. Deprecated (issue #241):
-  // never resolved — AGENT nodes must reference their target via agent_id.
-  // Retained only so historical records decode.
-  // @gotags: json:"agent,omitempty" yaml:"agent,omitempty"
-  string agent = 3 [deprecated = true];
+  reserved 3;
+  reserved "agent";
 
   // HUMAN_INPUT nodes: the question presented to the human.
   // @gotags: json:"question,omitempty" yaml:"question,omitempty"
   string question = 4;
 
-  // AGENT nodes (V2): references an independent Agent by its workspace-scoped
-  // agent_id. Preferred over the legacy name-based `agent` field.
+  // AGENT nodes: references an independent Agent by its workspace-scoped
+  // agent_id.
   // @gotags: json:"agent_id,omitempty" yaml:"agent_id,omitempty"
   string agent_id = 5;
 
@@ -593,9 +587,8 @@ enum AgentLifecycleStatus {
   AGENT_LIFECYCLE_STATUS_UNSPECIFIED = 0;
   // The agent is fully configured and runnable.
   AGENT_LIFECYCLE_STATUS_ACTIVE = 1;
-  // The agent (or a transitive dependency) lacks a complete Agent ID and
-  // cannot be used until the V2 migration is applied.
-  AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED = 2;
+  reserved 2;
+  reserved "AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED";
   // The DB row exists but the agent's initial Agent Content has not yet been
   // committed, validated, and published. A create Saga holds the agent here
   // until it activates. Not runnable.

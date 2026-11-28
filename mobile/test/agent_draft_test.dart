@@ -21,13 +21,6 @@ void main() {
       isFalse,
     );
     expect(canEditAgent(Agent(type: AgentType.AGENT_TYPE_LLM)), isTrue);
-    expect(
-      canEditAgent(
-        Agent(type: AgentType.AGENT_TYPE_LLM)
-          ..mergeFromBuffer([26, 8, 10, 6, 108, 101, 103, 97, 99, 121]),
-      ),
-      isFalse,
-    );
   });
 
   test('a leaf holding children or Butter-side behavior is read-only', () {

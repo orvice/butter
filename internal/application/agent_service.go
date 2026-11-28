@@ -66,17 +66,16 @@ type AgentServiceServer struct {
 	// planeGuard blocks removing an agent a Plane App routes to.
 	planeGuard *PlaneReferenceGuard
 
-	repo           configrepo.AgentRepository
-	butterBoxRepo  butterboxrepo.Repository
-	runtime        ConfigRuntime
-	runnerSvc      agentRunner
-	invRepo        invocation.Repository
-	wsRepo         workspacerepo.Repository
-	opRepo         agentoprepo.Repository
-	content        agentContentCoordinator
-	aguiRuns       AGUIRunStopper
-	cutoverSources *AgentCutoverSources
-	sessionAuth    sessionAuthorizer
+	repo          configrepo.AgentRepository
+	butterBoxRepo butterboxrepo.Repository
+	runtime       ConfigRuntime
+	runnerSvc     agentRunner
+	invRepo       invocation.Repository
+	wsRepo        workspacerepo.Repository
+	opRepo        agentoprepo.Repository
+	content       agentContentCoordinator
+	aguiRuns      AGUIRunStopper
+	sessionAuth   sessionAuthorizer
 }
 
 func NewAgentServiceServer(repo configrepo.AgentRepository) *AgentServiceServer {
@@ -413,14 +412,9 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 	}
 
 	// Every new agent is created with an immutable agent_id and composes
-	// children via ID references — the embedded sub_agents write path is
-	// gone.
+	// children via ID references.
 	if agent.GetAgentId() == "" {
 		return nil, connectx.RequiredArgument("agent_id")
-	}
-	if len(agent.GetSubAgents()) > 0 {
-		return nil, connectx.InvalidArgument("sub_agents",
-			"is no longer writable; create child agents and reference them via child_agent_ids")
 	}
 	if err := internalagent.ValidateAgentID(agent.GetAgentId()); err != nil {
 		return nil, connectx.InvalidArgument("agent_id", err.Error())
@@ -565,7 +559,6 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 
 	update.Name = prev.GetName()
 	update.LifecycleStatus = prev.GetLifecycleStatus()
-	update.LegacyName = prev.GetLegacyName()
 	update.CreatedAt = prev.GetCreatedAt()
 	update.DeletedAt = prev.GetDeletedAt()
 	if s.content != nil {
@@ -591,13 +584,6 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 				update.Config.GlobalInstruction = prev.GetConfig().GetGlobalInstruction()
 			}
 		}
-	}
-
-	// Embedded sub_agents are read-only legacy state: a historical record
-	// round-trips unchanged, but the embedded tree cannot be mutated.
-	if !equalSubAgents(update.GetSubAgents(), prev.GetSubAgents()) {
-		return nil, connectx.InvalidArgument("sub_agents",
-			"is no longer writable; compose via child_agent_ids")
 	}
 
 	if len(update.GetChildAgentIds()) > 0 {

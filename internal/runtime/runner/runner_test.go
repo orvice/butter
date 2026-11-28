@@ -201,7 +201,6 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 		llm("errored", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ERROR),
 		llm("deleting", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETING),
 		llm("deleted", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED),
-		llm("migrating", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED),
 	}
 	if err := svc.ReloadProtoAgents(context.Background(), reload, providers, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
@@ -218,7 +217,7 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 			t.Fatalf("expected runnable agent %q to be registered", name)
 		}
 	}
-	for _, name := range []string{"provisioning", "errored", "deleting", "deleted", "migrating"} {
+	for _, name := range []string{"provisioning", "errored", "deleting", "deleted"} {
 		if registered(name) {
 			t.Fatalf("non-runnable agent %q must not be registered", name)
 		}

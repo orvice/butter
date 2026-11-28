@@ -124,7 +124,6 @@ Persistence
 
 **旧 Chat 遗留数据的启动清理（#411，临时）**：每次启动时，`StartChannels` 在后台 goroutine 中以删除模式运行 `internal/maintenance/webchatcleanup`。它与一次性命令 `cmd/butter-delete-web-chat --confirm` 是同一份逻辑，按顺序删除：`web-chat` 会话的 Invocation 的 input parts；这些 Invocation（记录里写明其他 app 的除外）；会话的 events；最后是 `app_name: "web-chat"` 的 `adk_sessions`。多 Pod 时只有拿到 Redis 租约 `butter:maintenance:web-chat-cleanup` 的 Pod 运行它（`redislease.Guard`：TTL 30s，每 TTL/3 续期，丢失租约即取消清理），其余 Pod 跳过；取租约出错时也跳过，留给下次启动。没有 Redis 时只有本进程，直接运行，因为清理是幂等的。整次运行（含取租约）最长 10 分钟，未完成的部分由下次启动继续。它不写完成标记，每次启动都运行：没有剩余数据时只是一次走索引的查询；滚动发布期间旧 Pod 新建的 `web-chat` 会话，在下次重启时删除。按 workspace 与按集合的数量以 `web-chat cleanup:` 为前缀记 Info 日志，错误记 Warn（panic 也只记 Warn），从不阻塞或中断启动。删除 Invocation 会让 dashboard 过往的 Activity 计数下降。`maintenance.delete_web_chat: false` 关闭它。这是项目负责人确认的生产删除方式：在生产上运行过之后，后续版本移除这段启动逻辑和该配置项。
 
-启动时还会执行只读的 Agent-ID cutover 校验（`application.RunAgentIDCutoverVerifier`，替代已退役的一次性回填 `backfillConsumerAgentIDs`，ADR-0010）：逐条检查所有 workspace 的 agent（agent_id 缺失/非法/重复、内联 `sub_agents`、legacy workflow 名字引用、`child_agent_ids`/workflow 引用不可解析、`MIGRATION_REQUIRED`、运行时名字冲突）与 consumer 记录（channel / cron / automation 是否携带 `agent_id`），违规仅记 warning 日志、不自动修补、不阻断启动；`VerifyAgentIDCutover` RPC（全局管理员）提供同一诊断的按需版本。
 
 ## Agent 构建模型
 
@@ -141,7 +140,7 @@ Agent 源配置来自 `agents.v1.Agent`：
 ```text
 Agent proto
   -> resolve MCP server ids
-  -> recursively build sub_agents
+  -> resolve child_agent_ids from the workspace pool
   -> resolve remote_agent_ids
       -> A2A remoteagent.NewA2A(...)
       -> DAEMON daemon.Bridge.BuildAgent(...)
@@ -177,7 +176,7 @@ logger 与 ContextGuard 都按现有 ADK runtime Agent name 查 policy；default
 
 ADK 依赖当前为 v2.8.0。OpenAI provider 使用 ADK 原生的 `openaimodel`，由 Provider 配置选择 Responses 或 Chat Completions；v2.1.0 时的 OpenAI 兼容性评估见 `docs/research/adk-go-v2.1-openai.md`。
 
-**V2 create 契约（Agent ID）：** `AgentService.CreateAgent` 现在**要求** `agent_id`——不可变、workspace 内唯一的 slug（`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`，校验见 `internal/agent/agentid.go`），并**拒绝**内联 `sub_agents`；新 agent 以 `lifecycle_status: ACTIVE` 创建，子 agent 通过 `child_agent_ids` 引用独立记录（`ValidateAgentRelationships` 对 workspace 内 agent 池校验）。`UpdateAgent` 以 `agent.agent_id` 定位记录（必填；`name` 由服务端保留、从不选取记录），并拒绝修改内联 `sub_agents`（未变更的历史记录可原样往返，但构建时从不消费）。Workflow AGENT 节点必须用 `agent_id` 引用（legacy `agent` 名字字段已弃用、从不解析）。持久层以 `(workspace_id, agent_id)` 为逻辑主键，历史 Mongo `_id` 原样保留为不透明物理标识（ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已从 proto 中移除；`VerifyAgentIDCutover` 提供只读 cutover 校验。
+**V2 create 契约（Agent ID）：** `AgentService.CreateAgent` 现在**要求** `agent_id`——不可变、workspace 内唯一的 slug（`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`，校验见 `internal/agent/agentid.go`）；新 agent 以 `lifecycle_status: ACTIVE` 创建，子 agent 通过 `child_agent_ids` 引用独立记录（`ValidateAgentRelationships` 对 workspace 内 agent 池校验）。`UpdateAgent` 以 `agent.agent_id` 定位记录（必填；`name` 由服务端保留、从不选取记录）。内联 `sub_agents`、`legacy_name`、`MIGRATION_REQUIRED` 与 workflow 节点的名字引用 `agent` 已从 proto 移除。Workflow AGENT 节点必须用 `agent_id` 引用。持久层以 `(workspace_id, agent_id)` 为逻辑主键，历史 Mongo `_id` 原样保留为不透明物理标识（ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已从 proto 中移除（`VerifyAgentIDCutover` 亦已移除）。
 
 ## Runner 执行流
 
@@ -556,7 +555,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 
 配置 / 执行：
 
-- `AgentService`：Agent 配置 CRUD（分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation`，以及只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC 已退役，恒返回 `Unimplemented`）。`SubmitAgentInvocation` / `WatchAgentInvocation` 已在 #410 移除（见上文 “已移除的异步 Invocation API”）。`GetAgentInvocation` 只按 ID 查询；Get/Cancel 同时校验 Workspace 与 private Session owner（旧聊天的 `web-chat` 记录仅提交者本人可见），`CancelAgentInvocation` 把 `agui-detached` 记录交给 AG-UI Stop，其余交给 runner。interactive RPC 以 `agent_id` 为**唯一引用**（必填，未知直接 NotFound，不回退 name）；runtime-status 查询仅接受 `agent_id`（携带 legacy `names` 过滤会被拒绝）；invocation 查询以 `agent_id` 为主，仅历史记录过滤仍兼容 `agent_name` 快照。
+- `AgentService`：Agent 配置 CRUD（分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation`。迁移期 RPC 与 `VerifyAgentIDCutover` 已从 proto 移除。`SubmitAgentInvocation` / `WatchAgentInvocation` 已在 #410 移除（见上文 “已移除的异步 Invocation API”）。`GetAgentInvocation` 只按 ID 查询；Get/Cancel 同时校验 Workspace 与 private Session owner（旧聊天的 `web-chat` 记录仅提交者本人可见），`CancelAgentInvocation` 把 `agui-detached` 记录交给 AG-UI Stop，其余交给 runner。interactive RPC 以 `agent_id` 为**唯一引用**（必填，未知直接 NotFound，不回退 name）；runtime-status 查询仅接受 `agent_id`；invocation 查询以 `agent_id` 为主，仅历史记录过滤仍兼容 `agent_name` 快照。
 - `MCPServerService`：共享 MCP server CRUD + `GetMCPServerStatus`（live probing）+ `ListMCPTools` + MCP OAuth2 流程（`StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`）。
 - `RemoteAgentService`：远程 agent CRUD + `GetRemoteAgentStatus`（A2A / Daemon / OpenCode HTTP live probing）。
 - `ChannelService`：**已废弃**的 generic `AgentChannel` 兼容 API，仅保留读取、状态查看和删除；创建/更新/重启/暂停/恢复均返回 `Unimplemented`。当前 Telegram 使用 `TelegramChannelService`、`TelegramDestinationService`、`TelegramAdminService` 与 `TelegramProcessingService`。
@@ -701,7 +700,7 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 - `runner.Service.Run` 当前仍以同步返回最终文本为主，长时间 daemon 任务会占用调用链。
 - MCP toolset 当前支持 streamable HTTP 和 SSE transport。
 - A2A remote agent 需要 `url`；daemon remote agent 需要 `daemon_runtime_id`、`acp_runtime` 和在线 daemon runtime 连接。
-- 跨 workspace 共享同一个 runner / channel manager / cron scheduler / automation scheduler，**agent 运行时名字需在所有 workspace 内全局唯一**；引用 agent 的 channel、cron job 与 automation step 通过 `ResolveAgentRef` **仅按 `agent_id`** 解析（无 legacy name 解析路径）。启动时的 Agent-ID verifier 只读检查违规记录并记录 warning，不自动回填或修复；全局管理员可通过 `VerifyAgentIDCutover` 手动运行同一诊断。
+- 跨 workspace 共享同一个 runner / channel manager / cron scheduler / automation scheduler，**agent 运行时名字需在所有 workspace 内全局唯一**；引用 agent 的 channel、cron job 与 automation step 通过 `ResolveAgentRef` **仅按 `agent_id`** 解析（无 legacy name 解析路径）。
 - Automation v1 是线性有序 step，不包含 DAG、人工审批 gate 或持久化 worker queue；webhook/channel/daemon event trigger 已在 proto 中预留，但当前运行时只执行 manual 和 schedule trigger。
 - 内置 system agent 仍为全局注册，其管理类工具读跨 workspace、写则要求显式传入 `workspace_id`。
 

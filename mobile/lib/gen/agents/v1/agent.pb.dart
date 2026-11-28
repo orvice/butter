@@ -29,8 +29,6 @@ class Agent extends $pb.GeneratedMessage {
   factory Agent({
     $core.String? name,
     $core.String? description,
-    @$core.Deprecated('This field is deprecated.')
-    $core.Iterable<Agent>? subAgents,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? labels,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? metadata,
     AgentConfig? config,
@@ -41,7 +39,6 @@ class Agent extends $pb.GeneratedMessage {
     $core.String? displayName,
     $core.Iterable<$core.String>? childAgentIds,
     AgentLifecycleStatus? lifecycleStatus,
-    $core.String? legacyName,
     $fixnum.Int64? version,
     $0.Timestamp? createdAt,
     $0.Timestamp? updatedAt,
@@ -52,7 +49,6 @@ class Agent extends $pb.GeneratedMessage {
     final result = Agent._();
     if (name != null) result.name = name;
     if (description != null) result.description = description;
-    if (subAgents != null) result.subAgents.addAll(subAgents);
     if (labels != null) result.labels.addEntries(labels);
     if (metadata != null) result.metadata.addEntries(metadata);
     if (config != null) result.config = config;
@@ -63,7 +59,6 @@ class Agent extends $pb.GeneratedMessage {
     if (displayName != null) result.displayName = displayName;
     if (childAgentIds != null) result.childAgentIds.addAll(childAgentIds);
     if (lifecycleStatus != null) result.lifecycleStatus = lifecycleStatus;
-    if (legacyName != null) result.legacyName = legacyName;
     if (version != null) result.version = version;
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
@@ -88,8 +83,6 @@ class Agent extends $pb.GeneratedMessage {
       createEmptyInstance: Agent.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'description')
-    ..pPM<Agent>(3, _omitFieldNames ? '' : 'subAgents',
-        subBuilder: Agent.$_createMessage)
     ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'labels',
         entryClassName: 'Agent.LabelsEntry',
         keyFieldType: $pb.PbFieldType.OS,
@@ -111,7 +104,6 @@ class Agent extends $pb.GeneratedMessage {
     ..pPS(25, _omitFieldNames ? '' : 'childAgentIds')
     ..aE<AgentLifecycleStatus>(26, _omitFieldNames ? '' : 'lifecycleStatus',
         enumValues: AgentLifecycleStatus.values)
-    ..aOS(27, _omitFieldNames ? '' : 'legacyName')
     ..aInt64(28, _omitFieldNames ? '' : 'version')
     ..aOM<$0.Timestamp>(29, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
@@ -165,67 +157,59 @@ class Agent extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDescription() => $_clearField(2);
 
-  /// Legacy embedded sub-agent tree. Deprecated (issue #241): not writable,
-  /// never used for construction — children are referenced via
-  /// child_agent_ids. Retained only so historical records decode.
-  /// @gotags: json:"sub_agents,omitempty" yaml:"sub_agents,omitempty"
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(3)
-  $pb.PbList<Agent> get subAgents => $_getList(2);
-
   /// Labels are intended for indexing, routing, or coarse-grained filtering.
   /// @gotags: json:"labels,omitempty" yaml:"labels,omitempty"
   @$pb.TagNumber(4)
-  $pb.PbMap<$core.String, $core.String> get labels => $_getMap(3);
+  $pb.PbMap<$core.String, $core.String> get labels => $_getMap(2);
 
   /// Metadata stores non-routing annotations that callers may want to keep.
   /// @gotags: json:"metadata,omitempty" yaml:"metadata,omitempty"
   @$pb.TagNumber(5)
-  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(4);
+  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(3);
 
   /// Config contains execution and integration settings for this agent.
   /// @gotags: json:"config,omitempty" yaml:"config,omitempty"
   @$pb.TagNumber(6)
-  AgentConfig get config => $_getN(5);
+  AgentConfig get config => $_getN(4);
   @$pb.TagNumber(6)
   set config(AgentConfig value) => $_setField(6, value);
   @$pb.TagNumber(6)
-  $core.bool hasConfig() => $_has(5);
+  $core.bool hasConfig() => $_has(4);
   @$pb.TagNumber(6)
   void clearConfig() => $_clearField(6);
   @$pb.TagNumber(6)
-  AgentConfig ensureConfig() => $_ensure(5);
+  AgentConfig ensureConfig() => $_ensure(4);
 
   /// Type indicates which ADK agent implementation this node represents.
   /// @gotags: json:"type,omitempty" yaml:"type,omitempty"
   @$pb.TagNumber(20)
-  AgentType get type => $_getN(6);
+  AgentType get type => $_getN(5);
   @$pb.TagNumber(20)
   set type(AgentType value) => $_setField(20, value);
   @$pb.TagNumber(20)
-  $core.bool hasType() => $_has(6);
+  $core.bool hasType() => $_has(5);
   @$pb.TagNumber(20)
   void clearType() => $_clearField(20);
 
   /// Whether this agent should be exposed via A2A protocol over HTTP.
   /// @gotags: json:"enable_a2a,omitempty" yaml:"enable_a2a,omitempty"
   @$pb.TagNumber(21)
-  $core.bool get enableA2a => $_getBF(7);
+  $core.bool get enableA2a => $_getBF(6);
   @$pb.TagNumber(21)
-  set enableA2a($core.bool value) => $_setBool(7, value);
+  set enableA2a($core.bool value) => $_setBool(6, value);
   @$pb.TagNumber(21)
-  $core.bool hasEnableA2a() => $_has(7);
+  $core.bool hasEnableA2a() => $_has(6);
   @$pb.TagNumber(21)
   void clearEnableA2a() => $_clearField(21);
 
   /// Whether this agent should be exposed via the OpenAI-compatible API.
   /// @gotags: json:"enable_openai_api,omitempty" yaml:"enable_openai_api,omitempty"
   @$pb.TagNumber(22)
-  $core.bool get enableOpenaiApi => $_getBF(8);
+  $core.bool get enableOpenaiApi => $_getBF(7);
   @$pb.TagNumber(22)
-  set enableOpenaiApi($core.bool value) => $_setBool(8, value);
+  set enableOpenaiApi($core.bool value) => $_setBool(7, value);
   @$pb.TagNumber(22)
-  $core.bool hasEnableOpenaiApi() => $_has(8);
+  $core.bool hasEnableOpenaiApi() => $_has(7);
   @$pb.TagNumber(22)
   void clearEnableOpenaiApi() => $_clearField(22);
 
@@ -235,11 +219,11 @@ class Agent extends $pb.GeneratedMessage {
   /// reused.
   /// @gotags: json:"agent_id,omitempty" yaml:"agent_id,omitempty" bson:"agent_id,omitempty"
   @$pb.TagNumber(23)
-  $core.String get agentId => $_getSZ(9);
+  $core.String get agentId => $_getSZ(8);
   @$pb.TagNumber(23)
-  set agentId($core.String value) => $_setString(9, value);
+  set agentId($core.String value) => $_setString(8, value);
   @$pb.TagNumber(23)
-  $core.bool hasAgentId() => $_has(9);
+  $core.bool hasAgentId() => $_has(8);
   @$pb.TagNumber(23)
   void clearAgentId() => $_clearField(23);
 
@@ -247,11 +231,11 @@ class Agent extends $pb.GeneratedMessage {
   /// identity resolution or runtime lookup.
   /// @gotags: json:"display_name,omitempty" yaml:"display_name,omitempty" bson:"display_name,omitempty"
   @$pb.TagNumber(24)
-  $core.String get displayName => $_getSZ(10);
+  $core.String get displayName => $_getSZ(9);
   @$pb.TagNumber(24)
-  set displayName($core.String value) => $_setString(10, value);
+  set displayName($core.String value) => $_setString(9, value);
   @$pb.TagNumber(24)
-  $core.bool hasDisplayName() => $_has(10);
+  $core.bool hasDisplayName() => $_has(9);
   @$pb.TagNumber(24)
   void clearDisplayName() => $_clearField(24);
 
@@ -259,30 +243,18 @@ class Agent extends $pb.GeneratedMessage {
   /// Parallel agents. Replaces embedded sub_agents for V2 agents.
   /// @gotags: json:"child_agent_ids,omitempty" yaml:"child_agent_ids,omitempty" bson:"child_agent_ids,omitempty"
   @$pb.TagNumber(25)
-  $pb.PbList<$core.String> get childAgentIds => $_getList(11);
+  $pb.PbList<$core.String> get childAgentIds => $_getList(10);
 
   /// Lifecycle status tracks whether the agent is runnable or blocked.
   /// @gotags: json:"lifecycle_status,omitempty" yaml:"lifecycle_status,omitempty" bson:"lifecycle_status,omitempty"
   @$pb.TagNumber(26)
-  AgentLifecycleStatus get lifecycleStatus => $_getN(12);
+  AgentLifecycleStatus get lifecycleStatus => $_getN(11);
   @$pb.TagNumber(26)
   set lifecycleStatus(AgentLifecycleStatus value) => $_setField(26, value);
   @$pb.TagNumber(26)
-  $core.bool hasLifecycleStatus() => $_has(12);
+  $core.bool hasLifecycleStatus() => $_has(11);
   @$pb.TagNumber(26)
   void clearLifecycleStatus() => $_clearField(26);
-
-  /// Original agent name preserved during the V2 migration observation period
-  /// so the cutover can be rolled back without data loss.
-  /// @gotags: json:"legacy_name,omitempty" yaml:"legacy_name,omitempty" bson:"legacy_name,omitempty"
-  @$pb.TagNumber(27)
-  $core.String get legacyName => $_getSZ(13);
-  @$pb.TagNumber(27)
-  set legacyName($core.String value) => $_setString(13, value);
-  @$pb.TagNumber(27)
-  $core.bool hasLegacyName() => $_has(13);
-  @$pb.TagNumber(27)
-  void clearLegacyName() => $_clearField(27);
 
   /// Monotonic optimistic-concurrency counter, bumped on every operational
   /// config write. Composite saves (UpdateAgentConfiguration) pass the version
@@ -290,64 +262,64 @@ class Agent extends $pb.GeneratedMessage {
   /// Legacy rows created before this field carry version 0.
   /// @gotags: json:"version,omitempty" yaml:"version,omitempty" bson:"version,omitempty"
   @$pb.TagNumber(28)
-  $fixnum.Int64 get version => $_getI64(14);
+  $fixnum.Int64 get version => $_getI64(12);
   @$pb.TagNumber(28)
-  set version($fixnum.Int64 value) => $_setInt64(14, value);
+  set version($fixnum.Int64 value) => $_setInt64(12, value);
   @$pb.TagNumber(28)
-  $core.bool hasVersion() => $_has(14);
+  $core.bool hasVersion() => $_has(12);
   @$pb.TagNumber(28)
   void clearVersion() => $_clearField(28);
 
   /// When the agent entity was first created.
   /// @gotags: json:"created_at,omitempty" yaml:"created_at,omitempty" bson:"created_at,omitempty"
   @$pb.TagNumber(29)
-  $0.Timestamp get createdAt => $_getN(15);
+  $0.Timestamp get createdAt => $_getN(13);
   @$pb.TagNumber(29)
   set createdAt($0.Timestamp value) => $_setField(29, value);
   @$pb.TagNumber(29)
-  $core.bool hasCreatedAt() => $_has(15);
+  $core.bool hasCreatedAt() => $_has(13);
   @$pb.TagNumber(29)
   void clearCreatedAt() => $_clearField(29);
   @$pb.TagNumber(29)
-  $0.Timestamp ensureCreatedAt() => $_ensure(15);
+  $0.Timestamp ensureCreatedAt() => $_ensure(13);
 
   /// When the agent entity was last written.
   /// @gotags: json:"updated_at,omitempty" yaml:"updated_at,omitempty" bson:"updated_at,omitempty"
   @$pb.TagNumber(30)
-  $0.Timestamp get updatedAt => $_getN(16);
+  $0.Timestamp get updatedAt => $_getN(14);
   @$pb.TagNumber(30)
   set updatedAt($0.Timestamp value) => $_setField(30, value);
   @$pb.TagNumber(30)
-  $core.bool hasUpdatedAt() => $_has(16);
+  $core.bool hasUpdatedAt() => $_has(14);
   @$pb.TagNumber(30)
   void clearUpdatedAt() => $_clearField(30);
   @$pb.TagNumber(30)
-  $0.Timestamp ensureUpdatedAt() => $_ensure(16);
+  $0.Timestamp ensureUpdatedAt() => $_ensure(14);
 
   /// When the agent was soft-deleted (tombstoned). Set when lifecycle_status
   /// becomes DELETED; cleared on restore.
   /// @gotags: json:"deleted_at,omitempty" yaml:"deleted_at,omitempty" bson:"deleted_at,omitempty"
   @$pb.TagNumber(31)
-  $0.Timestamp get deletedAt => $_getN(17);
+  $0.Timestamp get deletedAt => $_getN(15);
   @$pb.TagNumber(31)
   set deletedAt($0.Timestamp value) => $_setField(31, value);
   @$pb.TagNumber(31)
-  $core.bool hasDeletedAt() => $_has(17);
+  $core.bool hasDeletedAt() => $_has(15);
   @$pb.TagNumber(31)
   void clearDeletedAt() => $_clearField(31);
   @$pb.TagNumber(31)
-  $0.Timestamp ensureDeletedAt() => $_ensure(17);
+  $0.Timestamp ensureDeletedAt() => $_ensure(15);
 
   /// Whether this agent should be exposed via the AG-UI protocol endpoint
   /// (POST /api/agui/{agent_id}). Independent of enable_openai_api: the two
   /// protocols address different clients and are controlled separately.
   /// @gotags: json:"enable_agui,omitempty" yaml:"enable_agui,omitempty"
   @$pb.TagNumber(32)
-  $core.bool get enableAgui => $_getBF(18);
+  $core.bool get enableAgui => $_getBF(16);
   @$pb.TagNumber(32)
-  set enableAgui($core.bool value) => $_setBool(18, value);
+  set enableAgui($core.bool value) => $_setBool(16, value);
   @$pb.TagNumber(32)
-  $core.bool hasEnableAgui() => $_has(18);
+  $core.bool hasEnableAgui() => $_has(16);
   @$pb.TagNumber(32)
   void clearEnableAgui() => $_clearField(32);
 
@@ -355,11 +327,11 @@ class Agent extends $pb.GeneratedMessage {
   /// context on writes; included in responses so clients know the scope.
   /// @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
   @$pb.TagNumber(100)
-  $core.String get workspaceId => $_getSZ(19);
+  $core.String get workspaceId => $_getSZ(17);
   @$pb.TagNumber(100)
-  set workspaceId($core.String value) => $_setString(19, value);
+  set workspaceId($core.String value) => $_setString(17, value);
   @$pb.TagNumber(100)
-  $core.bool hasWorkspaceId() => $_has(19);
+  $core.bool hasWorkspaceId() => $_has(17);
   @$pb.TagNumber(100)
   void clearWorkspaceId() => $_clearField(100);
 }
@@ -1076,7 +1048,6 @@ class WorkflowNode extends $pb.GeneratedMessage {
   factory WorkflowNode({
     $core.String? name,
     WorkflowNodeKind? kind,
-    @$core.Deprecated('This field is deprecated.') $core.String? agent,
     $core.String? question,
     $core.String? agentId,
     $core.bool? parallelWorker,
@@ -1087,7 +1058,6 @@ class WorkflowNode extends $pb.GeneratedMessage {
     final result = WorkflowNode._();
     if (name != null) result.name = name;
     if (kind != null) result.kind = kind;
-    if (agent != null) result.agent = agent;
     if (question != null) result.question = question;
     if (agentId != null) result.agentId = agentId;
     if (parallelWorker != null) result.parallelWorker = parallelWorker;
@@ -1113,7 +1083,6 @@ class WorkflowNode extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aE<WorkflowNodeKind>(2, _omitFieldNames ? '' : 'kind',
         enumValues: WorkflowNodeKind.values)
-    ..aOS(3, _omitFieldNames ? '' : 'agent')
     ..aOS(4, _omitFieldNames ? '' : 'question')
     ..aOS(5, _omitFieldNames ? '' : 'agentId')
     ..aOB(10, _omitFieldNames ? '' : 'parallelWorker')
@@ -1169,43 +1138,26 @@ class WorkflowNode extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearKind() => $_clearField(2);
 
-  /// Legacy AGENT node reference by runtime name. Deprecated (issue #241):
-  /// never resolved — AGENT nodes must reference their target via agent_id.
-  /// Retained only so historical records decode.
-  /// @gotags: json:"agent,omitempty" yaml:"agent,omitempty"
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(3)
-  $core.String get agent => $_getSZ(2);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(3)
-  set agent($core.String value) => $_setString(2, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(3)
-  $core.bool hasAgent() => $_has(2);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(3)
-  void clearAgent() => $_clearField(3);
-
   /// HUMAN_INPUT nodes: the question presented to the human.
   /// @gotags: json:"question,omitempty" yaml:"question,omitempty"
   @$pb.TagNumber(4)
-  $core.String get question => $_getSZ(3);
+  $core.String get question => $_getSZ(2);
   @$pb.TagNumber(4)
-  set question($core.String value) => $_setString(3, value);
+  set question($core.String value) => $_setString(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasQuestion() => $_has(3);
+  $core.bool hasQuestion() => $_has(2);
   @$pb.TagNumber(4)
   void clearQuestion() => $_clearField(4);
 
-  /// AGENT nodes (V2): references an independent Agent by its workspace-scoped
-  /// agent_id. Preferred over the legacy name-based `agent` field.
+  /// AGENT nodes: references an independent Agent by its workspace-scoped
+  /// agent_id.
   /// @gotags: json:"agent_id,omitempty" yaml:"agent_id,omitempty"
   @$pb.TagNumber(5)
-  $core.String get agentId => $_getSZ(4);
+  $core.String get agentId => $_getSZ(3);
   @$pb.TagNumber(5)
-  set agentId($core.String value) => $_setString(4, value);
+  set agentId($core.String value) => $_setString(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasAgentId() => $_has(4);
+  $core.bool hasAgentId() => $_has(3);
   @$pb.TagNumber(5)
   void clearAgentId() => $_clearField(5);
 
@@ -1213,35 +1165,35 @@ class WorkflowNode extends $pb.GeneratedMessage {
   /// aggregates outputs.
   /// @gotags: json:"parallel_worker,omitempty" yaml:"parallel_worker,omitempty"
   @$pb.TagNumber(10)
-  $core.bool get parallelWorker => $_getBF(5);
+  $core.bool get parallelWorker => $_getBF(4);
   @$pb.TagNumber(10)
-  set parallelWorker($core.bool value) => $_setBool(5, value);
+  set parallelWorker($core.bool value) => $_setBool(4, value);
   @$pb.TagNumber(10)
-  $core.bool hasParallelWorker() => $_has(5);
+  $core.bool hasParallelWorker() => $_has(4);
   @$pb.TagNumber(10)
   void clearParallelWorker() => $_clearField(10);
 
   /// Retry policy for failed activations. Unset means no retries.
   /// @gotags: json:"retry,omitempty" yaml:"retry,omitempty"
   @$pb.TagNumber(11)
-  WorkflowRetryConfig get retry => $_getN(6);
+  WorkflowRetryConfig get retry => $_getN(5);
   @$pb.TagNumber(11)
   set retry(WorkflowRetryConfig value) => $_setField(11, value);
   @$pb.TagNumber(11)
-  $core.bool hasRetry() => $_has(6);
+  $core.bool hasRetry() => $_has(5);
   @$pb.TagNumber(11)
   void clearRetry() => $_clearField(11);
   @$pb.TagNumber(11)
-  WorkflowRetryConfig ensureRetry() => $_ensure(6);
+  WorkflowRetryConfig ensureRetry() => $_ensure(5);
 
   /// Bounds a single activation of the node. 0 means no per-node timeout.
   /// @gotags: json:"timeout_seconds,omitempty" yaml:"timeout_seconds,omitempty"
   @$pb.TagNumber(12)
-  $core.int get timeoutSeconds => $_getIZ(7);
+  $core.int get timeoutSeconds => $_getIZ(6);
   @$pb.TagNumber(12)
-  set timeoutSeconds($core.int value) => $_setSignedInt32(7, value);
+  set timeoutSeconds($core.int value) => $_setSignedInt32(6, value);
   @$pb.TagNumber(12)
-  $core.bool hasTimeoutSeconds() => $_has(7);
+  $core.bool hasTimeoutSeconds() => $_has(6);
   @$pb.TagNumber(12)
   void clearTimeoutSeconds() => $_clearField(12);
 
@@ -1253,15 +1205,15 @@ class WorkflowNode extends $pb.GeneratedMessage {
   /// receives a string. Unset keeps the plain-text question.
   /// @gotags: json:"form,omitempty" yaml:"form,omitempty"
   @$pb.TagNumber(13)
-  HumanInputForm get form => $_getN(8);
+  HumanInputForm get form => $_getN(7);
   @$pb.TagNumber(13)
   set form(HumanInputForm value) => $_setField(13, value);
   @$pb.TagNumber(13)
-  $core.bool hasForm() => $_has(8);
+  $core.bool hasForm() => $_has(7);
   @$pb.TagNumber(13)
   void clearForm() => $_clearField(13);
   @$pb.TagNumber(13)
-  HumanInputForm ensureForm() => $_ensure(8);
+  HumanInputForm ensureForm() => $_ensure(7);
 }
 
 /// HumanInputForm is the form a HUMAN_INPUT node presents to an A2UI-capable

@@ -209,7 +209,6 @@ func TestValidateWorkflowAgent_RejectsInvalidGraphs(t *testing.T) {
 			name: "agent node without an agent_id reference",
 			mutate: func(pb *agentsv1.Agent) {
 				pb.Config.Workflow.Nodes[0].AgentId = ""
-				pb.Config.Workflow.Nodes[0].Agent = "step_a" // legacy name ref is never resolved
 			},
 			wantErr: "agent_id",
 		},

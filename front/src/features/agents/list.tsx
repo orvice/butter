@@ -107,12 +107,6 @@ const LIFECYCLE_BADGES: Record<
     className:
       'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   },
-  AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED: {
-    label: 'Migration required',
-    icon: CircleAlert,
-    className:
-      'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  },
   AGENT_LIFECYCLE_STATUS_PROVISIONING: {
     label: 'Provisioning',
     icon: LoaderCircle,

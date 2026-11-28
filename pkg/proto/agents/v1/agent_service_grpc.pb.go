@@ -31,7 +31,6 @@ const (
 	AgentService_ListAgentRuntimeStatuses_FullMethodName = "/agents.v1.AgentService/ListAgentRuntimeStatuses"
 	AgentService_CancelAgentInvocation_FullMethodName    = "/agents.v1.AgentService/CancelAgentInvocation"
 	AgentService_StreamAgent_FullMethodName              = "/agents.v1.AgentService/StreamAgent"
-	AgentService_VerifyAgentIDCutover_FullMethodName     = "/agents.v1.AgentService/VerifyAgentIDCutover"
 	AgentService_UpdateAgentConfiguration_FullMethodName = "/agents.v1.AgentService/UpdateAgentConfiguration"
 	AgentService_RestoreAgent_FullMethodName             = "/agents.v1.AgentService/RestoreAgent"
 	AgentService_GetAgentInvocation_FullMethodName       = "/agents.v1.AgentService/GetAgentInvocation"
@@ -80,14 +79,6 @@ type AgentServiceClient interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(ctx context.Context, in *StreamAgentRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamAgentResponse], error)
-	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-	// #241) across every workspace: it confirms all Agents carry valid,
-	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-	// workflow references remain, all child/workflow references resolve, no
-	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-	// jobs, automations) carry Agent IDs, and no runtime-name
-	// conflict violates the runner's naming constraints. Global admins only.
-	VerifyAgentIDCutover(ctx context.Context, in *VerifyAgentIDCutoverRequest, opts ...grpc.CallOption) (*VerifyAgentIDCutoverResponse, error)
 	// UpdateAgentConfiguration is the composite-save command: it coordinates an
 	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
 	// under a single durable operation while keeping ownership separate. The
@@ -248,16 +239,6 @@ func (c *agentServiceClient) StreamAgent(ctx context.Context, in *StreamAgentReq
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_StreamAgentClient = grpc.ServerStreamingClient[StreamAgentResponse]
 
-func (c *agentServiceClient) VerifyAgentIDCutover(ctx context.Context, in *VerifyAgentIDCutoverRequest, opts ...grpc.CallOption) (*VerifyAgentIDCutoverResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(VerifyAgentIDCutoverResponse)
-	err := c.cc.Invoke(ctx, AgentService_VerifyAgentIDCutover_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *agentServiceClient) UpdateAgentConfiguration(ctx context.Context, in *UpdateAgentConfigurationRequest, opts ...grpc.CallOption) (*UpdateAgentConfigurationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpdateAgentConfigurationResponse)
@@ -358,14 +339,6 @@ type AgentServiceServer interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(*StreamAgentRequest, grpc.ServerStreamingServer[StreamAgentResponse]) error
-	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-	// #241) across every workspace: it confirms all Agents carry valid,
-	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-	// workflow references remain, all child/workflow references resolve, no
-	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-	// jobs, automations) carry Agent IDs, and no runtime-name
-	// conflict violates the runner's naming constraints. Global admins only.
-	VerifyAgentIDCutover(context.Context, *VerifyAgentIDCutoverRequest) (*VerifyAgentIDCutoverResponse, error)
 	// UpdateAgentConfiguration is the composite-save command: it coordinates an
 	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
 	// under a single durable operation while keeping ownership separate. The
@@ -432,9 +405,6 @@ func (UnimplementedAgentServiceServer) CancelAgentInvocation(context.Context, *C
 }
 func (UnimplementedAgentServiceServer) StreamAgent(*StreamAgentRequest, grpc.ServerStreamingServer[StreamAgentResponse]) error {
 	return status.Error(codes.Unimplemented, "method StreamAgent not implemented")
-}
-func (UnimplementedAgentServiceServer) VerifyAgentIDCutover(context.Context, *VerifyAgentIDCutoverRequest) (*VerifyAgentIDCutoverResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method VerifyAgentIDCutover not implemented")
 }
 func (UnimplementedAgentServiceServer) UpdateAgentConfiguration(context.Context, *UpdateAgentConfigurationRequest) (*UpdateAgentConfigurationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateAgentConfiguration not implemented")
@@ -684,24 +654,6 @@ func _AgentService_StreamAgent_Handler(srv interface{}, stream grpc.ServerStream
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_StreamAgentServer = grpc.ServerStreamingServer[StreamAgentResponse]
 
-func _AgentService_VerifyAgentIDCutover_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(VerifyAgentIDCutoverRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(AgentServiceServer).VerifyAgentIDCutover(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: AgentService_VerifyAgentIDCutover_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AgentServiceServer).VerifyAgentIDCutover(ctx, req.(*VerifyAgentIDCutoverRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _AgentService_UpdateAgentConfiguration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpdateAgentConfigurationRequest)
 	if err := dec(in); err != nil {
@@ -860,10 +812,6 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CancelAgentInvocation",
 			Handler:    _AgentService_CancelAgentInvocation_Handler,
-		},
-		{
-			MethodName: "VerifyAgentIDCutover",
-			Handler:    _AgentService_VerifyAgentIDCutover_Handler,
 		},
 		{
 			MethodName: "UpdateAgentConfiguration",

@@ -46,8 +46,6 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $10.CancelAgentInvocationRequest request);
   $async.Future<$10.StreamAgentResponse> streamAgent(
       $pb.ServerContext ctx, $10.StreamAgentRequest request);
-  $async.Future<$10.VerifyAgentIDCutoverResponse> verifyAgentIDCutover(
-      $pb.ServerContext ctx, $10.VerifyAgentIDCutoverRequest request);
   $async.Future<$10.UpdateAgentConfigurationResponse> updateAgentConfiguration(
       $pb.ServerContext ctx, $10.UpdateAgentConfigurationRequest request);
   $async.Future<$10.RestoreAgentResponse> restoreAgent(
@@ -87,8 +85,6 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
         return $10.CancelAgentInvocationRequest();
       case 'StreamAgent':
         return $10.StreamAgentRequest();
-      case 'VerifyAgentIDCutover':
-        return $10.VerifyAgentIDCutoverRequest();
       case 'UpdateAgentConfiguration':
         return $10.UpdateAgentConfigurationRequest();
       case 'RestoreAgent':
@@ -137,9 +133,6 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
             ctx, request as $10.CancelAgentInvocationRequest);
       case 'StreamAgent':
         return streamAgent(ctx, request as $10.StreamAgentRequest);
-      case 'VerifyAgentIDCutover':
-        return verifyAgentIDCutover(
-            ctx, request as $10.VerifyAgentIDCutoverRequest);
       case 'UpdateAgentConfiguration':
         return updateAgentConfiguration(
             ctx, request as $10.UpdateAgentConfigurationRequest);

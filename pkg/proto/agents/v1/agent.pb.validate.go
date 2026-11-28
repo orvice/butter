@@ -80,40 +80,6 @@ func (m *Agent) validate(all bool) error {
 
 	// no validation rules for Description
 
-	for idx, item := range m.GetSubAgents() {
-		_, _ = idx, item
-
-		if all {
-			switch v := interface{}(item).(type) {
-			case interface{ ValidateAll() error }:
-				if err := v.ValidateAll(); err != nil {
-					errors = append(errors, AgentValidationError{
-						field:  fmt.Sprintf("SubAgents[%v]", idx),
-						reason: "embedded message failed validation",
-						cause:  err,
-					})
-				}
-			case interface{ Validate() error }:
-				if err := v.Validate(); err != nil {
-					errors = append(errors, AgentValidationError{
-						field:  fmt.Sprintf("SubAgents[%v]", idx),
-						reason: "embedded message failed validation",
-						cause:  err,
-					})
-				}
-			}
-		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
-			if err := v.Validate(); err != nil {
-				return AgentValidationError{
-					field:  fmt.Sprintf("SubAgents[%v]", idx),
-					reason: "embedded message failed validation",
-					cause:  err,
-				}
-			}
-		}
-
-	}
-
 	// no validation rules for Labels
 
 	// no validation rules for Metadata
@@ -160,8 +126,6 @@ func (m *Agent) validate(all bool) error {
 	// no validation rules for DisplayName
 
 	// no validation rules for LifecycleStatus
-
-	// no validation rules for LegacyName
 
 	// no validation rules for Version
 
@@ -1148,8 +1112,6 @@ func (m *WorkflowNode) validate(all bool) error {
 	// no validation rules for Name
 
 	// no validation rules for Kind
-
-	// no validation rules for Agent
 
 	// no validation rules for Question
 

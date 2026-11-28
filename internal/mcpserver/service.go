@@ -485,21 +485,7 @@ func redactAgent(agent *agentsv1.Agent) *agentsv1.Agent {
 	clone := proto.Clone(agent).(*agentsv1.Agent)
 	clone.Metadata = redactMap(clone.GetMetadata())
 	redactAgentConfig(clone.GetConfig())
-	for _, sub := range clone.GetSubAgents() {
-		redactAgentInPlace(sub)
-	}
 	return clone
-}
-
-func redactAgentInPlace(agent *agentsv1.Agent) {
-	if agent == nil {
-		return
-	}
-	agent.Metadata = redactMap(agent.GetMetadata())
-	redactAgentConfig(agent.GetConfig())
-	for _, sub := range agent.GetSubAgents() {
-		redactAgentInPlace(sub)
-	}
 }
 
 func redactAgentConfig(cfg *agentsv1.AgentConfig) {

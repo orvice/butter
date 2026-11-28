@@ -148,12 +148,6 @@ class AgentLifecycleStatus extends $pb.ProtobufEnum {
       AgentLifecycleStatus._(
           1, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_ACTIVE');
 
-  /// The agent (or a transitive dependency) lacks a complete Agent ID and
-  /// cannot be used until the V2 migration is applied.
-  static const AgentLifecycleStatus AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED =
-      AgentLifecycleStatus._(
-          2, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED');
-
   /// The DB row exists but the agent's initial Agent Content has not yet been
   /// committed, validated, and published. A create Saga holds the agent here
   /// until it activates. Not runnable.
@@ -182,7 +176,6 @@ class AgentLifecycleStatus extends $pb.ProtobufEnum {
   static const $core.List<AgentLifecycleStatus> values = <AgentLifecycleStatus>[
     AGENT_LIFECYCLE_STATUS_UNSPECIFIED,
     AGENT_LIFECYCLE_STATUS_ACTIVE,
-    AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED,
     AGENT_LIFECYCLE_STATUS_PROVISIONING,
     AGENT_LIFECYCLE_STATUS_ERROR,
     AGENT_LIFECYCLE_STATUS_DELETING,

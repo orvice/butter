@@ -9,8 +9,7 @@ epic in issue #210.
 
 > **Historical note (issue #241):** the Agent-ID rollout steps below
 > (AssignAgentID, migration readiness, MigrateAgentsV2) describe a completed
-> migration. Those RPCs are retired and return `Unimplemented`; use
-> `VerifyAgentIDCutover` for post-cutover diagnostics
+> migration. Those RPCs have been removed
 > ([ADR-0010](adr/0010-agent-id-as-logical-persistence-key.md)). The
 > onboarding/offboarding procedures remain current.
 
@@ -18,9 +17,8 @@ epic in issue #210.
 
 The Agent-ID compatibility and V2 migration phases described in earlier
 versions of this guide are complete. `AssignAgentID`, `GetMigrationReadiness`,
-and `MigrateAgentsV2` are retired and return `Unimplemented`; use
-`VerifyAgentIDCutover` for read-only diagnostics. Do not follow the old
-assignment/readiness steps or attempt to invoke those RPCs.
+and `MigrateAgentsV2` have been removed. Do not follow the old
+assignment/readiness steps.
 
 The current repository-binding workflow is independent per workspace: an
 owner/admin binds a repository, validates its credential, and then chooses

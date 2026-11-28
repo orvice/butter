@@ -88,22 +88,25 @@ const AgentLifecycleStatus$json = {
   '2': [
     {'1': 'AGENT_LIFECYCLE_STATUS_UNSPECIFIED', '2': 0},
     {'1': 'AGENT_LIFECYCLE_STATUS_ACTIVE', '2': 1},
-    {'1': 'AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED', '2': 2},
     {'1': 'AGENT_LIFECYCLE_STATUS_PROVISIONING', '2': 3},
     {'1': 'AGENT_LIFECYCLE_STATUS_ERROR', '2': 4},
     {'1': 'AGENT_LIFECYCLE_STATUS_DELETING', '2': 5},
     {'1': 'AGENT_LIFECYCLE_STATUS_DELETED', '2': 6},
   ],
+  '4': [
+    {'1': 2, '2': 2},
+  ],
+  '5': ['AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED'],
 };
 
 /// Descriptor for `AgentLifecycleStatus`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List agentLifecycleStatusDescriptor = $convert.base64Decode(
     'ChRBZ2VudExpZmVjeWNsZVN0YXR1cxImCiJBR0VOVF9MSUZFQ1lDTEVfU1RBVFVTX1VOU1BFQ0'
-    'lGSUVEEAASIQodQUdFTlRfTElGRUNZQ0xFX1NUQVRVU19BQ1RJVkUQARItCilBR0VOVF9MSUZF'
-    'Q1lDTEVfU1RBVFVTX01JR1JBVElPTl9SRVFVSVJFRBACEicKI0FHRU5UX0xJRkVDWUNMRV9TVE'
-    'FUVVNfUFJPVklTSU9OSU5HEAMSIAocQUdFTlRfTElGRUNZQ0xFX1NUQVRVU19FUlJPUhAEEiMK'
-    'H0FHRU5UX0xJRkVDWUNMRV9TVEFUVVNfREVMRVRJTkcQBRIiCh5BR0VOVF9MSUZFQ1lDTEVfU1'
-    'RBVFVTX0RFTEVURUQQBg==');
+    'lGSUVEEAASIQodQUdFTlRfTElGRUNZQ0xFX1NUQVRVU19BQ1RJVkUQARInCiNBR0VOVF9MSUZF'
+    'Q1lDTEVfU1RBVFVTX1BST1ZJU0lPTklORxADEiAKHEFHRU5UX0xJRkVDWUNMRV9TVEFUVVNfRV'
+    'JST1IQBBIjCh9BR0VOVF9MSUZFQ1lDTEVfU1RBVFVTX0RFTEVUSU5HEAUSIgoeQUdFTlRfTElG'
+    'RUNZQ0xFX1NUQVRVU19ERUxFVEVEEAYiBAgCEAIqKUFHRU5UX0xJRkVDWUNMRV9TVEFUVVNfTU'
+    'lHUkFUSU9OX1JFUVVJUkVE');
 
 @$core.Deprecated('Use agentTypeDescriptor instead')
 const AgentType$json = {
@@ -251,15 +254,6 @@ const Agent$json = {
     {'1': 'name', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'name'},
     {'1': 'description', '3': 2, '4': 1, '5': 9, '10': 'description'},
     {
-      '1': 'sub_agents',
-      '3': 3,
-      '4': 3,
-      '5': 11,
-      '6': '.agents.v1.Agent',
-      '8': {'3': true},
-      '10': 'subAgents',
-    },
-    {
       '1': 'labels',
       '3': 4,
       '4': 3,
@@ -311,7 +305,6 @@ const Agent$json = {
       '6': '.agents.v1.AgentLifecycleStatus',
       '10': 'lifecycleStatus'
     },
-    {'1': 'legacy_name', '3': 27, '4': 1, '5': 9, '10': 'legacyName'},
     {'1': 'version', '3': 28, '4': 1, '5': 3, '10': 'version'},
     {
       '1': 'created_at',
@@ -340,6 +333,11 @@ const Agent$json = {
     {'1': 'workspace_id', '3': 100, '4': 1, '5': 9, '10': 'workspaceId'},
   ],
   '3': [Agent_LabelsEntry$json, Agent_MetadataEntry$json],
+  '9': [
+    {'1': 3, '2': 4},
+    {'1': 27, '2': 28},
+  ],
+  '10': ['sub_agents', 'legacy_name'],
 };
 
 @$core.Deprecated('Use agentDescriptor instead')
@@ -365,24 +363,23 @@ const Agent_MetadataEntry$json = {
 /// Descriptor for `Agent`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List agentDescriptor = $convert.base64Decode(
     'CgVBZ2VudBIhCgRuYW1lGAEgASgJQg36QgpyCBABWgR1c2VyUgRuYW1lEiAKC2Rlc2NyaXB0aW'
-    '9uGAIgASgJUgtkZXNjcmlwdGlvbhIzCgpzdWJfYWdlbnRzGAMgAygLMhAuYWdlbnRzLnYxLkFn'
-    'ZW50QgIYAVIJc3ViQWdlbnRzEjQKBmxhYmVscxgEIAMoCzIcLmFnZW50cy52MS5BZ2VudC5MYW'
-    'JlbHNFbnRyeVIGbGFiZWxzEjoKCG1ldGFkYXRhGAUgAygLMh4uYWdlbnRzLnYxLkFnZW50Lk1l'
-    'dGFkYXRhRW50cnlSCG1ldGFkYXRhEi4KBmNvbmZpZxgGIAEoCzIWLmFnZW50cy52MS5BZ2VudE'
-    'NvbmZpZ1IGY29uZmlnEigKBHR5cGUYFCABKA4yFC5hZ2VudHMudjEuQWdlbnRUeXBlUgR0eXBl'
-    'Eh0KCmVuYWJsZV9hMmEYFSABKAhSCWVuYWJsZUEyYRIqChFlbmFibGVfb3BlbmFpX2FwaRgWIA'
-    'EoCFIPZW5hYmxlT3BlbmFpQXBpEh8KC2VuYWJsZV9hZ3VpGCAgASgIUgplbmFibGVBZ3VpEhkK'
-    'CGFnZW50X2lkGBcgASgJUgdhZ2VudElkEiEKDGRpc3BsYXlfbmFtZRgYIAEoCVILZGlzcGxheU'
-    '5hbWUSJgoPY2hpbGRfYWdlbnRfaWRzGBkgAygJUg1jaGlsZEFnZW50SWRzEkoKEGxpZmVjeWNs'
-    'ZV9zdGF0dXMYGiABKA4yHy5hZ2VudHMudjEuQWdlbnRMaWZlY3ljbGVTdGF0dXNSD2xpZmVjeW'
-    'NsZVN0YXR1cxIfCgtsZWdhY3lfbmFtZRgbIAEoCVIKbGVnYWN5TmFtZRIYCgd2ZXJzaW9uGBwg'
-    'ASgDUgd2ZXJzaW9uEjkKCmNyZWF0ZWRfYXQYHSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZX'
-    'N0YW1wUgljcmVhdGVkQXQSOQoKdXBkYXRlZF9hdBgeIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5U'
-    'aW1lc3RhbXBSCXVwZGF0ZWRBdBI5CgpkZWxldGVkX2F0GB8gASgLMhouZ29vZ2xlLnByb3RvYn'
-    'VmLlRpbWVzdGFtcFIJZGVsZXRlZEF0EiEKDHdvcmtzcGFjZV9pZBhkIAEoCVILd29ya3NwYWNl'
-    'SWQaOQoLTGFiZWxzRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlSBXZhbH'
-    'VlOgI4ARo7Cg1NZXRhZGF0YUVudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgJ'
-    'UgV2YWx1ZToCOAE=');
+    '9uGAIgASgJUgtkZXNjcmlwdGlvbhI0CgZsYWJlbHMYBCADKAsyHC5hZ2VudHMudjEuQWdlbnQu'
+    'TGFiZWxzRW50cnlSBmxhYmVscxI6CghtZXRhZGF0YRgFIAMoCzIeLmFnZW50cy52MS5BZ2VudC'
+    '5NZXRhZGF0YUVudHJ5UghtZXRhZGF0YRIuCgZjb25maWcYBiABKAsyFi5hZ2VudHMudjEuQWdl'
+    'bnRDb25maWdSBmNvbmZpZxIoCgR0eXBlGBQgASgOMhQuYWdlbnRzLnYxLkFnZW50VHlwZVIEdH'
+    'lwZRIdCgplbmFibGVfYTJhGBUgASgIUgllbmFibGVBMmESKgoRZW5hYmxlX29wZW5haV9hcGkY'
+    'FiABKAhSD2VuYWJsZU9wZW5haUFwaRIfCgtlbmFibGVfYWd1aRggIAEoCFIKZW5hYmxlQWd1aR'
+    'IZCghhZ2VudF9pZBgXIAEoCVIHYWdlbnRJZBIhCgxkaXNwbGF5X25hbWUYGCABKAlSC2Rpc3Bs'
+    'YXlOYW1lEiYKD2NoaWxkX2FnZW50X2lkcxgZIAMoCVINY2hpbGRBZ2VudElkcxJKChBsaWZlY3'
+    'ljbGVfc3RhdHVzGBogASgOMh8uYWdlbnRzLnYxLkFnZW50TGlmZWN5Y2xlU3RhdHVzUg9saWZl'
+    'Y3ljbGVTdGF0dXMSGAoHdmVyc2lvbhgcIAEoA1IHdmVyc2lvbhI5CgpjcmVhdGVkX2F0GB0gAS'
+    'gLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0EjkKCnVwZGF0ZWRfYXQY'
+    'HiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgl1cGRhdGVkQXQSOQoKZGVsZXRlZF'
+    '9hdBgfIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWRlbGV0ZWRBdBIhCgx3b3Jr'
+    'c3BhY2VfaWQYZCABKAlSC3dvcmtzcGFjZUlkGjkKC0xhYmVsc0VudHJ5EhAKA2tleRgBIAEoCV'
+    'IDa2V5EhQKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAEaOwoNTWV0YWRhdGFFbnRyeRIQCgNrZXkY'
+    'ASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoCVIFdmFsdWU6AjgBSgQIAxAESgQIGxAcUgpzdWJfYW'
+    'dlbnRzUgtsZWdhY3lfbmFtZQ==');
 
 @$core.Deprecated('Use agentConfigDescriptor instead')
 const AgentConfig$json = {
@@ -641,14 +638,6 @@ const WorkflowNode$json = {
       '6': '.agents.v1.WorkflowNodeKind',
       '10': 'kind'
     },
-    {
-      '1': 'agent',
-      '3': 3,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'agent',
-    },
     {'1': 'question', '3': 4, '4': 1, '5': 9, '10': 'question'},
     {'1': 'agent_id', '3': 5, '4': 1, '5': 9, '10': 'agentId'},
     {'1': 'parallel_worker', '3': 10, '4': 1, '5': 8, '10': 'parallelWorker'},
@@ -670,17 +659,21 @@ const WorkflowNode$json = {
       '10': 'form'
     },
   ],
+  '9': [
+    {'1': 3, '2': 4},
+  ],
+  '10': ['agent'],
 };
 
 /// Descriptor for `WorkflowNode`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List workflowNodeDescriptor = $convert.base64Decode(
     'CgxXb3JrZmxvd05vZGUSEgoEbmFtZRgBIAEoCVIEbmFtZRIvCgRraW5kGAIgASgOMhsuYWdlbn'
-    'RzLnYxLldvcmtmbG93Tm9kZUtpbmRSBGtpbmQSGAoFYWdlbnQYAyABKAlCAhgBUgVhZ2VudBIa'
-    'CghxdWVzdGlvbhgEIAEoCVIIcXVlc3Rpb24SGQoIYWdlbnRfaWQYBSABKAlSB2FnZW50SWQSJw'
-    'oPcGFyYWxsZWxfd29ya2VyGAogASgIUg5wYXJhbGxlbFdvcmtlchI0CgVyZXRyeRgLIAEoCzIe'
-    'LmFnZW50cy52MS5Xb3JrZmxvd1JldHJ5Q29uZmlnUgVyZXRyeRInCg90aW1lb3V0X3NlY29uZH'
-    'MYDCABKAVSDnRpbWVvdXRTZWNvbmRzEi0KBGZvcm0YDSABKAsyGS5hZ2VudHMudjEuSHVtYW5J'
-    'bnB1dEZvcm1SBGZvcm0=');
+    'RzLnYxLldvcmtmbG93Tm9kZUtpbmRSBGtpbmQSGgoIcXVlc3Rpb24YBCABKAlSCHF1ZXN0aW9u'
+    'EhkKCGFnZW50X2lkGAUgASgJUgdhZ2VudElkEicKD3BhcmFsbGVsX3dvcmtlchgKIAEoCFIOcG'
+    'FyYWxsZWxXb3JrZXISNAoFcmV0cnkYCyABKAsyHi5hZ2VudHMudjEuV29ya2Zsb3dSZXRyeUNv'
+    'bmZpZ1IFcmV0cnkSJwoPdGltZW91dF9zZWNvbmRzGAwgASgFUg50aW1lb3V0U2Vjb25kcxItCg'
+    'Rmb3JtGA0gASgLMhkuYWdlbnRzLnYxLkh1bWFuSW5wdXRGb3JtUgRmb3JtSgQIAxAEUgVhZ2Vu'
+    'dA==');
 
 @$core.Deprecated('Use humanInputFormDescriptor instead')
 const HumanInputForm$json = {

@@ -50,14 +50,6 @@ service AgentService {
   // gets typed cancellation / failed-precondition codes instead of an
   // ad-hoc string payload.
   rpc StreamAgent(StreamAgentRequest) returns (stream StreamAgentResponse);
-  // VerifyAgentIDCutover runs the read-only final cutover verifier (issue
-  // #241) across every workspace: it confirms all Agents carry valid,
-  // workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
-  // workflow references remain, all child/workflow references resolve, no
-  // Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-  // jobs, automations) carry Agent IDs, and no runtime-name
-  // conflict violates the runner's naming constraints. Global admins only.
-  rpc VerifyAgentIDCutover(VerifyAgentIDCutoverRequest) returns (VerifyAgentIDCutoverResponse);
 
   // UpdateAgentConfiguration is the composite-save command: it coordinates an
   // Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
@@ -459,40 +451,6 @@ message DeleteAgentResponse {
   // The durable tombstone operation. Nil only when lifecycle Saga support is
   // unavailable and the legacy single-step path is used.
   AgentOperation operation = 1;
-}
-
-// --- VerifyAgentIDCutover messages (issue #241) ---
-
-message VerifyAgentIDCutoverRequest {}
-
-// AgentIDCutoverFinding is one actionable diagnostic from the final cutover
-// verifier: exactly which entity in which workspace still violates the
-// agent_id contract, and why.
-message AgentIDCutoverFinding {
-  // Workspace the offending entity belongs to.
-  string workspace_id = 1;
-  // Machine-readable check name: "agent_id_missing", "agent_id_invalid",
-  // "agent_id_duplicate", "embedded_sub_agents", "workflow_legacy_agent_ref",
-  // "child_agent_id_unresolved", "workflow_agent_id_unresolved",
-  // "lifecycle_migration_required", "channel_agent_id_missing",
-  // "cron_agent_id_missing", "automation_agent_id_missing", or
-  // "runtime_name_conflict".
-  string check = 2;
-  // Kind of the offending entity: "agent", "channel", "cron_job", or
-  // "automation".
-  string entity_kind = 3;
-  // Identifier of the offending entity (agent_id or name for agents, record
-  // ID for consumer records).
-  string entity = 4;
-  // Human-readable diagnostic with enough context to fix the record.
-  string detail = 5;
-}
-
-message VerifyAgentIDCutoverResponse {
-  // True when every check passed and the legacy compatibility paths are safe
-  // to retire in this deployment.
-  bool passed = 1;
-  repeated AgentIDCutoverFinding findings = 2;
 }
 
 message InvokeAgentRequest {

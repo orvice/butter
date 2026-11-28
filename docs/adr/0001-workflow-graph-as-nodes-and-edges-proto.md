@@ -22,10 +22,8 @@ phase 2.
 
 After the Agent ID cutover (issue #241), every AGENT node must set
 `WorkflowNode.agent_id`. The runtime resolves that ID from the workspace Agent
-pool; it never resolves the deprecated `WorkflowNode.agent` name field.
+pool. The former name-based `WorkflowNode.agent` field (3) and the embedded
+`Agent.sub_agents` tree (3) have been removed from the proto and their field
+numbers reserved.
 
-Workflow child Agents are independent records referenced through IDs. Embedded
-`sub_agents` remain readable only so historical records can be decoded, but they
-are rejected when changed and are never consumed while constructing a runtime
-Agent. The migration-era `MigrateAgentsV2` RPC is retired and returns
-`Unimplemented`; `VerifyAgentIDCutover` is the read-only diagnostic surface.
+Workflow child Agents are independent records referenced through IDs.

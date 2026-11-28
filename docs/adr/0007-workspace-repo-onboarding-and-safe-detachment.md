@@ -97,7 +97,7 @@ touch no other tenant, so workspaces migrate on their own schedule.
   read/agent write failure aborts the detach *before* the binding is removed, so
   a retry is safe.
 - **Agent-ID rollout is complete.** Repository paths use the immutable
-  `agent_id`; the former assignment/readiness/V2 migration RPCs are retired.
-  Remaining cutover problems are reported by `VerifyAgentIDCutover`. See
+  `agent_id`; the former assignment/readiness/V2 migration RPCs and the
+  cutover verifier have been removed. See
   `docs/repo-binding-migration.md` for the current onboarding and detach
   procedures.
