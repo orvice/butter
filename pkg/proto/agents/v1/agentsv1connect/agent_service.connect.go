@@ -81,15 +81,6 @@ const (
 	// AgentServiceStreamAgentProcedure is the fully-qualified name of the AgentService's StreamAgent
 	// RPC.
 	AgentServiceStreamAgentProcedure = "/agents.v1.AgentService/StreamAgent"
-	// AgentServiceAssignAgentIDProcedure is the fully-qualified name of the AgentService's
-	// AssignAgentID RPC.
-	AgentServiceAssignAgentIDProcedure = "/agents.v1.AgentService/AssignAgentID"
-	// AgentServiceGetMigrationReadinessProcedure is the fully-qualified name of the AgentService's
-	// GetMigrationReadiness RPC.
-	AgentServiceGetMigrationReadinessProcedure = "/agents.v1.AgentService/GetMigrationReadiness"
-	// AgentServiceMigrateAgentsV2Procedure is the fully-qualified name of the AgentService's
-	// MigrateAgentsV2 RPC.
-	AgentServiceMigrateAgentsV2Procedure = "/agents.v1.AgentService/MigrateAgentsV2"
 	// AgentServiceVerifyAgentIDCutoverProcedure is the fully-qualified name of the AgentService's
 	// VerifyAgentIDCutover RPC.
 	AgentServiceVerifyAgentIDCutoverProcedure = "/agents.v1.AgentService/VerifyAgentIDCutover"
@@ -299,24 +290,6 @@ type AgentServiceClient interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(context.Context, *connect.Request[v1.StreamAgentRequest]) (*connect.ServerStreamForClient[v1.StreamAgentResponse], error)
-	// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-	// every Agent carries an immutable agent_id assigned at creation, and the
-	// repository no longer resolves Agents by name. Always returns
-	// Unimplemented.
-	//
-	// Deprecated: do not use.
-	AssignAgentID(context.Context, *connect.Request[v1.AssignAgentIDRequest]) (*connect.Response[v1.AssignAgentIDResponse], error)
-	// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-	// for post-cutover diagnostics. Always returns Unimplemented.
-	//
-	// Deprecated: do not use.
-	GetMigrationReadiness(context.Context, *connect.Request[v1.GetMigrationReadinessRequest]) (*connect.Response[v1.GetMigrationReadinessResponse], error)
-	// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-	// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-	// Always returns Unimplemented.
-	//
-	// Deprecated: do not use.
-	MigrateAgentsV2(context.Context, *connect.Request[v1.MigrateAgentsV2Request]) (*connect.Response[v1.MigrateAgentsV2Response], error)
 	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
 	// #241) across every workspace: it confirms all Agents carry valid,
 	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
@@ -431,24 +404,6 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("StreamAgent")),
 			connect.WithClientOptions(opts...),
 		),
-		assignAgentID: connect.NewClient[v1.AssignAgentIDRequest, v1.AssignAgentIDResponse](
-			httpClient,
-			baseURL+AgentServiceAssignAgentIDProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("AssignAgentID")),
-			connect.WithClientOptions(opts...),
-		),
-		getMigrationReadiness: connect.NewClient[v1.GetMigrationReadinessRequest, v1.GetMigrationReadinessResponse](
-			httpClient,
-			baseURL+AgentServiceGetMigrationReadinessProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("GetMigrationReadiness")),
-			connect.WithClientOptions(opts...),
-		),
-		migrateAgentsV2: connect.NewClient[v1.MigrateAgentsV2Request, v1.MigrateAgentsV2Response](
-			httpClient,
-			baseURL+AgentServiceMigrateAgentsV2Procedure,
-			connect.WithSchema(agentServiceMethods.ByName("MigrateAgentsV2")),
-			connect.WithClientOptions(opts...),
-		),
 		verifyAgentIDCutover: connect.NewClient[v1.VerifyAgentIDCutoverRequest, v1.VerifyAgentIDCutoverResponse](
 			httpClient,
 			baseURL+AgentServiceVerifyAgentIDCutoverProcedure,
@@ -508,9 +463,6 @@ type agentServiceClient struct {
 	listAgentRuntimeStatuses *connect.Client[v1.ListAgentRuntimeStatusesRequest, v1.ListAgentRuntimeStatusesResponse]
 	cancelAgentInvocation    *connect.Client[v1.CancelAgentInvocationRequest, v1.CancelAgentInvocationResponse]
 	streamAgent              *connect.Client[v1.StreamAgentRequest, v1.StreamAgentResponse]
-	assignAgentID            *connect.Client[v1.AssignAgentIDRequest, v1.AssignAgentIDResponse]
-	getMigrationReadiness    *connect.Client[v1.GetMigrationReadinessRequest, v1.GetMigrationReadinessResponse]
-	migrateAgentsV2          *connect.Client[v1.MigrateAgentsV2Request, v1.MigrateAgentsV2Response]
 	verifyAgentIDCutover     *connect.Client[v1.VerifyAgentIDCutoverRequest, v1.VerifyAgentIDCutoverResponse]
 	updateAgentConfiguration *connect.Client[v1.UpdateAgentConfigurationRequest, v1.UpdateAgentConfigurationResponse]
 	restoreAgent             *connect.Client[v1.RestoreAgentRequest, v1.RestoreAgentResponse]
@@ -578,27 +530,6 @@ func (c *agentServiceClient) CancelAgentInvocation(ctx context.Context, req *con
 // StreamAgent calls agents.v1.AgentService.StreamAgent.
 func (c *agentServiceClient) StreamAgent(ctx context.Context, req *connect.Request[v1.StreamAgentRequest]) (*connect.ServerStreamForClient[v1.StreamAgentResponse], error) {
 	return c.streamAgent.CallServerStream(ctx, req)
-}
-
-// AssignAgentID calls agents.v1.AgentService.AssignAgentID.
-//
-// Deprecated: do not use.
-func (c *agentServiceClient) AssignAgentID(ctx context.Context, req *connect.Request[v1.AssignAgentIDRequest]) (*connect.Response[v1.AssignAgentIDResponse], error) {
-	return c.assignAgentID.CallUnary(ctx, req)
-}
-
-// GetMigrationReadiness calls agents.v1.AgentService.GetMigrationReadiness.
-//
-// Deprecated: do not use.
-func (c *agentServiceClient) GetMigrationReadiness(ctx context.Context, req *connect.Request[v1.GetMigrationReadinessRequest]) (*connect.Response[v1.GetMigrationReadinessResponse], error) {
-	return c.getMigrationReadiness.CallUnary(ctx, req)
-}
-
-// MigrateAgentsV2 calls agents.v1.AgentService.MigrateAgentsV2.
-//
-// Deprecated: do not use.
-func (c *agentServiceClient) MigrateAgentsV2(ctx context.Context, req *connect.Request[v1.MigrateAgentsV2Request]) (*connect.Response[v1.MigrateAgentsV2Response], error) {
-	return c.migrateAgentsV2.CallUnary(ctx, req)
 }
 
 // VerifyAgentIDCutover calls agents.v1.AgentService.VerifyAgentIDCutover.
@@ -672,24 +603,6 @@ type AgentServiceHandler interface {
 	// gets typed cancellation / failed-precondition codes instead of an
 	// ad-hoc string payload.
 	StreamAgent(context.Context, *connect.Request[v1.StreamAgentRequest], *connect.ServerStream[v1.StreamAgentResponse]) error
-	// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-	// every Agent carries an immutable agent_id assigned at creation, and the
-	// repository no longer resolves Agents by name. Always returns
-	// Unimplemented.
-	//
-	// Deprecated: do not use.
-	AssignAgentID(context.Context, *connect.Request[v1.AssignAgentIDRequest]) (*connect.Response[v1.AssignAgentIDResponse], error)
-	// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-	// for post-cutover diagnostics. Always returns Unimplemented.
-	//
-	// Deprecated: do not use.
-	GetMigrationReadiness(context.Context, *connect.Request[v1.GetMigrationReadinessRequest]) (*connect.Response[v1.GetMigrationReadinessResponse], error)
-	// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-	// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-	// Always returns Unimplemented.
-	//
-	// Deprecated: do not use.
-	MigrateAgentsV2(context.Context, *connect.Request[v1.MigrateAgentsV2Request]) (*connect.Response[v1.MigrateAgentsV2Response], error)
 	// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
 	// #241) across every workspace: it confirms all Agents carry valid,
 	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
@@ -800,24 +713,6 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("StreamAgent")),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentServiceAssignAgentIDHandler := connect.NewUnaryHandler(
-		AgentServiceAssignAgentIDProcedure,
-		svc.AssignAgentID,
-		connect.WithSchema(agentServiceMethods.ByName("AssignAgentID")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceGetMigrationReadinessHandler := connect.NewUnaryHandler(
-		AgentServiceGetMigrationReadinessProcedure,
-		svc.GetMigrationReadiness,
-		connect.WithSchema(agentServiceMethods.ByName("GetMigrationReadiness")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceMigrateAgentsV2Handler := connect.NewUnaryHandler(
-		AgentServiceMigrateAgentsV2Procedure,
-		svc.MigrateAgentsV2,
-		connect.WithSchema(agentServiceMethods.ByName("MigrateAgentsV2")),
-		connect.WithHandlerOptions(opts...),
-	)
 	agentServiceVerifyAgentIDCutoverHandler := connect.NewUnaryHandler(
 		AgentServiceVerifyAgentIDCutoverProcedure,
 		svc.VerifyAgentIDCutover,
@@ -886,12 +781,6 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceCancelAgentInvocationHandler.ServeHTTP(w, r)
 		case AgentServiceStreamAgentProcedure:
 			agentServiceStreamAgentHandler.ServeHTTP(w, r)
-		case AgentServiceAssignAgentIDProcedure:
-			agentServiceAssignAgentIDHandler.ServeHTTP(w, r)
-		case AgentServiceGetMigrationReadinessProcedure:
-			agentServiceGetMigrationReadinessHandler.ServeHTTP(w, r)
-		case AgentServiceMigrateAgentsV2Procedure:
-			agentServiceMigrateAgentsV2Handler.ServeHTTP(w, r)
 		case AgentServiceVerifyAgentIDCutoverProcedure:
 			agentServiceVerifyAgentIDCutoverHandler.ServeHTTP(w, r)
 		case AgentServiceUpdateAgentConfigurationProcedure:
@@ -961,18 +850,6 @@ func (UnimplementedAgentServiceHandler) CancelAgentInvocation(context.Context, *
 
 func (UnimplementedAgentServiceHandler) StreamAgent(context.Context, *connect.Request[v1.StreamAgentRequest], *connect.ServerStream[v1.StreamAgentResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.StreamAgent is not implemented"))
-}
-
-func (UnimplementedAgentServiceHandler) AssignAgentID(context.Context, *connect.Request[v1.AssignAgentIDRequest]) (*connect.Response[v1.AssignAgentIDResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.AssignAgentID is not implemented"))
-}
-
-func (UnimplementedAgentServiceHandler) GetMigrationReadiness(context.Context, *connect.Request[v1.GetMigrationReadinessRequest]) (*connect.Response[v1.GetMigrationReadinessResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.GetMigrationReadiness is not implemented"))
-}
-
-func (UnimplementedAgentServiceHandler) MigrateAgentsV2(context.Context, *connect.Request[v1.MigrateAgentsV2Request]) (*connect.Response[v1.MigrateAgentsV2Response], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.MigrateAgentsV2 is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error) {

@@ -46,12 +46,6 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $10.CancelAgentInvocationRequest request);
   $async.Future<$10.StreamAgentResponse> streamAgent(
       $pb.ServerContext ctx, $10.StreamAgentRequest request);
-  $async.Future<$10.AssignAgentIDResponse> assignAgentID(
-      $pb.ServerContext ctx, $10.AssignAgentIDRequest request);
-  $async.Future<$10.GetMigrationReadinessResponse> getMigrationReadiness(
-      $pb.ServerContext ctx, $10.GetMigrationReadinessRequest request);
-  $async.Future<$10.MigrateAgentsV2Response> migrateAgentsV2(
-      $pb.ServerContext ctx, $10.MigrateAgentsV2Request request);
   $async.Future<$10.VerifyAgentIDCutoverResponse> verifyAgentIDCutover(
       $pb.ServerContext ctx, $10.VerifyAgentIDCutoverRequest request);
   $async.Future<$10.UpdateAgentConfigurationResponse> updateAgentConfiguration(
@@ -93,12 +87,6 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
         return $10.CancelAgentInvocationRequest();
       case 'StreamAgent':
         return $10.StreamAgentRequest();
-      case 'AssignAgentID':
-        return $10.AssignAgentIDRequest();
-      case 'GetMigrationReadiness':
-        return $10.GetMigrationReadinessRequest();
-      case 'MigrateAgentsV2':
-        return $10.MigrateAgentsV2Request();
       case 'VerifyAgentIDCutover':
         return $10.VerifyAgentIDCutoverRequest();
       case 'UpdateAgentConfiguration':
@@ -149,13 +137,6 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
             ctx, request as $10.CancelAgentInvocationRequest);
       case 'StreamAgent':
         return streamAgent(ctx, request as $10.StreamAgentRequest);
-      case 'AssignAgentID':
-        return assignAgentID(ctx, request as $10.AssignAgentIDRequest);
-      case 'GetMigrationReadiness':
-        return getMigrationReadiness(
-            ctx, request as $10.GetMigrationReadinessRequest);
-      case 'MigrateAgentsV2':
-        return migrateAgentsV2(ctx, request as $10.MigrateAgentsV2Request);
       case 'VerifyAgentIDCutover':
         return verifyAgentIDCutover(
             ctx, request as $10.VerifyAgentIDCutoverRequest);

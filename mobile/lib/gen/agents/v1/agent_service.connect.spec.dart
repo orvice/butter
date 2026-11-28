@@ -118,36 +118,6 @@ abstract final class AgentService {
     agentsv1agent_service.StreamAgentResponse.new,
   );
 
-  /// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-  /// every Agent carries an immutable agent_id assigned at creation, and the
-  /// repository no longer resolves Agents by name. Always returns
-  /// Unimplemented.
-  static const assignAgentID = connect.Spec(
-    '/$name/AssignAgentID',
-    connect.StreamType.unary,
-    agentsv1agent_service.AssignAgentIDRequest.new,
-    agentsv1agent_service.AssignAgentIDResponse.new,
-  );
-
-  /// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-  /// for post-cutover diagnostics. Always returns Unimplemented.
-  static const getMigrationReadiness = connect.Spec(
-    '/$name/GetMigrationReadiness',
-    connect.StreamType.unary,
-    agentsv1agent_service.GetMigrationReadinessRequest.new,
-    agentsv1agent_service.GetMigrationReadinessResponse.new,
-  );
-
-  /// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-  /// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-  /// Always returns Unimplemented.
-  static const migrateAgentsV2 = connect.Spec(
-    '/$name/MigrateAgentsV2',
-    connect.StreamType.unary,
-    agentsv1agent_service.MigrateAgentsV2Request.new,
-    agentsv1agent_service.MigrateAgentsV2Response.new,
-  );
-
   /// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
   /// #241) across every workspace: it confirms all Agents carry valid,
   /// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based

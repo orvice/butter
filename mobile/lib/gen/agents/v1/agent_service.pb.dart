@@ -411,11 +411,9 @@ class AgentRuntimeStatus extends $pb.GeneratedMessage {
 
 class GetAgentRuntimeStatusRequest extends $pb.GeneratedMessage {
   factory GetAgentRuntimeStatusRequest({
-    @$core.Deprecated('This field is deprecated.') $core.String? name,
     $core.String? agentId,
   }) {
     final result = GetAgentRuntimeStatusRequest._();
-    if (name != null) result.name = name;
     if (agentId != null) result.agentId = agentId;
     return result;
   }
@@ -433,7 +431,6 @@ class GetAgentRuntimeStatusRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'GetAgentRuntimeStatusRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: GetAgentRuntimeStatusRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'agentId')
     ..hasRequiredFields = false;
 
@@ -465,28 +462,13 @@ class GetAgentRuntimeStatusRequest extends $pb.GeneratedMessage {
           GetAgentRuntimeStatusRequest.$_createMessage);
   static GetAgentRuntimeStatusRequest? _defaultInstance;
 
-  /// Legacy name lookup. Deprecated (issue #241): names never select an
-  /// Agent; requests without agent_id are rejected.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.String get name => $_getSZ(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set name($core.String value) => $_setString(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasName() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearName() => $_clearField(1);
-
   /// Immutable agent_id of the agent. Required.
   @$pb.TagNumber(2)
-  $core.String get agentId => $_getSZ(1);
+  $core.String get agentId => $_getSZ(0);
   @$pb.TagNumber(2)
-  set agentId($core.String value) => $_setString(1, value);
+  set agentId($core.String value) => $_setString(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasAgentId() => $_has(1);
+  $core.bool hasAgentId() => $_has(0);
   @$pb.TagNumber(2)
   void clearAgentId() => $_clearField(2);
 }
@@ -559,12 +541,9 @@ class GetAgentRuntimeStatusResponse extends $pb.GeneratedMessage {
 
 class ListAgentRuntimeStatusesRequest extends $pb.GeneratedMessage {
   factory ListAgentRuntimeStatusesRequest({
-    @$core.Deprecated('This field is deprecated.')
-    $core.Iterable<$core.String>? names,
     $core.Iterable<$core.String>? agentIds,
   }) {
     final result = ListAgentRuntimeStatusesRequest._();
-    if (names != null) result.names.addAll(names);
     if (agentIds != null) result.agentIds.addAll(agentIds);
     return result;
   }
@@ -582,7 +561,6 @@ class ListAgentRuntimeStatusesRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ListAgentRuntimeStatusesRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: ListAgentRuntimeStatusesRequest.$_createMessage)
-    ..pPS(1, _omitFieldNames ? '' : 'names')
     ..pPS(2, _omitFieldNames ? '' : 'agentIds')
     ..hasRequiredFields = false;
 
@@ -614,15 +592,9 @@ class ListAgentRuntimeStatusesRequest extends $pb.GeneratedMessage {
           ListAgentRuntimeStatusesRequest.$_createMessage);
   static ListAgentRuntimeStatusesRequest? _defaultInstance;
 
-  /// Legacy name filter. Deprecated (issue #241): names never select Agents;
-  /// requests carrying names are rejected.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $pb.PbList<$core.String> get names => $_getList(0);
-
   /// Filter by immutable agent_ids. Empty returns statuses for all agents.
   @$pb.TagNumber(2)
-  $pb.PbList<$core.String> get agentIds => $_getList(1);
+  $pb.PbList<$core.String> get agentIds => $_getList(0);
 }
 
 class ListAgentRuntimeStatusesResponse extends $pb.GeneratedMessage {
@@ -813,7 +785,6 @@ class CancelAgentInvocationResponse extends $pb.GeneratedMessage {
 
 class StreamAgentRequest extends $pb.GeneratedMessage {
   factory StreamAgentRequest({
-    @$core.Deprecated('This field is deprecated.') $core.String? agentName,
     $core.String? message,
     $core.String? appName,
     $core.String? userId,
@@ -823,7 +794,6 @@ class StreamAgentRequest extends $pb.GeneratedMessage {
     $core.String? agentId,
   }) {
     final result = StreamAgentRequest._();
-    if (agentName != null) result.agentName = agentName;
     if (message != null) result.message = message;
     if (appName != null) result.appName = appName;
     if (userId != null) result.userId = userId;
@@ -847,7 +817,6 @@ class StreamAgentRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'StreamAgentRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: StreamAgentRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'agentName')
     ..aOS(2, _omitFieldNames ? '' : 'message')
     ..aOS(3, _omitFieldNames ? '' : 'appName')
     ..aOS(4, _omitFieldNames ? '' : 'userId')
@@ -880,69 +849,54 @@ class StreamAgentRequest extends $pb.GeneratedMessage {
           StreamAgentRequest.$_createMessage);
   static StreamAgentRequest? _defaultInstance;
 
-  /// Legacy agent name. Deprecated (issue #241): never resolved as an input;
-  /// agent_id is the sole agent reference.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.String get agentName => $_getSZ(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set agentName($core.String value) => $_setString(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasAgentName() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearAgentName() => $_clearField(1);
-
   /// User prompt to send to the agent. Required, non-empty.
   @$pb.TagNumber(2)
-  $core.String get message => $_getSZ(1);
+  $core.String get message => $_getSZ(0);
   @$pb.TagNumber(2)
-  set message($core.String value) => $_setString(1, value);
+  set message($core.String value) => $_setString(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasMessage() => $_has(1);
+  $core.bool hasMessage() => $_has(0);
   @$pb.TagNumber(2)
   void clearMessage() => $_clearField(2);
 
   /// ADK app name. Defaults to "api" when empty.
   @$pb.TagNumber(3)
-  $core.String get appName => $_getSZ(2);
+  $core.String get appName => $_getSZ(1);
   @$pb.TagNumber(3)
-  set appName($core.String value) => $_setString(2, value);
+  set appName($core.String value) => $_setString(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasAppName() => $_has(2);
+  $core.bool hasAppName() => $_has(1);
   @$pb.TagNumber(3)
   void clearAppName() => $_clearField(3);
 
   /// ADK user id. Defaults to "api" when empty.
   @$pb.TagNumber(4)
-  $core.String get userId => $_getSZ(3);
+  $core.String get userId => $_getSZ(2);
   @$pb.TagNumber(4)
-  set userId($core.String value) => $_setString(3, value);
+  set userId($core.String value) => $_setString(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasUserId() => $_has(3);
+  $core.bool hasUserId() => $_has(2);
   @$pb.TagNumber(4)
   void clearUserId() => $_clearField(4);
 
   /// Existing session id, or empty to start an ephemeral session.
   @$pb.TagNumber(5)
-  $core.String get sessionId => $_getSZ(4);
+  $core.String get sessionId => $_getSZ(3);
   @$pb.TagNumber(5)
-  set sessionId($core.String value) => $_setString(4, value);
+  set sessionId($core.String value) => $_setString(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasSessionId() => $_has(4);
+  $core.bool hasSessionId() => $_has(3);
   @$pb.TagNumber(5)
   void clearSessionId() => $_clearField(5);
 
   /// Optional model override; if set the agent runs with this model
   /// instead of the configured default.
   @$pb.TagNumber(6)
-  $core.String get modelOverride => $_getSZ(5);
+  $core.String get modelOverride => $_getSZ(4);
   @$pb.TagNumber(6)
-  set modelOverride($core.String value) => $_setString(5, value);
+  set modelOverride($core.String value) => $_setString(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasModelOverride() => $_has(5);
+  $core.bool hasModelOverride() => $_has(4);
   @$pb.TagNumber(6)
   void clearModelOverride() => $_clearField(6);
 
@@ -951,15 +905,15 @@ class StreamAgentRequest extends $pb.GeneratedMessage {
   /// empty, `message` is used as before. Validation (MIME whitelist,
   /// size and count limits) happens in the application layer.
   @$pb.TagNumber(7)
-  $pb.PbList<$2.InputPart> get parts => $_getList(6);
+  $pb.PbList<$2.InputPart> get parts => $_getList(5);
 
-  /// Immutable agent_id of the agent to invoke. Preferred over agent_name.
+  /// Immutable agent_id of the agent to invoke. Required.
   @$pb.TagNumber(8)
-  $core.String get agentId => $_getSZ(7);
+  $core.String get agentId => $_getSZ(6);
   @$pb.TagNumber(8)
-  set agentId($core.String value) => $_setString(7, value);
+  set agentId($core.String value) => $_setString(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasAgentId() => $_has(7);
+  $core.bool hasAgentId() => $_has(6);
   @$pb.TagNumber(8)
   void clearAgentId() => $_clearField(8);
 }
@@ -1597,11 +1551,9 @@ class StreamAgentFinal extends $pb.GeneratedMessage {
 
 class GetAgentRequest extends $pb.GeneratedMessage {
   factory GetAgentRequest({
-    @$core.Deprecated('This field is deprecated.') $core.String? name,
     $core.String? agentId,
   }) {
     final result = GetAgentRequest._();
-    if (name != null) result.name = name;
     if (agentId != null) result.agentId = agentId;
     return result;
   }
@@ -1619,7 +1571,6 @@ class GetAgentRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'GetAgentRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: GetAgentRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'agentId')
     ..hasRequiredFields = false;
 
@@ -1645,28 +1596,13 @@ class GetAgentRequest extends $pb.GeneratedMessage {
           GetAgentRequest.$_createMessage);
   static GetAgentRequest? _defaultInstance;
 
-  /// Legacy name lookup key. Deprecated (issue #241): names never select an
-  /// Agent; requests without agent_id are rejected.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.String get name => $_getSZ(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set name($core.String value) => $_setString(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasName() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearName() => $_clearField(1);
-
   /// Immutable agent_id of the Agent. Required.
   @$pb.TagNumber(2)
-  $core.String get agentId => $_getSZ(1);
+  $core.String get agentId => $_getSZ(0);
   @$pb.TagNumber(2)
-  set agentId($core.String value) => $_setString(1, value);
+  set agentId($core.String value) => $_setString(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasAgentId() => $_has(1);
+  $core.bool hasAgentId() => $_has(0);
   @$pb.TagNumber(2)
   void clearAgentId() => $_clearField(2);
 }
@@ -2907,12 +2843,10 @@ class UpdateAgentResponse extends $pb.GeneratedMessage {
 
 class DeleteAgentRequest extends $pb.GeneratedMessage {
   factory DeleteAgentRequest({
-    @$core.Deprecated('This field is deprecated.') $core.String? name,
     $core.String? agentId,
     $core.String? operationId,
   }) {
     final result = DeleteAgentRequest._();
-    if (name != null) result.name = name;
     if (agentId != null) result.agentId = agentId;
     if (operationId != null) result.operationId = operationId;
     return result;
@@ -2931,7 +2865,6 @@ class DeleteAgentRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'DeleteAgentRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: DeleteAgentRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'agentId')
     ..aOS(3, _omitFieldNames ? '' : 'operationId')
     ..hasRequiredFields = false;
@@ -2958,38 +2891,23 @@ class DeleteAgentRequest extends $pb.GeneratedMessage {
           DeleteAgentRequest.$_createMessage);
   static DeleteAgentRequest? _defaultInstance;
 
-  /// Legacy name lookup key. Deprecated (issue #241): names never select an
-  /// Agent; requests without agent_id are rejected.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.String get name => $_getSZ(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set name($core.String value) => $_setString(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasName() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearName() => $_clearField(1);
-
   /// Immutable agent_id of the Agent. Required.
   @$pb.TagNumber(2)
-  $core.String get agentId => $_getSZ(1);
+  $core.String get agentId => $_getSZ(0);
   @$pb.TagNumber(2)
-  set agentId($core.String value) => $_setString(1, value);
+  set agentId($core.String value) => $_setString(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasAgentId() => $_has(1);
+  $core.bool hasAgentId() => $_has(0);
   @$pb.TagNumber(2)
   void clearAgentId() => $_clearField(2);
 
   /// Optional caller-supplied operation ID for idempotent retries.
   @$pb.TagNumber(3)
-  $core.String get operationId => $_getSZ(2);
+  $core.String get operationId => $_getSZ(1);
   @$pb.TagNumber(3)
-  set operationId($core.String value) => $_setString(2, value);
+  set operationId($core.String value) => $_setString(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasOperationId() => $_has(2);
+  $core.bool hasOperationId() => $_has(1);
   @$pb.TagNumber(3)
   void clearOperationId() => $_clearField(3);
 }
@@ -3055,614 +2973,6 @@ class DeleteAgentResponse extends $pb.GeneratedMessage {
   void clearOperation() => $_clearField(1);
   @$pb.TagNumber(1)
   $3.AgentOperation ensureOperation() => $_ensure(0);
-}
-
-@$core.Deprecated('This message is deprecated')
-class AssignAgentIDRequest extends $pb.GeneratedMessage {
-  factory AssignAgentIDRequest({
-    $core.String? name,
-    $core.String? agentId,
-  }) {
-    final result = AssignAgentIDRequest._();
-    if (name != null) result.name = name;
-    if (agentId != null) result.agentId = agentId;
-    return result;
-  }
-
-  AssignAgentIDRequest._();
-
-  factory AssignAgentIDRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AssignAgentIDRequest()..mergeFromBuffer(data, registry);
-  factory AssignAgentIDRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AssignAgentIDRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'AssignAgentIDRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: AssignAgentIDRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'name')
-    ..aOS(2, _omitFieldNames ? '' : 'agentId')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AssignAgentIDRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AssignAgentIDRequest copyWith(void Function(AssignAgentIDRequest) updates) =>
-      super.copyWith((message) => updates(message as AssignAgentIDRequest))
-          as AssignAgentIDRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use AssignAgentIDRequest() / AssignAgentIDRequest.new instead')
-  static AssignAgentIDRequest create() => AssignAgentIDRequest._();
-  static $pb.GeneratedMessage $_createMessage() => AssignAgentIDRequest._();
-  @$core.override
-  AssignAgentIDRequest createEmptyInstance() => AssignAgentIDRequest._();
-  @$core.pragma('dart2js:noInline')
-  static AssignAgentIDRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<AssignAgentIDRequest>(
-          AssignAgentIDRequest.$_createMessage);
-  static AssignAgentIDRequest? _defaultInstance;
-
-  /// Name of the existing agent (the former lookup key).
-  @$pb.TagNumber(1)
-  $core.String get name => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set name($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasName() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearName() => $_clearField(1);
-
-  /// The slug to assign as the Agent ID.
-  @$pb.TagNumber(2)
-  $core.String get agentId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set agentId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasAgentId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearAgentId() => $_clearField(2);
-}
-
-class AssignAgentIDResponse extends $pb.GeneratedMessage {
-  factory AssignAgentIDResponse({
-    $0.Agent? agent,
-  }) {
-    final result = AssignAgentIDResponse._();
-    if (agent != null) result.agent = agent;
-    return result;
-  }
-
-  AssignAgentIDResponse._();
-
-  factory AssignAgentIDResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AssignAgentIDResponse()..mergeFromBuffer(data, registry);
-  factory AssignAgentIDResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AssignAgentIDResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'AssignAgentIDResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: AssignAgentIDResponse.$_createMessage)
-    ..aOM<$0.Agent>(1, _omitFieldNames ? '' : 'agent',
-        subBuilder: $0.Agent.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AssignAgentIDResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AssignAgentIDResponse copyWith(
-          void Function(AssignAgentIDResponse) updates) =>
-      super.copyWith((message) => updates(message as AssignAgentIDResponse))
-          as AssignAgentIDResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use AssignAgentIDResponse() / AssignAgentIDResponse.new instead')
-  static AssignAgentIDResponse create() => AssignAgentIDResponse._();
-  static $pb.GeneratedMessage $_createMessage() => AssignAgentIDResponse._();
-  @$core.override
-  AssignAgentIDResponse createEmptyInstance() => AssignAgentIDResponse._();
-  @$core.pragma('dart2js:noInline')
-  static AssignAgentIDResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<AssignAgentIDResponse>(
-          AssignAgentIDResponse.$_createMessage);
-  static AssignAgentIDResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $0.Agent get agent => $_getN(0);
-  @$pb.TagNumber(1)
-  set agent($0.Agent value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasAgent() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearAgent() => $_clearField(1);
-  @$pb.TagNumber(1)
-  $0.Agent ensureAgent() => $_ensure(0);
-}
-
-class GetMigrationReadinessRequest extends $pb.GeneratedMessage {
-  factory GetMigrationReadinessRequest() => GetMigrationReadinessRequest._();
-
-  GetMigrationReadinessRequest._();
-
-  factory GetMigrationReadinessRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetMigrationReadinessRequest()..mergeFromBuffer(data, registry);
-  factory GetMigrationReadinessRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetMigrationReadinessRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'GetMigrationReadinessRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: GetMigrationReadinessRequest.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetMigrationReadinessRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetMigrationReadinessRequest copyWith(
-          void Function(GetMigrationReadinessRequest) updates) =>
-      super.copyWith(
-              (message) => updates(message as GetMigrationReadinessRequest))
-          as GetMigrationReadinessRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use GetMigrationReadinessRequest() / GetMigrationReadinessRequest.new instead')
-  static GetMigrationReadinessRequest create() =>
-      GetMigrationReadinessRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      GetMigrationReadinessRequest._();
-  @$core.override
-  GetMigrationReadinessRequest createEmptyInstance() =>
-      GetMigrationReadinessRequest._();
-  @$core.pragma('dart2js:noInline')
-  static GetMigrationReadinessRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetMigrationReadinessRequest>(
-          GetMigrationReadinessRequest.$_createMessage);
-  static GetMigrationReadinessRequest? _defaultInstance;
-}
-
-class GetMigrationReadinessResponse extends $pb.GeneratedMessage {
-  factory GetMigrationReadinessResponse({
-    $core.Iterable<AgentMigrationStatus>? statuses,
-  }) {
-    final result = GetMigrationReadinessResponse._();
-    if (statuses != null) result.statuses.addAll(statuses);
-    return result;
-  }
-
-  GetMigrationReadinessResponse._();
-
-  factory GetMigrationReadinessResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetMigrationReadinessResponse()..mergeFromBuffer(data, registry);
-  factory GetMigrationReadinessResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetMigrationReadinessResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'GetMigrationReadinessResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: GetMigrationReadinessResponse.$_createMessage)
-    ..pPM<AgentMigrationStatus>(1, _omitFieldNames ? '' : 'statuses',
-        subBuilder: AgentMigrationStatus.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetMigrationReadinessResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetMigrationReadinessResponse copyWith(
-          void Function(GetMigrationReadinessResponse) updates) =>
-      super.copyWith(
-              (message) => updates(message as GetMigrationReadinessResponse))
-          as GetMigrationReadinessResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use GetMigrationReadinessResponse() / GetMigrationReadinessResponse.new instead')
-  static GetMigrationReadinessResponse create() =>
-      GetMigrationReadinessResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      GetMigrationReadinessResponse._();
-  @$core.override
-  GetMigrationReadinessResponse createEmptyInstance() =>
-      GetMigrationReadinessResponse._();
-  @$core.pragma('dart2js:noInline')
-  static GetMigrationReadinessResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetMigrationReadinessResponse>(
-          GetMigrationReadinessResponse.$_createMessage);
-  static GetMigrationReadinessResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $pb.PbList<AgentMigrationStatus> get statuses => $_getList(0);
-}
-
-class AgentMigrationStatus extends $pb.GeneratedMessage {
-  factory AgentMigrationStatus({
-    $core.String? name,
-    $core.String? agentId,
-    MigrationReadiness? readiness,
-    $core.String? detail,
-  }) {
-    final result = AgentMigrationStatus._();
-    if (name != null) result.name = name;
-    if (agentId != null) result.agentId = agentId;
-    if (readiness != null) result.readiness = readiness;
-    if (detail != null) result.detail = detail;
-    return result;
-  }
-
-  AgentMigrationStatus._();
-
-  factory AgentMigrationStatus.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AgentMigrationStatus()..mergeFromBuffer(data, registry);
-  factory AgentMigrationStatus.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AgentMigrationStatus()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'AgentMigrationStatus',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: AgentMigrationStatus.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'name')
-    ..aOS(2, _omitFieldNames ? '' : 'agentId')
-    ..aE<MigrationReadiness>(3, _omitFieldNames ? '' : 'readiness',
-        enumValues: MigrationReadiness.values)
-    ..aOS(4, _omitFieldNames ? '' : 'detail')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AgentMigrationStatus clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AgentMigrationStatus copyWith(void Function(AgentMigrationStatus) updates) =>
-      super.copyWith((message) => updates(message as AgentMigrationStatus))
-          as AgentMigrationStatus;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use AgentMigrationStatus() / AgentMigrationStatus.new instead')
-  static AgentMigrationStatus create() => AgentMigrationStatus._();
-  static $pb.GeneratedMessage $_createMessage() => AgentMigrationStatus._();
-  @$core.override
-  AgentMigrationStatus createEmptyInstance() => AgentMigrationStatus._();
-  @$core.pragma('dart2js:noInline')
-  static AgentMigrationStatus getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<AgentMigrationStatus>(
-          AgentMigrationStatus.$_createMessage);
-  static AgentMigrationStatus? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get name => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set name($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasName() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearName() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get agentId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set agentId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasAgentId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearAgentId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  MigrationReadiness get readiness => $_getN(2);
-  @$pb.TagNumber(3)
-  set readiness(MigrationReadiness value) => $_setField(3, value);
-  @$pb.TagNumber(3)
-  $core.bool hasReadiness() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearReadiness() => $_clearField(3);
-
-  /// Human-readable detail when readiness is not READY.
-  @$pb.TagNumber(4)
-  $core.String get detail => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set detail($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasDetail() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearDetail() => $_clearField(4);
-}
-
-class MigrateAgentsV2Request extends $pb.GeneratedMessage {
-  factory MigrateAgentsV2Request({
-    MigrateMode? mode,
-  }) {
-    final result = MigrateAgentsV2Request._();
-    if (mode != null) result.mode = mode;
-    return result;
-  }
-
-  MigrateAgentsV2Request._();
-
-  factory MigrateAgentsV2Request.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      MigrateAgentsV2Request()..mergeFromBuffer(data, registry);
-  factory MigrateAgentsV2Request.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      MigrateAgentsV2Request()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'MigrateAgentsV2Request',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: MigrateAgentsV2Request.$_createMessage)
-    ..aE<MigrateMode>(1, _omitFieldNames ? '' : 'mode',
-        enumValues: MigrateMode.values)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  MigrateAgentsV2Request clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  MigrateAgentsV2Request copyWith(
-          void Function(MigrateAgentsV2Request) updates) =>
-      super.copyWith((message) => updates(message as MigrateAgentsV2Request))
-          as MigrateAgentsV2Request;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use MigrateAgentsV2Request() / MigrateAgentsV2Request.new instead')
-  static MigrateAgentsV2Request create() => MigrateAgentsV2Request._();
-  static $pb.GeneratedMessage $_createMessage() => MigrateAgentsV2Request._();
-  @$core.override
-  MigrateAgentsV2Request createEmptyInstance() => MigrateAgentsV2Request._();
-  @$core.pragma('dart2js:noInline')
-  static MigrateAgentsV2Request getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<MigrateAgentsV2Request>(
-          MigrateAgentsV2Request.$_createMessage);
-  static MigrateAgentsV2Request? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  MigrateMode get mode => $_getN(0);
-  @$pb.TagNumber(1)
-  set mode(MigrateMode value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasMode() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearMode() => $_clearField(1);
-}
-
-/// MigrateAgentResult describes what happened (or would happen) for one agent.
-class MigrateAgentResult extends $pb.GeneratedMessage {
-  factory MigrateAgentResult({
-    $core.String? name,
-    $core.String? agentId,
-    $core.String? action,
-    $core.String? detail,
-  }) {
-    final result = MigrateAgentResult._();
-    if (name != null) result.name = name;
-    if (agentId != null) result.agentId = agentId;
-    if (action != null) result.action = action;
-    if (detail != null) result.detail = detail;
-    return result;
-  }
-
-  MigrateAgentResult._();
-
-  factory MigrateAgentResult.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      MigrateAgentResult()..mergeFromBuffer(data, registry);
-  factory MigrateAgentResult.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      MigrateAgentResult()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'MigrateAgentResult',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: MigrateAgentResult.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'name')
-    ..aOS(2, _omitFieldNames ? '' : 'agentId')
-    ..aOS(3, _omitFieldNames ? '' : 'action')
-    ..aOS(4, _omitFieldNames ? '' : 'detail')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  MigrateAgentResult clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  MigrateAgentResult copyWith(void Function(MigrateAgentResult) updates) =>
-      super.copyWith((message) => updates(message as MigrateAgentResult))
-          as MigrateAgentResult;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use MigrateAgentResult() / MigrateAgentResult.new instead')
-  static MigrateAgentResult create() => MigrateAgentResult._();
-  static $pb.GeneratedMessage $_createMessage() => MigrateAgentResult._();
-  @$core.override
-  MigrateAgentResult createEmptyInstance() => MigrateAgentResult._();
-  @$core.pragma('dart2js:noInline')
-  static MigrateAgentResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<MigrateAgentResult>(
-          MigrateAgentResult.$_createMessage);
-  static MigrateAgentResult? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get name => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set name($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasName() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearName() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get agentId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set agentId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasAgentId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearAgentId() => $_clearField(2);
-
-  /// Action taken: "expanded", "skipped", "already_independent",
-  /// "missing_id", "error", "ok", or "migration_required".
-  @$pb.TagNumber(3)
-  $core.String get action => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set action($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasAction() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearAction() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.String get detail => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set detail($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasDetail() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearDetail() => $_clearField(4);
-}
-
-class MigrateAgentsV2Response extends $pb.GeneratedMessage {
-  factory MigrateAgentsV2Response({
-    MigrateMode? mode,
-    $core.Iterable<MigrateAgentResult>? results,
-    $core.int? total,
-    $core.int? migrated,
-    $core.int? skipped,
-    $core.int? errors,
-  }) {
-    final result = MigrateAgentsV2Response._();
-    if (mode != null) result.mode = mode;
-    if (results != null) result.results.addAll(results);
-    if (total != null) result.total = total;
-    if (migrated != null) result.migrated = migrated;
-    if (skipped != null) result.skipped = skipped;
-    if (errors != null) result.errors = errors;
-    return result;
-  }
-
-  MigrateAgentsV2Response._();
-
-  factory MigrateAgentsV2Response.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      MigrateAgentsV2Response()..mergeFromBuffer(data, registry);
-  factory MigrateAgentsV2Response.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      MigrateAgentsV2Response()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'MigrateAgentsV2Response',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: MigrateAgentsV2Response.$_createMessage)
-    ..aE<MigrateMode>(1, _omitFieldNames ? '' : 'mode',
-        enumValues: MigrateMode.values)
-    ..pPM<MigrateAgentResult>(2, _omitFieldNames ? '' : 'results',
-        subBuilder: MigrateAgentResult.$_createMessage)
-    ..aI(3, _omitFieldNames ? '' : 'total')
-    ..aI(4, _omitFieldNames ? '' : 'migrated')
-    ..aI(5, _omitFieldNames ? '' : 'skipped')
-    ..aI(6, _omitFieldNames ? '' : 'errors')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  MigrateAgentsV2Response clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  MigrateAgentsV2Response copyWith(
-          void Function(MigrateAgentsV2Response) updates) =>
-      super.copyWith((message) => updates(message as MigrateAgentsV2Response))
-          as MigrateAgentsV2Response;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use MigrateAgentsV2Response() / MigrateAgentsV2Response.new instead')
-  static MigrateAgentsV2Response create() => MigrateAgentsV2Response._();
-  static $pb.GeneratedMessage $_createMessage() => MigrateAgentsV2Response._();
-  @$core.override
-  MigrateAgentsV2Response createEmptyInstance() => MigrateAgentsV2Response._();
-  @$core.pragma('dart2js:noInline')
-  static MigrateAgentsV2Response getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<MigrateAgentsV2Response>(
-          MigrateAgentsV2Response.$_createMessage);
-  static MigrateAgentsV2Response? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  MigrateMode get mode => $_getN(0);
-  @$pb.TagNumber(1)
-  set mode(MigrateMode value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasMode() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearMode() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $pb.PbList<MigrateAgentResult> get results => $_getList(1);
-
-  /// Summary counts.
-  @$pb.TagNumber(3)
-  $core.int get total => $_getIZ(2);
-  @$pb.TagNumber(3)
-  set total($core.int value) => $_setSignedInt32(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasTotal() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearTotal() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.int get migrated => $_getIZ(3);
-  @$pb.TagNumber(4)
-  set migrated($core.int value) => $_setSignedInt32(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasMigrated() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearMigrated() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.int get skipped => $_getIZ(4);
-  @$pb.TagNumber(5)
-  set skipped($core.int value) => $_setSignedInt32(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasSkipped() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearSkipped() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $core.int get errors => $_getIZ(5);
-  @$pb.TagNumber(6)
-  set errors($core.int value) => $_setSignedInt32(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasErrors() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearErrors() => $_clearField(6);
 }
 
 class VerifyAgentIDCutoverRequest extends $pb.GeneratedMessage {
@@ -3908,7 +3218,6 @@ class VerifyAgentIDCutoverResponse extends $pb.GeneratedMessage {
 
 class InvokeAgentRequest extends $pb.GeneratedMessage {
   factory InvokeAgentRequest({
-    @$core.Deprecated('This field is deprecated.') $core.String? agentName,
     $core.String? input,
     $core.String? appName,
     $core.String? userId,
@@ -3917,7 +3226,6 @@ class InvokeAgentRequest extends $pb.GeneratedMessage {
     $core.String? agentId,
   }) {
     final result = InvokeAgentRequest._();
-    if (agentName != null) result.agentName = agentName;
     if (input != null) result.input = input;
     if (appName != null) result.appName = appName;
     if (userId != null) result.userId = userId;
@@ -3940,7 +3248,6 @@ class InvokeAgentRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'InvokeAgentRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: InvokeAgentRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'agentName')
     ..aOS(2, _omitFieldNames ? '' : 'input')
     ..aOS(3, _omitFieldNames ? '' : 'appName')
     ..aOS(4, _omitFieldNames ? '' : 'userId')
@@ -3971,78 +3278,63 @@ class InvokeAgentRequest extends $pb.GeneratedMessage {
           InvokeAgentRequest.$_createMessage);
   static InvokeAgentRequest? _defaultInstance;
 
-  /// Legacy agent name. Deprecated (issue #241): never resolved as an input;
-  /// agent_id is the sole agent reference.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.String get agentName => $_getSZ(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set agentName($core.String value) => $_setString(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasAgentName() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearAgentName() => $_clearField(1);
-
   /// Input message text (required).
   @$pb.TagNumber(2)
-  $core.String get input => $_getSZ(1);
+  $core.String get input => $_getSZ(0);
   @$pb.TagNumber(2)
-  set input($core.String value) => $_setString(1, value);
+  set input($core.String value) => $_setString(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasInput() => $_has(1);
+  $core.bool hasInput() => $_has(0);
   @$pb.TagNumber(2)
   void clearInput() => $_clearField(2);
 
   /// App / channel name for the invocation context. Defaults to "api" if empty.
   @$pb.TagNumber(3)
-  $core.String get appName => $_getSZ(2);
+  $core.String get appName => $_getSZ(1);
   @$pb.TagNumber(3)
-  set appName($core.String value) => $_setString(2, value);
+  set appName($core.String value) => $_setString(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasAppName() => $_has(2);
+  $core.bool hasAppName() => $_has(1);
   @$pb.TagNumber(3)
   void clearAppName() => $_clearField(3);
 
   /// User id for the invocation context. Defaults to "api" if empty.
   @$pb.TagNumber(4)
-  $core.String get userId => $_getSZ(3);
+  $core.String get userId => $_getSZ(2);
   @$pb.TagNumber(4)
-  set userId($core.String value) => $_setString(3, value);
+  set userId($core.String value) => $_setString(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasUserId() => $_has(3);
+  $core.bool hasUserId() => $_has(2);
   @$pb.TagNumber(4)
   void clearUserId() => $_clearField(4);
 
   /// Existing session id. Empty triggers a new ephemeral session id.
   @$pb.TagNumber(5)
-  $core.String get sessionId => $_getSZ(4);
+  $core.String get sessionId => $_getSZ(3);
   @$pb.TagNumber(5)
-  set sessionId($core.String value) => $_setString(4, value);
+  set sessionId($core.String value) => $_setString(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasSessionId() => $_has(4);
+  $core.bool hasSessionId() => $_has(3);
   @$pb.TagNumber(5)
   void clearSessionId() => $_clearField(5);
 
   /// Optional model override alias or full name.
   @$pb.TagNumber(6)
-  $core.String get modelOverride => $_getSZ(5);
+  $core.String get modelOverride => $_getSZ(4);
   @$pb.TagNumber(6)
-  set modelOverride($core.String value) => $_setString(5, value);
+  set modelOverride($core.String value) => $_setString(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasModelOverride() => $_has(5);
+  $core.bool hasModelOverride() => $_has(4);
   @$pb.TagNumber(6)
   void clearModelOverride() => $_clearField(6);
 
-  /// Immutable agent_id of the agent to invoke. Preferred over agent_name.
+  /// Immutable agent_id of the agent to invoke. Required.
   @$pb.TagNumber(7)
-  $core.String get agentId => $_getSZ(6);
+  $core.String get agentId => $_getSZ(5);
   @$pb.TagNumber(7)
-  set agentId($core.String value) => $_setString(6, value);
+  set agentId($core.String value) => $_setString(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasAgentId() => $_has(6);
+  $core.bool hasAgentId() => $_has(5);
   @$pb.TagNumber(7)
   void clearAgentId() => $_clearField(7);
 }
@@ -10143,7 +9435,6 @@ class DeleteSessionResponse extends $pb.GeneratedMessage {
 
 class ReplySessionRequest extends $pb.GeneratedMessage {
   factory ReplySessionRequest({
-    @$core.Deprecated('This field is deprecated.') $core.String? agentName,
     $core.String? appName,
     $core.String? userId,
     $core.String? sessionId,
@@ -10153,7 +9444,6 @@ class ReplySessionRequest extends $pb.GeneratedMessage {
     $core.String? agentId,
   }) {
     final result = ReplySessionRequest._();
-    if (agentName != null) result.agentName = agentName;
     if (appName != null) result.appName = appName;
     if (userId != null) result.userId = userId;
     if (sessionId != null) result.sessionId = sessionId;
@@ -10177,7 +9467,6 @@ class ReplySessionRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ReplySessionRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: ReplySessionRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'agentName')
     ..aOS(2, _omitFieldNames ? '' : 'appName')
     ..aOS(3, _omitFieldNames ? '' : 'userId')
     ..aOS(4, _omitFieldNames ? '' : 'sessionId')
@@ -10211,66 +9500,51 @@ class ReplySessionRequest extends $pb.GeneratedMessage {
           ReplySessionRequest.$_createMessage);
   static ReplySessionRequest? _defaultInstance;
 
-  /// Legacy agent name. Deprecated (issue #241): never resolved as an input;
-  /// agent_id is the sole agent reference.
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.String get agentName => $_getSZ(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set agentName($core.String value) => $_setString(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasAgentName() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearAgentName() => $_clearField(1);
-
   /// App name (channel name) for session lookup.
   @$pb.TagNumber(2)
-  $core.String get appName => $_getSZ(1);
+  $core.String get appName => $_getSZ(0);
   @$pb.TagNumber(2)
-  set appName($core.String value) => $_setString(1, value);
+  set appName($core.String value) => $_setString(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasAppName() => $_has(1);
+  $core.bool hasAppName() => $_has(0);
   @$pb.TagNumber(2)
   void clearAppName() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.String get userId => $_getSZ(2);
+  $core.String get userId => $_getSZ(1);
   @$pb.TagNumber(3)
-  set userId($core.String value) => $_setString(2, value);
+  set userId($core.String value) => $_setString(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasUserId() => $_has(2);
+  $core.bool hasUserId() => $_has(1);
   @$pb.TagNumber(3)
   void clearUserId() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $core.String get sessionId => $_getSZ(3);
+  $core.String get sessionId => $_getSZ(2);
   @$pb.TagNumber(4)
-  set sessionId($core.String value) => $_setString(3, value);
+  set sessionId($core.String value) => $_setString(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasSessionId() => $_has(3);
+  $core.bool hasSessionId() => $_has(2);
   @$pb.TagNumber(4)
   void clearSessionId() => $_clearField(4);
 
   /// The user message text to send.
   @$pb.TagNumber(5)
-  $core.String get message => $_getSZ(4);
+  $core.String get message => $_getSZ(3);
   @$pb.TagNumber(5)
-  set message($core.String value) => $_setString(4, value);
+  set message($core.String value) => $_setString(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasMessage() => $_has(4);
+  $core.bool hasMessage() => $_has(3);
   @$pb.TagNumber(5)
   void clearMessage() => $_clearField(5);
 
   /// Optional model override (alias or full name).
   @$pb.TagNumber(6)
-  $core.String get modelOverride => $_getSZ(5);
+  $core.String get modelOverride => $_getSZ(4);
   @$pb.TagNumber(6)
-  set modelOverride($core.String value) => $_setString(5, value);
+  set modelOverride($core.String value) => $_setString(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasModelOverride() => $_has(5);
+  $core.bool hasModelOverride() => $_has(4);
   @$pb.TagNumber(6)
   void clearModelOverride() => $_clearField(6);
 
@@ -10279,15 +9553,15 @@ class ReplySessionRequest extends $pb.GeneratedMessage {
   /// empty, `message` is used as before. Validation (MIME whitelist,
   /// size and count limits) happens in the application layer.
   @$pb.TagNumber(7)
-  $pb.PbList<$2.InputPart> get parts => $_getList(6);
+  $pb.PbList<$2.InputPart> get parts => $_getList(5);
 
-  /// Immutable agent_id of the agent to invoke. Preferred over agent_name.
+  /// Immutable agent_id of the agent to invoke. Required.
   @$pb.TagNumber(8)
-  $core.String get agentId => $_getSZ(7);
+  $core.String get agentId => $_getSZ(6);
   @$pb.TagNumber(8)
-  set agentId($core.String value) => $_setString(7, value);
+  set agentId($core.String value) => $_setString(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasAgentId() => $_has(7);
+  $core.bool hasAgentId() => $_has(6);
   @$pb.TagNumber(8)
   void clearAgentId() => $_clearField(8);
 }
@@ -11396,33 +10670,6 @@ class AgentServiceApi {
           $pb.ClientContext? ctx, StreamAgentRequest request) =>
       _client.invoke<StreamAgentResponse>(
           ctx, 'AgentService', 'StreamAgent', request, StreamAgentResponse());
-
-  /// AssignAgentID is retired (issue #241): the Agent ID rollout is complete,
-  /// every Agent carries an immutable agent_id assigned at creation, and the
-  /// repository no longer resolves Agents by name. Always returns
-  /// Unimplemented.
-  @$core.Deprecated('This method is deprecated')
-  $async.Future<AssignAgentIDResponse> assignAgentID(
-          $pb.ClientContext? ctx, AssignAgentIDRequest request) =>
-      _client.invoke<AssignAgentIDResponse>(ctx, 'AgentService',
-          'AssignAgentID', request, AssignAgentIDResponse());
-
-  /// GetMigrationReadiness is retired (issue #241). Use VerifyAgentIDCutover
-  /// for post-cutover diagnostics. Always returns Unimplemented.
-  @$core.Deprecated('This method is deprecated')
-  $async.Future<GetMigrationReadinessResponse> getMigrationReadiness(
-          $pb.ClientContext? ctx, GetMigrationReadinessRequest request) =>
-      _client.invoke<GetMigrationReadinessResponse>(ctx, 'AgentService',
-          'GetMigrationReadiness', request, GetMigrationReadinessResponse());
-
-  /// MigrateAgentsV2 is retired (issue #241): the V2 migration observation
-  /// window is closed. Use VerifyAgentIDCutover for post-cutover diagnostics.
-  /// Always returns Unimplemented.
-  @$core.Deprecated('This method is deprecated')
-  $async.Future<MigrateAgentsV2Response> migrateAgentsV2(
-          $pb.ClientContext? ctx, MigrateAgentsV2Request request) =>
-      _client.invoke<MigrateAgentsV2Response>(ctx, 'AgentService',
-          'MigrateAgentsV2', request, MigrateAgentsV2Response());
 
   /// VerifyAgentIDCutover runs the read-only final cutover verifier (issue
   /// #241) across every workspace: it confirms all Agents carry valid,

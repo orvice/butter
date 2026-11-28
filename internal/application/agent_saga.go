@@ -776,7 +776,7 @@ func updateOperationRequestJSON(patch *agentsv1.Agent, contentChanges []*agentsv
 }
 
 func deleteOperationRequestJSON(agent *agentsv1.Agent) (string, error) {
-	return marshalJSON(&agentsv1.DeleteAgentRequest{Name: agent.GetName(), AgentId: agent.GetAgentId()})
+	return marshalJSON(&agentsv1.DeleteAgentRequest{AgentId: agent.GetAgentId()})
 }
 
 func restoreOperationRequestJSON(agentID string) (string, error) {

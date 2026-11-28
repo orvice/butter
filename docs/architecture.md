@@ -177,7 +177,7 @@ logger 与 ContextGuard 都按现有 ADK runtime Agent name 查 policy；default
 
 ADK 依赖当前为 v2.8.0。OpenAI provider 使用 ADK 原生的 `openaimodel`，由 Provider 配置选择 Responses 或 Chat Completions；v2.1.0 时的 OpenAI 兼容性评估见 `docs/research/adk-go-v2.1-openai.md`。
 
-**V2 create 契约（Agent ID）：** `AgentService.CreateAgent` 现在**要求** `agent_id`——不可变、workspace 内唯一的 slug（`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`，校验见 `internal/agent/agentid.go`），并**拒绝**内联 `sub_agents`；新 agent 以 `lifecycle_status: ACTIVE` 创建，子 agent 通过 `child_agent_ids` 引用独立记录（`ValidateAgentRelationships` 对 workspace 内 agent 池校验）。`UpdateAgent` 以 `agent.agent_id` 定位记录（必填；`name` 由服务端保留、从不选取记录），并拒绝修改内联 `sub_agents`（未变更的历史记录可原样往返，但构建时从不消费）。Workflow AGENT 节点必须用 `agent_id` 引用（legacy `agent` 名字字段已弃用、从不解析）。持久层以 `(workspace_id, agent_id)` 为逻辑主键，历史 Mongo `_id` 原样保留为不透明物理标识（ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役；`VerifyAgentIDCutover` 提供只读 cutover 校验。
+**V2 create 契约（Agent ID）：** `AgentService.CreateAgent` 现在**要求** `agent_id`——不可变、workspace 内唯一的 slug（`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`，校验见 `internal/agent/agentid.go`），并**拒绝**内联 `sub_agents`；新 agent 以 `lifecycle_status: ACTIVE` 创建，子 agent 通过 `child_agent_ids` 引用独立记录（`ValidateAgentRelationships` 对 workspace 内 agent 池校验）。`UpdateAgent` 以 `agent.agent_id` 定位记录（必填；`name` 由服务端保留、从不选取记录），并拒绝修改内联 `sub_agents`（未变更的历史记录可原样往返，但构建时从不消费）。Workflow AGENT 节点必须用 `agent_id` 引用（legacy `agent` 名字字段已弃用、从不解析）。持久层以 `(workspace_id, agent_id)` 为逻辑主键，历史 Mongo `_id` 原样保留为不透明物理标识（ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已从 proto 中移除；`VerifyAgentIDCutover` 提供只读 cutover 校验。
 
 ## Runner 执行流
 

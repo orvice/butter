@@ -47,42 +47,6 @@ final $typed_data.Uint8List agentRuntimeStateDescriptor = $convert.base64Decode(
     'ASHAoYQUdFTlRfUlVOVElNRV9TVEFURV9JRExFEAESHwobQUdFTlRfUlVOVElNRV9TVEFURV9S'
     'VU5OSU5HEAISHgoaQUdFTlRfUlVOVElNRV9TVEFURV9GQUlMRUQQAw==');
 
-@$core.Deprecated('Use migrationReadinessDescriptor instead')
-const MigrationReadiness$json = {
-  '1': 'MigrationReadiness',
-  '2': [
-    {'1': 'MIGRATION_READINESS_UNSPECIFIED', '2': 0},
-    {'1': 'MIGRATION_READINESS_READY', '2': 1},
-    {'1': 'MIGRATION_READINESS_MISSING_ID', '2': 2},
-    {'1': 'MIGRATION_READINESS_CONFLICT', '2': 3},
-    {'1': 'MIGRATION_READINESS_INCOMPLETE_DEPS', '2': 4},
-  ],
-};
-
-/// Descriptor for `MigrationReadiness`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List migrationReadinessDescriptor = $convert.base64Decode(
-    'ChJNaWdyYXRpb25SZWFkaW5lc3MSIwofTUlHUkFUSU9OX1JFQURJTkVTU19VTlNQRUNJRklFRB'
-    'AAEh0KGU1JR1JBVElPTl9SRUFESU5FU1NfUkVBRFkQARIiCh5NSUdSQVRJT05fUkVBRElORVNT'
-    'X01JU1NJTkdfSUQQAhIgChxNSUdSQVRJT05fUkVBRElORVNTX0NPTkZMSUNUEAMSJwojTUlHUk'
-    'FUSU9OX1JFQURJTkVTU19JTkNPTVBMRVRFX0RFUFMQBA==');
-
-@$core.Deprecated('Use migrateModeDescriptor instead')
-const MigrateMode$json = {
-  '1': 'MigrateMode',
-  '2': [
-    {'1': 'MIGRATE_MODE_UNSPECIFIED', '2': 0},
-    {'1': 'MIGRATE_MODE_DRY_RUN', '2': 1},
-    {'1': 'MIGRATE_MODE_APPLY', '2': 2},
-    {'1': 'MIGRATE_MODE_VERIFY', '2': 3},
-  ],
-};
-
-/// Descriptor for `MigrateMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List migrateModeDescriptor = $convert.base64Decode(
-    'CgtNaWdyYXRlTW9kZRIcChhNSUdSQVRFX01PREVfVU5TUEVDSUZJRUQQABIYChRNSUdSQVRFX0'
-    '1PREVfRFJZX1JVThABEhYKEk1JR1JBVEVfTU9ERV9BUFBMWRACEhcKE01JR1JBVEVfTU9ERV9W'
-    'RVJJRlkQAw==');
-
 @$core.Deprecated('Use invocationStatusDescriptor instead')
 const InvocationStatus$json = {
   '1': 'InvocationStatus',
@@ -234,23 +198,19 @@ final $typed_data.Uint8List agentRuntimeStatusDescriptor = $convert.base64Decode
 const GetAgentRuntimeStatusRequest$json = {
   '1': 'GetAgentRuntimeStatusRequest',
   '2': [
-    {
-      '1': 'name',
-      '3': 1,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'name',
-    },
     {'1': 'agent_id', '3': 2, '4': 1, '5': 9, '10': 'agentId'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['name'],
 };
 
 /// Descriptor for `GetAgentRuntimeStatusRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getAgentRuntimeStatusRequestDescriptor =
     $convert.base64Decode(
-        'ChxHZXRBZ2VudFJ1bnRpbWVTdGF0dXNSZXF1ZXN0EhYKBG5hbWUYASABKAlCAhgBUgRuYW1lEh'
-        'kKCGFnZW50X2lkGAIgASgJUgdhZ2VudElk');
+        'ChxHZXRBZ2VudFJ1bnRpbWVTdGF0dXNSZXF1ZXN0EhkKCGFnZW50X2lkGAIgASgJUgdhZ2VudE'
+        'lkSgQIARACUgRuYW1l');
 
 @$core.Deprecated('Use getAgentRuntimeStatusResponseDescriptor instead')
 const GetAgentRuntimeStatusResponse$json = {
@@ -277,23 +237,19 @@ final $typed_data.Uint8List getAgentRuntimeStatusResponseDescriptor =
 const ListAgentRuntimeStatusesRequest$json = {
   '1': 'ListAgentRuntimeStatusesRequest',
   '2': [
-    {
-      '1': 'names',
-      '3': 1,
-      '4': 3,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'names',
-    },
     {'1': 'agent_ids', '3': 2, '4': 3, '5': 9, '10': 'agentIds'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['names'],
 };
 
 /// Descriptor for `ListAgentRuntimeStatusesRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listAgentRuntimeStatusesRequestDescriptor =
     $convert.base64Decode(
-        'Ch9MaXN0QWdlbnRSdW50aW1lU3RhdHVzZXNSZXF1ZXN0EhgKBW5hbWVzGAEgAygJQgIYAVIFbm'
-        'FtZXMSGwoJYWdlbnRfaWRzGAIgAygJUghhZ2VudElkcw==');
+        'Ch9MaXN0QWdlbnRSdW50aW1lU3RhdHVzZXNSZXF1ZXN0EhsKCWFnZW50X2lkcxgCIAMoCVIIYW'
+        'dlbnRJZHNKBAgBEAJSBW5hbWVz');
 
 @$core.Deprecated('Use listAgentRuntimeStatusesResponseDescriptor instead')
 const ListAgentRuntimeStatusesResponse$json = {
@@ -348,14 +304,6 @@ final $typed_data.Uint8List cancelAgentInvocationResponseDescriptor =
 const StreamAgentRequest$json = {
   '1': 'StreamAgentRequest',
   '2': [
-    {
-      '1': 'agent_name',
-      '3': 1,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'agentName',
-    },
     {'1': 'message', '3': 2, '4': 1, '5': 9, '10': 'message'},
     {'1': 'app_name', '3': 3, '4': 1, '5': 9, '10': 'appName'},
     {'1': 'user_id', '3': 4, '4': 1, '5': 9, '10': 'userId'},
@@ -371,15 +319,19 @@ const StreamAgentRequest$json = {
     },
     {'1': 'agent_id', '3': 8, '4': 1, '5': 9, '10': 'agentId'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['agent_name'],
 };
 
 /// Descriptor for `StreamAgentRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List streamAgentRequestDescriptor = $convert.base64Decode(
-    'ChJTdHJlYW1BZ2VudFJlcXVlc3QSIQoKYWdlbnRfbmFtZRgBIAEoCUICGAFSCWFnZW50TmFtZR'
-    'IYCgdtZXNzYWdlGAIgASgJUgdtZXNzYWdlEhkKCGFwcF9uYW1lGAMgASgJUgdhcHBOYW1lEhcK'
-    'B3VzZXJfaWQYBCABKAlSBnVzZXJJZBIdCgpzZXNzaW9uX2lkGAUgASgJUglzZXNzaW9uSWQSJQ'
-    'oObW9kZWxfb3ZlcnJpZGUYBiABKAlSDW1vZGVsT3ZlcnJpZGUSKgoFcGFydHMYByADKAsyFC5h'
-    'Z2VudHMudjEuSW5wdXRQYXJ0UgVwYXJ0cxIZCghhZ2VudF9pZBgIIAEoCVIHYWdlbnRJZA==');
+    'ChJTdHJlYW1BZ2VudFJlcXVlc3QSGAoHbWVzc2FnZRgCIAEoCVIHbWVzc2FnZRIZCghhcHBfbm'
+    'FtZRgDIAEoCVIHYXBwTmFtZRIXCgd1c2VyX2lkGAQgASgJUgZ1c2VySWQSHQoKc2Vzc2lvbl9p'
+    'ZBgFIAEoCVIJc2Vzc2lvbklkEiUKDm1vZGVsX292ZXJyaWRlGAYgASgJUg1tb2RlbE92ZXJyaW'
+    'RlEioKBXBhcnRzGAcgAygLMhQuYWdlbnRzLnYxLklucHV0UGFydFIFcGFydHMSGQoIYWdlbnRf'
+    'aWQYCCABKAlSB2FnZW50SWRKBAgBEAJSCmFnZW50X25hbWU=');
 
 @$core.Deprecated('Use streamAgentResponseDescriptor instead')
 const StreamAgentResponse$json = {
@@ -529,22 +481,18 @@ final $typed_data.Uint8List streamAgentFinalDescriptor = $convert.base64Decode(
 const GetAgentRequest$json = {
   '1': 'GetAgentRequest',
   '2': [
-    {
-      '1': 'name',
-      '3': 1,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'name',
-    },
     {'1': 'agent_id', '3': 2, '4': 1, '5': 9, '10': 'agentId'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['name'],
 };
 
 /// Descriptor for `GetAgentRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getAgentRequestDescriptor = $convert.base64Decode(
-    'Cg9HZXRBZ2VudFJlcXVlc3QSFgoEbmFtZRgBIAEoCUICGAFSBG5hbWUSGQoIYWdlbnRfaWQYAi'
-    'ABKAlSB2FnZW50SWQ=');
+    'Cg9HZXRBZ2VudFJlcXVlc3QSGQoIYWdlbnRfaWQYAiABKAlSB2FnZW50SWRKBAgBEAJSBG5hbW'
+    'U=');
 
 @$core.Deprecated('Use getAgentResponseDescriptor instead')
 const GetAgentResponse$json = {
@@ -948,23 +896,19 @@ final $typed_data.Uint8List updateAgentResponseDescriptor = $convert.base64Decod
 const DeleteAgentRequest$json = {
   '1': 'DeleteAgentRequest',
   '2': [
-    {
-      '1': 'name',
-      '3': 1,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'name',
-    },
     {'1': 'agent_id', '3': 2, '4': 1, '5': 9, '10': 'agentId'},
     {'1': 'operation_id', '3': 3, '4': 1, '5': 9, '10': 'operationId'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['name'],
 };
 
 /// Descriptor for `DeleteAgentRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deleteAgentRequestDescriptor = $convert.base64Decode(
-    'ChJEZWxldGVBZ2VudFJlcXVlc3QSFgoEbmFtZRgBIAEoCUICGAFSBG5hbWUSGQoIYWdlbnRfaW'
-    'QYAiABKAlSB2FnZW50SWQSIQoMb3BlcmF0aW9uX2lkGAMgASgJUgtvcGVyYXRpb25JZA==');
+    'ChJEZWxldGVBZ2VudFJlcXVlc3QSGQoIYWdlbnRfaWQYAiABKAlSB2FnZW50SWQSIQoMb3Blcm'
+    'F0aW9uX2lkGAMgASgJUgtvcGVyYXRpb25JZEoECAEQAlIEbmFtZQ==');
 
 @$core.Deprecated('Use deleteAgentResponseDescriptor instead')
 const DeleteAgentResponse$json = {
@@ -985,168 +929,6 @@ const DeleteAgentResponse$json = {
 final $typed_data.Uint8List deleteAgentResponseDescriptor = $convert.base64Decode(
     'ChNEZWxldGVBZ2VudFJlc3BvbnNlEjcKCW9wZXJhdGlvbhgBIAEoCzIZLmFnZW50cy52MS5BZ2'
     'VudE9wZXJhdGlvblIJb3BlcmF0aW9u');
-
-@$core.Deprecated('Use assignAgentIDRequestDescriptor instead')
-const AssignAgentIDRequest$json = {
-  '1': 'AssignAgentIDRequest',
-  '2': [
-    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
-    {'1': 'agent_id', '3': 2, '4': 1, '5': 9, '10': 'agentId'},
-  ],
-  '7': {'3': true},
-};
-
-/// Descriptor for `AssignAgentIDRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List assignAgentIDRequestDescriptor = $convert.base64Decode(
-    'ChRBc3NpZ25BZ2VudElEUmVxdWVzdBISCgRuYW1lGAEgASgJUgRuYW1lEhkKCGFnZW50X2lkGA'
-    'IgASgJUgdhZ2VudElkOgIYAQ==');
-
-@$core.Deprecated('Use assignAgentIDResponseDescriptor instead')
-const AssignAgentIDResponse$json = {
-  '1': 'AssignAgentIDResponse',
-  '2': [
-    {
-      '1': 'agent',
-      '3': 1,
-      '4': 1,
-      '5': 11,
-      '6': '.agents.v1.Agent',
-      '10': 'agent'
-    },
-  ],
-};
-
-/// Descriptor for `AssignAgentIDResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List assignAgentIDResponseDescriptor = $convert.base64Decode(
-    'ChVBc3NpZ25BZ2VudElEUmVzcG9uc2USJgoFYWdlbnQYASABKAsyEC5hZ2VudHMudjEuQWdlbn'
-    'RSBWFnZW50');
-
-@$core.Deprecated('Use getMigrationReadinessRequestDescriptor instead')
-const GetMigrationReadinessRequest$json = {
-  '1': 'GetMigrationReadinessRequest',
-};
-
-/// Descriptor for `GetMigrationReadinessRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getMigrationReadinessRequestDescriptor =
-    $convert.base64Decode('ChxHZXRNaWdyYXRpb25SZWFkaW5lc3NSZXF1ZXN0');
-
-@$core.Deprecated('Use getMigrationReadinessResponseDescriptor instead')
-const GetMigrationReadinessResponse$json = {
-  '1': 'GetMigrationReadinessResponse',
-  '2': [
-    {
-      '1': 'statuses',
-      '3': 1,
-      '4': 3,
-      '5': 11,
-      '6': '.agents.v1.AgentMigrationStatus',
-      '10': 'statuses'
-    },
-  ],
-};
-
-/// Descriptor for `GetMigrationReadinessResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getMigrationReadinessResponseDescriptor =
-    $convert.base64Decode(
-        'Ch1HZXRNaWdyYXRpb25SZWFkaW5lc3NSZXNwb25zZRI7CghzdGF0dXNlcxgBIAMoCzIfLmFnZW'
-        '50cy52MS5BZ2VudE1pZ3JhdGlvblN0YXR1c1IIc3RhdHVzZXM=');
-
-@$core.Deprecated('Use agentMigrationStatusDescriptor instead')
-const AgentMigrationStatus$json = {
-  '1': 'AgentMigrationStatus',
-  '2': [
-    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
-    {'1': 'agent_id', '3': 2, '4': 1, '5': 9, '10': 'agentId'},
-    {
-      '1': 'readiness',
-      '3': 3,
-      '4': 1,
-      '5': 14,
-      '6': '.agents.v1.MigrationReadiness',
-      '10': 'readiness'
-    },
-    {'1': 'detail', '3': 4, '4': 1, '5': 9, '10': 'detail'},
-  ],
-};
-
-/// Descriptor for `AgentMigrationStatus`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List agentMigrationStatusDescriptor = $convert.base64Decode(
-    'ChRBZ2VudE1pZ3JhdGlvblN0YXR1cxISCgRuYW1lGAEgASgJUgRuYW1lEhkKCGFnZW50X2lkGA'
-    'IgASgJUgdhZ2VudElkEjsKCXJlYWRpbmVzcxgDIAEoDjIdLmFnZW50cy52MS5NaWdyYXRpb25S'
-    'ZWFkaW5lc3NSCXJlYWRpbmVzcxIWCgZkZXRhaWwYBCABKAlSBmRldGFpbA==');
-
-@$core.Deprecated('Use migrateAgentsV2RequestDescriptor instead')
-const MigrateAgentsV2Request$json = {
-  '1': 'MigrateAgentsV2Request',
-  '2': [
-    {
-      '1': 'mode',
-      '3': 1,
-      '4': 1,
-      '5': 14,
-      '6': '.agents.v1.MigrateMode',
-      '10': 'mode'
-    },
-  ],
-};
-
-/// Descriptor for `MigrateAgentsV2Request`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List migrateAgentsV2RequestDescriptor =
-    $convert.base64Decode(
-        'ChZNaWdyYXRlQWdlbnRzVjJSZXF1ZXN0EioKBG1vZGUYASABKA4yFi5hZ2VudHMudjEuTWlncm'
-        'F0ZU1vZGVSBG1vZGU=');
-
-@$core.Deprecated('Use migrateAgentResultDescriptor instead')
-const MigrateAgentResult$json = {
-  '1': 'MigrateAgentResult',
-  '2': [
-    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
-    {'1': 'agent_id', '3': 2, '4': 1, '5': 9, '10': 'agentId'},
-    {'1': 'action', '3': 3, '4': 1, '5': 9, '10': 'action'},
-    {'1': 'detail', '3': 4, '4': 1, '5': 9, '10': 'detail'},
-  ],
-};
-
-/// Descriptor for `MigrateAgentResult`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List migrateAgentResultDescriptor = $convert.base64Decode(
-    'ChJNaWdyYXRlQWdlbnRSZXN1bHQSEgoEbmFtZRgBIAEoCVIEbmFtZRIZCghhZ2VudF9pZBgCIA'
-    'EoCVIHYWdlbnRJZBIWCgZhY3Rpb24YAyABKAlSBmFjdGlvbhIWCgZkZXRhaWwYBCABKAlSBmRl'
-    'dGFpbA==');
-
-@$core.Deprecated('Use migrateAgentsV2ResponseDescriptor instead')
-const MigrateAgentsV2Response$json = {
-  '1': 'MigrateAgentsV2Response',
-  '2': [
-    {
-      '1': 'mode',
-      '3': 1,
-      '4': 1,
-      '5': 14,
-      '6': '.agents.v1.MigrateMode',
-      '10': 'mode'
-    },
-    {
-      '1': 'results',
-      '3': 2,
-      '4': 3,
-      '5': 11,
-      '6': '.agents.v1.MigrateAgentResult',
-      '10': 'results'
-    },
-    {'1': 'total', '3': 3, '4': 1, '5': 5, '10': 'total'},
-    {'1': 'migrated', '3': 4, '4': 1, '5': 5, '10': 'migrated'},
-    {'1': 'skipped', '3': 5, '4': 1, '5': 5, '10': 'skipped'},
-    {'1': 'errors', '3': 6, '4': 1, '5': 5, '10': 'errors'},
-  ],
-};
-
-/// Descriptor for `MigrateAgentsV2Response`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List migrateAgentsV2ResponseDescriptor = $convert.base64Decode(
-    'ChdNaWdyYXRlQWdlbnRzVjJSZXNwb25zZRIqCgRtb2RlGAEgASgOMhYuYWdlbnRzLnYxLk1pZ3'
-    'JhdGVNb2RlUgRtb2RlEjcKB3Jlc3VsdHMYAiADKAsyHS5hZ2VudHMudjEuTWlncmF0ZUFnZW50'
-    'UmVzdWx0UgdyZXN1bHRzEhQKBXRvdGFsGAMgASgFUgV0b3RhbBIaCghtaWdyYXRlZBgEIAEoBV'
-    'IIbWlncmF0ZWQSGAoHc2tpcHBlZBgFIAEoBVIHc2tpcHBlZBIWCgZlcnJvcnMYBiABKAVSBmVy'
-    'cm9ycw==');
 
 @$core.Deprecated('Use verifyAgentIDCutoverRequestDescriptor instead')
 const VerifyAgentIDCutoverRequest$json = {
@@ -1202,14 +984,6 @@ final $typed_data.Uint8List verifyAgentIDCutoverResponseDescriptor =
 const InvokeAgentRequest$json = {
   '1': 'InvokeAgentRequest',
   '2': [
-    {
-      '1': 'agent_name',
-      '3': 1,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'agentName',
-    },
     {'1': 'input', '3': 2, '4': 1, '5': 9, '10': 'input'},
     {'1': 'app_name', '3': 3, '4': 1, '5': 9, '10': 'appName'},
     {'1': 'user_id', '3': 4, '4': 1, '5': 9, '10': 'userId'},
@@ -1217,15 +991,18 @@ const InvokeAgentRequest$json = {
     {'1': 'model_override', '3': 6, '4': 1, '5': 9, '10': 'modelOverride'},
     {'1': 'agent_id', '3': 7, '4': 1, '5': 9, '10': 'agentId'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['agent_name'],
 };
 
 /// Descriptor for `InvokeAgentRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List invokeAgentRequestDescriptor = $convert.base64Decode(
-    'ChJJbnZva2VBZ2VudFJlcXVlc3QSIQoKYWdlbnRfbmFtZRgBIAEoCUICGAFSCWFnZW50TmFtZR'
-    'IUCgVpbnB1dBgCIAEoCVIFaW5wdXQSGQoIYXBwX25hbWUYAyABKAlSB2FwcE5hbWUSFwoHdXNl'
-    'cl9pZBgEIAEoCVIGdXNlcklkEh0KCnNlc3Npb25faWQYBSABKAlSCXNlc3Npb25JZBIlCg5tb2'
-    'RlbF9vdmVycmlkZRgGIAEoCVINbW9kZWxPdmVycmlkZRIZCghhZ2VudF9pZBgHIAEoCVIHYWdl'
-    'bnRJZA==');
+    'ChJJbnZva2VBZ2VudFJlcXVlc3QSFAoFaW5wdXQYAiABKAlSBWlucHV0EhkKCGFwcF9uYW1lGA'
+    'MgASgJUgdhcHBOYW1lEhcKB3VzZXJfaWQYBCABKAlSBnVzZXJJZBIdCgpzZXNzaW9uX2lkGAUg'
+    'ASgJUglzZXNzaW9uSWQSJQoObW9kZWxfb3ZlcnJpZGUYBiABKAlSDW1vZGVsT3ZlcnJpZGUSGQ'
+    'oIYWdlbnRfaWQYByABKAlSB2FnZW50SWRKBAgBEAJSCmFnZW50X25hbWU=');
 
 @$core.Deprecated('Use invokeAgentResponseDescriptor instead')
 const InvokeAgentResponse$json = {
@@ -2921,14 +2698,6 @@ final $typed_data.Uint8List deleteSessionResponseDescriptor =
 const ReplySessionRequest$json = {
   '1': 'ReplySessionRequest',
   '2': [
-    {
-      '1': 'agent_name',
-      '3': 1,
-      '4': 1,
-      '5': 9,
-      '8': {'3': true},
-      '10': 'agentName',
-    },
     {'1': 'app_name', '3': 2, '4': 1, '5': 9, '10': 'appName'},
     {'1': 'user_id', '3': 3, '4': 1, '5': 9, '10': 'userId'},
     {'1': 'session_id', '3': 4, '4': 1, '5': 9, '10': 'sessionId'},
@@ -2944,15 +2713,19 @@ const ReplySessionRequest$json = {
     },
     {'1': 'agent_id', '3': 8, '4': 1, '5': 9, '10': 'agentId'},
   ],
+  '9': [
+    {'1': 1, '2': 2},
+  ],
+  '10': ['agent_name'],
 };
 
 /// Descriptor for `ReplySessionRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List replySessionRequestDescriptor = $convert.base64Decode(
-    'ChNSZXBseVNlc3Npb25SZXF1ZXN0EiEKCmFnZW50X25hbWUYASABKAlCAhgBUglhZ2VudE5hbW'
-    'USGQoIYXBwX25hbWUYAiABKAlSB2FwcE5hbWUSFwoHdXNlcl9pZBgDIAEoCVIGdXNlcklkEh0K'
-    'CnNlc3Npb25faWQYBCABKAlSCXNlc3Npb25JZBIYCgdtZXNzYWdlGAUgASgJUgdtZXNzYWdlEi'
-    'UKDm1vZGVsX292ZXJyaWRlGAYgASgJUg1tb2RlbE92ZXJyaWRlEioKBXBhcnRzGAcgAygLMhQu'
-    'YWdlbnRzLnYxLklucHV0UGFydFIFcGFydHMSGQoIYWdlbnRfaWQYCCABKAlSB2FnZW50SWQ=');
+    'ChNSZXBseVNlc3Npb25SZXF1ZXN0EhkKCGFwcF9uYW1lGAIgASgJUgdhcHBOYW1lEhcKB3VzZX'
+    'JfaWQYAyABKAlSBnVzZXJJZBIdCgpzZXNzaW9uX2lkGAQgASgJUglzZXNzaW9uSWQSGAoHbWVz'
+    'c2FnZRgFIAEoCVIHbWVzc2FnZRIlCg5tb2RlbF9vdmVycmlkZRgGIAEoCVINbW9kZWxPdmVycm'
+    'lkZRIqCgVwYXJ0cxgHIAMoCzIULmFnZW50cy52MS5JbnB1dFBhcnRSBXBhcnRzEhkKCGFnZW50'
+    'X2lkGAggASgJUgdhZ2VudElkSgQIARACUgphZ2VudF9uYW1l');
 
 @$core.Deprecated('Use replySessionResponseDescriptor instead')
 const ReplySessionResponse$json = {
@@ -3295,24 +3068,6 @@ const $core.Map<$core.String, $core.dynamic> AgentServiceBase$json = {
       '6': true
     },
     {
-      '1': 'AssignAgentID',
-      '2': '.agents.v1.AssignAgentIDRequest',
-      '3': '.agents.v1.AssignAgentIDResponse',
-      '4': {'33': true},
-    },
-    {
-      '1': 'GetMigrationReadiness',
-      '2': '.agents.v1.GetMigrationReadinessRequest',
-      '3': '.agents.v1.GetMigrationReadinessResponse',
-      '4': {'33': true},
-    },
-    {
-      '1': 'MigrateAgentsV2',
-      '2': '.agents.v1.MigrateAgentsV2Request',
-      '3': '.agents.v1.MigrateAgentsV2Response',
-      '4': {'33': true},
-    },
-    {
       '1': 'VerifyAgentIDCutover',
       '2': '.agents.v1.VerifyAgentIDCutoverRequest',
       '3': '.agents.v1.VerifyAgentIDCutoverResponse'
@@ -3416,15 +3171,6 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.StreamAgentRunEvent': StreamAgentRunEvent$json,
   '.agents.v1.StreamAgentTextDelta': StreamAgentTextDelta$json,
   '.agents.v1.StreamAgentFinal': StreamAgentFinal$json,
-  '.agents.v1.AssignAgentIDRequest': AssignAgentIDRequest$json,
-  '.agents.v1.AssignAgentIDResponse': AssignAgentIDResponse$json,
-  '.agents.v1.GetMigrationReadinessRequest': GetMigrationReadinessRequest$json,
-  '.agents.v1.GetMigrationReadinessResponse':
-      GetMigrationReadinessResponse$json,
-  '.agents.v1.AgentMigrationStatus': AgentMigrationStatus$json,
-  '.agents.v1.MigrateAgentsV2Request': MigrateAgentsV2Request$json,
-  '.agents.v1.MigrateAgentsV2Response': MigrateAgentsV2Response$json,
-  '.agents.v1.MigrateAgentResult': MigrateAgentResult$json,
   '.agents.v1.VerifyAgentIDCutoverRequest': VerifyAgentIDCutoverRequest$json,
   '.agents.v1.VerifyAgentIDCutoverResponse': VerifyAgentIDCutoverResponse$json,
   '.agents.v1.AgentIDCutoverFinding': AgentIDCutoverFinding$json,
@@ -3466,25 +3212,19 @@ final $typed_data.Uint8List agentServiceDescriptor = $convert.base64Decode(
     'Y2VsQWdlbnRJbnZvY2F0aW9uEicuYWdlbnRzLnYxLkNhbmNlbEFnZW50SW52b2NhdGlvblJlcX'
     'Vlc3QaKC5hZ2VudHMudjEuQ2FuY2VsQWdlbnRJbnZvY2F0aW9uUmVzcG9uc2USTgoLU3RyZWFt'
     'QWdlbnQSHS5hZ2VudHMudjEuU3RyZWFtQWdlbnRSZXF1ZXN0Gh4uYWdlbnRzLnYxLlN0cmVhbU'
-    'FnZW50UmVzcG9uc2UwARJXCg1Bc3NpZ25BZ2VudElEEh8uYWdlbnRzLnYxLkFzc2lnbkFnZW50'
-    'SURSZXF1ZXN0GiAuYWdlbnRzLnYxLkFzc2lnbkFnZW50SURSZXNwb25zZSIDiAIBEm8KFUdldE'
-    '1pZ3JhdGlvblJlYWRpbmVzcxInLmFnZW50cy52MS5HZXRNaWdyYXRpb25SZWFkaW5lc3NSZXF1'
-    'ZXN0GiguYWdlbnRzLnYxLkdldE1pZ3JhdGlvblJlYWRpbmVzc1Jlc3BvbnNlIgOIAgESXQoPTW'
-    'lncmF0ZUFnZW50c1YyEiEuYWdlbnRzLnYxLk1pZ3JhdGVBZ2VudHNWMlJlcXVlc3QaIi5hZ2Vu'
-    'dHMudjEuTWlncmF0ZUFnZW50c1YyUmVzcG9uc2UiA4gCARJnChRWZXJpZnlBZ2VudElEQ3V0b3'
-    'ZlchImLmFnZW50cy52MS5WZXJpZnlBZ2VudElEQ3V0b3ZlclJlcXVlc3QaJy5hZ2VudHMudjEu'
-    'VmVyaWZ5QWdlbnRJREN1dG92ZXJSZXNwb25zZRJzChhVcGRhdGVBZ2VudENvbmZpZ3VyYXRpb2'
-    '4SKi5hZ2VudHMudjEuVXBkYXRlQWdlbnRDb25maWd1cmF0aW9uUmVxdWVzdBorLmFnZW50cy52'
-    'MS5VcGRhdGVBZ2VudENvbmZpZ3VyYXRpb25SZXNwb25zZRJPCgxSZXN0b3JlQWdlbnQSHi5hZ2'
-    'VudHMudjEuUmVzdG9yZUFnZW50UmVxdWVzdBofLmFnZW50cy52MS5SZXN0b3JlQWdlbnRSZXNw'
-    'b25zZRJhChJHZXRBZ2VudEludm9jYXRpb24SJC5hZ2VudHMudjEuR2V0QWdlbnRJbnZvY2F0aW'
-    '9uUmVxdWVzdBolLmFnZW50cy52MS5HZXRBZ2VudEludm9jYXRpb25SZXNwb25zZRJeChFHZXRB'
-    'Z2VudE9wZXJhdGlvbhIjLmFnZW50cy52MS5HZXRBZ2VudE9wZXJhdGlvblJlcXVlc3QaJC5hZ2'
-    'VudHMudjEuR2V0QWdlbnRPcGVyYXRpb25SZXNwb25zZRJkChNMaXN0QWdlbnRPcGVyYXRpb25z'
-    'EiUuYWdlbnRzLnYxLkxpc3RBZ2VudE9wZXJhdGlvbnNSZXF1ZXN0GiYuYWdlbnRzLnYxLkxpc3'
-    'RBZ2VudE9wZXJhdGlvbnNSZXNwb25zZRJkChNSZXRyeUFnZW50T3BlcmF0aW9uEiUuYWdlbnRz'
-    'LnYxLlJldHJ5QWdlbnRPcGVyYXRpb25SZXF1ZXN0GiYuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcG'
-    'VyYXRpb25SZXNwb25zZQ==');
+    'FnZW50UmVzcG9uc2UwARJnChRWZXJpZnlBZ2VudElEQ3V0b3ZlchImLmFnZW50cy52MS5WZXJp'
+    'ZnlBZ2VudElEQ3V0b3ZlclJlcXVlc3QaJy5hZ2VudHMudjEuVmVyaWZ5QWdlbnRJREN1dG92ZX'
+    'JSZXNwb25zZRJzChhVcGRhdGVBZ2VudENvbmZpZ3VyYXRpb24SKi5hZ2VudHMudjEuVXBkYXRl'
+    'QWdlbnRDb25maWd1cmF0aW9uUmVxdWVzdBorLmFnZW50cy52MS5VcGRhdGVBZ2VudENvbmZpZ3'
+    'VyYXRpb25SZXNwb25zZRJPCgxSZXN0b3JlQWdlbnQSHi5hZ2VudHMudjEuUmVzdG9yZUFnZW50'
+    'UmVxdWVzdBofLmFnZW50cy52MS5SZXN0b3JlQWdlbnRSZXNwb25zZRJhChJHZXRBZ2VudEludm'
+    '9jYXRpb24SJC5hZ2VudHMudjEuR2V0QWdlbnRJbnZvY2F0aW9uUmVxdWVzdBolLmFnZW50cy52'
+    'MS5HZXRBZ2VudEludm9jYXRpb25SZXNwb25zZRJeChFHZXRBZ2VudE9wZXJhdGlvbhIjLmFnZW'
+    '50cy52MS5HZXRBZ2VudE9wZXJhdGlvblJlcXVlc3QaJC5hZ2VudHMudjEuR2V0QWdlbnRPcGVy'
+    'YXRpb25SZXNwb25zZRJkChNMaXN0QWdlbnRPcGVyYXRpb25zEiUuYWdlbnRzLnYxLkxpc3RBZ2'
+    'VudE9wZXJhdGlvbnNSZXF1ZXN0GiYuYWdlbnRzLnYxLkxpc3RBZ2VudE9wZXJhdGlvbnNSZXNw'
+    'b25zZRJkChNSZXRyeUFnZW50T3BlcmF0aW9uEiUuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcGVyYX'
+    'Rpb25SZXF1ZXN0GiYuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcGVyYXRpb25SZXNwb25zZQ==');
 
 const $core.Map<$core.String, $core.dynamic> MCPServerServiceBase$json = {
   '1': 'MCPServerService',
