@@ -301,7 +301,8 @@ type blockedTestModel struct {
 	finished atomic.Bool
 }
 
-func (m *blockedTestModel) Name() string { return "blocked-model" }
+func (m *blockedTestModel) Name() string                     { return "blocked-model" }
+func (m *blockedTestModel) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (m *blockedTestModel) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

@@ -108,8 +108,9 @@ func TestS3ArtifactService(t *testing.T) {
 	})
 
 	t.Run("DeleteSpecificVersion", func(t *testing.T) {
+		v3 := int64(3)
 		if err := srv.Delete(ctx, &artifact.DeleteRequest{
-			AppName: "app", UserID: "user", SessionID: "session", FileName: "file1", Version: 3,
+			AppName: "app", UserID: "user", SessionID: "session", FileName: "file1", Version: &v3,
 		}); err != nil {
 			t.Fatalf("Delete() failed: %v", err)
 		}
@@ -179,24 +180,24 @@ func TestS3ArtifactServiceKeyPrefix(t *testing.T) {
 	}
 }
 
-func TestS3ArtifactServiceExplicitVersion(t *testing.T) {
+func TestS3ArtifactServiceSaveIgnoresVersion(t *testing.T) {
 	srv := NewS3ArtifactService("bucket", newFakeS3Client())
 	ctx := t.Context()
 
 	got, err := srv.Save(ctx, &artifact.SaveRequest{
 		AppName: "app", UserID: "user", SessionID: "session", FileName: "file",
-		Version: 7,
+		Version: 7, // deprecated in ADK v2.9: ignored, every Save creates a new version
 		Part:    genai.NewPartFromText("explicit"),
 	})
 	if err != nil {
 		t.Fatalf("Save() failed: %v", err)
 	}
-	if got.Version != 7 {
-		t.Fatalf("Save() version = %d, want 7", got.Version)
+	if got.Version != 1 {
+		t.Fatalf("Save() version = %d, want 1", got.Version)
 	}
 
 	loaded, err := srv.Load(ctx, &artifact.LoadRequest{
-		AppName: "app", UserID: "user", SessionID: "session", FileName: "file", Version: 7,
+		AppName: "app", UserID: "user", SessionID: "session", FileName: "file", Version: &got.Version,
 	})
 	if err != nil {
 		t.Fatalf("Load() failed: %v", err)
