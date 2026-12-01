@@ -70,7 +70,8 @@ type fakeLLM struct {
 	name     string
 }
 
-func (f *fakeLLM) Name() string { return f.name }
+func (f *fakeLLM) Name() string                     { return f.name }
+func (f *fakeLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (f *fakeLLM) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	f.called = true
@@ -87,7 +88,8 @@ func (f *fakeLLM) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool
 // context error. Used to exercise the bounded-timeout path.
 type blockingLLM struct{}
 
-func (b *blockingLLM) Name() string { return "blocking" }
+func (b *blockingLLM) Name() string                     { return "blocking" }
+func (b *blockingLLM) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (b *blockingLLM) GenerateContent(ctx context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

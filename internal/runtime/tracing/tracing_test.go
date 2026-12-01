@@ -338,7 +338,8 @@ func answer(callID string) *genai.Part {
 
 type stubModel struct{}
 
-func (stubModel) Name() string { return "stub-model" }
+func (stubModel) Name() string                     { return "stub-model" }
+func (stubModel) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (stubModel) GenerateContent(context.Context, *model.LLMRequest, bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

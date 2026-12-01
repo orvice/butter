@@ -298,7 +298,8 @@ type generationTestModel struct {
 	reply string
 }
 
-func (m *generationTestModel) Name() string { return "generation-model" }
+func (m *generationTestModel) Name() string                     { return "generation-model" }
+func (m *generationTestModel) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (m *generationTestModel) GenerateContent(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {

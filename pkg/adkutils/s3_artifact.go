@@ -107,25 +107,23 @@ func (s *s3ArtifactService) Save(ctx context.Context, req *artifact.SaveRequest)
 	}
 
 	logger := log.FromContext(ctx)
-	version := req.Version
-	if version == 0 {
-		logger.Debug("resolving next artifact version",
-			"bucket", s.bucket,
-			"app_name", req.AppName,
-			"user_id", req.UserID,
-			"session_id", req.SessionID,
-			"file_name", req.FileName,
-		)
-		resp, err := s.versions(ctx, &artifact.VersionsRequest{
-			AppName: req.AppName, UserID: req.UserID, SessionID: req.SessionID, FileName: req.FileName,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to list artifact versions: %w", err)
-		}
-		version = 1
-		if len(resp.Versions) > 0 {
-			version = slices.Max(resp.Versions) + 1
-		}
+	// ADK v2.9 ignores SaveRequest.Version: every Save creates a new version.
+	logger.Debug("resolving next artifact version",
+		"bucket", s.bucket,
+		"app_name", req.AppName,
+		"user_id", req.UserID,
+		"session_id", req.SessionID,
+		"file_name", req.FileName,
+	)
+	resp, err := s.versions(ctx, &artifact.VersionsRequest{
+		AppName: req.AppName, UserID: req.UserID, SessionID: req.SessionID, FileName: req.FileName,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list artifact versions: %w", err)
+	}
+	version := int64(1)
+	if len(resp.Versions) > 0 {
+		version = slices.Max(resp.Versions) + 1
 	}
 
 	body, contentType := partBody(req.Part)
@@ -218,12 +216,12 @@ func (s *s3ArtifactService) Delete(ctx context.Context, req *artifact.DeleteRequ
 	}
 
 	logger := log.FromContext(ctx)
-	if req.Version != 0 {
-		key := s.buildArtifactKey(req.AppName, req.UserID, req.SessionID, req.FileName, req.Version)
+	if req.Version != nil {
+		key := s.buildArtifactKey(req.AppName, req.UserID, req.SessionID, req.FileName, *req.Version)
 		logger.Info("deleting artifact version from s3",
 			"bucket", s.bucket,
 			"key", key,
-			"version", req.Version,
+			"version", *req.Version,
 		)
 		if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 			Bucket: aws.String(s.bucket),
@@ -234,7 +232,7 @@ func (s *s3ArtifactService) Delete(ctx context.Context, req *artifact.DeleteRequ
 		logger.Debug("artifact version deleted from s3",
 			"bucket", s.bucket,
 			"key", key,
-			"version", req.Version,
+			"version", *req.Version,
 		)
 		return nil
 	}
@@ -425,9 +423,9 @@ func (s *s3ArtifactService) listKeys(ctx context.Context, prefix string, visit f
 	}
 }
 
-func (s *s3ArtifactService) resolveVersion(ctx context.Context, appName, userID, sessionID, fileName string, version int64) (int64, error) {
-	if version != 0 {
-		return version, nil
+func (s *s3ArtifactService) resolveVersion(ctx context.Context, appName, userID, sessionID, fileName string, version *int64) (int64, error) {
+	if version != nil {
+		return *version, nil
 	}
 	logger := log.FromContext(ctx)
 	logger.Debug("resolving latest artifact version",

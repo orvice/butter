@@ -78,7 +78,8 @@ type recordingModel struct {
 	systems []string
 }
 
-func (m *recordingModel) Name() string { return "recording-model" }
+func (m *recordingModel) Name() string                     { return "recording-model" }
+func (m *recordingModel) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (m *recordingModel) GenerateContent(_ context.Context, req *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	var system strings.Builder
@@ -357,7 +358,8 @@ type toolCallingModel struct {
 	offered [][]string
 }
 
-func (m *toolCallingModel) Name() string { return "tool-calling-model" }
+func (m *toolCallingModel) Name() string                     { return "tool-calling-model" }
+func (m *toolCallingModel) Capabilities() model.Capabilities { return model.Capabilities{} }
 
 func (m *toolCallingModel) GenerateContent(_ context.Context, req *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	var names []string
