@@ -557,7 +557,13 @@ func TestRun_LogsEffectiveContextWindowMetadataForAllSources(t *testing.T) {
 		}
 		seen[agentName] = true
 
-		allowed := map[string]bool{"time": true, "level": true, "msg": true, "agent": true}
+		// butterfly's log.FromContext returns the per-run logger, so records also
+		// carry the run's identifying attributes (never conversation content).
+		allowed := map[string]bool{
+			"time": true, "level": true, "msg": true, "agent": true,
+			"uuid": true, "channel": true, "session_id": true, "user_id": true,
+			"source": true, "workspace_id": true, "channel_type": true, "chat_type": true,
+		}
 		for key, value := range want {
 			allowed[key] = true
 			if record[key] != value {
