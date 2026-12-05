@@ -2,10 +2,13 @@ package automation
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -34,6 +37,7 @@ type definitionDoc struct {
 	TriggerType string    `bson:"trigger_type,omitempty"`
 	UpdatedAt   time.Time `bson:"updated_at,omitempty"`
 	Spec        string    `bson:"spec"`
+	Version     string    `bson:"version,omitempty"`
 }
 
 type runDoc struct {
@@ -142,14 +146,40 @@ func (r *MongoDefinitionRepo) ListAll(ctx context.Context) ([]*agentsv1.Automati
 
 func (r *MongoDefinitionRepo) Get(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error) {
 	var d definitionDoc
-	err := r.coll.FindOne(ctx, bson.M{"_id": automationID(workspaceID, name)}).Decode(&d)
-	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return nil, ErrAutomationNotFound
-		}
-		return nil, fmt.Errorf("get automation: %w", err)
+	if err := r.getDefinition(ctx, automationID(workspaceID, name), &d); err != nil {
+		return nil, err
 	}
 	return decodeAutomation(d.Spec)
+}
+
+func (r *MongoDefinitionRepo) GetVersioned(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, string, error) {
+	var d definitionDoc
+	if err := r.getDefinition(ctx, automationID(workspaceID, name), &d); err != nil {
+		return nil, "", err
+	}
+	a, err := decodeAutomation(d.Spec)
+	return a, d.specVersion(), err
+}
+
+// Legacy definitions are versioned from the stored bytes until their next write.
+const legacyVersionPrefix = "legacy:"
+
+func (d definitionDoc) specVersion() string {
+	if d.Version != "" {
+		return d.Version
+	}
+	return fmt.Sprintf("%s%x", legacyVersionPrefix, sha256.Sum256([]byte(d.Spec)))
+}
+
+func (r *MongoDefinitionRepo) getDefinition(ctx context.Context, id string, d *definitionDoc) error {
+	err := r.coll.FindOne(ctx, bson.M{"_id": id}).Decode(d)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return ErrAutomationNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("get automation: %w", err)
+	}
+	return nil
 }
 
 func (r *MongoDefinitionRepo) Create(ctx context.Context, automation *agentsv1.Automation) error {
@@ -168,18 +198,48 @@ func (r *MongoDefinitionRepo) Create(ctx context.Context, automation *agentsv1.A
 }
 
 func (r *MongoDefinitionRepo) Update(ctx context.Context, automation *agentsv1.Automation) error {
+	_, err := r.update(ctx, automation, "")
+	return err
+}
+
+func (r *MongoDefinitionRepo) UpdateIfVersion(ctx context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error) {
+	if expectedVersion == "" {
+		return "", ErrAutomationVersionConflict
+	}
+	return r.update(ctx, automation, expectedVersion)
+}
+
+func (r *MongoDefinitionRepo) update(ctx context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error) {
 	d, err := definitionDocFromProto(automation)
 	if err != nil {
-		return err
+		return "", err
 	}
-	res, err := r.coll.ReplaceOne(ctx, bson.M{"_id": d.ID}, d)
+	filter := bson.M{"_id": d.ID}
+	switch {
+	case strings.HasPrefix(expectedVersion, legacyVersionPrefix):
+		var existing definitionDoc
+		if err := r.getDefinition(ctx, d.ID, &existing); err != nil {
+			return "", err
+		}
+		if existing.specVersion() != expectedVersion {
+			return "", ErrAutomationVersionConflict
+		}
+		filter["version"] = bson.M{"$exists": false}
+		filter["spec"] = existing.Spec
+	case expectedVersion != "":
+		filter["version"] = expectedVersion
+	}
+	res, err := r.coll.ReplaceOne(ctx, filter, d)
 	if err != nil {
-		return fmt.Errorf("update automation: %w", err)
+		return "", fmt.Errorf("update automation: %w", err)
 	}
 	if res.MatchedCount == 0 {
-		return ErrAutomationNotFound
+		if expectedVersion != "" {
+			return "", ErrAutomationVersionConflict
+		}
+		return "", ErrAutomationNotFound
 	}
-	return nil
+	return d.Version, nil
 }
 
 func (r *MongoDefinitionRepo) Delete(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error) {
@@ -442,6 +502,7 @@ func definitionDocFromProto(a *agentsv1.Automation) (*definitionDoc, error) {
 		Name:        a.GetName(),
 		Enabled:     a.GetEnabled(),
 		Spec:        string(b),
+		Version:     uuid.NewString(),
 	}
 	if trigger := a.GetTrigger(); trigger != nil {
 		d.TriggerType = trigger.GetType().String()
@@ -525,4 +586,3 @@ func decodeStepRun(spec string) (*agentsv1.AutomationStepRun, error) {
 	}
 	return stepRun, nil
 }
-

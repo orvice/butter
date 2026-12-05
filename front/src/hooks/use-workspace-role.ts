@@ -6,6 +6,7 @@ import { useWorkspace } from '@/hooks/use-workspace'
 /** Whether the signed-in user may manage the selected workspace's resources. */
 export function useCanManageWorkspace(): {
   canManage: boolean
+  canOwn: boolean
   isLoading: boolean
 } {
   const { user, isAdmin } = useAuth()
@@ -15,6 +16,11 @@ export function useCanManageWorkspace(): {
   )
   return {
     canManage: canManageWorkspace(isAdmin, user?.id, data?.members),
+    canOwn:
+      isAdmin ||
+      data?.members?.some(
+        (member) => member.userId === user?.id && member.role === 'owner'
+      ) === true,
     isLoading: !isAdmin && isLoading,
   }
 }

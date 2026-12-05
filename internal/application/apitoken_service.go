@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/apitoken"
+	"go.orx.me/apps/butter/internal/repo/auth"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -72,7 +73,16 @@ func (s *APITokenServiceServer) CreateAPIToken(ctx context.Context, req *connect
 	if err != nil {
 		return nil, err
 	}
-	if err := requireWorkspaceManageRole(ctx, s.wsRepo, wsID, "api_token"); err != nil {
+	scopes := []string{"api:*"}
+	if req.Msg.GetMcpAutomationEditor() {
+		if _, ok := auth.UserFromContext(ctx); !ok {
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to create an MCP automation token"))
+		}
+		if err := requireWorkspaceRole(ctx, s.wsRepo, wsID, "owner"); err != nil {
+			return nil, err
+		}
+		scopes = []string{apitoken.MCPAutomationWriteScope}
+	} else if err := requireWorkspaceManageRole(ctx, s.wsRepo, wsID, "api_token"); err != nil {
 		return nil, err
 	}
 	name := req.Msg.GetName()
@@ -93,7 +103,7 @@ func (s *APITokenServiceServer) CreateAPIToken(ctx context.Context, req *connect
 		CreatedAt:   timestamppb.New(time.Now().UTC()),
 		WorkspaceId: wsID,
 		Kind:        agentsv1.APITokenKind_API_TOKEN_KIND_USER,
-		Scopes:      []string{"api:*"},
+		Scopes:      scopes,
 	}
 	logger := log.FromContext(ctx)
 	if err := s.repo.Create(ctx, token, hash); err != nil {

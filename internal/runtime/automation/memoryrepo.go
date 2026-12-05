@@ -6,17 +6,23 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
 )
 
 type MemoryDefinitionRepo struct {
 	mu   sync.RWMutex
-	byID map[string]*agentsv1.Automation
+	byID map[string]versionedDefinition
+}
+
+type versionedDefinition struct {
+	automation *agentsv1.Automation
+	version    string
 }
 
 func NewMemoryDefinitionRepo() *MemoryDefinitionRepo {
-	return &MemoryDefinitionRepo{byID: make(map[string]*agentsv1.Automation)}
+	return &MemoryDefinitionRepo{byID: make(map[string]versionedDefinition)}
 }
 
 func (r *MemoryDefinitionRepo) EnsureIndexes(context.Context) error { return nil }
@@ -25,7 +31,8 @@ func (r *MemoryDefinitionRepo) List(_ context.Context, workspaceID string) ([]*a
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]*agentsv1.Automation, 0)
-	for _, a := range r.byID {
+	for _, definition := range r.byID {
+		a := definition.automation
 		if a.GetWorkspaceId() == workspaceID {
 			out = append(out, proto.Clone(a).(*agentsv1.Automation))
 		}
@@ -38,7 +45,8 @@ func (r *MemoryDefinitionRepo) ListAll(_ context.Context) ([]*agentsv1.Automatio
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]*agentsv1.Automation, 0, len(r.byID))
-	for _, a := range r.byID {
+	for _, definition := range r.byID {
+		a := definition.automation
 		out = append(out, proto.Clone(a).(*agentsv1.Automation))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -50,14 +58,19 @@ func (r *MemoryDefinitionRepo) ListAll(_ context.Context) ([]*agentsv1.Automatio
 	return out, nil
 }
 
-func (r *MemoryDefinitionRepo) Get(_ context.Context, workspaceID, name string) (*agentsv1.Automation, error) {
+func (r *MemoryDefinitionRepo) Get(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error) {
+	a, _, err := r.GetVersioned(ctx, workspaceID, name)
+	return a, err
+}
+
+func (r *MemoryDefinitionRepo) GetVersioned(_ context.Context, workspaceID, name string) (*agentsv1.Automation, string, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	a, ok := r.byID[automationID(workspaceID, name)]
+	definition, ok := r.byID[automationID(workspaceID, name)]
 	if !ok {
-		return nil, ErrAutomationNotFound
+		return nil, "", ErrAutomationNotFound
 	}
-	return proto.Clone(a).(*agentsv1.Automation), nil
+	return proto.Clone(definition.automation).(*agentsv1.Automation), definition.version, nil
 }
 
 func (r *MemoryDefinitionRepo) Create(_ context.Context, automation *agentsv1.Automation) error {
@@ -67,19 +80,36 @@ func (r *MemoryDefinitionRepo) Create(_ context.Context, automation *agentsv1.Au
 	if _, exists := r.byID[id]; exists {
 		return ErrAutomationAlreadyExists
 	}
-	r.byID[id] = proto.Clone(automation).(*agentsv1.Automation)
+	r.byID[id] = versionedDefinition{proto.Clone(automation).(*agentsv1.Automation), uuid.NewString()}
 	return nil
 }
 
-func (r *MemoryDefinitionRepo) Update(_ context.Context, automation *agentsv1.Automation) error {
+func (r *MemoryDefinitionRepo) Update(ctx context.Context, automation *agentsv1.Automation) error {
+	_, err := r.update(ctx, automation, "")
+	return err
+}
+
+func (r *MemoryDefinitionRepo) UpdateIfVersion(ctx context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error) {
+	if expectedVersion == "" {
+		return "", ErrAutomationVersionConflict
+	}
+	return r.update(ctx, automation, expectedVersion)
+}
+
+func (r *MemoryDefinitionRepo) update(_ context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	id := automationID(automation.GetWorkspaceId(), automation.GetName())
-	if _, exists := r.byID[id]; !exists {
-		return ErrAutomationNotFound
+	definition, exists := r.byID[id]
+	if !exists {
+		return "", ErrAutomationNotFound
 	}
-	r.byID[id] = proto.Clone(automation).(*agentsv1.Automation)
-	return nil
+	if expectedVersion != "" && expectedVersion != definition.version {
+		return "", ErrAutomationVersionConflict
+	}
+	version := uuid.NewString()
+	r.byID[id] = versionedDefinition{proto.Clone(automation).(*agentsv1.Automation), version}
+	return version, nil
 }
 
 func (r *MemoryDefinitionRepo) Delete(_ context.Context, workspaceID, name string) (*agentsv1.Automation, error) {
@@ -91,7 +121,7 @@ func (r *MemoryDefinitionRepo) Delete(_ context.Context, workspaceID, name strin
 		return nil, ErrAutomationNotFound
 	}
 	delete(r.byID, id)
-	return proto.Clone(a).(*agentsv1.Automation), nil
+	return proto.Clone(a.automation).(*agentsv1.Automation), nil
 }
 
 type MemoryRunRepo struct {

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -160,7 +161,12 @@ func AuthMiddleware(cfg *config.AppConfig, authProvider AuthRepoProvider, apiTok
 					unauthorized(c)
 					return
 				}
-				if stored.GetKind() != agentsv1.APITokenKind_API_TOKEN_KIND_USER || !hasAPIScope(stored.GetScopes()) {
+				mcpEditor := slices.Contains(stored.GetScopes(), apitoken.MCPAutomationWriteScope)
+				allowedScope := hasAPIScope(stored.GetScopes())
+				if mcpEditor {
+					allowedScope = c.FullPath() == workspaceMCPPath
+				}
+				if stored.GetKind() != agentsv1.APITokenKind_API_TOKEN_KIND_USER || !allowedScope {
 					log.FromContext(c.Request.Context()).Warn(
 						"api token lacks HTTP API scope; rejecting",
 						"token_id", stored.GetId(),
@@ -193,6 +199,9 @@ func AuthMiddleware(cfg *config.AppConfig, authProvider AuthRepoProvider, apiTok
 				go touchAPIToken(apiTokenRepo, stored.GetId())
 				ctx := wsctx.WithID(c.Request.Context(), stored.GetWorkspaceId())
 				ctx = auth.WithAPIToken(ctx, stored.GetId())
+				if mcpEditor {
+					ctx = auth.WithMCPAutomationEditor(ctx)
+				}
 				c.Request = c.Request.WithContext(ctx)
 				c.Next()
 				return

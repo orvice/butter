@@ -146,40 +146,81 @@ func (s *AutomationServiceServer) CreateAutomation(ctx context.Context, req *con
 }
 
 func (s *AutomationServiceServer) UpdateAutomation(ctx context.Context, req *connect.Request[agentsv1.UpdateAutomationRequest]) (*connect.Response[agentsv1.UpdateAutomationResponse], error) {
+	a := req.Msg.GetAutomation()
+	if _, err := s.updateAutomation(ctx, a, ""); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentsv1.UpdateAutomationResponse{Automation: a}), nil
+}
+
+func (s *AutomationServiceServer) GetVersionedAutomation(ctx context.Context, name string) (*agentsv1.Automation, string, error) {
 	wsID, err := requireWorkspace(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	defRepo, _, _, _, _, _ := s.deps()
+	if defRepo == nil {
+		return nil, "", automationNotInitialized()
+	}
+	a, version, err := defRepo.GetVersioned(ctx, wsID, name)
+	if err != nil {
+		return nil, "", automationConnectErr(err)
+	}
+	return a, version, nil
+}
+
+func (s *AutomationServiceServer) UpdateAutomationIfVersion(ctx context.Context, a *agentsv1.Automation, expectedVersion string) (string, error) {
+	if expectedVersion == "" {
+		return "", connectx.RequiredArgument("expected_version")
+	}
+	return s.updateAutomation(ctx, a, expectedVersion)
+}
+
+func (s *AutomationServiceServer) updateAutomation(ctx context.Context, a *agentsv1.Automation, expectedVersion string) (string, error) {
+	wsID, err := requireWorkspace(ctx)
+	if err != nil {
+		return "", err
 	}
 	defRepo, _, _, _, scheduler, agent := s.deps()
 	if defRepo == nil {
-		return nil, automationNotInitialized()
+		return "", automationNotInitialized()
 	}
-	a := req.Msg.GetAutomation()
 	if a == nil {
-		return nil, connectx.RequiredArgument("automation")
+		return "", connectx.RequiredArgument("automation")
 	}
 	a.WorkspaceId = wsID
-	existing, err := defRepo.Get(ctx, wsID, a.GetName())
+	existing, version, err := defRepo.GetVersioned(ctx, wsID, a.GetName())
 	if err != nil {
-		return nil, automationConnectErr(err)
+		return "", automationConnectErr(err)
+	}
+	if expectedVersion != "" && expectedVersion != version {
+		return "", automationConnectErr(runtimeautomation.ErrAutomationVersionConflict)
 	}
 	if a.GetCreatedAt() == nil {
 		a.CreatedAt = existing.GetCreatedAt()
 	}
-	a.UpdatedAt = timestamppb.New(time.Now().UTC())
+	a.UpdatedAt = timestamppb.Now()
 	if err := validateAutomation(a, agent); err != nil {
-		return nil, err
+		return "", err
 	}
-	if err := defRepo.Update(ctx, a); err != nil {
-		return nil, automationConnectErr(err)
+	if expectedVersion != "" {
+		if err := runtimeautomation.ValidateSchedule(a); err != nil {
+			return "", connectx.InvalidArgument("automation.trigger.schedule", err.Error())
+		}
+		version, err = defRepo.UpdateIfVersion(ctx, a, expectedVersion)
+	} else {
+		err = defRepo.Update(ctx, a)
+	}
+	if err != nil {
+		return "", automationConnectErr(err)
 	}
 	if scheduler != nil {
-		if err := scheduler.Reschedule(a); err != nil {
+		if err := scheduler.RefreshSchedule(ctx, wsID, a.GetName()); err != nil {
 			log.FromContext(ctx).Error("failed to reschedule automation after update", "workspace_id", wsID, "automation", a.GetName(), "err", err)
-			return nil, connectx.InternalWith(err)
+			return "", connectx.InternalWith(err)
 		}
 	}
-	return connect.NewResponse(&agentsv1.UpdateAutomationResponse{Automation: a}), nil
+	return version, nil
 }
 
 func (s *AutomationServiceServer) DeleteAutomation(ctx context.Context, req *connect.Request[agentsv1.DeleteAutomationRequest]) (*connect.Response[agentsv1.DeleteAutomationResponse], error) {
@@ -395,6 +436,8 @@ func automationConnectErr(err error) error {
 		return cerr
 	}
 	switch {
+	case errors.Is(err, runtimeautomation.ErrAutomationVersionConflict):
+		return connect.NewError(connect.CodeAborted, err)
 	case errors.Is(err, runtimeautomation.ErrAutomationNotFound), errors.Is(err, runtimeautomation.ErrRunNotFound), errors.Is(err, runtimeautomation.ErrStepRunNotFound):
 		return connectx.NotFound(err.Error())
 	case errors.Is(err, runtimeautomation.ErrAutomationAlreadyExists):

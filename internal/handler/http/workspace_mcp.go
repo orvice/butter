@@ -11,12 +11,14 @@ import (
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 )
 
+const workspaceMCPPath = "/api/workspaces/:workspace_id/mcp"
+
 // RegisterWorkspaceMCP mounts a workspace-scoped MCP endpoint.
 func RegisterWorkspaceMCP(r *gin.Engine, handler http.Handler, workspaceProvider WorkspaceRepoProvider) {
 	if handler == nil {
 		return
 	}
-	r.Any("/api/workspaces/:workspace_id/mcp", func(c *gin.Context) {
+	r.Any(workspaceMCPPath, func(c *gin.Context) {
 		workspaceID := strings.TrimSpace(c.Param("workspace_id"))
 		if workspaceID == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_id required"})

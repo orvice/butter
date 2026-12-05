@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/repo/agentfile"
+	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
@@ -24,11 +25,12 @@ const (
 	implementationVersion = "v0.1.0"
 )
 
-// Service builds MCP servers exposing read-only workspace tools.
+// Service builds MCP servers exposing workspace tools.
 type Service struct {
 	workspaceRepo workspacerepo.Repository
 	configRepo    configRepository
 	agentFileRepo agentfile.Repository
+	automations   automationService
 }
 
 type configRepository interface {
@@ -52,22 +54,27 @@ func (s *Service) SetAgentFileRepo(repo agentfile.Repository) {
 	s.agentFileRepo = repo
 }
 
+func (s *Service) SetAutomationService(service automationService) {
+	s.automations = service
+}
+
 func (s *Service) Handler() http.Handler {
 	return mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		return s.ServerForRequest(r)
 	}, &mcp.StreamableHTTPOptions{Stateless: true})
 }
 
-func (s *Service) ServerForRequest(_ *http.Request) *mcp.Server {
+func (s *Service) ServerForRequest(r *http.Request) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    implementationName,
 		Version: implementationVersion,
 	}, nil)
-	s.registerTools(server)
+	editor := r != nil && auth.IsMCPAutomationEditor(r.Context())
+	s.registerTools(server, editor)
 	return server
 }
 
-func (s *Service) registerTools(server *mcp.Server) {
+func (s *Service) registerTools(server *mcp.Server, editor bool) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "workspace_info",
 		Description: "Return the current Butter workspace summary.",
@@ -84,6 +91,12 @@ func (s *Service) registerTools(server *mcp.Server) {
 		Name:        "list_mcp_servers",
 		Description: "List external MCP server configs in the current workspace with secrets redacted.",
 	}, s.listMCPServers)
+	if s.automations != nil {
+		s.registerAutomationTools(server, editor)
+	}
+	if editor {
+		return
+	}
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_file_spaces",
 		Description: "List agent file spaces in the current workspace.",

@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { useAPITokens, useCreateAPIToken, useRevokeAPIToken } from "@/api/apitokens";
+import {
+  MCP_AUTOMATION_WRITE_SCOPE,
+  useAPITokens,
+  useCreateAPIToken,
+  useRevokeAPIToken,
+} from "@/api/apitokens";
 import { BASE_URL } from "@/api/transport";
 import { useCanManageWorkspace } from "@/hooks/use-workspace-role";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
@@ -32,32 +37,51 @@ export function APITokens() {
   const revoke = useRevokeAPIToken();
   // A token acts for the whole workspace, so only owners and admins mint or
   // revoke one (the server enforces it).
-  const { canManage } = useCanManageWorkspace();
+  const { canManage, canOwn } = useCanManageWorkspace();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  const [mcpAutomationEditor, setMcpAutomationEditor] = useState(false);
   const [revealedSecret, setRevealedSecret] = useState<{ name: string; secret: string } | null>(null);
 
   const tokens = data?.tokens ?? [];
   const sdkBaseURL = openAISDKBaseURL();
+
+  function handleCreateOpenChange(open: boolean) {
+    setCreateOpen(open);
+    if (!open) setMcpAutomationEditor(false);
+  }
 
   function handleCreate() {
     if (!newName.trim()) {
       toast.error("Name is required");
       return;
     }
-    create.mutate(newName.trim(), {
-      onSuccess: (res) => {
-        setCreateOpen(false);
-        setNewName("");
-        setRevealedSecret({ name: res.token.name, secret: res.secret });
+    create.mutate(
+      { name: newName.trim(), mcpAutomationEditor },
+      {
+        onSuccess: (res) => {
+          handleCreateOpenChange(false);
+          setNewName("");
+          setRevealedSecret({ name: res.token.name, secret: res.secret });
+        },
+        onError: (e) => toast.error(e.message),
       },
-      onError: (e) => toast.error(e.message),
-    });
+    );
   }
 
   const columns: Column<APIToken>[] = [
-    { header: "Name", accessorKey: "name" },
+    {
+      header: "Name",
+      cell: (token) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {token.name}
+          {token.scopes?.includes(MCP_AUTOMATION_WRITE_SCOPE) && (
+            <Badge variant="secondary">MCP automation editor</Badge>
+          )}
+        </div>
+      ),
+    },
     {
       header: "Prefix",
       cell: (t) => <span className="font-mono text-xs">{t.prefix ?? "-"}…</span>,
@@ -111,7 +135,7 @@ export function APITokens() {
     <Page>
       <PageHeader
         title="API Tokens"
-        subtitle="Manage tokens used by external integrations to call ConnectRPC and OpenAI-compatible APIs."
+        subtitle="Manage bearer tokens for external integrations and Workspace MCP."
         actions={
           canManage ? (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
@@ -126,8 +150,8 @@ export function APITokens() {
           <CardHeader>
             <CardTitle>Bearer Tokens</CardTitle>
             <CardDescription>
-              Tokens authenticate external webhook ingestion and API calls. A token acts for the whole workspace and
-              can reach every session in it{canManage ? "." : ", so only workspace owners and admins can generate or revoke one."}
+              General API tokens can reach every session in the workspace. MCP automation editor tokens are scoped
+              to Workspace MCP.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -164,7 +188,7 @@ export function APITokens() {
       </PageScroll>
 
       {/* Create dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New API Token</DialogTitle>
@@ -172,24 +196,57 @@ export function APITokens() {
               The secret will be shown once after creation. Save it somewhere safe.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="token-name">Name</Label>
-            <Input
-              id="token-name"
-              placeholder="e.g. Zendesk Ingestion"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleCreate} disabled={create.isPending}>
-              {create.isPending ? "Creating…" : "Generate"}
-            </Button>
-          </DialogFooter>
+          <form
+            method="post"
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!create.isPending) handleCreate();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="token-name">Name</Label>
+              <Input
+                id="token-name"
+                name="name"
+                placeholder="e.g. Zendesk Ingestion"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                autoFocus
+                required
+              />
+            </div>
+            {canOwn && (
+              <div>
+                <label
+                  className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"
+                  htmlFor="mcp-automation-editor"
+                >
+                  <input
+                    id="mcp-automation-editor"
+                    name="mcp_automation_editor"
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-primary"
+                    aria-describedby="mcp-automation-editor-description"
+                    checked={mcpAutomationEditor}
+                    onChange={(event) => setMcpAutomationEditor(event.target.checked)}
+                  />
+                  Allow editing automations through MCP
+                </label>
+                <p id="mcp-automation-editor-description" className="text-xs text-muted-foreground">
+                  Issues a token limited to workspace inventory and automation tools over MCP.
+                </p>
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => handleCreateOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={create.isPending}>
+                {create.isPending ? "Creating…" : "Generate"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

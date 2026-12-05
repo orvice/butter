@@ -13,10 +13,11 @@ import (
 )
 
 var (
-	ErrAutomationNotFound      = errors.New("automation not found")
-	ErrAutomationAlreadyExists = errors.New("automation already exists")
-	ErrRunNotFound             = errors.New("automation run not found")
-	ErrStepRunNotFound         = errors.New("automation step run not found")
+	ErrAutomationNotFound        = errors.New("automation not found")
+	ErrAutomationAlreadyExists   = errors.New("automation already exists")
+	ErrAutomationVersionConflict = errors.New("automation changed; read it again and retry")
+	ErrRunNotFound               = errors.New("automation run not found")
+	ErrStepRunNotFound           = errors.New("automation step run not found")
 )
 
 // DefinitionRepo persists workspace-scoped automation definitions.
@@ -25,8 +26,10 @@ type DefinitionRepo interface {
 	List(ctx context.Context, workspaceID string) ([]*agentsv1.Automation, error)
 	ListAll(ctx context.Context) ([]*agentsv1.Automation, error)
 	Get(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error)
+	GetVersioned(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, string, error)
 	Create(ctx context.Context, automation *agentsv1.Automation) error
 	Update(ctx context.Context, automation *agentsv1.Automation) error
+	UpdateIfVersion(ctx context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error)
 	Delete(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error)
 }
 
