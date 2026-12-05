@@ -24,6 +24,23 @@ const maxMCPToolNameRunes = 64
 type mcpToolsetEntry struct {
 	server  string
 	toolset tool.Toolset
+	// eager names the tools of this server, by the name the server reports,
+	// that MCP tool search declares on the first turn (MCPServer.eager_tools).
+	eager []string
+}
+
+// mcpListedTool is one exposed tool together with where it came from, so a
+// caller can match it by server and original name even after the set renamed
+// it to keep two servers' tools apart.
+type mcpListedTool struct {
+	// tool is the tool as the model sees it, under its exposed name.
+	tool tool.Tool
+	// server is the configured name of the server the tool belongs to.
+	server string
+	// original is the name the server itself reports for the tool.
+	original string
+	// eager reports whether the server's eager list names the tool.
+	eager bool
 }
 
 // mcpToolsets exposes every MCP server of one agent as a single ADK toolset.
@@ -95,8 +112,29 @@ func (m *mcpToolsets) Close() error {
 
 // Tools lists every server's tools under names that can be packed together.
 func (m *mcpToolsets) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
+	listed, err := m.list(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]tool.Tool, len(listed))
+	for i, l := range listed {
+		out[i] = l.tool
+	}
+	return out, nil
+}
+
+// list is Tools with each tool's origin. The tools and their order are the
+// ones Tools returns. A reserved name is one the caller keeps for a tool of
+// its own: a server tool that carries it is qualified like any colliding name.
+func (m *mcpToolsets) list(ctx agent.ReadonlyContext, reserved ...string) ([]mcpListedTool, error) {
 	listed := make([][]tool.Tool, len(m.entries))
 	counts := make(map[string]int)
+	used := make(map[string]bool)
+	for _, name := range reserved {
+		// Counted twice, so no tool keeps the name as is.
+		counts[name] += 2
+		used[name] = true
+	}
 	total := 0
 	for i, e := range m.entries {
 		tools, err := e.toolset.Tools(ctx)
@@ -115,7 +153,6 @@ func (m *mcpToolsets) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
 	// Reserve the names that need no qualification first, so qualifying a
 	// colliding tool can never take a name another tool keeps as is.
 	names := make([][]string, len(listed))
-	used := make(map[string]bool, total)
 	for i, tools := range listed {
 		names[i] = make([]string, len(tools))
 		for j, t := range tools {
@@ -126,23 +163,32 @@ func (m *mcpToolsets) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
 		}
 	}
 
-	out := make([]tool.Tool, 0, total)
+	out := make([]mcpListedTool, 0, total)
 	for i, e := range m.entries {
 		prefix := mcpToolNamePrefix(e.server)
+		eager := nameSet(e.eager)
 		for j, t := range listed[i] {
-			if names[i][j] != "" {
-				out = append(out, t)
-				continue
+			l := mcpListedTool{tool: t, server: e.server, original: t.Name(), eager: eager[t.Name()]}
+			if names[i][j] == "" {
+				name := uniqueToolName(prefix+"__"+t.Name(), used)
+				renamed, err := renameMCPTool(t, name)
+				if err != nil {
+					return nil, fmt.Errorf("mcp server %q: %w", e.server, err)
+				}
+				l.tool = renamed
 			}
-			name := uniqueToolName(prefix+"__"+t.Name(), used)
-			renamed, err := renameMCPTool(t, name)
-			if err != nil {
-				return nil, fmt.Errorf("mcp server %q: %w", e.server, err)
-			}
-			out = append(out, renamed)
+			out = append(out, l)
 		}
 	}
 	return out, nil
+}
+
+func nameSet(names []string) map[string]bool {
+	set := make(map[string]bool, len(names))
+	for _, n := range names {
+		set[n] = true
+	}
+	return set
 }
 
 // mcpToolNamePrefix turns a configured server name into the provider-safe

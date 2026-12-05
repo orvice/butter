@@ -160,6 +160,16 @@ message AgentConfig {
   // @gotags: json:"mcp_code_mode,omitempty" yaml:"mcp_code_mode,omitempty"
   bool mcp_code_mode = 10;
 
+  // MCP Tool Search (lazy loading). When true, the agent's MCP tools are not
+  // all declared to the model on the first turn: only each server's
+  // eager_tools are, together with ADK's `search_tools`. The model discovers
+  // the rest with `search_tools` and calls them as native tools from its next
+  // step on. Default false keeps every MCP tool native from the first turn.
+  // Mutually exclusive with mcp_code_mode, and only supported on LLM agents;
+  // PI and CURSOR agents reject it on write (their MCP lives on the box).
+  // @gotags: json:"mcp_tool_search,omitempty" yaml:"mcp_tool_search,omitempty"
+  bool mcp_tool_search = 11;
+
   // --- LLM agent fields (used when type is LLM or UNSPECIFIED) ---
 
   // Model identifier (for example: "gemini-2.5-pro").
@@ -525,6 +535,14 @@ message MCPServer {
   // present, otherwise no auth is applied.
   // @gotags: json:"auth,omitempty" yaml:"auth,omitempty"
   MCPServerAuth auth = 12;
+
+  // Tools of this server (by the name the server itself reports, before any
+  // cross-server renaming) that an agent with config.mcp_tool_search offers
+  // to the model on the first turn. Every other tool is found through
+  // `search_tools`. Names outside tool_filter, or that the server does not
+  // list, are ignored. Has no effect while mcp_tool_search is off.
+  // @gotags: json:"eager_tools,omitempty" yaml:"eager_tools,omitempty"
+  repeated string eager_tools = 13;
 
   // ID of the workspace this server config belongs to.
   // @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
