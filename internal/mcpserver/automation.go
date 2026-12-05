@@ -103,9 +103,9 @@ const automationUpdateSchema = `{
       "additionalProperties": false,
       "properties": {
         "enabled": {"type": "boolean"},
-        "trigger": {"type": "object", "description": "Replacement trigger without webhook credentials"},
+        "trigger": {"type": "object", "description": "Replacement trigger. For a schedule, use type AUTOMATION_TRIGGER_TYPE_SCHEDULE with schedule.schedule (cron expression) and optional schedule.timezone (IANA name)."},
         "conditions": {"type": "array", "items": {"type": "object"}, "description": "Replacement conditions, or [] to clear"},
-        "steps": {"type": "array", "items": {"type": "object"}, "description": "Full ordered step list. Keep each existing webhook step by name and type, with optional policy."},
+        "steps": {"type": "array", "items": {"type": "object"}, "description": "Full ordered step list. Agent steps use type AUTOMATION_STEP_TYPE_INVOKE_AGENT and invoke_agent.agent_id with optional invoke_agent.input. Keep each existing webhook step by name and type, with optional policy."},
         "policy": {"type": ["object", "null"], "description": "Replacement execution policy, or null to clear"}
       }
     }

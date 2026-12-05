@@ -6,6 +6,8 @@ import { makeClient } from "./transport";
 
 const client = makeClient(APITokenService);
 
+export const MCP_AUTOMATION_WRITE_SCOPE = "mcp:automations:write";
+
 export function toAPIToken(t: PbAPIToken): APIToken {
   return {
     id: t.id,
@@ -33,6 +35,15 @@ async function createAPIToken(input: {
 }): Promise<{ token: APIToken; secret: string }> {
   const res = await client.createAPIToken(input);
   if (!res.token) throw new Error("server returned no token");
+  if (
+    input.mcpAutomationEditor &&
+    (res.token.scopes.length !== 1 || res.token.scopes[0] !== MCP_AUTOMATION_WRITE_SCOPE)
+  ) {
+    // An older server ignores the option and issues a general token. Revoke
+    // that token before returning an error, without revealing its secret.
+    await revokeAPIToken(res.token.id);
+    throw new Error("Upgrade the server before generating an MCP automation editor token.");
+  }
   return { token: toAPIToken(res.token), secret: res.secret };
 }
 
@@ -50,7 +61,7 @@ export function useCreateAPIToken() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createAPIToken,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["api-tokens"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["api-tokens"] }),
   });
 }
 

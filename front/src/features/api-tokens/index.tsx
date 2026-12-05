@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { useAPITokens, useCreateAPIToken, useRevokeAPIToken } from "@/api/apitokens";
+import {
+  MCP_AUTOMATION_WRITE_SCOPE,
+  useAPITokens,
+  useCreateAPIToken,
+  useRevokeAPIToken,
+} from "@/api/apitokens";
 import { BASE_URL } from "@/api/transport";
 import { useCanManageWorkspace } from "@/hooks/use-workspace-role";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
@@ -53,7 +58,7 @@ export function APITokens() {
       return;
     }
     create.mutate(
-      { name: newName.trim(), mcpAutomationEditor: canOwn && mcpAutomationEditor },
+      { name: newName.trim(), mcpAutomationEditor },
       {
         onSuccess: (res) => {
           handleCreateOpenChange(false);
@@ -71,7 +76,7 @@ export function APITokens() {
       cell: (token) => (
         <div className="flex flex-wrap items-center gap-2">
           {token.name}
-          {token.scopes?.includes("mcp:automations:write") && (
+          {token.scopes?.includes(MCP_AUTOMATION_WRITE_SCOPE) && (
             <Badge variant="secondary">MCP automation editor</Badge>
           )}
         </div>
