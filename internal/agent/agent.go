@@ -184,6 +184,7 @@ func newLLMAgent(ctx context.Context, pb *agentsv1.Agent, mcpServers []*agentsv1
 		"model", acfg.GetModel(),
 		"mcp_servers", mcpNames,
 		"mcp_code_mode", acfg.GetMcpCodeMode(),
+		"mcp_tool_search", acfg.GetMcpToolSearch(),
 		"sub_agents", subAgentNames,
 		"output_key", acfg.GetOutputKey(),
 		"disallow_transfer_to_parent", acfg.GetDisallowTransferToParent(),
@@ -204,13 +205,11 @@ func newLLMAgent(ctx context.Context, pb *agentsv1.Agent, mcpServers []*agentsv1
 		// Registered before anything else can fail: the tree's resources close
 		// this toolset whenever the build or the agent later goes away.
 		resources.Add(mcpSet)
-		if acfg.GetMcpCodeMode() {
-			// One `codemode` tool in place of every MCP tool. The tree's
-			// resources still close mcpSet itself, once.
-			toolsets = append(toolsets, mcpcodemode.New(mcpSet, mcpcodemode.Limits{}))
-		} else {
-			toolsets = append(toolsets, mcpSet)
+		mcpToolset, err := mcpToolsetFor(acfg, mcpSet)
+		if err != nil {
+			return nil, fmt.Errorf("agent %q: %w", pb.GetName(), err)
 		}
+		toolsets = append(toolsets, mcpToolset)
 	}
 	if toolsetFactory != nil {
 		extraToolsets, err := toolsetFactory(ctx, pb)
@@ -254,6 +253,24 @@ func newLLMAgent(ctx context.Context, pb *agentsv1.Agent, mcpServers []*agentsv1
 	}
 
 	return llmagent.New(cfg)
+}
+
+// mcpToolsetFor decides how an LLM agent's MCP tools reach its model: one
+// `codemode` tool (mcp_code_mode), the eager tools plus search_tools
+// (mcp_tool_search), or every tool natively (neither, the default). The two
+// opt-in modes exclude each other. The tree's resources close mcpSet itself,
+// once, whichever wraps it.
+func mcpToolsetFor(acfg *agentsv1.AgentConfig, mcpSet *mcpToolsets) (tool.Toolset, error) {
+	switch {
+	case acfg.GetMcpCodeMode() && acfg.GetMcpToolSearch():
+		return nil, errMCPToolSearchWithCodeMode
+	case acfg.GetMcpCodeMode():
+		return mcpcodemode.New(mcpSet, mcpcodemode.Limits{}), nil
+	case acfg.GetMcpToolSearch():
+		return newMCPToolSearch(mcpSet), nil
+	default:
+		return mcpSet, nil
+	}
 }
 
 func newLoopAgent(pb *agentsv1.Agent, subAgents []agent.Agent) (agent.Agent, error) {
@@ -372,7 +389,7 @@ func buildMCPToolsets(ctx context.Context, servers []*agentsv1.MCPServer, httpFa
 		if err != nil {
 			return nil, closeMCPToolsets(entries, fmt.Errorf("mcp server %q: %w", srv.GetName(), err))
 		}
-		entries = append(entries, mcpToolsetEntry{server: srv.GetName(), toolset: ts})
+		entries = append(entries, mcpToolsetEntry{server: srv.GetName(), toolset: ts, eager: srv.GetEagerTools()})
 	}
 	return newMCPToolsets(entries), nil
 }

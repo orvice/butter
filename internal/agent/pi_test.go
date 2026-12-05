@@ -116,6 +116,7 @@ func TestValidatePiAgent_RejectsBoxOwnedFields(t *testing.T) {
 		}},
 		{"mcp_server_ids", func(pb *agentsv1.Agent) { pb.Config.McpServerIds = []string{"m1"} }},
 		{"mcp_code_mode", func(pb *agentsv1.Agent) { pb.Config.McpCodeMode = true }},
+		{"mcp_tool_search", func(pb *agentsv1.Agent) { pb.Config.McpToolSearch = true }},
 		{"skills", func(pb *agentsv1.Agent) { pb.Config.Skills = []string{"sk"} }},
 		{"file_mounts", func(pb *agentsv1.Agent) {
 			pb.Config.FileMounts = []*agentsv1.AgentFileMount{{SpaceId: "sp"}}

@@ -440,6 +440,7 @@ const AgentConfig$json = {
       '10': 'resultCards'
     },
     {'1': 'mcp_code_mode', '3': 10, '4': 1, '5': 8, '10': 'mcpCodeMode'},
+    {'1': 'mcp_tool_search', '3': 11, '4': 1, '5': 8, '10': 'mcpToolSearch'},
     {'1': 'model', '3': 20, '4': 1, '5': 9, '10': 'model'},
     {'1': 'instruction', '3': 21, '4': 1, '5': 9, '10': 'instruction'},
     {
@@ -525,18 +526,18 @@ final $typed_data.Uint8List agentConfigDescriptor = $convert.base64Decode(
     'aWxscxgHIAMoCVIGc2tpbGxzEi8KBm1lbW9yeRgIIAEoCzIXLmFnZW50cy52MS5NZW1vcnlDb2'
     '5maWdSBm1lbW9yeRI+CgxyZXN1bHRfY2FyZHMYCSABKAsyGy5hZ2VudHMudjEuUmVzdWx0Q2Fy'
     'ZENvbmZpZ1ILcmVzdWx0Q2FyZHMSIgoNbWNwX2NvZGVfbW9kZRgKIAEoCFILbWNwQ29kZU1vZG'
-    'USFAoFbW9kZWwYFCABKAlSBW1vZGVsEiAKC2luc3RydWN0aW9uGBUgASgJUgtpbnN0cnVjdGlv'
-    'bhItChJnbG9iYWxfaW5zdHJ1Y3Rpb24YFiABKAlSEWdsb2JhbEluc3RydWN0aW9uEj0KG2Rpc2'
-    'FsbG93X3RyYW5zZmVyX3RvX3BhcmVudBgXIAEoCFIYZGlzYWxsb3dUcmFuc2ZlclRvUGFyZW50'
-    'EjsKGmRpc2FsbG93X3RyYW5zZmVyX3RvX3BlZXJzGBggASgIUhdkaXNhbGxvd1RyYW5zZmVyVG'
-    '9QZWVycxJIChBpbmNsdWRlX2NvbnRlbnRzGBkgASgOMh0uYWdlbnRzLnYxLkxMTUluY2x1ZGVD'
-    'b250ZW50c1IPaW5jbHVkZUNvbnRlbnRzEh0KCm91dHB1dF9rZXkYGiABKAlSCW91dHB1dEtleR'
-    'IqChFpbnB1dF9zY2hlbWFfanNvbhgbIAEoCVIPaW5wdXRTY2hlbWFKc29uEiwKEm91dHB1dF9z'
-    'Y2hlbWFfanNvbhgcIAEoCVIQb3V0cHV0U2NoZW1hSnNvbhIlCg5tYXhfaXRlcmF0aW9ucxgeIA'
-    'EoDVINbWF4SXRlcmF0aW9ucxI1Cgh3b3JrZmxvdxgoIAEoCzIZLmFnZW50cy52MS5Xb3JrZmxv'
-    'd0NvbmZpZ1IId29ya2Zsb3cSKAoCcGkYMiABKAsyGC5hZ2VudHMudjEuUGlBZ2VudENvbmZpZ1'
-    'ICcGkSNAoGY3Vyc29yGDMgASgLMhwuYWdlbnRzLnYxLkN1cnNvckFnZW50Q29uZmlnUgZjdXJz'
-    'b3I=');
+    'USJgoPbWNwX3Rvb2xfc2VhcmNoGAsgASgIUg1tY3BUb29sU2VhcmNoEhQKBW1vZGVsGBQgASgJ'
+    'UgVtb2RlbBIgCgtpbnN0cnVjdGlvbhgVIAEoCVILaW5zdHJ1Y3Rpb24SLQoSZ2xvYmFsX2luc3'
+    'RydWN0aW9uGBYgASgJUhFnbG9iYWxJbnN0cnVjdGlvbhI9ChtkaXNhbGxvd190cmFuc2Zlcl90'
+    'b19wYXJlbnQYFyABKAhSGGRpc2FsbG93VHJhbnNmZXJUb1BhcmVudBI7ChpkaXNhbGxvd190cm'
+    'Fuc2Zlcl90b19wZWVycxgYIAEoCFIXZGlzYWxsb3dUcmFuc2ZlclRvUGVlcnMSSAoQaW5jbHVk'
+    'ZV9jb250ZW50cxgZIAEoDjIdLmFnZW50cy52MS5MTE1JbmNsdWRlQ29udGVudHNSD2luY2x1ZG'
+    'VDb250ZW50cxIdCgpvdXRwdXRfa2V5GBogASgJUglvdXRwdXRLZXkSKgoRaW5wdXRfc2NoZW1h'
+    'X2pzb24YGyABKAlSD2lucHV0U2NoZW1hSnNvbhIsChJvdXRwdXRfc2NoZW1hX2pzb24YHCABKA'
+    'lSEG91dHB1dFNjaGVtYUpzb24SJQoObWF4X2l0ZXJhdGlvbnMYHiABKA1SDW1heEl0ZXJhdGlv'
+    'bnMSNQoId29ya2Zsb3cYKCABKAsyGS5hZ2VudHMudjEuV29ya2Zsb3dDb25maWdSCHdvcmtmbG'
+    '93EigKAnBpGDIgASgLMhguYWdlbnRzLnYxLlBpQWdlbnRDb25maWdSAnBpEjQKBmN1cnNvchgz'
+    'IAEoCzIcLmFnZW50cy52MS5DdXJzb3JBZ2VudENvbmZpZ1IGY3Vyc29y');
 
 @$core.Deprecated('Use cursorAgentConfigDescriptor instead')
 const CursorAgentConfig$json = {
@@ -862,6 +863,7 @@ const MCPServer$json = {
       '6': '.agents.v1.MCPServerAuth',
       '10': 'auth'
     },
+    {'1': 'eager_tools', '3': 13, '4': 3, '5': 9, '10': 'eagerTools'},
     {'1': 'workspace_id', '3': 100, '4': 1, '5': 9, '10': 'workspaceId'},
   ],
   '3': [MCPServer_HeadersEntry$json, MCPServer_MetadataEntry$json],
@@ -899,11 +901,11 @@ final $typed_data.Uint8List mCPServerDescriptor = $convert.base64Decode(
     'NQU2VydmVyLkhlYWRlcnNFbnRyeVIHaGVhZGVycxIfCgt0b29sX2ZpbHRlchgIIAMoCVIKdG9v'
     'bEZpbHRlchI+CghtZXRhZGF0YRgJIAMoCzIiLmFnZW50cy52MS5NQ1BTZXJ2ZXIuTWV0YWRhdG'
     'FFbnRyeVIIbWV0YWRhdGESJwoPdGltZW91dF9zZWNvbmRzGAsgASgFUg50aW1lb3V0U2Vjb25k'
-    'cxIsCgRhdXRoGAwgASgLMhguYWdlbnRzLnYxLk1DUFNlcnZlckF1dGhSBGF1dGgSIQoMd29ya3'
-    'NwYWNlX2lkGGQgASgJUgt3b3Jrc3BhY2VJZBo6CgxIZWFkZXJzRW50cnkSEAoDa2V5GAEgASgJ'
-    'UgNrZXkSFAoFdmFsdWUYAiABKAlSBXZhbHVlOgI4ARo7Cg1NZXRhZGF0YUVudHJ5EhAKA2tleR'
-    'gBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAFKBAgDEAZSB2NvbW1hbmRSBGFy'
-    'Z3NSA2Vudg==');
+    'cxIsCgRhdXRoGAwgASgLMhguYWdlbnRzLnYxLk1DUFNlcnZlckF1dGhSBGF1dGgSHwoLZWFnZX'
+    'JfdG9vbHMYDSADKAlSCmVhZ2VyVG9vbHMSIQoMd29ya3NwYWNlX2lkGGQgASgJUgt3b3Jrc3Bh'
+    'Y2VJZBo6CgxIZWFkZXJzRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlSBX'
+    'ZhbHVlOgI4ARo7Cg1NZXRhZGF0YUVudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIg'
+    'ASgJUgV2YWx1ZToCOAFKBAgDEAZSB2NvbW1hbmRSBGFyZ3NSA2Vudg==');
 
 @$core.Deprecated('Use mCPServerAuthDescriptor instead')
 const MCPServerAuth$json = {

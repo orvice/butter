@@ -239,6 +239,7 @@ export interface AgentConfig {
   result_cards?: ResultCardConfig;
   mcp_server_ids?: string[];
   mcp_code_mode?: boolean;
+  mcp_tool_search?: boolean;
   remote_agent_ids?: string[];
   file_mounts?: AgentFileMount[];
   model?: string;
@@ -322,6 +323,8 @@ export interface MCPServer {
   url?: string;
   headers?: Record<string, string>;
   tool_filter?: string[];
+  /** Tools offered on the first turn when an agent has mcp_tool_search. */
+  eager_tools?: string[];
   metadata?: Record<string, string>;
   timeout_seconds?: number;
   auth?: MCPServerAuth;

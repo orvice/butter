@@ -2390,6 +2390,7 @@ replayed; clients must call `RetryAgentOperation` explicitly.
 | `mcp_servers` | MCPServer[] | Inline MCP server configs |
 | `mcp_server_ids` | string[] | References to shared MCP servers |
 | `mcp_code_mode` | bool | MCP Code Mode: offer the agent's MCP tools through one `codemode` tool (a sandboxed JavaScript snippet that discovers and calls them) instead of one tool each. LLM agents only; rejected on PI and CURSOR agents. See `docs/app.md` §3 |
+| `mcp_tool_search` | bool | MCP Tool Search (lazy loading), default `false`: declare only each MCP server's `eager_tools` plus ADK's `search_tools` on the first turn; discovered tools become native from the next model step. Mutually exclusive with `mcp_code_mode`; LLM agents only, rejected on PI and CURSOR agents. See `docs/app.md` §3 |
 | `remote_agent_ids` | string[] | References to shared remote agents |
 | `context_guard` | ContextGuardConfig | Context window management |
 | `memory` | MemoryConfig | mem0-backed Workspace/Agent Memory; see [Agent memory configuration](#agent-memory-configuration) |
@@ -3026,6 +3027,7 @@ Revokes and deletes the stored OAuth token for the server.
 | `url` | string | URL for HTTP/SSE transports |
 | `headers` | map\<string,string\> | HTTP headers |
 | `tool_filter` | string[] | Allowlist of exposed tools |
+| `eager_tools` | string[] | Tools (by the name the server reports) an agent with `mcp_tool_search` declares on the first turn; the rest are found with `search_tools`. Ignored while `mcp_tool_search` is off; entries must not be empty |
 | `metadata` | map\<string,string\> | Custom metadata |
 | `workspace_id` | string | Owning workspace |
 
