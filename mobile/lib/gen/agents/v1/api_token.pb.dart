@@ -326,9 +326,12 @@ class ListAPITokensResponse extends $pb.GeneratedMessage {
 class CreateAPITokenRequest extends $pb.GeneratedMessage {
   factory CreateAPITokenRequest({
     $core.String? name,
+    $core.bool? mcpAutomationEditor,
   }) {
     final result = CreateAPITokenRequest._();
     if (name != null) result.name = name;
+    if (mcpAutomationEditor != null)
+      result.mcpAutomationEditor = mcpAutomationEditor;
     return result;
   }
 
@@ -346,6 +349,7 @@ class CreateAPITokenRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: CreateAPITokenRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOB(2, _omitFieldNames ? '' : 'mcpAutomationEditor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -381,6 +385,16 @@ class CreateAPITokenRequest extends $pb.GeneratedMessage {
   $core.bool hasName() => $_has(0);
   @$pb.TagNumber(1)
   void clearName() => $_clearField(1);
+
+  /// Restrict the token to Workspace MCP inventory and automation tools.
+  @$pb.TagNumber(2)
+  $core.bool get mcpAutomationEditor => $_getBF(1);
+  @$pb.TagNumber(2)
+  set mcpAutomationEditor($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMcpAutomationEditor() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMcpAutomationEditor() => $_clearField(2);
 }
 
 class CreateAPITokenResponse extends $pb.GeneratedMessage {

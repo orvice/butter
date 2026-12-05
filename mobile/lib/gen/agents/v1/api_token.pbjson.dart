@@ -130,12 +130,20 @@ const CreateAPITokenRequest$json = {
   '1': 'CreateAPITokenRequest',
   '2': [
     {'1': 'name', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'name'},
+    {
+      '1': 'mcp_automation_editor',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '10': 'mcpAutomationEditor'
+    },
   ],
 };
 
 /// Descriptor for `CreateAPITokenRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List createAPITokenRequestDescriptor = $convert.base64Decode(
-    'ChVDcmVhdGVBUElUb2tlblJlcXVlc3QSGwoEbmFtZRgBIAEoCUIH+kIEcgIQAVIEbmFtZQ==');
+    'ChVDcmVhdGVBUElUb2tlblJlcXVlc3QSGwoEbmFtZRgBIAEoCUIH+kIEcgIQAVIEbmFtZRIyCh'
+    'VtY3BfYXV0b21hdGlvbl9lZGl0b3IYAiABKAhSE21jcEF1dG9tYXRpb25FZGl0b3I=');
 
 @$core.Deprecated('Use createAPITokenResponseDescriptor instead')
 const CreateAPITokenResponse$json = {
