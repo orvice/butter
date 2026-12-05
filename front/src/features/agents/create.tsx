@@ -90,6 +90,7 @@ const agentSchema = z.object({
   instruction: z.string().optional(),
   mcp_server_ids: z.array(z.string()).optional(),
   mcp_code_mode: z.boolean().optional(),
+  mcp_tool_search: z.boolean().optional(),
   remote_agent_ids: z.array(z.string()).optional(),
   file_mounts: z.array(z.object({
     space_id: z.string().min(1),
@@ -132,6 +133,7 @@ export function AgentCreate() {
       instruction: '',
       mcp_server_ids: [],
       mcp_code_mode: false,
+      mcp_tool_search: false,
       remote_agent_ids: initialRemoteAgentId ? [initialRemoteAgentId] : [],
       file_mounts: [],
       icon_url: '',
@@ -186,6 +188,7 @@ export function AgentCreate() {
         instruction: values.instruction,
         mcp_server_ids: values.mcp_server_ids ?? [],
         mcp_code_mode: values.type === 'AGENT_TYPE_LLM' && values.mcp_code_mode ? true : undefined,
+        mcp_tool_search: values.type === 'AGENT_TYPE_LLM' && values.mcp_tool_search ? true : undefined,
         remote_agent_ids: values.remote_agent_ids ?? [],
         file_mounts: values.file_mounts ?? [],
         context_guard: supportsContextGuard(values.type)
@@ -465,10 +468,30 @@ export function AgentCreate() {
                   <div className='space-y-0.5'>
                     <FormLabel>Code Mode</FormLabel>
                     <p className='text-xs text-muted-foreground'>
-                      Offer the MCP tools through one codemode tool: the model writes a short JavaScript snippet that discovers and calls the tools in a sandbox, and only the snippet&apos;s result enters the conversation. LLM agents only.
+                      Offer the MCP tools through one codemode tool: the model writes a short JavaScript snippet that discovers and calls the tools in a sandbox, and only the snippet&apos;s result enters the conversation. Turning it on turns Tool Search off. LLM agents only.
                     </p>
                   </div>
-                  <FormControl><Switch checked={field.value ?? false} onCheckedChange={field.onChange} disabled={agentType !== 'AGENT_TYPE_LLM'} /></FormControl>
+                  <FormControl><Switch checked={field.value ?? false} onCheckedChange={(checked) => { field.onChange(checked); if (checked) form.setValue('mcp_tool_search', false, { shouldDirty: true }) }} disabled={agentType !== 'AGENT_TYPE_LLM'} /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name='mcp_tool_search' render={({ field }) => (
+                <FormItem className='flex items-center justify-between gap-4 rounded-md border px-3 py-3'>
+                  <div className='space-y-0.5'>
+                    <FormLabel>Tool Search</FormLabel>
+                    <p className='text-xs text-muted-foreground'>
+                      Load MCP tools on demand: the first turn offers only each server&apos;s eager tools (set on the MCP server) and a search_tools tool, and the model finds the rest by searching. Turning it on turns Code Mode off. LLM agents only.
+                    </p>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value ?? false}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked)
+                        if (checked) form.setValue('mcp_code_mode', false, { shouldDirty: true })
+                      }}
+                      disabled={agentType !== 'AGENT_TYPE_LLM'}
+                    />
+                  </FormControl>
                 </FormItem>
               )} />
               <FormField control={form.control} name='mcp_server_ids' render={({ field }) => {

@@ -293,7 +293,7 @@ func (s *Service) Create(ctx context.Context, req *session.CreateRequest) (*sess
 		SessionID:      sid,
 		AppName:        req.AppName,
 		UserID:         req.UserID,
-		State:          state,
+		State:          encodeState(state),
 		LastUpdateTime: time.Now(),
 		WorkspaceID:    wsID,
 		Exclusive:      !shared,
@@ -433,7 +433,7 @@ func (s *Service) Get(ctx context.Context, req *session.GetRequest) (*session.Ge
 		id:             doc.SessionID,
 		appName:        doc.AppName,
 		userID:         doc.UserID,
-		state:          newState(doc.State),
+		state:          newState(decodeState(doc.State)),
 		events:         newEvents(events),
 		lastUpdateTime: doc.LastUpdateTime,
 		title:          doc.Title,
@@ -483,7 +483,7 @@ func (s *Service) List(ctx context.Context, req *session.ListRequest) (*session.
 			id:             doc.SessionID,
 			appName:        doc.AppName,
 			userID:         doc.UserID,
-			state:          newState(doc.State),
+			state:          newState(decodeState(doc.State)),
 			events:         newEvents(nil),
 			lastUpdateTime: doc.LastUpdateTime,
 			title:          doc.Title,
@@ -534,7 +534,7 @@ func (s *Service) ListByWorkspace(ctx context.Context, workspaceID, userID, appN
 			id:             doc.SessionID,
 			appName:        doc.AppName,
 			userID:         doc.UserID,
-			state:          newState(doc.State),
+			state:          newState(decodeState(doc.State)),
 			events:         newEvents(nil),
 			lastUpdateTime: doc.LastUpdateTime,
 			title:          doc.Title,
@@ -641,7 +641,7 @@ func (s *Service) AppendEvent(ctx context.Context, sess session.Session, evt *se
 	}
 	if evt.Actions.StateDelta != nil {
 		for k, v := range evt.Actions.StateDelta {
-			update["$set"].(bson.M)["state."+k] = v
+			update["$set"].(bson.M)["state."+encodeStateKey(k)] = v
 		}
 		logger.Debug("applying state delta",
 			"session_id", sess.ID(),

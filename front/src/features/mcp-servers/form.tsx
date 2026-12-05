@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageActions } from '@/components/butter/page-parts'
 import {
@@ -22,6 +23,7 @@ const schema = z.object({
   transport: z.string(),
   url: z.string().optional(),
   timeout_seconds: z.string().regex(/^\d*$/, 'Timeout must be a non-negative integer').optional(),
+  eager_tools: z.string().optional(),
   auth_type: z.string().optional(),
   oauth_registration_mode: z.string().optional(),
   oauth_client_id: z.string().optional(),
@@ -83,6 +85,7 @@ export function MCPServerForm({
       url: values.url,
       headers: remote && authType === 'MCP_SERVER_AUTH_TYPE_STATIC_HEADERS' ? entriesToRecord(headers) : undefined,
       timeout_seconds: timeoutSeconds > 0 ? timeoutSeconds : undefined,
+      eager_tools: splitToolNames(values.eager_tools),
       auth,
     })
   }
@@ -210,6 +213,28 @@ export function MCPServerForm({
           </CardContent>
         </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Tool Search</CardTitle>
+            <CardDescription>
+              Used by agents that have Tool Search turned on. These tools are offered to the model on the first turn; every other tool of this server is found with search_tools.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className='space-y-4'>
+            <FormField control={form.control} name='eager_tools' render={({ field }) => (
+              <FormItem>
+                <FormLabel>Eager tools</FormLabel>
+                <FormControl>
+                  <Textarea rows={4} placeholder={'search\nread_page'} {...field} />
+                </FormControl>
+                <FormDescription>
+                  One tool name per line, as the server reports it (not the renamed name used when two servers share a tool name). Leave empty to load every tool on demand. Names the server does not list, or that its tool filter excludes, are ignored. Has no effect for agents without Tool Search.
+                </FormDescription>
+              </FormItem>
+            )} />
+          </CardContent>
+        </Card>
+
         <PageActions>
           <Button type='button' variant='outline' onClick={onCancel}>Cancel</Button>
           <Button type='submit' disabled={loading}>{loading ? 'Saving...' : submitLabel}</Button>
@@ -226,6 +251,7 @@ function formValuesFromServer(server?: MCPServer): FormValues {
     transport: server?.transport ?? 'MCP_SERVER_TRANSPORT_STREAMABLE_HTTP',
     url: server?.url ?? '',
     timeout_seconds: server?.timeout_seconds ? String(server.timeout_seconds) : '',
+    eager_tools: server?.eager_tools?.join('\n') ?? '',
     auth_type: server ? authTypeFromServer(server) : 'MCP_SERVER_AUTH_TYPE_NONE',
     oauth_registration_mode: server
       ? server.auth?.oauth2?.client_id
@@ -270,6 +296,11 @@ function buildAuth(values: FormValues) {
       resource: clean(values.oauth_resource),
     },
   }
+}
+
+function splitToolNames(value?: string): string[] | undefined {
+  const names = Array.from(new Set((value ?? '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean)))
+  return names.length > 0 ? names : undefined
 }
 
 function splitScopes(value?: string): string[] {

@@ -60,6 +60,11 @@ func validateMCPServerConfig(server *agentsv1.MCPServer) error {
 	if err := validateHTTPURL("mcp_server.url", server.GetUrl()); err != nil {
 		return err
 	}
+	for i, name := range server.GetEagerTools() {
+		if strings.TrimSpace(name) == "" {
+			return connectx.InvalidArgument(fmt.Sprintf("mcp_server.eager_tools[%d]", i), "tool name must not be empty")
+		}
+	}
 	authType := mcpoauth.AuthType(server)
 	if authType != agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_OAUTH2 {
 		return nil
