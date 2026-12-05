@@ -137,7 +137,7 @@ func (s *WorkspaceServiceServer) UpdateWorkspace(ctx context.Context, req *conne
 	if in == nil || in.GetId() == "" {
 		return nil, connectx.RequiredArgument("workspace.id")
 	}
-	if err := s.requireRole(ctx, in.GetId(), "owner"); err != nil {
+	if err := requireWorkspaceRole(ctx, s.repo, in.GetId(), "owner"); err != nil {
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
@@ -158,7 +158,7 @@ func (s *WorkspaceServiceServer) DeleteWorkspace(ctx context.Context, req *conne
 	if req.Msg.GetId() == "" {
 		return nil, connectx.RequiredArgument("id")
 	}
-	if err := s.requireRole(ctx, req.Msg.GetId(), "owner"); err != nil {
+	if err := requireWorkspaceRole(ctx, s.repo, req.Msg.GetId(), "owner"); err != nil {
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
@@ -197,7 +197,7 @@ func (s *WorkspaceServiceServer) AddWorkspaceMember(ctx context.Context, req *co
 	if req.Msg.GetUserId() == "" {
 		return nil, connectx.RequiredArgument("user_id")
 	}
-	if err := s.requireRole(ctx, req.Msg.GetWorkspaceId(), "owner"); err != nil {
+	if err := requireWorkspaceRole(ctx, s.repo, req.Msg.GetWorkspaceId(), "owner"); err != nil {
 		return nil, err
 	}
 	role := strings.TrimSpace(req.Msg.GetRole())
@@ -230,7 +230,7 @@ func (s *WorkspaceServiceServer) UpdateWorkspaceMember(ctx context.Context, req 
 	if req.Msg.GetUserId() == "" {
 		return nil, connectx.RequiredArgument("user_id")
 	}
-	if err := s.requireRole(ctx, req.Msg.GetWorkspaceId(), "owner"); err != nil {
+	if err := requireWorkspaceRole(ctx, s.repo, req.Msg.GetWorkspaceId(), "owner"); err != nil {
 		return nil, err
 	}
 	m := &agentsv1.WorkspaceMember{
@@ -258,7 +258,7 @@ func (s *WorkspaceServiceServer) RemoveWorkspaceMember(ctx context.Context, req 
 	if req.Msg.GetUserId() == "" {
 		return nil, connectx.RequiredArgument("user_id")
 	}
-	if err := s.requireRole(ctx, req.Msg.GetWorkspaceId(), "owner"); err != nil {
+	if err := requireWorkspaceRole(ctx, s.repo, req.Msg.GetWorkspaceId(), "owner"); err != nil {
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
@@ -290,10 +290,10 @@ func (s *WorkspaceServiceServer) requireMembership(ctx context.Context, workspac
 	return nil
 }
 
-// requireRole returns nil if the caller is an admin or a member of the
+// requireWorkspaceRole returns nil if the caller is an admin or a member of the
 // workspace with one of the given roles. Members lacking the required role
 // receive PermissionDenied; non-members receive NotFound.
-func (s *WorkspaceServiceServer) requireRole(ctx context.Context, workspaceID string, roles ...string) error {
+func requireWorkspaceRole(ctx context.Context, repo workspacerepo.Repository, workspaceID string, roles ...string) error {
 	if auth.IsAdmin(ctx) {
 		return nil
 	}
@@ -301,7 +301,10 @@ func (s *WorkspaceServiceServer) requireRole(ctx context.Context, workspaceID st
 	if !ok {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
 	}
-	member, err := s.repo.GetMember(ctx, workspaceID, user.GetId())
+	if repo == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("workspace repository not configured"))
+	}
+	member, err := repo.GetMember(ctx, workspaceID, user.GetId())
 	if err != nil {
 		if errors.Is(err, workspacerepo.ErrNotFound) {
 			return connectx.NotFound("workspace not found")

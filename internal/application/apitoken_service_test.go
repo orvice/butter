@@ -2,10 +2,13 @@ package application
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
+	"go.orx.me/apps/butter/internal/repo/apitoken"
 	"go.orx.me/apps/butter/internal/repo/apitoken/memory"
+	"go.orx.me/apps/butter/internal/repo/auth"
 	workspacememory "go.orx.me/apps/butter/internal/repo/workspace/memory"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -140,5 +143,41 @@ func TestRevokeAPIToken_RequiresWorkspaceContext(t *testing.T) {
 	}
 	if twerr.Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("expected FailedPrecondition, got %s", twerr.Code())
+	}
+}
+
+func TestAPIToken_OnlySignedInOwnerOrGlobalAdminCanMintMCPEditor(t *testing.T) {
+	svc, store := newAPITokenTestService(t)
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		code connect.Code
+	}{
+		{"owner", testPersonContext("ws-self", "owner-1"), 0},
+		{"workspace admin", testPersonContext("ws-self", "admin-1"), connect.CodePermissionDenied},
+		{"global admin", workspace.WithID(testGlobalAdminContext(), "ws-self"), 0},
+		{"member", testPersonContext("ws-self", "member-1"), connect.CodePermissionDenied},
+		{"API token", testAPITokenContext("ws-self"), connect.CodeUnauthenticated},
+		{"root token", auth.WithAdmin(workspace.WithID(t.Context(), "ws-self")), connect.CodeUnauthenticated},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := svc.CreateAPIToken(tc.ctx, connect.NewRequest(&agentsv1.CreateAPITokenRequest{
+				Name: "MCP", McpAutomationEditor: true,
+			}))
+			if tc.code != 0 {
+				if connect.CodeOf(err) != tc.code {
+					t.Fatalf("CreateAPIToken error = %v, want %s", err, tc.code)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			stored, err := store.Lookup(t.Context(), HashAPITokenSecret(res.Msg.GetSecret()))
+			if err != nil || stored.GetWorkspaceId() != "ws-self" ||
+				!slices.Equal(stored.GetScopes(), []string{apitoken.MCPAutomationWriteScope}) {
+				t.Fatalf("stored workspace=%q scopes=%v, err=%v", stored.GetWorkspaceId(), stored.GetScopes(), err)
+			}
+		})
 	}
 }

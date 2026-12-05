@@ -2,6 +2,7 @@ package automation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -49,12 +50,22 @@ type Scheduler struct {
 	cancel context.CancelFunc
 
 	mu      sync.Mutex
-	entryID map[string]robfigcron.EntryID
+	entries map[string]scheduledEntry
 
 	leaderMu   sync.RWMutex
 	leader     SchedulerLeader
 	holdsLease bool
 	leaderDone chan struct{}
+}
+
+type scheduleConfig struct {
+	expression string
+	timezone   string
+}
+
+type scheduledEntry struct {
+	id     robfigcron.EntryID
+	config scheduleConfig
 }
 
 func NewScheduler(ctx context.Context, repo DefinitionRepo, engine *Engine) (*Scheduler, error) {
@@ -65,17 +76,11 @@ func NewScheduler(ctx context.Context, repo DefinitionRepo, engine *Engine) (*Sc
 		engine:  engine,
 		ctx:     schedCtx,
 		cancel:  cancel,
-		entryID: make(map[string]robfigcron.EntryID),
+		entries: make(map[string]scheduledEntry),
 	}
-	automations, err := repo.ListAll(ctx)
-	if err != nil {
+	if err := s.refreshSchedules(ctx); err != nil {
 		cancel()
 		return nil, fmt.Errorf("loading automations: %w", err)
-	}
-	for _, a := range automations {
-		if err := s.Register(a); err != nil {
-			log.FromContext(ctx).Error("failed to register scheduled automation", "automation", a.GetName(), "workspace_id", a.GetWorkspaceId(), "err", err)
-		}
 	}
 	return s, nil
 }
@@ -154,6 +159,15 @@ func (s *Scheduler) tickLeader(leader SchedulerLeader) {
 	s.leaderMu.Lock()
 	s.holdsLease = held
 	s.leaderMu.Unlock()
+	if held {
+		// An edit can reach a follower. The elected scheduler reconciles
+		// persisted schedules on its next lease tick.
+		ctx, cancel := context.WithTimeout(s.ctx, schedulerLeaderTick/2)
+		defer cancel()
+		if err := s.refreshSchedules(ctx); err != nil {
+			log.FromContext(ctx).Error("failed to refresh automation schedules", "err", err)
+		}
+	}
 }
 
 // HoldsLease reports whether this instance currently executes scheduled fires.
@@ -163,16 +177,28 @@ func (s *Scheduler) HoldsLease() bool {
 	return s.holdsLease
 }
 
-func (s *Scheduler) Register(a *agentsv1.Automation) error {
+func (s *Scheduler) Reschedule(a *agentsv1.Automation) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.setSchedule(a)
+}
+
+func (s *Scheduler) setSchedule(a *agentsv1.Automation) error {
+	workspaceID, name := a.GetWorkspaceId(), a.GetName()
+	key := automationID(workspaceID, name)
 	if !shouldScheduleAutomation(a) {
+		s.removeSchedule(key)
+		return nil
+	}
+	config := automationScheduleConfig(a)
+	if entry, ok := s.entries[key]; ok && entry.config == config {
 		return nil
 	}
 	schedule, err := parseAutomationSchedule(a)
 	if err != nil {
 		return err
 	}
-	workspaceID := a.GetWorkspaceId()
-	name := a.GetName()
+	s.removeSchedule(key)
 	entryID := s.cron.Schedule(schedule, robfigcron.FuncJob(func() {
 		if !s.HoldsLease() {
 			return
@@ -182,35 +208,72 @@ func (s *Scheduler) Register(a *agentsv1.Automation) error {
 			log.FromContext(s.ctx).Error("failed to load automation for scheduled execution", "automation", name, "workspace_id", workspaceID, "err", err)
 			return
 		}
-		if !shouldScheduleAutomation(current) {
+		if !shouldScheduleAutomation(current) || automationScheduleConfig(current) != config {
 			return
 		}
 		if _, err := s.engine.Execute(s.ctx, current, agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_SCHEDULE, "{}"); err != nil {
 			log.FromContext(s.ctx).Error("scheduled automation execution failed", "automation", name, "workspace_id", workspaceID, "err", err)
 		}
 	}))
-	s.mu.Lock()
-	s.entryID[automationID(workspaceID, name)] = entryID
-	s.mu.Unlock()
+	s.entries[key] = scheduledEntry{id: entryID, config: config}
 	return nil
 }
 
-func (s *Scheduler) Reschedule(a *agentsv1.Automation) error {
-	s.Unregister(a.GetWorkspaceId(), a.GetName())
-	return s.Register(a)
+// RefreshSchedule applies the latest persisted schedule even if another
+// update committed after the caller's write.
+func (s *Scheduler) RefreshSchedule(ctx context.Context, workspaceID, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, err := s.repo.Get(ctx, workspaceID, name)
+	if errors.Is(err, ErrAutomationNotFound) {
+		s.removeSchedule(automationID(workspaceID, name))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.setSchedule(current)
+}
+
+func (s *Scheduler) refreshSchedules(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	automations, err := s.repo.ListAll(ctx)
+	if err != nil {
+		return err
+	}
+	present := make(map[string]bool, len(automations))
+	for _, a := range automations {
+		key := automationID(a.GetWorkspaceId(), a.GetName())
+		present[key] = true
+		if err := s.setSchedule(a); err != nil {
+			log.FromContext(ctx).Error("failed to register scheduled automation", "automation", a.GetName(), "workspace_id", a.GetWorkspaceId(), "err", err)
+		}
+	}
+	for key := range s.entries {
+		if !present[key] {
+			s.removeSchedule(key)
+		}
+	}
+	return nil
 }
 
 func (s *Scheduler) Unregister(workspaceID, name string) {
-	key := automationID(workspaceID, name)
 	s.mu.Lock()
-	id, ok := s.entryID[key]
-	if ok {
-		delete(s.entryID, key)
+	defer s.mu.Unlock()
+	s.removeSchedule(automationID(workspaceID, name))
+}
+
+func (s *Scheduler) removeSchedule(key string) {
+	if entry, ok := s.entries[key]; ok {
+		delete(s.entries, key)
+		s.cron.Remove(entry.id)
 	}
-	s.mu.Unlock()
-	if ok {
-		s.cron.Remove(id)
-	}
+}
+
+func automationScheduleConfig(a *agentsv1.Automation) scheduleConfig {
+	schedule := a.GetTrigger().GetSchedule()
+	return scheduleConfig{expression: schedule.GetSchedule(), timezone: schedule.GetTimezone()}
 }
 
 func shouldScheduleAutomation(a *agentsv1.Automation) bool {
@@ -218,6 +281,15 @@ func shouldScheduleAutomation(a *agentsv1.Automation) bool {
 		a.GetEnabled() &&
 		a.GetTrigger().GetType() == agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_SCHEDULE &&
 		a.GetTrigger().GetSchedule().GetSchedule() != ""
+}
+
+// ValidateSchedule checks the schedule expression before a versioned edit is saved.
+func ValidateSchedule(a *agentsv1.Automation) error {
+	if a.GetTrigger().GetType() != agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_SCHEDULE {
+		return nil
+	}
+	_, err := parseAutomationSchedule(a)
+	return err
 }
 
 func parseAutomationSchedule(a *agentsv1.Automation) (robfigcron.Schedule, error) {

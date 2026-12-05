@@ -27,8 +27,11 @@ async function listAPITokens(): Promise<{ tokens?: APIToken[] }> {
   return { tokens: res.tokens.map(toAPIToken) };
 }
 
-async function createAPIToken(name: string): Promise<{ token: APIToken; secret: string }> {
-  const res = await client.createAPIToken({ name });
+async function createAPIToken(input: {
+  name: string;
+  mcpAutomationEditor: boolean;
+}): Promise<{ token: APIToken; secret: string }> {
+  const res = await client.createAPIToken(input);
   if (!res.token) throw new Error("server returned no token");
   return { token: toAPIToken(res.token), secret: res.secret };
 }

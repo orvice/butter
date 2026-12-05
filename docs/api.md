@@ -1646,10 +1646,48 @@ response shape as avatar uploads.
 ANY /api/workspaces/:workspace_id/mcp
 ```
 
-Exposes a workspace-scoped MCP server over HTTP, forwarding requests to the
-underlying workspace MCP service. Accepts all HTTP methods (`GET`, `POST`, etc.)
-as required by the MCP streamable-HTTP transport. Requires Bearer token auth;
-the caller must be a member of `:workspace_id`.
+Connect an MCP client with Streamable HTTP and send
+`Authorization: Bearer <token>`. An API token is bound to its workspace and the
+URL must name that workspace. For a signed-in user, access follows workspace
+membership or global admin status.
+
+| Tool | Result |
+|------|--------|
+| `workspace_info` | Current workspace |
+| `list_agents`, `get_agent` | Configured agents and agent details |
+| `list_mcp_servers` | Configured external MCP servers with credentials redacted |
+| `list_automations` | Names, enabled states, and trigger types of automation definitions |
+| `get_automation` | One automation definition and its opaque `version` |
+| `update_automation` | Updated definition and new `version` (dedicated token required) |
+
+A workspace owner or global admin can choose **Allow editing automations through MCP**
+when generating a token in Dashboard **API Tokens**. This issues a dedicated
+`mcp:automations:write` token for the tools above. General API tokens and
+signed-in users can use the read tools and the existing file tools.
+
+For an update, first read the automation with `get_automation` and pass the
+returned version to `update_automation`:
+
+```json
+{
+  "name": "daily-summary",
+  "expected_version": "<version from get_automation>",
+  "changes": { "enabled": false }
+}
+```
+
+`changes` accepts `enabled`, `trigger`, `conditions`, `steps`, and `policy`.
+Each supplied field replaces that field. Use `conditions: []` to clear conditions
+or `policy: null` to clear the policy. For steps, send the full ordered list.
+If another update has saved a newer version, read it again before retrying.
+Successful changes take effect through the automation scheduler. In a
+multi-instance deployment, the scheduler leader picks up changes from other
+instances on its next lease tick.
+
+Webhook connection settings and trigger tokens are omitted from reads. Include
+each existing Webhook step by its name and type when sending the step list.
+You can move it or replace its execution policy. Use Dashboard to add, remove,
+or configure a Webhook step or trigger.
 
 ---
 
@@ -4954,7 +4992,7 @@ POST /api/agents.v1.WorkspaceService/RemoveWorkspaceMember
 
 ### APITokenService
 
-Manages API bearer tokens. The plaintext secret is only returned at create time; subsequent reads expose the prefix only. Each token is scoped to one workspace (taken from `X-Workspace-ID` at create time); authentication automatically scopes the request to that workspace. A token is not tied to the person who made it and acts for the whole workspace — it reaches every session there ([Session access](#session-access)) — so `CreateAPIToken` and `RevokeAPIToken` require a workspace owner or admin (or a global admin) and answer `permission_denied` to members; any member may list tokens. A request authenticated by a token cannot mint or revoke tokens.
+Manages API bearer tokens. The plaintext secret is only returned at create time; subsequent reads expose the prefix only. Each token is scoped to one workspace (taken from `X-Workspace-ID` at create time); authentication automatically scopes the request to that workspace. A token is not tied to the person who made it and acts for the whole workspace — general API tokens reach every session there ([Session access](#session-access)) — so `CreateAPIToken` and `RevokeAPIToken` require a workspace owner or admin (or a global admin) and answer `permission_denied` to members; any member may list tokens. A request authenticated by a token cannot mint or revoke tokens.
 
 #### ListAPITokens
 
@@ -4972,7 +5010,9 @@ POST /api/agents.v1.APITokenService/CreateAPIToken
 
 Creates a new token of the form `bt_<48 hex chars>`. The hash is stored; the secret is returned **once**.
 
-**Request:** `{ "name": "<label>" }`
+**Request:** `{ "name": "<label>" }`. A signed-in workspace owner or global
+admin can also set `"mcp_automation_editor": true` to issue a token for the
+[Workspace MCP endpoint](#workspace-mcp-endpoint).
 
 **Response:**
 
@@ -5000,7 +5040,7 @@ POST /api/agents.v1.APITokenService/RevokeAPIToken
 | `prefix` | string | First 12 chars of the secret, for display only |
 | `workspace_id` | string | Workspace the token authenticates into |
 | `kind` | enum | `API_TOKEN_KIND_USER` or `API_TOKEN_KIND_DAEMON` |
-| `scopes` | string[] | `api:*` for user API tokens, `daemon:connect` for daemon credentials |
+| `scopes` | string[] | `api:*` for general API tokens, `mcp:automations:write` for Workspace MCP automation editor tokens, or `daemon:connect` for daemon credentials |
 | `expires_at` | timestamp | Optional expiry; empty means no expiry |
 | `daemon_runtime_id` | string | Set for daemon runtime tokens |
 | `created_at` | timestamp |  |

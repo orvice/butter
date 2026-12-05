@@ -51,10 +51,11 @@ type Repository interface {
 type contextKey string
 
 const (
-	userContextKey     contextKey = "auth_user"
-	sessionContextKey  contextKey = "auth_session"
-	adminContextKey    contextKey = "auth_admin"
-	apiTokenContextKey contextKey = "auth_api_token"
+	userContextKey                contextKey = "auth_user"
+	sessionContextKey             contextKey = "auth_session"
+	adminContextKey               contextKey = "auth_admin"
+	apiTokenContextKey            contextKey = "auth_api_token"
+	mcpAutomationEditorContextKey contextKey = "auth_mcp_automation_editor"
 )
 
 // WithAPIToken tags a context authenticated by a workspace API token. Such a
@@ -68,6 +69,16 @@ func WithAPIToken(ctx context.Context, tokenID string) context.Context {
 func APITokenFromContext(ctx context.Context) (string, bool) {
 	id, ok := ctx.Value(apiTokenContextKey).(string)
 	return id, ok && id != ""
+}
+
+// WithMCPAutomationEditor marks a request authenticated with a dedicated MCP token.
+func WithMCPAutomationEditor(ctx context.Context) context.Context {
+	return context.WithValue(ctx, mcpAutomationEditorContextKey, true)
+}
+
+func IsMCPAutomationEditor(ctx context.Context) bool {
+	allowed, _ := ctx.Value(mcpAutomationEditorContextKey).(bool)
+	return allowed
 }
 
 func WithAuthenticated(ctx context.Context, user *agentsv1.User, session *Session) context.Context {

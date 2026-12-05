@@ -7,6 +7,9 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
+// MCPAutomationWriteScope grants access only to Workspace MCP inventory and automation tools.
+const MCPAutomationWriteScope = "mcp:automations:write"
+
 // ErrNotFound is returned when a token lookup misses.
 var ErrNotFound = errors.New("api token not found")
 

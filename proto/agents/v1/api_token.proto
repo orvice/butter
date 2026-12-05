@@ -82,6 +82,9 @@ message ListAPITokensResponse {
 message CreateAPITokenRequest {
   // Required label for the new token.
   string name = 1 [(validate.rules).string.min_len = 1];
+
+  // Restrict the token to Workspace MCP inventory and automation tools.
+  bool mcp_automation_editor = 2;
 }
 
 message CreateAPITokenResponse {
