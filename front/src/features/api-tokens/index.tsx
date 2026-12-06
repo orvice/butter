@@ -8,6 +8,7 @@ import {
 } from "@/api/apitokens";
 import { BASE_URL } from "@/api/transport";
 import { useCanManageWorkspace } from "@/hooks/use-workspace-role";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,9 +27,17 @@ import {
 import { Copy, KeyRound, Trash2 } from "lucide-react";
 import type { APIToken } from "@/types/api";
 
-function openAISDKBaseURL(): string {
+function apiOrigin(): string {
   const configuredBaseURL = BASE_URL.replace(/\/+$/, "");
-  return `${configuredBaseURL || window.location.origin}/api/v1`;
+  return configuredBaseURL || window.location.origin;
+}
+
+function openAISDKBaseURL(): string {
+  return `${apiOrigin()}/api/v1`;
+}
+
+function workspaceMCPURL(workspaceId: string): string {
+  return `${apiOrigin()}/api/workspaces/${encodeURIComponent(workspaceId)}/mcp`;
 }
 
 export function APITokens() {
@@ -46,6 +55,8 @@ export function APITokens() {
 
   const tokens = data?.tokens ?? [];
   const sdkBaseURL = openAISDKBaseURL();
+  const { selectedWorkspaceId } = useWorkspace();
+  const mcpURL = selectedWorkspaceId ? workspaceMCPURL(selectedWorkspaceId) : "";
 
   function handleCreateOpenChange(open: boolean) {
     setCreateOpen(open);
@@ -171,6 +182,38 @@ export function APITokens() {
                   onClick={() => {
                     navigator.clipboard.writeText(sdkBaseURL);
                     toast.success("OpenAI SDK Base URL copied");
+                  }}
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="border-b pb-5">
+              <div className="mb-2 space-y-0.5">
+                <Label htmlFor="workspace-mcp-url">Workspace MCP URL</Label>
+                <p className="text-xs text-muted-foreground">
+                  Connect clients over Streamable HTTP and authenticate with{" "}
+                  <code className="font-mono">Authorization: Bearer &lt;token&gt;</code>.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="workspace-mcp-url"
+                  readOnly
+                  value={mcpURL}
+                  placeholder="Select a workspace to see its MCP URL"
+                  className="font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  aria-label="Copy Workspace MCP URL"
+                  title="Copy Workspace MCP URL"
+                  disabled={!mcpURL}
+                  onClick={() => {
+                    navigator.clipboard.writeText(mcpURL);
+                    toast.success("Workspace MCP URL copied");
                   }}
                 >
                   <Copy className="h-4 w-4" />
