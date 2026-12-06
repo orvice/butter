@@ -52,7 +52,6 @@ type Handlers struct {
 	remoteSvcServer          *application.RemoteAgentServiceServer
 	automationSvcServer      *application.AutomationServiceServer
 	sessionSvcServer         *application.SessionServiceServer
-	cronSvcServer            *application.CronJobServiceServer
 	channelSvcServer         *application.ChannelServiceServer
 	dashboardSvcServer       *application.DashboardServiceServer
 	daemonSvcServer          *application.DaemonServiceServer
@@ -320,15 +319,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	if result.ChatTitleModel != "" {
 		h.sessionSvcServer.SetChatTitleModel(result.ChatTitleModel)
 	}
-	if result.CronScheduler != nil {
-		h.cronSvcServer.SetScheduler(result.CronScheduler)
-		// Deleting a paused session abandons its workflow (ADR 0002); the
-		// scheduler cancels the session's WAITING_INPUT executions (#132).
-		h.sessionSvcServer.AddSessionDeleteListener(result.CronScheduler.HandleSessionDeleted)
-	}
-	if result.CronRepo != nil {
-		h.cronSvcServer.SetExecutionRepo(result.CronRepo)
-	}
 	if h.automationSvcServer != nil {
 		if result.AutomationDefRepo != nil || result.AutomationRunRepo != nil || result.AutomationStepRepo != nil {
 			h.automationSvcServer.SetRepos(result.AutomationDefRepo, result.AutomationRunRepo, result.AutomationStepRepo)
@@ -344,6 +334,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		}
 		if result.AutomationScheduler != nil {
 			h.automationSvcServer.SetScheduler(result.AutomationScheduler)
+		}
+		if result.TelegramRepo != nil {
+			h.automationSvcServer.SetTelegramRepo(result.TelegramRepo)
 		}
 	}
 	if h.configRuntime != nil {
@@ -414,7 +407,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	cutoverSources := application.AgentCutoverSources{
 		Agents:      h.configStore,
 		Channels:    h.configStore,
-		CronJobs:    result.CronJobRepo,
 		Automations: result.AutomationDefRepo,
 	}
 	if result.RunnerSvc != nil {
@@ -458,12 +450,12 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			h.tgChannelSvcServer.SetKeyring(keyring)
 		}
 		// One sender instance backs every outbound Telegram path: Dashboard
-		// test messages, Notify Groups, and Cron delivery.
+		// test messages, Notify Groups, and Automation delivery.
 		sender := telegramsend.New(result.TelegramRepo, keyring, nil)
 		if h.tgDestinationSvcServer != nil {
 			h.tgDestinationSvcServer.SetRepo(result.TelegramRepo)
 			h.tgDestinationSvcServer.SetSender(sender)
-			h.tgDestinationSvcServer.SetReferenceRepos(h.notifyGroupRepo, result.CronJobRepo)
+			h.tgDestinationSvcServer.SetReferenceRepos(h.notifyGroupRepo, result.AutomationDefRepo)
 			if store := telegramruntime.NewRedisPreferenceStore(result.Redis); store != nil {
 				h.tgDestinationSvcServer.SetPreferenceCleaner(store)
 			}
@@ -547,12 +539,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 				instanceID)
 			h.tgPoller.Start(context.Background())
 			h.tgChannelSvcServer.SetPollingStatusSource(h.tgPoller)
-		}
-		if h.cronSvcServer != nil {
-			h.cronSvcServer.SetTelegramRepo(result.TelegramRepo)
-		}
-		if result.CronScheduler != nil {
-			result.CronScheduler.SetTelegramDelivery(sender)
 		}
 		if result.AutomationEngine != nil {
 			result.AutomationEngine.SetTelegramDelivery(sender)
@@ -651,11 +637,11 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if result.Redis != nil {
 			h.dashboardSvcServer.SetRedis(result.Redis)
 		}
-		if result.CronJobRepo != nil {
-			h.dashboardSvcServer.SetCronJobRepo(result.CronJobRepo)
+		if result.AutomationDefRepo != nil {
+			h.dashboardSvcServer.SetAutomationRepo(result.AutomationDefRepo)
 		}
-		if result.CronRepo != nil {
-			h.dashboardSvcServer.SetCronExecutionRepo(result.CronRepo)
+		if result.AutomationRunRepo != nil {
+			h.dashboardSvcServer.SetAutomationRunRepo(result.AutomationRunRepo)
 		}
 		if result.SessionCounter != nil {
 			h.dashboardSvcServer.SetSessionCounter(result.SessionCounter)
@@ -687,6 +673,12 @@ func (h *Handlers) ChannelRepo() configrepo.ChannelRepository {
 // NotifyGroupRepo returns the notify group repository.
 func (h *Handlers) NotifyGroupRepo() configrepo.NotifyGroupRepository {
 	return h.notifyGroupRepo
+}
+
+// AutomationService returns the AutomationService implementation. The system
+// agent's tools call it so they share its workspace scoping and validation.
+func (h *Handlers) AutomationService() *application.AutomationServiceServer {
+	return h.automationSvcServer
 }
 
 // ConfigStore returns the shared workspace-scoped configuration repository.
@@ -760,8 +752,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	agentSvcServer.SetAGUIRunStopper(aguiHandler)
 	sessionSvcServer.SetAGUIThreads(aguiHandler)
 	sessionConnectPath, sessionConnectHandler := agentsv1connect.NewSessionServiceHandler(sessionSvcServer, connectOpts...)
-	cronSvcServer := application.NewCronJobServiceServer()
-	cronConnectPath, cronConnectHandler := agentsv1connect.NewCronJobServiceHandler(cronSvcServer, connectOpts...)
 	dashboardSvcServer := application.NewDashboardServiceServer(configStore, daemonRegistry)
 	dashboardConnectPath, dashboardConnectHandler := agentsv1connect.NewDashboardServiceHandler(dashboardSvcServer, connectOpts...)
 	daemonSvcServer := application.NewDaemonServiceServer(configStore, daemonRegistry)
@@ -838,7 +828,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		remoteSvcServer:          remoteSvcServer,
 		automationSvcServer:      automationSvcServer,
 		sessionSvcServer:         sessionSvcServer,
-		cronSvcServer:            cronSvcServer,
 		channelSvcServer:         channelSvcServer,
 		dashboardSvcServer:       dashboardSvcServer,
 		daemonSvcServer:          daemonSvcServer,
@@ -903,7 +892,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+agentFileConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", agentFileConnectHandler)))
 		r.Any("/api"+skillConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", skillConnectHandler)))
 		r.Any("/api"+sessionConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", sessionConnectHandler)))
-		r.Any("/api"+cronConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", cronConnectHandler)))
 		r.Any("/api"+dashboardConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", dashboardConnectHandler)))
 		r.Any("/api"+daemonConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", daemonConnectHandler)))
 		r.Any("/api"+daemonConnectorConnectPath+"*path", gin.WrapH(enableFullDuplex(http.StripPrefix("/api", daemonConnectorConnectHandler))))

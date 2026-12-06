@@ -17,7 +17,6 @@ import '../features/agents/agent_lifecycle_pages.dart';
 import '../features/agents/agent_pages.dart';
 import '../features/chat/chat_pages.dart';
 import '../features/automation/automation_pages.dart';
-import '../features/cron/cron_pages.dart';
 import '../features/ops/ops_pages.dart';
 import '../features/notify_groups/notify_group_pages.dart';
 import '../features/linear/linear_pages.dart';
@@ -629,12 +628,6 @@ class _Agents extends StatelessWidget {
             onPressed: client.busy ? null : () => openSessions(context, client),
             icon: const Icon(Icons.history),
             label: const Text('Sessions'),
-          ),
-          TextButton.icon(
-            key: const Key('open-cron'),
-            onPressed: client.busy ? null : () => openCronJobs(context, client),
-            icon: const Icon(Icons.schedule),
-            label: const Text('Cron jobs'),
           ),
           TextButton.icon(
             key: const Key('open-notify-groups'),

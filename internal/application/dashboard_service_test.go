@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
+	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -24,8 +25,8 @@ func TestDashboard_RequiresAdmin(t *testing.T) {
 		if _, err := svc.GetActivityFeed(ctx, connect.NewRequest(&agentsv1.GetActivityFeedRequest{})); !isPermissionDenied(err) {
 			t.Errorf("GetActivityFeed: expected PermissionDenied, got %v", err)
 		}
-		if _, err := svc.GetCronExecutionTimeseries(ctx, connect.NewRequest(&agentsv1.GetCronExecutionTimeseriesRequest{})); !isPermissionDenied(err) {
-			t.Errorf("GetCronExecutionTimeseries: expected PermissionDenied, got %v", err)
+		if _, err := svc.GetAutomationRunTimeseries(ctx, connect.NewRequest(&agentsv1.GetAutomationRunTimeseriesRequest{})); !isPermissionDenied(err) {
+			t.Errorf("GetAutomationRunTimeseries: expected PermissionDenied, got %v", err)
 		}
 		if _, err := svc.GetActivityMetrics(ctx, connect.NewRequest(&agentsv1.GetActivityMetricsRequest{})); !isPermissionDenied(err) {
 			t.Errorf("GetActivityMetrics: expected PermissionDenied, got %v", err)
@@ -89,7 +90,7 @@ func TestDashboard_ActivityMetrics(t *testing.T) {
 		t.Errorf("agent_runs_failed = %d, want 1", msg.GetAgentRunsFailed())
 	}
 	if msg.GetAutomationRuns() != 0 {
-		t.Errorf("automation_runs = %d, want 0 (no cron repo wired)", msg.GetAutomationRuns())
+		t.Errorf("automation_runs = %d, want 0 (no run repo wired)", msg.GetAutomationRuns())
 	}
 	if msg.GetWindowStart() == nil || msg.GetWindowEnd() == nil {
 		t.Errorf("window bounds should be populated: start=%v end=%v", msg.GetWindowStart(), msg.GetWindowEnd())
@@ -99,4 +100,62 @@ func TestDashboard_ActivityMetrics(t *testing.T) {
 func isPermissionDenied(err error) bool {
 	twerr, ok := err.(*connect.Error)
 	return ok && twerr.Code() == connect.CodePermissionDenied
+}
+
+func TestDashboard_AutomationRuns(t *testing.T) {
+	ctx := auth.WithAdmin(context.Background())
+	defRepo := runtimeautomation.NewMemoryDefinitionRepo()
+	runRepo := runtimeautomation.NewMemoryRunRepo()
+	for _, name := range []string{"a", "b"} {
+		if err := defRepo.Create(ctx, validAutomation(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().UTC()
+	save := func(id, name string, started time.Time, status agentsv1.AutomationRunStatus) {
+		t.Helper()
+		if err := runRepo.Save(ctx, &agentsv1.AutomationRun{
+			Id: id, WorkspaceId: wsTest, AutomationName: name, Status: status, StartedAt: timestamppb.New(started),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("r1", "a", now.Add(-time.Minute), agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SUCCEEDED)
+	save("r2", "a", now.Add(-2*time.Minute), agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED)
+	save("r3", "b", now.Add(-3*time.Minute), agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SKIPPED)
+	save("old", "a", now.Add(-10*24*time.Hour), agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED)
+
+	svc := NewDashboardServiceServer(nil, nil)
+	svc.SetAutomationRunRepo(runRepo)
+	svc.SetAutomationRepo(defRepo)
+
+	metrics, err := svc.GetActivityMetrics(ctx, connect.NewRequest(&agentsv1.GetActivityMetricsRequest{Range: agentsv1.GetActivityMetricsRequest_RANGE_7D}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metrics.Msg.GetAutomationRuns() != 3 || metrics.Msg.GetAutomationRunsFailed() != 1 {
+		t.Fatalf("metrics runs=%d failed=%d, want 3 and 1", metrics.Msg.GetAutomationRuns(), metrics.Msg.GetAutomationRunsFailed())
+	}
+
+	sum := func(name string) (success, failed int32) {
+		t.Helper()
+		resp, err := svc.GetAutomationRunTimeseries(ctx, connect.NewRequest(&agentsv1.GetAutomationRunTimeseriesRequest{
+			Range: agentsv1.GetAutomationRunTimeseriesRequest_RANGE_1D, AutomationName: name,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range resp.Msg.GetBuckets() {
+			success += b.GetSuccess()
+			failed += b.GetError()
+		}
+		return
+	}
+	// Skipped runs are not outcomes; the 10-day-old run is outside the window.
+	if s, f := sum(""); s != 1 || f != 1 {
+		t.Fatalf("timeseries success=%d failed=%d, want 1 and 1", s, f)
+	}
+	if s, f := sum("b"); s != 0 || f != 0 {
+		t.Fatalf("timeseries for b success=%d failed=%d, want 0 and 0", s, f)
+	}
 }

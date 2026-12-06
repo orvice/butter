@@ -1,5 +1,14 @@
 # A cron-triggered workflow that pauses notifies and waits; resume goes through ReplySession
 
+> **Update.** `CronJobService` and `internal/runtime/cron` were removed: a scheduled
+> job is now an Automation (SCHEDULE trigger + one INVOKE_AGENT step) and the decision
+> below is implemented by `internal/runtime/automation` unchanged in spirit — the
+> run is `WAITING_INPUT`, the question is delivered through the automation's
+> `delivery` with the `ReplySession` coordinates, and a confirmed reply finishes the
+> run (`Engine.HandleTurn`). Sessions are per run (`automation:<run-id>`), and
+> historical `cron:<job>:<exec-id>` sessions stay readable. Read "cron execution" as
+> "automation run" and `cron:` as `automation:` below.
+
 Cron executions have no human on the other end, but workflow agents may pause on a Human
 Input node. Instead of forbidding such combinations (which would kill the
 approval-style scheduled job — the most valuable HITL scenario), the scheduler detects a

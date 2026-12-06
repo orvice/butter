@@ -11,7 +11,6 @@ import (
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	internalautomation "go.orx.me/apps/butter/internal/runtime/automation"
-	internalcron "go.orx.me/apps/butter/internal/runtime/cron"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -22,7 +21,6 @@ import (
 type AgentCutoverSources struct {
 	Agents      configrepo.AgentRepository
 	Channels    configrepo.ChannelRepository
-	CronJobs    internalcron.JobRepo
 	Automations internalautomation.DefinitionRepo
 	// ReservedName reports whether a runtime name is reserved by a built-in
 	// agent (the runner refuses to register such agents). Nil skips the check.
@@ -80,19 +78,6 @@ func RunAgentIDCutoverVerifier(ctx context.Context, src AgentCutoverSources) ([]
 			if ch.GetAgentName() != "" && ch.GetAgentId() == "" {
 				findings = append(findings, finding(ch.GetWorkspaceId(), "channel_agent_id_missing", "channel", ch.GetName(),
 					fmt.Sprintf("channel %q references agent by legacy name %q without an agent_id", ch.GetName(), ch.GetAgentName())))
-			}
-		}
-	}
-
-	if src.CronJobs != nil {
-		jobs, err := src.CronJobs.ListAll(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("list cron jobs: %w", err)
-		}
-		for _, job := range jobs {
-			if job.GetAgentId() == "" {
-				findings = append(findings, finding(job.GetWorkspaceId(), "cron_agent_id_missing", "cron_job", job.GetName(),
-					fmt.Sprintf("cron job %q (agent_name %q) carries no agent_id; the scheduler will reject it", job.GetName(), job.GetAgentName())))
 			}
 		}
 	}

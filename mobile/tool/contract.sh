@@ -62,7 +62,6 @@ contract_tests=(
   test/a2ui_contract_test.dart
   test/session_contract_test.dart
   test/agent_lifecycle_contract_test.dart
-  test/cron_contract_test.dart
   test/memory_contract_test.dart
   test/ops_contract_test.dart
   test/notify_group_contract_test.dart

@@ -2,13 +2,11 @@ package system
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
-	"time"
-
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/config/memory"
-	"go.orx.me/apps/butter/internal/runtime/cron"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -55,204 +53,79 @@ func TestNewGetAgentTool(t *testing.T) {
 	}
 }
 
-func newTestScheduler(t *testing.T, jobRepo *mockJobRepo) *cron.Scheduler {
-	t.Helper()
-	// Create scheduler with empty job repo and nil runner.
-	// This works because no jobs need to be registered at startup.
-	s, err := cron.NewScheduler(context.Background(), nil, jobRepo, &mockExecRepo{}, nil, nil)
-	if err != nil {
-		t.Fatalf("NewScheduler: %v", err)
-	}
-	t.Cleanup(func() { s.Stop() })
-	return s
-}
-
-func TestNewListCronJobsTool(t *testing.T) {
-	scheduler := newTestScheduler(t, &mockJobRepo{})
-
-	tool, err := newListCronJobsTool(scheduler)
-	if err != nil {
-		t.Fatalf("newListCronJobsTool: %v", err)
-	}
-	if tool.Name() != "list_cron_jobs" {
-		t.Errorf("expected name list_cron_jobs, got %s", tool.Name())
-	}
-}
-
-func TestNewCreateCronJobTool(t *testing.T) {
-	scheduler := newTestScheduler(t, &mockJobRepo{})
-
-	tool, err := newCreateCronJobTool(scheduler)
-	if err != nil {
-		t.Fatalf("newCreateCronJobTool: %v", err)
-	}
-	if tool.Name() != "create_cron_job" {
-		t.Errorf("expected name create_cron_job, got %s", tool.Name())
-	}
-}
-
-func TestNewUpdateCronJobTool(t *testing.T) {
-	scheduler := newTestScheduler(t, &mockJobRepo{})
-
-	tool, err := newUpdateCronJobTool(scheduler)
-	if err != nil {
-		t.Fatalf("newUpdateCronJobTool: %v", err)
-	}
-	if tool.Name() != "update_cron_job" {
-		t.Errorf("expected name update_cron_job, got %s", tool.Name())
-	}
-}
-
-func TestNewDeleteCronJobTool(t *testing.T) {
-	scheduler := newTestScheduler(t, &mockJobRepo{})
-
-	tool, err := newDeleteCronJobTool(scheduler)
-	if err != nil {
-		t.Fatalf("newDeleteCronJobTool: %v", err)
-	}
-	if tool.Name() != "delete_cron_job" {
-		t.Errorf("expected name delete_cron_job, got %s", tool.Name())
-	}
-}
-
-func TestNewListCronExecutionsTool(t *testing.T) {
-	execRepo := &mockExecRepo{
-		execs: []*agentsv1.CronExecution{
-			{
-				Id:        "exec-1",
-				JobName:   "job1",
-				AgentName: "agent-a",
-				Status:    agentsv1.CronExecutionStatus_CRON_EXECUTION_STATUS_SUCCESS,
-				StartedAt: timestamppb.New(time.Now()),
-			},
-		},
-	}
-
-	tool, err := newListCronExecutionsTool(execRepo)
-	if err != nil {
-		t.Fatalf("newListCronExecutionsTool: %v", err)
-	}
-	if tool.Name() != "list_cron_executions" {
-		t.Errorf("expected name list_cron_executions, got %s", tool.Name())
-	}
-}
-
 func TestBuildTools(t *testing.T) {
 	store := memory.New()
-	scheduler := newTestScheduler(t, &mockJobRepo{})
-	execRepo := &mockExecRepo{}
 
-	tools, err := buildTools(store, scheduler, execRepo)
+	tools, err := buildTools(store, nil)
 	if err != nil {
 		t.Fatalf("buildTools: %v", err)
 	}
-	if len(tools) != 7 {
-		t.Errorf("expected 7 tools, got %d", len(tools))
-	}
-
 	expectedNames := map[string]bool{
 		"list_agents":          true,
 		"get_agent":            true,
-		"list_cron_jobs":       true,
-		"create_cron_job":      true,
-		"update_cron_job":      true,
-		"delete_cron_job":      true,
-		"list_cron_executions": true,
+		"list_automations":     true,
+		"get_automation":       true,
+		"create_automation":    true,
+		"update_automation":    true,
+		"delete_automation":    true,
+		"run_automation":       true,
+		"list_automation_runs": true,
+		"get_automation_run":   true,
+	}
+	if len(tools) != len(expectedNames) {
+		t.Errorf("expected %d tools, got %d", len(expectedNames), len(tools))
 	}
 	for _, tool := range tools {
 		if !expectedNames[tool.Name()] {
 			t.Errorf("unexpected tool name: %s", tool.Name())
 		}
+		delete(expectedNames, tool.Name())
+	}
+	for name := range expectedNames {
+		t.Errorf("missing tool %s", name)
 	}
 }
 
-// --- Mock types ---
-
-type mockJobRepo struct {
-	jobs []*agentsv1.CronJob
-}
-
-func (r *mockJobRepo) List(_ context.Context, _ string) ([]*agentsv1.CronJob, error) {
-	return r.jobs, nil
-}
-
-func (r *mockJobRepo) ListAll(_ context.Context) ([]*agentsv1.CronJob, error) {
-	return r.jobs, nil
-}
-
-func (r *mockJobRepo) Get(_ context.Context, _, name string) (*agentsv1.CronJob, error) {
-	for _, j := range r.jobs {
-		if j.GetName() == name {
-			return j, nil
+func TestBuildToolsHasNoCronTools(t *testing.T) {
+	tools, err := buildTools(memory.New(), nil)
+	if err != nil {
+		t.Fatalf("buildTools: %v", err)
+	}
+	for _, tool := range tools {
+		if strings.Contains(tool.Name(), "cron") {
+			t.Errorf("legacy cron tool still registered: %s", tool.Name())
 		}
 	}
-	return nil, context.DeadlineExceeded
 }
 
-func (r *mockJobRepo) Create(_ context.Context, job *agentsv1.CronJob) error {
-	r.jobs = append(r.jobs, job)
-	return nil
-}
-
-func (r *mockJobRepo) Update(_ context.Context, job *agentsv1.CronJob) error {
-	for i, j := range r.jobs {
-		if j.GetName() == job.GetName() {
-			r.jobs[i] = job
-			return nil
-		}
+func TestSummarizeAutomationOmitsWebhookDetails(t *testing.T) {
+	a := &agentsv1.Automation{
+		Name:    "daily",
+		Version: "v1",
+		Enabled: true,
+		Trigger: &agentsv1.AutomationTrigger{
+			Type:     agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_SCHEDULE,
+			Schedule: &agentsv1.AutomationScheduleTrigger{Schedule: "0 9 * * *", Timezone: "Asia/Shanghai"},
+		},
+		Steps: []*agentsv1.AutomationStep{
+			{Name: "hook", Type: agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_CALL_WEBHOOK,
+				CallWebhook: &agentsv1.AutomationCallWebhookStep{Url: "https://example.test/secret", Headers: map[string]string{"Authorization": "secret"}}},
+			{Name: "agent", Type: agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_INVOKE_AGENT,
+				InvokeAgent: &agentsv1.AutomationInvokeAgentStep{AgentId: "agent-1", Input: "hello"}},
+		},
 	}
-	return context.DeadlineExceeded
-}
-
-func (r *mockJobRepo) Delete(_ context.Context, _, name string) error {
-	for i, j := range r.jobs {
-		if j.GetName() == name {
-			r.jobs = append(r.jobs[:i], r.jobs[i+1:]...)
-			return nil
-		}
+	info := summarizeAutomation(a)
+	raw, err := json.Marshal(info)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return context.DeadlineExceeded
-}
-
-type mockExecRepo struct {
-	execs []*agentsv1.CronExecution
-}
-
-func (r *mockExecRepo) Save(_ context.Context, exec *agentsv1.CronExecution) error {
-	r.execs = append(r.execs, exec)
-	return nil
-}
-
-func (r *mockExecRepo) List(_ context.Context, _, jobName string, pageSize int32, pageToken string) ([]*agentsv1.CronExecution, string, error) {
-	if jobName == "" {
-		return r.execs, "", nil
+	if strings.Contains(string(raw), "secret") {
+		t.Fatalf("summary leaks webhook details: %s", raw)
 	}
-	var filtered []*agentsv1.CronExecution
-	for _, e := range r.execs {
-		if e.GetJobName() == jobName {
-			filtered = append(filtered, e)
-		}
+	if info.Schedule != "0 9 * * *" || info.Timezone != "Asia/Shanghai" || info.Version != "v1" {
+		t.Fatalf("unexpected summary: %+v", info)
 	}
-	return filtered, "", nil
-}
-
-func (r *mockExecRepo) GetByID(_ context.Context, id string) (*agentsv1.CronExecution, error) {
-	for _, e := range r.execs {
-		if e.GetId() == id {
-			return e, nil
-		}
+	if len(info.Steps) != 2 || info.Steps[1].AgentID != "agent-1" || info.Steps[1].Input != "hello" {
+		t.Fatalf("unexpected steps: %+v", info.Steps)
 	}
-	return nil, context.DeadlineExceeded
-}
-
-func (r *mockExecRepo) ListByTimeRange(_ context.Context, _, _ string, _, _ time.Time) ([]*agentsv1.CronExecution, error) {
-	return nil, nil
-}
-
-func (r *mockExecRepo) ListWaitingBySessionAcrossWorkspaces(_ context.Context, _, _, _ string) ([]*agentsv1.CronExecution, error) {
-	return nil, nil
-}
-
-func (r *mockExecRepo) CountWaitingByJob(_ context.Context, _, _ string) (int64, error) {
-	return 0, nil
 }

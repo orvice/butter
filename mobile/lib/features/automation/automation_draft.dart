@@ -43,6 +43,10 @@ class StepDraft {
 
   String name;
   AutomationStepType type;
+
+  /// The stored step this draft was read from; fields the form does not edit
+  /// (step policy, webhook headers, ...) are carried over from it.
+  AutomationStep? source;
   String agentId = '';
   String agentInput = '';
   String modelOverride = '';
@@ -54,7 +58,7 @@ class StepDraft {
   String notifyMessage = '';
 
   factory StepDraft.fromProto(AutomationStep s) {
-    final d = StepDraft(name: s.name, type: s.type);
+    final d = StepDraft(name: s.name, type: s.type)..source = s.deepCopy();
     if (s.hasInvokeAgent()) {
       d.agentId = s.invokeAgent.agentId;
       d.agentInput = s.invokeAgent.input;
@@ -76,26 +80,41 @@ class StepDraft {
   }
 
   AutomationStep toProto() {
-    final s = AutomationStep(name: name.trim(), type: type);
+    final src = source;
+    final s = src?.deepCopy() ?? AutomationStep();
+    s
+      ..name = name.trim()
+      ..type = type;
     switch (type) {
       case AutomationStepType.AUTOMATION_STEP_TYPE_INVOKE_AGENT:
-        s.invokeAgent = AutomationInvokeAgentStep(
-          agentId: agentId.trim(),
-          input: agentInput,
-          modelOverride: modelOverride.trim(),
-        );
+        final step = src != null && src.hasInvokeAgent()
+            ? src.invokeAgent.deepCopy()
+            : AutomationInvokeAgentStep();
+        step
+          ..agentId = agentId.trim()
+          ..input = agentInput
+          ..modelOverride = modelOverride.trim();
+        s.invokeAgent = step;
       case AutomationStepType.AUTOMATION_STEP_TYPE_CALL_WEBHOOK:
-        s.callWebhook = AutomationCallWebhookStep(
-          url: webhookUrl.trim(),
-          method: webhookMethod.trim().isEmpty ? 'POST' : webhookMethod.trim(),
-          payloadJson: webhookPayloadJson,
-        );
+        final step = src != null && src.hasCallWebhook()
+            ? src.callWebhook.deepCopy()
+            : AutomationCallWebhookStep();
+        step
+          ..url = webhookUrl.trim()
+          ..method = webhookMethod.trim().isEmpty
+              ? 'POST'
+              : webhookMethod.trim()
+          ..payloadJson = webhookPayloadJson;
+        s.callWebhook = step;
       case AutomationStepType.AUTOMATION_STEP_TYPE_SEND_NOTIFY_GROUP:
-        s.sendNotifyGroup = AutomationSendNotifyGroupStep(
-          notifyGroupName: notifyGroupName.trim(),
-          title: notifyTitle,
-          message: notifyMessage,
-        );
+        final step = src != null && src.hasSendNotifyGroup()
+            ? src.sendNotifyGroup.deepCopy()
+            : AutomationSendNotifyGroupStep();
+        step
+          ..notifyGroupName = notifyGroupName.trim()
+          ..title = notifyTitle
+          ..message = notifyMessage;
+        s.sendNotifyGroup = step;
       default:
         break;
     }
@@ -160,11 +179,35 @@ class AutomationDraft {
       }
     }
     metadata.addAll(a.metadata);
+    if (a.hasDelivery()) {
+      deliveryType = a.delivery.type;
+      deliveryWebhookUrl = a.delivery.webhookUrl;
+      deliveryNotifyGroup = a.delivery.notifyGroupName;
+      deliveryTelegramDestinationId = a.delivery.telegramDestinationId;
+    }
+    notifyOn = a.notifyOn;
     _initial = snapshot();
   }
 
   final Automation? base;
   bool get isCreate => base == null;
+
+  /// True when everything stored is something this form edits: a manual or
+  /// schedule trigger, no conditions, and only built-in step kinds. Anything
+  /// else is still saved safely (it is carried over untouched), but the
+  /// detail page says so.
+  bool get isSimpleEditable {
+    final b = base;
+    if (b == null) return true;
+    final type = b.hasTrigger()
+        ? b.trigger.type
+        : AutomationTriggerType.AUTOMATION_TRIGGER_TYPE_MANUAL;
+    return automationTriggerUsable(type) &&
+        b.conditions.isEmpty &&
+        b.steps.every(
+          (s) => s.type != AutomationStepType.AUTOMATION_STEP_TYPE_UNSPECIFIED,
+        );
+  }
 
   String name = '';
   bool enabled = true;
@@ -181,6 +224,13 @@ class AutomationDraft {
       AutomationConcurrencyPolicy.AUTOMATION_CONCURRENCY_POLICY_SKIP;
   String maxOutputBytes = '';
   final Map<String, String> metadata = {};
+  AutomationDeliveryType deliveryType =
+      AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_UNSPECIFIED;
+  String deliveryWebhookUrl = '';
+  String deliveryNotifyGroup = '';
+  String deliveryTelegramDestinationId = '';
+  AutomationNotifyOn notifyOn =
+      AutomationNotifyOn.AUTOMATION_NOTIFY_ON_UNSPECIFIED;
 
   late final String _initial;
 
@@ -197,6 +247,14 @@ class AutomationDraft {
     concurrency.value.toString(),
     maxOutputBytes,
     for (final e in metadata.entries) '${e.key}\u0001${e.value}',
+    deliveryType.value.toString(),
+    deliveryWebhookUrl,
+    deliveryNotifyGroup,
+    deliveryTelegramDestinationId,
+    notifyOn.value.toString(),
+    for (final s in steps)
+      '${s.agentId}|${s.agentInput}|${s.modelOverride}|${s.notifyGroupName}',
+    retryBackoffSeconds,
   ].join('\u0000');
 
   bool get dirty => snapshot() != _initial;
@@ -214,6 +272,8 @@ class AutomationDraft {
       final err = c.validate();
       if (err != null) return err;
     }
+    final deliveryErr = _validateDelivery();
+    if (deliveryErr != null) return deliveryErr;
     if (steps.isEmpty) return 'Add at least one step.';
     final names = <String>{};
     for (final s in steps) {
@@ -226,41 +286,108 @@ class AutomationDraft {
     return null;
   }
 
+  String? _validateDelivery() => switch (deliveryType) {
+    AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_WEBHOOK =>
+      deliveryWebhookUrl.trim().isEmpty
+          ? 'Delivery webhook URL is required.'
+          : null,
+    AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP =>
+      deliveryNotifyGroup.trim().isEmpty
+          ? 'Choose a Notify Group for delivery.'
+          : null,
+    AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION =>
+      deliveryTelegramDestinationId.trim().isEmpty
+          ? 'Choose a Telegram Destination for delivery.'
+          : null,
+    _ => null,
+  };
+
+  /// The automation to store. An edit starts from a copy of the stored
+  /// definition, so fields this form does not show (webhook and event trigger
+  /// settings, step policy, webhook headers, ...) are kept.
   Automation build() {
-    final a = Automation(name: name.trim(), enabled: enabled)
-      ..metadata.addAll(metadata);
-    if (base != null) {
-      a.workspaceId = base!.workspaceId;
+    final a = base?.deepCopy() ?? Automation();
+    a
+      ..name = name.trim()
+      ..enabled = enabled
+      ..metadata.clear()
+      ..metadata.addAll(metadata)
+      ..notifyOn = notifyOn;
+
+    final trigger = a.hasTrigger() ? a.trigger : AutomationTrigger();
+    trigger.type = triggerType;
+    if (triggerType == AutomationTriggerType.AUTOMATION_TRIGGER_TYPE_SCHEDULE) {
+      final sched = trigger.hasSchedule()
+          ? trigger.schedule
+          : AutomationScheduleTrigger();
+      sched
+        ..schedule = schedule.trim()
+        ..timezone = timezone.trim();
+      trigger.schedule = sched;
     }
-    a.trigger = AutomationTrigger(
-      type: triggerType,
-      schedule: AutomationScheduleTrigger(
-        schedule: schedule.trim(),
-        timezone: timezone.trim(),
-      ),
-    );
-    a.conditions.addAll(conditions.map((c) => c.toProto()));
-    a.steps.addAll(steps.map((s) => s.toProto()));
-    final policy = AutomationPolicy(concurrency: concurrency);
-    if (timeoutSeconds.trim().isNotEmpty) {
-      final sec = int.tryParse(timeoutSeconds.trim());
-      if (sec != null && sec > 0) {
-        policy.timeout = pbd.Duration(seconds: Int64(sec));
-      }
+    a.trigger = trigger;
+
+    a.conditions
+      ..clear()
+      ..addAll(conditions.map((c) => c.toProto()));
+    a.steps
+      ..clear()
+      ..addAll(steps.map((s) => s.toProto()));
+
+    final policy = a.hasPolicy() ? a.policy : AutomationPolicy();
+    policy.concurrency = concurrency;
+    final sec = int.tryParse(timeoutSeconds.trim());
+    if (sec != null && sec > 0) {
+      policy.timeout = pbd.Duration(seconds: Int64(sec));
+    } else {
+      policy.clearTimeout();
     }
     final attempts = int.tryParse(retryMaxAttempts.trim()) ?? 0;
     final backoff = int.tryParse(retryBackoffSeconds.trim()) ?? 0;
     if (attempts > 0 || backoff > 0) {
-      policy.retry = AutomationRetryPolicy(maxAttempts: attempts);
+      final retry = policy.hasRetry() ? policy.retry : AutomationRetryPolicy();
+      retry.maxAttempts = attempts;
       if (backoff > 0) {
-        policy.retry.backoff = pbd.Duration(seconds: Int64(backoff));
+        retry.backoff = pbd.Duration(seconds: Int64(backoff));
+      } else {
+        retry.clearBackoff();
       }
+      policy.retry = retry;
+    } else {
+      policy.clearRetry();
     }
     final maxOut = int.tryParse(maxOutputBytes.trim());
     if (maxOut != null && maxOut > 0) {
       policy.maxOutputBytes = maxOut;
+    } else {
+      policy.clearMaxOutputBytes();
     }
     a.policy = policy;
+
+    if (deliveryType ==
+        AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_UNSPECIFIED) {
+      a.clearDelivery();
+    } else {
+      a.delivery = AutomationDelivery(
+        type: deliveryType,
+        webhookUrl:
+            deliveryType ==
+                AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_WEBHOOK
+            ? deliveryWebhookUrl.trim()
+            : '',
+        notifyGroupName:
+            deliveryType ==
+                AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP
+            ? deliveryNotifyGroup.trim()
+            : '',
+        telegramDestinationId:
+            deliveryType ==
+                AutomationDeliveryType
+                    .AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION
+            ? deliveryTelegramDestinationId.trim()
+            : '',
+      );
+    }
     return a;
   }
 }
@@ -287,4 +414,21 @@ String automationConditionOperatorLabel(
   AutomationConditionOperator.AUTOMATION_CONDITION_OPERATOR_NOT_EXISTS =>
     'Not exists',
   _ => 'Unspecified',
+};
+
+String automationDeliveryTypeLabel(AutomationDeliveryType t) => switch (t) {
+  AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_LOG => 'Log only',
+  AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_WEBHOOK => 'Webhook',
+  AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP =>
+    'Notify Group',
+  AutomationDeliveryType.AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION =>
+    'Telegram Destination',
+  _ => 'None',
+};
+
+String automationNotifyOnLabel(AutomationNotifyOn n) => switch (n) {
+  AutomationNotifyOn.AUTOMATION_NOTIFY_ON_ALWAYS => 'Always',
+  AutomationNotifyOn.AUTOMATION_NOTIFY_ON_FAILURE => 'On failure',
+  AutomationNotifyOn.AUTOMATION_NOTIFY_ON_SUCCESS => 'On success',
+  _ => 'Server default',
 };

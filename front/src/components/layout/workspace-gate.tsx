@@ -73,7 +73,7 @@ function WorkspaceCreateCard() {
         <CardHeader>
           <CardTitle>Create your first workspace</CardTitle>
           <p className='text-sm text-muted-foreground'>
-            Workspaces scope agents, channels, cron jobs, model providers, and
+            Workspaces scope agents, channels, automations, model providers, and
             API tokens. Create one to enter the dashboard.
           </p>
         </CardHeader>

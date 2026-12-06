@@ -41,9 +41,9 @@ const (
 	// DashboardServiceGetActivityFeedProcedure is the fully-qualified name of the DashboardService's
 	// GetActivityFeed RPC.
 	DashboardServiceGetActivityFeedProcedure = "/agents.v1.DashboardService/GetActivityFeed"
-	// DashboardServiceGetCronExecutionTimeseriesProcedure is the fully-qualified name of the
-	// DashboardService's GetCronExecutionTimeseries RPC.
-	DashboardServiceGetCronExecutionTimeseriesProcedure = "/agents.v1.DashboardService/GetCronExecutionTimeseries"
+	// DashboardServiceGetAutomationRunTimeseriesProcedure is the fully-qualified name of the
+	// DashboardService's GetAutomationRunTimeseries RPC.
+	DashboardServiceGetAutomationRunTimeseriesProcedure = "/agents.v1.DashboardService/GetAutomationRunTimeseries"
 	// DashboardServiceGetActivityMetricsProcedure is the fully-qualified name of the DashboardService's
 	// GetActivityMetrics RPC.
 	DashboardServiceGetActivityMetricsProcedure = "/agents.v1.DashboardService/GetActivityMetrics"
@@ -89,9 +89,9 @@ type DashboardServiceClient interface {
 	// GetActivityFeed returns the most recent invocation activity, oldest event
 	// first stripped, suitable for the dashboard Activity Feed widget.
 	GetActivityFeed(context.Context, *connect.Request[v1.GetActivityFeedRequest]) (*connect.Response[v1.GetActivityFeedResponse], error)
-	// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-	// suitable for the Overview screen "Cron Executions" chart.
-	GetCronExecutionTimeseries(context.Context, *connect.Request[v1.GetCronExecutionTimeseriesRequest]) (*connect.Response[v1.GetCronExecutionTimeseriesResponse], error)
+	// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+	// suitable for the Overview screen "Automation Runs" chart.
+	GetAutomationRunTimeseries(context.Context, *connect.Request[v1.GetAutomationRunTimeseriesRequest]) (*connect.Response[v1.GetAutomationRunTimeseriesResponse], error)
 	// GetActivityMetrics returns run-volume counts over a rolling time window,
 	// suitable for the Overview screen "Activity" metric cards (7d / 30d toggle).
 	GetActivityMetrics(context.Context, *connect.Request[v1.GetActivityMetricsRequest]) (*connect.Response[v1.GetActivityMetricsResponse], error)
@@ -120,10 +120,10 @@ func NewDashboardServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(dashboardServiceMethods.ByName("GetActivityFeed")),
 			connect.WithClientOptions(opts...),
 		),
-		getCronExecutionTimeseries: connect.NewClient[v1.GetCronExecutionTimeseriesRequest, v1.GetCronExecutionTimeseriesResponse](
+		getAutomationRunTimeseries: connect.NewClient[v1.GetAutomationRunTimeseriesRequest, v1.GetAutomationRunTimeseriesResponse](
 			httpClient,
-			baseURL+DashboardServiceGetCronExecutionTimeseriesProcedure,
-			connect.WithSchema(dashboardServiceMethods.ByName("GetCronExecutionTimeseries")),
+			baseURL+DashboardServiceGetAutomationRunTimeseriesProcedure,
+			connect.WithSchema(dashboardServiceMethods.ByName("GetAutomationRunTimeseries")),
 			connect.WithClientOptions(opts...),
 		),
 		getActivityMetrics: connect.NewClient[v1.GetActivityMetricsRequest, v1.GetActivityMetricsResponse](
@@ -139,7 +139,7 @@ func NewDashboardServiceClient(httpClient connect.HTTPClient, baseURL string, op
 type dashboardServiceClient struct {
 	getOverview                *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
 	getActivityFeed            *connect.Client[v1.GetActivityFeedRequest, v1.GetActivityFeedResponse]
-	getCronExecutionTimeseries *connect.Client[v1.GetCronExecutionTimeseriesRequest, v1.GetCronExecutionTimeseriesResponse]
+	getAutomationRunTimeseries *connect.Client[v1.GetAutomationRunTimeseriesRequest, v1.GetAutomationRunTimeseriesResponse]
 	getActivityMetrics         *connect.Client[v1.GetActivityMetricsRequest, v1.GetActivityMetricsResponse]
 }
 
@@ -153,9 +153,9 @@ func (c *dashboardServiceClient) GetActivityFeed(ctx context.Context, req *conne
 	return c.getActivityFeed.CallUnary(ctx, req)
 }
 
-// GetCronExecutionTimeseries calls agents.v1.DashboardService.GetCronExecutionTimeseries.
-func (c *dashboardServiceClient) GetCronExecutionTimeseries(ctx context.Context, req *connect.Request[v1.GetCronExecutionTimeseriesRequest]) (*connect.Response[v1.GetCronExecutionTimeseriesResponse], error) {
-	return c.getCronExecutionTimeseries.CallUnary(ctx, req)
+// GetAutomationRunTimeseries calls agents.v1.DashboardService.GetAutomationRunTimeseries.
+func (c *dashboardServiceClient) GetAutomationRunTimeseries(ctx context.Context, req *connect.Request[v1.GetAutomationRunTimeseriesRequest]) (*connect.Response[v1.GetAutomationRunTimeseriesResponse], error) {
+	return c.getAutomationRunTimeseries.CallUnary(ctx, req)
 }
 
 // GetActivityMetrics calls agents.v1.DashboardService.GetActivityMetrics.
@@ -171,9 +171,9 @@ type DashboardServiceHandler interface {
 	// GetActivityFeed returns the most recent invocation activity, oldest event
 	// first stripped, suitable for the dashboard Activity Feed widget.
 	GetActivityFeed(context.Context, *connect.Request[v1.GetActivityFeedRequest]) (*connect.Response[v1.GetActivityFeedResponse], error)
-	// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-	// suitable for the Overview screen "Cron Executions" chart.
-	GetCronExecutionTimeseries(context.Context, *connect.Request[v1.GetCronExecutionTimeseriesRequest]) (*connect.Response[v1.GetCronExecutionTimeseriesResponse], error)
+	// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+	// suitable for the Overview screen "Automation Runs" chart.
+	GetAutomationRunTimeseries(context.Context, *connect.Request[v1.GetAutomationRunTimeseriesRequest]) (*connect.Response[v1.GetAutomationRunTimeseriesResponse], error)
 	// GetActivityMetrics returns run-volume counts over a rolling time window,
 	// suitable for the Overview screen "Activity" metric cards (7d / 30d toggle).
 	GetActivityMetrics(context.Context, *connect.Request[v1.GetActivityMetricsRequest]) (*connect.Response[v1.GetActivityMetricsResponse], error)
@@ -198,10 +198,10 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 		connect.WithSchema(dashboardServiceMethods.ByName("GetActivityFeed")),
 		connect.WithHandlerOptions(opts...),
 	)
-	dashboardServiceGetCronExecutionTimeseriesHandler := connect.NewUnaryHandler(
-		DashboardServiceGetCronExecutionTimeseriesProcedure,
-		svc.GetCronExecutionTimeseries,
-		connect.WithSchema(dashboardServiceMethods.ByName("GetCronExecutionTimeseries")),
+	dashboardServiceGetAutomationRunTimeseriesHandler := connect.NewUnaryHandler(
+		DashboardServiceGetAutomationRunTimeseriesProcedure,
+		svc.GetAutomationRunTimeseries,
+		connect.WithSchema(dashboardServiceMethods.ByName("GetAutomationRunTimeseries")),
 		connect.WithHandlerOptions(opts...),
 	)
 	dashboardServiceGetActivityMetricsHandler := connect.NewUnaryHandler(
@@ -216,8 +216,8 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 			dashboardServiceGetOverviewHandler.ServeHTTP(w, r)
 		case DashboardServiceGetActivityFeedProcedure:
 			dashboardServiceGetActivityFeedHandler.ServeHTTP(w, r)
-		case DashboardServiceGetCronExecutionTimeseriesProcedure:
-			dashboardServiceGetCronExecutionTimeseriesHandler.ServeHTTP(w, r)
+		case DashboardServiceGetAutomationRunTimeseriesProcedure:
+			dashboardServiceGetAutomationRunTimeseriesHandler.ServeHTTP(w, r)
 		case DashboardServiceGetActivityMetricsProcedure:
 			dashboardServiceGetActivityMetricsHandler.ServeHTTP(w, r)
 		default:
@@ -237,8 +237,8 @@ func (UnimplementedDashboardServiceHandler) GetActivityFeed(context.Context, *co
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.DashboardService.GetActivityFeed is not implemented"))
 }
 
-func (UnimplementedDashboardServiceHandler) GetCronExecutionTimeseries(context.Context, *connect.Request[v1.GetCronExecutionTimeseriesRequest]) (*connect.Response[v1.GetCronExecutionTimeseriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.DashboardService.GetCronExecutionTimeseries is not implemented"))
+func (UnimplementedDashboardServiceHandler) GetAutomationRunTimeseries(context.Context, *connect.Request[v1.GetAutomationRunTimeseriesRequest]) (*connect.Response[v1.GetAutomationRunTimeseriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.DashboardService.GetAutomationRunTimeseries is not implemented"))
 }
 
 func (UnimplementedDashboardServiceHandler) GetActivityMetrics(context.Context, *connect.Request[v1.GetActivityMetricsRequest]) (*connect.Response[v1.GetActivityMetricsResponse], error) {

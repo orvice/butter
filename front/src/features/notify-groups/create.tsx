@@ -24,7 +24,7 @@ export function NotifyGroupCreate() {
       <PageHeader
         className='max-w-3xl'
         title='Create Notify Group'
-        subtitle='Configure outbound notification targets for cron jobs.'
+        subtitle='Configure outbound notification targets for automations.'
       />
       <PageScroll className='max-w-3xl'>
         <NotifyGroupForm submitLabel='Create' submitting={createMutation.isPending} onSubmit={onSubmit} />

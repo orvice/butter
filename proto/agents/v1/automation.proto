@@ -3,6 +3,7 @@ syntax = "proto3";
 package agents.v1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "validate/validate.proto";
 
@@ -27,6 +28,21 @@ message Automation {
 
   // @gotags: json:"policy,omitempty" yaml:"policy,omitempty" bson:"policy,omitempty"
   AutomationPolicy policy = 6;
+
+  // Where a run's outcome is delivered. Unset logs the outcome only.
+  // @gotags: json:"delivery,omitempty" yaml:"delivery,omitempty" bson:"delivery,omitempty"
+  AutomationDelivery delivery = 7;
+
+  // Which run outcomes are delivered. A run paused for human input is always
+  // delivered so the question reaches someone.
+  // @gotags: json:"notify_on,omitempty" yaml:"notify_on,omitempty" bson:"notify_on,omitempty"
+  AutomationNotifyOn notify_on = 8;
+
+  // Opaque version of the stored definition. Output only: set by every read
+  // and write response; send it back as expected_version to detect a
+  // concurrent change.
+  // @gotags: json:"version,omitempty" yaml:"version,omitempty" bson:"-"
+  string version = 9;
 
   // @gotags: json:"metadata,omitempty" yaml:"metadata,omitempty" bson:"metadata,omitempty"
   map<string, string> metadata = 20;
@@ -56,6 +72,40 @@ message AutomationTrigger {
   // stable for event-triggered workflows.
   // @gotags: json:"event,omitempty" yaml:"event,omitempty" bson:"event,omitempty"
   AutomationEventTrigger event = 4;
+}
+
+// AutomationDelivery selects where a run's outcome goes.
+message AutomationDelivery {
+  // @gotags: json:"type,omitempty" yaml:"type,omitempty" bson:"type,omitempty"
+  AutomationDeliveryType type = 1;
+
+  // Webhook URL for WEBHOOK delivery.
+  // @gotags: json:"webhook_url,omitempty" yaml:"webhook_url,omitempty" bson:"webhook_url,omitempty"
+  string webhook_url = 2;
+
+  // Notify group name for NOTIFY_GROUP delivery.
+  // @gotags: json:"notify_group_name,omitempty" yaml:"notify_group_name,omitempty" bson:"notify_group_name,omitempty"
+  string notify_group_name = 3;
+
+  // Telegram Destination ID for TELEGRAM_DESTINATION delivery. The Destination
+  // owns the chat, the optional Forum Topic and the credential.
+  // @gotags: json:"telegram_destination_id,omitempty" yaml:"telegram_destination_id,omitempty" bson:"telegram_destination_id,omitempty"
+  string telegram_destination_id = 4;
+}
+
+enum AutomationDeliveryType {
+  AUTOMATION_DELIVERY_TYPE_UNSPECIFIED = 0;
+  AUTOMATION_DELIVERY_TYPE_LOG = 1;
+  AUTOMATION_DELIVERY_TYPE_WEBHOOK = 2;
+  AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP = 3;
+  AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION = 4;
+}
+
+enum AutomationNotifyOn {
+  AUTOMATION_NOTIFY_ON_UNSPECIFIED = 0;
+  AUTOMATION_NOTIFY_ON_ALWAYS = 1;
+  AUTOMATION_NOTIFY_ON_FAILURE = 2;
+  AUTOMATION_NOTIFY_ON_SUCCESS = 3;
 }
 
 enum AutomationTriggerType {
@@ -393,7 +443,18 @@ message CreateAutomationResponse {
 }
 
 message UpdateAutomationRequest {
+  // The automation to write. automation.name selects the target. With an
+  // update_mask only the named fields are applied; every other stored field is
+  // kept.
   Automation automation = 1;
+
+  // When set, the update only applies if the stored version still equals it;
+  // otherwise the call fails with ABORTED and nothing changes.
+  string expected_version = 2;
+
+  // Top-level Automation fields to apply: enabled, trigger, conditions, steps,
+  // policy, delivery, notify_on, metadata. Empty replaces the whole definition.
+  google.protobuf.FieldMask update_mask = 3;
 }
 
 message UpdateAutomationResponse {

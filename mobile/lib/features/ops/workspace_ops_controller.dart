@@ -8,7 +8,7 @@ import '../../core/config_resource_controller.dart';
 import '../../core/ops_errors.dart';
 import '../../gen/agents/v1/agent_service.pb.dart';
 import '../../gen/agents/v1/api_token.pb.dart';
-import '../../gen/agents/v1/cron.pb.dart';
+import '../../gen/agents/v1/automation.pb.dart';
 import '../../gen/agents/v1/dashboard.pb.dart';
 import 'api_token_logic.dart';
 import 'invocation_logic.dart';
@@ -26,13 +26,13 @@ class WorkspaceScopedCounts {
     required this.agents,
     required this.mcpServers,
     required this.remoteAgents,
-    required this.cronJobs,
+    required this.automations,
     required this.daemonRuntimes,
   });
   final int agents;
   final int mcpServers;
   final int remoteAgents;
-  final int cronJobs;
+  final int automations;
   final int daemonRuntimes;
 }
 
@@ -104,10 +104,10 @@ class WorkspaceOpsController extends ChangeNotifier {
   GetOverviewResponse? serverOverview;
   List<ActivityEvent> activityEvents = const [];
   GetActivityMetricsResponse? activityMetrics;
-  List<CronExecutionBucket> cronBuckets = const [];
+  List<AutomationRunBucket> automationBuckets = const [];
   BridgeDiagnostics? serverHealth;
   WorkspaceScopedCounts? workspaceCounts;
-  List<CronExecution> recentCronExecutions = const [];
+  List<AutomationRun> recentAutomationRuns = const [];
 
   int _overviewSeq = 0;
 
@@ -127,9 +127,9 @@ class WorkspaceOpsController extends ChangeNotifier {
             token,
             GetActivityMetricsRequest_Range.RANGE_7D,
           ),
-          api.getCronExecutionTimeseries(
+          api.getAutomationRunTimeseries(
             token,
-            GetCronExecutionTimeseriesRequest_Range.RANGE_7D,
+            GetAutomationRunTimeseriesRequest_Range.RANGE_7D,
           ),
         ]);
         if (!live(gen) || seq != _overviewSeq) return;
@@ -138,23 +138,23 @@ class WorkspaceOpsController extends ChangeNotifier {
           (results[1] as GetActivityFeedResponse).events,
         );
         activityMetrics = results[2] as GetActivityMetricsResponse;
-        cronBuckets = List.unmodifiable(
-          (results[3] as GetCronExecutionTimeseriesResponse).buckets,
+        automationBuckets = List.unmodifiable(
+          (results[3] as GetAutomationRunTimeseriesResponse).buckets,
         );
         workspaceCounts = null;
-        recentCronExecutions = const [];
+        recentAutomationRuns = const [];
       } else {
         overviewIsServerWide = false;
         serverOverview = null;
         activityMetrics = null;
-        cronBuckets = const [];
+        automationBuckets = const [];
         final results = await Future.wait([
           api.mcpServers(token, workspaceId),
           api.remoteAgents(token, workspaceId),
-          api.listCronJobs(token, workspaceId),
+          api.listAutomations(token, workspaceId),
           api.daemonRuntimes(token, workspaceId),
           api.listAgentInvocations(token, workspaceId, pageSize: 20),
-          api.listCronExecutions(token, workspaceId, pageSize: 50),
+          api.listAutomationRuns(token, workspaceId, pageSize: 50),
           api.bridgeDiagnostics(token, workspaceId),
         ]);
         if (!live(gen) || seq != _overviewSeq) return;
@@ -162,17 +162,16 @@ class WorkspaceOpsController extends ChangeNotifier {
           agents: agentCount(),
           mcpServers: (results[0] as List).length,
           remoteAgents: (results[1] as List).length,
-          cronJobs: (results[2] as List).length,
+          automations: (results[2] as List).length,
           daemonRuntimes: (results[3] as List).length,
         );
         final invPage = results[4] as ListAgentInvocationsResponse;
         activityEvents = List.unmodifiable(
           invPage.invocations.map(_invocationActivity),
         );
-        recentCronExecutions = List.unmodifiable(
-          (results[5]
-                  as ({List<CronExecution> executions, String nextPageToken}))
-              .executions,
+        recentAutomationRuns = List.unmodifiable(
+          (results[5] as ({List<AutomationRun> runs, String nextPageToken}))
+              .runs,
         );
         serverHealth = results[6] as BridgeDiagnostics;
       }

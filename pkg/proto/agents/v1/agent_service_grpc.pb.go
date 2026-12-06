@@ -102,8 +102,8 @@ type AgentServiceClient interface {
 	// #241) across every workspace: it confirms all Agents carry valid,
 	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
 	// workflow references remain, all child/workflow references resolve, no
-	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-	// jobs, automations) carry Agent IDs, and no runtime-name
+	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels,
+	// automations) carry Agent IDs, and no runtime-name
 	// conflict violates the runner's naming constraints. Global admins only.
 	VerifyAgentIDCutover(ctx context.Context, in *VerifyAgentIDCutoverRequest, opts ...grpc.CallOption) (*VerifyAgentIDCutoverResponse, error)
 	// UpdateAgentConfiguration is the composite-save command: it coordinates an
@@ -428,8 +428,8 @@ type AgentServiceServer interface {
 	// #241) across every workspace: it confirms all Agents carry valid,
 	// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
 	// workflow references remain, all child/workflow references resolve, no
-	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-	// jobs, automations) carry Agent IDs, and no runtime-name
+	// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels,
+	// automations) carry Agent IDs, and no runtime-name
 	// conflict violates the runner's naming constraints. Global admins only.
 	VerifyAgentIDCutover(context.Context, *VerifyAgentIDCutoverRequest) (*VerifyAgentIDCutoverResponse, error)
 	// UpdateAgentConfiguration is the composite-save command: it coordinates an

@@ -14,6 +14,72 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+class AutomationDeliveryType extends $pb.ProtobufEnum {
+  static const AutomationDeliveryType AUTOMATION_DELIVERY_TYPE_UNSPECIFIED =
+      AutomationDeliveryType._(
+          0, _omitEnumNames ? '' : 'AUTOMATION_DELIVERY_TYPE_UNSPECIFIED');
+  static const AutomationDeliveryType AUTOMATION_DELIVERY_TYPE_LOG =
+      AutomationDeliveryType._(
+          1, _omitEnumNames ? '' : 'AUTOMATION_DELIVERY_TYPE_LOG');
+  static const AutomationDeliveryType AUTOMATION_DELIVERY_TYPE_WEBHOOK =
+      AutomationDeliveryType._(
+          2, _omitEnumNames ? '' : 'AUTOMATION_DELIVERY_TYPE_WEBHOOK');
+  static const AutomationDeliveryType AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP =
+      AutomationDeliveryType._(
+          3, _omitEnumNames ? '' : 'AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP');
+  static const AutomationDeliveryType
+      AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION = AutomationDeliveryType._(
+          4,
+          _omitEnumNames
+              ? ''
+              : 'AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION');
+
+  static const $core.List<AutomationDeliveryType> values =
+      <AutomationDeliveryType>[
+    AUTOMATION_DELIVERY_TYPE_UNSPECIFIED,
+    AUTOMATION_DELIVERY_TYPE_LOG,
+    AUTOMATION_DELIVERY_TYPE_WEBHOOK,
+    AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP,
+    AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION,
+  ];
+
+  static final $core.List<AutomationDeliveryType?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static AutomationDeliveryType? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AutomationDeliveryType._(super.value, super.name);
+}
+
+class AutomationNotifyOn extends $pb.ProtobufEnum {
+  static const AutomationNotifyOn AUTOMATION_NOTIFY_ON_UNSPECIFIED =
+      AutomationNotifyOn._(
+          0, _omitEnumNames ? '' : 'AUTOMATION_NOTIFY_ON_UNSPECIFIED');
+  static const AutomationNotifyOn AUTOMATION_NOTIFY_ON_ALWAYS =
+      AutomationNotifyOn._(
+          1, _omitEnumNames ? '' : 'AUTOMATION_NOTIFY_ON_ALWAYS');
+  static const AutomationNotifyOn AUTOMATION_NOTIFY_ON_FAILURE =
+      AutomationNotifyOn._(
+          2, _omitEnumNames ? '' : 'AUTOMATION_NOTIFY_ON_FAILURE');
+  static const AutomationNotifyOn AUTOMATION_NOTIFY_ON_SUCCESS =
+      AutomationNotifyOn._(
+          3, _omitEnumNames ? '' : 'AUTOMATION_NOTIFY_ON_SUCCESS');
+
+  static const $core.List<AutomationNotifyOn> values = <AutomationNotifyOn>[
+    AUTOMATION_NOTIFY_ON_UNSPECIFIED,
+    AUTOMATION_NOTIFY_ON_ALWAYS,
+    AUTOMATION_NOTIFY_ON_FAILURE,
+    AUTOMATION_NOTIFY_ON_SUCCESS,
+  ];
+
+  static final $core.List<AutomationNotifyOn?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static AutomationNotifyOn? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AutomationNotifyOn._(super.value, super.name);
+}
+
 class AutomationTriggerType extends $pb.ProtobufEnum {
   static const AutomationTriggerType AUTOMATION_TRIGGER_TYPE_UNSPECIFIED =
       AutomationTriggerType._(

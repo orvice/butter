@@ -21,9 +21,9 @@ service DashboardService {
   // GetActivityFeed returns the most recent invocation activity, oldest event
   // first stripped, suitable for the dashboard Activity Feed widget.
   rpc GetActivityFeed(GetActivityFeedRequest) returns (GetActivityFeedResponse);
-  // GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-  // suitable for the Overview screen "Cron Executions" chart.
-  rpc GetCronExecutionTimeseries(GetCronExecutionTimeseriesRequest) returns (GetCronExecutionTimeseriesResponse);
+  // GetAutomationRunTimeseries aggregates automation runs into time buckets,
+  // suitable for the Overview screen "Automation Runs" chart.
+  rpc GetAutomationRunTimeseries(GetAutomationRunTimeseriesRequest) returns (GetAutomationRunTimeseriesResponse);
   // GetActivityMetrics returns run-volume counts over a rolling time window,
   // suitable for the Overview screen "Activity" metric cards (7d / 30d toggle).
   rpc GetActivityMetrics(GetActivityMetricsRequest) returns (GetActivityMetricsResponse);
@@ -45,7 +45,7 @@ message GetActivityMetricsResponse {
   int32 agent_runs = 1;
   // Subset of agent_runs that ended in failure.
   int32 agent_runs_failed = 2;
-  // Cron / automation executions that started within the window.
+  // Automation runs that started within the window.
   int32 automation_runs = 3;
   // Subset of automation_runs that ended in error.
   int32 automation_runs_failed = 4;
@@ -54,7 +54,7 @@ message GetActivityMetricsResponse {
   google.protobuf.Timestamp window_end = 6;
 }
 
-message GetCronExecutionTimeseriesRequest {
+message GetAutomationRunTimeseriesRequest {
   enum Range {
     RANGE_UNSPECIFIED = 0;
     RANGE_1D = 1;
@@ -62,16 +62,16 @@ message GetCronExecutionTimeseriesRequest {
     RANGE_30D = 3;
   }
   Range range = 1;
-  // Optional: filter by job name.
-  string job_name = 2;
+  // Optional: filter by automation name.
+  string automation_name = 2;
 }
 
-message GetCronExecutionTimeseriesResponse {
+message GetAutomationRunTimeseriesResponse {
   // Oldest bucket first.
-  repeated CronExecutionBucket buckets = 1;
+  repeated AutomationRunBucket buckets = 1;
 }
 
-message CronExecutionBucket {
+message AutomationRunBucket {
   google.protobuf.Timestamp start = 1;
   int32 success = 2;
   int32 error = 3;
@@ -93,7 +93,7 @@ message ActivityEvent {
   string id = 1;
   // Kind of event: invocation | execution_completed | error.
   string kind = 2;
-  // Agent / cron job / webhook id that produced the event.
+  // Agent / automation / webhook id that produced the event.
   string actor = 3;
   // Short human-readable message.
   string message = 4;
@@ -118,7 +118,7 @@ message OverviewCounts {
   int32 connected_daemons = 3;
   int32 remote_agents = 4;
   int32 channels = 5;
-  int32 cron_jobs = 6;
+  int32 automations = 6;
   // Total ADK sessions persisted in MongoDB. 0 if the session backend does
   // not implement counting.
   int32 active_sessions = 7;

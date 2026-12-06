@@ -61,7 +61,7 @@ class _SessionsPageState extends State<SessionsPage> {
             const Text(
               'Browse ADK sessions you may access in this Workspace. '
               'Replies use ReplySession and do not open Chat threads for '
-              'cron, Linear or other entry points.',
+              'automations, Linear or other entry points.',
             ),
             const SizedBox(height: 16),
             _FilterCard(ctl: ctl),

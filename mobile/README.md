@@ -271,7 +271,7 @@ Detach only on leave/background/switch context — never Stop. POST runs are nev
 
 ## Session explorer (#463)
 
-Agents → **Sessions** lists ADK sessions the caller may access in the active Workspace, with filters, pagination, detail (events, duration, trace links, session state), title rename, delete and **ReplySession**. Chat threads stay on the separate Chat entry; this screen never opens cron, Linear or other entry-point sessions as AG-UI threads.
+Agents → **Sessions** lists ADK sessions the caller may access in the active Workspace, with filters, pagination, detail (events, duration, trace links, session state), title rename, delete and **ReplySession**. Chat threads stay on the separate Chat entry; this screen never opens automation, Linear or other entry-point sessions as AG-UI threads.
 
 | Web operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -279,36 +279,22 @@ Agents → **Sessions** lists ADK sessions the caller may access in the active W
 | Detail, duration, events, trace | `GetSession` (`num_recent_events` 50 or 0) | row → detail | same |
 | Rename title | `UpdateSessionTitle` | detail → rename | same |
 | Delete (AG-UI: server stop-and-hold first) | `DeleteSession` | list/detail → delete with confirmation | same |
-| Reply (Cron / authorized resume) | `ReplySession` with `agent_id`, app/user/session and Workspace header | detail → Reply | same; `SessionController.reply` for #464 |
+| Reply (Automation / authorized resume) | `ReplySession` with `agent_id`, app/user/session and Workspace header | detail → Reply | same; `SessionController.reply` for Automations |
 
-**Access policy (server).** Members see their own sessions in the Workspace header; workspace owners and admins may list or read other users' sessions in that Workspace and filter by `user_id`. A denied read answers `not_found`. Automation apps (`cron:…`) are visible to members for reply/resume (ADR-0003). The App never echoes raw server errors.
+**Access policy (server).** Members see their own sessions in the Workspace header; workspace owners and admins may list or read other users' sessions in that Workspace and filter by `user_id`. A denied read answers `not_found`. Automation apps (`automation:…`) are visible to members for reply/resume (ADR-0003). The App never echoes raw server errors.
 
 **Writes.** Rename, delete and reply are explicit, never auto-retried, and blocked after an ambiguous outcome until a read that began afterward reconciles the same object. Context generation fencing matches other management screens (`suspend` / `recover`).
 
 **Evidence and limits.** `tool/contractserver/sessions.go` seeds explorer fixtures; `chat.go` registers the full production `SessionServiceServer` (including `ReplySession` with the chat runner). `session_contract_test` (root and `/butter`) covers owner list/filter, detail, rename, reply, delete, Workspace isolation and missing Agent refusal. Widget tests use `test/support/session_server.dart`. Member-only denial of another user's private session is enforced by the production Go tests in `session_access_test.go`; the contract fixture uses an owner account. No Android/iOS device run.
 
-## Cron jobs (#464)
-
-Agents → **Cron jobs** lists Workspace cron jobs, supports CRUD, enable/disable, structured schedule/timezone/reliability/delivery editing, run-now (confirmed, never auto-retried), execution list/detail, and **WAITING_INPUT** reply through `SessionController.reply` (not Chat or Telegram).
-
-| Operation | API | App entry | Tests |
-| --- | --- | --- | --- |
-| List / CRUD / enable | `CronJobService` | Cron list, editor, detail switch | `cron_contract_test`, `cron_draft_test`, `cron_widget_test` |
-| Run now | `RunCronJobNow` | Detail → confirm → Run | `cron_contract_test`, `cron_controller_test` |
-| Executions | `ListCronExecutions` | Detail → execution rows | `cron_contract_test` |
-| Delivery pickers | `NotifyGroupService.ListNotifyGroups`, `TelegramDestinationService.ListTelegramDestinations` | Editor delivery fields | `cron_contract_test` |
-| WAITING_INPUT reply | `SessionService.ReplySession` via `CronController.replyToExecution` | Execution detail → Send reply | `cron_contract_test`, `cron_runtime_test.go` (session seeded in `tool/contractserver/cron.go`) |
-
-Legacy `CHANNEL` delivery is rejected on create/update (client validation and server `CronJobService`). Telegram delivery references a Destination ID only. Context generation fencing matches other management screens.
-
 ## Overview, Operations, API tokens, Integrations (#468)
 
-Agents → **Overview** shows Workspace-scoped counts, recent invocation activity, cron execution history, and server bridge diagnostics for ordinary members. Global admins additionally see `DashboardService` aggregates labeled as server-wide (all Workspaces). **Operations** lists `ListAgentInvocations` for the current Workspace and offers `CancelAgentInvocation` with source-specific messaging (runner vs detached AG-UI Stop). **API tokens** lists only `API_TOKEN_KIND_USER` tokens, with create/revoke for owners/admins and a one-time secret screen (never persisted). **Integrations** copies Connect/OpenAI-compatible base URLs and deep-links to MCP, Remote Agents, Daemon execution (#455), Cron (#464), tokens and Operations. Daemon worker tokens stay on Daemon execution only.
+Agents → **Overview** shows Workspace-scoped counts, recent invocation activity, automation run history, and server bridge diagnostics for ordinary members. Global admins additionally see `DashboardService` aggregates labeled as server-wide (all Workspaces). **Operations** lists `ListAgentInvocations` for the current Workspace and offers `CancelAgentInvocation` with source-specific messaging (runner vs detached AG-UI Stop). **API tokens** lists only `API_TOKEN_KIND_USER` tokens, with create/revoke for owners/admins and a one-time secret screen (never persisted). **Integrations** copies Connect/OpenAI-compatible base URLs and deep-links to MCP, Remote Agents, Daemon execution (#455), Automations, tokens and Operations. Daemon worker tokens stay on Daemon execution only.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
-| Server-wide overview (admin) | `DashboardService` GetOverview / GetActivityFeed / GetActivityMetrics / GetCronExecutionTimeseries | Overview (admin account) | `ops_contract_test` (permission denied for member) |
-| Workspace overview (member) | List agents/MCP/remote/cron/daemon + `ListAgentInvocations` + `ListCronExecutions` + `GetBridgeDiagnostics` | Overview | `overview_controller_test`, `ops_widget_test` |
+| Server-wide overview (admin) | `DashboardService` GetOverview / GetActivityFeed / GetActivityMetrics / GetAutomationRunTimeseries | Overview (admin account) | `ops_contract_test` (permission denied for member) |
+| Workspace overview (member) | List agents/MCP/remote/automations/daemon + `ListAgentInvocations` + `ListAutomationRuns` + `GetBridgeDiagnostics` | Overview | `overview_controller_test`, `ops_widget_test` |
 | Invocations list/detail/cancel | `ListAgentInvocations`, `GetAgentInvocation`, `CancelAgentInvocation` | Operations | `ops_contract_test`, `ops_widget_test`, `overview_controller_test` |
 | Personal API tokens | `APITokenService` List / Create / Revoke (`USER` kind only in UI) | API tokens | `ops_contract_test`, `ops_widget_test` |
 | Integration URLs / hub | (copy-only bases + navigation) | Integrations | `ops_pages` smoke via navigation keys |
@@ -319,7 +305,7 @@ Fixture: `tool/contractserver/dashboard_ops.go` (workspace `ops468`). Contract: 
 
 Agents → **Notify Groups** lists outbound groups and supports CRUD with structured targets (Telegram Destination ID, Lark webhook, Discord webhook). Legacy raw Telegram fields (`bot_token`, `chat_id`, …) are refused on write.
 
-Agents → **Automations** lists workspace automations with structured conditions, ordered steps, trigger/policy fields, manual run (confirmed, never auto-retried), run list and step-run detail. Only **Manual** and **Schedule** triggers are selectable; webhook/channel/daemon triggers appear disabled because the server does not execute them yet.
+Agents → **Automations** is the one place for scheduled and event-style jobs (the former Cron jobs screen is gone; a scheduled job is a Schedule trigger plus an Invoke Agent step). It lists workspace automations (schedule, step count, enabled switch), supports create/edit/delete, structured trigger/step/policy/delivery editing, manual run (confirmed, never auto-retried) that opens the run it started by id, run list with live status and step-run detail, and **WAITING_INPUT** reply through `SessionController.reply` (not Chat or Telegram). Edits send the stored `version` as `expected_version`, so a concurrent change is an explicit conflict instead of an overwrite, and the form starts from the stored definition so fields it does not show (conditions, webhook trigger settings, step policy, ...) are kept. The enabled switch writes only `enabled` through an update mask. Only **Manual** and **Schedule** triggers are selectable; webhook/channel/daemon triggers appear disabled because the server does not execute them yet.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -328,9 +314,11 @@ Agents → **Automations** lists workspace automations with structured condition
 | Automation list / CRUD | `AutomationService` | Automations list, editor | `automation_contract_test`, `automation_draft_test`, `automation_widget_test` |
 | Manual run | `RunAutomationNow` | Detail → confirm → Run now | `automation_contract_test`, `automation_runtime_test.go` (multi-step webhook + notify, condition skip, step failure) |
 | Runs / step runs | `ListAutomationRuns`, `ListAutomationStepRuns`, `GetAutomationRun` | Detail runs, run detail dialog | `automation_contract_test` |
-| Step / notify pickers | `ListNotifyGroups`, agents list | Automation step editor | `automation_contract_test` |
+| Step / notify pickers | `ListNotifyGroups`, `ListTelegramDestinations`, agents list | Automation step and delivery editor | `automation_contract_test` |
+| Enable switch, stale-version conflict | `UpdateAutomation` (`update_mask`, `expected_version`) | List switch, detail switch, editor | `automation_contract_test`, `automation_draft_test` |
+| WAITING_INPUT reply | `SessionService.ReplySession` via `AutomationController.replyToRun` | Run detail → Send reply | `automation_contract_test` (session seeded in `tool/contractserver/automation_fixture.go`) |
 
-Contract workspace: `automation` (owner role). Fixture seeds `seeded-manual`, `cond-fail`, and `webhook-fail` automations plus group `alerts`.
+Contract workspace: `automation` (owner role). Fixture seeds `seeded-manual`, `cond-fail`, `webhook-fail` and the scheduled `seeded-daily` automations, a run `run-waiting` paused for input, group `alerts` and Telegram Destination `auto-destination`.
 
 ## Linear Agent Sessions (#466)
 

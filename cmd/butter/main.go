@@ -63,7 +63,7 @@ func main() {
 					return err
 				}
 				var err error
-				bootstrapResult, err = butterapp.StartChannels(channelCtx, cfg, handlers.AgentRepo(), handlers.ChannelRepo(), handlers.NotifyGroupRepo(), daemonRegistry)
+				bootstrapResult, err = butterapp.StartChannels(channelCtx, cfg, handlers.AgentRepo(), handlers.ChannelRepo(), handlers.NotifyGroupRepo(), daemonRegistry, handlers.AutomationService())
 				if err != nil {
 					return err
 				}

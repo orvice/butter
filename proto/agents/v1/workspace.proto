@@ -9,8 +9,8 @@ option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
 
 // =============================================================================
 // Workspace is the top-level tenant container for all agent configurations.
-// Every Agent, AgentChannel, MCPServer, RemoteAgent, ModelProvider, CronJob,
-// APIToken and runtime record (Invocation, CronExecution) belongs to exactly
+// Every Agent, AgentChannel, MCPServer, RemoteAgent, ModelProvider, Automation,
+// APIToken and runtime record (Invocation, AutomationRun) belongs to exactly
 // one workspace.
 // =============================================================================
 

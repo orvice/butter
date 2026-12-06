@@ -25,9 +25,9 @@ abstract class DashboardServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.GetOverviewRequest request);
   $async.Future<$5.GetActivityFeedResponse> getActivityFeed(
       $pb.ServerContext ctx, $5.GetActivityFeedRequest request);
-  $async.Future<$5.GetCronExecutionTimeseriesResponse>
-      getCronExecutionTimeseries(
-          $pb.ServerContext ctx, $5.GetCronExecutionTimeseriesRequest request);
+  $async.Future<$5.GetAutomationRunTimeseriesResponse>
+      getAutomationRunTimeseries(
+          $pb.ServerContext ctx, $5.GetAutomationRunTimeseriesRequest request);
   $async.Future<$5.GetActivityMetricsResponse> getActivityMetrics(
       $pb.ServerContext ctx, $5.GetActivityMetricsRequest request);
 
@@ -37,8 +37,8 @@ abstract class DashboardServiceBase extends $pb.GeneratedService {
         return $5.GetOverviewRequest();
       case 'GetActivityFeed':
         return $5.GetActivityFeedRequest();
-      case 'GetCronExecutionTimeseries':
-        return $5.GetCronExecutionTimeseriesRequest();
+      case 'GetAutomationRunTimeseries':
+        return $5.GetAutomationRunTimeseriesRequest();
       case 'GetActivityMetrics':
         return $5.GetActivityMetricsRequest();
       default:
@@ -53,9 +53,9 @@ abstract class DashboardServiceBase extends $pb.GeneratedService {
         return getOverview(ctx, request as $5.GetOverviewRequest);
       case 'GetActivityFeed':
         return getActivityFeed(ctx, request as $5.GetActivityFeedRequest);
-      case 'GetCronExecutionTimeseries':
-        return getCronExecutionTimeseries(
-            ctx, request as $5.GetCronExecutionTimeseriesRequest);
+      case 'GetAutomationRunTimeseries':
+        return getAutomationRunTimeseries(
+            ctx, request as $5.GetAutomationRunTimeseriesRequest);
       case 'GetActivityMetrics':
         return getActivityMetrics(ctx, request as $5.GetActivityMetricsRequest);
       default:
