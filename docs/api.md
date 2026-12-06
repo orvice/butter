@@ -76,7 +76,7 @@ binds an agent now addresses it **strictly by `agent_id`**; the mutable
 display name lives in `display_name` and never participates in lookup.
 
 `agent_id` is **required** wherever an agent is invoked or bound —
-`InvokeAgent`, `StreamAgent`, `ReplySession`, channel / cron / automation
+`InvokeAgent`, `StreamAgent`, `ReplySession`, channel / automation
 create-update, the A2A endpoints, and
 the OpenAI-compatible API. A missing `agent_id` fails with `invalid_argument`
 ("agent_id is required"); an id that matches no agent fails with `not_found` —
@@ -91,7 +91,7 @@ execution history carries `agent_name` as a display snapshot, and
 `ListAgentInvocations` still accepts a legacy name filter for those
 historical rows.
 
-Consumer records (channels, cron jobs, automations) must carry
+Consumer records (channels, automations) must carry
 an `agent_id`; the read-only cutover verifier (`VerifyAgentIDCutover`, also
 run non-fatally at startup) reports any record that still references an agent
 only by legacy name instead of silently rewriting it.
@@ -266,7 +266,7 @@ composite or Workflow root still drives memory for the whole tree.
 
 Every mem0 failure degrades to "no memory" and never fails a turn.
 **Workspace Memory is shared** by every member, entry point (dashboard, API,
-OpenAI-compatible API, AG-UI, A2A, Telegram, cron, automation), and
+OpenAI-compatible API, AG-UI, A2A, Telegram, automation), and
 memory-enabled Agent of the workspace. Anyone who can talk to a
 memory-enabled Agent can therefore influence what the others recall. This
 includes everyone who can reach a Telegram Bot whose Destination has an empty
@@ -531,7 +531,6 @@ The header is required for most methods on these app-facing services:
 | `LinearProcessingService` | Linear delivery processing records and reply resend |
 | `ChannelService` | **Deprecated.** Legacy generic channels: read and delete only |
 | `AutomationService` | Workspace automation definitions, runs, and step runs |
-| `CronJobService` | Workspace cron jobs and executions |
 | `APITokenService` | Tokens are listed within the selected workspace; only owners/admins create or revoke them |
 | `DaemonService` | Workspace daemon configs, credentials, online daemon/task views |
 | `GitHostService` | Platform Git endpoint allowlist |
@@ -1658,6 +1657,9 @@ membership or global admin status.
 | `list_mcp_servers` | Configured external MCP servers with credentials redacted |
 | `list_automations` | Names, enabled states, and trigger types of automation definitions |
 | `get_automation` | One automation definition and its opaque `version` |
+| `list_automation_runs`, `get_automation_run` | Runs (newest first) and one run with each step's status; the run id is the same one Dashboard and the mobile app show |
+| `create_automation` | Creates a manual or scheduled automation with agent steps (dedicated token required) |
+| `run_automation` | Starts an automation now and returns the run to follow with `get_automation_run` (dedicated token required) |
 | `update_automation` | Updated definition and new `version` (dedicated token required) |
 
 A workspace owner or global admin can choose **Allow editing automations through MCP**
@@ -1676,7 +1678,8 @@ returned version to `update_automation`:
 }
 ```
 
-`changes` accepts `enabled`, `trigger`, `conditions`, `steps`, and `policy`.
+`changes` accepts `enabled`, `trigger`, `conditions`, `steps`, and `policy`; fields not named are kept. The same
+`AutomationService` update (partial merge plus `expected_version` conflict check) backs Dashboard, the mobile app and this tool.
 Each supplied field replaces that field. Use `conditions: []` to clear conditions
 or `policy: null` to clear the policy. For steps, send the full ordered list.
 If another update has saved a newer version, read it again before retrying.
@@ -2366,14 +2369,14 @@ workspace. Global admins only; no workspace header required. Reports each
 record that still violates the agent_id contract: missing/invalid/duplicate
 Agent IDs, embedded `sub_agents`, legacy name-based workflow node refs,
 unresolved `child_agent_ids`/workflow refs, `MIGRATION_REQUIRED` lifecycle,
-consumer records (channels, cron jobs, automations) without
+consumer records (channels, automations) without
 Agent IDs, and runtime-name conflicts.
 
 **Request:** `{}`
 
 **Response:** `{ "passed": bool, "findings": AgentIDCutoverFinding[] }` —
 each finding carries `workspace_id`, a machine-readable `check`,
-`entity_kind` (`agent`, `channel`, `cron_job`, `automation`), the offending
+`entity_kind` (`agent`, `channel`, `automation`), the offending
 `entity` identifier, and a human-readable
 `detail`.
 
@@ -3265,7 +3268,7 @@ accepted; conflicting values fail reload and roll back the mutation.
 
 ### NotifyGroupService
 
-Manages outbound notification groups for cron job delivery. Requires `X-Workspace-ID` for user-session and root-token callers; API-token callers use the token's workspace.
+Manages outbound notification groups for automation delivery. Requires `X-Workspace-ID` for user-session and root-token callers; API-token callers use the token's workspace.
 
 Endpoints:
 
@@ -3282,7 +3285,7 @@ Endpoints:
 | Field | Type | Description |
 |-------|------|-------------|
 | `name` | string | Unique group name |
-| `enabled` | bool | Disabled groups are skipped by cron delivery |
+| `enabled` | bool | Disabled groups are skipped by automation delivery |
 | `targets` | NotifyTarget[] | Telegram, Lark webhook, or Discord webhook targets |
 | `metadata` | map<string,string> | Optional metadata |
 | `workspace_id` | string | Owning workspace |
@@ -3462,7 +3465,7 @@ nothing is written. Re-read and retry.
 
 Sending a *different* value for an immutable field returns `InvalidArgument`
 rather than being silently ignored. A Destination's address is immutable
-because Cron jobs and Notify Groups persist its ID: an editable address would
+because Automations and Notify Groups persist its ID: an editable address would
 silently redirect every downstream reference.
 
 #### References and deletion guards
@@ -3472,7 +3475,7 @@ These are strong references, enforced at write time and at delete time:
 | Reference | Guard |
 |---|---|
 | Destination → Channel | Deleting a Channel is refused while a Destination references it |
-| Notify Group / Cron → Destination | Deleting a Destination is refused; the error names the referencing resources |
+| Notify Group / Automation → Destination | Deleting a Destination is refused; the error names the referencing resources |
 | Destination → Agent | Deleting an Agent is refused while it is a Destination default or candidate |
 | Destination → Model alias | Deleting a provider, or dropping a model from one, is refused |
 
@@ -3727,7 +3730,7 @@ A session belongs to one workspace. Who may read, reply into, or delete it:
 | Global admin | Every session |
 | Signed-in person | Their own (`user_id` is theirs); with `X-Workspace-ID`, only those in that workspace |
 | Workspace owner or admin | Every session in the `X-Workspace-ID` workspace |
-| Any workspace member | The workspace's automation sessions (`app_name` `cron:<job>` or `automation:<name>`), so a paused run can be read and resumed |
+| Any workspace member | The workspace's automation sessions (`app_name` `automation:<name>`; legacy `cron:<job>` sessions stay readable), so a paused run can be read and resumed |
 | Workspace API token | Every session in the token's workspace |
 
 Without `X-Workspace-ID`, a non-admin reaches only their own sessions. A
@@ -4048,10 +4051,20 @@ auto-generation from overwriting user-chosen names.
 
 ### AutomationService
 
-Manages workspace-scoped automation workflows. An automation has one trigger,
-optional conditions, ordered steps, and an execution policy. Manual and schedule
-triggers execute in the current implementation; webhook/channel/daemon
-trigger shapes are reserved for follow-up event routing.
+Manages workspace-scoped automation workflows and is the **only** scheduled-job
+API (the former `CronJobService` and its `CronJob` / `CronExecution` messages
+were removed; there is no migration, dual-write or compatibility RPC — old
+`cron_jobs` / `cron_executions` collections are simply no longer read). An
+automation has one trigger, optional conditions, ordered steps, an execution
+policy and an optional result delivery. A scheduled job is a `SCHEDULE` trigger
+plus one `INVOKE_AGENT` step. Manual and schedule triggers execute in the
+current implementation; webhook/channel/daemon trigger shapes are reserved for
+follow-up event routing.
+
+Web, Flutter, the built-in system agent and the Butter MCP server all write
+through the same `AutomationService` code path, so they share workspace
+authorization, validation (cron expression and timezone are checked on save),
+the definition `version` and the run history.
 
 #### ListAutomations
 
@@ -4080,13 +4093,28 @@ POST /api/agents.v1.AutomationService/CreateAutomation
 POST /api/agents.v1.AutomationService/UpdateAutomation
 ```
 
-**Request:** `{ "automation": Automation }`
+**Create request:** `{ "automation": Automation }`
 
-**Response:** `{ "automation": Automation }`
+**Update request:**
 
-Schedule-triggered automations are registered, rescheduled, or unscheduled as
-part of create/update/delete. Disabled automations are persisted but not
-scheduled.
+| Field | Type | Description |
+|-------|------|-------------|
+| `automation` | Automation | `name` selects the target. Fields outside `update_mask` are ignored |
+| `expected_version` | string | Optional. The stored `version` the edit was based on. When it no longer matches, the call fails with `ABORTED` and nothing is written. When empty, `automation.version` is used if set; with neither, the patch is merged onto the freshest stored definition (retried on a concurrent write) |
+| `update_mask` | FieldMask | Top-level fields to apply: `enabled`, `trigger`, `conditions`, `steps`, `policy`, `delivery`, `notify_on`, `metadata`. Every other stored field is preserved. Empty replaces the whole definition |
+
+**Response:** `{ "automation": Automation }` (carries the new `version`).
+
+The merge and version check happen in the service and again in the atomic
+storage update (compare-and-swap on `version`), so a concurrent edit from any
+Pod, client or MCP call can never be silently overwritten.
+
+Schedule-triggered automations are persisted first; the leader Pod's scheduler
+then reconciles its cron entries from the persisted definitions (on a short
+interval and on each lease tick), so a change made on any Pod takes effect on
+the leader, including after a leadership takeover. A scheduled tick runs once
+across Pods (a Redis claim keyed by the tick). Disabled automations are
+persisted but not scheduled.
 
 **Step templating:** step inputs may embed `{{ selector }}` placeholders,
 resolved at execution time against the same roots conditions read — `payload`
@@ -4224,7 +4252,10 @@ POST /api/agents.v1.AutomationService/ListAutomationStepRuns
 | `conditions` | AutomationCondition[] | All conditions must pass before steps execute |
 | `steps` | AutomationStep[] | Ordered linear workflow steps |
 | `policy` | AutomationPolicy | Run-level timeout/retry/concurrency/output policy |
+| `delivery` | AutomationDelivery | Where a finished run's result goes: `LOG`, `WEBHOOK` (`webhook_url`), `NOTIFY_GROUP` (`notify_group_name`) or `TELEGRAM_DESTINATION` (`telegram_destination_id`; the Destination owns chat, Forum Topic and credential) |
+| `notify_on` | enum | `ALWAYS`, `FAILURE`, `SUCCESS`; unset uses the server default |
 | `metadata` | map\<string,string\> | Custom metadata |
+| `version` | string | Output-only optimistic-lock token, changed by every write; send it back as `expected_version` |
 | `created_at` / `updated_at` | timestamp | Server-managed timestamps |
 | `workspace_id` | string | Owning workspace |
 
@@ -4275,7 +4306,7 @@ POST /api/agents.v1.AutomationService/ListAutomationStepRuns
 | `id` | string | Unique run ID |
 | `automation_name` | string | Automation that ran |
 | `trigger_type` | enum | Trigger that started the run |
-| `status` | enum | `RUNNING`, `SUCCEEDED`, `FAILED`, `SKIPPED`, `CANCELLED` |
+| `status` | enum | `RUNNING`, `SUCCEEDED`, `FAILED`, `SKIPPED`, `CANCELLED`, `WAITING_INPUT` |
 | `trigger_payload_json` | string | Truncated trigger payload preview |
 | `error` | string | Failure reason |
 | `started_at` / `finished_at` | timestamp | Run timing |
@@ -4307,229 +4338,6 @@ POST /api/agents.v1.AutomationService/ListAutomationStepRuns
 
 ---
 
-### CronJobService
-
-Manages scheduled agent execution. Cron jobs are stored in MongoDB and remain
-backward compatible with older clients that omit the reliability fields.
-
-#### ListCronJobs
-
-```
-POST /api/agents.v1.CronJobService/ListCronJobs
-```
-
-**Request:** `{}`
-
-**Response:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_jobs` | CronJob[] | All cron jobs |
-
-#### GetCronJob
-
-```
-POST /api/agents.v1.CronJobService/GetCronJob
-```
-
-**Request:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | string | Cron job name |
-
-**Response:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_job` | CronJob | Cron job configuration |
-
-#### CreateCronJob
-
-```
-POST /api/agents.v1.CronJobService/CreateCronJob
-```
-
-**Request:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_job` | CronJob | Cron job to create |
-
-**Response:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_job` | CronJob | Created cron job |
-
-**Example:**
-
-```json
-{
-  "cron_job": {
-    "name": "daily-summary",
-    "schedule": "0 9 * * *",
-    "agent_id": "assistant",
-    "input": "Generate a daily summary",
-    "timezone": "Asia/Shanghai",
-    "enabled": true,
-    "delivery": {
-      "type": "CRON_DELIVERY_TYPE_LOG"
-    },
-    "timeout": "120s",
-    "retry": {
-      "max_attempts": 2,
-      "backoff": "10s"
-    },
-    "concurrency_policy": "CRON_CONCURRENCY_POLICY_SKIP",
-    "notify_on": "CRON_NOTIFY_ON_FAILURE",
-    "max_output_bytes": 4096
-  }
-}
-```
-
-#### UpdateCronJob
-
-```
-POST /api/agents.v1.CronJobService/UpdateCronJob
-```
-
-**Request:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_job` | CronJob | Cron job to update (matched by name) |
-
-**Response:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_job` | CronJob | Updated cron job |
-
-#### DeleteCronJob
-
-```
-POST /api/agents.v1.CronJobService/DeleteCronJob
-```
-
-**Request:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | string | Cron job name to delete |
-
-**Response:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `cron_job` | CronJob | Deleted cron job |
-
-#### RunCronJobNow
-
-```
-POST /api/agents.v1.CronJobService/RunCronJobNow
-```
-
-Triggers an immediate execution of the named job, bypassing its schedule. The resulting `CronExecution` is persisted and delivered the same way scheduled runs are.
-
-**Request:** `{ "name": "<job-name>" }`
-
-**Response:** `{ "execution": CronExecution }`
-
-#### ListCronExecutions
-
-```
-POST /api/agents.v1.CronJobService/ListCronExecutions
-```
-
-**Request:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `job_name` | string | Filter by job name (empty = all) |
-| `page_size` | int32 | Max records per page (default 20) |
-| `page_token` | string | Pagination token from previous response |
-
-**Response:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `executions` | CronExecution[] | Execution records (newest first) |
-| `next_page_token` | string | Token for next page (empty if last page) |
-
-#### CronJob Object
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | string | Unique name within a workspace (required) |
-| `schedule` | string | Cron expression or predefined schedule (required) |
-| `agent_id` | string | **Required** on create/update. Immutable Agent ID of the agent to execute; validated against the workspace, with the resolved runtime name stamped into `agent_name` for display. Runtime execution resolves strictly by `agent_id` |
-| `agent_name` | string | Display-only runtime name stamped by the service; not accepted as an input |
-| `input` | string | Message to send to agent |
-| `timezone` | string | IANA timezone (default UTC) |
-| `enabled` | bool | Whether the job is active |
-| `delivery` | CronDelivery | Result delivery config |
-| `timeout` | duration | Per-execution timeout; 0 means no cron-level timeout |
-| `retry` | CronRetryPolicy | Retry attempts and backoff for failed invocations |
-| `concurrency_policy` | enum | `SKIP`, `QUEUE`, `REPLACE`, `ALLOW`; default preserves previous skip-overlap behavior. Under `SKIP` and `QUEUE`, a job with a `WAITING_INPUT` execution also skips new triggers (recorded as `SKIPPED`) until the pending question is answered or abandoned — queueing behind a human answer would be unbounded |
-| `notify_on` | enum | `ALWAYS`, `FAILURE`, `SUCCESS`; controls non-log delivery |
-| `max_output_bytes` | int32 | Stored output preview cap; 0 uses server default |
-| `metadata` | map\<string,string\> | Custom metadata |
-| `workspace_id` | string | Owning workspace |
-
-**Schedule formats:**
-- Standard 5-field: `*/5 * * * *` (every 5 min), `0 9 * * *` (daily at 9:00)
-- Predefined: `@every 30m`, `@daily`, `@hourly`, `@weekly`, `@monthly`
-
-#### CronDelivery Object
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `type` | enum | `CRON_DELIVERY_TYPE_LOG`, `CRON_DELIVERY_TYPE_WEBHOOK`, `CRON_DELIVERY_TYPE_NOTIFY_GROUP`, or `CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION` |
-| `webhook_url` | string | URL for WEBHOOK type |
-| `notify_group_name` | string | NotifyGroup name for NOTIFY_GROUP type |
-| `telegram_destination_id` | string | Telegram Destination ID for TELEGRAM_DESTINATION type |
-
-`CRON_DELIVERY_TYPE_CHANNEL`, `channel_name`, and `chat_id` remain in the wire
-schema only so historical jobs decode. New or updated jobs reject that delivery
-type; legacy jobs are still scheduled, but the scheduler records a warning and
-uses log delivery instead of sending through the retired generic Channel runtime.
-
-#### CronRetryPolicy Object
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `max_attempts` | int32 | Retries after the initial attempt; 0 disables retries |
-| `backoff` | duration | Backoff between retry attempts; 0 retries immediately |
-
-#### CronExecution Object
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | string | Unique execution ID |
-| `job_name` | string | Cron job name |
-| `agent_id` | string | Immutable Agent ID of the executed agent, when known |
-| `agent_name` | string | Legacy name of the agent that was executed |
-| `status` | enum | `SUCCESS`, `ERROR`, `SKIPPED`, `CANCELLED`, `WAITING_INPUT` |
-| `input` | string | Input message sent |
-| `output` | string | Agent output preview or error message |
-| `started_at` | timestamp | Execution start time |
-| `finished_at` | timestamp | Execution end time; unset while status is `WAITING_INPUT` |
-| `error` | string | Failure/cancellation error text |
-| `duration_ms` | int64 | Wallclock duration |
-| `attempt_count` | int32 | Attempts used for the logical execution |
-| `trigger_type` | enum | `SCHEDULE` or `MANUAL` |
-| `skipped_reason` | string | Reason populated when status is `SKIPPED` |
-| `truncated` | bool | Whether output was truncated by `max_output_bytes` |
-| `session_app_name` | string | Set when status is `WAITING_INPUT`: `app_name` for `SessionService.ReplySession` |
-| `session_user_id` | string | Set when status is `WAITING_INPUT`: `user_id` for `SessionService.ReplySession` |
-| `session_id` | string | Set when status is `WAITING_INPUT`: `session_id` for `SessionService.ReplySession` |
-| `workspace_id` | string | Workspace that owns the parent cron job |
-
-**Waiting executions (approval-style jobs):** a cron-run Workflow Agent that pauses on a Human Input node records its execution as `WAITING_INPUT` and delivers the node's question through the job's delivery target together with the session coordinates above and the paused agent's `agent_id` (rendered as `agent_id=<id>`; webhook payloads carry both `agent_id` and the display-only `agent_name`). Answer by calling `SessionService.ReplySession` with those coordinates and the paused execution's `agent_id`; the workflow resumes and the execution reaches a terminal state. To abandon instead, delete the session via `SessionService.DeleteSession` with the same coordinates: the execution transitions to `CANCELLED` with the reason recorded in `error`, and the cancellation is delivered per the job's `notify_on` policy (cancellations count as failures). Sessions removed outside that RPC (e.g. direct database cleanup) are not reconciled. Otherwise a paused execution waits indefinitely.
-
----
-
 ### DashboardService
 
 Read-only aggregated metrics for the operator dashboard.
@@ -4551,7 +4359,7 @@ POST /api/agents.v1.DashboardService/GetOverview
 | `connected_daemons` | int32 |  |
 | `remote_agents` | int32 |  |
 | `channels` | int32 |  |
-| `cron_jobs` | int32 |  |
+| `automations` | int32 | Automation definitions (replaces the removed `cron_jobs`) |
 | `active_sessions` | int32 | From `mongo session service.CountSessions` |
 
 | HealthSummary | Type | Description |
@@ -4595,24 +4403,24 @@ Recent invocations rendered as a feed.
 | `message` | string | Input or error message |
 | `timestamp` | timestamp | finished_at or started_at |
 
-#### GetCronExecutionTimeseries
+#### GetAutomationRunTimeseries
 
 ```
-POST /api/agents.v1.DashboardService/GetCronExecutionTimeseries
+POST /api/agents.v1.DashboardService/GetAutomationRunTimeseries
 ```
 
-Aggregates `cron_executions` into time buckets for the Overview chart.
+Aggregates automation runs into time buckets for the Overview chart.
 
 **Request:**
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `range` | enum | `RANGE_1D` (1-hour buckets, default), `RANGE_7D` (1-day), `RANGE_30D` (1-day) |
-| `job_name` | string | Optional filter |
+| `automation_name` | string | Optional filter |
 
-**Response:** `{ "buckets": CronExecutionBucket[] }` — oldest first.
+**Response:** `{ "buckets": AutomationRunBucket[] }` — oldest first.
 
-| CronExecutionBucket | Type | Description |
+| AutomationRunBucket | Type | Description |
 |-------|------|-------------|
 | `start` | timestamp | Bucket start (aligned to bucket size) |
 | `success` | int32 |  |
@@ -4640,7 +4448,7 @@ cards. Aggregates across all workspaces (admin-only, like the rest of
 |-------|------|-------------|
 | `agent_runs` | int32 | Agent invocations started within the window |
 | `agent_runs_failed` | int32 | Subset of `agent_runs` that ended in failure |
-| `automation_runs` | int32 | Cron/automation executions started within the window |
+| `automation_runs` | int32 | Automation runs started within the window |
 | `automation_runs_failed` | int32 | Subset of `automation_runs` that ended in error |
 | `window_start` | timestamp | Half-open window start (inclusive) |
 | `window_end` | timestamp | Half-open window end (exclusive) |

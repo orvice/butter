@@ -41,6 +41,8 @@ String? describeAutomationFailure(
         _ =>
           'This automation no longer exists, so nothing was changed. Refresh the list.',
       };
+    case Code.aborted:
+      return 'This automation was changed elsewhere since you opened it. Reload it, review the latest version, then save again.';
     case Code.failedPrecondition:
       if (message.contains('disabled')) {
         return 'Enable the automation before running it.';
@@ -69,6 +71,9 @@ String automationFailureMessage(Object failure, AutomationOperation operation) {
   }
   return 'The operation failed. Check your connection, then retry.';
 }
+
+bool automationVersionConflict(Object failure) =>
+    failure is ConnectException && failure.code == Code.aborted;
 
 bool automationWriteOutcomeUnknown(Object failure) =>
     failure is ConnectException &&

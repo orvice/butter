@@ -163,7 +163,7 @@ export function MemorySettingsPage() {
               <Info className='size-4' />
               <AlertTitle>Workspace Memory is shared</AlertTitle>
               <AlertDescription>
-                Every member, entry point (dashboard, API, Telegram, cron…), and
+                Every member, entry point (dashboard, API, Telegram, automations…), and
                 memory-enabled agent in this workspace reads and writes the same
                 memory pool. Anyone who can talk to a memory-enabled agent can
                 influence what other agents recall.

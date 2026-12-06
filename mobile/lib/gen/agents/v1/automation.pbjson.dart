@@ -17,8 +17,47 @@ import 'dart:typed_data' as $typed_data;
 
 import 'package:protobuf/well_known_types/google/protobuf/duration.pbjson.dart'
     as $1;
+import 'package:protobuf/well_known_types/google/protobuf/field_mask.pbjson.dart'
+    as $2;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $0;
+
+@$core.Deprecated('Use automationDeliveryTypeDescriptor instead')
+const AutomationDeliveryType$json = {
+  '1': 'AutomationDeliveryType',
+  '2': [
+    {'1': 'AUTOMATION_DELIVERY_TYPE_UNSPECIFIED', '2': 0},
+    {'1': 'AUTOMATION_DELIVERY_TYPE_LOG', '2': 1},
+    {'1': 'AUTOMATION_DELIVERY_TYPE_WEBHOOK', '2': 2},
+    {'1': 'AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP', '2': 3},
+    {'1': 'AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION', '2': 4},
+  ],
+};
+
+/// Descriptor for `AutomationDeliveryType`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List automationDeliveryTypeDescriptor = $convert.base64Decode(
+    'ChZBdXRvbWF0aW9uRGVsaXZlcnlUeXBlEigKJEFVVE9NQVRJT05fREVMSVZFUllfVFlQRV9VTl'
+    'NQRUNJRklFRBAAEiAKHEFVVE9NQVRJT05fREVMSVZFUllfVFlQRV9MT0cQARIkCiBBVVRPTUFU'
+    'SU9OX0RFTElWRVJZX1RZUEVfV0VCSE9PSxACEikKJUFVVE9NQVRJT05fREVMSVZFUllfVFlQRV'
+    '9OT1RJRllfR1JPVVAQAxIxCi1BVVRPTUFUSU9OX0RFTElWRVJZX1RZUEVfVEVMRUdSQU1fREVT'
+    'VElOQVRJT04QBA==');
+
+@$core.Deprecated('Use automationNotifyOnDescriptor instead')
+const AutomationNotifyOn$json = {
+  '1': 'AutomationNotifyOn',
+  '2': [
+    {'1': 'AUTOMATION_NOTIFY_ON_UNSPECIFIED', '2': 0},
+    {'1': 'AUTOMATION_NOTIFY_ON_ALWAYS', '2': 1},
+    {'1': 'AUTOMATION_NOTIFY_ON_FAILURE', '2': 2},
+    {'1': 'AUTOMATION_NOTIFY_ON_SUCCESS', '2': 3},
+  ],
+};
+
+/// Descriptor for `AutomationNotifyOn`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List automationNotifyOnDescriptor = $convert.base64Decode(
+    'ChJBdXRvbWF0aW9uTm90aWZ5T24SJAogQVVUT01BVElPTl9OT1RJRllfT05fVU5TUEVDSUZJRU'
+    'QQABIfChtBVVRPTUFUSU9OX05PVElGWV9PTl9BTFdBWVMQARIgChxBVVRPTUFUSU9OX05PVElG'
+    'WV9PTl9GQUlMVVJFEAISIAocQVVUT01BVElPTl9OT1RJRllfT05fU1VDQ0VTUxAD');
 
 @$core.Deprecated('Use automationTriggerTypeDescriptor instead')
 const AutomationTriggerType$json = {
@@ -196,6 +235,23 @@ const Automation$json = {
       '10': 'policy'
     },
     {
+      '1': 'delivery',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.AutomationDelivery',
+      '10': 'delivery'
+    },
+    {
+      '1': 'notify_on',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.agents.v1.AutomationNotifyOn',
+      '10': 'notifyOn'
+    },
+    {'1': 'version', '3': 9, '4': 1, '5': 9, '10': 'version'},
+    {
       '1': 'metadata',
       '3': 20,
       '4': 3,
@@ -241,12 +297,14 @@ final $typed_data.Uint8List automationDescriptor = $convert.base64Decode(
     'Z2VyUgd0cmlnZ2VyEj4KCmNvbmRpdGlvbnMYBCADKAsyHi5hZ2VudHMudjEuQXV0b21hdGlvbk'
     'NvbmRpdGlvblIKY29uZGl0aW9ucxIvCgVzdGVwcxgFIAMoCzIZLmFnZW50cy52MS5BdXRvbWF0'
     'aW9uU3RlcFIFc3RlcHMSMwoGcG9saWN5GAYgASgLMhsuYWdlbnRzLnYxLkF1dG9tYXRpb25Qb2'
-    'xpY3lSBnBvbGljeRI/CghtZXRhZGF0YRgUIAMoCzIjLmFnZW50cy52MS5BdXRvbWF0aW9uLk1l'
-    'dGFkYXRhRW50cnlSCG1ldGFkYXRhEjkKCmNyZWF0ZWRfYXQYHiABKAsyGi5nb29nbGUucHJvdG'
-    '9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQSOQoKdXBkYXRlZF9hdBgfIAEoCzIaLmdvb2dsZS5w'
-    'cm90b2J1Zi5UaW1lc3RhbXBSCXVwZGF0ZWRBdBIhCgx3b3Jrc3BhY2VfaWQYZCABKAlSC3dvcm'
-    'tzcGFjZUlkGjsKDU1ldGFkYXRhRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiAB'
-    'KAlSBXZhbHVlOgI4AQ==');
+    'xpY3lSBnBvbGljeRI5CghkZWxpdmVyeRgHIAEoCzIdLmFnZW50cy52MS5BdXRvbWF0aW9uRGVs'
+    'aXZlcnlSCGRlbGl2ZXJ5EjoKCW5vdGlmeV9vbhgIIAEoDjIdLmFnZW50cy52MS5BdXRvbWF0aW'
+    '9uTm90aWZ5T25SCG5vdGlmeU9uEhgKB3ZlcnNpb24YCSABKAlSB3ZlcnNpb24SPwoIbWV0YWRh'
+    'dGEYFCADKAsyIy5hZ2VudHMudjEuQXV0b21hdGlvbi5NZXRhZGF0YUVudHJ5UghtZXRhZGF0YR'
+    'I5CgpjcmVhdGVkX2F0GB4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRl'
+    'ZEF0EjkKCnVwZGF0ZWRfYXQYHyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgl1cG'
+    'RhdGVkQXQSIQoMd29ya3NwYWNlX2lkGGQgASgJUgt3b3Jrc3BhY2VJZBo7Cg1NZXRhZGF0YUVu'
+    'dHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAE=');
 
 @$core.Deprecated('Use automationTriggerDescriptor instead')
 const AutomationTrigger$json = {
@@ -294,6 +352,37 @@ final $typed_data.Uint8List automationTriggerDescriptor = $convert.base64Decode(
     'aW9uU2NoZWR1bGVUcmlnZ2VyUghzY2hlZHVsZRI9Cgd3ZWJob29rGAMgASgLMiMuYWdlbnRzLn'
     'YxLkF1dG9tYXRpb25XZWJob29rVHJpZ2dlclIHd2ViaG9vaxI3CgVldmVudBgEIAEoCzIhLmFn'
     'ZW50cy52MS5BdXRvbWF0aW9uRXZlbnRUcmlnZ2VyUgVldmVudA==');
+
+@$core.Deprecated('Use automationDeliveryDescriptor instead')
+const AutomationDelivery$json = {
+  '1': 'AutomationDelivery',
+  '2': [
+    {
+      '1': 'type',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.agents.v1.AutomationDeliveryType',
+      '10': 'type'
+    },
+    {'1': 'webhook_url', '3': 2, '4': 1, '5': 9, '10': 'webhookUrl'},
+    {'1': 'notify_group_name', '3': 3, '4': 1, '5': 9, '10': 'notifyGroupName'},
+    {
+      '1': 'telegram_destination_id',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'telegramDestinationId'
+    },
+  ],
+};
+
+/// Descriptor for `AutomationDelivery`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List automationDeliveryDescriptor = $convert.base64Decode(
+    'ChJBdXRvbWF0aW9uRGVsaXZlcnkSNQoEdHlwZRgBIAEoDjIhLmFnZW50cy52MS5BdXRvbWF0aW'
+    '9uRGVsaXZlcnlUeXBlUgR0eXBlEh8KC3dlYmhvb2tfdXJsGAIgASgJUgp3ZWJob29rVXJsEioK'
+    'EW5vdGlmeV9ncm91cF9uYW1lGAMgASgJUg9ub3RpZnlHcm91cE5hbWUSNgoXdGVsZWdyYW1fZG'
+    'VzdGluYXRpb25faWQYBCABKAlSFXRlbGVncmFtRGVzdGluYXRpb25JZA==');
 
 @$core.Deprecated('Use automationScheduleTriggerDescriptor instead')
 const AutomationScheduleTrigger$json = {
@@ -837,14 +926,24 @@ const UpdateAutomationRequest$json = {
       '6': '.agents.v1.Automation',
       '10': 'automation'
     },
+    {'1': 'expected_version', '3': 2, '4': 1, '5': 9, '10': 'expectedVersion'},
+    {
+      '1': 'update_mask',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.FieldMask',
+      '10': 'updateMask'
+    },
   ],
 };
 
 /// Descriptor for `UpdateAutomationRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List updateAutomationRequestDescriptor =
-    $convert.base64Decode(
-        'ChdVcGRhdGVBdXRvbWF0aW9uUmVxdWVzdBI1CgphdXRvbWF0aW9uGAEgASgLMhUuYWdlbnRzLn'
-        'YxLkF1dG9tYXRpb25SCmF1dG9tYXRpb24=');
+final $typed_data.Uint8List updateAutomationRequestDescriptor = $convert.base64Decode(
+    'ChdVcGRhdGVBdXRvbWF0aW9uUmVxdWVzdBI1CgphdXRvbWF0aW9uGAEgASgLMhUuYWdlbnRzLn'
+    'YxLkF1dG9tYXRpb25SCmF1dG9tYXRpb24SKQoQZXhwZWN0ZWRfdmVyc2lvbhgCIAEoCVIPZXhw'
+    'ZWN0ZWRWZXJzaW9uEjsKC3VwZGF0ZV9tYXNrGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZW'
+    'xkTWFza1IKdXBkYXRlTWFzaw==');
 
 @$core.Deprecated('Use updateAutomationResponseDescriptor instead')
 const UpdateAutomationResponse$json = {
@@ -1125,6 +1224,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.AutomationPolicy': AutomationPolicy$json,
   '.google.protobuf.Duration': $1.Duration$json,
   '.agents.v1.AutomationRetryPolicy': AutomationRetryPolicy$json,
+  '.agents.v1.AutomationDelivery': AutomationDelivery$json,
   '.agents.v1.Automation.MetadataEntry': Automation_MetadataEntry$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
   '.agents.v1.GetAutomationRequest': GetAutomationRequest$json,
@@ -1132,6 +1232,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.CreateAutomationRequest': CreateAutomationRequest$json,
   '.agents.v1.CreateAutomationResponse': CreateAutomationResponse$json,
   '.agents.v1.UpdateAutomationRequest': UpdateAutomationRequest$json,
+  '.google.protobuf.FieldMask': $2.FieldMask$json,
   '.agents.v1.UpdateAutomationResponse': UpdateAutomationResponse$json,
   '.agents.v1.DeleteAutomationRequest': DeleteAutomationRequest$json,
   '.agents.v1.DeleteAutomationResponse': DeleteAutomationResponse$json,

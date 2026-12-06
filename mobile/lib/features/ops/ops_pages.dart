@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/client_context.dart';
+import '../../core/automation_errors.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/management_page.dart';
-import '../cron/cron_pages.dart';
+import '../automation/automation_pages.dart';
 import '../daemons/daemon_pages.dart';
 import '../mcp/mcp_pages.dart';
 import '../remote_agents/remote_agent_pages.dart';
@@ -109,7 +110,7 @@ class _OverviewPageState extends State<_OverviewPage> {
                     'Agents': ops.serverOverview!.counts.activeAgents,
                     'MCP': ops.serverOverview!.counts.mcpServers,
                     'Remote': ops.serverOverview!.counts.remoteAgents,
-                    'Cron jobs': ops.serverOverview!.counts.cronJobs,
+                    'Automations': ops.serverOverview!.counts.automations,
                     'Sessions': ops.serverOverview!.counts.activeSessions,
                     'Daemons online':
                         ops.serverOverview!.counts.connectedDaemons,
@@ -131,7 +132,7 @@ class _OverviewPageState extends State<_OverviewPage> {
                     'Agents': ops.workspaceCounts!.agents,
                     'MCP servers': ops.workspaceCounts!.mcpServers,
                     'Remote Agents': ops.workspaceCounts!.remoteAgents,
-                    'Cron jobs': ops.workspaceCounts!.cronJobs,
+                    'Automations': ops.workspaceCounts!.automations,
                     'Daemon runtimes': ops.workspaceCounts!.daemonRuntimes,
                   },
                 ),
@@ -159,12 +160,12 @@ class _OverviewPageState extends State<_OverviewPage> {
                     subtitle: Text(e.actor),
                   ),
               const SizedBox(height: 16),
-              _SectionTitle('Cron timeline'),
+              _SectionTitle('Automation runs'),
               if (ops.overviewIsServerWide) ...[
-                if (ops.cronBuckets.isEmpty)
-                  const Text('No cron execution buckets in this range.')
+                if (ops.automationBuckets.isEmpty)
+                  const Text('No automation run buckets in this range.')
                 else
-                  for (final b in ops.cronBuckets)
+                  for (final b in ops.automationBuckets)
                     ListTile(
                       dense: true,
                       title: Text(
@@ -176,16 +177,16 @@ class _OverviewPageState extends State<_OverviewPage> {
                     ),
               ] else ...[
                 const Text(
-                  'Recent cron executions in this Workspace (see Cron jobs #464 for full management).',
+                  'Recent automation runs in this Workspace (see Automations for full management).',
                 ),
-                if (ops.recentCronExecutions.isEmpty)
-                  const Text('No executions yet.')
+                if (ops.recentAutomationRuns.isEmpty)
+                  const Text('No runs yet.')
                 else
-                  for (final ex in ops.recentCronExecutions.take(20))
+                  for (final ex in ops.recentAutomationRuns.take(20))
                     ListTile(
                       dense: true,
-                      title: Text(ex.jobName),
-                      subtitle: Text(ex.status.name),
+                      title: Text(ex.automationName),
+                      subtitle: Text(automationRunStatusLabel(ex.status)),
                     ),
               ],
               if (ops.overviewIsServerWide && ops.activityMetrics != null) ...[
@@ -633,8 +634,8 @@ class _IntegrationsHubPage extends StatelessWidget {
             onTap: () => openDaemons(context, client),
           ),
           ListTile(
-            title: const Text('Cron jobs (#464)'),
-            onTap: () => openCronJobs(context, client),
+            title: const Text('Automations'),
+            onTap: () => openAutomations(context, client),
           ),
           ListTile(
             title: const Text('API tokens'),

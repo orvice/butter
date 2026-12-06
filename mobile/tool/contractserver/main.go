@@ -385,15 +385,12 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	}
 	rt := reloader{
 		runner: boxRunner, agents: agentRepo,
-		workspaces: []string{chatWorkspace, boxWorkspace, filesWorkspace, sessionsWorkspace, cronWorkspace},
+		workspaces: []string{chatWorkspace, boxWorkspace, filesWorkspace, sessionsWorkspace, automationWorkspace},
 		providers:  runnerProviders,
 	}
 	agentSvc.SetRuntime(rt)
 	agentSvc.SetRunnerService(boxRunner)
-	if err := registerCronFixture(ctx, r, opts, agentRepo, boxRunner, chatSessions, telegramRepo); err != nil {
-		return nil, nil, err
-	}
-	if err := registerAutomationFixture(ctx, r, opts, agentRepo, boxRunner, telegramRepo); err != nil {
+	if err := registerAutomationFixture(ctx, r, opts, agentRepo, boxRunner, chatSessions, telegramRepo); err != nil {
 		return nil, nil, err
 	}
 	if err := registerTelegramFixture(ctx, r, opts, wsRepo, agentRepo, telegramRepo); err != nil {

@@ -10,7 +10,6 @@ import (
 
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
-	"go.orx.me/apps/butter/internal/runtime/cron"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -22,19 +21,19 @@ const (
 
 Your capabilities:
 - **Agent Management**: List all registered agents and view their detailed configurations.
-- **Cron Job Management**: List, create, update, and delete scheduled cron jobs. View execution history.
+- **Automation Management**: List, create, update, delete and run the automations of the current workspace, and inspect their runs and steps. A scheduled task is an automation with a schedule trigger that runs an agent.
 
 When users ask about agents, use the list_agents or get_agent tools.
-When users ask about scheduled tasks or cron jobs, use the appropriate cron tools.
+When users ask about scheduled tasks, cron jobs or automations, use the automation tools. Read an automation with get_automation before changing it and pass its version as expected_version.
 
 Be concise and helpful. Format results clearly for the user.`
 )
 
 // NewAgent creates the built-in system agent with administrative tools.
-// It requires an agent repository (for agent queries), a cron scheduler, and an execution repo.
+// It requires an agent repository (for agent queries) and the automation service.
 // model is the LLM model name to use; providers are used to resolve it.
-func NewAgent(ctx context.Context, agentRepo configrepo.AgentRepository, scheduler *cron.Scheduler, execRepo cron.ExecutionRepo, model string, providers []agentsv1.ModelProvider) (agent.Agent, error) {
-	tools, err := buildTools(agentRepo, scheduler, execRepo)
+func NewAgent(ctx context.Context, agentRepo configrepo.AgentRepository, automations AutomationService, model string, providers []agentsv1.ModelProvider) (agent.Agent, error) {
+	tools, err := buildTools(agentRepo, automations)
 	if err != nil {
 		return nil, fmt.Errorf("building system agent tools: %w", err)
 	}
@@ -46,7 +45,7 @@ func NewAgent(ctx context.Context, agentRepo configrepo.AgentRepository, schedul
 
 	return llmagent.New(llmagent.Config{
 		Name:        AgentName,
-		Description: "Built-in system agent for managing cron jobs and querying agents.",
+		Description: "Built-in system agent for managing automations and querying agents.",
 		Model:       m,
 		Instruction: systemInstruction,
 		Tools:       tools,
@@ -56,21 +55,24 @@ func NewAgent(ctx context.Context, agentRepo configrepo.AgentRepository, schedul
 // NewBuilderFunc returns an AgentBuilderFunc that can rebuild the system agent
 // with a different model. This allows the system agent to inherit the model
 // from the current chat's model selection.
-func NewBuilderFunc(agentRepo configrepo.AgentRepository, scheduler *cron.Scheduler, execRepo cron.ExecutionRepo, providers []agentsv1.ModelProvider) func(ctx context.Context, model string) (agent.Agent, error) {
+func NewBuilderFunc(agentRepo configrepo.AgentRepository, automations AutomationService, providers []agentsv1.ModelProvider) func(ctx context.Context, model string) (agent.Agent, error) {
 	return func(ctx context.Context, model string) (agent.Agent, error) {
-		return NewAgent(ctx, agentRepo, scheduler, execRepo, model, providers)
+		return NewAgent(ctx, agentRepo, automations, model, providers)
 	}
 }
 
-func buildTools(agentRepo configrepo.AgentRepository, scheduler *cron.Scheduler, execRepo cron.ExecutionRepo) ([]tool.Tool, error) {
+func buildTools(agentRepo configrepo.AgentRepository, automations AutomationService) ([]tool.Tool, error) {
 	builders := []func() (tool.Tool, error){
 		func() (tool.Tool, error) { return newListAgentsTool(agentRepo) },
 		func() (tool.Tool, error) { return newGetAgentTool(agentRepo) },
-		func() (tool.Tool, error) { return newListCronJobsTool(scheduler) },
-		func() (tool.Tool, error) { return newCreateCronJobTool(scheduler) },
-		func() (tool.Tool, error) { return newUpdateCronJobTool(scheduler) },
-		func() (tool.Tool, error) { return newDeleteCronJobTool(scheduler) },
-		func() (tool.Tool, error) { return newListCronExecutionsTool(execRepo) },
+		func() (tool.Tool, error) { return newListAutomationsTool(automations) },
+		func() (tool.Tool, error) { return newGetAutomationTool(automations) },
+		func() (tool.Tool, error) { return newCreateAutomationTool(automations) },
+		func() (tool.Tool, error) { return newUpdateAutomationTool(automations) },
+		func() (tool.Tool, error) { return newDeleteAutomationTool(automations) },
+		func() (tool.Tool, error) { return newRunAutomationTool(automations) },
+		func() (tool.Tool, error) { return newListAutomationRunsTool(automations) },
+		func() (tool.Tool, error) { return newGetAutomationRunTool(automations) },
 	}
 
 	tools := make([]tool.Tool, 0, len(builders))

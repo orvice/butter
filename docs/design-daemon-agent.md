@@ -182,7 +182,7 @@ Access Layer (已有，但未统一抽象)
 ├── Discord Poller      → runner.Run()
 ├── A2A Handler         → runner.Run()
 ├── Twirp ReplySession  → runner.Run()
-└── Cron Scheduler      → runner.Run()
+└── Automation Scheduler → runner.Run()
 
 Execution Engine (runner.Service，已承担部分 Gateway 职能)
 ├── Agent 注册表 (map[name]agent.Agent)
@@ -207,7 +207,7 @@ Persistence
 ├── Session: MongoDB (adk_sessions, adk_events)
 ├── Memory: MongoDB (adk_memories)
 ├── Config: MongoDB (config_agents, config_mcpservers, config_remoteagents, config_channels)
-└── Cron: MongoDB (cron_jobs, cron_executions)
+└── Automation: MongoDB (automations, automation_runs, automation_step_runs)
 ```
 
 ### 当前请求流（以 Telegram 为例）
@@ -962,7 +962,7 @@ Telegram → Poller.handleMessage()
 | `internal/runtime/memory/` | 同上 |
 | `internal/store/config/` | RemoteAgent CRUD 已支持，只需 proto 字段扩展 |
 | `internal/application/remoteagent_service.go` | CRUD 逻辑不变，proto 字段自动支持 |
-| `internal/runtime/cron/` | Cron 通过 runner.Run() 调用，daemon agent 对 cron 透明 |
+| `internal/runtime/automation/` | Automation 通过 runner.Run() 调用，daemon agent 对 automation 透明 |
 
 ---
 

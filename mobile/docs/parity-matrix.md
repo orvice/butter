@@ -88,13 +88,12 @@ Legend:
 | Git binding onboarding/detach | `WorkspaceRepoBindingService` | Git repository | `repo_binding_*` | OK (fake git provider in contract) |
 | List Git hosts | `GitHostService` | Host picker | `repo_binding_contract_test` | READ (list/get only) |
 
-## Sessions, cron, automation, notify (#463–#464, #467)
+## Sessions, automation, notify (#463, #467)
 
 | Web operation | RPC / REST | App entry | Tests | Status |
 | --- | --- | --- | --- | --- |
 | Session explorer + reply | `SessionService` | Sessions | `session_*` | OK |
-| Cron CRUD, run now, WAITING_INPUT reply | `CronJobService`, `ReplySession` | Cron jobs | `cron_*` | OK |
-| Automation CRUD, manual run | `AutomationService` | Automations | `automation_*`, `automation_runtime_test.go` | OK |
+| Scheduled job / automation CRUD, enable, run now, WAITING_INPUT reply | `AutomationService`, `ReplySession` | Automations | `automation_*`, `automation_runtime_test.go` | OK (replaces the removed Cron screen) |
 | Automation triggers (webhook/channel/daemon) | — | Editor (disabled) | `automation_draft_test` | **GAP**: triggers not executable on server; UI disables |
 | Notify group CRUD | `NotifyGroupService` | Notify Groups | `notify_group_*` | OK |
 

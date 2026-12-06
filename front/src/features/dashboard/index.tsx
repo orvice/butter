@@ -4,7 +4,7 @@ import type {
   ActivityEvent,
   ComponentHealth,
   ComponentHealthStatus,
-  CronTimeseriesRange,
+  DashboardRange,
 } from '@/types/api'
 import {
   AlertTriangle,
@@ -376,7 +376,7 @@ function EmptyRow({
 }
 
 export function Dashboard() {
-  const [range, setRange] = useState<CronTimeseriesRange>('RANGE_7D')
+  const [range, setRange] = useState<DashboardRange>('RANGE_7D')
   const { data: overviewData, isLoading: loadingOverview } =
     useOverview('production')
   const { data: metrics } = useActivityMetrics(range)
@@ -394,7 +394,7 @@ export function Dashboard() {
       ? Math.round(((totalRuns - failedRuns) / totalRuns) * 100)
       : 100
 
-  const ranges: { key: CronTimeseriesRange; label: string }[] = [
+  const ranges: { key: DashboardRange; label: string }[] = [
     { key: 'RANGE_7D', label: '7 days' },
     { key: 'RANGE_30D', label: '30 days' },
   ]

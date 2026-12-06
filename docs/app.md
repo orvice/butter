@@ -6,18 +6,18 @@ Butter 是基于 Butterfly 框架的 Agent 服务，核心使命是把多种入�
 
 ## 0. Workspace 多租户
 
-- **Workspace 实体**：所有 Agent / Channel / MCP Server / Remote Agent / Model Provider / Notify Group / Agent File / Cron Job / Automation / API Token / Invocation / Cron Execution / Automation Run / Workspace Memory Config 必须归属一个 workspace。`WorkspaceService` 暴露 workspace 与成员（`owner` / `admin` / `member`）的 CRUD。
+- **Workspace 实体**：所有 Agent / Channel / MCP Server / Remote Agent / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run / Workspace Memory Config 必须归属一个 workspace。`WorkspaceService` 暴露 workspace 与成员（`owner` / `admin` / `member`）的 CRUD。
 - **请求级别 workspace 选择**：客户端通过 `X-Workspace-ID` HTTP 头选择活跃 workspace；`AuthMiddleware` 校验该用户是 workspace 成员（全局 `admin` 角色旁路）。workspace-scoped RPC 缺失 header 时返回 `failed_precondition`；`AuthService` / `WorkspaceService` / `DashboardService` 不需要该 header，`DaemonService` 的配置、credential 签发、在线 daemon / task 查询需要 workspace，daemon 原生 gRPC `Connect` 由 daemon credential 自带 workspace。`SessionService.ReplySession` 建议带 header 以便 runner 在正确 workspace 解析 agent。
 - **登录返回 workspace 列表**：`AuthService.Login` 在响应中带 `workspaces`，dashboard 登录后弹 workspace 选择器，把选中的 workspace 写入后续请求头。
 - **API token 自带 workspace**：`CreateAPIToken` 时记录创建上下文的 workspace；用 API token 鉴权时直接绑定到 token 的 workspace，忽略 header。
 - **DaemonRuntime 自带 workspace**：daemon 执行面是配置仓库中的 `DaemonRuntime` 资源，runtime token 绑定 workspace + daemon_runtime_id；daemon-backed RemoteAgent 在 runtime 上选择 `opencode` / `codex` 这类 ACP runtime。
 - **默认 workspace 自举**：进程启动时若 `workspaces` 集合为空，会自动创建 slug 为 `default` 的 workspace，并把现有所有 user 加为 `owner`。
-- **运行时行为**：runner / channel manager / cron scheduler / automation scheduler 跨 workspace 拉平所有配置作为全局视图运行（agent 运行时名字目前需全局唯一，但引用统一以 `agent_id` 解析，agent_id-only）；`ContextInfo.workspace_id` 把所属 workspace 沿调用链透传，写 invocation / cron execution / automation run 时回填 workspace 与 `agent_id`。启动时运行只读的 Agent-ID cutover 校验器（`application.RunAgentIDCutoverVerifier`，替代已退役的 #213 启动回填）：仍按 legacy name 引用 agent 的 channel / cron / automation 旧记录会被逐条 warning 日志报告（不再自动修补，也不阻断启动），并可通过 `VerifyAgentIDCutover` RPC 按需诊断。
-- **System agent**：仍为全局注册，其 `list_agents` / `list_cron_jobs` 等读工具跨 workspace，写工具（`create/update/delete_cron_job` 等）要求显式传入 `workspace_id` 参数。
+- **运行时行为**：runner / channel manager / automation scheduler 跨 workspace 拉平所有配置作为全局视图运行（agent 运行时名字目前需全局唯一，但引用统一以 `agent_id` 解析，agent_id-only）；`ContextInfo.workspace_id` 把所属 workspace 沿调用链透传，写 invocation / automation run 时回填 workspace 与 `agent_id`。启动时运行只读的 Agent-ID cutover 校验器（`application.RunAgentIDCutoverVerifier`，替代已退役的 #213 启动回填）：仍按 legacy name 引用 agent 的 channel / automation 旧记录会被逐条 warning 日志报告（不再自动修补，也不阻断启动），并可通过 `VerifyAgentIDCutover` RPC 按需诊断。
+- **System agent**：仍为全局注册，其 `list_agents` / `list_automations` / `list_automation_runs` 等读工具跨 workspace，写工具（`create_automation` / `update_automation` / `delete_automation` / `run_automation` 等）要求显式传入 `workspace_id` 参数，并与 Dashboard、Flutter、Workspace MCP 走同一套 `AutomationService` 校验与乐观锁。
 
 ## 1. Agent 编排
 
-- **Agent ID 身份**：每个 Agent 由不可变、workspace 内唯一的 **Agent ID**（`agent_id`，slug 形如 `assistant`；规则 `^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`）标识，是所有引用（interactive 调用、channel/cron/automation 绑定、A2A、OpenAI 兼容 API）的**唯一键**（agent_id-only）：调用/绑定时 `agent_id` 必填，缺失 → `InvalidArgument`，未知 → `NotFound`，绝不回退 name。`display_name` 是可变的 UI 显示名，不参与解析。旧的 `agent_name`（运行时名字）不再作为输入，仅保留为服务端回写的显示名与历史记录字段。`CreateAgent` 要求 `agent_id`；`(workspace_id, agent_id)` 也是持久层的逻辑主键（Get/Update/Delete/CAS 一律按 ID 定位，ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役（恒返回 `Unimplemented`）；`VerifyAgentIDCutover`（全局管理员）提供只读的 cutover 校验诊断。
+- **Agent ID 身份**：每个 Agent 由不可变、workspace 内唯一的 **Agent ID**（`agent_id`，slug 形如 `assistant`；规则 `^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`）标识，是所有引用（interactive 调用、channel/automation 绑定、A2A、OpenAI 兼容 API）的**唯一键**（agent_id-only）：调用/绑定时 `agent_id` 必填，缺失 → `InvalidArgument`，未知 → `NotFound`，绝不回退 name。`display_name` 是可变的 UI 显示名，不参与解析。旧的 `agent_name`（运行时名字）不再作为输入，仅保留为服务端回写的显示名与历史记录字段。`CreateAgent` 要求 `agent_id`；`(workspace_id, agent_id)` 也是持久层的逻辑主键（Get/Update/Delete/CAS 一律按 ID 定位，ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役（恒返回 `Unimplemented`）；`VerifyAgentIDCutover`（全局管理员）提供只读的 cutover 校验诊断。
 - **多类型 Agent 构建**：通过 `agents.v1.Agent` 配置统一生成 ADK Agent，支持七种类型：
   - `AGENT_TYPE_LLM`：LLM Agent，支持 instruction、global instruction、input/output JSON schema、`output_key`、`context_guard`、`include_contents` 等参数。
   - `AGENT_TYPE_LOOP`：Loop workflow，支持 `max_iterations`。
@@ -52,7 +52,7 @@ Workflow Agent 是第五种 agent 类型，将有向图（节点 + 边）声明�
 **Parallel Worker：** AGENT 节点可标记 `parallel_worker: true`，对 list 类型输入并发扇出执行，支持 retry 和 timeout。
 
 **人工审批暂停/恢复（ADR 0002）：**
-- HUMAN_INPUT 节点暂停 workflow，question 作为回复文本通过当前入口（chat channel / dashboard StreamAgent / cron 的 delivery 目标，包括 Telegram Destination）投递给人类。
+- HUMAN_INPUT 节点暂停 workflow，question 作为回复文本通过当前入口（chat channel / dashboard StreamAgent / automation 的 delivery 目标，包括 Telegram Destination）投递给人类。
 - 同一 session 上的下一条纯文本消息自动作为最老 pending Interrupt 的回复（隐式 FIFO 恢复）。
 - 删除 session 可放弃暂停中的 workflow。
 - 暂停状态存储在 session events 中（ADK 把 workflow run state 写在 session state），进程重启后可恢复。
@@ -61,7 +61,7 @@ Workflow Agent 是第五种 agent 类型，将有向图（节点 + 边）声明�
 - HUMAN_INPUT 节点可选配置 `form`：标题与最多 20 个有序字段（文本字段最长 2000 字符；单选字段最多 50 个固定选项）。保存 Agent 和构建 Workflow Agent 时都会校验（重复/非法字段名、空标签、非法选项、类型与长度），dashboard 的 Agent 编辑页可直接增删、排序字段和选项。空配置保持原有纯文本问题。
 - 节点暂停时，表单定义、surface、提交 token 与 Interrupt ID 的绑定随 request-input 事件一起持久化；之后修改配置不影响已展示表单的规则。
 - 支持 A2UI 的 AG-UI 客户端（dashboard 的 Chat）看到服务端生成的表单；提交经服务端校验后，按配置字段顺序编码为 JSON 对象文本，作为该 Interrupt 的普通字符串回复——下游节点收到的仍是文本（ADK 恢复时会解析 JSON：AGENT 后继收到按字母序重新编码的 JSON 文本，ROUTER 后继按该 JSON 文本匹配 route label，通常走 default edge）。
-- 其他入口（Telegram、cron 投递、不支持 A2UI 的客户端）收到问题文本 + 字段填写说明，可直接用文字或 JSON 文本回答；表单规则只约束表单提交，纯文本与 FIFO 语义不变。
+- 其他入口（Telegram、automation 投递、不支持 A2UI 的客户端）收到问题文本 + 字段填写说明，可直接用文字或 JSON 文本回答；表单规则只约束表单提交，纯文本与 FIFO 语义不变。
 
 **配置校验：** `CreateAgent` / `UpdateAgent` 在保存时校验图结构——未声明的节点引用、重复名称、Router 缺少 default edge、routed edge 指向 JOIN、非法 Human Input 表单等均被拒绝。
 
@@ -97,7 +97,7 @@ Cursor 的规则与工具在 box 上配置（工作目录的 `.cursor/rules`、`
 key 由 box 的 `CURSOR_API_KEY` 环境变量提供，Butter 不保存。因此 Cursor Agent 同样拒绝
 Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-agent 配置。key 缺失
 或无效时会返回提示去 box 上设置 `CURSOR_API_KEY` 的错误。Telegram 中 Cursor Agent 生效
-期间 `/model` 同样锁定；Cron 与 Workflow 节点可以直接引用 Cursor Agent，节点超时与
+期间 `/model` 同样锁定；Automation 与 Workflow 节点可以直接引用 Cursor Agent，节点超时与
 `max_run_seconds` 取较早者。一个 ButterBox 被 Pi 或 Cursor Agent 引用时不可删除。
 
 ## 2. 模型管理
@@ -199,15 +199,14 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 - `TelegramChannelService` / `TelegramDestinationService` / `TelegramAdminService` / `TelegramProcessingService`：Telegram 的配置、状态、投递与恢复。
 - `ChannelService`：**已废弃**的通用渠道 API，仅保留读取与删除；创建/更新/重启/暂停/恢复返回 `Unimplemented`。
 - `AutomationService`：自动化工作流 CRUD + `RunAutomationNow` + `ListAutomationRuns` / `GetAutomationRun` / `ListAutomationStepRuns`。
-- `CronJobService`：定时任务 CRUD + `ListCronExecutions`（分页）+ `RunCronJobNow`。
 - `SessionService`：`Create` / `Get`（含 duration / event trace_url）/ `List`（channel/user/date 过滤 + 分页 + total）/ `Delete` / `Reply` / `UpdateSessionTitle` / `GenerateSessionTitle`（first-class title，有效标题优先级：first-class title → legacy state["title"] → agent name → 缩短 session ID；首轮后可 LLM 自动生成，见 §8）。
 - `ModelProviderService`：LLM Provider 配置 CRUD（workspace 范围）。
-- `NotifyGroupService`：通知组 CRUD，供 cron 投递。
+- `NotifyGroupService`：通知组 CRUD，供 automation 投递。
 - `AgentFileService`：workspace 范围的文件空间与文件 CRUD（含 `SearchAgentFiles`）。
 
 运维类：
 
-- `DashboardService`：`GetOverview`（counts + health + 最新 daemon 握手）/ `GetActivityFeed`（最近 invocation）/ `GetCronExecutionTimeseries`（1D/7D/30D 桶）。
+- `DashboardService`：`GetOverview`（counts + health + 最新 daemon 握手）/ `GetActivityFeed`（最近 invocation）/ `GetAutomationRunTimeseries`（1D/7D/30D 桶）。
 - `DaemonService`：`ListDaemonRuntimes` / `GetDaemonRuntime` / `CreateDaemonRuntime` / `UpdateDaemonRuntime` / `DeleteDaemonRuntime` / `CreateDaemonRuntimeToken` / `ListDaemons` / `GetDaemon` / `ListDaemonTasks`（含 step+progress+elapsed）/ `CancelDaemonTask` / `GetBridgeDiagnostics`（CPU / 内存 / 延迟样本）。
 - `APITokenService`：`ListAPITokens` / `CreateAPIToken` / `RevokeAPIToken`。
 - `GlobalMCPServerService`：workspace-agnostic MCP server 预设 CRUD（创建/更新/删除限 admin）+ `InstallGlobalMCPServer`（克隆到 workspace；admin 可跨 workspace 安装）。
@@ -329,11 +328,10 @@ Agent 记录、改配置前的记录、已移除 Installation 的记录、缺少
 确认”的真实测量结果都还属于剩余限制。管理员操作步骤、验证清单、证据格式和排错见
 [linear-agent-onboarding.md](linear-agent-onboarding.md)。
 
-### Cron 调度
+### 定时任务（Automation 调度）
 
-- 后台 scheduler 按 cron 表达式触发 Agent 执行。
-- 支持标准 5 字段表达式和 `@every` / `@daily` / `@hourly` / `@weekly` / `@monthly` 等预定义 schedule。
-- 时区可配（默认 UTC）。
+- 定时任务就是 `SCHEDULE` trigger 加一个 `INVOKE_AGENT` step 的 Automation，由唯一的 Automation scheduler 执行（原 `CronJobService` 与 `internal/runtime/cron` 已删除，见 §10）。
+- 支持标准 5 字段表达式和 `@every` / `@daily` / `@hourly` / `@weekly` / `@monthly` 等预定义 schedule；保存时校验 cron 表达式与 IANA 时区，时区默认 UTC。
 - 支持 timeout、retry/backoff、并发策略（skip / queue / replace / allow）、通知策略（always / failure / success）和输出截断。
 
 ## 8. 会话与记忆
@@ -389,36 +387,39 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 
 **需要知道的后果：**
 
-- **workspace 内共享**：任何成员、任何入口（dashboard、API、OpenAI 兼容 API、AG-UI、A2A、Telegram、cron、automation）、任何开了记忆的 agent，读写的都是同一个池子。A 在 Telegram 里告诉 agent X 的事，B 用 agent Y 时也可能被召回。
+- **workspace 内共享**：任何成员、任何入口（dashboard、API、OpenAI 兼容 API、AG-UI、A2A、Telegram、automation）、任何开了记忆的 agent，读写的都是同一个池子。A 在 Telegram 里告诉 agent X 的事，B 用 agent Y 时也可能被召回。
 - **投毒风险**：能和开了记忆的 agent 对话的人，都能影响其他 agent 召回到什么。如果一个 Telegram Destination 的 `allowed_user_ids` 为空，任何能找到这个 bot 的人都能往 workspace 记忆里写东西。给开放的 bot 开启记忆要谨慎。
-- **cron / automation 也会写入**：定时任务重复的提示词和输出也会进入记忆池。不需要的话，在对应 agent 上关闭自动写入。
+- **automation 也会写入**：定时任务重复的提示词和输出也会进入记忆池。不需要的话，在对应 agent 上关闭自动写入。
 - **记忆只增不改**：mem0 OSS v3 的提取只会新增，旧事实、换个说法的近似重复会一直累积。可以在 `/memory` 页面的 Memories 区域查看、搜索、删除记忆（#339）。
 
 **部署前提：** 需要一个可以访问的 mem0 OSS 服务端，并开启鉴权（用 `X-API-Key`）。提取用的 LLM 和 embedder 在 mem0 那边配置，butter 不会调用 `/configure` 或 `/reset`。
 
 ## 9. 自动化工作流
 
-- **Automation 配置**：workspace-scoped，包含 name、enabled、trigger、conditions、ordered steps、policy、metadata。v1 运行 manual 和 schedule trigger，同时在模型中保留 webhook / channel / daemon event trigger 形状，便于后续事件触发接入。
+- **Automation 配置**：workspace-scoped，包含 name、enabled、trigger、conditions、ordered steps、policy、delivery、notify_on、metadata，以及服务端维护的只读 `version`。v1 运行 manual 和 schedule trigger，同时在模型中保留 webhook / channel / daemon event trigger 形状，便于后续事件触发接入。
 - **条件模型**：每个 condition 用 selector + operator + value 表达，支持 equals / not equals / contains / regex match / exists / not exists。所有条件都通过后才执行 steps；任一失败则 run 标记为 skipped 且不创建 step-run。
 - **线性 steps**：按定义顺序串行执行，默认首个失败 step 会停止整个 run。支持 `INVOKE_AGENT`、`CALL_WEBHOOK`、`SEND_NOTIFY_GROUP`。
 - **Step 模板插值**：step 输入支持 `{{ selector }}` 占位符，执行时按 conditions 相同的数据根解析——`payload`（触发 payload）、`context`（automation 名、workspace、trigger type）、`steps.<name>`（前序 step 的解析输出，invoke_agent 暴露 `steps.<name>.response`）。可插值字段：`invoke_agent.input`、`call_webhook.url` / `payload_json` / header 值、`send_notify_group.title` / `message`；`payload_json` 内用 `{{ selector | json }}` 保证字符串值仍是合法 JSON。selector 解析不到时该 step 显式失败，不会静默渲染为空。
 - **执行策略**：Automation 级 policy 支持 timeout、retry/backoff、concurrency、max_output_bytes；step 可覆盖自身 policy。concurrency 通过每个 automation 的 Redis lease 跨 Pod 生效：SKIP 在另一实例持锁时直接记 skipped，QUEUE 轮询等待锁释放；REPLACE 无法取消另一实例上的 run，跨实例退化为 QUEUE（本实例内仍会取消并接替）。
 - **手动执行为异步**：`RunAutomationNow` 同步接受并返回 `RUNNING` 状态的 run，实际执行在后台进行（客户端断开不会取消 run）；通过 `GetAutomationRun` / `ListAutomationStepRuns` 跟进结果。
 - **运行记录**：每次执行写 `automation_runs`，包含 trigger type、status、trigger payload preview、error、起止时间和 duration；每个实际执行的 step 写 `automation_step_runs`，包含 step type、attempt_count、input/output preview、invocation_id、truncated、duration 等。已完成的 run 与 step-run 依 `finished_at` 上的 TTL 索引保留 30 天（RUNNING / WAITING_INPUT 不设 `finished_at`，不受 TTL 影响）；run 列表使用 `(started_at, id)` 游标分页。启动时会把超过 24 小时仍处于 RUNNING 的 run 标记为 FAILED（进程崩溃遗留），WAITING_INPUT 不受影响。
-- **调度**：启动时 automation scheduler 注册所有 enabled + schedule trigger 的 automation；create/update/delete 自动 reschedule 或 unregister。disabled automation 只持久化，不进入调度器。多 Pod 部署时每个 Pod 都注册全部 schedule，但由 Redis lease 选出的唯一 leader 执行触发，避免同一 schedule 每 Pod 各跑一次；leader 优雅退出时立即释放 lease。
+- **调度**：定义先持久化，再由 scheduler 从**持久化的定义**对账 cron 条目（leader 每 5 秒及每次 lease tick 对账一次），因此任意 Pod 上的 create/update/delete（Web、Flutter、system agent、MCP）都会在 leader 上生效，leader 切换后新 leader 同样从存储重建。disabled automation 只持久化，不进入调度器。多 Pod 部署时只有 Redis lease 选出的 leader 触发，且每个 tick 还会用 Redis claim 去重，保证一次调度只执行一次；leader 优雅退出时立即释放 lease。
+- **更新与冲突**：`UpdateAutomation` 支持 `update_mask`（`enabled` / `trigger` / `conditions` / `steps` / `policy` / `delivery` / `notify_on` / `metadata`）做部分更新，并用 `expected_version`（或 `automation.version`）做冲突检测：版本过期返回 `ABORTED`，不写入任何字段；未带版本的部分更新在最新定义上合并重试。合并与版本校验在 RPC 层和存储层的原子更新（对 `version` 做 compare-and-swap）里各做一次。
+- **多入口一致**：Web（简单“单 Agent 定时任务”表单 + 手动/多步 automation 的列表与详情）、Flutter、system agent 与 Workspace MCP（`list/get/update/create/run_automation`、`list/get_automation_run`）读写同一份 `Automation` / `AutomationRun`；`RunAutomationNow` 返回的 run id 可直接在各端查看 run 与 step 状态。简单表单与启停开关只写它展示的字段，conditions、metadata、step 名称/policy 等其余字段原样保留。
 
-## 10. Cron 自动执行
+## 10. 定时任务与结果投递（Automation）
 
-- **CronJob 配置**：name、schedule、`agent_id`（create/update **必填**；服务层校验后把解析出的运行时名字 stamp 进 `agent_name` 仅供显示，legacy `agent_name` 不再作为输入；运行时**仅按 `agent_id`** 解析）、input、timezone、enabled、delivery、timeout、retry、concurrency_policy、notify_on、max_output_bytes、metadata。
-- **结果投递（CronDelivery）**：
-  - `CRON_DELIVERY_TYPE_LOG`：写日志。
-  - `CRON_DELIVERY_TYPE_WEBHOOK`：HTTP webhook 推送。
-  - `CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION`：投递到一个 Telegram Destination。
-  - `CRON_DELIVERY_TYPE_NOTIFY_GROUP`：按名称加载 `NotifyGroup`，向其中启用的 Telegram Destination、Lark webhook、Discord webhook 目标发送通知。
-  - `CRON_DELIVERY_TYPE_CHANNEL`：**已废弃**。新建/更新会被拒绝；存量记录仍进入 scheduler，但不会发送到 generic Channel，而是记录 warning 并按日志 delivery 处理。
-- **可靠性策略**：每次执行可设置超时、失败重试、重试 backoff、并发处理（默认 skip 保持旧行为）、投递通知时机和输出预览上限。手动 `RunCronJobNow` 与定时触发使用同一执行路径。
-- **Workflow 审批暂停（ADR 0003）**：当 cron 执行的 Workflow Agent 在 HUMAN_INPUT 节点暂停时，执行记录状态变为 `WAITING_INPUT`，question 通过 job 配置的 delivery 目标（webhook / Telegram Destination / notify group）投递，并附带 session 坐标（`session_app_name` / `session_user_id` / `session_id`）与暂停 agent 的 `agent_id`（渲染为 `agent_id=<id>`；webhook 同时带 `agent_id` 与显示用 `agent_name`）。人类通过 `SessionService.ReplySession` 用该 `agent_id` 加 session 坐标回答后执行变为终态。删除 session 则执行变为 `CANCELLED`。暂停中的 job 在 SKIP/QUEUE 并发策略下跳过新触发。每次执行使用独立 session（`cron:<job>:<exec-id>`），避免重跑覆盖待回答的 Interrupt。
-- **执行记录（CronExecution）**：每次开始或被并发策略跳过的执行写入 MongoDB，包含 input/output preview、status（success/error/skipped/cancelled/waiting_input）、error、attempt_count、trigger_type、skipped_reason、truncated、起止时间和 duration，支持分页查询。
+原 CronJob 已并入 Automation：定时任务 = `SCHEDULE` trigger + 一个 `INVOKE_AGENT` step。不做数据迁移、不双写、不保留旧 RPC；旧的 `cron_jobs` / `cron_executions` 集合不再被读取，可手动清理。
+
+- **配置**：name、trigger（schedule + timezone）、`INVOKE_AGENT` step（`agent_id` **必填**；服务层校验后把解析出的运行时名字 stamp 进 `agent_name` 仅供显示；运行时**仅按 `agent_id`** 解析）、input、enabled、delivery、policy（timeout、retry、concurrency、max_output_bytes）、notify_on、metadata。
+- **结果投递（AutomationDelivery）**：
+  - `AUTOMATION_DELIVERY_TYPE_LOG`：写日志。
+  - `AUTOMATION_DELIVERY_TYPE_WEBHOOK`：HTTP webhook 推送。
+  - `AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION`：投递到一个 Telegram Destination（只引用 Destination ID）。
+  - `AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP`：按名称加载 `NotifyGroup`，向其中启用的 Telegram Destination、Lark webhook、Discord webhook 目标发送通知。
+  - 投递沿用既有 sender；`notify_on` 决定成功/失败/总是通知。`WAITING_INPUT` 的 run 始终投递问题。
+- **Workflow 审批暂停（ADR 0003）**：当 automation 执行的 Workflow Agent 在 HUMAN_INPUT 节点暂停时，run 状态变为 `WAITING_INPUT`，question 通过 delivery 目标投递，并附带 session 坐标（`session_app_name` / `session_user_id` / `session_id`）与暂停 agent 的 `agent_id`（渲染为 `agent_id=<id>`；webhook 同时带 `agent_id` 与显示用 `agent_name`）。人类通过 `SessionService.ReplySession` 用该 `agent_id` 加 session 坐标回答；确认的回复结束 run（`Engine.HandleTurn`）。删除 session 则 run 变为 `CANCELLED`。每次 run 使用独立 session（`automation:<run-id>`），避免重跑覆盖待回答的 Interrupt。
+- **运行记录**：见 §9；Dashboard 的计数、活动与趋势图读取 automation 定义与 run（`OverviewCounts.automations`、`GetAutomationRunTimeseries`、`GetActivityMetrics.automation_runs`）。
 
 ## 11. 配置与热更新
 
@@ -429,7 +430,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 - **运行时热更新**：
   - Agent / MCP / RemoteAgent 变更触发 `ReloadRunner`，重建 agent registry，清空 runner 与 model override 缓存，并 reload channels。
   - Channel 变更触发 `ReloadChannels`。
-- **持久化对象**：agents、mcp_servers、remote_agents、daemon_runtimes、legacy channels、Telegram Channels/Destinations/processing records、cron_jobs、cron_executions、automations、automation_runs、automation_step_runs、skills、Agent Files、Git bindings、Agent Content snapshots、Agent lifecycle operations。
+- **持久化对象**：agents、mcp_servers、remote_agents、daemon_runtimes、legacy channels、Telegram Channels/Destinations/processing records、automations、automation_runs、automation_step_runs、skills、Agent Files、Git bindings、Agent Content snapshots、Agent lifecycle operations。
 
 ## 12. 持久化
 
@@ -442,7 +443,6 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
   - 运行时配置：`config_agents` / `config_mcpservers` / `config_remoteagents` / `config_daemon_runtimes` / legacy `config_channels` / `config_modelproviders` / `config_notifygroups`，`_id` 为 `"{workspace_id}:{name}"` 或 `"{workspace_id}:{id}"` 复合键
   - Telegram：`telegram_channels` / `telegram_destinations` / `telegram_processing_records`、Telegram 设置和数据库主密钥
   - Agent Files：`agent_file_spaces` / `agent_files` / `agent_file_versions`
-  - `cron_jobs` / `cron_executions`，`_id` 为 `"{workspace_id}:{name}"`（job）或随机 uuid（execution，带 `workspace_id` 字段）
   - `automations` / `automation_runs` / `automation_step_runs`，分别保存 workflow 定义、run 历史和 step-run 历史；definition `name` 在 workspace 内唯一，run/step-run 按 workspace + automation/run 建索引。
   - `invocations`：runner 持久化的每次调用记录（`agent_id` + `agent_display_name` 快照 / legacy `agent_name` / app / user / session / status / input / output / latency / workspace_id；历史记录只保留 `agent_name`）
   - `api_tokens`：DB-stored API tokens（哈希 + prefix + workspace_id + kind + scopes + optional expires_at / daemon_runtime_id）
@@ -494,7 +494,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 
 - **OpenTelemetry Tracing**：`BUTTERFLY_TRACING_PROVIDER`、`BUTTERFLY_TRACING_ENDPOINT` 控制。
 - **Langfuse Plugin**：模型调用层 LLM 追踪。`SessionEvent.trace_id` 是 `invocation_id` 派生的 OTel trace id，当 `cfg.Langfuse.Host` 设置时 `trace_url = <host>/trace/<trace_id>` 自动填充。一个 invocation 一条 trace：workflow 暂停后在后续请求恢复也留在同一条 trace 里（插件按 `internal/runtime/tracing` 的 ID generator 决定 trace id）。
-- **Cron Execution / Automation Run / Invocation 历史**：作为业务级运行记录，分别支撑 Cron 时序图、Automation 详情页与 Activity Feed。
+- **Automation Run / Invocation 历史**：作为业务级运行记录，分别支撑 Automation 时序图与详情页、Activity Feed。
 - **Bridge Metrics**：见第 16 节，给运维屏提供 CPU / 内存 / latency 折线。
 
 ## 18. 前端 Dashboard
@@ -531,11 +531,10 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 - 遗留 `AgentChannel`（含 Discord）不启动、不迁移，仅在启动日志中被报告。
 - Notify Group 的 Telegram target 只接受 `destination_id`；原始 bot_token /
   chat_id / parse_mode / message_thread_id 在写入时被拒绝。
-- Cron 的 `CHANNEL` 投递在新建/更新时被拒绝；存量记录仍执行 Agent，但结果不发送到 generic Channel，而是记录 warning 并写入日志。
 
 ### 已知延后项
 
-- **Telegram 直接回复无法恢复 cron `WAITING_INPUT`**：仍须通过 Dashboard 或
+- **Telegram 直接回复无法恢复 automation `WAITING_INPUT`**：仍须通过 Dashboard 或
   `SessionService.ReplySession`（ADR-0003）。把 Topic 内的回复映射到某一条待答执行
   需要解决授权、超时、多条待答记录的选择与问题歧义，留待后续设计。
 - **相册（`media_group_id`）不做聚合**：每条 update 都是独立的一次交互。跨 Pod 的
@@ -555,7 +554,6 @@ cmd/butter (服务端)
   ├── h2c ConnectRPC              (:8081 /api)
   ├── DaemonConnectorService      (:8081 /api)
   ├── Telegram receiver / poller / worker
-  ├── Cron scheduler
   ├── Automation scheduler
   └── Runner + Invocation recorder
 
@@ -570,7 +568,7 @@ cmd/butter-daemon (客户端)
 - A2A remote agent 需要 `url`；daemon remote agent 需要 `daemon_runtime_id`、`acp_runtime` 与在线 daemon runtime。
 - `BridgeDiagnostics.memory_limit_bytes` 当前总是 0（未读 cgroup）。
 - 当前普通 API token 在所属 workspace 内拥有 `api:*` 权限；daemon token 只有 `daemon:connect`，并可设置 `expires_at`。
-- Workspace 跨租户隔离尚未到运行时：runner、channel manager、cron scheduler 共享同一个进程视图，**agent 运行时名字需在全部 workspace 内全局唯一**；不同 workspace 用同名 agent 会冲突。`agent_id` 只保证 workspace 内唯一，运行时通过 `ResolveAgentRef` 在 workspace scope 内**仅按 `agent_id`** 解析（无 legacy name 解析路径；跨 workspace 隔离在 ConnectRPC 边界与 runner 强制）。
+- Workspace 跨租户隔离尚未到运行时：runner、channel manager、automation scheduler 共享同一个进程视图，**agent 运行时名字需在全部 workspace 内全局唯一**；不同 workspace 用同名 agent 会冲突。`agent_id` 只保证 workspace 内唯一，运行时通过 `ResolveAgentRef` 在 workspace scope 内**仅按 `agent_id`** 解析（无 legacy name 解析路径；跨 workspace 隔离在 ConnectRPC 边界与 runner 强制）。
 - Automation v1 是线性有序 step，不支持 DAG、人工审批 gate 或持久化 worker queue；webhook/channel/daemon event trigger 字段已建模但尚未接入事件路由。
 - 内置 system agent 仍为全局注册；daemon connector 是 `/api` 下的长连接入口，但连接、registry、任务路由和配置均按 workspace 隔离。
 - `pkg/proto/agents/v1` 为生成代码，改动需在 `proto/agents/v1` 中完成后重新生成。

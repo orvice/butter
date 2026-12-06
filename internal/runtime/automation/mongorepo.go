@@ -13,6 +13,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -107,7 +108,7 @@ func (r *MongoDefinitionRepo) List(ctx context.Context, workspaceID string) ([]*
 		if err := cursor.Decode(&d); err != nil {
 			return nil, fmt.Errorf("decode automation: %w", err)
 		}
-		a, err := decodeAutomation(d.Spec)
+		a, err := d.decode()
 		if err != nil {
 			return nil, err
 		}
@@ -132,7 +133,7 @@ func (r *MongoDefinitionRepo) ListAll(ctx context.Context) ([]*agentsv1.Automati
 		if err := cursor.Decode(&d); err != nil {
 			return nil, fmt.Errorf("decode automation: %w", err)
 		}
-		a, err := decodeAutomation(d.Spec)
+		a, err := d.decode()
 		if err != nil {
 			return nil, err
 		}
@@ -149,7 +150,7 @@ func (r *MongoDefinitionRepo) Get(ctx context.Context, workspaceID, name string)
 	if err := r.getDefinition(ctx, automationID(workspaceID, name), &d); err != nil {
 		return nil, err
 	}
-	return decodeAutomation(d.Spec)
+	return d.decode()
 }
 
 func (r *MongoDefinitionRepo) GetVersioned(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, string, error) {
@@ -157,12 +158,22 @@ func (r *MongoDefinitionRepo) GetVersioned(ctx context.Context, workspaceID, nam
 	if err := r.getDefinition(ctx, automationID(workspaceID, name), &d); err != nil {
 		return nil, "", err
 	}
-	a, err := decodeAutomation(d.Spec)
+	a, err := d.decode()
 	return a, d.specVersion(), err
 }
 
 // Legacy definitions are versioned from the stored bytes until their next write.
 const legacyVersionPrefix = "legacy:"
+
+// decode returns the stored definition stamped with its current version.
+func (d definitionDoc) decode() (*agentsv1.Automation, error) {
+	a, err := decodeAutomation(d.Spec)
+	if err != nil {
+		return nil, err
+	}
+	a.Version = d.specVersion()
+	return a, nil
+}
 
 func (d definitionDoc) specVersion() string {
 	if d.Version != "" {
@@ -251,7 +262,7 @@ func (r *MongoDefinitionRepo) Delete(ctx context.Context, workspaceID, name stri
 		}
 		return nil, fmt.Errorf("delete automation: %w", err)
 	}
-	return decodeAutomation(d.Spec)
+	return d.decode()
 }
 
 type MongoRunRepo struct {
@@ -351,6 +362,38 @@ func (r *MongoRunRepo) List(ctx context.Context, workspaceID, automationName str
 		next = EncodeRunPageToken(last.GetStartedAt().AsTime(), last.GetId())
 	}
 	return out, next, nil
+}
+
+func (r *MongoRunRepo) ListByTimeRange(ctx context.Context, workspaceID, automationName string, start, end time.Time) ([]*agentsv1.AutomationRun, error) {
+	q := bson.M{"started_at": bson.M{"$gte": start, "$lt": end}}
+	if workspaceID != "" {
+		q["workspace_id"] = workspaceID
+	}
+	if automationName != "" {
+		q["automation_name"] = automationName
+	}
+	cursor, err := r.coll.Find(ctx, q, options.Find().SetSort(bson.D{{Key: "started_at", Value: 1}, {Key: "_id", Value: 1}}))
+	if err != nil {
+		return nil, fmt.Errorf("list automation runs by time range: %w", err)
+	}
+	defer cursor.Close(ctx)
+
+	var out []*agentsv1.AutomationRun
+	for cursor.Next(ctx) {
+		var d runDoc
+		if err := cursor.Decode(&d); err != nil {
+			return nil, fmt.Errorf("decode automation run: %w", err)
+		}
+		run, err := decodeRun(d.Spec)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, run)
+	}
+	if err := cursor.Err(); err != nil {
+		return nil, fmt.Errorf("list automation runs by time range: %w", err)
+	}
+	return out, nil
 }
 
 func (r *MongoRunRepo) ListStaleRunning(ctx context.Context, before time.Time) ([]*agentsv1.AutomationRun, error) {
@@ -492,7 +535,10 @@ func (r *MongoStepRunRepo) ListByRun(ctx context.Context, workspaceID, runID str
 func automationID(workspaceID, name string) string { return workspaceID + ":" + name }
 
 func definitionDocFromProto(a *agentsv1.Automation) (*definitionDoc, error) {
-	b, err := protojson.Marshal(a)
+	// The version lives beside the spec, never inside it.
+	stored := proto.Clone(a).(*agentsv1.Automation)
+	stored.Version = ""
+	b, err := protojson.Marshal(stored)
 	if err != nil {
 		return nil, fmt.Errorf("marshal automation: %w", err)
 	}

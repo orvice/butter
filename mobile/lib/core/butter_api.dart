@@ -10,6 +10,7 @@ import 'package:connectrpc/protocol/connect.dart' as protocol;
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
     as pbd;
+import 'package:protobuf/well_known_types/google/protobuf/field_mask.pb.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../gen/agents/v1/agent.pb.dart';
@@ -26,8 +27,6 @@ import '../gen/agents/v1/butterbox.connect.client.dart';
 import '../gen/agents/v1/butterbox.pb.dart';
 import '../gen/agents/v1/automation.connect.client.dart';
 import '../gen/agents/v1/automation.pb.dart';
-import '../gen/agents/v1/cron.connect.client.dart';
-import '../gen/agents/v1/cron.pb.dart';
 import '../gen/agents/v1/dashboard.connect.client.dart';
 import '../gen/agents/v1/dashboard.pb.dart';
 import '../gen/agents/v1/telegram.connect.client.dart';
@@ -71,7 +70,6 @@ final class ButterApi {
     _remoteAgents = RemoteAgentServiceClient(transport);
     _daemons = DaemonServiceClient(transport);
     _apiTokens = APITokenServiceClient(transport);
-    _cron = CronJobServiceClient(transport);
     _automations = AutomationServiceClient(transport);
     _notifyGroups = NotifyGroupServiceClient(transport);
     _telegramDestinations = TelegramDestinationServiceClient(transport);
@@ -103,7 +101,6 @@ final class ButterApi {
   late final RemoteAgentServiceClient _remoteAgents;
   late final DaemonServiceClient _daemons;
   late final APITokenServiceClient _apiTokens;
-  late final CronJobServiceClient _cron;
   late final AutomationServiceClient _automations;
   late final NotifyGroupServiceClient _notifyGroups;
   late final TelegramDestinationServiceClient _telegramDestinations;
@@ -1502,12 +1499,15 @@ final class ButterApi {
     signal: _deadline,
   );
 
-  Future<GetCronExecutionTimeseriesResponse> getCronExecutionTimeseries(
+  Future<GetAutomationRunTimeseriesResponse> getAutomationRunTimeseries(
     String token,
-    GetCronExecutionTimeseriesRequest_Range range, {
-    String jobName = '',
-  }) => _dashboard.getCronExecutionTimeseries(
-    GetCronExecutionTimeseriesRequest(range: range, jobName: jobName),
+    GetAutomationRunTimeseriesRequest_Range range, {
+    String automationName = '',
+  }) => _dashboard.getAutomationRunTimeseries(
+    GetAutomationRunTimeseriesRequest(
+      range: range,
+      automationName: automationName,
+    ),
     headers: _headers(token),
     signal: _deadline,
   );
@@ -1988,103 +1988,6 @@ final class ButterApi {
     );
   }
 
-  // ---- Cron jobs (#464) ----
-
-  Future<List<CronJob>> listCronJobs(String token, String workspace) async =>
-      (await _cron.listCronJobs(
-        ListCronJobsRequest(),
-        headers: _headers(token, workspace),
-        signal: _deadline,
-      )).cronJobs;
-
-  Future<CronJob> getCronJob(
-    String token,
-    String workspace,
-    String name,
-  ) async {
-    final reply = await _cron.getCronJob(
-      GetCronJobRequest(name: name),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasCronJob()) {
-      throw connect.ConnectException(
-        connect.Code.notFound,
-        'Cron job missing.',
-      );
-    }
-    return reply.cronJob;
-  }
-
-  Future<CronJob> createCronJob(
-    String token,
-    String workspace,
-    CronJob job,
-  ) async => (await _cron.createCronJob(
-    CreateCronJobRequest(cronJob: job),
-    headers: _headers(token, workspace),
-    signal: _deadline,
-  )).cronJob;
-
-  Future<CronJob> updateCronJob(
-    String token,
-    String workspace,
-    CronJob job,
-  ) async => (await _cron.updateCronJob(
-    UpdateCronJobRequest(cronJob: job),
-    headers: _headers(token, workspace),
-    signal: _deadline,
-  )).cronJob;
-
-  Future<CronJob> deleteCronJob(
-    String token,
-    String workspace,
-    String name,
-  ) async => (await _cron.deleteCronJob(
-    DeleteCronJobRequest(name: name),
-    headers: _headers(token, workspace),
-    signal: _deadline,
-  )).cronJob;
-
-  Future<CronExecution> runCronJobNow(
-    String token,
-    String workspace,
-    String name,
-  ) async {
-    final reply = await _cron.runCronJobNow(
-      RunCronJobNowRequest(name: name),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasExecution()) {
-      throw connect.ConnectException(
-        connect.Code.internal,
-        'Run response missing execution.',
-      );
-    }
-    return reply.execution;
-  }
-
-  Future<({List<CronExecution> executions, String nextPageToken})>
-  listCronExecutions(
-    String token,
-    String workspace, {
-    String jobName = '',
-    int pageSize = 20,
-    String pageToken = '',
-  }) async {
-    final reply = await _cron.listCronExecutions(
-      ListCronExecutionsRequest(
-        jobName: jobName,
-        pageSize: pageSize,
-        pageToken: pageToken,
-      ),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    return (executions: reply.executions, nextPageToken: reply.nextPageToken);
-  }
-
   Future<List<NotifyGroup>> listNotifyGroups(
     String token,
     String workspace,
@@ -2183,12 +2086,23 @@ final class ButterApi {
     signal: _deadline,
   )).automation;
 
+  /// Saves [automation]. With [updateMask] only the named top-level fields are
+  /// applied and every other field is kept as stored; [expectedVersion] is the
+  /// version the edit was based on and a changed version fails with ABORTED.
   Future<Automation> updateAutomation(
     String token,
     String workspace,
-    Automation automation,
-  ) async => (await _automations.updateAutomation(
-    UpdateAutomationRequest(automation: automation),
+    Automation automation, {
+    String expectedVersion = '',
+    List<String> updateMask = const [],
+  }) async => (await _automations.updateAutomation(
+    UpdateAutomationRequest(
+      automation: automation,
+      expectedVersion: expectedVersion,
+      updateMask: updateMask.isEmpty
+          ? null
+          : (FieldMask()..paths.addAll(updateMask)),
+    ),
     headers: _headers(token, workspace),
     signal: _deadline,
   )).automation;

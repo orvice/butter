@@ -73,19 +73,12 @@ export type RemoteAgentState =
   | "STATE_UNREACHABLE"
   | "STATE_ERROR";
 
-export type CronTimeseriesRange =
+export type DashboardRange =
   | "RANGE_UNSPECIFIED"
   | "RANGE_1D"
   | "RANGE_7D"
   | "RANGE_30D";
 
-export type CronDeliveryType =
-  | "CRON_DELIVERY_TYPE_UNSPECIFIED"
-  | "CRON_DELIVERY_TYPE_LOG"
-  | "CRON_DELIVERY_TYPE_WEBHOOK"
-  | "CRON_DELIVERY_TYPE_CHANNEL"
-  | "CRON_DELIVERY_TYPE_NOTIFY_GROUP"
-  | "CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION";
 
 export type NotifyTargetType =
   | "NOTIFY_TARGET_TYPE_UNSPECIFIED"
@@ -93,12 +86,6 @@ export type NotifyTargetType =
   | "NOTIFY_TARGET_TYPE_LARK_WEBHOOK"
   | "NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK";
 
-export type CronExecutionStatus =
-  | "CRON_EXECUTION_STATUS_UNSPECIFIED"
-  | "CRON_EXECUTION_STATUS_SUCCESS"
-  | "CRON_EXECUTION_STATUS_ERROR"
-  | "CRON_EXECUTION_STATUS_SKIPPED"
-  | "CRON_EXECUTION_STATUS_CANCELLED";
 
 export type StreamingMode =
   | "STREAMING_MODE_UNSPECIFIED"
@@ -486,7 +473,7 @@ export interface OverviewCounts {
   connected_daemons?: number;
   remote_agents?: number;
   channels?: number;
-  cron_jobs?: number;
+  automations?: number;
   active_sessions?: number;
 }
 
@@ -525,7 +512,7 @@ export interface ActivityEvent {
   timestamp?: string;
 }
 
-export interface CronExecutionBucket {
+export interface AutomationRunBucket {
   start?: string;
   success?: number;
   error?: number;
@@ -654,72 +641,8 @@ export interface APIToken {
   workspace_id?: string;
 }
 
-export interface CronDelivery {
-  type?: CronDeliveryType;
-  webhook_url?: string;
-  /** @deprecated Legacy AgentChannel delivery; rejected on write (issue #264). */
-  channel_name?: string;
-  /** @deprecated Legacy raw chat ID; rejected on write (issue #264). */
-  chat_id?: string;
-  notify_group_name?: string;
-  /** Telegram Destination for TELEGRAM_DESTINATION delivery (issue #264). */
-  telegram_destination_id?: string;
-}
 
-export interface CronJob {
-  name: string;
-  schedule: string;
-  agent_name: string;
-  /** Immutable agent_id of the target agent. Preferred over agent_name. */
-  agent_id?: string;
-  input?: string;
-  timezone?: string;
-  enabled?: boolean;
-  delivery?: CronDelivery;
-  timeout_seconds?: number;
-  retry?: { max_attempts?: number; backoff_seconds?: number };
-  concurrency_policy?: CronConcurrencyPolicy;
-  notify_on?: CronNotifyOn;
-  max_output_bytes?: number;
-  metadata?: Record<string, string>;
-}
 
-export interface CronExecution {
-  id: string;
-  job_name: string;
-  agent_name: string;
-  /** Immutable agent_id of the executed agent; empty on historical records. */
-  agent_id?: string;
-  status: CronExecutionStatus;
-  input?: string;
-  output?: string;
-  error?: string;
-  started_at?: string;
-  finished_at?: string;
-  duration_ms?: number;
-  attempt_count?: number;
-  trigger_type?: CronExecutionTriggerType;
-  skipped_reason?: string;
-  truncated?: boolean;
-}
-
-export type CronConcurrencyPolicy =
-  | "CRON_CONCURRENCY_POLICY_UNSPECIFIED"
-  | "CRON_CONCURRENCY_POLICY_SKIP"
-  | "CRON_CONCURRENCY_POLICY_QUEUE"
-  | "CRON_CONCURRENCY_POLICY_REPLACE"
-  | "CRON_CONCURRENCY_POLICY_ALLOW";
-
-export type CronNotifyOn =
-  | "CRON_NOTIFY_ON_UNSPECIFIED"
-  | "CRON_NOTIFY_ON_ALWAYS"
-  | "CRON_NOTIFY_ON_FAILURE"
-  | "CRON_NOTIFY_ON_SUCCESS";
-
-export type CronExecutionTriggerType =
-  | "CRON_EXECUTION_TRIGGER_TYPE_UNSPECIFIED"
-  | "CRON_EXECUTION_TRIGGER_TYPE_SCHEDULE"
-  | "CRON_EXECUTION_TRIGGER_TYPE_MANUAL";
 
 export type AutomationTriggerType =
   | "AUTOMATION_TRIGGER_TYPE_UNSPECIFIED"

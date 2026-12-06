@@ -1,22 +1,36 @@
 import type { RunStatus } from '@/components/butter/primitives'
+import { AutomationRunStatus, AutomationStepRunStatus } from '@/gen/agents/v1/automation_pb'
 
-// Takes the raw enum string rather than the CronExecutionStatus union: the
-// frontend union lags the proto (no RUNNING/WAITING_INPUT/FAILED members yet),
-// and switching on those literals against the union would be a type error.
-export function cronExecStatus(status: string): RunStatus {
+export function automationRunStatus(status: AutomationRunStatus): RunStatus {
   switch (status) {
-    case 'CRON_EXECUTION_STATUS_RUNNING':
+    case AutomationRunStatus.RUNNING:
       return 'running'
-    case 'CRON_EXECUTION_STATUS_SUCCESS':
-    case 'CRON_EXECUTION_STATUS_SUCCEEDED':
+    case AutomationRunStatus.SUCCEEDED:
       return 'success'
-    case 'CRON_EXECUTION_STATUS_ERROR':
-    case 'CRON_EXECUTION_STATUS_FAILED':
-    case 'CRON_EXECUTION_STATUS_CANCELLED':
+    case AutomationRunStatus.FAILED:
+    case AutomationRunStatus.CANCELLED:
       return 'failed'
-    case 'CRON_EXECUTION_STATUS_WAITING_INPUT':
+    case AutomationRunStatus.WAITING_INPUT:
       return 'waiting'
     default:
       return 'never'
   }
+}
+
+export function stepRunStatus(status: AutomationStepRunStatus): RunStatus {
+  switch (status) {
+    case AutomationStepRunStatus.RUNNING:
+      return 'running'
+    case AutomationStepRunStatus.SUCCEEDED:
+      return 'success'
+    case AutomationStepRunStatus.FAILED:
+    case AutomationStepRunStatus.CANCELLED:
+      return 'failed'
+    default:
+      return 'never'
+  }
+}
+
+export function isRunSettled(status: AutomationRunStatus): boolean {
+  return status !== AutomationRunStatus.RUNNING && status !== AutomationRunStatus.UNSPECIFIED
 }

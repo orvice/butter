@@ -41,34 +41,34 @@ class GetActivityMetricsRequest_Range extends $pb.ProtobufEnum {
   const GetActivityMetricsRequest_Range._(super.value, super.name);
 }
 
-class GetCronExecutionTimeseriesRequest_Range extends $pb.ProtobufEnum {
-  static const GetCronExecutionTimeseriesRequest_Range RANGE_UNSPECIFIED =
-      GetCronExecutionTimeseriesRequest_Range._(
+class GetAutomationRunTimeseriesRequest_Range extends $pb.ProtobufEnum {
+  static const GetAutomationRunTimeseriesRequest_Range RANGE_UNSPECIFIED =
+      GetAutomationRunTimeseriesRequest_Range._(
           0, _omitEnumNames ? '' : 'RANGE_UNSPECIFIED');
-  static const GetCronExecutionTimeseriesRequest_Range RANGE_1D =
-      GetCronExecutionTimeseriesRequest_Range._(
+  static const GetAutomationRunTimeseriesRequest_Range RANGE_1D =
+      GetAutomationRunTimeseriesRequest_Range._(
           1, _omitEnumNames ? '' : 'RANGE_1D');
-  static const GetCronExecutionTimeseriesRequest_Range RANGE_7D =
-      GetCronExecutionTimeseriesRequest_Range._(
+  static const GetAutomationRunTimeseriesRequest_Range RANGE_7D =
+      GetAutomationRunTimeseriesRequest_Range._(
           2, _omitEnumNames ? '' : 'RANGE_7D');
-  static const GetCronExecutionTimeseriesRequest_Range RANGE_30D =
-      GetCronExecutionTimeseriesRequest_Range._(
+  static const GetAutomationRunTimeseriesRequest_Range RANGE_30D =
+      GetAutomationRunTimeseriesRequest_Range._(
           3, _omitEnumNames ? '' : 'RANGE_30D');
 
-  static const $core.List<GetCronExecutionTimeseriesRequest_Range> values =
-      <GetCronExecutionTimeseriesRequest_Range>[
+  static const $core.List<GetAutomationRunTimeseriesRequest_Range> values =
+      <GetAutomationRunTimeseriesRequest_Range>[
     RANGE_UNSPECIFIED,
     RANGE_1D,
     RANGE_7D,
     RANGE_30D,
   ];
 
-  static final $core.List<GetCronExecutionTimeseriesRequest_Range?> _byValue =
+  static final $core.List<GetAutomationRunTimeseriesRequest_Range?> _byValue =
       $pb.ProtobufEnum.$_initByValueList(values, 3);
-  static GetCronExecutionTimeseriesRequest_Range? valueOf($core.int value) =>
+  static GetAutomationRunTimeseriesRequest_Range? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
-  const GetCronExecutionTimeseriesRequest_Range._(super.value, super.name);
+  const GetAutomationRunTimeseriesRequest_Range._(super.value, super.name);
 }
 
 class ComponentHealth_Status extends $pb.ProtobufEnum {

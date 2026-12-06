@@ -15,51 +15,51 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'automation.pb.dart' as $2;
+import 'automation.pb.dart' as $3;
 import 'automation.pbjson.dart';
 
 export 'automation.pb.dart';
 
 abstract class AutomationServiceBase extends $pb.GeneratedService {
-  $async.Future<$2.ListAutomationsResponse> listAutomations(
-      $pb.ServerContext ctx, $2.ListAutomationsRequest request);
-  $async.Future<$2.GetAutomationResponse> getAutomation(
-      $pb.ServerContext ctx, $2.GetAutomationRequest request);
-  $async.Future<$2.CreateAutomationResponse> createAutomation(
-      $pb.ServerContext ctx, $2.CreateAutomationRequest request);
-  $async.Future<$2.UpdateAutomationResponse> updateAutomation(
-      $pb.ServerContext ctx, $2.UpdateAutomationRequest request);
-  $async.Future<$2.DeleteAutomationResponse> deleteAutomation(
-      $pb.ServerContext ctx, $2.DeleteAutomationRequest request);
-  $async.Future<$2.RunAutomationNowResponse> runAutomationNow(
-      $pb.ServerContext ctx, $2.RunAutomationNowRequest request);
-  $async.Future<$2.ListAutomationRunsResponse> listAutomationRuns(
-      $pb.ServerContext ctx, $2.ListAutomationRunsRequest request);
-  $async.Future<$2.GetAutomationRunResponse> getAutomationRun(
-      $pb.ServerContext ctx, $2.GetAutomationRunRequest request);
-  $async.Future<$2.ListAutomationStepRunsResponse> listAutomationStepRuns(
-      $pb.ServerContext ctx, $2.ListAutomationStepRunsRequest request);
+  $async.Future<$3.ListAutomationsResponse> listAutomations(
+      $pb.ServerContext ctx, $3.ListAutomationsRequest request);
+  $async.Future<$3.GetAutomationResponse> getAutomation(
+      $pb.ServerContext ctx, $3.GetAutomationRequest request);
+  $async.Future<$3.CreateAutomationResponse> createAutomation(
+      $pb.ServerContext ctx, $3.CreateAutomationRequest request);
+  $async.Future<$3.UpdateAutomationResponse> updateAutomation(
+      $pb.ServerContext ctx, $3.UpdateAutomationRequest request);
+  $async.Future<$3.DeleteAutomationResponse> deleteAutomation(
+      $pb.ServerContext ctx, $3.DeleteAutomationRequest request);
+  $async.Future<$3.RunAutomationNowResponse> runAutomationNow(
+      $pb.ServerContext ctx, $3.RunAutomationNowRequest request);
+  $async.Future<$3.ListAutomationRunsResponse> listAutomationRuns(
+      $pb.ServerContext ctx, $3.ListAutomationRunsRequest request);
+  $async.Future<$3.GetAutomationRunResponse> getAutomationRun(
+      $pb.ServerContext ctx, $3.GetAutomationRunRequest request);
+  $async.Future<$3.ListAutomationStepRunsResponse> listAutomationStepRuns(
+      $pb.ServerContext ctx, $3.ListAutomationStepRunsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListAutomations':
-        return $2.ListAutomationsRequest();
+        return $3.ListAutomationsRequest();
       case 'GetAutomation':
-        return $2.GetAutomationRequest();
+        return $3.GetAutomationRequest();
       case 'CreateAutomation':
-        return $2.CreateAutomationRequest();
+        return $3.CreateAutomationRequest();
       case 'UpdateAutomation':
-        return $2.UpdateAutomationRequest();
+        return $3.UpdateAutomationRequest();
       case 'DeleteAutomation':
-        return $2.DeleteAutomationRequest();
+        return $3.DeleteAutomationRequest();
       case 'RunAutomationNow':
-        return $2.RunAutomationNowRequest();
+        return $3.RunAutomationNowRequest();
       case 'ListAutomationRuns':
-        return $2.ListAutomationRunsRequest();
+        return $3.ListAutomationRunsRequest();
       case 'GetAutomationRun':
-        return $2.GetAutomationRunRequest();
+        return $3.GetAutomationRunRequest();
       case 'ListAutomationStepRuns':
-        return $2.ListAutomationStepRunsRequest();
+        return $3.ListAutomationStepRunsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -69,24 +69,24 @@ abstract class AutomationServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListAutomations':
-        return listAutomations(ctx, request as $2.ListAutomationsRequest);
+        return listAutomations(ctx, request as $3.ListAutomationsRequest);
       case 'GetAutomation':
-        return getAutomation(ctx, request as $2.GetAutomationRequest);
+        return getAutomation(ctx, request as $3.GetAutomationRequest);
       case 'CreateAutomation':
-        return createAutomation(ctx, request as $2.CreateAutomationRequest);
+        return createAutomation(ctx, request as $3.CreateAutomationRequest);
       case 'UpdateAutomation':
-        return updateAutomation(ctx, request as $2.UpdateAutomationRequest);
+        return updateAutomation(ctx, request as $3.UpdateAutomationRequest);
       case 'DeleteAutomation':
-        return deleteAutomation(ctx, request as $2.DeleteAutomationRequest);
+        return deleteAutomation(ctx, request as $3.DeleteAutomationRequest);
       case 'RunAutomationNow':
-        return runAutomationNow(ctx, request as $2.RunAutomationNowRequest);
+        return runAutomationNow(ctx, request as $3.RunAutomationNowRequest);
       case 'ListAutomationRuns':
-        return listAutomationRuns(ctx, request as $2.ListAutomationRunsRequest);
+        return listAutomationRuns(ctx, request as $3.ListAutomationRunsRequest);
       case 'GetAutomationRun':
-        return getAutomationRun(ctx, request as $2.GetAutomationRunRequest);
+        return getAutomationRun(ctx, request as $3.GetAutomationRunRequest);
       case 'ListAutomationStepRuns':
         return listAutomationStepRuns(
-            ctx, request as $2.ListAutomationStepRunsRequest);
+            ctx, request as $3.ListAutomationStepRunsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

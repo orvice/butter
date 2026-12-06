@@ -196,6 +196,39 @@ func (m *Automation) validate(all bool) error {
 		}
 	}
 
+	if all {
+		switch v := interface{}(m.GetDelivery()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, AutomationValidationError{
+					field:  "Delivery",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, AutomationValidationError{
+					field:  "Delivery",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetDelivery()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return AutomationValidationError{
+				field:  "Delivery",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for NotifyOn
+
+	// no validation rules for Version
+
 	// no validation rules for Metadata
 
 	if all {
@@ -525,6 +558,116 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = AutomationTriggerValidationError{}
+
+// Validate checks the field values on AutomationDelivery with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *AutomationDelivery) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on AutomationDelivery with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// AutomationDeliveryMultiError, or nil if none found.
+func (m *AutomationDelivery) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *AutomationDelivery) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Type
+
+	// no validation rules for WebhookUrl
+
+	// no validation rules for NotifyGroupName
+
+	// no validation rules for TelegramDestinationId
+
+	if len(errors) > 0 {
+		return AutomationDeliveryMultiError(errors)
+	}
+
+	return nil
+}
+
+// AutomationDeliveryMultiError is an error wrapping multiple validation errors
+// returned by AutomationDelivery.ValidateAll() if the designated constraints
+// aren't met.
+type AutomationDeliveryMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m AutomationDeliveryMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m AutomationDeliveryMultiError) AllErrors() []error { return m }
+
+// AutomationDeliveryValidationError is the validation error returned by
+// AutomationDelivery.Validate if the designated constraints aren't met.
+type AutomationDeliveryValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e AutomationDeliveryValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e AutomationDeliveryValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e AutomationDeliveryValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e AutomationDeliveryValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e AutomationDeliveryValidationError) ErrorName() string {
+	return "AutomationDeliveryValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e AutomationDeliveryValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sAutomationDelivery.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = AutomationDeliveryValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = AutomationDeliveryValidationError{}
 
 // Validate checks the field values on AutomationScheduleTrigger with the rules
 // defined in the proto definition for this message. If any rules are
@@ -3002,6 +3145,37 @@ func (m *UpdateAutomationRequest) validate(all bool) error {
 		if err := v.Validate(); err != nil {
 			return UpdateAutomationRequestValidationError{
 				field:  "Automation",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for ExpectedVersion
+
+	if all {
+		switch v := interface{}(m.GetUpdateMask()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, UpdateAutomationRequestValidationError{
+					field:  "UpdateMask",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, UpdateAutomationRequestValidationError{
+					field:  "UpdateMask",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetUpdateMask()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return UpdateAutomationRequestValidationError{
+				field:  "UpdateMask",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}

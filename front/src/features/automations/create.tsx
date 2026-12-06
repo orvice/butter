@@ -1,17 +1,17 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { useCreateCronJob } from '@/api/cron'
+import { useCreateAutomation } from '@/api/automations'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { AutomationForm } from './form'
-import type { CronJob } from '@/types/api'
+import type { Automation } from '@/gen/agents/v1/automation_pb'
 
 export function AutomationCreatePage() {
   const navigate = useNavigate()
-  const createMutation = useCreateCronJob()
+  const createMutation = useCreateAutomation()
 
-  function handleSubmit(job: CronJob) {
-    createMutation.mutate(job, {
+  function handleSubmit(automation: Automation) {
+    createMutation.mutate(automation, {
       onSuccess: () => {
         toast.success('Automation created')
         navigate({ to: '/automations' })
@@ -25,7 +25,7 @@ export function AutomationCreatePage() {
       <PageHeader
         className='max-w-3xl'
         title='Create Automation'
-        subtitle='Run an agent on a schedule and deliver the result to a webhook, channel, or notify group.'
+        subtitle='Run an agent on a schedule and deliver the result to a webhook, Telegram destination, or notify group.'
         breadcrumb={
           <Link to='/automations' className='inline-flex items-center gap-1.5 hover:text-foreground'>
             <ArrowLeft className='size-3.5' />

@@ -88,7 +88,7 @@ export function NotifyGroupList() {
     <Page>
       <PageHeader
         title='Notify Groups'
-        subtitle='Outbound notification targets for cron jobs.'
+        subtitle='Outbound notification targets for automations.'
         actions={
           <Button size='sm' asChild>
             <Link to='/notify-groups/create'>
@@ -111,7 +111,7 @@ export function NotifyGroupList() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title='Delete Notify Group'
-        description='Cron jobs using this group will no longer be able to send notify-group delivery.'
+        description='Automations using this group will no longer be able to send notify-group delivery.'
         loading={deleteMutation.isPending}
         onConfirm={() => {
           if (deleteTarget) {

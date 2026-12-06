@@ -21,6 +21,13 @@ type versionedDefinition struct {
 	version    string
 }
 
+// snapshot clones the stored definition stamped with its current version.
+func (d versionedDefinition) snapshot() *agentsv1.Automation {
+	a := proto.Clone(d.automation).(*agentsv1.Automation)
+	a.Version = d.version
+	return a
+}
+
 func NewMemoryDefinitionRepo() *MemoryDefinitionRepo {
 	return &MemoryDefinitionRepo{byID: make(map[string]versionedDefinition)}
 }
@@ -34,7 +41,7 @@ func (r *MemoryDefinitionRepo) List(_ context.Context, workspaceID string) ([]*a
 	for _, definition := range r.byID {
 		a := definition.automation
 		if a.GetWorkspaceId() == workspaceID {
-			out = append(out, proto.Clone(a).(*agentsv1.Automation))
+			out = append(out, definition.snapshot())
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].GetName() < out[j].GetName() })
@@ -46,8 +53,7 @@ func (r *MemoryDefinitionRepo) ListAll(_ context.Context) ([]*agentsv1.Automatio
 	defer r.mu.RUnlock()
 	out := make([]*agentsv1.Automation, 0, len(r.byID))
 	for _, definition := range r.byID {
-		a := definition.automation
-		out = append(out, proto.Clone(a).(*agentsv1.Automation))
+		out = append(out, definition.snapshot())
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].GetWorkspaceId() == out[j].GetWorkspaceId() {
@@ -70,7 +76,7 @@ func (r *MemoryDefinitionRepo) GetVersioned(_ context.Context, workspaceID, name
 	if !ok {
 		return nil, "", ErrAutomationNotFound
 	}
-	return proto.Clone(definition.automation).(*agentsv1.Automation), definition.version, nil
+	return definition.snapshot(), definition.version, nil
 }
 
 func (r *MemoryDefinitionRepo) Create(_ context.Context, automation *agentsv1.Automation) error {
@@ -121,7 +127,7 @@ func (r *MemoryDefinitionRepo) Delete(_ context.Context, workspaceID, name strin
 		return nil, ErrAutomationNotFound
 	}
 	delete(r.byID, id)
-	return proto.Clone(a.automation).(*agentsv1.Automation), nil
+	return a.snapshot(), nil
 }
 
 type MemoryRunRepo struct {
@@ -175,6 +181,33 @@ func (r *MemoryRunRepo) List(_ context.Context, workspaceID, automationName stri
 	})
 	page, next := paginateRuns(out, pageSize, pageToken)
 	return page, next, nil
+}
+
+func (r *MemoryRunRepo) ListByTimeRange(_ context.Context, workspaceID, automationName string, start, end time.Time) ([]*agentsv1.AutomationRun, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*agentsv1.AutomationRun, 0)
+	for _, run := range r.byID {
+		if workspaceID != "" && run.GetWorkspaceId() != workspaceID {
+			continue
+		}
+		if automationName != "" && run.GetAutomationName() != automationName {
+			continue
+		}
+		started := run.GetStartedAt().AsTime()
+		if started.Before(start) || !started.Before(end) {
+			continue
+		}
+		out = append(out, proto.Clone(run).(*agentsv1.AutomationRun))
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		ti, tj := out[i].GetStartedAt().AsTime(), out[j].GetStartedAt().AsTime()
+		if ti.Equal(tj) {
+			return out[i].GetId() < out[j].GetId()
+		}
+		return ti.Before(tj)
+	})
+	return out, nil
 }
 
 func (r *MemoryRunRepo) ListStaleRunning(_ context.Context, before time.Time) ([]*agentsv1.AutomationRun, error) {

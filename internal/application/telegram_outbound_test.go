@@ -22,19 +22,19 @@ import (
 // reference repositories the deletion guard consults.
 type outboundFixture struct {
 	*telegramFixture
-	notify  *NotifyGroupServiceServer
-	cronJob *fakeCronJobLister
-	sender  *telegramsend.Sender
-	channel *agentsv1.TelegramChannel
-	dest    *agentsv1.TelegramDestination
+	notify     *NotifyGroupServiceServer
+	automation *fakeAutomationLister
+	sender     *telegramsend.Sender
+	channel    *agentsv1.TelegramChannel
+	dest       *agentsv1.TelegramDestination
 }
 
-type fakeCronJobLister struct {
-	jobs []*agentsv1.CronJob
+type fakeAutomationLister struct {
+	automations []*agentsv1.Automation
 }
 
-func (f *fakeCronJobLister) List(context.Context, string) ([]*agentsv1.CronJob, error) {
-	return f.jobs, nil
+func (f *fakeAutomationLister) List(context.Context, string) ([]*agentsv1.Automation, error) {
+	return f.automations, nil
 }
 
 func newOutboundFixture(t *testing.T) *outboundFixture {
@@ -62,15 +62,15 @@ func newOutboundFixture(t *testing.T) *outboundFixture {
 	sender := telegramsend.New(base.repo, keyring, base.bots.Factory())
 	notify := NewNotifyGroupServiceServer(configmemory.New())
 	notify.SetTelegramRepo(base.repo)
-	cronJobs := &fakeCronJobLister{}
+	automations := &fakeAutomationLister{}
 
 	base.destinations.SetSender(sender)
-	base.destinations.SetReferenceRepos(notifyGroupRepoOf(notify), cronJobs)
+	base.destinations.SetReferenceRepos(notifyGroupRepoOf(notify), automations)
 
 	return &outboundFixture{
 		telegramFixture: base,
 		notify:          notify,
-		cronJob:         cronJobs,
+		automation:      automations,
 		sender:          sender,
 		channel:         channel,
 		dest:            dest,
@@ -258,72 +258,43 @@ func TestNotifyGroupRejectsUnknownOrUnusableDestinations(t *testing.T) {
 	}
 }
 
-// --- Cron ------------------------------------------------------------------
+// --- Automation ------------------------------------------------------------
 
-func TestCronDeliveryValidatesTheDestination(t *testing.T) {
+func TestAutomationDeliveryValidatesTheDestination(t *testing.T) {
 	fx := newOutboundFixture(t)
-	svc := &CronJobServiceServer{}
+	svc := NewAutomationServiceServer()
 	svc.SetTelegramRepo(fx.repo)
 
-	if err := svc.validateDelivery(t.Context(), "ws-a", &agentsv1.CronJob{
-		Delivery: &agentsv1.CronDelivery{
-			Type:                  agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION,
-			TelegramDestinationId: fx.dest.GetId(),
-		},
-	}); err != nil {
+	deliveryTo := func(id string) *agentsv1.AutomationDelivery {
+		return &agentsv1.AutomationDelivery{
+			Type:                  agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION,
+			TelegramDestinationId: id,
+		}
+	}
+	if err := svc.validateDelivery(t.Context(), "ws-a", deliveryTo(fx.dest.GetId())); err != nil {
 		t.Fatalf("valid destination: %v", err)
 	}
-
-	err := svc.validateDelivery(t.Context(), "ws-a", &agentsv1.CronJob{
-		Delivery: &agentsv1.CronDelivery{
-			Type:                  agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION,
-			TelegramDestinationId: "no-such-destination",
-		},
-	})
+	err := svc.validateDelivery(t.Context(), "ws-a", deliveryTo("no-such-destination"))
 	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 		t.Fatalf("unknown destination: code = %v, want InvalidArgument", code)
 	}
-
 	// Cross-workspace references must not resolve.
-	err = svc.validateDelivery(t.Context(), "ws-b", &agentsv1.CronJob{
-		Delivery: &agentsv1.CronDelivery{
-			Type:                  agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION,
-			TelegramDestinationId: fx.dest.GetId(),
-		},
-	})
+	err = svc.validateDelivery(t.Context(), "ws-b", deliveryTo(fx.dest.GetId()))
 	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 		t.Fatalf("cross-workspace: code = %v, want InvalidArgument", code)
 	}
 }
 
-// The legacy channel-name + chat-id form is no longer a working Telegram path
-// for new or edited jobs.
-func TestCronRejectsLegacyChannelDelivery(t *testing.T) {
-	svc := &CronJobServiceServer{}
-
-	err := svc.validateDelivery(t.Context(), "ws-a", &agentsv1.CronJob{
-		Delivery: &agentsv1.CronDelivery{
-			Type:        agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_CHANNEL,
-			ChannelName: "legacy", ChatId: "-100",
-		},
-	})
-	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
-		t.Fatalf("code = %v, want InvalidArgument", code)
-	}
-}
-
 // Non-Telegram delivery types are untouched.
-func TestCronStillAcceptsOtherDeliveryTypes(t *testing.T) {
-	svc := &CronJobServiceServer{}
+func TestAutomationStillAcceptsOtherDeliveryTypes(t *testing.T) {
+	svc := NewAutomationServiceServer()
 
-	for _, deliveryType := range []agentsv1.CronDeliveryType{
-		agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_LOG,
-		agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_WEBHOOK,
-		agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_NOTIFY_GROUP,
+	for _, deliveryType := range []agentsv1.AutomationDeliveryType{
+		agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_LOG,
+		agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_WEBHOOK,
+		agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP,
 	} {
-		if err := svc.validateDelivery(t.Context(), "ws-a", &agentsv1.CronJob{
-			Delivery: &agentsv1.CronDelivery{Type: deliveryType},
-		}); err != nil {
+		if err := svc.validateDelivery(t.Context(), "ws-a", &agentsv1.AutomationDelivery{Type: deliveryType}); err != nil {
 			t.Errorf("%v: %v", deliveryType, err)
 		}
 	}
@@ -339,10 +310,10 @@ func TestDeleteDestinationIsBlockedByReferences(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("CreateNotifyGroup: %v", err)
 	}
-	fx.cronJob.jobs = []*agentsv1.CronJob{{
+	fx.automation.automations = []*agentsv1.Automation{{
 		Name: "nightly",
-		Delivery: &agentsv1.CronDelivery{
-			Type:                  agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION,
+		Delivery: &agentsv1.AutomationDelivery{
+			Type:                  agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION,
 			TelegramDestinationId: fx.dest.GetId(),
 		},
 	}}
@@ -356,17 +327,17 @@ func TestDeleteDestinationIsBlockedByReferences(t *testing.T) {
 	if !strings.Contains(err.Error(), "notify group ops") {
 		t.Errorf("error should name the notify group, got %q", err.Error())
 	}
-	if !strings.Contains(err.Error(), "cron job nightly") {
-		t.Errorf("error should name the cron job, got %q", err.Error())
+	if !strings.Contains(err.Error(), "automation nightly") {
+		t.Errorf("error should name the automation, got %q", err.Error())
 	}
 }
 
 func TestDeleteDestinationSucceedsOnceReferencesAreRemoved(t *testing.T) {
 	fx := newOutboundFixture(t)
-	fx.cronJob.jobs = []*agentsv1.CronJob{{
+	fx.automation.automations = []*agentsv1.Automation{{
 		Name: "nightly",
-		Delivery: &agentsv1.CronDelivery{
-			Type:                  agentsv1.CronDeliveryType_CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION,
+		Delivery: &agentsv1.AutomationDelivery{
+			Type:                  agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION,
 			TelegramDestinationId: fx.dest.GetId(),
 		},
 	}}
@@ -375,7 +346,7 @@ func TestDeleteDestinationSucceedsOnceReferencesAreRemoved(t *testing.T) {
 		t.Fatal("expected the referenced destination to be protected")
 	}
 
-	fx.cronJob.jobs = nil
+	fx.automation.automations = nil
 	if _, err := fx.destinations.DeleteTelegramDestination(ctxAs("owner", "owner", "ws-a"),
 		connect.NewRequest(&agentsv1.DeleteTelegramDestinationRequest{Id: fx.dest.GetId()})); err != nil {
 		t.Fatalf("DeleteTelegramDestination: %v", err)

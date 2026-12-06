@@ -182,7 +182,7 @@ class GetActivityMetricsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearAgentRunsFailed() => $_clearField(2);
 
-  /// Cron / automation executions that started within the window.
+  /// Automation runs that started within the window.
   @$pb.TagNumber(3)
   $core.int get automationRuns => $_getIZ(2);
   @$pb.TagNumber(3)
@@ -226,172 +226,172 @@ class GetActivityMetricsResponse extends $pb.GeneratedMessage {
   $0.Timestamp ensureWindowEnd() => $_ensure(5);
 }
 
-class GetCronExecutionTimeseriesRequest extends $pb.GeneratedMessage {
-  factory GetCronExecutionTimeseriesRequest({
-    GetCronExecutionTimeseriesRequest_Range? range,
-    $core.String? jobName,
+class GetAutomationRunTimeseriesRequest extends $pb.GeneratedMessage {
+  factory GetAutomationRunTimeseriesRequest({
+    GetAutomationRunTimeseriesRequest_Range? range,
+    $core.String? automationName,
   }) {
-    final result = GetCronExecutionTimeseriesRequest._();
+    final result = GetAutomationRunTimeseriesRequest._();
     if (range != null) result.range = range;
-    if (jobName != null) result.jobName = jobName;
+    if (automationName != null) result.automationName = automationName;
     return result;
   }
 
-  GetCronExecutionTimeseriesRequest._();
+  GetAutomationRunTimeseriesRequest._();
 
-  factory GetCronExecutionTimeseriesRequest.fromBuffer(
+  factory GetAutomationRunTimeseriesRequest.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCronExecutionTimeseriesRequest()..mergeFromBuffer(data, registry);
-  factory GetCronExecutionTimeseriesRequest.fromJson($core.String json,
+      GetAutomationRunTimeseriesRequest()..mergeFromBuffer(data, registry);
+  factory GetAutomationRunTimeseriesRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCronExecutionTimeseriesRequest()..mergeFromJson(json, registry);
+      GetAutomationRunTimeseriesRequest()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'GetCronExecutionTimeseriesRequest',
+      _omitMessageNames ? '' : 'GetAutomationRunTimeseriesRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: GetCronExecutionTimeseriesRequest.$_createMessage)
-    ..aE<GetCronExecutionTimeseriesRequest_Range>(
+      createEmptyInstance: GetAutomationRunTimeseriesRequest.$_createMessage)
+    ..aE<GetAutomationRunTimeseriesRequest_Range>(
         1, _omitFieldNames ? '' : 'range',
-        enumValues: GetCronExecutionTimeseriesRequest_Range.values)
-    ..aOS(2, _omitFieldNames ? '' : 'jobName')
+        enumValues: GetAutomationRunTimeseriesRequest_Range.values)
+    ..aOS(2, _omitFieldNames ? '' : 'automationName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetCronExecutionTimeseriesRequest clone() => deepCopy();
+  GetAutomationRunTimeseriesRequest clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetCronExecutionTimeseriesRequest copyWith(
-          void Function(GetCronExecutionTimeseriesRequest) updates) =>
+  GetAutomationRunTimeseriesRequest copyWith(
+          void Function(GetAutomationRunTimeseriesRequest) updates) =>
       super.copyWith((message) =>
-              updates(message as GetCronExecutionTimeseriesRequest))
-          as GetCronExecutionTimeseriesRequest;
+              updates(message as GetAutomationRunTimeseriesRequest))
+          as GetAutomationRunTimeseriesRequest;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
   @$core.Deprecated(
-      'Use GetCronExecutionTimeseriesRequest() / GetCronExecutionTimeseriesRequest.new instead')
-  static GetCronExecutionTimeseriesRequest create() =>
-      GetCronExecutionTimeseriesRequest._();
+      'Use GetAutomationRunTimeseriesRequest() / GetAutomationRunTimeseriesRequest.new instead')
+  static GetAutomationRunTimeseriesRequest create() =>
+      GetAutomationRunTimeseriesRequest._();
   static $pb.GeneratedMessage $_createMessage() =>
-      GetCronExecutionTimeseriesRequest._();
+      GetAutomationRunTimeseriesRequest._();
   @$core.override
-  GetCronExecutionTimeseriesRequest createEmptyInstance() =>
-      GetCronExecutionTimeseriesRequest._();
+  GetAutomationRunTimeseriesRequest createEmptyInstance() =>
+      GetAutomationRunTimeseriesRequest._();
   @$core.pragma('dart2js:noInline')
-  static GetCronExecutionTimeseriesRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetCronExecutionTimeseriesRequest>(
-          GetCronExecutionTimeseriesRequest.$_createMessage);
-  static GetCronExecutionTimeseriesRequest? _defaultInstance;
+  static GetAutomationRunTimeseriesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAutomationRunTimeseriesRequest>(
+          GetAutomationRunTimeseriesRequest.$_createMessage);
+  static GetAutomationRunTimeseriesRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  GetCronExecutionTimeseriesRequest_Range get range => $_getN(0);
+  GetAutomationRunTimeseriesRequest_Range get range => $_getN(0);
   @$pb.TagNumber(1)
-  set range(GetCronExecutionTimeseriesRequest_Range value) =>
+  set range(GetAutomationRunTimeseriesRequest_Range value) =>
       $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasRange() => $_has(0);
   @$pb.TagNumber(1)
   void clearRange() => $_clearField(1);
 
-  /// Optional: filter by job name.
+  /// Optional: filter by automation name.
   @$pb.TagNumber(2)
-  $core.String get jobName => $_getSZ(1);
+  $core.String get automationName => $_getSZ(1);
   @$pb.TagNumber(2)
-  set jobName($core.String value) => $_setString(1, value);
+  set automationName($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasJobName() => $_has(1);
+  $core.bool hasAutomationName() => $_has(1);
   @$pb.TagNumber(2)
-  void clearJobName() => $_clearField(2);
+  void clearAutomationName() => $_clearField(2);
 }
 
-class GetCronExecutionTimeseriesResponse extends $pb.GeneratedMessage {
-  factory GetCronExecutionTimeseriesResponse({
-    $core.Iterable<CronExecutionBucket>? buckets,
+class GetAutomationRunTimeseriesResponse extends $pb.GeneratedMessage {
+  factory GetAutomationRunTimeseriesResponse({
+    $core.Iterable<AutomationRunBucket>? buckets,
   }) {
-    final result = GetCronExecutionTimeseriesResponse._();
+    final result = GetAutomationRunTimeseriesResponse._();
     if (buckets != null) result.buckets.addAll(buckets);
     return result;
   }
 
-  GetCronExecutionTimeseriesResponse._();
+  GetAutomationRunTimeseriesResponse._();
 
-  factory GetCronExecutionTimeseriesResponse.fromBuffer(
+  factory GetAutomationRunTimeseriesResponse.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCronExecutionTimeseriesResponse()..mergeFromBuffer(data, registry);
-  factory GetCronExecutionTimeseriesResponse.fromJson($core.String json,
+      GetAutomationRunTimeseriesResponse()..mergeFromBuffer(data, registry);
+  factory GetAutomationRunTimeseriesResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCronExecutionTimeseriesResponse()..mergeFromJson(json, registry);
+      GetAutomationRunTimeseriesResponse()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'GetCronExecutionTimeseriesResponse',
+      _omitMessageNames ? '' : 'GetAutomationRunTimeseriesResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: GetCronExecutionTimeseriesResponse.$_createMessage)
-    ..pPM<CronExecutionBucket>(1, _omitFieldNames ? '' : 'buckets',
-        subBuilder: CronExecutionBucket.$_createMessage)
+      createEmptyInstance: GetAutomationRunTimeseriesResponse.$_createMessage)
+    ..pPM<AutomationRunBucket>(1, _omitFieldNames ? '' : 'buckets',
+        subBuilder: AutomationRunBucket.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetCronExecutionTimeseriesResponse clone() => deepCopy();
+  GetAutomationRunTimeseriesResponse clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  GetCronExecutionTimeseriesResponse copyWith(
-          void Function(GetCronExecutionTimeseriesResponse) updates) =>
+  GetAutomationRunTimeseriesResponse copyWith(
+          void Function(GetAutomationRunTimeseriesResponse) updates) =>
       super.copyWith((message) =>
-              updates(message as GetCronExecutionTimeseriesResponse))
-          as GetCronExecutionTimeseriesResponse;
+              updates(message as GetAutomationRunTimeseriesResponse))
+          as GetAutomationRunTimeseriesResponse;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
   @$core.Deprecated(
-      'Use GetCronExecutionTimeseriesResponse() / GetCronExecutionTimeseriesResponse.new instead')
-  static GetCronExecutionTimeseriesResponse create() =>
-      GetCronExecutionTimeseriesResponse._();
+      'Use GetAutomationRunTimeseriesResponse() / GetAutomationRunTimeseriesResponse.new instead')
+  static GetAutomationRunTimeseriesResponse create() =>
+      GetAutomationRunTimeseriesResponse._();
   static $pb.GeneratedMessage $_createMessage() =>
-      GetCronExecutionTimeseriesResponse._();
+      GetAutomationRunTimeseriesResponse._();
   @$core.override
-  GetCronExecutionTimeseriesResponse createEmptyInstance() =>
-      GetCronExecutionTimeseriesResponse._();
+  GetAutomationRunTimeseriesResponse createEmptyInstance() =>
+      GetAutomationRunTimeseriesResponse._();
   @$core.pragma('dart2js:noInline')
-  static GetCronExecutionTimeseriesResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetCronExecutionTimeseriesResponse>(
-          GetCronExecutionTimeseriesResponse.$_createMessage);
-  static GetCronExecutionTimeseriesResponse? _defaultInstance;
+  static GetAutomationRunTimeseriesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAutomationRunTimeseriesResponse>(
+          GetAutomationRunTimeseriesResponse.$_createMessage);
+  static GetAutomationRunTimeseriesResponse? _defaultInstance;
 
   /// Oldest bucket first.
   @$pb.TagNumber(1)
-  $pb.PbList<CronExecutionBucket> get buckets => $_getList(0);
+  $pb.PbList<AutomationRunBucket> get buckets => $_getList(0);
 }
 
-class CronExecutionBucket extends $pb.GeneratedMessage {
-  factory CronExecutionBucket({
+class AutomationRunBucket extends $pb.GeneratedMessage {
+  factory AutomationRunBucket({
     $0.Timestamp? start,
     $core.int? success,
     $core.int? error,
   }) {
-    final result = CronExecutionBucket._();
+    final result = AutomationRunBucket._();
     if (start != null) result.start = start;
     if (success != null) result.success = success;
     if (error != null) result.error = error;
     return result;
   }
 
-  CronExecutionBucket._();
+  AutomationRunBucket._();
 
-  factory CronExecutionBucket.fromBuffer($core.List<$core.int> data,
+  factory AutomationRunBucket.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CronExecutionBucket()..mergeFromBuffer(data, registry);
-  factory CronExecutionBucket.fromJson($core.String json,
+      AutomationRunBucket()..mergeFromBuffer(data, registry);
+  factory AutomationRunBucket.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CronExecutionBucket()..mergeFromJson(json, registry);
+      AutomationRunBucket()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'CronExecutionBucket',
+      _omitMessageNames ? '' : 'AutomationRunBucket',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: CronExecutionBucket.$_createMessage)
+      createEmptyInstance: AutomationRunBucket.$_createMessage)
     ..aOM<$0.Timestamp>(1, _omitFieldNames ? '' : 'start',
         subBuilder: $0.Timestamp.$_createMessage)
     ..aI(2, _omitFieldNames ? '' : 'success')
@@ -399,27 +399,27 @@ class CronExecutionBucket extends $pb.GeneratedMessage {
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  CronExecutionBucket clone() => deepCopy();
+  AutomationRunBucket clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  CronExecutionBucket copyWith(void Function(CronExecutionBucket) updates) =>
-      super.copyWith((message) => updates(message as CronExecutionBucket))
-          as CronExecutionBucket;
+  AutomationRunBucket copyWith(void Function(AutomationRunBucket) updates) =>
+      super.copyWith((message) => updates(message as AutomationRunBucket))
+          as AutomationRunBucket;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
   @$core
-      .Deprecated('Use CronExecutionBucket() / CronExecutionBucket.new instead')
-  static CronExecutionBucket create() => CronExecutionBucket._();
-  static $pb.GeneratedMessage $_createMessage() => CronExecutionBucket._();
+      .Deprecated('Use AutomationRunBucket() / AutomationRunBucket.new instead')
+  static AutomationRunBucket create() => AutomationRunBucket._();
+  static $pb.GeneratedMessage $_createMessage() => AutomationRunBucket._();
   @$core.override
-  CronExecutionBucket createEmptyInstance() => CronExecutionBucket._();
+  AutomationRunBucket createEmptyInstance() => AutomationRunBucket._();
   @$core.pragma('dart2js:noInline')
-  static CronExecutionBucket getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CronExecutionBucket>(
-          CronExecutionBucket.$_createMessage);
-  static CronExecutionBucket? _defaultInstance;
+  static AutomationRunBucket getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AutomationRunBucket>(
+          AutomationRunBucket.$_createMessage);
+  static AutomationRunBucket? _defaultInstance;
 
   @$pb.TagNumber(1)
   $0.Timestamp get start => $_getN(0);
@@ -669,7 +669,7 @@ class ActivityEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearKind() => $_clearField(2);
 
-  /// Agent / cron job / webhook id that produced the event.
+  /// Agent / automation / webhook id that produced the event.
   @$pb.TagNumber(3)
   $core.String get actor => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -859,7 +859,7 @@ class OverviewCounts extends $pb.GeneratedMessage {
     $core.int? connectedDaemons,
     $core.int? remoteAgents,
     $core.int? channels,
-    $core.int? cronJobs,
+    $core.int? automations,
     $core.int? activeSessions,
   }) {
     final result = OverviewCounts._();
@@ -868,7 +868,7 @@ class OverviewCounts extends $pb.GeneratedMessage {
     if (connectedDaemons != null) result.connectedDaemons = connectedDaemons;
     if (remoteAgents != null) result.remoteAgents = remoteAgents;
     if (channels != null) result.channels = channels;
-    if (cronJobs != null) result.cronJobs = cronJobs;
+    if (automations != null) result.automations = automations;
     if (activeSessions != null) result.activeSessions = activeSessions;
     return result;
   }
@@ -891,7 +891,7 @@ class OverviewCounts extends $pb.GeneratedMessage {
     ..aI(3, _omitFieldNames ? '' : 'connectedDaemons')
     ..aI(4, _omitFieldNames ? '' : 'remoteAgents')
     ..aI(5, _omitFieldNames ? '' : 'channels')
-    ..aI(6, _omitFieldNames ? '' : 'cronJobs')
+    ..aI(6, _omitFieldNames ? '' : 'automations')
     ..aI(7, _omitFieldNames ? '' : 'activeSessions')
     ..hasRequiredFields = false;
 
@@ -963,13 +963,13 @@ class OverviewCounts extends $pb.GeneratedMessage {
   void clearChannels() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $core.int get cronJobs => $_getIZ(5);
+  $core.int get automations => $_getIZ(5);
   @$pb.TagNumber(6)
-  set cronJobs($core.int value) => $_setSignedInt32(5, value);
+  set automations($core.int value) => $_setSignedInt32(5, value);
   @$pb.TagNumber(6)
-  $core.bool hasCronJobs() => $_has(5);
+  $core.bool hasAutomations() => $_has(5);
   @$pb.TagNumber(6)
-  void clearCronJobs() => $_clearField(6);
+  void clearAutomations() => $_clearField(6);
 
   /// Total ADK sessions persisted in MongoDB. 0 if the session backend does
   /// not implement counting.
@@ -4328,16 +4328,16 @@ class DashboardServiceApi {
       _client.invoke<GetActivityFeedResponse>(ctx, 'DashboardService',
           'GetActivityFeed', request, GetActivityFeedResponse());
 
-  /// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-  /// suitable for the Overview screen "Cron Executions" chart.
-  $async.Future<GetCronExecutionTimeseriesResponse> getCronExecutionTimeseries(
-          $pb.ClientContext? ctx, GetCronExecutionTimeseriesRequest request) =>
-      _client.invoke<GetCronExecutionTimeseriesResponse>(
+  /// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+  /// suitable for the Overview screen "Automation Runs" chart.
+  $async.Future<GetAutomationRunTimeseriesResponse> getAutomationRunTimeseries(
+          $pb.ClientContext? ctx, GetAutomationRunTimeseriesRequest request) =>
+      _client.invoke<GetAutomationRunTimeseriesResponse>(
           ctx,
           'DashboardService',
-          'GetCronExecutionTimeseries',
+          'GetAutomationRunTimeseries',
           request,
-          GetCronExecutionTimeseriesResponse());
+          GetAutomationRunTimeseriesResponse());
 
   /// GetActivityMetrics returns run-volume counts over a rolling time window,
   /// suitable for the Overview screen "Activity" metric cards (7d / 30d toggle).

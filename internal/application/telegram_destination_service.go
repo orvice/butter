@@ -23,7 +23,7 @@ import (
 // agentsv1connect.TelegramDestinationServiceHandler (issue #264).
 //
 // A Destination is an address plus the policy for that address. Its address
-// fields are immutable on purpose: Cron jobs and Notify Groups persist a
+// fields are immutable on purpose: Automations and Notify Groups persist a
 // Destination ID, so an editable address would let a metadata change silently
 // redirect every downstream reference to a different chat.
 type TelegramDestinationServiceServer struct {
@@ -31,11 +31,11 @@ type TelegramDestinationServiceServer struct {
 	workspaceRepo workspacerepo.Repository
 	agentRepo     configrepo.AgentRepository
 	modelRepo     configrepo.ModelProviderRepository
-	// notifyRepo and cronRepo back the deletion guard: a Destination that a
-	// Notify Group or Cron job still points at may not be removed.
-	notifyRepo configrepo.NotifyGroupRepository
-	cronRepo   CronJobLister
-	sender     *telegramsend.Sender
+	// notifyRepo and automationRepo back the deletion guard: a Destination
+	// that a Notify Group or Automation still points at may not be removed.
+	notifyRepo     configrepo.NotifyGroupRepository
+	automationRepo AutomationLister
+	sender         *telegramsend.Sender
 	// prefs clears runtime selections when a Destination stops accepting
 	// input, so a re-enabled address does not resume a stale choice.
 	prefs TelegramPreferenceCleaner
@@ -47,11 +47,10 @@ type TelegramPreferenceCleaner interface {
 	DeletePrefix(ctx context.Context, prefix string) error
 }
 
-// CronJobLister is the slice of the cron job repository the deletion guard
-// needs. Declaring it here rather than importing the scheduler keeps the
-// application layer from depending on the runtime package.
-type CronJobLister interface {
-	List(ctx context.Context, workspaceID string) ([]*agentsv1.CronJob, error)
+// AutomationLister is the slice of the automation definition repository the
+// deletion guard needs.
+type AutomationLister interface {
+	List(ctx context.Context, workspaceID string) ([]*agentsv1.Automation, error)
 }
 
 func NewTelegramDestinationServiceServer(repo telegramrepo.Repository) *TelegramDestinationServiceServer {
@@ -71,9 +70,9 @@ func (s *TelegramDestinationServiceServer) SetConfigRepos(agents configrepo.Agen
 
 // SetReferenceRepos wires the repositories consulted before a Destination is
 // deleted.
-func (s *TelegramDestinationServiceServer) SetReferenceRepos(notify configrepo.NotifyGroupRepository, cron CronJobLister) {
+func (s *TelegramDestinationServiceServer) SetReferenceRepos(notify configrepo.NotifyGroupRepository, automations AutomationLister) {
 	s.notifyRepo = notify
-	s.cronRepo = cron
+	s.automationRepo = automations
 }
 
 func (s *TelegramDestinationServiceServer) SetSender(sender *telegramsend.Sender) {
@@ -358,7 +357,7 @@ func (s *TelegramDestinationServiceServer) DeleteTelegramDestination(ctx context
 	return connect.NewResponse(&agentsv1.DeleteTelegramDestinationResponse{}), nil
 }
 
-// referencesTo lists the Notify Groups and Cron jobs pointing at a
+// referencesTo lists the Notify Groups and Automations pointing at a
 // Destination, in a form suitable for an error message.
 func (s *TelegramDestinationServiceServer) referencesTo(ctx context.Context, workspaceID, destinationID string) ([]string, error) {
 	var refs []string
@@ -376,14 +375,14 @@ func (s *TelegramDestinationServiceServer) referencesTo(ctx context.Context, wor
 			}
 		}
 	}
-	if s.cronRepo != nil {
-		jobs, err := s.cronRepo.List(ctx, workspaceID)
+	if s.automationRepo != nil {
+		automations, err := s.automationRepo.List(ctx, workspaceID)
 		if err != nil {
 			return nil, connectx.InternalWith(err)
 		}
-		for _, job := range jobs {
-			if job.GetDelivery().GetTelegramDestinationId() == destinationID {
-				refs = append(refs, "cron job "+job.GetName())
+		for _, a := range automations {
+			if a.GetDelivery().GetTelegramDestinationId() == destinationID {
+				refs = append(refs, "automation "+a.GetName())
 			}
 		}
 	}

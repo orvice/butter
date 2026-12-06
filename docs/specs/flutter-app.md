@@ -53,7 +53,7 @@
 | 服务端与身份 | App 内填写、保存及修改唯一服务端地址，连接验证；密码登录、已配置 Provider 的 OAuth 登录、登出；会话失效后重新登录；不提供多服务器切换 | AuthService、`/ping` |
 | 个人资料与设置 | 资料、头像上传、修改密码、主题、显示偏好；当前服务器与账户可辨识 | AuthService、uploads REST、Web profile/settings |
 | Workspace | 列表、选择、创建、编辑、删除、成员管理；按服务端实际角色限制操作 | WorkspaceService |
-| 概览 | 数量、健康、活动流、Cron 时序；不得把全局汇总错误标为当前 Workspace 数据 | DashboardService |
+| 概览 | 数量、健康、活动流、Automation 运行时序；不得把全局汇总错误标为当前 Workspace 数据 | DashboardService |
 | 聊天与 thread | Agent 选择、文本/图片、历史、标题、重命名、删除、Detached Run、重连、Stop、失败输入恢复 | AG-UI、SessionService；见 §5 |
 | Agent | 七种类型的创建/编辑；子 Agent 引用、模型、指令、MCP、Skills、文件挂载、Memory、Card Policy、ContextGuard、API 暴露设置等适用字段；状态与调用记录 | AgentService、agent.proto |
 | Agent 生命周期与内容 | 与 Web 当前入口对等的 tombstone/恢复、operation 查询与重试、Git 内容编辑及冲突提示；删除与 purge 不混同 | AgentService、WorkspaceRepoBindingService；ADR-0006/0007 |
@@ -64,8 +64,7 @@
 | ButterBox | CRUD、测试连接、凭证保持/替换/清除（依具体 API）、Pi/Cursor 模型选择；引用阻止删除提示 | ButterBoxService；ADR-0011/0012 |
 | 文件空间与文件 | 与 Web 对等的空间/文件 CRUD、查看、编辑、搜索、版本操作（按现有接口支持）；挂载配置 | AgentFileService、Web agent-files |
 | Session 管理 | 过滤、分页、详情/事件/trace、重命名、删除、回复可授权会话；非 AG-UI session 不强行变成聊天 thread | SessionService、session access policy |
-| Cron | CRUD、启停、立即运行、schedule/时区/策略/投递编辑、执行记录与详情、WAITING_INPUT 查看和通过授权 session 回复 | CronJobService、SessionService；ADR-0003 |
-| Automation | CRUD、conditions、ordered steps、policy、手动运行、run 与 step-run 详情；未接入的 trigger 不显示为可用 | AutomationService |
+| Automation（含定时任务） | CRUD、启停（update mask，仅写 enabled）、立即运行并按同一 run id 查看 run/step-run、schedule/时区/策略/投递编辑（带 `expected_version` 冲突检测，保留表单未展示的字段）、conditions、ordered steps、WAITING_INPUT 查看和通过授权 session 回复；未接入的 trigger 不显示为可用 | AutomationService、SessionService；ADR-0003 |
 | Notify Group | CRUD、所有已支持 target 类型、Telegram Destination 引用；拒绝 legacy raw Telegram 字段 | NotifyGroupService |
 | Telegram | Channel 创建、同 Bot token 轮换、收发状态与预检、Webhook/Long Polling；Destination 精确地址、路由与交互策略、测试发送；processing 列表/详情与仅补发 | Telegram 四组服务；ADR-0008/0009 |
 | Linear | App CRUD、secret 更新、准入名单、运行时限、Installation 安装/查看/移除、入站开关、processing 列表/详情与仅补发 | Linear 三组服务；ADR-0015 |
@@ -189,7 +188,7 @@ mobile/
 ### 功能对等门槛
 
 - §3 每个必选操作都有 App 实现与测试记录，按 member、workspace owner/admin 验证可见性及服务端拒绝；全局 admin 登录时也不得出现范围外的全局管理入口。
-- 管理端不仅能查看：复杂 Workflow、Cron/Automation、Git onboarding/detach、凭证轮换和 Workspace 管理均可在手机上完成。
+- 管理端不仅能查看：复杂 Workflow、Automation、Git onboarding/detach、凭证轮换和 Workspace 管理均可在手机上完成。
 - 全局资源只允许范围内的读取/安装操作；缺少平台配置时如实提示，不要求在 App 修改全局配置才能完成验收。
 - UI 未提供的能力、后端未实现的接口必须明确标为缺口，不能用入口截图替代验收。
 
@@ -222,7 +221,7 @@ mobile/
 2. **基础与资源管理骨架**：脚手架、CI、安全登录、上下文、Workspace、导航、统一列表/表单/错误。
 3. **完整聊天**：历史、图片、Detached Run、跨端 attach/Stop、A2UI、生命周期与失败恢复。
 4. **Agent 与配置**：所有类型/Workflow、模型、MCP/Remote、ButterBox、文件、Memory、Git 内容与生命周期。
-5. **集成与运行**：Telegram、Linear、Cron、Automation、通知、Session、Invocation、Daemon、Dashboard。
+5. **集成与运行**：Telegram、Linear、Automation、通知、Session、Invocation、Daemon、Dashboard。
 6. **完整管理与发布**：Token、个人设置与 Workspace 成员管理、对等矩阵审计、双平台真机、签名分发；不包含全局用户与平台设置管理。
 
 每阶段验收仅代表该阶段完成；协议验证失败先修正设计，不能边做页面边默认协议可用。

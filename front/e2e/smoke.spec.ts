@@ -57,7 +57,7 @@ async function setupAuth(page: Page) {
           agentCount: 0,
           channelCount: 0,
           sessionCount: 0,
-          cronJobCount: 0,
+          automationCount: 0,
         }),
       })
     }
@@ -74,8 +74,8 @@ async function setupAuth(page: Page) {
         modelProviders: [],
         remoteAgents: [],
         notifyGroups: [],
-        cronJobs: [],
-        executions: [],
+        automations: [],
+        runs: [],
         threads: [],
         posts: [],
         tokens: [],

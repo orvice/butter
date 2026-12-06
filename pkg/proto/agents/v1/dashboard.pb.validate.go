@@ -307,23 +307,23 @@ var _ interface {
 	ErrorName() string
 } = GetActivityMetricsResponseValidationError{}
 
-// Validate checks the field values on GetCronExecutionTimeseriesRequest with
+// Validate checks the field values on GetAutomationRunTimeseriesRequest with
 // the rules defined in the proto definition for this message. If any rules
 // are violated, the first error encountered is returned, or nil if there are
 // no violations.
-func (m *GetCronExecutionTimeseriesRequest) Validate() error {
+func (m *GetAutomationRunTimeseriesRequest) Validate() error {
 	return m.validate(false)
 }
 
-// ValidateAll checks the field values on GetCronExecutionTimeseriesRequest
+// ValidateAll checks the field values on GetAutomationRunTimeseriesRequest
 // with the rules defined in the proto definition for this message. If any
 // rules are violated, the result is a list of violation errors wrapped in
-// GetCronExecutionTimeseriesRequestMultiError, or nil if none found.
-func (m *GetCronExecutionTimeseriesRequest) ValidateAll() error {
+// GetAutomationRunTimeseriesRequestMultiError, or nil if none found.
+func (m *GetAutomationRunTimeseriesRequest) ValidateAll() error {
 	return m.validate(true)
 }
 
-func (m *GetCronExecutionTimeseriesRequest) validate(all bool) error {
+func (m *GetAutomationRunTimeseriesRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
@@ -332,23 +332,23 @@ func (m *GetCronExecutionTimeseriesRequest) validate(all bool) error {
 
 	// no validation rules for Range
 
-	// no validation rules for JobName
+	// no validation rules for AutomationName
 
 	if len(errors) > 0 {
-		return GetCronExecutionTimeseriesRequestMultiError(errors)
+		return GetAutomationRunTimeseriesRequestMultiError(errors)
 	}
 
 	return nil
 }
 
-// GetCronExecutionTimeseriesRequestMultiError is an error wrapping multiple
+// GetAutomationRunTimeseriesRequestMultiError is an error wrapping multiple
 // validation errors returned by
-// GetCronExecutionTimeseriesRequest.ValidateAll() if the designated
+// GetAutomationRunTimeseriesRequest.ValidateAll() if the designated
 // constraints aren't met.
-type GetCronExecutionTimeseriesRequestMultiError []error
+type GetAutomationRunTimeseriesRequestMultiError []error
 
 // Error returns a concatenation of all the error messages it wraps.
-func (m GetCronExecutionTimeseriesRequestMultiError) Error() string {
+func (m GetAutomationRunTimeseriesRequestMultiError) Error() string {
 	msgs := make([]string, 0, len(m))
 	for _, err := range m {
 		msgs = append(msgs, err.Error())
@@ -357,12 +357,12 @@ func (m GetCronExecutionTimeseriesRequestMultiError) Error() string {
 }
 
 // AllErrors returns a list of validation violation errors.
-func (m GetCronExecutionTimeseriesRequestMultiError) AllErrors() []error { return m }
+func (m GetAutomationRunTimeseriesRequestMultiError) AllErrors() []error { return m }
 
-// GetCronExecutionTimeseriesRequestValidationError is the validation error
-// returned by GetCronExecutionTimeseriesRequest.Validate if the designated
+// GetAutomationRunTimeseriesRequestValidationError is the validation error
+// returned by GetAutomationRunTimeseriesRequest.Validate if the designated
 // constraints aren't met.
-type GetCronExecutionTimeseriesRequestValidationError struct {
+type GetAutomationRunTimeseriesRequestValidationError struct {
 	field  string
 	reason string
 	cause  error
@@ -370,24 +370,24 @@ type GetCronExecutionTimeseriesRequestValidationError struct {
 }
 
 // Field function returns field value.
-func (e GetCronExecutionTimeseriesRequestValidationError) Field() string { return e.field }
+func (e GetAutomationRunTimeseriesRequestValidationError) Field() string { return e.field }
 
 // Reason function returns reason value.
-func (e GetCronExecutionTimeseriesRequestValidationError) Reason() string { return e.reason }
+func (e GetAutomationRunTimeseriesRequestValidationError) Reason() string { return e.reason }
 
 // Cause function returns cause value.
-func (e GetCronExecutionTimeseriesRequestValidationError) Cause() error { return e.cause }
+func (e GetAutomationRunTimeseriesRequestValidationError) Cause() error { return e.cause }
 
 // Key function returns key value.
-func (e GetCronExecutionTimeseriesRequestValidationError) Key() bool { return e.key }
+func (e GetAutomationRunTimeseriesRequestValidationError) Key() bool { return e.key }
 
 // ErrorName returns error name.
-func (e GetCronExecutionTimeseriesRequestValidationError) ErrorName() string {
-	return "GetCronExecutionTimeseriesRequestValidationError"
+func (e GetAutomationRunTimeseriesRequestValidationError) ErrorName() string {
+	return "GetAutomationRunTimeseriesRequestValidationError"
 }
 
 // Error satisfies the builtin error interface
-func (e GetCronExecutionTimeseriesRequestValidationError) Error() string {
+func (e GetAutomationRunTimeseriesRequestValidationError) Error() string {
 	cause := ""
 	if e.cause != nil {
 		cause = fmt.Sprintf(" | caused by: %v", e.cause)
@@ -399,14 +399,14 @@ func (e GetCronExecutionTimeseriesRequestValidationError) Error() string {
 	}
 
 	return fmt.Sprintf(
-		"invalid %sGetCronExecutionTimeseriesRequest.%s: %s%s",
+		"invalid %sGetAutomationRunTimeseriesRequest.%s: %s%s",
 		key,
 		e.field,
 		e.reason,
 		cause)
 }
 
-var _ error = GetCronExecutionTimeseriesRequestValidationError{}
+var _ error = GetAutomationRunTimeseriesRequestValidationError{}
 
 var _ interface {
 	Field() string
@@ -414,25 +414,25 @@ var _ interface {
 	Key() bool
 	Cause() error
 	ErrorName() string
-} = GetCronExecutionTimeseriesRequestValidationError{}
+} = GetAutomationRunTimeseriesRequestValidationError{}
 
-// Validate checks the field values on GetCronExecutionTimeseriesResponse with
+// Validate checks the field values on GetAutomationRunTimeseriesResponse with
 // the rules defined in the proto definition for this message. If any rules
 // are violated, the first error encountered is returned, or nil if there are
 // no violations.
-func (m *GetCronExecutionTimeseriesResponse) Validate() error {
+func (m *GetAutomationRunTimeseriesResponse) Validate() error {
 	return m.validate(false)
 }
 
-// ValidateAll checks the field values on GetCronExecutionTimeseriesResponse
+// ValidateAll checks the field values on GetAutomationRunTimeseriesResponse
 // with the rules defined in the proto definition for this message. If any
 // rules are violated, the result is a list of violation errors wrapped in
-// GetCronExecutionTimeseriesResponseMultiError, or nil if none found.
-func (m *GetCronExecutionTimeseriesResponse) ValidateAll() error {
+// GetAutomationRunTimeseriesResponseMultiError, or nil if none found.
+func (m *GetAutomationRunTimeseriesResponse) ValidateAll() error {
 	return m.validate(true)
 }
 
-func (m *GetCronExecutionTimeseriesResponse) validate(all bool) error {
+func (m *GetAutomationRunTimeseriesResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
@@ -446,7 +446,7 @@ func (m *GetCronExecutionTimeseriesResponse) validate(all bool) error {
 			switch v := interface{}(item).(type) {
 			case interface{ ValidateAll() error }:
 				if err := v.ValidateAll(); err != nil {
-					errors = append(errors, GetCronExecutionTimeseriesResponseValidationError{
+					errors = append(errors, GetAutomationRunTimeseriesResponseValidationError{
 						field:  fmt.Sprintf("Buckets[%v]", idx),
 						reason: "embedded message failed validation",
 						cause:  err,
@@ -454,7 +454,7 @@ func (m *GetCronExecutionTimeseriesResponse) validate(all bool) error {
 				}
 			case interface{ Validate() error }:
 				if err := v.Validate(); err != nil {
-					errors = append(errors, GetCronExecutionTimeseriesResponseValidationError{
+					errors = append(errors, GetAutomationRunTimeseriesResponseValidationError{
 						field:  fmt.Sprintf("Buckets[%v]", idx),
 						reason: "embedded message failed validation",
 						cause:  err,
@@ -463,7 +463,7 @@ func (m *GetCronExecutionTimeseriesResponse) validate(all bool) error {
 			}
 		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
 			if err := v.Validate(); err != nil {
-				return GetCronExecutionTimeseriesResponseValidationError{
+				return GetAutomationRunTimeseriesResponseValidationError{
 					field:  fmt.Sprintf("Buckets[%v]", idx),
 					reason: "embedded message failed validation",
 					cause:  err,
@@ -474,20 +474,20 @@ func (m *GetCronExecutionTimeseriesResponse) validate(all bool) error {
 	}
 
 	if len(errors) > 0 {
-		return GetCronExecutionTimeseriesResponseMultiError(errors)
+		return GetAutomationRunTimeseriesResponseMultiError(errors)
 	}
 
 	return nil
 }
 
-// GetCronExecutionTimeseriesResponseMultiError is an error wrapping multiple
+// GetAutomationRunTimeseriesResponseMultiError is an error wrapping multiple
 // validation errors returned by
-// GetCronExecutionTimeseriesResponse.ValidateAll() if the designated
+// GetAutomationRunTimeseriesResponse.ValidateAll() if the designated
 // constraints aren't met.
-type GetCronExecutionTimeseriesResponseMultiError []error
+type GetAutomationRunTimeseriesResponseMultiError []error
 
 // Error returns a concatenation of all the error messages it wraps.
-func (m GetCronExecutionTimeseriesResponseMultiError) Error() string {
+func (m GetAutomationRunTimeseriesResponseMultiError) Error() string {
 	msgs := make([]string, 0, len(m))
 	for _, err := range m {
 		msgs = append(msgs, err.Error())
@@ -496,12 +496,12 @@ func (m GetCronExecutionTimeseriesResponseMultiError) Error() string {
 }
 
 // AllErrors returns a list of validation violation errors.
-func (m GetCronExecutionTimeseriesResponseMultiError) AllErrors() []error { return m }
+func (m GetAutomationRunTimeseriesResponseMultiError) AllErrors() []error { return m }
 
-// GetCronExecutionTimeseriesResponseValidationError is the validation error
-// returned by GetCronExecutionTimeseriesResponse.Validate if the designated
+// GetAutomationRunTimeseriesResponseValidationError is the validation error
+// returned by GetAutomationRunTimeseriesResponse.Validate if the designated
 // constraints aren't met.
-type GetCronExecutionTimeseriesResponseValidationError struct {
+type GetAutomationRunTimeseriesResponseValidationError struct {
 	field  string
 	reason string
 	cause  error
@@ -509,24 +509,24 @@ type GetCronExecutionTimeseriesResponseValidationError struct {
 }
 
 // Field function returns field value.
-func (e GetCronExecutionTimeseriesResponseValidationError) Field() string { return e.field }
+func (e GetAutomationRunTimeseriesResponseValidationError) Field() string { return e.field }
 
 // Reason function returns reason value.
-func (e GetCronExecutionTimeseriesResponseValidationError) Reason() string { return e.reason }
+func (e GetAutomationRunTimeseriesResponseValidationError) Reason() string { return e.reason }
 
 // Cause function returns cause value.
-func (e GetCronExecutionTimeseriesResponseValidationError) Cause() error { return e.cause }
+func (e GetAutomationRunTimeseriesResponseValidationError) Cause() error { return e.cause }
 
 // Key function returns key value.
-func (e GetCronExecutionTimeseriesResponseValidationError) Key() bool { return e.key }
+func (e GetAutomationRunTimeseriesResponseValidationError) Key() bool { return e.key }
 
 // ErrorName returns error name.
-func (e GetCronExecutionTimeseriesResponseValidationError) ErrorName() string {
-	return "GetCronExecutionTimeseriesResponseValidationError"
+func (e GetAutomationRunTimeseriesResponseValidationError) ErrorName() string {
+	return "GetAutomationRunTimeseriesResponseValidationError"
 }
 
 // Error satisfies the builtin error interface
-func (e GetCronExecutionTimeseriesResponseValidationError) Error() string {
+func (e GetAutomationRunTimeseriesResponseValidationError) Error() string {
 	cause := ""
 	if e.cause != nil {
 		cause = fmt.Sprintf(" | caused by: %v", e.cause)
@@ -538,14 +538,14 @@ func (e GetCronExecutionTimeseriesResponseValidationError) Error() string {
 	}
 
 	return fmt.Sprintf(
-		"invalid %sGetCronExecutionTimeseriesResponse.%s: %s%s",
+		"invalid %sGetAutomationRunTimeseriesResponse.%s: %s%s",
 		key,
 		e.field,
 		e.reason,
 		cause)
 }
 
-var _ error = GetCronExecutionTimeseriesResponseValidationError{}
+var _ error = GetAutomationRunTimeseriesResponseValidationError{}
 
 var _ interface {
 	Field() string
@@ -553,24 +553,24 @@ var _ interface {
 	Key() bool
 	Cause() error
 	ErrorName() string
-} = GetCronExecutionTimeseriesResponseValidationError{}
+} = GetAutomationRunTimeseriesResponseValidationError{}
 
-// Validate checks the field values on CronExecutionBucket with the rules
+// Validate checks the field values on AutomationRunBucket with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
-func (m *CronExecutionBucket) Validate() error {
+func (m *AutomationRunBucket) Validate() error {
 	return m.validate(false)
 }
 
-// ValidateAll checks the field values on CronExecutionBucket with the rules
+// ValidateAll checks the field values on AutomationRunBucket with the rules
 // defined in the proto definition for this message. If any rules are
 // violated, the result is a list of violation errors wrapped in
-// CronExecutionBucketMultiError, or nil if none found.
-func (m *CronExecutionBucket) ValidateAll() error {
+// AutomationRunBucketMultiError, or nil if none found.
+func (m *AutomationRunBucket) ValidateAll() error {
 	return m.validate(true)
 }
 
-func (m *CronExecutionBucket) validate(all bool) error {
+func (m *AutomationRunBucket) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
@@ -581,7 +581,7 @@ func (m *CronExecutionBucket) validate(all bool) error {
 		switch v := interface{}(m.GetStart()).(type) {
 		case interface{ ValidateAll() error }:
 			if err := v.ValidateAll(); err != nil {
-				errors = append(errors, CronExecutionBucketValidationError{
+				errors = append(errors, AutomationRunBucketValidationError{
 					field:  "Start",
 					reason: "embedded message failed validation",
 					cause:  err,
@@ -589,7 +589,7 @@ func (m *CronExecutionBucket) validate(all bool) error {
 			}
 		case interface{ Validate() error }:
 			if err := v.Validate(); err != nil {
-				errors = append(errors, CronExecutionBucketValidationError{
+				errors = append(errors, AutomationRunBucketValidationError{
 					field:  "Start",
 					reason: "embedded message failed validation",
 					cause:  err,
@@ -598,7 +598,7 @@ func (m *CronExecutionBucket) validate(all bool) error {
 		}
 	} else if v, ok := interface{}(m.GetStart()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
-			return CronExecutionBucketValidationError{
+			return AutomationRunBucketValidationError{
 				field:  "Start",
 				reason: "embedded message failed validation",
 				cause:  err,
@@ -611,19 +611,19 @@ func (m *CronExecutionBucket) validate(all bool) error {
 	// no validation rules for Error
 
 	if len(errors) > 0 {
-		return CronExecutionBucketMultiError(errors)
+		return AutomationRunBucketMultiError(errors)
 	}
 
 	return nil
 }
 
-// CronExecutionBucketMultiError is an error wrapping multiple validation
-// errors returned by CronExecutionBucket.ValidateAll() if the designated
+// AutomationRunBucketMultiError is an error wrapping multiple validation
+// errors returned by AutomationRunBucket.ValidateAll() if the designated
 // constraints aren't met.
-type CronExecutionBucketMultiError []error
+type AutomationRunBucketMultiError []error
 
 // Error returns a concatenation of all the error messages it wraps.
-func (m CronExecutionBucketMultiError) Error() string {
+func (m AutomationRunBucketMultiError) Error() string {
 	msgs := make([]string, 0, len(m))
 	for _, err := range m {
 		msgs = append(msgs, err.Error())
@@ -632,11 +632,11 @@ func (m CronExecutionBucketMultiError) Error() string {
 }
 
 // AllErrors returns a list of validation violation errors.
-func (m CronExecutionBucketMultiError) AllErrors() []error { return m }
+func (m AutomationRunBucketMultiError) AllErrors() []error { return m }
 
-// CronExecutionBucketValidationError is the validation error returned by
-// CronExecutionBucket.Validate if the designated constraints aren't met.
-type CronExecutionBucketValidationError struct {
+// AutomationRunBucketValidationError is the validation error returned by
+// AutomationRunBucket.Validate if the designated constraints aren't met.
+type AutomationRunBucketValidationError struct {
 	field  string
 	reason string
 	cause  error
@@ -644,24 +644,24 @@ type CronExecutionBucketValidationError struct {
 }
 
 // Field function returns field value.
-func (e CronExecutionBucketValidationError) Field() string { return e.field }
+func (e AutomationRunBucketValidationError) Field() string { return e.field }
 
 // Reason function returns reason value.
-func (e CronExecutionBucketValidationError) Reason() string { return e.reason }
+func (e AutomationRunBucketValidationError) Reason() string { return e.reason }
 
 // Cause function returns cause value.
-func (e CronExecutionBucketValidationError) Cause() error { return e.cause }
+func (e AutomationRunBucketValidationError) Cause() error { return e.cause }
 
 // Key function returns key value.
-func (e CronExecutionBucketValidationError) Key() bool { return e.key }
+func (e AutomationRunBucketValidationError) Key() bool { return e.key }
 
 // ErrorName returns error name.
-func (e CronExecutionBucketValidationError) ErrorName() string {
-	return "CronExecutionBucketValidationError"
+func (e AutomationRunBucketValidationError) ErrorName() string {
+	return "AutomationRunBucketValidationError"
 }
 
 // Error satisfies the builtin error interface
-func (e CronExecutionBucketValidationError) Error() string {
+func (e AutomationRunBucketValidationError) Error() string {
 	cause := ""
 	if e.cause != nil {
 		cause = fmt.Sprintf(" | caused by: %v", e.cause)
@@ -673,14 +673,14 @@ func (e CronExecutionBucketValidationError) Error() string {
 	}
 
 	return fmt.Sprintf(
-		"invalid %sCronExecutionBucket.%s: %s%s",
+		"invalid %sAutomationRunBucket.%s: %s%s",
 		key,
 		e.field,
 		e.reason,
 		cause)
 }
 
-var _ error = CronExecutionBucketValidationError{}
+var _ error = AutomationRunBucketValidationError{}
 
 var _ interface {
 	Field() string
@@ -688,7 +688,7 @@ var _ interface {
 	Key() bool
 	Cause() error
 	ErrorName() string
-} = CronExecutionBucketValidationError{}
+} = AutomationRunBucketValidationError{}
 
 // Validate checks the field values on GetActivityFeedRequest with the rules
 // defined in the proto definition for this message. If any rules are
@@ -1396,7 +1396,7 @@ func (m *OverviewCounts) validate(all bool) error {
 
 	// no validation rules for Channels
 
-	// no validation rules for CronJobs
+	// no validation rules for Automations
 
 	// no validation rules for ActiveSessions
 
