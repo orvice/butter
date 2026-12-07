@@ -38,7 +38,7 @@ class SessionFilters {
   );
 }
 
-/// Outcome of an explicit [SessionController.reply]; exposed for Cron (#464).
+/// Outcome of an explicit [SessionController.reply]; exposed for Automations.
 class SessionReplyResult {
   const SessionReplyResult.ok(this.response)
     : error = null,
@@ -404,7 +404,7 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  // ---- Reply (for Cron and authorized session resume) ----
+  // ---- Reply (for Automations and authorized session resume) ----
 
   bool replySending = false;
   String? replyError;

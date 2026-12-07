@@ -98,25 +98,25 @@ final $typed_data.Uint8List getActivityMetricsResponseDescriptor = $convert.base
     'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSC3dpbmRvd1N0YXJ0EjkKCndpbmRvd19lbmQYBi'
     'ABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgl3aW5kb3dFbmQ=');
 
-@$core.Deprecated('Use getCronExecutionTimeseriesRequestDescriptor instead')
-const GetCronExecutionTimeseriesRequest$json = {
-  '1': 'GetCronExecutionTimeseriesRequest',
+@$core.Deprecated('Use getAutomationRunTimeseriesRequestDescriptor instead')
+const GetAutomationRunTimeseriesRequest$json = {
+  '1': 'GetAutomationRunTimeseriesRequest',
   '2': [
     {
       '1': 'range',
       '3': 1,
       '4': 1,
       '5': 14,
-      '6': '.agents.v1.GetCronExecutionTimeseriesRequest.Range',
+      '6': '.agents.v1.GetAutomationRunTimeseriesRequest.Range',
       '10': 'range'
     },
-    {'1': 'job_name', '3': 2, '4': 1, '5': 9, '10': 'jobName'},
+    {'1': 'automation_name', '3': 2, '4': 1, '5': 9, '10': 'automationName'},
   ],
-  '4': [GetCronExecutionTimeseriesRequest_Range$json],
+  '4': [GetAutomationRunTimeseriesRequest_Range$json],
 };
 
-@$core.Deprecated('Use getCronExecutionTimeseriesRequestDescriptor instead')
-const GetCronExecutionTimeseriesRequest_Range$json = {
+@$core.Deprecated('Use getAutomationRunTimeseriesRequestDescriptor instead')
+const GetAutomationRunTimeseriesRequest_Range$json = {
   '1': 'Range',
   '2': [
     {'1': 'RANGE_UNSPECIFIED', '2': 0},
@@ -126,38 +126,38 @@ const GetCronExecutionTimeseriesRequest_Range$json = {
   ],
 };
 
-/// Descriptor for `GetCronExecutionTimeseriesRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getCronExecutionTimeseriesRequestDescriptor =
-    $convert.base64Decode(
-        'CiFHZXRDcm9uRXhlY3V0aW9uVGltZXNlcmllc1JlcXVlc3QSSAoFcmFuZ2UYASABKA4yMi5hZ2'
-        'VudHMudjEuR2V0Q3JvbkV4ZWN1dGlvblRpbWVzZXJpZXNSZXF1ZXN0LlJhbmdlUgVyYW5nZRIZ'
-        'Cghqb2JfbmFtZRgCIAEoCVIHam9iTmFtZSJJCgVSYW5nZRIVChFSQU5HRV9VTlNQRUNJRklFRB'
-        'AAEgwKCFJBTkdFXzFEEAESDAoIUkFOR0VfN0QQAhINCglSQU5HRV8zMEQQAw==');
+/// Descriptor for `GetAutomationRunTimeseriesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getAutomationRunTimeseriesRequestDescriptor = $convert.base64Decode(
+    'CiFHZXRBdXRvbWF0aW9uUnVuVGltZXNlcmllc1JlcXVlc3QSSAoFcmFuZ2UYASABKA4yMi5hZ2'
+    'VudHMudjEuR2V0QXV0b21hdGlvblJ1blRpbWVzZXJpZXNSZXF1ZXN0LlJhbmdlUgVyYW5nZRIn'
+    'Cg9hdXRvbWF0aW9uX25hbWUYAiABKAlSDmF1dG9tYXRpb25OYW1lIkkKBVJhbmdlEhUKEVJBTk'
+    'dFX1VOU1BFQ0lGSUVEEAASDAoIUkFOR0VfMUQQARIMCghSQU5HRV83RBACEg0KCVJBTkdFXzMw'
+    'RBAD');
 
-@$core.Deprecated('Use getCronExecutionTimeseriesResponseDescriptor instead')
-const GetCronExecutionTimeseriesResponse$json = {
-  '1': 'GetCronExecutionTimeseriesResponse',
+@$core.Deprecated('Use getAutomationRunTimeseriesResponseDescriptor instead')
+const GetAutomationRunTimeseriesResponse$json = {
+  '1': 'GetAutomationRunTimeseriesResponse',
   '2': [
     {
       '1': 'buckets',
       '3': 1,
       '4': 3,
       '5': 11,
-      '6': '.agents.v1.CronExecutionBucket',
+      '6': '.agents.v1.AutomationRunBucket',
       '10': 'buckets'
     },
   ],
 };
 
-/// Descriptor for `GetCronExecutionTimeseriesResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getCronExecutionTimeseriesResponseDescriptor =
+/// Descriptor for `GetAutomationRunTimeseriesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getAutomationRunTimeseriesResponseDescriptor =
     $convert.base64Decode(
-        'CiJHZXRDcm9uRXhlY3V0aW9uVGltZXNlcmllc1Jlc3BvbnNlEjgKB2J1Y2tldHMYASADKAsyHi'
-        '5hZ2VudHMudjEuQ3JvbkV4ZWN1dGlvbkJ1Y2tldFIHYnVja2V0cw==');
+        'CiJHZXRBdXRvbWF0aW9uUnVuVGltZXNlcmllc1Jlc3BvbnNlEjgKB2J1Y2tldHMYASADKAsyHi'
+        '5hZ2VudHMudjEuQXV0b21hdGlvblJ1bkJ1Y2tldFIHYnVja2V0cw==');
 
-@$core.Deprecated('Use cronExecutionBucketDescriptor instead')
-const CronExecutionBucket$json = {
-  '1': 'CronExecutionBucket',
+@$core.Deprecated('Use automationRunBucketDescriptor instead')
+const AutomationRunBucket$json = {
+  '1': 'AutomationRunBucket',
   '2': [
     {
       '1': 'start',
@@ -172,9 +172,9 @@ const CronExecutionBucket$json = {
   ],
 };
 
-/// Descriptor for `CronExecutionBucket`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List cronExecutionBucketDescriptor = $convert.base64Decode(
-    'ChNDcm9uRXhlY3V0aW9uQnVja2V0EjAKBXN0YXJ0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLl'
+/// Descriptor for `AutomationRunBucket`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List automationRunBucketDescriptor = $convert.base64Decode(
+    'ChNBdXRvbWF0aW9uUnVuQnVja2V0EjAKBXN0YXJ0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLl'
     'RpbWVzdGFtcFIFc3RhcnQSGAoHc3VjY2VzcxgCIAEoBVIHc3VjY2VzcxIUCgVlcnJvchgDIAEo'
     'BVIFZXJyb3I=');
 
@@ -305,7 +305,7 @@ const OverviewCounts$json = {
     },
     {'1': 'remote_agents', '3': 4, '4': 1, '5': 5, '10': 'remoteAgents'},
     {'1': 'channels', '3': 5, '4': 1, '5': 5, '10': 'channels'},
-    {'1': 'cron_jobs', '3': 6, '4': 1, '5': 5, '10': 'cronJobs'},
+    {'1': 'automations', '3': 6, '4': 1, '5': 5, '10': 'automations'},
     {'1': 'active_sessions', '3': 7, '4': 1, '5': 5, '10': 'activeSessions'},
   ],
 };
@@ -315,8 +315,8 @@ final $typed_data.Uint8List overviewCountsDescriptor = $convert.base64Decode(
     'Cg5PdmVydmlld0NvdW50cxIjCg1hY3RpdmVfYWdlbnRzGAEgASgFUgxhY3RpdmVBZ2VudHMSHw'
     'oLbWNwX3NlcnZlcnMYAiABKAVSCm1jcFNlcnZlcnMSKwoRY29ubmVjdGVkX2RhZW1vbnMYAyAB'
     'KAVSEGNvbm5lY3RlZERhZW1vbnMSIwoNcmVtb3RlX2FnZW50cxgEIAEoBVIMcmVtb3RlQWdlbn'
-    'RzEhoKCGNoYW5uZWxzGAUgASgFUghjaGFubmVscxIbCgljcm9uX2pvYnMYBiABKAVSCGNyb25K'
-    'b2JzEicKD2FjdGl2ZV9zZXNzaW9ucxgHIAEoBVIOYWN0aXZlU2Vzc2lvbnM=');
+    'RzEhoKCGNoYW5uZWxzGAUgASgFUghjaGFubmVscxIgCgthdXRvbWF0aW9ucxgGIAEoBVILYXV0'
+    'b21hdGlvbnMSJwoPYWN0aXZlX3Nlc3Npb25zGAcgASgFUg5hY3RpdmVTZXNzaW9ucw==');
 
 @$core.Deprecated('Use healthSummaryDescriptor instead')
 const HealthSummary$json = {
@@ -1417,9 +1417,9 @@ const $core.Map<$core.String, $core.dynamic> DashboardServiceBase$json = {
       '3': '.agents.v1.GetActivityFeedResponse'
     },
     {
-      '1': 'GetCronExecutionTimeseries',
-      '2': '.agents.v1.GetCronExecutionTimeseriesRequest',
-      '3': '.agents.v1.GetCronExecutionTimeseriesResponse'
+      '1': 'GetAutomationRunTimeseries',
+      '2': '.agents.v1.GetAutomationRunTimeseriesRequest',
+      '3': '.agents.v1.GetAutomationRunTimeseriesResponse'
     },
     {
       '1': 'GetActivityMetrics',
@@ -1442,11 +1442,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.GetActivityFeedRequest': GetActivityFeedRequest$json,
   '.agents.v1.GetActivityFeedResponse': GetActivityFeedResponse$json,
   '.agents.v1.ActivityEvent': ActivityEvent$json,
-  '.agents.v1.GetCronExecutionTimeseriesRequest':
-      GetCronExecutionTimeseriesRequest$json,
-  '.agents.v1.GetCronExecutionTimeseriesResponse':
-      GetCronExecutionTimeseriesResponse$json,
-  '.agents.v1.CronExecutionBucket': CronExecutionBucket$json,
+  '.agents.v1.GetAutomationRunTimeseriesRequest':
+      GetAutomationRunTimeseriesRequest$json,
+  '.agents.v1.GetAutomationRunTimeseriesResponse':
+      GetAutomationRunTimeseriesResponse$json,
+  '.agents.v1.AutomationRunBucket': AutomationRunBucket$json,
   '.agents.v1.GetActivityMetricsRequest': GetActivityMetricsRequest$json,
   '.agents.v1.GetActivityMetricsResponse': GetActivityMetricsResponse$json,
 };
@@ -1456,9 +1456,9 @@ final $typed_data.Uint8List dashboardServiceDescriptor = $convert.base64Decode(
     'ChBEYXNoYm9hcmRTZXJ2aWNlEkwKC0dldE92ZXJ2aWV3Eh0uYWdlbnRzLnYxLkdldE92ZXJ2aW'
     'V3UmVxdWVzdBoeLmFnZW50cy52MS5HZXRPdmVydmlld1Jlc3BvbnNlElgKD0dldEFjdGl2aXR5'
     'RmVlZBIhLmFnZW50cy52MS5HZXRBY3Rpdml0eUZlZWRSZXF1ZXN0GiIuYWdlbnRzLnYxLkdldE'
-    'FjdGl2aXR5RmVlZFJlc3BvbnNlEnkKGkdldENyb25FeGVjdXRpb25UaW1lc2VyaWVzEiwuYWdl'
-    'bnRzLnYxLkdldENyb25FeGVjdXRpb25UaW1lc2VyaWVzUmVxdWVzdBotLmFnZW50cy52MS5HZX'
-    'RDcm9uRXhlY3V0aW9uVGltZXNlcmllc1Jlc3BvbnNlEmEKEkdldEFjdGl2aXR5TWV0cmljcxIk'
+    'FjdGl2aXR5RmVlZFJlc3BvbnNlEnkKGkdldEF1dG9tYXRpb25SdW5UaW1lc2VyaWVzEiwuYWdl'
+    'bnRzLnYxLkdldEF1dG9tYXRpb25SdW5UaW1lc2VyaWVzUmVxdWVzdBotLmFnZW50cy52MS5HZX'
+    'RBdXRvbWF0aW9uUnVuVGltZXNlcmllc1Jlc3BvbnNlEmEKEkdldEFjdGl2aXR5TWV0cmljcxIk'
     'LmFnZW50cy52MS5HZXRBY3Rpdml0eU1ldHJpY3NSZXF1ZXN0GiUuYWdlbnRzLnYxLkdldEFjdG'
     'l2aXR5TWV0cmljc1Jlc3BvbnNl');
 

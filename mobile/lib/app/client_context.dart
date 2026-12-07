@@ -17,7 +17,6 @@ import '../features/files/file_controller.dart';
 import '../features/memory/memory_controller.dart';
 import '../features/repo_binding/repo_binding_controller.dart';
 import '../features/automation/automation_controller.dart';
-import '../features/cron/cron_controller.dart';
 import '../features/ops/workspace_ops_controller.dart';
 import '../features/notify_groups/notify_group_controller.dart';
 import '../features/linear/linear_controller.dart';
@@ -292,7 +291,6 @@ final class ClientContext extends ChangeNotifier {
 
   FileSpaceController? _fileSpaces;
   SessionController? _sessions;
-  CronController? _cron;
   WorkspaceOpsController? _ops;
 
   /// Overview, invocations and personal API tokens for the current scope.
@@ -355,6 +353,7 @@ final class ClientContext extends ChangeNotifier {
         }
       },
       agents: () => agents,
+      sessions: () => sessions!,
     );
   }
 
@@ -400,27 +399,6 @@ final class ClientContext extends ChangeNotifier {
       },
       agents: () => agents,
       modelAliases: () => agentModelChoices,
-    );
-  }
-
-  /// Cron jobs, executions, run-now and WAITING_INPUT reply.
-  CronController? get cron {
-    final api = address;
-    final token = _token;
-    final id = workspace?.id;
-    if (_disposed || api == null || token == null || id == null) return null;
-    return _cron ??= CronController(
-      newApi: () => ButterApi(api),
-      token: token,
-      workspaceId: id,
-      onUnauthenticated: () {
-        final self = _cron;
-        if (self != null && !self.disposed && _token == token) {
-          unawaited(_expire());
-        }
-      },
-      sessions: () => sessions!,
-      agents: () => agents,
     );
   }
 
@@ -574,9 +552,6 @@ final class ClientContext extends ChangeNotifier {
     final oldSessions = _sessions;
     _sessions = null;
     oldSessions?.dispose();
-    final oldCron = _cron;
-    _cron = null;
-    oldCron?.dispose();
     final oldOps = _ops;
     _ops = null;
     oldOps?.dispose();
@@ -1080,7 +1055,6 @@ final class ClientContext extends ChangeNotifier {
     _agentLifecycle?.suspend();
     _memory?.suspend();
     _sessions?.suspend();
-    _cron?.suspend();
     _ops?.suspend();
     _notifyGroups?.suspend();
     _automations?.suspend();
@@ -1163,7 +1137,6 @@ final class ClientContext extends ChangeNotifier {
     unawaited(_repoBinding?.recover());
     unawaited(_memory?.recover());
     unawaited(_sessions?.recover());
-    unawaited(_cron?.recover());
     unawaited(_ops?.recover());
     unawaited(_notifyGroups?.recover());
     unawaited(_automations?.recover());

@@ -111,7 +111,7 @@ func registerOpsFixture(
 	for _, procedure := range []string{
 		agentsv1connect.DashboardServiceGetOverviewProcedure,
 		agentsv1connect.DashboardServiceGetActivityFeedProcedure,
-		agentsv1connect.DashboardServiceGetCronExecutionTimeseriesProcedure,
+		agentsv1connect.DashboardServiceGetAutomationRunTimeseriesProcedure,
 		agentsv1connect.DashboardServiceGetActivityMetricsProcedure,
 	} {
 		r.POST("/api"+procedure, gin.WrapH(http.StripPrefix("/api", dashHandler)))

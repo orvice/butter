@@ -17,6 +17,8 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
     as $1;
+import 'package:protobuf/well_known_types/google/protobuf/field_mask.pb.dart'
+    as $2;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $0;
 
@@ -35,6 +37,9 @@ class Automation extends $pb.GeneratedMessage {
     $core.Iterable<AutomationCondition>? conditions,
     $core.Iterable<AutomationStep>? steps,
     AutomationPolicy? policy,
+    AutomationDelivery? delivery,
+    AutomationNotifyOn? notifyOn,
+    $core.String? version,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? metadata,
     $0.Timestamp? createdAt,
     $0.Timestamp? updatedAt,
@@ -47,6 +52,9 @@ class Automation extends $pb.GeneratedMessage {
     if (conditions != null) result.conditions.addAll(conditions);
     if (steps != null) result.steps.addAll(steps);
     if (policy != null) result.policy = policy;
+    if (delivery != null) result.delivery = delivery;
+    if (notifyOn != null) result.notifyOn = notifyOn;
+    if (version != null) result.version = version;
     if (metadata != null) result.metadata.addEntries(metadata);
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
@@ -77,6 +85,11 @@ class Automation extends $pb.GeneratedMessage {
         subBuilder: AutomationStep.$_createMessage)
     ..aOM<AutomationPolicy>(6, _omitFieldNames ? '' : 'policy',
         subBuilder: AutomationPolicy.$_createMessage)
+    ..aOM<AutomationDelivery>(7, _omitFieldNames ? '' : 'delivery',
+        subBuilder: AutomationDelivery.$_createMessage)
+    ..aE<AutomationNotifyOn>(8, _omitFieldNames ? '' : 'notifyOn',
+        enumValues: AutomationNotifyOn.values)
+    ..aOS(9, _omitFieldNames ? '' : 'version')
     ..m<$core.String, $core.String>(20, _omitFieldNames ? '' : 'metadata',
         entryClassName: 'Automation.MetadataEntry',
         keyFieldType: $pb.PbFieldType.OS,
@@ -161,41 +174,79 @@ class Automation extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   AutomationPolicy ensurePolicy() => $_ensure(5);
 
+  /// Where a run's outcome is delivered. Unset logs the outcome only.
+  /// @gotags: json:"delivery,omitempty" yaml:"delivery,omitempty" bson:"delivery,omitempty"
+  @$pb.TagNumber(7)
+  AutomationDelivery get delivery => $_getN(6);
+  @$pb.TagNumber(7)
+  set delivery(AutomationDelivery value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDelivery() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDelivery() => $_clearField(7);
+  @$pb.TagNumber(7)
+  AutomationDelivery ensureDelivery() => $_ensure(6);
+
+  /// Which run outcomes are delivered. A run paused for human input is always
+  /// delivered so the question reaches someone.
+  /// @gotags: json:"notify_on,omitempty" yaml:"notify_on,omitempty" bson:"notify_on,omitempty"
+  @$pb.TagNumber(8)
+  AutomationNotifyOn get notifyOn => $_getN(7);
+  @$pb.TagNumber(8)
+  set notifyOn(AutomationNotifyOn value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasNotifyOn() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearNotifyOn() => $_clearField(8);
+
+  /// Opaque version of the stored definition. Output only: set by every read
+  /// and write response; send it back as expected_version to detect a
+  /// concurrent change.
+  /// @gotags: json:"version,omitempty" yaml:"version,omitempty" bson:"-"
+  @$pb.TagNumber(9)
+  $core.String get version => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set version($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasVersion() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearVersion() => $_clearField(9);
+
   /// @gotags: json:"metadata,omitempty" yaml:"metadata,omitempty" bson:"metadata,omitempty"
   @$pb.TagNumber(20)
-  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(6);
+  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(9);
 
   /// @gotags: json:"created_at,omitempty" yaml:"created_at,omitempty" bson:"created_at,omitempty"
   @$pb.TagNumber(30)
-  $0.Timestamp get createdAt => $_getN(7);
+  $0.Timestamp get createdAt => $_getN(10);
   @$pb.TagNumber(30)
   set createdAt($0.Timestamp value) => $_setField(30, value);
   @$pb.TagNumber(30)
-  $core.bool hasCreatedAt() => $_has(7);
+  $core.bool hasCreatedAt() => $_has(10);
   @$pb.TagNumber(30)
   void clearCreatedAt() => $_clearField(30);
   @$pb.TagNumber(30)
-  $0.Timestamp ensureCreatedAt() => $_ensure(7);
+  $0.Timestamp ensureCreatedAt() => $_ensure(10);
 
   /// @gotags: json:"updated_at,omitempty" yaml:"updated_at,omitempty" bson:"updated_at,omitempty"
   @$pb.TagNumber(31)
-  $0.Timestamp get updatedAt => $_getN(8);
+  $0.Timestamp get updatedAt => $_getN(11);
   @$pb.TagNumber(31)
   set updatedAt($0.Timestamp value) => $_setField(31, value);
   @$pb.TagNumber(31)
-  $core.bool hasUpdatedAt() => $_has(8);
+  $core.bool hasUpdatedAt() => $_has(11);
   @$pb.TagNumber(31)
   void clearUpdatedAt() => $_clearField(31);
   @$pb.TagNumber(31)
-  $0.Timestamp ensureUpdatedAt() => $_ensure(8);
+  $0.Timestamp ensureUpdatedAt() => $_ensure(11);
 
   /// @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
   @$pb.TagNumber(100)
-  $core.String get workspaceId => $_getSZ(9);
+  $core.String get workspaceId => $_getSZ(12);
   @$pb.TagNumber(100)
-  set workspaceId($core.String value) => $_setString(9, value);
+  set workspaceId($core.String value) => $_setString(12, value);
   @$pb.TagNumber(100)
-  $core.bool hasWorkspaceId() => $_has(9);
+  $core.bool hasWorkspaceId() => $_has(12);
   @$pb.TagNumber(100)
   void clearWorkspaceId() => $_clearField(100);
 }
@@ -308,6 +359,110 @@ class AutomationTrigger extends $pb.GeneratedMessage {
   void clearEvent() => $_clearField(4);
   @$pb.TagNumber(4)
   AutomationEventTrigger ensureEvent() => $_ensure(3);
+}
+
+/// AutomationDelivery selects where a run's outcome goes.
+class AutomationDelivery extends $pb.GeneratedMessage {
+  factory AutomationDelivery({
+    AutomationDeliveryType? type,
+    $core.String? webhookUrl,
+    $core.String? notifyGroupName,
+    $core.String? telegramDestinationId,
+  }) {
+    final result = AutomationDelivery._();
+    if (type != null) result.type = type;
+    if (webhookUrl != null) result.webhookUrl = webhookUrl;
+    if (notifyGroupName != null) result.notifyGroupName = notifyGroupName;
+    if (telegramDestinationId != null)
+      result.telegramDestinationId = telegramDestinationId;
+    return result;
+  }
+
+  AutomationDelivery._();
+
+  factory AutomationDelivery.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AutomationDelivery()..mergeFromBuffer(data, registry);
+  factory AutomationDelivery.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AutomationDelivery()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AutomationDelivery',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: AutomationDelivery.$_createMessage)
+    ..aE<AutomationDeliveryType>(1, _omitFieldNames ? '' : 'type',
+        enumValues: AutomationDeliveryType.values)
+    ..aOS(2, _omitFieldNames ? '' : 'webhookUrl')
+    ..aOS(3, _omitFieldNames ? '' : 'notifyGroupName')
+    ..aOS(4, _omitFieldNames ? '' : 'telegramDestinationId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AutomationDelivery clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AutomationDelivery copyWith(void Function(AutomationDelivery) updates) =>
+      super.copyWith((message) => updates(message as AutomationDelivery))
+          as AutomationDelivery;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AutomationDelivery() / AutomationDelivery.new instead')
+  static AutomationDelivery create() => AutomationDelivery._();
+  static $pb.GeneratedMessage $_createMessage() => AutomationDelivery._();
+  @$core.override
+  AutomationDelivery createEmptyInstance() => AutomationDelivery._();
+  @$core.pragma('dart2js:noInline')
+  static AutomationDelivery getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AutomationDelivery>(
+          AutomationDelivery.$_createMessage);
+  static AutomationDelivery? _defaultInstance;
+
+  /// @gotags: json:"type,omitempty" yaml:"type,omitempty" bson:"type,omitempty"
+  @$pb.TagNumber(1)
+  AutomationDeliveryType get type => $_getN(0);
+  @$pb.TagNumber(1)
+  set type(AutomationDeliveryType value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasType() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearType() => $_clearField(1);
+
+  /// Webhook URL for WEBHOOK delivery.
+  /// @gotags: json:"webhook_url,omitempty" yaml:"webhook_url,omitempty" bson:"webhook_url,omitempty"
+  @$pb.TagNumber(2)
+  $core.String get webhookUrl => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set webhookUrl($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWebhookUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWebhookUrl() => $_clearField(2);
+
+  /// Notify group name for NOTIFY_GROUP delivery.
+  /// @gotags: json:"notify_group_name,omitempty" yaml:"notify_group_name,omitempty" bson:"notify_group_name,omitempty"
+  @$pb.TagNumber(3)
+  $core.String get notifyGroupName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set notifyGroupName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNotifyGroupName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNotifyGroupName() => $_clearField(3);
+
+  /// Telegram Destination ID for TELEGRAM_DESTINATION delivery. The Destination
+  /// owns the chat, the optional Forum Topic and the credential.
+  /// @gotags: json:"telegram_destination_id,omitempty" yaml:"telegram_destination_id,omitempty" bson:"telegram_destination_id,omitempty"
+  @$pb.TagNumber(4)
+  $core.String get telegramDestinationId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set telegramDestinationId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTelegramDestinationId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTelegramDestinationId() => $_clearField(4);
 }
 
 class AutomationScheduleTrigger extends $pb.GeneratedMessage {
@@ -2098,9 +2253,13 @@ class CreateAutomationResponse extends $pb.GeneratedMessage {
 class UpdateAutomationRequest extends $pb.GeneratedMessage {
   factory UpdateAutomationRequest({
     Automation? automation,
+    $core.String? expectedVersion,
+    $2.FieldMask? updateMask,
   }) {
     final result = UpdateAutomationRequest._();
     if (automation != null) result.automation = automation;
+    if (expectedVersion != null) result.expectedVersion = expectedVersion;
+    if (updateMask != null) result.updateMask = updateMask;
     return result;
   }
 
@@ -2119,6 +2278,9 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
       createEmptyInstance: UpdateAutomationRequest.$_createMessage)
     ..aOM<Automation>(1, _omitFieldNames ? '' : 'automation',
         subBuilder: Automation.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'expectedVersion')
+    ..aOM<$2.FieldMask>(3, _omitFieldNames ? '' : 'updateMask',
+        subBuilder: $2.FieldMask.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2145,6 +2307,9 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
           UpdateAutomationRequest.$_createMessage);
   static UpdateAutomationRequest? _defaultInstance;
 
+  /// The automation to write. automation.name selects the target. With an
+  /// update_mask only the named fields are applied; every other stored field is
+  /// kept.
   @$pb.TagNumber(1)
   Automation get automation => $_getN(0);
   @$pb.TagNumber(1)
@@ -2155,6 +2320,30 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
   void clearAutomation() => $_clearField(1);
   @$pb.TagNumber(1)
   Automation ensureAutomation() => $_ensure(0);
+
+  /// When set, the update only applies if the stored version still equals it;
+  /// otherwise the call fails with ABORTED and nothing changes.
+  @$pb.TagNumber(2)
+  $core.String get expectedVersion => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedVersion($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedVersion() => $_clearField(2);
+
+  /// Top-level Automation fields to apply: enabled, trigger, conditions, steps,
+  /// policy, delivery, notify_on, metadata. Empty replaces the whole definition.
+  @$pb.TagNumber(3)
+  $2.FieldMask get updateMask => $_getN(2);
+  @$pb.TagNumber(3)
+  set updateMask($2.FieldMask value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUpdateMask() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUpdateMask() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $2.FieldMask ensureUpdateMask() => $_ensure(2);
 }
 
 class UpdateAutomationResponse extends $pb.GeneratedMessage {

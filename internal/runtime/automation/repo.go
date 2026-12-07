@@ -45,6 +45,10 @@ type RunRepo interface {
 	// workspace — so the lookup is workspace-agnostic. Automation sessions are
 	// per-run (automation:<run-id>), so this normally returns at most one run.
 	ListWaitingBySession(ctx context.Context, appName, userID, sessionID string) ([]*agentsv1.AutomationRun, error)
+	// ListByTimeRange returns runs that started in [start, end), oldest first.
+	// An empty workspaceID spans every workspace (operator dashboards); an
+	// empty automationName spans every automation.
+	ListByTimeRange(ctx context.Context, workspaceID, automationName string, start, end time.Time) ([]*agentsv1.AutomationRun, error)
 	// ListStaleRunning returns RUNNING runs started before the given time,
 	// across workspaces. Reconciliation fails them: their process exited
 	// without finalizing them, and nothing else ever will.

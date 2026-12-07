@@ -13,37 +13,41 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { ScheduleBuilder } from '@/components/schedule-builder'
 import { PageActions } from '@/components/butter/page-parts'
-import type { CronConcurrencyPolicy, CronDeliveryType, CronJob, CronNotifyOn } from '@/types/api'
+import {
+  type Automation,
+  AutomationConcurrencyPolicy,
+  AutomationDeliveryType,
+  AutomationNotifyOn,
+} from '@/gen/agents/v1/automation_pb'
+import { buildAutomation, valuesFromAutomation, type SimpleJobValues } from './simple-job'
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   schedule: z.string().min(1, 'Schedule is required'),
   // The immutable agent_id of the target agent.
-  agent_ref: z.string().min(1, 'Agent is required'),
-  input: z.string().optional(),
-  timezone: z.string().optional(),
+  agentId: z.string().min(1, 'Agent is required'),
+  input: z.string(),
+  timezone: z.string(),
   enabled: z.boolean(),
-  delivery_type: z.string(),
-  webhook_url: z.string().optional(),
-  notify_group_name: z.string().optional(),
-  telegram_destination_id: z.string().optional(),
-  timeout_seconds: z.number().optional(),
-  retry_attempts: z.number().optional(),
-  retry_backoff_seconds: z.number().optional(),
-  concurrency_policy: z.string(),
-  notify_on: z.string(),
-  max_output_bytes: z.number().optional(),
+  deliveryType: z.number(),
+  webhookUrl: z.string(),
+  notifyGroupName: z.string(),
+  telegramDestinationId: z.string(),
+  timeoutSeconds: z.number(),
+  retryAttempts: z.number(),
+  retryBackoffSeconds: z.number(),
+  concurrency: z.number(),
+  notifyOn: z.number(),
+  maxOutputBytes: z.number(),
 })
-
-type FormValues = z.infer<typeof schema>
 
 type AutomationFormProps = {
   mode: 'create' | 'edit'
-  initialValue?: CronJob
+  initialValue?: Automation
   loading?: boolean
   submitLabel: string
   onCancel: () => void
-  onSubmit: (job: CronJob) => void
+  onSubmit: (automation: Automation) => void
 }
 
 export function AutomationForm({
@@ -58,42 +62,20 @@ export function AutomationForm({
   const { data: notifyGroupsData } = useNotifyGroups()
   const agents = agentsData?.agents ?? []
 
-  const form = useForm<FormValues>({
+  const form = useForm<SimpleJobValues>({
     resolver: zodResolver(schema),
-    defaultValues: formValuesFromJob(initialValue),
+    defaultValues: valuesFromAutomation(initialValue),
   })
-  const deliveryType = useWatch({ control: form.control, name: 'delivery_type' })
-  // Telegram cron delivery references a destination; the chat, forum topic,
+  const deliveryType = useWatch({ control: form.control, name: 'deliveryType' })
+  // Telegram delivery references a destination; the chat, forum topic,
   // and bot credential all live there (issue #264).
   const { data: telegramDestinations = [] } = useTelegramDestinations()
   const isEdit = mode === 'edit'
 
-  function handleSubmit(values: FormValues) {
-    const selectedAgent = agents.find((a) => a.agent_id === values.agent_ref)
-    onSubmit({
-      name: values.name,
-      schedule: values.schedule,
-      // agent_id is the reference; agent_name rides along as the
-      // human-readable display snapshot (the backend backfills it anyway).
-      agent_name: selectedAgent?.name ?? '',
-      agent_id: values.agent_ref,
-      input: values.input,
-      timezone: values.timezone,
-      enabled: values.enabled,
-      delivery: {
-        type: values.delivery_type as CronDeliveryType,
-        webhook_url: values.webhook_url,
-        notify_group_name: values.notify_group_name,
-        telegram_destination_id: values.telegram_destination_id,
-      },
-      timeout_seconds: values.timeout_seconds || undefined,
-      retry: values.retry_attempts
-        ? { max_attempts: values.retry_attempts, backoff_seconds: values.retry_backoff_seconds || undefined }
-        : undefined,
-      concurrency_policy: values.concurrency_policy as CronConcurrencyPolicy,
-      notify_on: values.notify_on as CronNotifyOn,
-      max_output_bytes: values.max_output_bytes || undefined,
-    })
+  function handleSubmit(values: SimpleJobValues) {
+    // Editing starts from the stored definition so fields this form does not
+    // show (conditions, metadata, step name, ...) are carried over untouched.
+    onSubmit(buildAutomation(values, initialValue))
   }
 
   return (
@@ -117,7 +99,7 @@ export function AutomationForm({
                 <FormMessage />
               </FormItem>
             )} />
-            <FormField control={form.control} name='agent_ref' render={({ field }) => (
+            <FormField control={form.control} name='agentId' render={({ field }) => (
               <FormItem>
                 <FormLabel>Agent</FormLabel>
                 <Select
@@ -157,41 +139,41 @@ export function AutomationForm({
             <CardDescription>Control timeouts, retries, overlap handling, and result notifications.</CardDescription>
           </CardHeader>
           <CardContent className='grid gap-4 md:grid-cols-2'>
-            <FormField control={form.control} name='timeout_seconds' render={({ field }) => (
+            <FormField control={form.control} name='timeoutSeconds' render={({ field }) => (
               <FormItem><FormLabel>Timeout Seconds</FormLabel><FormControl><Input type='number' min={0} value={field.value ?? 0} onChange={(event) => field.onChange(event.currentTarget.valueAsNumber || 0)} /></FormControl></FormItem>
             )} />
-            <FormField control={form.control} name='retry_attempts' render={({ field }) => (
+            <FormField control={form.control} name='retryAttempts' render={({ field }) => (
               <FormItem><FormLabel>Retry Attempts</FormLabel><FormControl><Input type='number' min={0} value={field.value ?? 0} onChange={(event) => field.onChange(event.currentTarget.valueAsNumber || 0)} /></FormControl></FormItem>
             )} />
-            <FormField control={form.control} name='retry_backoff_seconds' render={({ field }) => (
+            <FormField control={form.control} name='retryBackoffSeconds' render={({ field }) => (
               <FormItem><FormLabel>Retry Backoff Seconds</FormLabel><FormControl><Input type='number' min={0} value={field.value ?? 0} onChange={(event) => field.onChange(event.currentTarget.valueAsNumber || 0)} /></FormControl></FormItem>
             )} />
-            <FormField control={form.control} name='max_output_bytes' render={({ field }) => (
+            <FormField control={form.control} name='maxOutputBytes' render={({ field }) => (
               <FormItem><FormLabel>Max Output Bytes</FormLabel><FormControl><Input type='number' min={0} value={field.value ?? 0} onChange={(event) => field.onChange(event.currentTarget.valueAsNumber || 0)} /></FormControl></FormItem>
             )} />
-            <FormField control={form.control} name='concurrency_policy' render={({ field }) => (
+            <FormField control={form.control} name='concurrency' render={({ field }) => (
               <FormItem>
                 <FormLabel>Concurrency</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
+                <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value)}>
                   <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                   <SelectContent>
-                    <SelectItem value='CRON_CONCURRENCY_POLICY_SKIP'>Skip</SelectItem>
-                    <SelectItem value='CRON_CONCURRENCY_POLICY_QUEUE'>Queue</SelectItem>
-                    <SelectItem value='CRON_CONCURRENCY_POLICY_REPLACE'>Replace</SelectItem>
-                    <SelectItem value='CRON_CONCURRENCY_POLICY_ALLOW'>Allow</SelectItem>
+                    <SelectItem value={String(AutomationConcurrencyPolicy.SKIP)}>Skip</SelectItem>
+                    <SelectItem value={String(AutomationConcurrencyPolicy.QUEUE)}>Queue</SelectItem>
+                    <SelectItem value={String(AutomationConcurrencyPolicy.REPLACE)}>Replace</SelectItem>
+                    <SelectItem value={String(AutomationConcurrencyPolicy.ALLOW)}>Allow</SelectItem>
                   </SelectContent>
                 </Select>
               </FormItem>
             )} />
-            <FormField control={form.control} name='notify_on' render={({ field }) => (
+            <FormField control={form.control} name='notifyOn' render={({ field }) => (
               <FormItem>
                 <FormLabel>Notify On</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
+                <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value)}>
                   <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                   <SelectContent>
-                    <SelectItem value='CRON_NOTIFY_ON_ALWAYS'>Always</SelectItem>
-                    <SelectItem value='CRON_NOTIFY_ON_FAILURE'>Failure</SelectItem>
-                    <SelectItem value='CRON_NOTIFY_ON_SUCCESS'>Success</SelectItem>
+                    <SelectItem value={String(AutomationNotifyOn.ALWAYS)}>Always</SelectItem>
+                    <SelectItem value={String(AutomationNotifyOn.FAILURE)}>Failure</SelectItem>
+                    <SelectItem value={String(AutomationNotifyOn.SUCCESS)}>Success</SelectItem>
                   </SelectContent>
                 </Select>
               </FormItem>
@@ -202,39 +184,30 @@ export function AutomationForm({
         <Card>
           <CardHeader>
             <CardTitle>Delivery</CardTitle>
-            <CardDescription>Choose whether results stay in logs or are sent to a webhook, channel, or notify group.</CardDescription>
+            <CardDescription>Choose whether results stay in logs or are sent to a webhook, Telegram destination, or notify group.</CardDescription>
           </CardHeader>
           <CardContent className='space-y-4'>
-            <FormField control={form.control} name='delivery_type' render={({ field }) => (
+            <FormField control={form.control} name='deliveryType' render={({ field }) => (
               <FormItem>
                 <FormLabel>Type</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
+                <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value)}>
                   <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                   <SelectContent>
-                    <SelectItem value='CRON_DELIVERY_TYPE_LOG'>Log</SelectItem>
-                    <SelectItem value='CRON_DELIVERY_TYPE_WEBHOOK'>Webhook</SelectItem>
-                    <SelectItem value='CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION'>Telegram Destination</SelectItem>
-                    <SelectItem value='CRON_DELIVERY_TYPE_NOTIFY_GROUP'>Notify Group</SelectItem>
+                    <SelectItem value={String(AutomationDeliveryType.LOG)}>Log</SelectItem>
+                    <SelectItem value={String(AutomationDeliveryType.WEBHOOK)}>Webhook</SelectItem>
+                    <SelectItem value={String(AutomationDeliveryType.TELEGRAM_DESTINATION)}>Telegram Destination</SelectItem>
+                    <SelectItem value={String(AutomationDeliveryType.NOTIFY_GROUP)}>Notify Group</SelectItem>
                   </SelectContent>
                 </Select>
               </FormItem>
             )} />
-            {deliveryType === 'CRON_DELIVERY_TYPE_WEBHOOK' && (
-              <FormField control={form.control} name='webhook_url' render={({ field }) => (
+            {deliveryType === AutomationDeliveryType.WEBHOOK && (
+              <FormField control={form.control} name='webhookUrl' render={({ field }) => (
                 <FormItem><FormLabel>Webhook URL</FormLabel><FormControl><Input placeholder='https://...' {...field} /></FormControl></FormItem>
               )} />
             )}
-            {deliveryType === 'CRON_DELIVERY_TYPE_CHANNEL' && (
-              // Retained read-only for jobs saved before issue #264. Saving
-              // one now is rejected by the API, so the form says so instead
-              // of letting the operator discover it on submit.
-              <p className='text-sm text-destructive'>
-                Channel delivery is retired. Choose Telegram Destination instead; this job
-                cannot be saved until you do.
-              </p>
-            )}
-            {deliveryType === 'CRON_DELIVERY_TYPE_TELEGRAM_DESTINATION' && (
-              <FormField control={form.control} name='telegram_destination_id' render={({ field }) => (
+            {deliveryType === AutomationDeliveryType.TELEGRAM_DESTINATION && (
+              <FormField control={form.control} name='telegramDestinationId' render={({ field }) => (
                 <FormItem>
                   <FormLabel>Telegram destination</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value || undefined}>
@@ -255,8 +228,8 @@ export function AutomationForm({
                 </FormItem>
               )} />
             )}
-            {deliveryType === 'CRON_DELIVERY_TYPE_NOTIFY_GROUP' && (
-              <FormField control={form.control} name='notify_group_name' render={({ field }) => (
+            {deliveryType === AutomationDeliveryType.NOTIFY_GROUP && (
+              <FormField control={form.control} name='notifyGroupName' render={({ field }) => (
                 <FormItem>
                   <FormLabel>Notify Group</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
@@ -280,45 +253,4 @@ export function AutomationForm({
       </form>
     </Form>
   )
-}
-
-function formValuesFromJob(job?: CronJob): FormValues {
-  return {
-    name: job?.name ?? '',
-    schedule: job?.schedule ?? '',
-    agent_ref: job?.agent_id ?? '',
-    input: job?.input ?? '',
-    timezone: job?.timezone ?? 'UTC',
-    enabled: job?.enabled ?? true,
-    delivery_type: normalizeDeliveryType(job?.delivery?.type),
-    webhook_url: job?.delivery?.webhook_url ?? '',
-    notify_group_name: job?.delivery?.notify_group_name ?? '',
-    telegram_destination_id: job?.delivery?.telegram_destination_id ?? '',
-    timeout_seconds: job?.timeout_seconds ?? 0,
-    retry_attempts: job?.retry?.max_attempts ?? 0,
-    retry_backoff_seconds: job?.retry?.backoff_seconds ?? 0,
-    concurrency_policy: normalizeConcurrencyPolicy(job?.concurrency_policy),
-    notify_on: normalizeNotifyOn(job?.notify_on),
-    max_output_bytes: job?.max_output_bytes ?? 4096,
-  }
-}
-
-function normalizeDeliveryType(type?: CronDeliveryType): CronDeliveryType {
-  return type && type !== 'CRON_DELIVERY_TYPE_UNSPECIFIED'
-    ? type
-    : 'CRON_DELIVERY_TYPE_LOG'
-}
-
-function normalizeConcurrencyPolicy(
-  policy?: CronConcurrencyPolicy
-): CronConcurrencyPolicy {
-  return policy && policy !== 'CRON_CONCURRENCY_POLICY_UNSPECIFIED'
-    ? policy
-    : 'CRON_CONCURRENCY_POLICY_SKIP'
-}
-
-function normalizeNotifyOn(notifyOn?: CronNotifyOn): CronNotifyOn {
-  return notifyOn && notifyOn !== 'CRON_NOTIFY_ON_UNSPECIFIED'
-    ? notifyOn
-    : 'CRON_NOTIFY_ON_ALWAYS'
 }

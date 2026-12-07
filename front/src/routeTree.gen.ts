@@ -46,8 +46,6 @@ import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedAutomationsCreateRouteImport } from './routes/_authenticated/automations/create'
 import { Route as AuthenticatedButterboxesIndexRouteImport } from './routes/_authenticated/butterboxes/index'
 import { Route as AuthenticatedButterboxesCreateRouteImport } from './routes/_authenticated/butterboxes/create'
-import { Route as AuthenticatedCronIndexRouteImport } from './routes/_authenticated/cron/index'
-import { Route as AuthenticatedCronCreateRouteImport } from './routes/_authenticated/cron/create'
 import { Route as AuthenticatedLinearAppsIndexRouteImport } from './routes/_authenticated/linear-apps/index'
 import { Route as AuthenticatedLinearAppsCreateRouteImport } from './routes/_authenticated/linear-apps/create'
 import { Route as AuthenticatedMcpServersIndexRouteImport } from './routes/_authenticated/mcp-servers/index'
@@ -74,8 +72,6 @@ import { Route as AuthenticatedAgentsNamePlaneRouteImport } from './routes/_auth
 import { Route as AuthenticatedAutomationsNameIndexRouteImport } from './routes/_authenticated/automations/$name.index'
 import { Route as AuthenticatedAutomationsNameEditRouteImport } from './routes/_authenticated/automations/$name.edit'
 import { Route as AuthenticatedButterboxesIdEditRouteImport } from './routes/_authenticated/butterboxes/$id.edit'
-import { Route as AuthenticatedCronNameEditRouteImport } from './routes/_authenticated/cron/$name.edit'
-import { Route as AuthenticatedCronNameExecutionsRouteImport } from './routes/_authenticated/cron/$name.executions'
 import { Route as AuthenticatedLinearAppsIdEditRouteImport } from './routes/_authenticated/linear-apps/$id.edit'
 import { Route as AuthenticatedMcpServersIdEditRouteImport } from './routes/_authenticated/mcp-servers/$id.edit'
 import { Route as AuthenticatedModelProvidersNameEditRouteImport } from './routes/_authenticated/model-providers/$name.edit'
@@ -287,16 +283,6 @@ const AuthenticatedButterboxesCreateRoute =
     path: '/butterboxes/create',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCronIndexRoute = AuthenticatedCronIndexRouteImport.update({
-  id: '/cron/',
-  path: '/cron/',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedCronCreateRoute = AuthenticatedCronCreateRouteImport.update({
-  id: '/cron/create',
-  path: '/cron/create',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedLinearAppsIndexRoute =
   AuthenticatedLinearAppsIndexRouteImport.update({
     id: '/linear-apps/',
@@ -453,18 +439,6 @@ const AuthenticatedButterboxesIdEditRoute =
     path: '/butterboxes/$id/edit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCronNameEditRoute =
-  AuthenticatedCronNameEditRouteImport.update({
-    id: '/cron/$name/edit',
-    path: '/cron/$name/edit',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCronNameExecutionsRoute =
-  AuthenticatedCronNameExecutionsRouteImport.update({
-    id: '/cron/$name/executions',
-    path: '/cron/$name/executions',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedLinearAppsIdEditRoute =
   AuthenticatedLinearAppsIdEditRouteImport.update({
     id: '/linear-apps/$id/edit',
@@ -554,7 +528,6 @@ export interface FileRoutesByFullPath {
   '/agents/create': typeof AuthenticatedAgentsCreateRoute
   '/automations/create': typeof AuthenticatedAutomationsCreateRoute
   '/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
-  '/cron/create': typeof AuthenticatedCronCreateRoute
   '/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
   '/model-providers/create': typeof AuthenticatedModelProvidersCreateRoute
@@ -569,7 +542,6 @@ export interface FileRoutesByFullPath {
   '/agents/': typeof AuthenticatedAgentsIndexRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/butterboxes/': typeof AuthenticatedButterboxesIndexRoute
-  '/cron/': typeof AuthenticatedCronIndexRoute
   '/linear-apps/': typeof AuthenticatedLinearAppsIndexRoute
   '/mcp-servers/': typeof AuthenticatedMcpServersIndexRoute
   '/model-providers/': typeof AuthenticatedModelProvidersIndexRoute
@@ -584,8 +556,6 @@ export interface FileRoutesByFullPath {
   '/agents/$name/plane': typeof AuthenticatedAgentsNamePlaneRoute
   '/automations/$name/edit': typeof AuthenticatedAutomationsNameEditRoute
   '/butterboxes/$id/edit': typeof AuthenticatedButterboxesIdEditRoute
-  '/cron/$name/edit': typeof AuthenticatedCronNameEditRoute
-  '/cron/$name/executions': typeof AuthenticatedCronNameExecutionsRoute
   '/linear-apps/$id/edit': typeof AuthenticatedLinearAppsIdEditRoute
   '/mcp-servers/$id/edit': typeof AuthenticatedMcpServersIdEditRoute
   '/model-providers/$name/edit': typeof AuthenticatedModelProvidersNameEditRoute
@@ -630,7 +600,6 @@ export interface FileRoutesByTo {
   '/agents/create': typeof AuthenticatedAgentsCreateRoute
   '/automations/create': typeof AuthenticatedAutomationsCreateRoute
   '/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
-  '/cron/create': typeof AuthenticatedCronCreateRoute
   '/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
   '/model-providers/create': typeof AuthenticatedModelProvidersCreateRoute
@@ -645,7 +614,6 @@ export interface FileRoutesByTo {
   '/agents': typeof AuthenticatedAgentsIndexRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
   '/butterboxes': typeof AuthenticatedButterboxesIndexRoute
-  '/cron': typeof AuthenticatedCronIndexRoute
   '/linear-apps': typeof AuthenticatedLinearAppsIndexRoute
   '/mcp-servers': typeof AuthenticatedMcpServersIndexRoute
   '/model-providers': typeof AuthenticatedModelProvidersIndexRoute
@@ -660,8 +628,6 @@ export interface FileRoutesByTo {
   '/agents/$name/plane': typeof AuthenticatedAgentsNamePlaneRoute
   '/automations/$name/edit': typeof AuthenticatedAutomationsNameEditRoute
   '/butterboxes/$id/edit': typeof AuthenticatedButterboxesIdEditRoute
-  '/cron/$name/edit': typeof AuthenticatedCronNameEditRoute
-  '/cron/$name/executions': typeof AuthenticatedCronNameExecutionsRoute
   '/linear-apps/$id/edit': typeof AuthenticatedLinearAppsIdEditRoute
   '/mcp-servers/$id/edit': typeof AuthenticatedMcpServersIdEditRoute
   '/model-providers/$name/edit': typeof AuthenticatedModelProvidersNameEditRoute
@@ -709,7 +675,6 @@ export interface FileRoutesById {
   '/_authenticated/agents/create': typeof AuthenticatedAgentsCreateRoute
   '/_authenticated/automations/create': typeof AuthenticatedAutomationsCreateRoute
   '/_authenticated/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
-  '/_authenticated/cron/create': typeof AuthenticatedCronCreateRoute
   '/_authenticated/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/_authenticated/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
   '/_authenticated/model-providers/create': typeof AuthenticatedModelProvidersCreateRoute
@@ -724,7 +689,6 @@ export interface FileRoutesById {
   '/_authenticated/agents/': typeof AuthenticatedAgentsIndexRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
   '/_authenticated/butterboxes/': typeof AuthenticatedButterboxesIndexRoute
-  '/_authenticated/cron/': typeof AuthenticatedCronIndexRoute
   '/_authenticated/linear-apps/': typeof AuthenticatedLinearAppsIndexRoute
   '/_authenticated/mcp-servers/': typeof AuthenticatedMcpServersIndexRoute
   '/_authenticated/model-providers/': typeof AuthenticatedModelProvidersIndexRoute
@@ -739,8 +703,6 @@ export interface FileRoutesById {
   '/_authenticated/agents/$name/plane': typeof AuthenticatedAgentsNamePlaneRoute
   '/_authenticated/automations/$name/edit': typeof AuthenticatedAutomationsNameEditRoute
   '/_authenticated/butterboxes/$id/edit': typeof AuthenticatedButterboxesIdEditRoute
-  '/_authenticated/cron/$name/edit': typeof AuthenticatedCronNameEditRoute
-  '/_authenticated/cron/$name/executions': typeof AuthenticatedCronNameExecutionsRoute
   '/_authenticated/linear-apps/$id/edit': typeof AuthenticatedLinearAppsIdEditRoute
   '/_authenticated/mcp-servers/$id/edit': typeof AuthenticatedMcpServersIdEditRoute
   '/_authenticated/model-providers/$name/edit': typeof AuthenticatedModelProvidersNameEditRoute
@@ -788,7 +750,6 @@ export interface FileRouteTypes {
     | '/agents/create'
     | '/automations/create'
     | '/butterboxes/create'
-    | '/cron/create'
     | '/linear-apps/create'
     | '/mcp-servers/create'
     | '/model-providers/create'
@@ -803,7 +764,6 @@ export interface FileRouteTypes {
     | '/agents/'
     | '/automations/'
     | '/butterboxes/'
-    | '/cron/'
     | '/linear-apps/'
     | '/mcp-servers/'
     | '/model-providers/'
@@ -818,8 +778,6 @@ export interface FileRouteTypes {
     | '/agents/$name/plane'
     | '/automations/$name/edit'
     | '/butterboxes/$id/edit'
-    | '/cron/$name/edit'
-    | '/cron/$name/executions'
     | '/linear-apps/$id/edit'
     | '/mcp-servers/$id/edit'
     | '/model-providers/$name/edit'
@@ -864,7 +822,6 @@ export interface FileRouteTypes {
     | '/agents/create'
     | '/automations/create'
     | '/butterboxes/create'
-    | '/cron/create'
     | '/linear-apps/create'
     | '/mcp-servers/create'
     | '/model-providers/create'
@@ -879,7 +836,6 @@ export interface FileRouteTypes {
     | '/agents'
     | '/automations'
     | '/butterboxes'
-    | '/cron'
     | '/linear-apps'
     | '/mcp-servers'
     | '/model-providers'
@@ -894,8 +850,6 @@ export interface FileRouteTypes {
     | '/agents/$name/plane'
     | '/automations/$name/edit'
     | '/butterboxes/$id/edit'
-    | '/cron/$name/edit'
-    | '/cron/$name/executions'
     | '/linear-apps/$id/edit'
     | '/mcp-servers/$id/edit'
     | '/model-providers/$name/edit'
@@ -942,7 +896,6 @@ export interface FileRouteTypes {
     | '/_authenticated/agents/create'
     | '/_authenticated/automations/create'
     | '/_authenticated/butterboxes/create'
-    | '/_authenticated/cron/create'
     | '/_authenticated/linear-apps/create'
     | '/_authenticated/mcp-servers/create'
     | '/_authenticated/model-providers/create'
@@ -957,7 +910,6 @@ export interface FileRouteTypes {
     | '/_authenticated/agents/'
     | '/_authenticated/automations/'
     | '/_authenticated/butterboxes/'
-    | '/_authenticated/cron/'
     | '/_authenticated/linear-apps/'
     | '/_authenticated/mcp-servers/'
     | '/_authenticated/model-providers/'
@@ -972,8 +924,6 @@ export interface FileRouteTypes {
     | '/_authenticated/agents/$name/plane'
     | '/_authenticated/automations/$name/edit'
     | '/_authenticated/butterboxes/$id/edit'
-    | '/_authenticated/cron/$name/edit'
-    | '/_authenticated/cron/$name/executions'
     | '/_authenticated/linear-apps/$id/edit'
     | '/_authenticated/mcp-servers/$id/edit'
     | '/_authenticated/model-providers/$name/edit'
@@ -1258,20 +1208,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedButterboxesCreateRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/cron/': {
-      id: '/_authenticated/cron/'
-      path: '/cron'
-      fullPath: '/cron/'
-      preLoaderRoute: typeof AuthenticatedCronIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/cron/create': {
-      id: '/_authenticated/cron/create'
-      path: '/cron/create'
-      fullPath: '/cron/create'
-      preLoaderRoute: typeof AuthenticatedCronCreateRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/linear-apps/': {
       id: '/_authenticated/linear-apps/'
       path: '/linear-apps'
@@ -1454,20 +1390,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedButterboxesIdEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/cron/$name/edit': {
-      id: '/_authenticated/cron/$name/edit'
-      path: '/cron/$name/edit'
-      fullPath: '/cron/$name/edit'
-      preLoaderRoute: typeof AuthenticatedCronNameEditRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/cron/$name/executions': {
-      id: '/_authenticated/cron/$name/executions'
-      path: '/cron/$name/executions'
-      fullPath: '/cron/$name/executions'
-      preLoaderRoute: typeof AuthenticatedCronNameExecutionsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/linear-apps/$id/edit': {
       id: '/_authenticated/linear-apps/$id/edit'
       path: '/linear-apps/$id/edit'
@@ -1580,7 +1502,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentsCreateRoute: typeof AuthenticatedAgentsCreateRoute
   AuthenticatedAutomationsCreateRoute: typeof AuthenticatedAutomationsCreateRoute
   AuthenticatedButterboxesCreateRoute: typeof AuthenticatedButterboxesCreateRoute
-  AuthenticatedCronCreateRoute: typeof AuthenticatedCronCreateRoute
   AuthenticatedLinearAppsCreateRoute: typeof AuthenticatedLinearAppsCreateRoute
   AuthenticatedMcpServersCreateRoute: typeof AuthenticatedMcpServersCreateRoute
   AuthenticatedModelProvidersCreateRoute: typeof AuthenticatedModelProvidersCreateRoute
@@ -1593,7 +1514,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
   AuthenticatedButterboxesIndexRoute: typeof AuthenticatedButterboxesIndexRoute
-  AuthenticatedCronIndexRoute: typeof AuthenticatedCronIndexRoute
   AuthenticatedLinearAppsIndexRoute: typeof AuthenticatedLinearAppsIndexRoute
   AuthenticatedMcpServersIndexRoute: typeof AuthenticatedMcpServersIndexRoute
   AuthenticatedModelProvidersIndexRoute: typeof AuthenticatedModelProvidersIndexRoute
@@ -1607,8 +1527,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentsNamePlaneRoute: typeof AuthenticatedAgentsNamePlaneRoute
   AuthenticatedAutomationsNameEditRoute: typeof AuthenticatedAutomationsNameEditRoute
   AuthenticatedButterboxesIdEditRoute: typeof AuthenticatedButterboxesIdEditRoute
-  AuthenticatedCronNameEditRoute: typeof AuthenticatedCronNameEditRoute
-  AuthenticatedCronNameExecutionsRoute: typeof AuthenticatedCronNameExecutionsRoute
   AuthenticatedLinearAppsIdEditRoute: typeof AuthenticatedLinearAppsIdEditRoute
   AuthenticatedMcpServersIdEditRoute: typeof AuthenticatedMcpServersIdEditRoute
   AuthenticatedModelProvidersNameEditRoute: typeof AuthenticatedModelProvidersNameEditRoute
@@ -1649,7 +1567,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentsCreateRoute: AuthenticatedAgentsCreateRoute,
   AuthenticatedAutomationsCreateRoute: AuthenticatedAutomationsCreateRoute,
   AuthenticatedButterboxesCreateRoute: AuthenticatedButterboxesCreateRoute,
-  AuthenticatedCronCreateRoute: AuthenticatedCronCreateRoute,
   AuthenticatedLinearAppsCreateRoute: AuthenticatedLinearAppsCreateRoute,
   AuthenticatedMcpServersCreateRoute: AuthenticatedMcpServersCreateRoute,
   AuthenticatedModelProvidersCreateRoute:
@@ -1665,7 +1582,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
   AuthenticatedButterboxesIndexRoute: AuthenticatedButterboxesIndexRoute,
-  AuthenticatedCronIndexRoute: AuthenticatedCronIndexRoute,
   AuthenticatedLinearAppsIndexRoute: AuthenticatedLinearAppsIndexRoute,
   AuthenticatedMcpServersIndexRoute: AuthenticatedMcpServersIndexRoute,
   AuthenticatedModelProvidersIndexRoute: AuthenticatedModelProvidersIndexRoute,
@@ -1680,8 +1596,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentsNamePlaneRoute: AuthenticatedAgentsNamePlaneRoute,
   AuthenticatedAutomationsNameEditRoute: AuthenticatedAutomationsNameEditRoute,
   AuthenticatedButterboxesIdEditRoute: AuthenticatedButterboxesIdEditRoute,
-  AuthenticatedCronNameEditRoute: AuthenticatedCronNameEditRoute,
-  AuthenticatedCronNameExecutionsRoute: AuthenticatedCronNameExecutionsRoute,
   AuthenticatedLinearAppsIdEditRoute: AuthenticatedLinearAppsIdEditRoute,
   AuthenticatedMcpServersIdEditRoute: AuthenticatedMcpServersIdEditRoute,
   AuthenticatedModelProvidersNameEditRoute:

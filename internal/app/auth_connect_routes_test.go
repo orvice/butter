@@ -140,7 +140,7 @@ func TestConnectMigratedServices_Routing(t *testing.T) {
 		{"remoteagent_list", "/api/agents.v1.RemoteAgentService/ListRemoteAgents"},
 		{"channel_list", "/api/agents.v1.ChannelService/ListChannels"},
 		{"session_list", "/api/agents.v1.SessionService/ListSessions"},
-		{"cron_list", "/api/agents.v1.CronJobService/ListCronJobs"},
+		{"automation_list", "/api/agents.v1.AutomationService/ListAutomations"},
 		{"dashboard_overview", "/api/agents.v1.DashboardService/GetOverview"},
 		{"agentfile_list", "/api/agents.v1.AgentFileService/ListAgentFileSpaces"},
 		{"daemon_list", "/api/agents.v1.DaemonService/ListDaemons"},
@@ -170,4 +170,15 @@ func TestConnectMigratedServices_Routing(t *testing.T) {
 			}
 		})
 	}
+
+	// CronJobService was replaced by AutomationService and must not be served.
+	t.Run("cron_job_service_removed", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/agents.v1.CronJobService/ListCronJobs", strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		engine.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("CronJobService still mounted: status %d", w.Code)
+		}
+	})
 }

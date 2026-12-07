@@ -16,6 +16,7 @@ import (
 	telegramprocessingmemory "go.orx.me/apps/butter/internal/repo/telegramprocessing/memory"
 	telegramsettingmemory "go.orx.me/apps/butter/internal/repo/telegramsetting/memory"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
+	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/telegramapi/telegramtest"
 	"go.orx.me/apps/butter/internal/telegramsend"
@@ -85,7 +86,7 @@ func registerTelegramFixture(
 	destinations.SetConfigRepos(agentRepo, agentRepo)
 	sender := telegramsend.New(repo, keyring, bots.Factory())
 	destinations.SetSender(sender)
-	destinations.SetReferenceRepos(nil, &memoryCronJobs{jobs: map[string]*agentsv1.CronJob{}})
+	destinations.SetReferenceRepos(nil, runtimeautomation.NewMemoryDefinitionRepo())
 
 	processingRepo := telegramprocessingmemory.New()
 	processing := application.NewTelegramProcessingServiceServer(processingRepo)

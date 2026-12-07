@@ -13,7 +13,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/invocation"
-	"go.orx.me/apps/butter/internal/runtime/cron"
+	"go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -23,15 +23,15 @@ import (
 // DashboardServiceServer aggregates read-only metrics for the dashboard
 // Overview screen.
 type DashboardServiceServer struct {
-	store        DashboardConfigStore
-	cronJobRepo  cron.JobRepo
-	daemonReg    *daemon.Registry
-	mongoDB      *mongo.Database
-	rdb          *redis.Client
-	runnerReady  func() bool
-	invRepo      invocation.Repository
-	cronExecRepo cron.ExecutionRepo
-	sessionCount func(ctx context.Context) (int64, error)
+	store             DashboardConfigStore
+	automationRepo    automation.DefinitionRepo
+	daemonReg         *daemon.Registry
+	mongoDB           *mongo.Database
+	rdb               *redis.Client
+	runnerReady       func() bool
+	invRepo           invocation.Repository
+	automationRunRepo automation.RunRepo
+	sessionCount      func(ctx context.Context) (int64, error)
 }
 
 // DashboardConfigStore is the union of config repository interfaces required
@@ -64,8 +64,11 @@ func (s *DashboardServiceServer) SetRedis(rdb *redis.Client) { s.rdb = rdb }
 // finished bootstrap. The callback may be nil before wiring.
 func (s *DashboardServiceServer) SetRunnerReady(ready func() bool) { s.runnerReady = ready }
 
-// SetCronJobRepo wires the cron job repository for cron_jobs counts.
-func (s *DashboardServiceServer) SetCronJobRepo(repo cron.JobRepo) { s.cronJobRepo = repo }
+// SetAutomationRepo wires the automation definition repository for the
+// automations count.
+func (s *DashboardServiceServer) SetAutomationRepo(repo automation.DefinitionRepo) {
+	s.automationRepo = repo
+}
 
 // SetSessionCounter wires a callable that returns the total number of ADK
 // sessions for the overview counts.
@@ -76,28 +79,28 @@ func (s *DashboardServiceServer) SetSessionCounter(fn func(ctx context.Context) 
 // SetInvocationRepo wires the invocation repository used by GetActivityFeed.
 func (s *DashboardServiceServer) SetInvocationRepo(repo invocation.Repository) { s.invRepo = repo }
 
-// SetCronExecutionRepo wires the cron execution repository used for
-// GetCronExecutionTimeseries.
-func (s *DashboardServiceServer) SetCronExecutionRepo(repo cron.ExecutionRepo) {
-	s.cronExecRepo = repo
+// SetAutomationRunRepo wires the automation run repository used for the
+// run timeseries and activity metrics.
+func (s *DashboardServiceServer) SetAutomationRunRepo(repo automation.RunRepo) {
+	s.automationRunRepo = repo
 }
 
-func (s *DashboardServiceServer) GetCronExecutionTimeseries(ctx context.Context, req *connect.Request[agentsv1.GetCronExecutionTimeseriesRequest]) (*connect.Response[agentsv1.GetCronExecutionTimeseriesResponse], error) {
+func (s *DashboardServiceServer) GetAutomationRunTimeseries(ctx context.Context, req *connect.Request[agentsv1.GetAutomationRunTimeseriesRequest]) (*connect.Response[agentsv1.GetAutomationRunTimeseriesResponse], error) {
 	if err := requireDashboardAccess(ctx); err != nil {
 		return nil, err
 	}
-	if s.cronExecRepo == nil {
-		return connect.NewResponse(&agentsv1.GetCronExecutionTimeseriesResponse{}), nil
+	if s.automationRunRepo == nil {
+		return connect.NewResponse(&agentsv1.GetAutomationRunTimeseriesResponse{}), nil
 	}
 
 	end := time.Now().UTC()
 	var bucketSize time.Duration
 	var span time.Duration
 	switch req.Msg.GetRange() {
-	case agentsv1.GetCronExecutionTimeseriesRequest_RANGE_7D:
+	case agentsv1.GetAutomationRunTimeseriesRequest_RANGE_7D:
 		span = 7 * 24 * time.Hour
 		bucketSize = 24 * time.Hour
-	case agentsv1.GetCronExecutionTimeseriesRequest_RANGE_30D:
+	case agentsv1.GetAutomationRunTimeseriesRequest_RANGE_30D:
 		span = 30 * 24 * time.Hour
 		bucketSize = 24 * time.Hour
 	default: // RANGE_1D and unspecified
@@ -107,34 +110,37 @@ func (s *DashboardServiceServer) GetCronExecutionTimeseries(ctx context.Context,
 	start := end.Add(-span).Truncate(bucketSize)
 	end = end.Truncate(bucketSize).Add(bucketSize)
 
-	execs, err := s.cronExecRepo.ListByTimeRange(ctx, "", req.Msg.GetJobName(), start, end)
+	runs, err := s.automationRunRepo.ListByTimeRange(ctx, "", req.Msg.GetAutomationName(), start, end)
 	if err != nil {
-		log.FromContext(ctx).Error("dashboard cron timeseries failed", "job", req.Msg.GetJobName(), "err", err)
+		log.FromContext(ctx).Error("dashboard automation timeseries failed", "automation", req.Msg.GetAutomationName(), "err", err)
 		return nil, connectx.InternalWith(err)
 	}
 
 	bucketCount := int(end.Sub(start) / bucketSize)
-	buckets := make([]*agentsv1.CronExecutionBucket, bucketCount)
+	buckets := make([]*agentsv1.AutomationRunBucket, bucketCount)
 	for i := 0; i < bucketCount; i++ {
-		buckets[i] = &agentsv1.CronExecutionBucket{
+		buckets[i] = &agentsv1.AutomationRunBucket{
 			Start: timestamppb.New(start.Add(time.Duration(i) * bucketSize)),
 		}
 	}
 
-	for _, exec := range execs {
-		t := exec.GetStartedAt().AsTime()
+	for _, run := range runs {
+		t := run.GetStartedAt().AsTime()
 		idx := int(t.Sub(start) / bucketSize)
 		if idx < 0 || idx >= bucketCount {
 			continue
 		}
-		if exec.GetStatus() == agentsv1.CronExecutionStatus_CRON_EXECUTION_STATUS_ERROR {
+		switch run.GetStatus() {
+		case agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED:
 			buckets[idx].Error++
-		} else {
+		case agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SKIPPED:
+			// A skip is not an outcome of the automation itself.
+		default:
 			buckets[idx].Success++
 		}
 	}
 
-	return connect.NewResponse(&agentsv1.GetCronExecutionTimeseriesResponse{Buckets: buckets}), nil
+	return connect.NewResponse(&agentsv1.GetAutomationRunTimeseriesResponse{Buckets: buckets}), nil
 }
 
 func (s *DashboardServiceServer) GetActivityMetrics(ctx context.Context, req *connect.Request[agentsv1.GetActivityMetricsRequest]) (*connect.Response[agentsv1.GetActivityMetricsResponse], error) {
@@ -169,19 +175,19 @@ func (s *DashboardServiceServer) GetActivityMetrics(ctx context.Context, req *co
 		resp.AgentRunsFailed = int32(failed)
 	}
 
-	if s.cronExecRepo != nil {
-		execs, err := s.cronExecRepo.ListByTimeRange(ctx, "", "", start, end)
+	if s.automationRunRepo != nil {
+		runs, err := s.automationRunRepo.ListByTimeRange(ctx, "", "", start, end)
 		if err != nil {
-			log.FromContext(ctx).Error("dashboard activity metrics: cron list failed", "err", err)
+			log.FromContext(ctx).Error("dashboard activity metrics: automation run list failed", "err", err)
 			return nil, connectx.InternalWith(err)
 		}
 		var failed int32
-		for _, e := range execs {
-			if e.GetStatus() == agentsv1.CronExecutionStatus_CRON_EXECUTION_STATUS_ERROR {
+		for _, r := range runs {
+			if r.GetStatus() == agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED {
 				failed++
 			}
 		}
-		resp.AutomationRuns = int32(len(execs))
+		resp.AutomationRuns = int32(len(runs))
 		resp.AutomationRunsFailed = failed
 	}
 
@@ -283,10 +289,10 @@ func (s *DashboardServiceServer) counts(ctx context.Context) (*agentsv1.Overview
 	if s.daemonReg != nil {
 		out.ConnectedDaemons = int32(len(s.daemonReg.ListConnected("")))
 	}
-	if s.cronJobRepo != nil {
-		jobs, err := s.cronJobRepo.ListAll(ctx)
+	if s.automationRepo != nil {
+		automations, err := s.automationRepo.ListAll(ctx)
 		if err == nil {
-			out.CronJobs = int32(len(jobs))
+			out.Automations = int32(len(automations))
 		}
 	}
 	if s.sessionCount != nil {
@@ -408,7 +414,7 @@ func (s *DashboardServiceServer) latestHandshake() *agentsv1.DaemonHandshake {
 
 // requireDashboardAccess rejects callers that aren't admin-equivalent. The
 // dashboard aggregates data across every workspace (counts, activity feed,
-// cron timeseries) and must not be exposed to ordinary tenant members.
+// automation timeseries) and must not be exposed to ordinary tenant members.
 func requireDashboardAccess(ctx context.Context) error {
 	if auth.IsAdmin(ctx) {
 		return nil

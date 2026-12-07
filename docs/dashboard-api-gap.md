@@ -7,6 +7,8 @@
 > 这份文档是在 PR #25 开工前、Telegram Channel/Destination cutover 和 Agent-ID contraction 之前，对照 Stitch 设计稿做的差距清单。它列出了当时的 13 项后端缺口与 5 个分阶段实施分组；其中的 generic `ChannelService`、`AgentChannel`、`DaemonConfig` 和旧 Agent name 字段不代表当前契约。
 > 当前接口请以 `docs/api.md`、`docs/app.md`、`docs/architecture.md` 和 `proto/agents/v1/*.proto` 为准。
 >
+> 后续变更：`CronJobService` / `CronExecution` 已被删除并并入 `AutomationService` / `AutomationRun`；下文中的 Cron 相关小节（如 §2.1 的 `GetCronExecutionTimeseries`、§2.8）仅为历史记录，现为 `GetAutomationRunTimeseries` 与 `RunAutomationNow`。
+>
 > 保留本文作为当时的决策记录与 RPC 命名依据；不再用作工作清单。新增能力请直接更新 `api.md` / `app.md` / `architecture.md`。
 
 基于 Stitch 设计稿 `Butter Agent Dashboard`（project `6407848364648104779`）逐屏比对当前后端能力，列出缺失的 RPC/HTTP 接口与建议的 proto 改动。
@@ -15,12 +17,12 @@
 
 | Screen | 主要内容 |
 |---|---|
-| Dashboard Overview | 实时指标、Cron 执行图表、系统健康、活动流、daemon 握手事件 |
+| Dashboard Overview | 实时指标、Automation 运行图表、系统健康、活动流、daemon 握手事件 |
 | Agent Orchestration | Agent 列表、运行状态、子 agent 树、调用日志、Stop Execution、Hot-reload |
 | MCP & Remote Integrations | MCP server 状态/工具数、tool whitelist、Remote Agent 状态 |
 | Execution & Daemon Monitoring | Daemon 列表、active tasks、cancel、bridge 诊断 |
 | Channels & Connectivity | Channel 状态/last poll、Restart/Resume、API token 管理 |
-| Operations & Sessions | Automation CRUD/Run history、Cron CRUD/Run now、Session 过滤、Memory/Event log、Langfuse 链接 |
+| Operations & Sessions | Automation CRUD/Run history/Run now（含定时任务）、Session 过滤、Memory/Event log、Langfuse 链接 |
 
 ## 1. 现状覆盖矩阵
 
@@ -31,16 +33,16 @@
 | Remote Agent CRUD | ✅ | `RemoteAgentService` |
 | Legacy Channel CRUD | 历史兼容 | `ChannelService` 仅保留读取、状态查看和删除；新 Telegram 使用 Channel/Destination services |
 | Automation CRUD + 运行历史 | ✅ | `AutomationService` + `ListAutomationRuns` / `ListAutomationStepRuns` |
-| Cron CRUD + 历史 | ✅ | `CronJobService` + `ListCronExecutions` |
+| 定时任务 CRUD + 历史 | ✅ | 并入 `AutomationService`（`CronJobService` 已删除） |
 | Session CRUD + Reply | ✅ | `SessionService`，含过滤/分页 |
 | Daemon 连接（gRPC） | ✅ | `DaemonConnectorService.Connect`（仅供 daemon client 接入） |
 | 健康/Status | ✅ | `DashboardService.GetOverview` 实时探活 MongoDB / Redis / Runner |
 | Dashboard 聚合指标 | ✅ | `DashboardService.GetOverview` |
-| Cron 执行图表数据 | ✅ | `GetCronExecutionTimeseries` |
+| Automation 运行图表数据 | ✅ | `GetAutomationRunTimeseries` |
 | 活动流 / 最近事件 | ✅ | `GetActivityFeed` + `invocations` |
 | Agent 运行状态/last_run | ✅ | `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` |
 | 调用日志 / 调用历史 | ✅ | `ListAgentInvocations` |
-| 手动触发 Agent / Automation / Cron | ✅ | `InvokeAgent` / `RunAutomationNow` / `RunCronJobNow` |
+| 手动触发 Agent / Automation | ✅ | `InvokeAgent` / `RunAutomationNow` |
 | 取消运行中任务 | ✅ | `CancelAgentInvocation` / `CancelDaemonTask` |
 | Daemon 列表 / 详情 | ✅ | `DaemonService.ListDaemons` / `GetDaemon` |
 | Daemon 任务监控 | ✅ | `DaemonService.ListDaemonTasks` |

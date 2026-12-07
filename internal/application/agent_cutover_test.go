@@ -6,16 +6,8 @@ import (
 
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	internalautomation "go.orx.me/apps/butter/internal/runtime/automation"
-	internalcron "go.orx.me/apps/butter/internal/runtime/cron"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
-
-type fakeCronJobRepo struct {
-	internalcron.JobRepo
-	jobs []*agentsv1.CronJob
-}
-
-func (f *fakeCronJobRepo) ListAll(context.Context) ([]*agentsv1.CronJob, error) { return f.jobs, nil }
 
 type fakeAutomationRepo struct {
 	internalautomation.DefinitionRepo
@@ -67,7 +59,6 @@ func TestAgentIDCutoverVerifier_PassesOnCleanState(t *testing.T) {
 	findings, err := RunAgentIDCutoverVerifier(context.Background(), AgentCutoverSources{
 		Agents:      store,
 		Channels:    store,
-		CronJobs:    &fakeCronJobRepo{jobs: []*agentsv1.CronJob{{Name: "daily", WorkspaceId: "ws-a", AgentId: "child"}}},
 		Automations: &fakeAutomationRepo{},
 	})
 	if err != nil {
@@ -164,9 +155,6 @@ func TestAgentIDCutoverVerifier_FlagsConsumerRecords(t *testing.T) {
 	findings, err := RunAgentIDCutoverVerifier(context.Background(), AgentCutoverSources{
 		Agents:   store,
 		Channels: store,
-		CronJobs: &fakeCronJobRepo{jobs: []*agentsv1.CronJob{
-			{Name: "daily", WorkspaceId: "ws-a", AgentName: "Writer"},
-		}},
 		Automations: &fakeAutomationRepo{automations: []*agentsv1.Automation{
 			{Name: "auto", WorkspaceId: "ws-a", Steps: []*agentsv1.AutomationStep{
 				{Name: "invoke", InvokeAgent: &agentsv1.AutomationInvokeAgentStep{AgentName: "Writer"}},
@@ -179,7 +167,6 @@ func TestAgentIDCutoverVerifier_FlagsConsumerRecords(t *testing.T) {
 	checks := checksOf(findings)
 	for _, check := range []string{
 		"channel_agent_id_missing",
-		"cron_agent_id_missing",
 		"automation_agent_id_missing",
 	} {
 		if checks[check] != 1 {

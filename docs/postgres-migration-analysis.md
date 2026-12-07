@@ -19,8 +19,7 @@ MongoDB collections in active use:
 | Dashboard auth sessions | `auth_sessions` in Mongo implementation, Redis wrapper in production path | Token hash lookup, TTL expiry, revoke/touch. Production boot wraps Mongo users with Redis session storage. |
 | API tokens | `api_tokens` | Workspace-scoped list, lookup by `secret_hash`, revoke, `last_used_at` touch. |
 | Runtime config | `config_agents`, `config_mcpservers`, `config_remoteagents`, `config_channels`, `config_modelproviders` | Workspace-scoped CRUD. Current Mongo doc stores `workspace_id`, `name`, and full protojson `spec`. |
-| Cron jobs | `cron_jobs` | Workspace-scoped CRUD, composite id `workspace_id:name`, mostly scalar fields plus metadata. |
-| Cron executions | `cron_executions` | Append execution rows, list by workspace/job, list by time range for dashboard aggregation. |
+| Automations | `automations`, `automation_runs`, `automation_step_runs` | Workspace-scoped definitions with an optimistic `version` (compare-and-swap update), run and step-run append/list/time-range queries. Replaces the removed `cron_jobs` / `cron_executions` collections (no longer read). |
 | Invocations | `invocations` | Upsert by invocation id, list/filter by workspace/agent/session, recent activity feed. Current Mongo doc stores full protojson `spec` and filters with regex over JSON. |
 | ADK sessions | `adk_sessions`, `adk_events` | Session row plus append-only ordered events; recent-event queries; JSON content and mutable session state. |
 | ADK memory | `adk_memories` | Re-ingest session memories, text search by app/user/query, JSON content and metadata. |
@@ -42,8 +41,8 @@ interfaces. They should be migrated first.
 | `workspaces` / `workspace_members` | Natural relational model with uniqueness and join-like membership checks. | `workspaces(id primary key, slug unique, ...)`; `workspace_members(workspace_id references workspaces, user_id, role, primary key(workspace_id, user_id))`; index `(user_id)`. |
 | `users` | Scalar fields, unique username, simple update/read paths. | `users(id primary key, username unique, password_hash, role, disabled, created_at, updated_at)`. |
 | `api_tokens` | Scalar lookup/update workload. | `api_tokens(id primary key, workspace_id, name, prefix, secret_hash unique, revoked, created_at, last_used_at)` plus indexes on `(workspace_id)` and `(secret_hash) where revoked = false`. |
-| `cron_jobs` | Structured config with stable scalar fields. | `cron_jobs(workspace_id, name, schedule, agent_name, input, timezone, enabled, delivery fields, metadata jsonb, primary key(workspace_id, name))`. |
-| `cron_executions` | Append/list/time-range analytics are stronger in PostgreSQL. | `cron_executions(id primary key, workspace_id, job_name, agent_name, status, input, output, started_at timestamptz, finished_at timestamptz)`; indexes `(workspace_id, job_name, started_at desc)` and `(started_at)`. |
+| `automations` | Definition JSON with a `version` token for compare-and-swap; scalar columns for workspace/name/enabled. | `automations(workspace_id, name, enabled, version, definition jsonb, primary key (workspace_id, name))` |
+| `automation_runs` / `automation_step_runs` | Append/list/time-range analytics are stronger in PostgreSQL. | `automation_runs(id primary key, workspace_id, automation_name, status, started_at, finished_at, ...)`, `automation_step_runs(id primary key, run_id, order, ...)` |
 
 ### Medium Fit
 

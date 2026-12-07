@@ -118,6 +118,7 @@ type Engine struct {
 	runner          runnerService
 	notifyGroupRepo configrepo.NotifyGroupRepository
 	notifier        notifySender
+	telegram        notify.TelegramDelivery
 	httpClient      httpDoer
 	sessionSvc      sessionDeleter
 	guard           RunGuard
@@ -136,6 +137,7 @@ type runningAutomation struct {
 // can reach Telegram Destinations. Without it, Telegram targets fail
 // explicitly rather than being skipped.
 func (e *Engine) SetTelegramDelivery(delivery notify.TelegramDelivery) {
+	e.telegram = delivery
 	if sender, ok := e.notifier.(*notify.Sender); ok {
 		sender.SetTelegramDelivery(delivery)
 	}
@@ -270,6 +272,14 @@ func (e *Engine) newRun(a *agentsv1.Automation, triggerType agentsv1.AutomationT
 // to a terminal (or WAITING_INPUT) state. It never returns an error: every
 // outcome, including a policy skip, is recorded on the run itself.
 func (e *Engine) executeManaged(ctx context.Context, a *agentsv1.Automation, run *agentsv1.AutomationRun, payload string) *agentsv1.AutomationRun {
+	run = e.executeByPolicy(ctx, a, run, payload)
+	// A run that paused for input is delivered too: the question must reach
+	// someone. A run that finishes later is delivered by the resume path.
+	e.deliver(ctx, a, run)
+	return run
+}
+
+func (e *Engine) executeByPolicy(ctx context.Context, a *agentsv1.Automation, run *agentsv1.AutomationRun, payload string) *agentsv1.AutomationRun {
 	switch effectiveAutomationConcurrency(a.GetPolicy()) {
 	case agentsv1.AutomationConcurrencyPolicy_AUTOMATION_CONCURRENCY_POLICY_ALLOW:
 		return e.executeRun(ctx, a, run, payload)
@@ -436,9 +446,9 @@ func (e *Engine) executeRun(ctx context.Context, a *agentsv1.Automation, run *ag
 // waitForInput records a run paused on a Human Input node: WAITING_INPUT with
 // the session coordinates a reply must address. finished_at stays unset — the
 // run is not terminal — until a reply resumes it (HandleTurn) or the session is
-// deleted (HandleSessionDeleted). Automations have no top-level delivery
-// config, so the node's question is surfaced only through the paused step's
-// recorded output (issue #176).
+// deleted (HandleSessionDeleted). The question is delivered through the
+// automation's delivery target (executeManaged) and stays on the paused step's
+// recorded output.
 func (e *Engine) waitForInput(ctx context.Context, a *agentsv1.Automation, run *agentsv1.AutomationRun, agentName, agentID string, pending []runner.PendingInput) *agentsv1.AutomationRun {
 	run.Status = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_WAITING_INPUT
 	run.FinishedAt = nil
@@ -533,6 +543,9 @@ func (e *Engine) finalizeWaitingBySession(appName, userID, sessionID, action str
 			"run_id", run.GetId(),
 			"duration_ms", run.GetDurationMs(),
 		)
+		if a, err := e.defRepo.Get(ctx, run.GetWorkspaceId(), run.GetAutomationName()); err == nil {
+			e.deliver(ctx, a, run)
+		}
 		if cleanupSession {
 			e.cleanupSession(run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
 		}

@@ -175,7 +175,7 @@ maintenance:
 
 # Runtime resources are NOT configured here.
 #
-# Agents, Model Providers, MCP Servers, Remote Agents, and Cron Jobs live in the
+# Agents, Model Providers, MCP Servers, Remote Agents, and Automations live in the
 # database and are managed through the Dashboard or the RPC services. On startup
 # the config store rebuilds these fields from the persisted state, discarding
 # whatever the YAML held (app.ConfigStore.SyncToConfig), so `agents:`,
@@ -188,7 +188,7 @@ maintenance:
 #   POST /api/agents.v1.AgentService/CreateAgent
 #   POST /api/agents.v1.MCPServerService/CreateMCPServer
 #   POST /api/agents.v1.RemoteAgentService/CreateRemoteAgent
-#   POST /api/agents.v1.CronJobService/CreateCronJob
+#   POST /api/agents.v1.AutomationService/CreateAutomation
 #
 # Telegram is a deliberate case rather than an incidental one: Bot Tokens, chats,
 # and Forum Topics are managed under Telegram Channels and stored encrypted in

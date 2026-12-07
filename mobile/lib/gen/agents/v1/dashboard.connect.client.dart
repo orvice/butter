@@ -46,17 +46,17 @@ extension type DashboardServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-  /// suitable for the Overview screen "Cron Executions" chart.
-  Future<agentsv1dashboard.GetCronExecutionTimeseriesResponse> getCronExecutionTimeseries(
-    agentsv1dashboard.GetCronExecutionTimeseriesRequest input, {
+  /// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+  /// suitable for the Overview screen "Automation Runs" chart.
+  Future<agentsv1dashboard.GetAutomationRunTimeseriesResponse> getAutomationRunTimeseries(
+    agentsv1dashboard.GetAutomationRunTimeseriesRequest input, {
     connect.Headers? headers,
     connect.AbortSignal? signal,
     Function(connect.Headers)? onHeader,
     Function(connect.Headers)? onTrailer,
   }) {
     return connect.Client(_transport).unary(
-      specs.DashboardService.getCronExecutionTimeseries,
+      specs.DashboardService.getAutomationRunTimeseries,
       input,
       signal: signal,
       headers: headers,

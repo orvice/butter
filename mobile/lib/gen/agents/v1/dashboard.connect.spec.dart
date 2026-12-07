@@ -28,13 +28,13 @@ abstract final class DashboardService {
     agentsv1dashboard.GetActivityFeedResponse.new,
   );
 
-  /// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-  /// suitable for the Overview screen "Cron Executions" chart.
-  static const getCronExecutionTimeseries = connect.Spec(
-    '/$name/GetCronExecutionTimeseries',
+  /// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+  /// suitable for the Overview screen "Automation Runs" chart.
+  static const getAutomationRunTimeseries = connect.Spec(
+    '/$name/GetAutomationRunTimeseries',
     connect.StreamType.unary,
-    agentsv1dashboard.GetCronExecutionTimeseriesRequest.new,
-    agentsv1dashboard.GetCronExecutionTimeseriesResponse.new,
+    agentsv1dashboard.GetAutomationRunTimeseriesRequest.new,
+    agentsv1dashboard.GetAutomationRunTimeseriesResponse.new,
   );
 
   /// GetActivityMetrics returns run-volume counts over a rolling time window,

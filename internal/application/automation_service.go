@@ -12,8 +12,10 @@ import (
 
 	"butterfly.orx.me/core/log"
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -35,6 +37,9 @@ type AutomationServiceServer struct {
 	engine    *runtimeautomation.Engine
 	scheduler *runtimeautomation.Scheduler
 	agent     automationAgentValidator
+	// telegramRepo resolves TELEGRAM_DESTINATION delivery references so an
+	// automation cannot be saved pointing at an address that cannot receive it.
+	telegramRepo telegramrepo.Repository
 }
 
 type automationAgentValidator interface {
@@ -63,6 +68,43 @@ func (s *AutomationServiceServer) SetScheduler(scheduler *runtimeautomation.Sche
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.scheduler = scheduler
+}
+
+// SetTelegramRepo wires Telegram Destination resolution after bootstrap.
+func (s *AutomationServiceServer) SetTelegramRepo(repo telegramrepo.Repository) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.telegramRepo = repo
+}
+
+// validateDelivery checks that a TELEGRAM_DESTINATION target names a
+// Destination of this workspace that can send. The other delivery types are
+// shape-checked by validateAutomation.
+func (s *AutomationServiceServer) validateDelivery(ctx context.Context, workspaceID string, delivery *agentsv1.AutomationDelivery) error {
+	if delivery.GetType() != agentsv1.AutomationDeliveryType_AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION {
+		return nil
+	}
+	destinationID := strings.TrimSpace(delivery.GetTelegramDestinationId())
+	if destinationID == "" {
+		return connectx.RequiredArgument("automation.delivery.telegram_destination_id")
+	}
+	s.mu.RLock()
+	repo := s.telegramRepo
+	s.mu.RUnlock()
+	if repo == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("telegram repository is not configured"))
+	}
+	dest, err := repo.GetDestination(ctx, workspaceID, destinationID)
+	if err != nil {
+		if errors.Is(err, telegramrepo.ErrNotFound) {
+			return connectx.InvalidArgument("automation.delivery.telegram_destination_id", "references an unknown telegram destination")
+		}
+		return connectx.InternalWith(err)
+	}
+	if !dest.GetOutboundEnabled() {
+		return connectx.InvalidArgument("automation.delivery.telegram_destination_id", "references a destination with outbound delivery disabled")
+	}
+	return nil
 }
 
 func (s *AutomationServiceServer) SetAgentValidator(agent automationAgentValidator) {
@@ -114,6 +156,21 @@ func (s *AutomationServiceServer) GetAutomation(ctx context.Context, req *connec
 }
 
 func (s *AutomationServiceServer) CreateAutomation(ctx context.Context, req *connect.Request[agentsv1.CreateAutomationRequest]) (*connect.Response[agentsv1.CreateAutomationResponse], error) {
+	a, err := s.createAutomation(ctx, req.Msg.GetAutomation())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentsv1.CreateAutomationResponse{Automation: a}), nil
+}
+
+// CreateValidatedAutomation is the entry point for non-RPC writers (the
+// Workspace MCP): it applies the same workspace scoping, definition
+// validation and scheduling as CreateAutomation.
+func (s *AutomationServiceServer) CreateValidatedAutomation(ctx context.Context, a *agentsv1.Automation) (*agentsv1.Automation, error) {
+	return s.createAutomation(ctx, a)
+}
+
+func (s *AutomationServiceServer) createAutomation(ctx context.Context, a *agentsv1.Automation) (*agentsv1.Automation, error) {
 	wsID, err := requireWorkspace(ctx)
 	if err != nil {
 		return nil, err
@@ -122,35 +179,106 @@ func (s *AutomationServiceServer) CreateAutomation(ctx context.Context, req *con
 	if defRepo == nil {
 		return nil, automationNotInitialized()
 	}
-	a := req.Msg.GetAutomation()
 	if a == nil {
 		return nil, connectx.RequiredArgument("automation")
 	}
+	a = proto.Clone(a).(*agentsv1.Automation)
 	a.WorkspaceId = wsID
+	a.Version = ""
 	now := timestamppb.New(time.Now().UTC())
 	a.CreatedAt = now
 	a.UpdatedAt = now
 	if err := validateAutomation(a, agent); err != nil {
 		return nil, err
 	}
+	if err := s.validateDelivery(ctx, wsID, a.GetDelivery()); err != nil {
+		return nil, err
+	}
 	if err := defRepo.Create(ctx, a); err != nil {
 		return nil, automationConnectErr(err)
 	}
+	stored, _, err := defRepo.GetVersioned(ctx, wsID, a.GetName())
+	if err != nil {
+		return nil, automationConnectErr(err)
+	}
 	if scheduler != nil {
-		if err := scheduler.Reschedule(a); err != nil {
+		if err := scheduler.RefreshSchedule(ctx, wsID, a.GetName()); err != nil {
 			log.FromContext(ctx).Error("failed to schedule automation after create", "workspace_id", wsID, "automation", a.GetName(), "err", err)
 			return nil, connectx.InternalWith(err)
 		}
 	}
-	return connect.NewResponse(&agentsv1.CreateAutomationResponse{Automation: a}), nil
+	return stored, nil
+}
+
+// updatableAutomationFields are the top-level Automation fields an
+// update_mask may name.
+var updatableAutomationFields = map[string]struct{}{
+	"enabled": {}, "trigger": {}, "conditions": {}, "steps": {}, "policy": {},
+	"delivery": {}, "notify_on": {}, "metadata": {},
 }
 
 func (s *AutomationServiceServer) UpdateAutomation(ctx context.Context, req *connect.Request[agentsv1.UpdateAutomationRequest]) (*connect.Response[agentsv1.UpdateAutomationResponse], error) {
-	a := req.Msg.GetAutomation()
-	if _, err := s.updateAutomation(ctx, a, ""); err != nil {
+	patch := req.Msg.GetAutomation()
+	if patch == nil {
+		return nil, connectx.RequiredArgument("automation")
+	}
+	expected := strings.TrimSpace(req.Msg.GetExpectedVersion())
+	if expected == "" {
+		expected = strings.TrimSpace(patch.GetVersion())
+	}
+	paths := req.Msg.GetUpdateMask().GetPaths()
+	for _, path := range paths {
+		if _, ok := updatableAutomationFields[path]; !ok {
+			return nil, connectx.InvalidArgument("update_mask", fmt.Sprintf("unsupported path %q", path))
+		}
+	}
+	updated, err := s.updateAutomation(ctx, patch.GetName(), expected, func(existing *agentsv1.Automation) (*agentsv1.Automation, error) {
+		return mergeAutomationPatch(existing, patch, paths), nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&agentsv1.UpdateAutomationResponse{Automation: a}), nil
+	return connect.NewResponse(&agentsv1.UpdateAutomationResponse{Automation: updated}), nil
+}
+
+// mergeAutomationPatch applies patch onto existing. Without paths the patch
+// replaces the whole definition; with paths only the named fields change.
+func mergeAutomationPatch(existing, patch *agentsv1.Automation, paths []string) *agentsv1.Automation {
+	if len(paths) == 0 {
+		next := proto.Clone(patch).(*agentsv1.Automation)
+		next.CreatedAt = existing.GetCreatedAt()
+		return next
+	}
+	next := proto.Clone(existing).(*agentsv1.Automation)
+	for _, path := range paths {
+		switch path {
+		case "enabled":
+			next.Enabled = patch.GetEnabled()
+		case "trigger":
+			next.Trigger = proto.Clone(patch.GetTrigger()).(*agentsv1.AutomationTrigger)
+		case "conditions":
+			next.Conditions = cloneAll(patch.GetConditions())
+		case "steps":
+			next.Steps = cloneAll(patch.GetSteps())
+		case "policy":
+			next.Policy = proto.Clone(patch.GetPolicy()).(*agentsv1.AutomationPolicy)
+		case "delivery":
+			next.Delivery = proto.Clone(patch.GetDelivery()).(*agentsv1.AutomationDelivery)
+		case "notify_on":
+			next.NotifyOn = patch.GetNotifyOn()
+		case "metadata":
+			next.Metadata = patch.GetMetadata()
+		}
+	}
+	return next
+}
+
+func cloneAll[T proto.Message](in []T) []T {
+	out := make([]T, len(in))
+	for i, m := range in {
+		out[i] = proto.Clone(m).(T)
+	}
+	return out
 }
 
 func (s *AutomationServiceServer) GetVersionedAutomation(ctx context.Context, name string) (*agentsv1.Automation, string, error) {
@@ -169,58 +297,97 @@ func (s *AutomationServiceServer) GetVersionedAutomation(ctx context.Context, na
 	return a, version, nil
 }
 
+// UpdateAutomationIfVersion writes a full replacement of a, but only while the
+// stored version is still expectedVersion. It returns the new version.
 func (s *AutomationServiceServer) UpdateAutomationIfVersion(ctx context.Context, a *agentsv1.Automation, expectedVersion string) (string, error) {
 	if expectedVersion == "" {
 		return "", connectx.RequiredArgument("expected_version")
 	}
-	return s.updateAutomation(ctx, a, expectedVersion)
-}
-
-func (s *AutomationServiceServer) updateAutomation(ctx context.Context, a *agentsv1.Automation, expectedVersion string) (string, error) {
-	wsID, err := requireWorkspace(ctx)
-	if err != nil {
-		return "", err
-	}
-	defRepo, _, _, _, scheduler, agent := s.deps()
-	if defRepo == nil {
-		return "", automationNotInitialized()
-	}
 	if a == nil {
 		return "", connectx.RequiredArgument("automation")
 	}
-	a.WorkspaceId = wsID
-	existing, version, err := defRepo.GetVersioned(ctx, wsID, a.GetName())
+	updated, err := s.updateAutomation(ctx, a.GetName(), expectedVersion, func(existing *agentsv1.Automation) (*agentsv1.Automation, error) {
+		next := proto.Clone(a).(*agentsv1.Automation)
+		next.CreatedAt = existing.GetCreatedAt()
+		return next, nil
+	})
 	if err != nil {
-		return "", automationConnectErr(err)
-	}
-	if expectedVersion != "" && expectedVersion != version {
-		return "", automationConnectErr(runtimeautomation.ErrAutomationVersionConflict)
-	}
-	if a.GetCreatedAt() == nil {
-		a.CreatedAt = existing.GetCreatedAt()
-	}
-	a.UpdatedAt = timestamppb.Now()
-	if err := validateAutomation(a, agent); err != nil {
 		return "", err
 	}
-	if expectedVersion != "" {
-		if err := runtimeautomation.ValidateSchedule(a); err != nil {
-			return "", connectx.InvalidArgument("automation.trigger.schedule", err.Error())
-		}
-		version, err = defRepo.UpdateIfVersion(ctx, a, expectedVersion)
-	} else {
-		err = defRepo.Update(ctx, a)
-	}
+	return updated.GetVersion(), nil
+}
+
+// maxUpdateAttempts bounds the read-merge-write loop of an update that did not
+// name a version: a concurrent writer only costs a retry, never a lost field.
+const maxUpdateAttempts = 5
+
+// updateAutomation is the single write path for edits. It reads the stored
+// definition with its version, lets merge build the next definition from it,
+// validates it, and stores it only if the version is unchanged (a
+// compare-and-swap in the repository). With expectedVersion set a changed
+// version fails with ABORTED; without one the merge is retried against the
+// fresh definition, so a partial update never overwrites another writer's
+// fields.
+func (s *AutomationServiceServer) updateAutomation(ctx context.Context, name, expectedVersion string, merge func(existing *agentsv1.Automation) (*agentsv1.Automation, error)) (*agentsv1.Automation, error) {
+	wsID, err := requireWorkspace(ctx)
 	if err != nil {
-		return "", automationConnectErr(err)
+		return nil, err
 	}
-	if scheduler != nil {
-		if err := scheduler.RefreshSchedule(ctx, wsID, a.GetName()); err != nil {
-			log.FromContext(ctx).Error("failed to reschedule automation after update", "workspace_id", wsID, "automation", a.GetName(), "err", err)
-			return "", connectx.InternalWith(err)
+	defRepo, _, _, _, scheduler, agent := s.deps()
+	if defRepo == nil {
+		return nil, automationNotInitialized()
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, connectx.RequiredArgument("automation.name")
+	}
+	attempts := maxUpdateAttempts
+	if expectedVersion != "" {
+		attempts = 1
+	}
+	for attempt := 0; attempt < attempts; attempt++ {
+		existing, version, err := defRepo.GetVersioned(ctx, wsID, name)
+		if err != nil {
+			return nil, automationConnectErr(err)
 		}
+		if expectedVersion != "" && expectedVersion != version {
+			return nil, automationConnectErr(runtimeautomation.ErrAutomationVersionConflict)
+		}
+		next, err := merge(existing)
+		if err != nil {
+			return nil, err
+		}
+		next.Name = name
+		next.WorkspaceId = wsID
+		next.Version = ""
+		next.UpdatedAt = timestamppb.Now()
+		if err := validateAutomation(next, agent); err != nil {
+			return nil, err
+		}
+		// Only a changed target is re-resolved: disabling or editing an
+		// automation must not fail because its Destination was disabled later.
+		if !proto.Equal(next.GetDelivery(), existing.GetDelivery()) {
+			if err := s.validateDelivery(ctx, wsID, next.GetDelivery()); err != nil {
+				return nil, err
+			}
+		}
+		newVersion, err := defRepo.UpdateIfVersion(ctx, next, version)
+		if errors.Is(err, runtimeautomation.ErrAutomationVersionConflict) && expectedVersion == "" {
+			continue
+		}
+		if err != nil {
+			return nil, automationConnectErr(err)
+		}
+		next.Version = newVersion
+		if scheduler != nil {
+			if err := scheduler.RefreshSchedule(ctx, wsID, name); err != nil {
+				log.FromContext(ctx).Error("failed to reschedule automation after update", "workspace_id", wsID, "automation", name, "err", err)
+				return nil, connectx.InternalWith(err)
+			}
+		}
+		return next, nil
 	}
-	return version, nil
+	return nil, automationConnectErr(runtimeautomation.ErrAutomationVersionConflict)
 }
 
 func (s *AutomationServiceServer) DeleteAutomation(ctx context.Context, req *connect.Request[agentsv1.DeleteAutomationRequest]) (*connect.Response[agentsv1.DeleteAutomationResponse], error) {
@@ -328,6 +495,22 @@ func validateAutomation(a *agentsv1.Automation, agent automationAgentValidator) 
 		if strings.TrimSpace(a.GetTrigger().GetSchedule().GetSchedule()) == "" {
 			return connectx.RequiredArgument("automation.trigger.schedule.schedule")
 		}
+		// An invalid expression or timezone is rejected before it is saved,
+		// never discovered when the scheduler tries to register it.
+		if err := runtimeautomation.ValidateSchedule(a); err != nil {
+			return connectx.InvalidArgument("automation.trigger.schedule", err.Error())
+		}
+	}
+	if err := runtimeautomation.ValidateDelivery(a.GetDelivery()); err != nil {
+		return connectx.InvalidArgument("automation.delivery", err.Error())
+	}
+	switch a.GetNotifyOn() {
+	case agentsv1.AutomationNotifyOn_AUTOMATION_NOTIFY_ON_UNSPECIFIED,
+		agentsv1.AutomationNotifyOn_AUTOMATION_NOTIFY_ON_ALWAYS,
+		agentsv1.AutomationNotifyOn_AUTOMATION_NOTIFY_ON_FAILURE,
+		agentsv1.AutomationNotifyOn_AUTOMATION_NOTIFY_ON_SUCCESS:
+	default:
+		return connectx.InvalidArgument("automation.notify_on", "is unsupported")
 	}
 	if len(a.GetSteps()) == 0 {
 		return connectx.InvalidArgument("automation.steps", "must contain at least one step")

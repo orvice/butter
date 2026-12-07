@@ -3,12 +3,13 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAgents } from '@/api/agents'
 import {
-  useCronJobs,
-  useCronExecutions,
-  useDeleteCronJob,
-  useRunCronJobNow,
-  useUpdateCronJob,
-} from '@/api/cron'
+  isVersionConflict,
+  useAutomationRuns,
+  useAutomations,
+  useDeleteAutomation,
+  useRunAutomationNow,
+  useUpdateAutomation,
+} from '@/api/automations'
 import { DeleteDialog } from '@/components/delete-dialog'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { AgentAvatar, StatusBadge, type RunStatus } from '@/components/butter/primitives'
@@ -22,7 +23,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import type { CronExecution, CronJob } from '@/types/api'
+import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import {
+  type Automation,
+  AutomationDeliveryType,
+  type AutomationRun,
+  AutomationSchema,
+} from '@/gen/agents/v1/automation_pb'
 import {
   Bell,
   CalendarClock,
@@ -38,39 +46,44 @@ import {
   Workflow,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { cronExecStatus } from './run-status'
+import { automationRunStatus } from './run-status'
+import { describeTrigger, isSimpleJob } from './simple-job'
 
-const DELIVERY_META: Record<string, { icon: typeof Webhook; label: string }> = {
-  CRON_DELIVERY_TYPE_WEBHOOK: { icon: Webhook, label: 'Webhook' },
-  CRON_DELIVERY_TYPE_CHANNEL: { icon: MessageCircle, label: 'Channel' },
-  CRON_DELIVERY_TYPE_NOTIFY_GROUP: { icon: Bell, label: 'Notify Group' },
-  CRON_DELIVERY_TYPE_LOG: { icon: ScrollText, label: 'Log' },
-  CRON_DELIVERY_TYPE_UNSPECIFIED: { icon: ScrollText, label: 'Log' },
+const DELIVERY_META: Record<number, { icon: typeof Webhook; label: string }> = {
+  [AutomationDeliveryType.WEBHOOK]: { icon: Webhook, label: 'Webhook' },
+  [AutomationDeliveryType.NOTIFY_GROUP]: { icon: Bell, label: 'Notify Group' },
+  [AutomationDeliveryType.TELEGRAM_DESTINATION]: { icon: MessageCircle, label: 'Telegram' },
+  [AutomationDeliveryType.LOG]: { icon: ScrollText, label: 'Log' },
+  [AutomationDeliveryType.UNSPECIFIED]: { icon: ScrollText, label: 'Log' },
 }
 
-function timeAgo(ts?: string): string | null {
-  if (!ts) return null
-  const d = Date.now() - new Date(ts).getTime()
+function startedMs(run?: AutomationRun): number {
+  return run?.startedAt ? timestampDate(run.startedAt).getTime() : 0
+}
+
+function timeAgo(run?: AutomationRun): string | null {
+  if (!run?.startedAt) return null
+  const d = Date.now() - startedMs(run)
   if (d < 60_000) return `${Math.max(1, Math.floor(d / 1000))}s ago`
   if (d < 3600_000) return `${Math.floor(d / 60_000)}m ago`
   if (d < 86_400_000) return `${Math.floor(d / 3600_000)}h ago`
   return `${Math.floor(d / 86_400_000)}d ago`
 }
 
-function lastExecMap(executions: CronExecution[]) {
-  const map = new Map<string, CronExecution>()
-  for (const e of executions) {
-    const prev = map.get(e.job_name)
-    if (!prev || new Date(e.started_at ?? 0) > new Date(prev.started_at ?? 0)) {
-      map.set(e.job_name, e)
+function lastRunMap(runs: AutomationRun[]) {
+  const map = new Map<string, AutomationRun>()
+  for (const r of runs) {
+    const prev = map.get(r.automationName)
+    if (!prev || startedMs(r) > startedMs(prev)) {
+      map.set(r.automationName, r)
     }
   }
   return map
 }
 
-function jobStatus(job: CronJob, lastExec?: CronExecution): RunStatus {
-  if (!(job.enabled ?? false)) return 'disabled'
-  return cronExecStatus(lastExec?.status ?? '')
+function jobStatus(job: Automation, lastRun?: AutomationRun): RunStatus {
+  if (!job.enabled) return 'disabled'
+  return automationRunStatus(lastRun?.status ?? 0)
 }
 
 // priority ordering: failed, waiting, running, success, never, disabled
@@ -86,29 +99,41 @@ const priority: Record<RunStatus, number> = {
 function AutomationRow({
   job,
   agentLabel,
-  lastExec,
+  lastRun,
   onDelete,
 }: {
-  job: CronJob
+  job: Automation
   agentLabel: string
-  lastExec?: CronExecution
+  lastRun?: AutomationRun
   onDelete: () => void
 }) {
   const navigate = useNavigate()
-  const updateMutation = useUpdateCronJob()
-  const runNow = useRunCronJobNow()
-  const enabled = job.enabled ?? false
-  const status = jobStatus(job, lastExec)
-  const lastRunAgo = timeAgo(lastExec?.started_at)
-  const delivery = DELIVERY_META[job.delivery?.type ?? 'CRON_DELIVERY_TYPE_LOG'] ?? DELIVERY_META.CRON_DELIVERY_TYPE_LOG
+  const updateMutation = useUpdateAutomation()
+  const runNow = useRunAutomationNow()
+  const enabled = job.enabled
+  const status = jobStatus(job, lastRun)
+  const lastRunAgo = timeAgo(lastRun)
+  const delivery = DELIVERY_META[job.delivery?.type ?? AutomationDeliveryType.LOG] ?? DELIVERY_META[AutomationDeliveryType.LOG]
   const DeliveryIcon = delivery.icon
+  const simple = isSimpleJob(job)
 
+  // A toggle names only `enabled`, so steps, trigger, delivery and every other
+  // field the list does not show stay exactly as saved.
   function toggleEnabled() {
     updateMutation.mutate(
-      { ...job, enabled: !enabled },
+      {
+        automation: create(AutomationSchema, { name: job.name, enabled: !enabled }),
+        paths: ['enabled'],
+        expectedVersion: job.version,
+      },
       {
         onSuccess: () => toast.success(`Automation ${enabled ? 'disabled' : 'enabled'}`),
-        onError: (err) => toast.error(err.message),
+        onError: (err) =>
+          toast.error(
+            isVersionConflict(err)
+              ? 'This automation was changed elsewhere. The list was refreshed; try again.'
+              : err.message,
+          ),
       },
     )
   }
@@ -130,7 +155,9 @@ function AutomationRow({
         <AgentAvatar name={agentLabel} size='md' />
         <div className='min-w-0 flex-1'>
           <div className='truncate text-sm font-semibold'>{job.name}</div>
-          <div className='mt-0.5 truncate text-xs text-muted-foreground'>{agentLabel}</div>
+          <div className='mt-0.5 truncate text-xs text-muted-foreground'>
+            {simple ? agentLabel : `${job.steps.length} ${job.steps.length === 1 ? 'step' : 'steps'}`}
+          </div>
         </div>
       </div>
 
@@ -140,7 +167,7 @@ function AutomationRow({
         </div>
         <div className='flex min-w-0 items-center gap-1.5 text-xs text-foreground'>
           <CalendarClock className='size-3.5 shrink-0 text-muted-foreground xl:hidden' />
-          <code className='truncate font-mono'>{job.schedule}</code>
+          <code className='truncate font-mono'>{describeTrigger(job)}</code>
         </div>
       </div>
 
@@ -186,7 +213,14 @@ function AutomationRow({
           disabled={runNow.isPending}
           onClick={() =>
             runNow.mutate(job.name, {
-              onSuccess: () => toast.success(`${job.name} triggered`),
+              onSuccess: (run) =>
+                toast.success(`${job.name} triggered`, {
+                  action: {
+                    label: 'View run',
+                    onClick: () =>
+                      navigate({ to: '/automations/$name', params: { name: job.name }, search: { run: run.id } }),
+                  },
+                }),
               onError: (err) => toast.error(err.message),
             })
           }
@@ -222,25 +256,29 @@ function AutomationRow({
 type StatusFilter = 'all' | 'failed' | 'waiting' | 'success' | 'disabled'
 
 export function AutomationListPage() {
-  const { data, isLoading } = useCronJobs()
-  const { data: execData } = useCronExecutions(undefined, 200)
+  const { data, isLoading } = useAutomations()
+  const { data: runData } = useAutomationRuns(undefined, 200)
   const { data: agentsData } = useAgents()
-  const deleteMutation = useDeleteCronJob()
+  const deleteMutation = useDeleteAutomation()
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StatusFilter>('all')
 
-  const jobs = useMemo(() => data?.cron_jobs ?? [], [data?.cron_jobs])
-  const lastByJob = useMemo(() => lastExecMap(execData?.executions ?? []), [execData?.executions])
+  const jobs = useMemo(() => data ?? [], [data])
+  const lastByJob = useMemo(() => lastRunMap(runData ?? []), [runData])
 
-  // The job references its agent by immutable agent_id; the stored
-  // agent_name is only a historical display snapshot.
+  // A step references its agent by immutable agent_id; the stored agent_name
+  // is only a historical display snapshot.
   const agentLabel = useCallback(
-    (job: CronJob) =>
-      agentsData?.agents?.find((a) => a.agent_id === job.agent_id)?.name ||
-      job.agent_name ||
-      job.agent_id ||
-      '',
+    (job: Automation) => {
+      const invoke = job.steps.find((st) => st.invokeAgent)?.invokeAgent
+      if (!invoke) return ''
+      return (
+        agentsData?.agents?.find((a) => a.agent_id === invoke.agentId)?.name ||
+        invoke.agentName ||
+        invoke.agentId
+      )
+    },
     [agentsData?.agents],
   )
 
@@ -350,8 +388,8 @@ export function AutomationListPage() {
             </div>
             <h2 className='mt-4 text-base font-semibold'>No automations yet</h2>
             <p className='mx-auto mt-1 max-w-xs text-sm text-muted-foreground text-pretty'>
-              Automations run an agent on a schedule and deliver the result to a
-              webhook, channel, or notify group.
+              Automations run an agent on a schedule, or run several steps, and
+              deliver the result to a webhook, Telegram destination, or notify group.
             </p>
             <Button className='mt-5' asChild>
               <Link to='/automations/create'>
@@ -422,7 +460,7 @@ export function AutomationListPage() {
                     key={j.name}
                     job={j}
                     agentLabel={agentLabel(j)}
-                    lastExec={lastByJob.get(j.name)}
+                    lastRun={lastByJob.get(j.name)}
                     onDelete={() => setDeleteTarget(j.name)}
                   />
                 ))

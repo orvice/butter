@@ -4,7 +4,7 @@
 /// Server rules (verified in contract tests unless noted):
 /// - Workspace metadata/members: owner or global admin write; any member read;
 ///   workspace **admin** membership alone does **not** grant workspace write.
-/// - Many resource RPCs (Agents, Model providers, MCP, files, Cron, …): any
+/// - Many resource RPCs (Agents, Model providers, MCP, files, Automations, …): any
 ///   workspace member may write; the App does not add owner-only gates there.
 /// - Owner, workspace admin, or global admin: Memory connection, Git binding,
 ///   Telegram/Linear, personal API token create/revoke, memory delete.

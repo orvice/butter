@@ -51,8 +51,8 @@ String? describeTelegramFailure(Object failure, TelegramOperation operation) {
         return 'Delete every Destination under this Channel first, then try again.';
       }
       if (operation == TelegramOperation.deleteDestination &&
-          (message.contains('Notify') || message.contains('Cron'))) {
-        return 'This Destination is still used by a Notify Group or Cron job. Remove those references first.';
+          (message.contains('Notify') || message.contains('automation'))) {
+        return 'This Destination is still used by a Notify Group or Automation. Remove those references first.';
       }
       if (operation == TelegramOperation.rotateToken &&
           message.contains('bot id')) {

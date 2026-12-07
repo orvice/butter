@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"butterfly.orx.me/core/log"
@@ -30,6 +31,23 @@ const SchedulerLeaseTTL = 60 * time.Second
 // lease. TTL/4 keeps two missed ticks from losing leadership.
 const schedulerLeaderTick = SchedulerLeaseTTL / 4
 
+// schedulerReconcileTick is how often the leader re-reads persisted
+// definitions. A create, reschedule, disable or delete can land on any Pod; the
+// leader picks it up within this interval.
+const schedulerReconcileTick = 5 * time.Second
+
+// FireClaimTTL bounds how long a claimed scheduled fire is remembered. It only
+// has to outlive the window in which two Pods could both fire the same tick.
+const FireClaimTTL = 10 * time.Minute
+
+// FireClaimer makes one scheduled fire run exactly once across Pods: whichever
+// Pod claims the fire key first executes it. Optional; without one a fire is
+// only guarded by leadership.
+type FireClaimer interface {
+	// Claim reports whether the caller is the first to claim key.
+	Claim(ctx context.Context, key string, ttl time.Duration) (bool, error)
+}
+
 // SchedulerLeader elects the single instance whose cron fires execute.
 // Optional: without one, every instance executes its own fires (single-Pod
 // deployments and tests).
@@ -54,6 +72,7 @@ type Scheduler struct {
 
 	leaderMu   sync.RWMutex
 	leader     SchedulerLeader
+	claimer    FireClaimer
 	holdsLease bool
 	leaderDone chan struct{}
 }
@@ -90,6 +109,19 @@ func (s *Scheduler) SetLeader(leader SchedulerLeader) {
 	s.leaderMu.Lock()
 	defer s.leaderMu.Unlock()
 	s.leader = leader
+}
+
+// SetFireClaimer wires per-fire deduplication. Must be called before Start.
+func (s *Scheduler) SetFireClaimer(claimer FireClaimer) {
+	s.leaderMu.Lock()
+	defer s.leaderMu.Unlock()
+	s.claimer = claimer
+}
+
+func (s *Scheduler) fireClaimer() FireClaimer {
+	s.leaderMu.RLock()
+	defer s.leaderMu.RUnlock()
+	return s.claimer
 }
 
 func (s *Scheduler) Start() {
@@ -134,14 +166,18 @@ func (s *Scheduler) startLeaderLoop() {
 	s.tickLeader(leader)
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(schedulerLeaderTick)
-		defer ticker.Stop()
+		leaderTicker := time.NewTicker(schedulerLeaderTick)
+		defer leaderTicker.Stop()
+		reconcileTicker := time.NewTicker(schedulerReconcileTick)
+		defer reconcileTicker.Stop()
 		for {
 			select {
 			case <-s.ctx.Done():
 				return
-			case <-ticker.C:
+			case <-leaderTicker.C:
 				s.tickLeader(leader)
+			case <-reconcileTicker.C:
+				s.reconcileIfLeader()
 			}
 		}
 	}()
@@ -159,14 +195,21 @@ func (s *Scheduler) tickLeader(leader SchedulerLeader) {
 	s.leaderMu.Lock()
 	s.holdsLease = held
 	s.leaderMu.Unlock()
-	if held {
-		// An edit can reach a follower. The elected scheduler reconciles
-		// persisted schedules on its next lease tick.
-		ctx, cancel := context.WithTimeout(s.ctx, schedulerLeaderTick/2)
-		defer cancel()
-		if err := s.refreshSchedules(ctx); err != nil {
-			log.FromContext(ctx).Error("failed to refresh automation schedules", "err", err)
-		}
+	s.reconcileIfLeader()
+}
+
+// reconcileIfLeader loads the persisted definitions into the cron registry. An
+// edit can reach any Pod; the elected scheduler is the one that has to act on
+// it, so it reconciles from storage rather than from in-process calls. A newly
+// elected leader reconciles immediately, so a takeover never runs a stale plan.
+func (s *Scheduler) reconcileIfLeader() {
+	if !s.HoldsLease() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, schedulerLeaderTick/2)
+	defer cancel()
+	if err := s.refreshSchedules(ctx); err != nil {
+		log.FromContext(ctx).Error("failed to refresh automation schedules", "err", err)
 	}
 }
 
@@ -199,7 +242,10 @@ func (s *Scheduler) setSchedule(a *agentsv1.Automation) error {
 		return err
 	}
 	s.removeSchedule(key)
-	entryID := s.cron.Schedule(schedule, robfigcron.FuncJob(func() {
+	var entryID robfigcron.EntryID
+	var entryIDSet atomic.Bool
+	entryIDValue := new(atomic.Int64)
+	entryID = s.cron.Schedule(schedule, robfigcron.FuncJob(func() {
 		if !s.HoldsLease() {
 			return
 		}
@@ -211,12 +257,40 @@ func (s *Scheduler) setSchedule(a *agentsv1.Automation) error {
 		if !shouldScheduleAutomation(current) || automationScheduleConfig(current) != config {
 			return
 		}
+		if !s.claimFire(workspaceID, name, robfigcron.EntryID(entryIDValue.Load()), entryIDSet.Load()) {
+			return
+		}
 		if _, err := s.engine.Execute(s.ctx, current, agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_SCHEDULE, "{}"); err != nil {
 			log.FromContext(s.ctx).Error("scheduled automation execution failed", "automation", name, "workspace_id", workspaceID, "err", err)
 		}
 	}))
+	entryIDValue.Store(int64(entryID))
+	entryIDSet.Store(true)
 	s.entries[key] = scheduledEntry{id: entryID, config: config}
 	return nil
+}
+
+// claimFire dedupes one scheduled tick. The tick time is the entry's Prev,
+// which cron sets to the exact scheduled instant before it runs the job, so
+// every Pod computes the same key for the same tick.
+func (s *Scheduler) claimFire(workspaceID, name string, id robfigcron.EntryID, known bool) bool {
+	claimer := s.fireClaimer()
+	if claimer == nil || !known {
+		return true
+	}
+	tick := s.cron.Entry(id).Prev
+	if tick.IsZero() {
+		return true
+	}
+	key := fmt.Sprintf("butter:automation:fire:%s:%s:%d", workspaceID, name, tick.Unix())
+	first, err := claimer.Claim(s.ctx, key, FireClaimTTL)
+	if err != nil {
+		// Executing without the claim risks a duplicate; skipping risks a miss.
+		// A scheduled run that never happens is the worse failure.
+		log.FromContext(s.ctx).Warn("automation fire claim failed; executing anyway", "automation", name, "workspace_id", workspaceID, "err", err)
+		return true
+	}
+	return first
 }
 
 // RefreshSchedule applies the latest persisted schedule even if another

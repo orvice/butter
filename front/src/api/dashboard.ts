@@ -4,10 +4,10 @@ import {
   type ComponentHealth_Status,
   DashboardService,
   GetActivityMetricsRequest_Range,
-  GetCronExecutionTimeseriesRequest_Range,
+  GetAutomationRunTimeseriesRequest_Range,
   type ActivityEvent as PbActivityEvent,
   type ComponentHealth as PbComponentHealth,
-  type CronExecutionBucket as PbCronExecutionBucket,
+  type AutomationRunBucket as PbAutomationRunBucket,
   type DaemonHandshake as PbDaemonHandshake,
   type GetOverviewResponse as PbGetOverviewResponse,
   type HealthSummary as PbHealthSummary,
@@ -17,8 +17,8 @@ import type {
   ActivityEvent,
   ComponentHealth,
   ComponentHealthStatus,
-  CronExecutionBucket,
-  CronTimeseriesRange,
+  AutomationRunBucket,
+  DashboardRange,
   DaemonHandshake,
   GetOverviewResponse,
   HealthSummary,
@@ -36,7 +36,7 @@ const HEALTH_STATUS_NAMES: ComponentHealthStatus[] = [
   "STATUS_DOWN",
 ];
 
-const RANGE_NAMES: CronTimeseriesRange[] = [
+const RANGE_NAMES: DashboardRange[] = [
   "RANGE_UNSPECIFIED",
   "RANGE_1D",
   "RANGE_7D",
@@ -47,11 +47,11 @@ function healthStatusFromProto(s: ComponentHealth_Status): ComponentHealthStatus
   return HEALTH_STATUS_NAMES[s] ?? "STATUS_UNSPECIFIED";
 }
 
-function rangeToProto(r: CronTimeseriesRange): GetCronExecutionTimeseriesRequest_Range {
+function rangeToProto(r: DashboardRange): GetAutomationRunTimeseriesRequest_Range {
   const idx = RANGE_NAMES.indexOf(r);
   return idx < 0
-    ? GetCronExecutionTimeseriesRequest_Range.RANGE_UNSPECIFIED
-    : (idx as GetCronExecutionTimeseriesRequest_Range);
+    ? GetAutomationRunTimeseriesRequest_Range.RANGE_UNSPECIFIED
+    : (idx as GetAutomationRunTimeseriesRequest_Range);
 }
 
 function countsFromProto(c: PbOverviewCounts | undefined): OverviewCounts | undefined {
@@ -62,7 +62,7 @@ function countsFromProto(c: PbOverviewCounts | undefined): OverviewCounts | unde
     connected_daemons: c.connectedDaemons,
     remote_agents: c.remoteAgents,
     channels: c.channels,
-    cron_jobs: c.cronJobs,
+    automations: c.automations,
     active_sessions: c.activeSessions,
   };
 }
@@ -115,7 +115,7 @@ function activityFromProto(e: PbActivityEvent): ActivityEvent {
   };
 }
 
-function bucketFromProto(b: PbCronExecutionBucket): CronExecutionBucket {
+function bucketFromProto(b: PbAutomationRunBucket): AutomationRunBucket {
   return {
     start: tsToISO(b.start),
     success: b.success,
@@ -139,13 +139,13 @@ async function getActivityFeed(
   };
 }
 
-async function getCronTimeseries(
-  range: CronTimeseriesRange,
-  jobName?: string,
-): Promise<{ buckets?: CronExecutionBucket[] }> {
-  const res = await client.getCronExecutionTimeseries({
+async function getAutomationRunTimeseries(
+  range: DashboardRange,
+  automationName?: string,
+): Promise<{ buckets?: AutomationRunBucket[] }> {
+  const res = await client.getAutomationRunTimeseries({
     range: rangeToProto(range),
-    jobName: jobName ?? "",
+    automationName: automationName ?? "",
   });
   return { buckets: res.buckets.map(bucketFromProto) };
 }
@@ -168,10 +168,10 @@ export function useActivityFeed(limit = 20) {
   });
 }
 
-export function useCronTimeseries(range: CronTimeseriesRange = "RANGE_1D", jobName?: string) {
+export function useAutomationRunTimeseries(range: DashboardRange = "RANGE_1D", automationName?: string) {
   return useQuery({
-    queryKey: ["dashboard", "cron-timeseries", range, jobName],
-    queryFn: () => getCronTimeseries(range, jobName),
+    queryKey: ["dashboard", "automation-run-timeseries", range, automationName],
+    queryFn: () => getAutomationRunTimeseries(range, automationName),
     refetchInterval: 60_000,
   });
 }
@@ -185,7 +185,7 @@ export type ActivityMetrics = {
   window_end?: string;
 };
 
-function activityRangeToProto(r: CronTimeseriesRange): GetActivityMetricsRequest_Range {
+function activityRangeToProto(r: DashboardRange): GetActivityMetricsRequest_Range {
   switch (r) {
     case "RANGE_1D":
       return GetActivityMetricsRequest_Range.RANGE_1D;
@@ -196,7 +196,7 @@ function activityRangeToProto(r: CronTimeseriesRange): GetActivityMetricsRequest
   }
 }
 
-async function getActivityMetrics(range: CronTimeseriesRange): Promise<ActivityMetrics> {
+async function getActivityMetrics(range: DashboardRange): Promise<ActivityMetrics> {
   const res = await client.getActivityMetrics({ range: activityRangeToProto(range) });
   return {
     agent_runs: res.agentRuns,
@@ -208,7 +208,7 @@ async function getActivityMetrics(range: CronTimeseriesRange): Promise<ActivityM
   };
 }
 
-export function useActivityMetrics(range: CronTimeseriesRange = "RANGE_7D") {
+export function useActivityMetrics(range: DashboardRange = "RANGE_7D") {
   const workspaceId = localStorage.getItem(WORKSPACE_KEY);
   return useQuery({
     queryKey: ["dashboard", "activity-metrics", workspaceId, range],

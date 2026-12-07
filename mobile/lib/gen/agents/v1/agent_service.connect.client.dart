@@ -303,8 +303,8 @@ extension type AgentServiceClient (connect.Transport _transport) {
   /// #241) across every workspace: it confirms all Agents carry valid,
   /// workspace-unique Agent IDs, no legacy embedded sub_agents or name-based
   /// workflow references remain, all child/workflow references resolve, no
-  /// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels, cron
-  /// jobs, automations) carry Agent IDs, and no runtime-name
+  /// Agent is stuck in MIGRATION_REQUIRED, consumer records (channels,
+  /// automations) carry Agent IDs, and no runtime-name
   /// conflict violates the runner's naming constraints. Global admins only.
   Future<agentsv1agent_service.VerifyAgentIDCutoverResponse> verifyAgentIDCutover(
     agentsv1agent_service.VerifyAgentIDCutoverRequest input, {

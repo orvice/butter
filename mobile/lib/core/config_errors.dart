@@ -10,7 +10,6 @@ enum ConfigKind {
   daemon,
   fileSpace,
   file,
-  cron,
   notifyGroup,
   automation,
 }
@@ -52,7 +51,6 @@ String _subject(ConfigKind kind) => switch (kind) {
   ConfigKind.daemon => 'daemon runtime',
   ConfigKind.fileSpace => 'file space',
   ConfigKind.file => 'file',
-  ConfigKind.cron => 'cron job',
   ConfigKind.notifyGroup => 'Notify Group',
   ConfigKind.automation => 'automation',
 };

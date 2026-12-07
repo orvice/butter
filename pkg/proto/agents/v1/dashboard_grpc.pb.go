@@ -21,7 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	DashboardService_GetOverview_FullMethodName                = "/agents.v1.DashboardService/GetOverview"
 	DashboardService_GetActivityFeed_FullMethodName            = "/agents.v1.DashboardService/GetActivityFeed"
-	DashboardService_GetCronExecutionTimeseries_FullMethodName = "/agents.v1.DashboardService/GetCronExecutionTimeseries"
+	DashboardService_GetAutomationRunTimeseries_FullMethodName = "/agents.v1.DashboardService/GetAutomationRunTimeseries"
 	DashboardService_GetActivityMetrics_FullMethodName         = "/agents.v1.DashboardService/GetActivityMetrics"
 )
 
@@ -35,9 +35,9 @@ type DashboardServiceClient interface {
 	// GetActivityFeed returns the most recent invocation activity, oldest event
 	// first stripped, suitable for the dashboard Activity Feed widget.
 	GetActivityFeed(ctx context.Context, in *GetActivityFeedRequest, opts ...grpc.CallOption) (*GetActivityFeedResponse, error)
-	// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-	// suitable for the Overview screen "Cron Executions" chart.
-	GetCronExecutionTimeseries(ctx context.Context, in *GetCronExecutionTimeseriesRequest, opts ...grpc.CallOption) (*GetCronExecutionTimeseriesResponse, error)
+	// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+	// suitable for the Overview screen "Automation Runs" chart.
+	GetAutomationRunTimeseries(ctx context.Context, in *GetAutomationRunTimeseriesRequest, opts ...grpc.CallOption) (*GetAutomationRunTimeseriesResponse, error)
 	// GetActivityMetrics returns run-volume counts over a rolling time window,
 	// suitable for the Overview screen "Activity" metric cards (7d / 30d toggle).
 	GetActivityMetrics(ctx context.Context, in *GetActivityMetricsRequest, opts ...grpc.CallOption) (*GetActivityMetricsResponse, error)
@@ -71,10 +71,10 @@ func (c *dashboardServiceClient) GetActivityFeed(ctx context.Context, in *GetAct
 	return out, nil
 }
 
-func (c *dashboardServiceClient) GetCronExecutionTimeseries(ctx context.Context, in *GetCronExecutionTimeseriesRequest, opts ...grpc.CallOption) (*GetCronExecutionTimeseriesResponse, error) {
+func (c *dashboardServiceClient) GetAutomationRunTimeseries(ctx context.Context, in *GetAutomationRunTimeseriesRequest, opts ...grpc.CallOption) (*GetAutomationRunTimeseriesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetCronExecutionTimeseriesResponse)
-	err := c.cc.Invoke(ctx, DashboardService_GetCronExecutionTimeseries_FullMethodName, in, out, cOpts...)
+	out := new(GetAutomationRunTimeseriesResponse)
+	err := c.cc.Invoke(ctx, DashboardService_GetAutomationRunTimeseries_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -101,9 +101,9 @@ type DashboardServiceServer interface {
 	// GetActivityFeed returns the most recent invocation activity, oldest event
 	// first stripped, suitable for the dashboard Activity Feed widget.
 	GetActivityFeed(context.Context, *GetActivityFeedRequest) (*GetActivityFeedResponse, error)
-	// GetCronExecutionTimeseries aggregates cron_executions into time buckets,
-	// suitable for the Overview screen "Cron Executions" chart.
-	GetCronExecutionTimeseries(context.Context, *GetCronExecutionTimeseriesRequest) (*GetCronExecutionTimeseriesResponse, error)
+	// GetAutomationRunTimeseries aggregates automation runs into time buckets,
+	// suitable for the Overview screen "Automation Runs" chart.
+	GetAutomationRunTimeseries(context.Context, *GetAutomationRunTimeseriesRequest) (*GetAutomationRunTimeseriesResponse, error)
 	// GetActivityMetrics returns run-volume counts over a rolling time window,
 	// suitable for the Overview screen "Activity" metric cards (7d / 30d toggle).
 	GetActivityMetrics(context.Context, *GetActivityMetricsRequest) (*GetActivityMetricsResponse, error)
@@ -123,8 +123,8 @@ func (UnimplementedDashboardServiceServer) GetOverview(context.Context, *GetOver
 func (UnimplementedDashboardServiceServer) GetActivityFeed(context.Context, *GetActivityFeedRequest) (*GetActivityFeedResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetActivityFeed not implemented")
 }
-func (UnimplementedDashboardServiceServer) GetCronExecutionTimeseries(context.Context, *GetCronExecutionTimeseriesRequest) (*GetCronExecutionTimeseriesResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetCronExecutionTimeseries not implemented")
+func (UnimplementedDashboardServiceServer) GetAutomationRunTimeseries(context.Context, *GetAutomationRunTimeseriesRequest) (*GetAutomationRunTimeseriesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAutomationRunTimeseries not implemented")
 }
 func (UnimplementedDashboardServiceServer) GetActivityMetrics(context.Context, *GetActivityMetricsRequest) (*GetActivityMetricsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetActivityMetrics not implemented")
@@ -186,20 +186,20 @@ func _DashboardService_GetActivityFeed_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DashboardService_GetCronExecutionTimeseries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetCronExecutionTimeseriesRequest)
+func _DashboardService_GetAutomationRunTimeseries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAutomationRunTimeseriesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(DashboardServiceServer).GetCronExecutionTimeseries(ctx, in)
+		return srv.(DashboardServiceServer).GetAutomationRunTimeseries(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: DashboardService_GetCronExecutionTimeseries_FullMethodName,
+		FullMethod: DashboardService_GetAutomationRunTimeseries_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DashboardServiceServer).GetCronExecutionTimeseries(ctx, req.(*GetCronExecutionTimeseriesRequest))
+		return srv.(DashboardServiceServer).GetAutomationRunTimeseries(ctx, req.(*GetAutomationRunTimeseriesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -238,8 +238,8 @@ var DashboardService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DashboardService_GetActivityFeed_Handler,
 		},
 		{
-			MethodName: "GetCronExecutionTimeseries",
-			Handler:    _DashboardService_GetCronExecutionTimeseries_Handler,
+			MethodName: "GetAutomationRunTimeseries",
+			Handler:    _DashboardService_GetAutomationRunTimeseries_Handler,
 		},
 		{
 			MethodName: "GetActivityMetrics",

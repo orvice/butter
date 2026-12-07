@@ -83,6 +83,7 @@ import (
 	planedeliveryrepo "go.orx.me/apps/butter/internal/runtime/plane"
 	planediagnosticrepo "go.orx.me/apps/butter/internal/runtime/plane"
 
+	systemagent "go.orx.me/apps/butter/internal/agent/system"
 	planememory "go.orx.me/apps/butter/internal/repo/plane/memory"
 	planemongo "go.orx.me/apps/butter/internal/repo/plane/mongo"
 	planeinstallationrepo "go.orx.me/apps/butter/internal/repo/planeinstallation"
@@ -119,7 +120,6 @@ import (
 	workspacememory "go.orx.me/apps/butter/internal/repo/workspace/memory"
 	workspacemongo "go.orx.me/apps/butter/internal/repo/workspace/mongo"
 	internalautomation "go.orx.me/apps/butter/internal/runtime/automation"
-	internalcron "go.orx.me/apps/butter/internal/runtime/cron"
 	"go.orx.me/apps/butter/internal/runtime/cursorbox"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/runtime/mem0memory"
@@ -138,9 +138,6 @@ import (
 type BootstrapResult struct {
 	RunnerSvc              *runner.Service
 	SessionSvc             session.Service
-	CronScheduler          *internalcron.Scheduler
-	CronRepo               internalcron.ExecutionRepo
-	CronJobRepo            internalcron.JobRepo
 	AutomationEngine       *internalautomation.Engine
 	AutomationScheduler    *internalautomation.Scheduler
 	AutomationDefRepo      internalautomation.DefinitionRepo
@@ -227,9 +224,9 @@ func (r *BootstrapResult) Close(ctx context.Context) error {
 }
 
 // StartChannels initializes MongoDB, Redis, runner service, channel manager,
-// and cron scheduler. It returns the bootstrap result.
+// and the automation scheduler. It returns the bootstrap result.
 // agentRepo is the shared agent repository used by the system agent for agent queries.
-func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configrepo.AgentRepository, channelRepo configrepo.ChannelRepository, notifyGroupRepo configrepo.NotifyGroupRepository, daemonRegistry *daemon.Registry) (*BootstrapResult, error) {
+func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configrepo.AgentRepository, channelRepo configrepo.ChannelRepository, notifyGroupRepo configrepo.NotifyGroupRepository, daemonRegistry *daemon.Registry, automations systemagent.AutomationService) (*BootstrapResult, error) {
 	logger := log.FromContext(ctx)
 
 	// Connect to MongoDB.
@@ -553,15 +550,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		return nil, err
 	}
 
-	// Initialize cron scheduler.
-	cronScheduler, cronExecRepo, cronJobRepo, err := startCron(ctx, db, runnerSvc, notifyGroupRepo, channelRepo)
-	if err != nil {
-		return nil, err
-	}
-	// The scheduler deletes a run's per-execution session once the execution
-	// is terminal (#134); waiting sessions stay until answered or abandoned.
-	cronScheduler.SetSessionService(sessionSvc)
-
 	automationDefRepo := internalautomation.NewMongoDefinitionRepo(db)
 	automationRunRepo := internalautomation.NewMongoRunRepo(db)
 	automationStepRepo := internalautomation.NewMongoStepRunRepo(db)
@@ -588,7 +576,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	// Close the resume loop (issue #176): the engine observes every runner turn
 	// so a session reply that completes a paused workflow also finalizes the
 	// session's WAITING_INPUT automation run, whatever entry point the reply
-	// used (mirrors the cron scheduler's HandleTurn).
+	// used.
 	runnerSvc.AddTurnListener(automationEngine.HandleTurn)
 	// A crashed process leaves its runs RUNNING forever; fail the ones old
 	// enough that no live process can still own them.
@@ -606,6 +594,13 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	// so multi-Pod deployments do not execute each schedule once per Pod.
 	automationScheduler.SetLeader(redislease.New(rdb,
 		internalautomation.SchedulerLeaseKey, automationInstanceID, internalautomation.SchedulerLeaseTTL))
+	// A tick is claimed before it runs, so one scheduled fire executes once
+	// even across a leadership change.
+	if claimer := redislease.NewClaimer(rdb); claimer != nil {
+		automationScheduler.SetFireClaimer(claimer)
+	} else {
+		automationScheduler.SetFireClaimer(redislease.NewMemoryClaimer())
+	}
 	automationScheduler.Start()
 	logger.Info("automation scheduler started")
 
@@ -618,7 +613,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 
 	// Register built-in system agent before channel manager so it appears
 	// in the agent list exposed to Telegram/Discord.
-	registerSystemAgent(ctx, cfg, runnerSvc, agentRepo, cronScheduler, cronExecRepo)
+	registerSystemAgent(ctx, cfg, runnerSvc, agentRepo, automations)
 
 	modelInfos := internalagent.AllModelAliases(cfg.ModelProviders)
 	modelNames := make([]string, len(modelInfos))
@@ -653,7 +648,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	if findings, vErr := application.RunAgentIDCutoverVerifier(ctx, application.AgentCutoverSources{
 		Agents:       agentRepo,
 		Channels:     channelRepo,
-		CronJobs:     cronJobRepo,
 		Automations:  automationDefRepo,
 		ReservedName: runnerSvc.IsReservedAgentName,
 	}); vErr != nil {
@@ -714,9 +708,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		SessionTitleStore:      newMongoTitleStore(sessionSvc),
 		SessionWSStore:         sessionSvc,
 		SessionReadStore:       newMongoReadStore(sessionSvc),
-		CronScheduler:          cronScheduler,
-		CronRepo:               cronExecRepo,
-		CronJobRepo:            cronJobRepo,
 		AutomationEngine:       automationEngine,
 		AutomationScheduler:    automationScheduler,
 		AutomationDefRepo:      automationDefRepo,

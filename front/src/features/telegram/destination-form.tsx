@@ -82,7 +82,7 @@ function ownsModelSelection(type: AgentType | undefined): boolean {
 
 /**
  * One form for creating and editing a Destination. The address fields are
- * disabled in edit mode because they are immutable server-side: a Cron job or
+ * disabled in edit mode because they are immutable server-side: an Automation or
  * Notify Group already persists this Destination's ID, so changing where it
  * points would silently redirect them.
  */
