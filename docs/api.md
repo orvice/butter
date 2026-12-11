@@ -147,6 +147,7 @@ this single precedence rule:
 |---:|---|---|---:|
 | 1 | Agent Context Override | Threshold strategy has positive `context_guard.max_tokens` | Agent `max_tokens` |
 | 2 | Model Context Capacity | The actual selected `ModelConfig.name` has positive `context_window_tokens` | Model `context_window_tokens` |
+| 2b | Group Context Capacity | The selected ref is `group:<group_id>` | Minimum known member capacity (configured then embedded; unknown members skipped) |
 | 3 | Embedded metadata | The actual selected Model ID has a positive Crush/catwalk context window | Embedded context window |
 | 4 | Unknown-model fallback | No earlier source supplies a value | 128,000 tokens |
 
@@ -173,6 +174,9 @@ Resolution examples:
   128,000-token Model, but `model_override = "small"` resolves alias `small` to
   its actual ID and uses that selected Model's 16,000-token capacity for the
   callback.
+- **Model Group:** an Agent or override with `group:<group_id>` uses Group
+  Context Capacity (minimum known member window) for priorities 2–4 unless an
+  Agent Context Override is set.
 
 Model Context Capacity is configured per `ModelConfig` with the unsigned
 `context_window_tokens` field. Zero or omission delegates to embedded metadata;
@@ -520,6 +524,7 @@ The header is required for most methods on these app-facing services:
 | `MCPServerService` | Workspace MCP server config, status, OAuth, tool listing |
 | `GlobalMCPServerService` | Global MCP presets and workspace installation |
 | `ModelProviderService` | Workspace model provider config |
+| `ModelGroupService` | Workspace model failover groups |
 | `NotifyGroupService` | Workspace notification groups |
 | `RemoteAgentService` | Workspace remote agent config/status |
 | `TelegramChannelService` | Telegram bot transports: create, rotate credential, enable, status |
@@ -713,11 +718,12 @@ are accepted:
 ```
 
 **Model selection:** send `forwardedProps.butterModel = {"override":"model-alias"}`
-(or a configured model name) to override an LLM agent's model for this run.
-Omitting the extension, omitting `override`, or sending an empty string uses the
-agent's configured model. This does not modify the agent configuration, thread
-identity, conversation history, or shared state. The override must name a model
-in the agent's workspace. Unknown models, malformed extensions, unknown
+(or a configured model name, or `group:<group_id>`) to override an LLM agent's
+model for this run. Omitting the extension, omitting `override`, or sending an
+empty string uses the agent's configured model. This does not modify the agent
+configuration, thread identity, conversation history, or shared state. The
+override must resolve in the agent's workspace (alias, actual model name, or
+Model Group ref). Unknown models or groups, malformed extensions, unknown
 `butterModel` fields, and non-empty overrides on Pi, Cursor or composite agents
 are refused with HTTP 400 before streaming; an unavailable catalog returns 503.
 Legacy unspecified agent types are treated as LLM agents. Both request-bound and
@@ -2122,7 +2128,14 @@ One-shot agent run. If `session_id` is empty an ephemeral id `invoke-<uuid>` is 
 | `app_name` | string | Defaults to `"api"` |
 | `user_id` | string | Defaults to the signed-in person; to `"api"` for an API token |
 | `session_id` | string | Reuse an existing session; empty creates a new one |
-| `model_override` | string | Optional model alias or full name |
+| `model_override` | string | Optional model alias, actual model name, or `group:<group_id>` |
+
+`model_override` values starting with `group:` are validated against the
+caller workspace before the runner starts. Unknown group ids return
+`invalid_argument`. At runtime, missing or foreign workspace groups fail the turn
+with an explicit error (no Gemini default). Exhaustion after pre-output failover
+surfaces as `group <name> exhausted: [provider/model: reason, …]`; an error after
+partial LLM output is returned as-is with no member replay.
 
 **Response:**
 
@@ -2157,7 +2170,7 @@ Requires the same Bearer token as other `/api` RPCs. Non-admin callers must set
 | `app_name` | string | ADK app name; defaults to `"api"` |
 | `user_id` | string | ADK user id; defaults to the signed-in person, or `"api"` for an API token |
 | `session_id` | string | Reuse an existing session; empty creates `chat-<uuid>` |
-| `model_override` | string | Optional model alias or full name |
+| `model_override` | string | Optional model alias, actual model name, or `group:<group_id>` (same validation and runtime semantics as `InvokeAgent`) |
 | `parts` | `InputPart[]` | Multimodal input (text + inline images). When non-empty it is used as the user input and `message` is ignored; when empty, `message` is used as before |
 
 **Multimodal input (`InputPart`, defined in `agents/v1/content.proto`):**
@@ -2425,7 +2438,7 @@ replayed; clients must call `RetryAgentOperation` explicitly.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `model` | string | Model identifier or alias (e.g. "flash", "gemini-2.5-pro") |
+| `model` | string | Model alias, actual model name, or `group:<group_id>` (LLM agents; validated on write) |
 | `instruction` | string | Agent behavior instruction |
 | `global_instruction` | string | Root-level instruction for entire agent tree |
 | `mcp_servers` | MCPServer[] | Inline MCP server configs |
@@ -3264,6 +3277,135 @@ rebuilds the configured registry for future turns through the normal runtime
 reload path. Matching non-zero capacities for duplicate actual Model IDs are
 accepted; conflicting values fail reload and roll back the mutation.
 
+Model **alias** and actual **name** must not begin with the reserved prefix
+`group:` (`invalid_argument` on create/update). Provider delete, provider rename,
+or removing a model from a provider is refused with `failed_precondition` when a
+Model Group member would no longer resolve; the error lists affected group
+**display names**.
+
+---
+
+### ModelGroupService
+
+Manages workspace-scoped Model Groups (ordered failover pools). Requires
+`X-Workspace-ID` for user-session and root-token callers; API-token callers use
+the token's workspace. List/Get are available to workspace members; create,
+update, and delete follow the same write authorization as `ModelProviderService`.
+
+#### ListModelGroups
+
+```
+POST /api/agents.v1.ModelGroupService/ListModelGroups
+```
+
+**Request:** `{}`
+
+**Response:** `{ "model_groups": ModelGroup[] }`
+
+#### GetModelGroup
+
+```
+POST /api/agents.v1.ModelGroupService/GetModelGroup
+```
+
+**Request:** `{ "group_id": "<uuid>" }`
+
+**Response:** `{ "model_group": ModelGroup }`
+
+#### CreateModelGroup
+
+```
+POST /api/agents.v1.ModelGroupService/CreateModelGroup
+```
+
+**Request:** `{ "model_group": ModelGroup }`
+
+**Response:** `{ "model_group": ModelGroup }`
+
+`group_id` in the request body is ignored; the server assigns a new UUID.
+
+#### UpdateModelGroup
+
+```
+POST /api/agents.v1.ModelGroupService/UpdateModelGroup
+```
+
+**Request:** `{ "model_group": ModelGroup }`
+
+**Response:** `{ "model_group": ModelGroup }`
+
+`group_id` is required and immutable. The update replaces `name`, `members`
+(order), and `first_output_timeout_seconds` wholesale.
+
+#### DeleteModelGroup
+
+```
+POST /api/agents.v1.ModelGroupService/DeleteModelGroup
+```
+
+**Request:** `{ "group_id": "<uuid>" }`
+
+**Response:** `{}`
+
+Refused with `failed_precondition` while `group:<group_id>` is still referenced
+from Agent `config.model`, Automation `invoke_agent.model_override`, or
+Telegram Destination `config.model` / `selectable_models`. The message lists
+referrers (up to 20, then `… and N more`).
+
+Successful create/update/delete reloads the runner model-group snapshots; a failed
+reload rolls the mutation back (same pattern as Model Provider).
+
+#### ModelGroup Object
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `group_id` | string | Server-generated UUID; immutable; referenced as `group:<group_id>` |
+| `name` | string | Display name; unique within the workspace (case-insensitive trim) |
+| `members` | ModelGroupMember[] | Ordered failover members (at least one) |
+| `first_output_timeout_seconds` | uint32 | Per-attempt first-output timeout; `0` = default 60s; max 3600 |
+| `workspace_id` | string | Owning workspace |
+
+#### ModelGroupMember Object
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `provider` | string | `ModelProvider.name` in the same workspace |
+| `model` | string | Actual `ModelConfig.name` on that provider (not alias) |
+
+#### Validation errors (representative)
+
+| Condition | Code | Detail |
+|-----------|------|--------|
+| Missing `model_group.name` | `invalid_argument` | `model_group.name` required |
+| Duplicate display name in workspace | `invalid_argument` | `model_group.name` already used |
+| Empty `members` | `invalid_argument` | `model_group.members` must not be empty |
+| Duplicate `(provider, model)` pair | `invalid_argument` | `model_group.members[i]` duplicates member *n* |
+| Unknown provider | `invalid_argument` | `model_group.members[i].provider` unknown in this workspace |
+| Unknown model on provider | `invalid_argument` | `model_group.members[i].model` unknown model on provider |
+| Timeout &gt; 3600 | `invalid_argument` | `model_group.first_output_timeout_seconds` must be at most 3600 |
+| Delete while referenced | `failed_precondition` | `model group "<id>" is still referenced: …` |
+
+#### Selecting a group elsewhere
+
+Any field that accepts a model reference also accepts `group:<group_id>`:
+
+| Surface | Field |
+|---------|-------|
+| LLM Agent configuration | `config.model` on create/update/patch (validated on write) |
+| AG-UI Chat | `forwardedProps.butterModel.override` |
+| `InvokeAgent` / `StreamAgent` | `model_override` |
+| `ReplySession` | `model_override` |
+| Telegram Destination | `config.model`, `config.selectable_models` |
+| Automation step | `invoke_agent.model_override` |
+
+Pi and Cursor agents reject non-empty `config.model` on write (box-owned model).
+Group refs do not fall through to single-model alias resolution. Session title LLM
+settings are unchanged.
+
+At runtime, each ADK model generation snapshots the group's members and applies
+[Group Rotation and pre-output failover](adr/0019-workspace-model-groups.md).
+Langfuse records attempts on the invocation trace (ADR-0018).
+
 ---
 
 ### NotifyGroupService
@@ -3512,9 +3654,11 @@ state and the derived callback URL, long-polling leadership and offsets, and
 
 `TelegramDestinationConfig` carries `agent_id` (required for inbound), an
 optional `model`, `selectable_agent_ids` / `selectable_models` (empty locks
-selection), `trigger_mode`, `session_policy`, `allowed_user_ids` (empty admits
-every real user), `controller_user_ids` (must also be admitted),
-`reply_mode`, and `debug_default`.
+selection; values may be aliases, actual model names, or `group:<group_id>`),
+`trigger_mode`, `session_policy`, `allowed_user_ids` (empty admits every real
+user), `controller_user_ids` (must also be admitted), `reply_mode`, and
+`debug_default`. The `/model` command lists Model Groups by display name but
+persists `group:<group_id>` in preferences.
 
 #### TelegramAdminService
 
@@ -3887,7 +4031,7 @@ Sends a user message to an existing session and returns the agent response.
 | `user_id` | string | User ID |
 | `session_id` | string | Session ID |
 | `message` | string | User message text. Ignored when `parts` is set; max 1 MiB (same cap as `StreamAgent.message`) |
-| `model_override` | string | Optional model alias or name |
+| `model_override` | string | Optional model alias, actual model name, or `group:<group_id>` (same validation and runtime semantics as `InvokeAgent`) |
 | `parts` | `InputPart[]` | Multimodal input (text + inline images). Same semantics and validation as `StreamAgent.parts` (see the `InputPart` table in the StreamAgent section); violations return `invalid_argument` |
 
 **Response:**
@@ -4284,7 +4428,7 @@ POST /api/agents.v1.AutomationService/ListAutomationStepRuns
 |-------|------|-------------|
 | `name` | string | Stable step name recorded in step-run history |
 | `type` | enum | `INVOKE_AGENT`, `CALL_WEBHOOK`, `SEND_NOTIFY_GROUP` |
-| `invoke_agent` | object | `agent_id` (**required**), `input`, optional `model_override`. `agent_id` is validated against the workspace on write and the resolved runtime name is stamped into `agent_name` for display; legacy `agent_name` is not accepted as an input, and an unknown `agent_id` fails validation |
+| `invoke_agent` | object | `agent_id` (**required**), `input`, optional `model_override` (alias, actual model name, or `group:<group_id>`, validated on automation write). `agent_id` is validated against the workspace on write and the resolved runtime name is stamped into `agent_name` for display; legacy `agent_name` is not accepted as an input, and an unknown `agent_id` fails validation |
 | `call_webhook` | object | `url`, `method`, `payload_json`, `headers` |
 | `send_notify_group` | object | `notify_group_name`, `title`, `message` |
 | `policy` | AutomationPolicy | Optional step-level overrides |
