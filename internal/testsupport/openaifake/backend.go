@@ -197,6 +197,16 @@ func (b *Backend) CallCount(model string) int {
 	return len(b.requestsByModelID[model])
 }
 
+// Requests returns a copy of recorded chat completion requests for a model.
+func (b *Backend) Requests(model string) []ChatCompletionRequest {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	src := b.requestsByModelID[model]
+	out := make([]ChatCompletionRequest, len(src))
+	copy(out, src)
+	return out
+}
+
 func WriteCompletion(w http.ResponseWriter, model, reply string) {
 	w.Header().Set("Content-Type", "application/json")
 	fmt.Fprintf(w, `{
