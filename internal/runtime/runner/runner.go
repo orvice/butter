@@ -309,7 +309,7 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 		agents:           nil,
 		modelGroups:      append([]agentsv1.ModelGroup(nil), modelGroups...),
 		providers:        providers,
-		groupRuntime:     newGroupSnapshotRuntime(nil),
+		groupRuntime:     newGroupSnapshotRuntime(modelgroup.DefaultRecorder()),
 		runtimeCache:     newRuntimeCache(),
 		admission:        &internalagent.Resources{},
 	}

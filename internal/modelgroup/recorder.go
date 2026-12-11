@@ -1,6 +1,9 @@
 package modelgroup
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Outcome is the result of a single member attempt.
 type Outcome string
@@ -13,6 +16,8 @@ const (
 
 // Attempt records one member try within a generation.
 type Attempt struct {
+	GroupID      string
+	GroupName    string
 	Index        int
 	Provider     string
 	Model        string
@@ -34,12 +39,15 @@ type GenerationEnd struct {
 
 // Recorder receives attempt and generation events.
 type Recorder interface {
-	RecordAttempt(Attempt)
-	RecordGenerationEnd(GenerationEnd)
+	RecordAttempt(ctx context.Context, attempt Attempt)
+	RecordGenerationEnd(ctx context.Context, end GenerationEnd)
 }
 
 // NopRecorder discards events.
 type NopRecorder struct{}
 
-func (NopRecorder) RecordAttempt(Attempt)           {}
-func (NopRecorder) RecordGenerationEnd(GenerationEnd) {}
+func (NopRecorder) RecordAttempt(context.Context, Attempt)           {}
+func (NopRecorder) RecordGenerationEnd(context.Context, GenerationEnd) {}
+
+// DefaultRecorder returns the production recorder (structured logs + OTel on the active span).
+func DefaultRecorder() Recorder { return observabilityRecorder{} }
