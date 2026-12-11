@@ -1059,8 +1059,12 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 		clone.Config.Model = modelOverride
 		a, resources, err = internalagent.NewFromProtoWithToolsetFactory(ctx, clone, providers, mcpRegistry, remoteAgents, daemonRegistry, mcpHTTPFactory, newToolsetFactory(deps), boxBuilders, s.modelGroupWire(), pool)
 	} else if hasBuilder {
-		// Builder-based agent: rebuild with the resolved model.
-		a, err = builder(ctx, resolvedName)
+		if _, isGroup := modelgroup.ParseRef(modelOverride); isGroup {
+			err = fmt.Errorf("model override %q: group refs require a workspace-configured agent, not built-in agent %q", modelOverride, agentName)
+		} else {
+			// Builder-based agent: rebuild with the resolved model.
+			a, err = builder(ctx, resolvedName)
+		}
 	} else {
 		err = fmt.Errorf("agent %q has no proto config or builder for model override", agentName)
 	}

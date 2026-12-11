@@ -2,9 +2,11 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
+	"google.golang.org/adk/v2/agent"
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
@@ -163,6 +165,36 @@ func TestModelGroupReloadAppliesOnNextTurn(t *testing.T) {
 	}
 	if backend.callCount("model-b") != 1 {
 		t.Fatalf("after reload group should use new sole member model-b, calls=%d", backend.callCount("model-b"))
+	}
+}
+
+func TestBuildOverriddenAgentRejectsGroupRefOnBuilderAgent(t *testing.T) {
+	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, nil,
+		session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Close() })
+
+	var builderCalled bool
+	svc.RegisterAgentWithBuilder("builtin", nil, func(context.Context, string) (agent.Agent, error) {
+		builderCalled = true
+		return nil, errors.New("builder should not run")
+	})
+
+	svc.mu.Lock()
+	generation := svc.runtimeCache.generation
+	svc.mu.Unlock()
+
+	_, _, current, err := svc.buildOverriddenAgent(context.Background(), "builtin", modelgroup.Ref("g-1"), generation)
+	if current == false {
+		t.Fatal("expected current generation")
+	}
+	if err == nil || builderCalled {
+		t.Fatalf("want group-ref error without invoking builder, err=%v called=%v", err, builderCalled)
+	}
+	if !strings.Contains(err.Error(), "group") {
+		t.Fatalf("error = %v", err)
 	}
 }
 
