@@ -49,6 +49,8 @@ func (g *GroupLLM) Name() string {
 
 // Capabilities is the intersection across members: every member must support a feature
 // for the group to advertise it, so the agent flow does not send config a strict member would reject.
+// The conservative AcceptsOutputSchemaAndTools result only steers ADK's synthetic-tool path;
+// it does not strip registered tools from the agent.
 func (g *GroupLLM) Capabilities() model.Capabilities {
 	snap := g.source.Load()
 	var caps model.Capabilities
@@ -68,26 +70,28 @@ func (g *GroupLLM) Capabilities() model.Capabilities {
 	return caps
 }
 
-// RunHTTPOptions applies each member's filter when available and intersects the result.
-// Options a member cannot forward are dropped so a later failover attempt is not poisoned
-// by run-level HTTP options the first member accepted but another would refuse.
+// RunHTTPOptions applies each member's RunHTTPOptions filter in order when implemented.
+// The result is safe for every member: never wider than what any filtering member accepts.
 func (g *GroupLLM) RunHTTPOptions(opts *genai.HTTPOptions) *genai.HTTPOptions {
 	if opts == nil {
 		return nil
 	}
 	snap := g.source.Load()
-	var out *genai.HTTPOptions
+	current := opts
 	for _, m := range snap.Members {
 		if m.LLM == nil {
 			continue
 		}
-		filtered := opts
-		if f, ok := m.LLM.(model.RunHTTPOptionsFilter); ok {
-			filtered = f.RunHTTPOptions(opts)
+		f, ok := m.LLM.(model.RunHTTPOptionsFilter)
+		if !ok {
+			continue
 		}
-		out = intersectHTTPOptions(out, filtered)
+		current = f.RunHTTPOptions(current)
+		if current == nil {
+			return nil
+		}
 	}
-	return out
+	return current
 }
 
 // RunLabels keeps only labels every member can forward.
@@ -101,24 +105,13 @@ func (g *GroupLLM) RunLabels(labels map[string]string) map[string]string {
 		if m.LLM == nil {
 			continue
 		}
-		filtered := labels
 		if f, ok := m.LLM.(model.RunLabelsFilter); ok {
-			filtered = f.RunLabels(labels)
+			out = intersectLabels(out, f.RunLabels(labels))
+			continue
 		}
-		out = intersectLabels(out, filtered)
+		out = intersectLabels(out, labels)
 	}
 	return out
-}
-
-func intersectHTTPOptions(a, b *genai.HTTPOptions) *genai.HTTPOptions {
-	if a == nil {
-		return b
-	}
-	if b == nil {
-		return nil
-	}
-	// Conservative: when filters disagree, return the narrower b.
-	return b
 }
 
 func intersectLabels(a, b map[string]string) map[string]string {
