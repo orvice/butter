@@ -335,9 +335,11 @@ type testRecorder struct {
 	attempts []modelgroup.Attempt
 }
 
-func (r *testRecorder) RecordAttempt(a modelgroup.Attempt) { r.attempts = append(r.attempts, a) }
+func (r *testRecorder) RecordAttempt(_ context.Context, a modelgroup.Attempt) {
+	r.attempts = append(r.attempts, a)
+}
 
-func (r *testRecorder) RecordGenerationEnd(modelgroup.GenerationEnd) {}
+func (r *testRecorder) RecordGenerationEnd(context.Context, modelgroup.GenerationEnd) {}
 
 func TestConcurrentGenerationsDistinctStarts(t *testing.T) {
 	a, b := newFake("a"), newFake("b")

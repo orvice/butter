@@ -8,9 +8,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
 )
+
+var modelGroupTracer = otel.Tracer("go.orx.me/apps/butter/internal/modelgroup")
 
 // GroupLLM fails over across members in a snapshot per generation.
 type GroupLLM struct {
@@ -159,19 +164,23 @@ func (g *GroupLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, s
 		start := int(ticket % uint64(len(members)))
 		timeout := DefaultFirstOutputTimeout(snap.FirstOutputTimeout)
 
+		ctx, genSpan := modelGroupTracer.Start(ctx, "model_group.generate_content", trace.WithAttributes(
+			attribute.String("butter.model_group.group_id", snap.GroupID),
+			attribute.String("butter.model_group.group_name", snap.Name),
+		))
+		defer genSpan.End()
+
 		var records []Attempt
 		var summaries []AttemptSummary
 		attemptIndex := 0
 
 		for i := 0; i < len(members); i++ {
 			if err := ctx.Err(); err != nil {
-				reason, _ := ClassifyError(err)
-				g.recorder.RecordGenerationEnd(GenerationEnd{
+				g.recorder.RecordGenerationEnd(ctx, GenerationEnd{
 					GroupID: snap.GroupID, GroupName: snap.Name,
 					Attempts: records, Exhausted: true,
 				})
 				_ = yield(nil, err)
-				_ = reason
 				return
 			}
 
@@ -194,13 +203,10 @@ func (g *GroupLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, s
 			if attemptErr == nil && hadOutput {
 				outcome = OutcomeSuccess
 				reason = ReasonSuccess
-				rec := Attempt{
-					Index: attemptIndex, Provider: member.Provider, Model: member.Model,
-					Duration: duration, Outcome: outcome, Reason: reason,
-				}
+				rec := g.attemptRecord(snap, attemptIndex, member, duration, outcome, reason, "")
 				records = append(records, rec)
-				g.recorder.RecordAttempt(rec)
-				g.recorder.RecordGenerationEnd(GenerationEnd{
+				g.recorder.RecordAttempt(ctx, rec)
+				g.recorder.RecordGenerationEnd(ctx, GenerationEnd{
 					GroupID:         snap.GroupID,
 					GroupName:       snap.Name,
 					Attempts:        records,
@@ -213,13 +219,10 @@ func (g *GroupLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, s
 			if terminal {
 				outcome = OutcomeFailed
 				reason, _ = classifyAttemptFailure(attemptErr, nil)
-				rec := Attempt{
-					Index: attemptIndex, Provider: member.Provider, Model: member.Model,
-					Duration: duration, Outcome: outcome, Reason: reason,
-				}
+				rec := g.attemptRecord(snap, attemptIndex, member, duration, outcome, reason, "")
 				records = append(records, rec)
-				g.recorder.RecordAttempt(rec)
-				g.recorder.RecordGenerationEnd(GenerationEnd{
+				g.recorder.RecordAttempt(ctx, rec)
+				g.recorder.RecordGenerationEnd(ctx, GenerationEnd{
 					GroupID: snap.GroupID, GroupName: snap.Name, Attempts: records, Exhausted: true,
 				})
 				if attemptErr != nil && !hadOutput {
@@ -236,12 +239,9 @@ func (g *GroupLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, s
 			if reason == ReasonTimeout {
 				outcome = OutcomeAbandoned
 			}
-			rec := Attempt{
-				Index: attemptIndex, Provider: member.Provider, Model: member.Model,
-				Duration: duration, Outcome: outcome, Reason: reason, SwitchReason: switchReason,
-			}
+			rec := g.attemptRecord(snap, attemptIndex, member, duration, outcome, reason, switchReason)
 			records = append(records, rec)
-			g.recorder.RecordAttempt(rec)
+			g.recorder.RecordAttempt(ctx, rec)
 			summaries = append(summaries, AttemptSummary{
 				Provider: member.Provider, Model: member.Model, Reason: reason,
 			})
@@ -253,10 +253,24 @@ func (g *GroupLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, s
 			GroupName: snap.Name,
 			Attempts:  summaries,
 		}
-		g.recorder.RecordGenerationEnd(GenerationEnd{
+		g.recorder.RecordGenerationEnd(ctx, GenerationEnd{
 			GroupID: snap.GroupID, GroupName: snap.Name, Attempts: records, Exhausted: true,
 		})
 		_ = yield(nil, ex)
+	}
+}
+
+func (g *GroupLLM) attemptRecord(snap Snapshot, index int, member Member, duration time.Duration, outcome Outcome, reason, switchReason Reason) Attempt {
+	return Attempt{
+		GroupID:      snap.GroupID,
+		GroupName:    snap.Name,
+		Index:        index,
+		Provider:     member.Provider,
+		Model:        member.Model,
+		Duration:     duration,
+		Outcome:      outcome,
+		Reason:       reason,
+		SwitchReason: switchReason,
 	}
 }
 
