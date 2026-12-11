@@ -17,6 +17,23 @@ func TestRegistryRotationDistinctTickets(t *testing.T) {
 	}
 }
 
+func TestRegistryRetainPrunesRemovedGroups(t *testing.T) {
+	reg := modelgroup.NewRegistry()
+	if reg.NextTicket("ws", "gone") != 0 {
+		t.Fatal("first gone ticket")
+	}
+	if reg.NextTicket("ws", "stay") != 0 || reg.NextTicket("ws", "stay") != 1 {
+		t.Fatal("stay tickets")
+	}
+	reg.Retain([]modelgroup.GroupKey{{WorkspaceID: "ws", GroupID: "stay"}})
+	if got := reg.NextTicket("ws", "gone"); got != 0 {
+		t.Fatalf("pruned group cursor reset, got ticket %d", got)
+	}
+	if got := reg.NextTicket("ws", "stay"); got != 2 {
+		t.Fatalf("surviving group ticket = %d, want 2", got)
+	}
+}
+
 func TestRegistryConcurrentTicketsUnique(t *testing.T) {
 	reg := modelgroup.NewRegistry()
 	const n = 32

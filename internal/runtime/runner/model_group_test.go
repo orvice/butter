@@ -141,6 +141,46 @@ func TestModelGroupTwoModelCallsInOneTurnAdvanceRotation(t *testing.T) {
 	}
 }
 
+func TestModelGroupRegistryCursorSurvivesReloadAndPrunesDeletedGroup(t *testing.T) {
+	backend := newFakeBackend(t)
+	svc, agents := newGroupRunner(t, backend, modelgroup.Ref("g-keep"), "keep-agent",
+		[]string{"model-a", "model-b", "model-c"}, []string{"model-a", "model-b", "model-c"}, "g-keep")
+	groups := []agentsv1.ModelGroup{
+		{GroupId: "g-keep", WorkspaceId: "ws-a", Members: []*agentsv1.ModelGroupMember{
+			{Provider: "fake", Model: "model-a"},
+			{Provider: "fake", Model: "model-b"},
+			{Provider: "fake", Model: "model-c"},
+		}},
+		{GroupId: "g-drop", WorkspaceId: "ws-a", Members: []*agentsv1.ModelGroupMember{
+			{Provider: "fake", Model: "model-a"},
+		}},
+	}
+	providers := []agentsv1.ModelProvider{{
+		Name: "fake", Type: "openai", BaseUrl: backend.URL(), WorkspaceId: "ws-a",
+		Models: []*agentsv1.ModelConfig{{Name: "model-a"}, {Name: "model-b"}, {Name: "model-c"}},
+	}}
+	if err := svc.ReloadProtoAgents(context.Background(), agents, providers, groups, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	ci := turnCtxInfo(&agents[0])
+	for range 2 {
+		if _, err := svc.Run(context.Background(), agents[0].GetName(), []*genai.Part{{Text: "x"}}, "", ci, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Drop g-drop; g-keep cursor must continue (next turn starts at model-c).
+	if err := svc.ReloadProtoAgents(context.Background(), agents, providers, groups[:1], nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	before := backend.callCount("model-c")
+	if _, err := svc.Run(context.Background(), agents[0].GetName(), []*genai.Part{{Text: "x"}}, "", ci, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if backend.callCount("model-c") != before+1 {
+		t.Fatalf("cursor should survive reload; model-c calls = %d", backend.callCount("model-c"))
+	}
+}
+
 func TestModelGroupReloadAppliesOnNextTurn(t *testing.T) {
 	backend := newFakeBackend(t)
 	svc, agents := newGroupRunner(t, backend, modelgroup.Ref("g-hot"), "hot-agent",
