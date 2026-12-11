@@ -27,7 +27,7 @@ type Attempt struct {
 	SwitchReason Reason
 }
 
-// GenerationEnd summarizes the generation for observability (T6).
+// GenerationEnd summarizes the generation for observability.
 type GenerationEnd struct {
 	GroupID         string
 	GroupName       string

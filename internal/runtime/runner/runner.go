@@ -90,7 +90,7 @@ type Service struct {
 	agentResources   map[string]*internalagent.Resources // live MCP connections each agent owns, keyed by name
 	agentBuilders    map[string]AgentBuilderFunc         // dynamic builder funcs keyed by agent name
 	providers        []agentsv1.ModelProvider            // model providers for runtime resolution
-	modelGroups      []agentsv1.ModelGroup               // workspace model groups (failover); not consumed until T3
+	modelGroups      []agentsv1.ModelGroup               // workspace model groups for failover routing
 	mcpRegistry      []agentsv1.MCPServer
 	remoteAgents     []agentsv1.RemoteAgent
 	daemonRegistry   *daemon.Registry
@@ -1059,8 +1059,12 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 		clone.Config.Model = modelOverride
 		a, resources, err = internalagent.NewFromProtoWithToolsetFactory(ctx, clone, providers, mcpRegistry, remoteAgents, daemonRegistry, mcpHTTPFactory, newToolsetFactory(deps), boxBuilders, s.modelGroupWire(), pool)
 	} else if hasBuilder {
-		// Builder-based agent: rebuild with the resolved model.
-		a, err = builder(ctx, resolvedName)
+		if _, isGroup := modelgroup.ParseRef(modelOverride); isGroup {
+			err = fmt.Errorf("model override %q: group refs require a workspace-configured agent, not built-in agent %q", modelOverride, agentName)
+		} else {
+			// Builder-based agent: rebuild with the resolved model.
+			a, err = builder(ctx, resolvedName)
+		}
 	} else {
 		err = fmt.Errorf("agent %q has no proto config or builder for model override", agentName)
 	}

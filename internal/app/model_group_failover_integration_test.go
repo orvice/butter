@@ -176,9 +176,9 @@ func TestModelGroupIntegrationFailoverMatrixBeforeOutput(t *testing.T) {
 	}
 }
 
-func setupABPairHarness(t *testing.T) (*modelGroupHarness, string) {
+func setupABPairHarness(t *testing.T, opts ...mgHarnessOption) (*modelGroupHarness, string) {
 	t.Helper()
-	h := newModelGroupHarness(t)
+	h := newModelGroupHarness(t, opts...)
 	h.seedFakeProvider("fake", []*agentsv1.ModelConfig{{Name: "model-a"}, {Name: "model-b"}}, "")
 	gid := h.createGroup("ab", []*agentsv1.ModelGroupMember{
 		{Provider: "fake", Model: "model-a"},

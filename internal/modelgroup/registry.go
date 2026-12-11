@@ -37,3 +37,25 @@ func (r *Registry) NextTicket(workspaceID, groupID string) uint64 {
 	c := r.counter(workspaceID, groupID)
 	return c.Add(1) - 1
 }
+
+// GroupKey identifies a workspace model group for registry retention.
+type GroupKey struct {
+	WorkspaceID string
+	GroupID     string
+}
+
+// Retain removes rotation cursors for groups not listed in keep. Surviving
+// groups keep their counters (including across reload).
+func (r *Registry) Retain(keep []GroupKey) {
+	set := make(map[string]struct{}, len(keep))
+	for _, g := range keep {
+		set[r.cursorKey(g.WorkspaceID, g.GroupID)] = struct{}{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for k := range r.cursors {
+		if _, ok := set[k]; !ok {
+			delete(r.cursors, k)
+		}
+	}
+}

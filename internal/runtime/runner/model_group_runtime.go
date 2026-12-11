@@ -37,7 +37,7 @@ func newGroupSnapshotRuntime(recorder modelgroup.Recorder) *groupSnapshotRuntime
 	}
 }
 
-// SetGroupRecorder assigns the attempt recorder (T6 injects a real Recorder here).
+// SetGroupRecorder assigns the attempt recorder used for generation logging and tracing.
 func (s *Service) SetGroupRecorder(rec modelgroup.Recorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -51,7 +51,7 @@ func (s *Service) SetGroupRecorder(rec modelgroup.Recorder) {
 	s.groupRuntime.recorder = rec
 }
 
-// GroupRegistry returns the process-wide rotation registry (T6/T9 seam).
+// GroupRegistry returns the process-wide rotation registry shared by all group routers.
 func (s *Service) GroupRegistry() *modelgroup.Registry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -93,6 +93,8 @@ func (s *Service) refreshGroupSnapshots(ctx context.Context, groups []agentsv1.M
 	rt := s.groupRuntime
 	s.mu.Unlock()
 
+	keep := make([]modelgroup.GroupKey, 0, len(groups))
+	keepSnapshots := make(map[groupSnapshotKey]struct{}, len(groups))
 	for i := range groups {
 		g := &groups[i]
 		if len(g.GetMembers()) == 0 {
@@ -105,6 +107,8 @@ func (s *Service) refreshGroupSnapshots(ctx context.Context, groups []agentsv1.M
 			return fmt.Errorf("model group %q: %w", g.GetGroupId(), err)
 		}
 		key := groupSnapshotKey{workspaceID: workspaceID, groupID: g.GetGroupId()}
+		keep = append(keep, modelgroup.GroupKey{WorkspaceID: workspaceID, GroupID: g.GetGroupId()})
+		keepSnapshots[key] = struct{}{}
 		rt.mu.Lock()
 		atomic, ok := rt.snapshots[key]
 		if !ok {
@@ -115,5 +119,13 @@ func (s *Service) refreshGroupSnapshots(ctx context.Context, groups []agentsv1.M
 		}
 		rt.mu.Unlock()
 	}
+	rt.mu.Lock()
+	for key := range rt.snapshots {
+		if _, ok := keepSnapshots[key]; !ok {
+			delete(rt.snapshots, key)
+		}
+	}
+	rt.mu.Unlock()
+	rt.registry.Retain(keep)
 	return nil
 }

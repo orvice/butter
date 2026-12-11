@@ -42,7 +42,7 @@ func FindWorkspaceGroup(workspaceID, groupID string, groups []agentsv1.ModelGrou
 	return nil
 }
 
-// GroupRefValid reports whether ref resolves to a group in the workspace (T5 seam).
+// GroupRefValid reports whether ref resolves to a group in the workspace.
 func GroupRefValid(workspaceID, ref string, groups []agentsv1.ModelGroup) bool {
 	groupID, ok := modelgroup.ParseRef(ref)
 	if !ok {
@@ -124,7 +124,7 @@ func BuildGroupSnapshot(ctx context.Context, g *agentsv1.ModelGroup, workspacePr
 
 // GroupContextWindowCapacity returns the effective context window for a group ref
 // (min of known member capacities). Unknown members are skipped; all unknown uses fallback.
-// Agent context_guard.max_tokens is applied separately by ContextGuard (T5/T6 seam).
+// Agent context_guard.max_tokens is applied separately by ContextGuard.
 func GroupContextWindowCapacity(modelRef, workspaceID string, groups []agentsv1.ModelGroup, providers []agentsv1.ModelProvider, embeddedFallback func(modelID string) int) (int, error) {
 	groupID, ok := modelgroup.ParseRef(modelRef)
 	if !ok {
