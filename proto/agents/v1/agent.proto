@@ -878,6 +878,40 @@ message ModelProvider {
   string workspace_id = 100;
 }
 
+// ModelGroupMember binds a group to a provider's actual model name (not alias).
+message ModelGroupMember {
+  // ModelProvider.name in the same workspace.
+  // @gotags: json:"provider,omitempty" yaml:"provider,omitempty"
+  string provider = 1;
+
+  // ModelConfig.name on that provider.
+  // @gotags: json:"model,omitempty" yaml:"model,omitempty"
+  string model = 2;
+}
+
+// ModelGroup is a workspace-scoped failover rotation across member models.
+message ModelGroup {
+  // Server-generated stable ID; immutable after create. Referenced as group:<group_id>.
+  // @gotags: json:"group_id,omitempty" yaml:"group_id,omitempty" bson:"group_id,omitempty"
+  string group_id = 1;
+
+  // Display name; editable; unique within the workspace (case-insensitive).
+  // @gotags: json:"name,omitempty" yaml:"name,omitempty"
+  string name = 2;
+
+  // Ordered failover members.
+  // @gotags: json:"members,omitempty" yaml:"members,omitempty"
+  repeated ModelGroupMember members = 3;
+
+  // Per-attempt first-output timeout in seconds. 0 = default 60; max 3600.
+  // @gotags: json:"first_output_timeout_seconds,omitempty" yaml:"first_output_timeout_seconds,omitempty"
+  uint32 first_output_timeout_seconds = 4;
+
+  // ID of the workspace this group belongs to.
+  // @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
+  string workspace_id = 100;
+}
+
 // NotifyGroup groups outbound notification targets for cron delivery.
 message NotifyGroup {
   // Unique name identifying this notify group.

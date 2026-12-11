@@ -156,6 +156,15 @@ service ModelProviderService {
   rpc DeleteModelProvider(DeleteModelProviderRequest) returns (DeleteModelProviderResponse);
 }
 
+// ModelGroupService manages workspace model failover groups.
+service ModelGroupService {
+  rpc ListModelGroups(ListModelGroupsRequest) returns (ListModelGroupsResponse);
+  rpc GetModelGroup(GetModelGroupRequest) returns (GetModelGroupResponse);
+  rpc CreateModelGroup(CreateModelGroupRequest) returns (CreateModelGroupResponse);
+  rpc UpdateModelGroup(UpdateModelGroupRequest) returns (UpdateModelGroupResponse);
+  rpc DeleteModelGroup(DeleteModelGroupRequest) returns (DeleteModelGroupResponse);
+}
+
 // NotifyGroupService manages outbound notification groups.
 service NotifyGroupService {
   rpc ListNotifyGroups(ListNotifyGroupsRequest) returns (ListNotifyGroupsResponse);
@@ -926,6 +935,44 @@ message DeleteModelProviderRequest {
 }
 
 message DeleteModelProviderResponse {}
+
+// --- ModelGroup messages ---
+
+message ListModelGroupsRequest {}
+
+message ListModelGroupsResponse {
+  repeated ModelGroup model_groups = 1;
+}
+
+message GetModelGroupRequest {
+  string group_id = 1;
+}
+
+message GetModelGroupResponse {
+  ModelGroup model_group = 1;
+}
+
+message CreateModelGroupRequest {
+  ModelGroup model_group = 1;
+}
+
+message CreateModelGroupResponse {
+  ModelGroup model_group = 1;
+}
+
+message UpdateModelGroupRequest {
+  ModelGroup model_group = 1;
+}
+
+message UpdateModelGroupResponse {
+  ModelGroup model_group = 1;
+}
+
+message DeleteModelGroupRequest {
+  string group_id = 1;
+}
+
+message DeleteModelGroupResponse {}
 
 // --- NotifyGroup messages ---
 
