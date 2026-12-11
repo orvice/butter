@@ -155,9 +155,9 @@ Agent proto
           -> workflowagent.New(config)
 ```
 
-模型通过 `model_providers` 解析。alias-first 解析在 Agent 构建阶段完成，OpenAI-compatible 和 Gemini LLM 的 `Name()` 都返回实际 provider Model ID；ADK 在每个 model callback 前把该值写入 `LLMRequest.Model`。OpenAI 两种 API 均使用 ADK v2.8 原生 `model/openaimodel`：Provider 的 `openai_api` 选择 `chat_completions` / `responses`；未设置时显式选择 Chat Completions，覆盖 ADK 默认 Responses，保持旧记录兼容。协议在保存和构建时共用校验，非 OpenAI 类型不可设置；没有运行中自动协议回退。Runner 支持运行时 model override：如果渠道选择了不同模型，`runner.Service` 会 clone proto 配置并保留所选模型引用（alias），由模型工厂同时解析实际 Model ID 和所属 Provider，再缓存 override 后的 agent；不能提前把 alias 丢成 Model ID，否则不同 Provider 下同名模型的凭据、endpoint 和协议会混淆。ADK 的 `LLM.Name()` 仍为实际 Model ID。Provider 协议更新复用现有 reload / generation 失效机制，不重置 session。
+模型通过 `model_providers` 与（可选）`ModelGroup` 配置解析。引用以 `group:` 开头时，`internal/agent.ResolveAgentModel` 与 runner override 路径改为挂载 `internal/modelgroup.GroupLLM`：runner 持有进程级 `modelgroup.Registry`（跨 reload 存活）与每个 `(workspace, group_id)` 的 `AtomicSnapshot`，`ReloadProtoAgents` 时 `Store` 新快照，进行中的 generation 仍使用开始时载入的成员列表。单模型引用仍走 alias-first 解析；OpenAI-compatible 和 Gemini 单模型 LLM 的 `Name()` 返回实际 provider Model ID，而 Group LLM 的 `Name()` 为组显示名。ADK 在每个 model callback 前把实际成员 Model ID 写入该次 attempt 的 `LLMRequest.Model`。OpenAI 两种 API 均使用 ADK v2.8 原生 `model/openaimodel`；组成员在构建时注入 `WithMaxRetries(0)`（Gemini `Attempts=1`），直接选中的单模型保持原有 SDK 重试。Runner 支持运行时 model override：渠道或 RPC 传入的引用（含 `group:<id>`）会 clone proto 并缓存 override 后的 agent；不能提前把 alias 丢成 Model ID，否则不同 Provider 下同名模型的凭据、endpoint 和协议会混淆。Provider / Model Group 更新复用现有 reload / generation 失效机制，不重置 session。
 
-Effective Context Window 仍由 ContextGuard 执行全部 compaction、buffer、summary、retry、session state 和通知语义，Butter 不复制其策略。Runner 从配置构建一个 source-aware `configuredModelRegistry`：配置容量覆盖 Crush/catwalk；内置 catalog 的 last-ID-wins 索引只用于准确区分 `embedded` 与数值同为 128,000 的 unknown `fallback`，output-token metadata 继续直接委托 Crush。Agent Threshold override 仍通过 `contextguard.WithMaxTokens` 传入，因此保持最高优先级；没有 Agent override 时，ContextGuard 在 callback 时按 `LLMRequest.Model` 查询实际选中 Model 的容量，model override 不会误用默认 Model 容量。
+Effective Context Window 仍由 ContextGuard 执行全部 compaction、buffer、summary、retry、session state 和通知语义，Butter 不复制其策略。Runner 从配置构建一个 source-aware `configuredModelRegistry`：配置容量覆盖 Crush/catwalk；内置 catalog 的 last-ID-wins 索引只用于准确区分 `embedded` 与数值同为 128,000 的 unknown `fallback`，output-token metadata 继续直接委托 Crush。Agent Threshold override 仍通过 `contextguard.WithMaxTokens` 传入，因此保持最高优先级；没有 Agent override 时，ContextGuard 在 callback 时按本轮模型引用解析容量：单模型按 `LLMRequest.Model` 查配置/内置元数据，`group:<id>` 使用 `GroupContextWindowCapacity`（成员已知容量的最小值），model override 不会误用 Agent 默认模型的容量。
 
 受管 LLM callback 的 plugin 顺序固定为：
 
@@ -199,8 +199,10 @@ agent 引用解析（internal/runtime/runner/resolve.go: ResolveAgentRef(workspa
 ```text
 input parts + ContextInfo
   -> lookup agent
-  -> optional model override
+  -> optional model override (alias, model name, or group:<group_id>)
   -> get/create ADK runner by channel:agent:model
+  -> LLM generate_content: single-model LLM or GroupLLM (rotation ticket + snapshot at generation start;
+     pre-output failover across members; observability on the invocation trace, ADR-0018)
   -> ensure session exists
   -> implicit workflow resume check (ADR 0002), via interrupt.Resume:
       if agent tree contains WORKFLOW type
