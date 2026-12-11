@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -23,6 +24,7 @@ const (
 	daemonRuntimesCollection = "config_daemon_runtimes"
 	channelsCollection       = "config_channels"
 	modelProvidersCollection = "config_modelproviders"
+	modelGroupsCollection    = "config_modelgroups"
 	notifyGroupsCollection   = "config_notifygroups"
 )
 
@@ -60,6 +62,7 @@ type Store struct {
 	daemonRuntimes *mongo.Collection
 	channels       *mongo.Collection
 	modelProviders *mongo.Collection
+	modelGroups    *mongo.Collection
 	notifyGroups   *mongo.Collection
 }
 
@@ -72,6 +75,7 @@ func New(db *mongo.Database) *Store {
 		daemonRuntimes: db.Collection(daemonRuntimesCollection),
 		channels:       db.Collection(channelsCollection),
 		modelProviders: db.Collection(modelProvidersCollection),
+		modelGroups:    db.Collection(modelGroupsCollection),
 		notifyGroups:   db.Collection(notifyGroupsCollection),
 	}
 }
@@ -79,7 +83,7 @@ func New(db *mongo.Database) *Store {
 // EnsureIndexes creates the (workspace_id, name) compound indexes for fast
 // per-workspace listings and the partial unique index on agent_id.
 func (s *Store) EnsureIndexes(ctx context.Context) error {
-	collections := []*mongo.Collection{s.agents, s.globalMCP, s.mcpServers, s.remoteAgents, s.daemonRuntimes, s.channels, s.modelProviders, s.notifyGroups}
+	collections := []*mongo.Collection{s.agents, s.globalMCP, s.mcpServers, s.remoteAgents, s.daemonRuntimes, s.channels, s.modelProviders, s.modelGroups, s.notifyGroups}
 	for _, c := range collections {
 		_, err := c.Indexes().CreateOne(ctx, mongo.IndexModel{
 			Keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "name", Value: 1}},
@@ -874,6 +878,99 @@ func (s *Store) DeleteModelProvider(ctx context.Context, workspaceID, name strin
 	}
 	if res.DeletedCount == 0 {
 		return mapError("model provider", workspaceID, name, mongo.ErrNoDocuments)
+	}
+	return nil
+}
+
+// --- Model Groups ---
+
+func (s *Store) ListModelGroups(ctx context.Context, workspaceID string) ([]*agentsv1.ModelGroup, error) {
+	docs, err := listInWorkspace(ctx, s.modelGroups, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*agentsv1.ModelGroup, 0, len(docs))
+	for _, d := range docs {
+		g := &agentsv1.ModelGroup{}
+		if err := unmarshal(d.Spec, g); err != nil {
+			return nil, fmt.Errorf("unmarshal model group %q: %w", d.Name, err)
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+func (s *Store) ListModelGroupsAcrossWorkspaces(ctx context.Context) ([]*agentsv1.ModelGroup, error) {
+	docs, err := listAll(ctx, s.modelGroups)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*agentsv1.ModelGroup, 0, len(docs))
+	for _, d := range docs {
+		g := &agentsv1.ModelGroup{}
+		if err := unmarshal(d.Spec, g); err != nil {
+			return nil, fmt.Errorf("unmarshal model group %q: %w", d.Name, err)
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+func (s *Store) GetModelGroup(ctx context.Context, workspaceID, groupID string) (*agentsv1.ModelGroup, error) {
+	var doc configDoc
+	err := s.modelGroups.FindOne(ctx, bson.M{"_id": compositeID(workspaceID, groupID)}).Decode(&doc)
+	if err != nil {
+		return nil, mapError("model group", workspaceID, groupID, err)
+	}
+	g := &agentsv1.ModelGroup{}
+	if err := unmarshal(doc.Spec, g); err != nil {
+		return nil, fmt.Errorf("unmarshal model group %q: %w", groupID, err)
+	}
+	return g, nil
+}
+
+func (s *Store) CreateModelGroup(ctx context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error) {
+	clone := proto.Clone(group).(*agentsv1.ModelGroup)
+	if clone.GetGroupId() == "" {
+		clone.GroupId = uuid.NewString()
+	}
+	clone.WorkspaceId = workspaceID
+	spec, err := marshal(clone)
+	if err != nil {
+		return nil, err
+	}
+	doc := configDoc{ID: compositeID(workspaceID, clone.GetGroupId()), WorkspaceID: workspaceID, Name: clone.GetGroupId(), Spec: spec}
+	if _, err := s.modelGroups.InsertOne(ctx, doc); err != nil {
+		return nil, mapError("model group", workspaceID, clone.GetGroupId(), err)
+	}
+	return clone, nil
+}
+
+func (s *Store) UpdateModelGroup(ctx context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error) {
+	clone := proto.Clone(group).(*agentsv1.ModelGroup)
+	clone.WorkspaceId = workspaceID
+	spec, err := marshal(clone)
+	if err != nil {
+		return nil, err
+	}
+	doc := configDoc{ID: compositeID(workspaceID, clone.GetGroupId()), WorkspaceID: workspaceID, Name: clone.GetGroupId(), Spec: spec}
+	res, err := s.modelGroups.ReplaceOne(ctx, bson.M{"_id": doc.ID}, doc)
+	if err != nil {
+		return nil, mapError("model group", workspaceID, clone.GetGroupId(), err)
+	}
+	if res.MatchedCount == 0 {
+		return nil, mapError("model group", workspaceID, clone.GetGroupId(), mongo.ErrNoDocuments)
+	}
+	return clone, nil
+}
+
+func (s *Store) DeleteModelGroup(ctx context.Context, workspaceID, groupID string) error {
+	res, err := s.modelGroups.DeleteOne(ctx, bson.M{"_id": compositeID(workspaceID, groupID)})
+	if err != nil {
+		return mapError("model group", workspaceID, groupID, err)
+	}
+	if res.DeletedCount == 0 {
+		return mapError("model group", workspaceID, groupID, mongo.ErrNoDocuments)
 	}
 	return nil
 }

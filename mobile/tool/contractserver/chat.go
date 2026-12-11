@@ -352,7 +352,7 @@ func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.St
 		Config: &agentsv1.AgentConfig{Model: chatModel},
 	})
 	providers := chatProviders(modelURL)
-	svc, err := runner.NewServiceWithMCPHTTPClientFactory(ctx, agents, providers,
+	svc, err := runner.NewServiceWithMCPHTTPClientFactory(ctx, agents, providers, nil,
 		nil, nil, nil, sessions, nil, nil, backends.files, 0, skills, adkrunner.PluginConfig{}, nil, bx.builders)
 	if err != nil {
 		return nil, nil, nil, err

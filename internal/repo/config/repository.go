@@ -114,6 +114,16 @@ type ModelProviderRepository interface {
 	ListModelProvidersAcrossWorkspaces(ctx context.Context) ([]*agentsv1.ModelProvider, error)
 }
 
+// ModelGroupRepository defines CRUD operations for workspace model failover groups.
+type ModelGroupRepository interface {
+	ListModelGroups(ctx context.Context, workspaceID string) ([]*agentsv1.ModelGroup, error)
+	GetModelGroup(ctx context.Context, workspaceID, groupID string) (*agentsv1.ModelGroup, error)
+	CreateModelGroup(ctx context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error)
+	UpdateModelGroup(ctx context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error)
+	DeleteModelGroup(ctx context.Context, workspaceID, groupID string) error
+	ListModelGroupsAcrossWorkspaces(ctx context.Context) ([]*agentsv1.ModelGroup, error)
+}
+
 // NotifyGroupRepository defines CRUD operations for outbound notification groups.
 type NotifyGroupRepository interface {
 	ListNotifyGroups(ctx context.Context, workspaceID string) ([]*agentsv1.NotifyGroup, error)

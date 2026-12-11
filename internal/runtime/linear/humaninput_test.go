@@ -67,7 +67,7 @@ func workflowFixture(t *testing.T, form *agentsv1.HumanInputForm) (*orchestrator
 	}
 	providers := []agentsv1.ModelProvider{{Name: "fake", Type: "openai", BaseUrl: backend.URL(),
 		Models: []*agentsv1.ModelConfig{{Name: "drafter"}, {Name: "publisher"}}}}
-	svc, err := runner.NewService(t.Context(), approvalWorkflow(form), providers,
+	svc, err := runner.NewService(t.Context(), approvalWorkflow(form), providers, nil,
 		nil, nil, nil, adksession.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

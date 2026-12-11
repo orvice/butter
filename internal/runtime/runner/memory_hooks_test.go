@@ -127,7 +127,7 @@ func newMemoryFixture(t *testing.T, mc *agentsv1.MemoryConfig) *memoryFixture {
 	memSvc.HTTPClient = fake.srv.Client()
 	sessions := session.InMemoryService()
 
-	svc, err := NewService(t.Context(), nil, nil, nil, nil, nil, sessions, memSvc, nil,
+	svc, err := NewService(t.Context(), nil, nil, nil, nil, nil, nil, sessions, memSvc, nil,
 		adkrunner.PluginConfig{Plugins: []*plugin.Plugin{memoryhook.InjectionPlugin()}})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

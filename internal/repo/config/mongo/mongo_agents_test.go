@@ -59,6 +59,12 @@ func TestMongoModelProviderRepositoryConformance(t *testing.T) {
 	})
 }
 
+func TestMongoModelGroupRepositoryConformance(t *testing.T) {
+	repotest.RunModelGroups(t, func(t *testing.T) configrepo.ModelGroupRepository {
+		return newStore(t, testDB(t))
+	})
+}
+
 // seedLegacyAgentDoc inserts an agent document exactly as the pre-#241 code
 // wrote it: _id = "workspace_id:name".
 func seedLegacyAgentDoc(t *testing.T, s *Store, ws string, agent *agentsv1.Agent) string {

@@ -190,7 +190,7 @@ func newEventService(t *testing.T, event func(agent.InvocationContext) *session.
 		t.Fatalf("agent.New: %v", err)
 	}
 
-	svc, err := NewService(context.Background(), nil, nil, nil, nil, nil,
+	svc, err := NewService(context.Background(), nil, nil, nil, nil, nil, nil,
 		session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

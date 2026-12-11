@@ -207,7 +207,7 @@ func TestReloadProtoAgentsUsesNewCapacityForWarmedDefaultAndOverrideCaches(t *te
 		{Name: "actual-default", Alias: "default-alias", ContextWindowTokens: 128},
 		{Name: "actual-override", Alias: "override-alias", ContextWindowTokens: 128},
 	})
-	if err := svc.ReloadProtoAgents(context.Background(), agents, updatedProviders, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), agents, updatedProviders, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 
@@ -297,7 +297,7 @@ func TestReloadProtoAgentsPreservesContextGuardStateAndCompactionCallbacks(t *te
 		t.Fatalf("ContextGuard contents state is missing runtime-name key %q: %v", contentsKey, beforeState)
 	}
 
-	if err := svc.ReloadProtoAgents(context.Background(), agents, providers, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), agents, providers, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 	afterReloadSession, err := svc.GetSession(context.Background(), ctxInfo.GetChannelName(), ctxInfo.GetSessionId(), ctxInfo.GetUserId())

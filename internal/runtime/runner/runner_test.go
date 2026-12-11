@@ -123,7 +123,7 @@ func TestNewServiceRejectsCrossWorkspaceDuplicateNames(t *testing.T) {
 		{Name: "dup", WorkspaceId: "ws-a", Config: &agentsv1.AgentConfig{Model: "m1"}},
 		{Name: "dup", WorkspaceId: "ws-b", Config: &agentsv1.AgentConfig{Model: "m1"}},
 	}
-	_, err := NewService(context.Background(), agents, providers, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
+	_, err := NewService(context.Background(), agents, providers, nil, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
 	if err == nil || !strings.Contains(err.Error(), "unique across workspaces") {
 		t.Fatalf("expected cross-workspace duplicate name error, got %v", err)
 	}
@@ -135,7 +135,7 @@ func TestReloadProtoAgentsSkipsReservedBuilderNames(t *testing.T) {
 		Type:   "openai",
 		Models: []*agentsv1.ModelConfig{{Name: "m1"}},
 	}}
-	svc, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestReloadProtoAgentsSkipsReservedBuilderNames(t *testing.T) {
 	reload := []agentsv1.Agent{
 		{Name: "system", WorkspaceId: "ws-a", Config: &agentsv1.AgentConfig{Model: "m1"}},
 	}
-	if err := svc.ReloadProtoAgents(context.Background(), reload, providers, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), reload, providers, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 
@@ -179,7 +179,7 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 		Type:   "openai",
 		Models: []*agentsv1.ModelConfig{{Name: "m1"}},
 	}}
-	svc, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 		llm("deleted", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED),
 		llm("migrating", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED),
 	}
-	if err := svc.ReloadProtoAgents(context.Background(), reload, providers, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), reload, providers, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 
@@ -226,7 +226,7 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 }
 
 func TestRunDiscardsOverriddenAgentBuiltAcrossReload(t *testing.T) {
-	svc, err := NewService(context.Background(), nil, nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(context.Background(), nil, nil, nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -263,7 +263,7 @@ func TestRunDiscardsOverriddenAgentBuiltAcrossReload(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("first overridden-Agent build did not start")
 	}
-	if err := svc.ReloadProtoAgents(context.Background(), nil, nil, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), nil, nil, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 	close(releaseFirstBuild)
@@ -347,5 +347,20 @@ func TestSummarizeEvent(t *testing.T) {
 	}
 	if summary.artifactDeltaKeys != 1 {
 		t.Fatalf("artifactDeltaKeys = %d, want 1", summary.artifactDeltaKeys)
+	}
+}
+
+func TestReloadProtoAgentsStoresModelGroupSnapshot(t *testing.T) {
+	svc, err := NewService(context.Background(), nil, nil, nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	groups := []agentsv1.ModelGroup{{GroupId: "g-1", Name: "primary", WorkspaceId: "ws-a"}}
+	if err := svc.ReloadProtoAgents(context.Background(), nil, nil, groups, nil, nil); err != nil {
+		t.Fatalf("ReloadProtoAgents: %v", err)
+	}
+	got := svc.ModelGroups()
+	if len(got) != 1 || got[0].GetGroupId() != "g-1" {
+		t.Fatalf("ModelGroups() = %+v, want g-1 snapshot", got)
 	}
 }

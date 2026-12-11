@@ -65,7 +65,7 @@ func TestConfigRuntimeReloadRunnerUpdatesWarmedEffectiveContextWindows(t *testin
 		t.Fatalf("SyncToConfig: %v", err)
 	}
 	sessions := session.InMemoryService()
-	runnerSvc, err := runner.NewService(ctx, cfg.Agents, cfg.ModelProviders, nil, nil, nil, sessions, nil, nil, adkrunner.PluginConfig{})
+	runnerSvc, err := runner.NewService(ctx, cfg.Agents, cfg.ModelProviders, nil, nil, nil, nil, sessions, nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestMongoBackedConfigRuntimeIntegration(t *testing.T) {
 	// No memory config repository: every workspace runs without memory.
 	memorySvc := mem0memory.New(memoryconn.NewResolver(nil, nil))
 
-	runnerSvc, err := runner.NewService(ctx, cfg.Agents, cfg.ModelProviders, cfg.MCPServerConfigs, cfg.RemoteAgents, nil, sessionSvc, memorySvc, nil, adkrunner.PluginConfig{})
+	runnerSvc, err := runner.NewService(ctx, cfg.Agents, cfg.ModelProviders, cfg.ModelGroups, cfg.MCPServerConfigs, cfg.RemoteAgents, nil, sessionSvc, memorySvc, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("new runner service: %v", err)
 	}

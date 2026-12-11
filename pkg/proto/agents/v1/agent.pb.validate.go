@@ -3140,6 +3140,251 @@ var _ModelProvider_OpenaiApi_InLookup = map[string]struct{}{
 	"responses":        {},
 }
 
+// Validate checks the field values on ModelGroupMember with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ModelGroupMember) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ModelGroupMember with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ModelGroupMemberMultiError, or nil if none found.
+func (m *ModelGroupMember) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ModelGroupMember) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Provider
+
+	// no validation rules for Model
+
+	if len(errors) > 0 {
+		return ModelGroupMemberMultiError(errors)
+	}
+
+	return nil
+}
+
+// ModelGroupMemberMultiError is an error wrapping multiple validation errors
+// returned by ModelGroupMember.ValidateAll() if the designated constraints
+// aren't met.
+type ModelGroupMemberMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ModelGroupMemberMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ModelGroupMemberMultiError) AllErrors() []error { return m }
+
+// ModelGroupMemberValidationError is the validation error returned by
+// ModelGroupMember.Validate if the designated constraints aren't met.
+type ModelGroupMemberValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ModelGroupMemberValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ModelGroupMemberValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ModelGroupMemberValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ModelGroupMemberValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ModelGroupMemberValidationError) ErrorName() string { return "ModelGroupMemberValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ModelGroupMemberValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sModelGroupMember.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ModelGroupMemberValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ModelGroupMemberValidationError{}
+
+// Validate checks the field values on ModelGroup with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *ModelGroup) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ModelGroup with the rules defined in
+// the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in ModelGroupMultiError, or
+// nil if none found.
+func (m *ModelGroup) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ModelGroup) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for GroupId
+
+	// no validation rules for Name
+
+	for idx, item := range m.GetMembers() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ModelGroupValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ModelGroupValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ModelGroupValidationError{
+					field:  fmt.Sprintf("Members[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for FirstOutputTimeoutSeconds
+
+	// no validation rules for WorkspaceId
+
+	if len(errors) > 0 {
+		return ModelGroupMultiError(errors)
+	}
+
+	return nil
+}
+
+// ModelGroupMultiError is an error wrapping multiple validation errors
+// returned by ModelGroup.ValidateAll() if the designated constraints aren't met.
+type ModelGroupMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ModelGroupMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ModelGroupMultiError) AllErrors() []error { return m }
+
+// ModelGroupValidationError is the validation error returned by
+// ModelGroup.Validate if the designated constraints aren't met.
+type ModelGroupValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ModelGroupValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ModelGroupValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ModelGroupValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ModelGroupValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ModelGroupValidationError) ErrorName() string { return "ModelGroupValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ModelGroupValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sModelGroup.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ModelGroupValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ModelGroupValidationError{}
+
 // Validate checks the field values on NotifyGroup with the rules defined in
 // the proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.

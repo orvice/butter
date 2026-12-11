@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/google/uuid"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
@@ -24,6 +25,7 @@ type Store struct {
 	daemonRuntimes map[string]map[string]*agentsv1.DaemonRuntime
 	channels       map[string]map[string]*agentsv1.AgentChannel
 	modelProviders map[string]map[string]*agentsv1.ModelProvider
+	modelGroups    map[string]map[string]*agentsv1.ModelGroup
 	notifyGroups   map[string]map[string]*agentsv1.NotifyGroup
 }
 
@@ -36,6 +38,7 @@ func New() *Store {
 		daemonRuntimes: make(map[string]map[string]*agentsv1.DaemonRuntime),
 		channels:       make(map[string]map[string]*agentsv1.AgentChannel),
 		modelProviders: make(map[string]map[string]*agentsv1.ModelProvider),
+		modelGroups:    make(map[string]map[string]*agentsv1.ModelGroup),
 		notifyGroups:   make(map[string]map[string]*agentsv1.NotifyGroup),
 	}
 }
@@ -55,6 +58,9 @@ func cloneChannel(c *agentsv1.AgentChannel) *agentsv1.AgentChannel {
 }
 func cloneProvider(p *agentsv1.ModelProvider) *agentsv1.ModelProvider {
 	return proto.Clone(p).(*agentsv1.ModelProvider)
+}
+func cloneModelGroup(g *agentsv1.ModelGroup) *agentsv1.ModelGroup {
+	return proto.Clone(g).(*agentsv1.ModelGroup)
 }
 func cloneNotifyGroup(g *agentsv1.NotifyGroup) *agentsv1.NotifyGroup {
 	return proto.Clone(g).(*agentsv1.NotifyGroup)
@@ -689,6 +695,95 @@ func (s *Store) DeleteModelProvider(_ context.Context, workspaceID, name string)
 		return notFound("model provider", workspaceID, name)
 	}
 	delete(bucket, name)
+	return nil
+}
+
+// --- Model Groups ---
+
+func (s *Store) ListModelGroups(_ context.Context, workspaceID string) ([]*agentsv1.ModelGroup, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	bucket := s.modelGroups[workspaceID]
+	out := make([]*agentsv1.ModelGroup, 0, len(bucket))
+	for _, g := range bucket {
+		out = append(out, cloneModelGroup(g))
+	}
+	return out, nil
+}
+
+func (s *Store) ListModelGroupsAcrossWorkspaces(_ context.Context) ([]*agentsv1.ModelGroup, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []*agentsv1.ModelGroup
+	for _, bucket := range s.modelGroups {
+		for _, g := range bucket {
+			out = append(out, cloneModelGroup(g))
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) GetModelGroup(_ context.Context, workspaceID, groupID string) (*agentsv1.ModelGroup, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	bucket, ok := s.modelGroups[workspaceID]
+	if !ok {
+		return nil, notFound("model group", workspaceID, groupID)
+	}
+	g, ok := bucket[groupID]
+	if !ok {
+		return nil, notFound("model group", workspaceID, groupID)
+	}
+	return cloneModelGroup(g), nil
+}
+
+func (s *Store) CreateModelGroup(_ context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bucket := s.modelGroups[workspaceID]
+	if bucket == nil {
+		bucket = make(map[string]*agentsv1.ModelGroup)
+		s.modelGroups[workspaceID] = bucket
+	}
+	stored := cloneModelGroup(group)
+	if stored.GetGroupId() == "" {
+		stored.GroupId = uuid.NewString()
+	}
+	stored.WorkspaceId = workspaceID
+	if _, ok := bucket[stored.GetGroupId()]; ok {
+		return nil, alreadyExists("model group", workspaceID, stored.GetGroupId())
+	}
+	bucket[stored.GetGroupId()] = stored
+	return cloneModelGroup(stored), nil
+}
+
+func (s *Store) UpdateModelGroup(_ context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bucket, ok := s.modelGroups[workspaceID]
+	if !ok {
+		return nil, notFound("model group", workspaceID, group.GetGroupId())
+	}
+	if _, ok := bucket[group.GetGroupId()]; !ok {
+		return nil, notFound("model group", workspaceID, group.GetGroupId())
+	}
+	stored := cloneModelGroup(group)
+	stored.WorkspaceId = workspaceID
+	bucket[group.GetGroupId()] = stored
+	return cloneModelGroup(stored), nil
+}
+
+func (s *Store) DeleteModelGroup(_ context.Context, workspaceID, groupID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bucket, ok := s.modelGroups[workspaceID]
+	if !ok {
+		return notFound("model group", workspaceID, groupID)
+	}
+	if _, ok := bucket[groupID]; !ok {
+		return notFound("model group", workspaceID, groupID)
+	}
+	delete(bucket, groupID)
 	return nil
 }
 

@@ -2117,6 +2117,264 @@ var ModelProviderService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
+	ModelGroupService_ListModelGroups_FullMethodName  = "/agents.v1.ModelGroupService/ListModelGroups"
+	ModelGroupService_GetModelGroup_FullMethodName    = "/agents.v1.ModelGroupService/GetModelGroup"
+	ModelGroupService_CreateModelGroup_FullMethodName = "/agents.v1.ModelGroupService/CreateModelGroup"
+	ModelGroupService_UpdateModelGroup_FullMethodName = "/agents.v1.ModelGroupService/UpdateModelGroup"
+	ModelGroupService_DeleteModelGroup_FullMethodName = "/agents.v1.ModelGroupService/DeleteModelGroup"
+)
+
+// ModelGroupServiceClient is the client API for ModelGroupService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// ModelGroupService manages workspace model failover groups.
+type ModelGroupServiceClient interface {
+	ListModelGroups(ctx context.Context, in *ListModelGroupsRequest, opts ...grpc.CallOption) (*ListModelGroupsResponse, error)
+	GetModelGroup(ctx context.Context, in *GetModelGroupRequest, opts ...grpc.CallOption) (*GetModelGroupResponse, error)
+	CreateModelGroup(ctx context.Context, in *CreateModelGroupRequest, opts ...grpc.CallOption) (*CreateModelGroupResponse, error)
+	UpdateModelGroup(ctx context.Context, in *UpdateModelGroupRequest, opts ...grpc.CallOption) (*UpdateModelGroupResponse, error)
+	DeleteModelGroup(ctx context.Context, in *DeleteModelGroupRequest, opts ...grpc.CallOption) (*DeleteModelGroupResponse, error)
+}
+
+type modelGroupServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewModelGroupServiceClient(cc grpc.ClientConnInterface) ModelGroupServiceClient {
+	return &modelGroupServiceClient{cc}
+}
+
+func (c *modelGroupServiceClient) ListModelGroups(ctx context.Context, in *ListModelGroupsRequest, opts ...grpc.CallOption) (*ListModelGroupsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListModelGroupsResponse)
+	err := c.cc.Invoke(ctx, ModelGroupService_ListModelGroups_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelGroupServiceClient) GetModelGroup(ctx context.Context, in *GetModelGroupRequest, opts ...grpc.CallOption) (*GetModelGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetModelGroupResponse)
+	err := c.cc.Invoke(ctx, ModelGroupService_GetModelGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelGroupServiceClient) CreateModelGroup(ctx context.Context, in *CreateModelGroupRequest, opts ...grpc.CallOption) (*CreateModelGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateModelGroupResponse)
+	err := c.cc.Invoke(ctx, ModelGroupService_CreateModelGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelGroupServiceClient) UpdateModelGroup(ctx context.Context, in *UpdateModelGroupRequest, opts ...grpc.CallOption) (*UpdateModelGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateModelGroupResponse)
+	err := c.cc.Invoke(ctx, ModelGroupService_UpdateModelGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *modelGroupServiceClient) DeleteModelGroup(ctx context.Context, in *DeleteModelGroupRequest, opts ...grpc.CallOption) (*DeleteModelGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteModelGroupResponse)
+	err := c.cc.Invoke(ctx, ModelGroupService_DeleteModelGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ModelGroupServiceServer is the server API for ModelGroupService service.
+// All implementations must embed UnimplementedModelGroupServiceServer
+// for forward compatibility.
+//
+// ModelGroupService manages workspace model failover groups.
+type ModelGroupServiceServer interface {
+	ListModelGroups(context.Context, *ListModelGroupsRequest) (*ListModelGroupsResponse, error)
+	GetModelGroup(context.Context, *GetModelGroupRequest) (*GetModelGroupResponse, error)
+	CreateModelGroup(context.Context, *CreateModelGroupRequest) (*CreateModelGroupResponse, error)
+	UpdateModelGroup(context.Context, *UpdateModelGroupRequest) (*UpdateModelGroupResponse, error)
+	DeleteModelGroup(context.Context, *DeleteModelGroupRequest) (*DeleteModelGroupResponse, error)
+	mustEmbedUnimplementedModelGroupServiceServer()
+}
+
+// UnimplementedModelGroupServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedModelGroupServiceServer struct{}
+
+func (UnimplementedModelGroupServiceServer) ListModelGroups(context.Context, *ListModelGroupsRequest) (*ListModelGroupsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListModelGroups not implemented")
+}
+func (UnimplementedModelGroupServiceServer) GetModelGroup(context.Context, *GetModelGroupRequest) (*GetModelGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetModelGroup not implemented")
+}
+func (UnimplementedModelGroupServiceServer) CreateModelGroup(context.Context, *CreateModelGroupRequest) (*CreateModelGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateModelGroup not implemented")
+}
+func (UnimplementedModelGroupServiceServer) UpdateModelGroup(context.Context, *UpdateModelGroupRequest) (*UpdateModelGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateModelGroup not implemented")
+}
+func (UnimplementedModelGroupServiceServer) DeleteModelGroup(context.Context, *DeleteModelGroupRequest) (*DeleteModelGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteModelGroup not implemented")
+}
+func (UnimplementedModelGroupServiceServer) mustEmbedUnimplementedModelGroupServiceServer() {}
+func (UnimplementedModelGroupServiceServer) testEmbeddedByValue()                           {}
+
+// UnsafeModelGroupServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ModelGroupServiceServer will
+// result in compilation errors.
+type UnsafeModelGroupServiceServer interface {
+	mustEmbedUnimplementedModelGroupServiceServer()
+}
+
+func RegisterModelGroupServiceServer(s grpc.ServiceRegistrar, srv ModelGroupServiceServer) {
+	// If the following call panics, it indicates UnimplementedModelGroupServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&ModelGroupService_ServiceDesc, srv)
+}
+
+func _ModelGroupService_ListModelGroups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListModelGroupsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelGroupServiceServer).ListModelGroups(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelGroupService_ListModelGroups_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelGroupServiceServer).ListModelGroups(ctx, req.(*ListModelGroupsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelGroupService_GetModelGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetModelGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelGroupServiceServer).GetModelGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelGroupService_GetModelGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelGroupServiceServer).GetModelGroup(ctx, req.(*GetModelGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelGroupService_CreateModelGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateModelGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelGroupServiceServer).CreateModelGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelGroupService_CreateModelGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelGroupServiceServer).CreateModelGroup(ctx, req.(*CreateModelGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelGroupService_UpdateModelGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateModelGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelGroupServiceServer).UpdateModelGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelGroupService_UpdateModelGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelGroupServiceServer).UpdateModelGroup(ctx, req.(*UpdateModelGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ModelGroupService_DeleteModelGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteModelGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ModelGroupServiceServer).DeleteModelGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ModelGroupService_DeleteModelGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ModelGroupServiceServer).DeleteModelGroup(ctx, req.(*DeleteModelGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// ModelGroupService_ServiceDesc is the grpc.ServiceDesc for ModelGroupService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var ModelGroupService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "agents.v1.ModelGroupService",
+	HandlerType: (*ModelGroupServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListModelGroups",
+			Handler:    _ModelGroupService_ListModelGroups_Handler,
+		},
+		{
+			MethodName: "GetModelGroup",
+			Handler:    _ModelGroupService_GetModelGroup_Handler,
+		},
+		{
+			MethodName: "CreateModelGroup",
+			Handler:    _ModelGroupService_CreateModelGroup_Handler,
+		},
+		{
+			MethodName: "UpdateModelGroup",
+			Handler:    _ModelGroupService_UpdateModelGroup_Handler,
+		},
+		{
+			MethodName: "DeleteModelGroup",
+			Handler:    _ModelGroupService_DeleteModelGroup_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "agents/v1/agent_service.proto",
+}
+
+const (
 	NotifyGroupService_ListNotifyGroups_FullMethodName  = "/agents.v1.NotifyGroupService/ListNotifyGroups"
 	NotifyGroupService_GetNotifyGroup_FullMethodName    = "/agents.v1.NotifyGroupService/GetNotifyGroup"
 	NotifyGroupService_CreateNotifyGroup_FullMethodName = "/agents.v1.NotifyGroupService/CreateNotifyGroup"
