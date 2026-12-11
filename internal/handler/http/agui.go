@@ -71,9 +71,9 @@ type AGUIRunnerService interface {
 // authoritative, so the client's message history is not replayed into the
 // runner. See docs/api.md and docs/research/ag-ui-integration.md.
 type AGUIHandler struct {
-	agentRepo  configrepo.AgentRepository
-	modelRepo  configrepo.ModelProviderRepository
-	groupRepo  configrepo.ModelGroupRepository
+	agentRepo configrepo.AgentRepository
+	modelRepo configrepo.ModelProviderRepository
+	groupRepo configrepo.ModelGroupRepository
 
 	mu            sync.RWMutex
 	runnerSvc     AGUIRunnerService

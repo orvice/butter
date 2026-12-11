@@ -46,7 +46,7 @@ type Recorder interface {
 // NopRecorder discards events.
 type NopRecorder struct{}
 
-func (NopRecorder) RecordAttempt(context.Context, Attempt)           {}
+func (NopRecorder) RecordAttempt(context.Context, Attempt)             {}
 func (NopRecorder) RecordGenerationEnd(context.Context, GenerationEnd) {}
 
 // DefaultRecorder returns the production recorder (structured logs + OTel on the active span).

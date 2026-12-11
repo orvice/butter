@@ -8,11 +8,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	internalagent "go.orx.me/apps/butter/internal/agent"
 	"go.orx.me/apps/butter/internal/modelgroup"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/transport/connectx"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // ValidateWorkspaceGroupModelRef rejects a group: ref that does not resolve in the workspace.
@@ -32,16 +30,14 @@ func ValidateWorkspaceGroupModelRef(ctx context.Context, workspaceID, ref, field
 	if err != nil {
 		return connectx.InternalWith(err)
 	}
-	protoGroups := make([]agentsv1.ModelGroup, 0, len(listed))
+	groupID, _ := modelgroup.ParseRef(ref)
 	for _, g := range listed {
-		if g != nil {
-			protoGroups = append(protoGroups, *g)
+		// The repository listing is already scoped to workspaceID.
+		if g != nil && g.GetGroupId() == groupID {
+			return nil
 		}
 	}
-	if !internalagent.GroupRefValid(workspaceID, ref, protoGroups) {
-		return connectx.InvalidArgument(field, fmt.Sprintf("references unknown model group %q in this workspace", ref))
-	}
-	return nil
+	return connectx.InvalidArgument(field, fmt.Sprintf("references unknown model group %q in this workspace", ref))
 }
 
 // WorkspaceModelRefAllowed reports whether ref is a configured alias/name or a workspace group ref.

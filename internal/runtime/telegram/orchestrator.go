@@ -58,8 +58,8 @@ type SessionClearer interface {
 // must not get an Agent run. The snapshot still travels so a worker can see
 // what changed.
 type Orchestrator struct {
-	repo    telegramrepo.Repository
-	sender  *telegramsend.Sender
+	repo        telegramrepo.Repository
+	sender      *telegramsend.Sender
 	runner      AgentRunner
 	modelGroups ModelGroupLister
 	session     SessionClearer

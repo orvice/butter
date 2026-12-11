@@ -27,9 +27,9 @@ func TestDefaultRecorderLogsAttemptAndGenerationEnd(t *testing.T) {
 	rec.RecordAttempt(ctx, modelgroup.Attempt{
 		GroupID: "g1", GroupName: "grp",
 		Index: 0, Provider: "pa", Model: "ma",
-		Duration: 12 * time.Millisecond,
-		Outcome:  modelgroup.OutcomeFailed,
-		Reason:   modelgroup.ReasonRateLimited,
+		Duration:     12 * time.Millisecond,
+		Outcome:      modelgroup.OutcomeFailed,
+		Reason:       modelgroup.ReasonRateLimited,
 		SwitchReason: modelgroup.ReasonRateLimited,
 	})
 	rec.RecordGenerationEnd(ctx, modelgroup.GenerationEnd{

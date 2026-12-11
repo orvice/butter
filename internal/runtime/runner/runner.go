@@ -29,6 +29,7 @@ import (
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	"go.orx.me/apps/butter/internal/agentfiletool"
 	"go.orx.me/apps/butter/internal/memorytool"
+	"go.orx.me/apps/butter/internal/modelgroup"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
@@ -36,7 +37,6 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/interrupt"
 	"go.orx.me/apps/butter/internal/runtime/mem0memory"
 	"go.orx.me/apps/butter/internal/runtime/memoryhook"
-	"go.orx.me/apps/butter/internal/modelgroup"
 	"go.orx.me/apps/butter/internal/runtime/tracing"
 	"go.orx.me/apps/butter/internal/skilltool"
 	"go.orx.me/apps/butter/internal/workspace"
@@ -306,12 +306,12 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 	logger.Info("building agent registry", "agent_count", len(agents))
 
 	svc := &Service{
-		agents:           nil,
-		modelGroups:      append([]agentsv1.ModelGroup(nil), modelGroups...),
-		providers:        providers,
-		groupRuntime:     newGroupSnapshotRuntime(modelgroup.DefaultRecorder()),
-		runtimeCache:     newRuntimeCache(),
-		admission:        &internalagent.Resources{},
+		agents:       nil,
+		modelGroups:  append([]agentsv1.ModelGroup(nil), modelGroups...),
+		providers:    providers,
+		groupRuntime: newGroupSnapshotRuntime(modelgroup.DefaultRecorder()),
+		runtimeCache: newRuntimeCache(),
+		admission:    &internalagent.Resources{},
 	}
 	if err := svc.refreshGroupSnapshots(ctx, modelGroups, providers); err != nil {
 		return nil, err

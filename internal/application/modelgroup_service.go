@@ -17,9 +17,9 @@ import (
 const modelGroupMaxFirstOutputTimeout = uint32(3600)
 
 type ModelGroupServiceServer struct {
-	groups    configrepo.ModelGroupRepository
-	providers configrepo.ModelProviderRepository
-	runtime   ConfigRuntime
+	groups         configrepo.ModelGroupRepository
+	providers      configrepo.ModelProviderRepository
+	runtime        ConfigRuntime
 	referenceGuard *ModelGroupReferenceGuard
 }
 

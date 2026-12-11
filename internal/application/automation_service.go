@@ -31,12 +31,12 @@ const removedForumEventTrigger = int32(4)
 // AutomationServiceServer implements workspace-scoped automation CRUD,
 // manual execution, and run history APIs.
 type AutomationServiceServer struct {
-	mu        sync.RWMutex
-	defRepo   runtimeautomation.DefinitionRepo
-	runRepo   runtimeautomation.RunRepo
-	stepRepo  runtimeautomation.StepRunRepo
-	engine    *runtimeautomation.Engine
-	scheduler *runtimeautomation.Scheduler
+	mu          sync.RWMutex
+	defRepo     runtimeautomation.DefinitionRepo
+	runRepo     runtimeautomation.RunRepo
+	stepRepo    runtimeautomation.StepRunRepo
+	engine      *runtimeautomation.Engine
+	scheduler   *runtimeautomation.Scheduler
 	agent       automationAgentValidator
 	modelGroups configrepo.ModelGroupRepository
 	// telegramRepo resolves TELEGRAM_DESTINATION delivery references so an

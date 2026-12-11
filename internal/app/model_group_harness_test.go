@@ -12,11 +12,11 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/adk/v2/plugin"
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
-	"go.opentelemetry.io/otel"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/genai"
 
 	"go.orx.me/apps/butter/internal/application"
@@ -187,7 +187,7 @@ func (h *modelGroupHarness) createLLMAgent(agentID, modelRef string, memory *age
 	_, err := h.agentSvc.CreateAgent(h.ctx, connect.NewRequest(&agentsv1.CreateAgentRequest{
 		Agent: &agentsv1.Agent{
 			Name: agentID, AgentId: agentID, WorkspaceId: mgTestWS,
-			Type: agentsv1.AgentType_AGENT_TYPE_LLM,
+			Type:   agentsv1.AgentType_AGENT_TYPE_LLM,
 			Config: &agentsv1.AgentConfig{Model: modelRef, Memory: memory},
 		},
 	}))
@@ -247,8 +247,8 @@ func setupABCGroupHarness(t *testing.T, opts ...mgHarnessOption) (*modelGroupHar
 // --- mem0 fake for memory-tool integration ---
 
 type mem0TestServer struct {
-	srv *httptest.Server
-	mu  sync.Mutex
+	srv  *httptest.Server
+	mu   sync.Mutex
 	adds []map[string]any
 }
 
@@ -274,7 +274,7 @@ func newMem0TestServer(t *testing.T) *mem0TestServer {
 	return m
 }
 
-func (m *mem0TestServer) URL() string  { return m.srv.URL }
+func (m *mem0TestServer) URL() string          { return m.srv.URL }
 func (m *mem0TestServer) Client() *http.Client { return m.srv.Client() }
 
 func (m *mem0TestServer) addCount() int {

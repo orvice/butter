@@ -8,10 +8,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genai"
 
-	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
-	telegrammemory "go.orx.me/apps/butter/internal/repo/telegram/memory"
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/modelgroup"
+	telegrammemory "go.orx.me/apps/butter/internal/repo/telegram/memory"
+	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	"go.orx.me/apps/butter/internal/modelgroup"
+	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/genai"
