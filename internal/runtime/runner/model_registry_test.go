@@ -216,7 +216,7 @@ func TestNewServiceRejectsConflictingModelCapacitiesWithoutContextGuardAgents(t 
 		modelProvider("two", &agentsv1.ModelConfig{Name: "shared", ContextWindowTokens: 64_000}),
 	}
 
-	_, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
+	_, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
 	if err == nil {
 		t.Fatal("NewService succeeded with conflicting model capacities")
 	}

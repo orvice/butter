@@ -74,7 +74,7 @@ func TestModelProviderProtocolReloadPreservesSessions(t *testing.T) {
 	if err := store.SyncToConfig(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
-	runs, err := runner.NewService(ctx, cfg.Agents, cfg.ModelProviders, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	runs, err := runner.NewService(ctx, cfg.Agents, cfg.ModelProviders, nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

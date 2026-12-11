@@ -89,6 +89,7 @@ type Service struct {
 	agentResources   map[string]*internalagent.Resources // live MCP connections each agent owns, keyed by name
 	agentBuilders    map[string]AgentBuilderFunc         // dynamic builder funcs keyed by agent name
 	providers        []agentsv1.ModelProvider            // model providers for runtime resolution
+	modelGroups      []agentsv1.ModelGroup               // workspace model groups (failover); not consumed until T3
 	mcpRegistry      []agentsv1.MCPServer
 	remoteAgents     []agentsv1.RemoteAgent
 	daemonRegistry   *daemon.Registry
@@ -274,15 +275,15 @@ func (s *Service) releaseSessionTurnRef(key string, entry *sessionTurnLock) {
 //
 // artifactSvc is optional; pass nil to run without artifact persistence (ADK
 // then no-ops artifact reads/writes inside agent tools).
-func NewService(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, pluginConfig adkrunner.PluginConfig) (*Service, error) {
-	return NewServiceWithMCPHTTPClientFactory(ctx, agents, providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, sessionSvc, memorySvc, artifactSvc, nil, 0, nil, pluginConfig, nil, nil)
+func NewService(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, pluginConfig adkrunner.PluginConfig) (*Service, error) {
+	return NewServiceWithMCPHTTPClientFactory(ctx, agents, providers, modelGroups, mcpRegistry, remoteAgentRegistry, daemonRegistry, sessionSvc, memorySvc, artifactSvc, nil, 0, nil, pluginConfig, nil, nil)
 }
 
 // NewServiceWithMCPHTTPClientFactory builds the agent registry with a shared
 // MCP HTTP client factory used by runtime toolsets and optional box-backed
 // agent builders (the ButterBox bridges for PI and CURSOR agents, ADR-0011 /
 // ADR-0012).
-func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, agentFileRepo agentfile.Repository, agentFileMaxBytes int64, skillRepo skillrepo.Repository, pluginConfig adkrunner.PluginConfig, mcpHTTPFactory internalagent.MCPHTTPClientFactory, boxBuilders *internalagent.BoxAgentBuilders) (*Service, error) {
+func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, agentFileRepo agentfile.Repository, agentFileMaxBytes int64, skillRepo skillrepo.Repository, pluginConfig adkrunner.PluginConfig, mcpHTTPFactory internalagent.MCPHTTPClientFactory, boxBuilders *internalagent.BoxAgentBuilders) (*Service, error) {
 	logger := log.FromContext(ctx)
 	basePluginConfig := pluginConfig
 	registry := make(map[string]agent.Agent, len(agents))
@@ -347,6 +348,7 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 		agentResources:   resources,
 		agentBuilders:    make(map[string]AgentBuilderFunc),
 		providers:        providers,
+		modelGroups:      append([]agentsv1.ModelGroup(nil), modelGroups...),
 		mcpRegistry:      mcpRegistry,
 		remoteAgents:     remoteAgentRegistry,
 		daemonRegistry:   daemonRegistry,
@@ -561,8 +563,15 @@ func (s *Service) IsReservedAgentName(name string) bool {
 	return ok
 }
 
+// ModelGroups returns the last model-group snapshot passed to NewService or ReloadProtoAgents.
+func (s *Service) ModelGroups() []agentsv1.ModelGroup {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]agentsv1.ModelGroup(nil), s.modelGroups...)
+}
+
 // ReloadProtoAgents rebuilds all proto-configured agents and refreshes runtime registries.
-func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent) error {
+func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent) error {
 	logger := log.FromContext(ctx)
 	registry := make(map[string]agent.Agent, len(agents))
 	protoRegistry := make(map[string]*agentsv1.Agent, len(agents))
@@ -650,6 +659,7 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 	s.agentsProto = protoRegistry
 	s.agentResources = resources
 	s.providers = providers
+	s.modelGroups = append([]agentsv1.ModelGroup(nil), modelGroups...)
 	s.mcpRegistry = mcpRegistry
 	s.remoteAgents = remoteAgentRegistry
 	s.pluginConfig = pluginConfig

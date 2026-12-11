@@ -81,7 +81,7 @@ func newDaemonFixture(ctx context.Context, agents *configmemory.Store) (*daemonF
 	f.svc = application.NewDaemonServiceServer(agents, f.registry)
 	f.svc.SetAPITokenRepo(f.tokens)
 	f.handler = daemon.NewGRPCHandler(f.registry, f.tokens, agents)
-	svc, err := runner.NewService(ctx, nil, nil, nil, nil, f.registry,
+	svc, err := runner.NewService(ctx, nil, nil, nil, nil, nil, f.registry,
 		adksession.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		return nil, err
@@ -282,7 +282,7 @@ func (f *daemonFixture) dispatch(workspaceID, remoteAgentID, input string) (stri
 			})
 		}
 	}
-	if err := f.runner.ReloadProtoAgents(f.ctx, hosts, nil, nil, remotes); err != nil {
+	if err := f.runner.ReloadProtoAgents(f.ctx, hosts, nil, nil, nil, remotes); err != nil {
 		return "", err
 	}
 	f.nextRun++

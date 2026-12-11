@@ -29,7 +29,7 @@ type fakeRunnerReloader struct {
 	agents []agentsv1.Agent
 }
 
-func (r *fakeRunnerReloader) ReloadProtoAgents(_ context.Context, agents []agentsv1.Agent, _ []agentsv1.ModelProvider, _ []agentsv1.MCPServer, _ []agentsv1.RemoteAgent) error {
+func (r *fakeRunnerReloader) ReloadProtoAgents(_ context.Context, agents []agentsv1.Agent, _ []agentsv1.ModelProvider, _ []agentsv1.ModelGroup, _ []agentsv1.MCPServer, _ []agentsv1.RemoteAgent) error {
 	r.calls++
 	r.agents = agents
 	return r.err
