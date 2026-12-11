@@ -48,6 +48,7 @@ type Handlers struct {
 	skillSvcServer           *application.SkillServiceServer
 	mcpSvcServer             *application.MCPServerServiceServer
 	modelProviderSvcServer   *application.ModelProviderServiceServer
+	modelGroupSvcServer      *application.ModelGroupServiceServer
 	notifyGroupSvcServer     *application.NotifyGroupServiceServer
 	remoteSvcServer          *application.RemoteAgentServiceServer
 	automationSvcServer      *application.AutomationServiceServer
@@ -349,6 +350,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		h.agentSvcServer.SetRuntime(h.configRuntime)
 		h.mcpSvcServer.SetRuntime(h.configRuntime)
 		h.modelProviderSvcServer.SetRuntime(h.configRuntime)
+		if h.modelGroupSvcServer != nil {
+			h.modelGroupSvcServer.SetRuntime(h.configRuntime)
+		}
 		h.remoteSvcServer.SetRuntime(h.configRuntime)
 	}
 	if result.APITokenRepo != nil {
@@ -719,6 +723,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	skillSvcServer := application.NewSkillServiceServer(nil)
 	mcpSvcServer := application.NewMCPServerServiceServer(configStore)
 	modelProviderSvcServer := application.NewModelProviderServiceServer(configStore)
+	modelGroupSvcServer := application.NewModelGroupServiceServer(configStore, configStore)
 	notifyGroupSvcServer := application.NewNotifyGroupServiceServer(configStore)
 	remoteSvcServer := application.NewRemoteAgentServiceServer(configStore)
 	remoteSvcServer.SetDaemonRegistry(daemonRegistry)
@@ -734,6 +739,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	skillConnectPath, skillConnectHandler := agentsv1connect.NewSkillServiceHandler(skillSvcServer, connectOpts...)
 	mcpConnectPath, mcpConnectHandler := agentsv1connect.NewMCPServerServiceHandler(mcpSvcServer, connectOpts...)
 	modelProviderConnectPath, modelProviderConnectHandler := agentsv1connect.NewModelProviderServiceHandler(modelProviderSvcServer, connectOpts...)
+	modelGroupConnectPath, modelGroupConnectHandler := agentsv1connect.NewModelGroupServiceHandler(modelGroupSvcServer, connectOpts...)
 	notifyGroupConnectPath, notifyGroupConnectHandler := agentsv1connect.NewNotifyGroupServiceHandler(notifyGroupSvcServer, connectOpts...)
 	remoteConnectPath, remoteConnectHandler := agentsv1connect.NewRemoteAgentServiceHandler(remoteSvcServer, connectOpts...)
 	automationConnectPath, automationConnectHandler := agentsv1connect.NewAutomationServiceHandler(automationSvcServer, connectOpts...)
@@ -824,6 +830,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		skillSvcServer:           skillSvcServer,
 		mcpSvcServer:             mcpSvcServer,
 		modelProviderSvcServer:   modelProviderSvcServer,
+		modelGroupSvcServer:      modelGroupSvcServer,
 		notifyGroupSvcServer:     notifyGroupSvcServer,
 		remoteSvcServer:          remoteSvcServer,
 		automationSvcServer:      automationSvcServer,
@@ -885,6 +892,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+agentConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", agentConnectHandler)))
 		r.Any("/api"+mcpConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", mcpConnectHandler)))
 		r.Any("/api"+modelProviderConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", modelProviderConnectHandler)))
+		r.Any("/api"+modelGroupConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", modelGroupConnectHandler)))
 		r.Any("/api"+notifyGroupConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", notifyGroupConnectHandler)))
 		r.Any("/api"+remoteConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", remoteConnectHandler)))
 		r.Any("/api"+automationConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", automationConnectHandler)))

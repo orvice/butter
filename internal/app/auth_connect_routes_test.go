@@ -136,6 +136,7 @@ func TestConnectMigratedServices_Routing(t *testing.T) {
 		{"agent_list", "/api/agents.v1.AgentService/ListAgents"},
 		{"mcpserver_list", "/api/agents.v1.MCPServerService/ListMCPServers"},
 		{"modelprovider_list", "/api/agents.v1.ModelProviderService/ListModelProviders"},
+		{"modelgroup_list", "/api/agents.v1.ModelGroupService/ListModelGroups"},
 		{"notifygroup_list", "/api/agents.v1.NotifyGroupService/ListNotifyGroups"},
 		{"remoteagent_list", "/api/agents.v1.RemoteAgentService/ListRemoteAgents"},
 		{"channel_list", "/api/agents.v1.ChannelService/ListChannels"},
