@@ -1,15 +1,25 @@
 import { useMemo } from 'react'
 import type { Agent, ModelProvider } from '@/types/api'
+import { useModelGroups } from '@/api/model-groups'
 import { useModelProviders } from '@/api/model-providers'
+import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-
-const DEFAULT_MODEL = '__agent_default__'
+import {
+  CHAT_AGENT_DEFAULT_VALUE,
+  chatModelRefSelectOptions,
+  chatSelectValue,
+  modelOptionsFromProviders,
+  storedRefFromChatSelect,
+  type WorkspaceModelRefOption,
+} from '@/features/model-groups/model-ref-options'
 
 export function supportsChatModelOverride(agent: Agent | null | undefined) {
   return (
@@ -20,24 +30,45 @@ export function supportsChatModelOverride(agent: Agent | null | undefined) {
   )
 }
 
+/** @deprecated use modelOptionsFromProviders from model-ref-options */
 export function chatModelOptions(providers: ModelProvider[] = []) {
-  const options = new Map<
-    string,
-    { value: string; label: string; provider: string }
-  >()
-  for (const provider of providers) {
-    for (const model of provider.models ?? []) {
-      const value = (model.alias || model.name || '').trim()
-      if (value && !options.has(value)) {
-        options.set(value, {
-          value,
-          label: model.alias || model.name,
-          provider: provider.name,
-        })
-      }
-    }
+  return modelOptionsFromProviders(providers).map((option) => ({
+    value: option.value,
+    label: option.label,
+    provider: option.provider ?? '',
+  }))
+}
+
+function ChatModelOptionItem({ option }: { option: WorkspaceModelRefOption }) {
+  if (option.kind === 'group') {
+    return (
+      <SelectItem
+        key={option.value}
+        value={option.value}
+        disabled={option.unavailable}
+      >
+        <span className='flex items-center gap-2'>
+          {option.label}
+          <Badge variant='secondary' className='text-[10px]'>
+            Group
+          </Badge>
+          {option.unavailable && (
+            <span className='text-muted-foreground'>(unavailable)</span>
+          )}
+        </span>
+      </SelectItem>
+    )
   }
-  return [...options.values()].sort((a, b) => a.label.localeCompare(b.label))
+  return (
+    <SelectItem
+      key={option.value}
+      value={chatSelectValue(option.value)}
+      disabled={option.unavailable}
+    >
+      {option.label} · {option.provider}
+      {option.unavailable && ' (unavailable)'}
+    </SelectItem>
+  )
 }
 
 export function ChatModelSelector({
@@ -49,19 +80,26 @@ export function ChatModelSelector({
   onChange: (value: string) => void
   disabled?: boolean
 }) {
-  const { data, isLoading, isError } = useModelProviders()
-  const options = useMemo(
-    () => chatModelOptions(data?.model_providers),
-    [data?.model_providers]
+  const { data: providersData, isLoading, isError } = useModelProviders()
+  const { data: groupsData, isLoading: groupsLoading } = useModelGroups()
+
+  const catalog = useMemo(
+    () =>
+      chatModelRefSelectOptions(
+        providersData?.model_providers,
+        groupsData?.model_groups,
+        value
+      ),
+    [providersData?.model_providers, groupsData?.model_groups, value]
   )
+
   return (
     <Select
-      value={value ? `model:${value}` : DEFAULT_MODEL}
+      value={chatSelectValue(value)}
       onValueChange={(next) => {
-        if (next)
-          onChange(next === DEFAULT_MODEL ? '' : next.slice('model:'.length))
+        if (next) onChange(storedRefFromChatSelect(next))
       }}
-      disabled={disabled || isLoading || isError}
+      disabled={disabled || isLoading || isError || groupsLoading}
     >
       <SelectTrigger aria-label='Chat model' className='w-64'>
         <SelectValue
@@ -69,17 +107,33 @@ export function ChatModelSelector({
         />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={DEFAULT_MODEL}>Agent default model</SelectItem>
-        {value && !options.some((option) => option.value === value) && (
-          <SelectItem value={`model:${value}`} disabled>
-            {value} (unavailable)
+        <SelectItem value={CHAT_AGENT_DEFAULT_VALUE}>
+          Agent default model
+        </SelectItem>
+        {catalog.unavailable && (
+          <SelectItem
+            value={chatSelectValue(catalog.unavailable.value)}
+            disabled
+          >
+            {catalog.unavailable.label} (unavailable)
           </SelectItem>
         )}
-        {options.map((option) => (
-          <SelectItem key={option.value} value={`model:${option.value}`}>
-            {option.label} · {option.provider}
-          </SelectItem>
-        ))}
+        {catalog.groups.length > 0 && (
+          <SelectGroup>
+            <SelectLabel>Model groups</SelectLabel>
+            {catalog.groups.map((option) => (
+              <ChatModelOptionItem key={option.value} option={option} />
+            ))}
+          </SelectGroup>
+        )}
+        {catalog.models.length > 0 && (
+          <SelectGroup>
+            <SelectLabel>Models</SelectLabel>
+            {catalog.models.map((option) => (
+              <ChatModelOptionItem key={option.value} option={option} />
+            ))}
+          </SelectGroup>
+        )}
       </SelectContent>
     </Select>
   )
