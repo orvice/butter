@@ -20,6 +20,7 @@ type ModelGroupServiceServer struct {
 	groups    configrepo.ModelGroupRepository
 	providers configrepo.ModelProviderRepository
 	runtime   ConfigRuntime
+	referenceGuard *ModelGroupReferenceGuard
 }
 
 func NewModelGroupServiceServer(groups configrepo.ModelGroupRepository, providers configrepo.ModelProviderRepository) *ModelGroupServiceServer {
@@ -28,6 +29,11 @@ func NewModelGroupServiceServer(groups configrepo.ModelGroupRepository, provider
 
 func (s *ModelGroupServiceServer) SetRuntime(runtime ConfigRuntime) {
 	s.runtime = runtime
+}
+
+// SetReferenceGuard wires the model group reference guard after bootstrap.
+func (s *ModelGroupServiceServer) SetReferenceGuard(guard *ModelGroupReferenceGuard) {
+	s.referenceGuard = guard
 }
 
 func (s *ModelGroupServiceServer) ListModelGroups(ctx context.Context, _ *connect.Request[agentsv1.ListModelGroupsRequest]) (*connect.Response[agentsv1.ListModelGroupsResponse], error) {
@@ -141,6 +147,9 @@ func (s *ModelGroupServiceServer) DeleteModelGroup(ctx context.Context, req *con
 	prev, err := s.groups.GetModelGroup(ctx, wsID, req.Msg.GetGroupId())
 	if err != nil {
 		return nil, toConnectError(err)
+	}
+	if err := s.referenceGuard.CheckGroupDeletable(ctx, wsID, req.Msg.GetGroupId()); err != nil {
+		return nil, err
 	}
 	logger := log.FromContext(ctx)
 	logger.Info("deleting model group", "workspace_id", wsID, "group_id", req.Msg.GetGroupId())
