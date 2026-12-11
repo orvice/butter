@@ -33,6 +33,9 @@ func validateModelProviderConfig(mp *agentsv1.ModelProvider) error {
 	if err := internalagent.ValidateModelProviderAPI(mp); err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if err := validateModelProviderReservedModelNames(mp); err != nil {
+		return err
+	}
 	return validateModelProviderBaseURL(mp)
 }
 
@@ -41,11 +44,18 @@ type ModelProviderServiceServer struct {
 	runtime ConfigRuntime
 	// telegramGuard blocks removing a model a Telegram Destination routes to.
 	telegramGuard *TelegramReferenceGuard
+	// modelGroupGuard blocks provider changes that would invalidate model groups.
+	modelGroupGuard *ModelGroupReferenceGuard
 }
 
 // SetTelegramGuard wires the Telegram reference guard after bootstrap.
 func (s *ModelProviderServiceServer) SetTelegramGuard(guard *TelegramReferenceGuard) {
 	s.telegramGuard = guard
+}
+
+// SetModelGroupGuard wires the model group membership guard after bootstrap.
+func (s *ModelProviderServiceServer) SetModelGroupGuard(guard *ModelGroupReferenceGuard) {
+	s.modelGroupGuard = guard
 }
 
 func NewModelProviderServiceServer(repo configrepo.ModelProviderRepository) *ModelProviderServiceServer {
@@ -131,6 +141,9 @@ func (s *ModelProviderServiceServer) UpdateModelProvider(ctx context.Context, re
 		RemovedAliases(prev, req.Msg.GetModelProvider())); err != nil {
 		return nil, err
 	}
+	if err := s.modelGroupGuard.CheckProviderUpdateRemovable(ctx, wsID, prev, req.Msg.GetModelProvider()); err != nil {
+		return nil, err
+	}
 	logger.Info("updating model provider", "workspace_id", wsID, "name", req.Msg.GetModelProvider().GetName())
 
 	provider, err := mutateWithRuntime(
@@ -168,6 +181,9 @@ func (s *ModelProviderServiceServer) DeleteModelProvider(ctx context.Context, re
 	// Every alias this provider exposes disappears with it; a Destination
 	// that references one would be left pointing at nothing (#264).
 	if err := s.telegramGuard.CheckModelsRemovable(ctx, wsID, ModelAliasesOf(prev)); err != nil {
+		return nil, err
+	}
+	if err := s.modelGroupGuard.CheckProviderDeletable(ctx, wsID, prev); err != nil {
 		return nil, err
 	}
 	logger.Info("deleting model provider", "workspace_id", wsID, "name", req.Msg.GetName())

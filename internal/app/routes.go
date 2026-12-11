@@ -548,6 +548,16 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			result.AutomationEngine.SetTelegramDelivery(sender)
 		}
 	}
+	if h.configStore != nil {
+		mgGuard := application.NewModelGroupReferenceGuard(
+			h.configStore, h.configStore, result.AutomationDefRepo, result.TelegramRepo)
+		if h.modelGroupSvcServer != nil {
+			h.modelGroupSvcServer.SetReferenceGuard(mgGuard)
+		}
+		if h.modelProviderSvcServer != nil {
+			h.modelProviderSvcServer.SetModelGroupGuard(mgGuard)
+		}
+	}
 	// Linear Apps (ADR-0015). Their secrets go through the same
 	// database-backed master key as Telegram and ButterBox credentials.
 	if result.LinearRepo != nil {
