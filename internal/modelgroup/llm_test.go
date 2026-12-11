@@ -122,6 +122,60 @@ func TestFailover429OneTryThenB(t *testing.T) {
 	}
 }
 
+func TestMetadataOnlyPartialsThenFailFailovers(t *testing.T) {
+	a, b := newFake("a"), newFake("b")
+	a.metadataOnlyThenFail(&openai.Error{StatusCode: 500, Code: "server", Message: "boom"})
+	snap := testSnapshot(
+		modelgroup.Member{Provider: "pa", Model: "ma", LLM: a},
+		modelgroup.Member{Provider: "pb", Model: "mb", LLM: b},
+	)
+	g := modelgroup.NewLLM(snap, modelgroup.NewRegistry(), nil)
+	resps, err := collectGenerate(t, g, context.Background(), testRequest(), true)
+	if err != nil {
+		t.Fatalf("want failover to B: err=%v", err)
+	}
+	var got string
+	for _, r := range resps {
+		if r == nil || r.Content == nil || len(r.Content.Parts) == 0 || r.Content.Parts[0].Text == "" {
+			continue
+		}
+		got = r.Content.Parts[0].Text
+	}
+	if got != "ok-b" {
+		t.Fatalf("want ok-b from member B, got %q in %v", got, resps)
+	}
+	if a.requestCount() != 1 || b.requestCount() != 1 {
+		t.Fatalf("counts a=%d b=%d", a.requestCount(), b.requestCount())
+	}
+}
+
+func TestMetadataOnlyPartialsWithTextFailDoesNotFailover(t *testing.T) {
+	a, b := newFake("a"), newFake("b")
+	a.behavior = func(_ context.Context, _ *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
+		return func(yield func(*model.LLMResponse, error) bool) {
+			if !yield(&model.LLMResponse{
+				Content: genai.NewContentFromText("x", genai.RoleModel),
+				Partial: stream,
+			}, nil) {
+				return
+			}
+			yield(nil, &openai.Error{StatusCode: 500, Code: "server"})
+		}
+	}
+	snap := testSnapshot(
+		modelgroup.Member{Provider: "pa", Model: "ma", LLM: a},
+		modelgroup.Member{Provider: "pb", Model: "mb", LLM: b},
+	)
+	g := modelgroup.NewLLM(snap, modelgroup.NewRegistry(), nil)
+	_, err := collectGenerate(t, g, context.Background(), testRequest(), true)
+	if err == nil {
+		t.Fatal("want error after text partial")
+	}
+	if b.requestCount() != 0 {
+		t.Fatal("B must not run after text reached downstream")
+	}
+}
+
 func TestFailureAfterPartialDoesNotFailover(t *testing.T) {
 	a, b := newFake("a"), newFake("b")
 	a.streamThenFail([]string{"hel"}, &openai.Error{StatusCode: 500, Code: "server"})

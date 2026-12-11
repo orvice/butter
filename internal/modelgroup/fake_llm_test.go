@@ -143,6 +143,17 @@ func (f *fakeLLM) metadataOnlyPartials() {
 	}
 }
 
+func (f *fakeLLM) metadataOnlyThenFail(err error) {
+	f.behavior = func(_ context.Context, _ *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
+		return func(yield func(*model.LLMResponse, error) bool) {
+			if !yield(&model.LLMResponse{Partial: stream, TurnComplete: false}, nil) {
+				return
+			}
+			yield(nil, err)
+		}
+	}
+}
+
 func (f *fakeLLM) blockOn(ctx context.Context) {
 	f.blockUntil = ctx
 }
