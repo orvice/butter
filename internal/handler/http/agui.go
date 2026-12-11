@@ -71,8 +71,9 @@ type AGUIRunnerService interface {
 // authoritative, so the client's message history is not replayed into the
 // runner. See docs/api.md and docs/research/ag-ui-integration.md.
 type AGUIHandler struct {
-	agentRepo configrepo.AgentRepository
-	modelRepo configrepo.ModelProviderRepository
+	agentRepo  configrepo.AgentRepository
+	modelRepo  configrepo.ModelProviderRepository
+	groupRepo  configrepo.ModelGroupRepository
 
 	mu            sync.RWMutex
 	runnerSvc     AGUIRunnerService
@@ -122,6 +123,11 @@ func NewAGUIHandler(repo configrepo.AgentRepository) *AGUIHandler {
 // SetModelProviderRepo wires the workspace-scoped model catalog before serving requests.
 func (h *AGUIHandler) SetModelProviderRepo(repo configrepo.ModelProviderRepository) {
 	h.modelRepo = repo
+}
+
+// SetModelGroupRepo wires workspace model groups for group: override validation.
+func (h *AGUIHandler) SetModelGroupRepo(repo configrepo.ModelGroupRepository) {
+	h.groupRepo = repo
 }
 
 // SetRunnerService sets the runner service after bootstrap completes.

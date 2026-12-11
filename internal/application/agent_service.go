@@ -67,6 +67,7 @@ type AgentServiceServer struct {
 	planeGuard *PlaneReferenceGuard
 
 	repo           configrepo.AgentRepository
+	modelGroups    configrepo.ModelGroupRepository
 	butterBoxRepo  butterboxrepo.Repository
 	runtime        ConfigRuntime
 	runnerSvc      agentRunner
@@ -81,6 +82,11 @@ type AgentServiceServer struct {
 
 func NewAgentServiceServer(repo configrepo.AgentRepository) *AgentServiceServer {
 	return &AgentServiceServer{repo: repo}
+}
+
+// SetModelGroupRepo wires workspace model groups for group: config.model validation.
+func (s *AgentServiceServer) SetModelGroupRepo(repo configrepo.ModelGroupRepository) {
+	s.modelGroups = repo
 }
 
 // sessionAuthorizer applies the session access policy (satisfied by
@@ -263,6 +269,21 @@ func (s *AgentServiceServer) validateBoxAgentWrite(ctx context.Context, wsID str
 		fmt.Sprintf("butterbox %q is disabled and cannot accept new %s agent bindings; enable it or choose another box", boxID, kind))
 }
 
+func (s *AgentServiceServer) validateAgentModelWrite(ctx context.Context, wsID string, agent *agentsv1.Agent) error {
+	if !agentTypeRequiresPrompt(agent.GetType()) {
+		return nil
+	}
+	model := strings.TrimSpace(agent.GetConfig().GetModel())
+	if model == "" {
+		return nil
+	}
+	return ValidateWorkspaceGroupModelRef(ctx, wsID, model, "config.model", s.modelGroups)
+}
+
+func (s *AgentServiceServer) validateTurnModelOverride(ctx context.Context, wsID, ref string) error {
+	return ValidateWorkspaceGroupModelRef(ctx, wsID, ref, "model_override", s.modelGroups)
+}
+
 // overlayActiveContent replaces description/instruction/global_instruction on
 // agents whose content is Git-owned. When the workspace has no binding or no
 // published Active Revision the agents pass through unchanged. A published
@@ -414,6 +435,9 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 	if err := s.validateBoxAgentWrite(ctx, wsID, agent); err != nil {
 		return nil, err
 	}
+	if err := s.validateAgentModelWrite(ctx, wsID, agent); err != nil {
+		return nil, err
+	}
 
 	// Every new agent is created with an immutable agent_id and composes
 	// children via ID references — the embedded sub_agents write path is
@@ -556,6 +580,9 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := s.validateBoxAgentWrite(ctx, wsID, update); err != nil {
+		return nil, err
+	}
+	if err := s.validateAgentModelWrite(ctx, wsID, update); err != nil {
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
@@ -813,6 +840,9 @@ func (s *AgentServiceServer) InvokeAgent(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	if err := s.authorizeTurn(ctx, appName, userID, sessionID); err != nil {
+		return nil, err
+	}
+	if err := s.validateTurnModelOverride(ctx, wsID, req.Msg.GetModelOverride()); err != nil {
 		return nil, err
 	}
 	ctxInfo := &agentsv1.ContextInfo{
@@ -1200,6 +1230,9 @@ func (s *AgentServiceServer) UpdateAgentConfiguration(ctx context.Context, req *
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := s.validateBoxAgentWrite(ctx, wsID, patch); err != nil {
+		return nil, err
+	}
+	if err := s.validateAgentModelWrite(ctx, wsID, patch); err != nil {
 		return nil, err
 	}
 	coord, err := s.requireCoordinator()

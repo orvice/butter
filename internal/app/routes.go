@@ -509,6 +509,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			var interactions telegramruntime.EventHandler
 			if result.RunnerSvc != nil {
 				orchestrator := telegramruntime.NewOrchestrator(result.TelegramRepo, sender, result.RunnerSvc)
+				if h.configStore != nil {
+					orchestrator.SetModelGroupLister(h.configStore)
+				}
 				if result.SessionSvc != nil {
 					orchestrator.SetSessionClearer(result.SessionSvc)
 				}
@@ -723,12 +726,14 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	openAIHandler := httpHandler.NewOpenAIHandler(configStore)
 	aguiHandler := httpHandler.NewAGUIHandler(configStore)
 	aguiHandler.SetModelProviderRepo(configStore)
+	aguiHandler.SetModelGroupRepo(configStore)
 	// Lazy provider: SetupRoutes runs before core.New loads YAML into cfg,
 	// so we read cfg.Static on every request instead of snapshotting now.
 	uploadSvc := service.NewUploadServiceLazy(func() config.StaticConfig { return cfg.Static })
 	uploadHandler := httpHandler.NewUploadHandler(uploadSvc)
 
 	agentSvcServer := application.NewAgentServiceServer(configStore)
+	agentSvcServer.SetModelGroupRepo(configStore)
 	agentFileSvcServer := application.NewAgentFileServiceServer(nil)
 	skillSvcServer := application.NewSkillServiceServer(nil)
 	mcpSvcServer := application.NewMCPServerServiceServer(configStore)
@@ -738,6 +743,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	remoteSvcServer := application.NewRemoteAgentServiceServer(configStore)
 	remoteSvcServer.SetDaemonRegistry(daemonRegistry)
 	automationSvcServer := application.NewAutomationServiceServer()
+	automationSvcServer.SetModelGroupRepo(configStore)
 	// Every Connect handler shares the same option set so the wire format
 	// matches the pre-migration Twirp behavior (snake_case JSON). Without
 	// this, dashboard callers that still read response fields like
@@ -757,6 +763,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	channelSvcServer.SetAgentRepo(configStore)
 	channelConnectPath, channelConnectHandler := agentsv1connect.NewChannelServiceHandler(channelSvcServer, connectOpts...)
 	sessionSvcServer := application.NewSessionServiceServer()
+	sessionSvcServer.SetModelGroupRepo(configStore)
 	// StreamAgent and InvokeAgent run turns on sessions, so they answer to
 	// the same session access policy as ReplySession.
 	agentSvcServer.SetSessionAuthorizer(sessionSvcServer)
@@ -808,6 +815,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	tgChannelConnectPath, tgChannelConnectHandler := agentsv1connect.NewTelegramChannelServiceHandler(tgChannelSvcServer, connectOpts...)
 	tgDestinationSvcServer := application.NewTelegramDestinationServiceServer(nil)
 	tgDestinationSvcServer.SetConfigRepos(configStore, configStore)
+	tgDestinationSvcServer.SetModelGroupRepo(configStore)
 	tgDestinationConnectPath, tgDestinationConnectHandler := agentsv1connect.NewTelegramDestinationServiceHandler(tgDestinationSvcServer, connectOpts...)
 	tgAdminSvcServer := application.NewTelegramAdminServiceServer(nil)
 	tgAdminConnectPath, tgAdminConnectHandler := agentsv1connect.NewTelegramAdminServiceHandler(tgAdminSvcServer, connectOpts...)

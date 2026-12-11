@@ -20,12 +20,13 @@ import (
 )
 
 type engineRunner struct {
-	mu      sync.Mutex
-	outputs []string
-	errs    []error
-	pending []runner.PendingInput
-	block   chan struct{}
-	calls   int
+	mu            sync.Mutex
+	outputs       []string
+	errs          []error
+	pending       []runner.PendingInput
+	block         chan struct{}
+	calls         int
+	modelOverride string
 }
 
 func (r *engineRunner) ResolveAgentRef(workspaceID, agentID string) (string, bool) {
@@ -36,9 +37,10 @@ func (r *engineRunner) ResolveAgentRef(workspaceID, agentID string) (string, boo
 	return "", false
 }
 
-func (r *engineRunner) RunTurnSSE(ctx context.Context, _ string, _ []*genai.Part, _ string, _ *agentsv1.ContextInfo, _ runner.EventCallback, _ runner.CompactionCallback) (*runner.TurnResult, error) {
+func (r *engineRunner) RunTurnSSE(ctx context.Context, _ string, _ []*genai.Part, modelOverride string, _ *agentsv1.ContextInfo, _ runner.EventCallback, _ runner.CompactionCallback) (*runner.TurnResult, error) {
 	r.mu.Lock()
 	r.calls++
+	r.modelOverride = modelOverride
 	call := r.calls
 	r.mu.Unlock()
 	if r.block != nil {
@@ -569,5 +571,44 @@ func TestEngineInvokeAgentUnknownAgentIDFails(t *testing.T) {
 	}
 	if runnerSvc.calls != 0 {
 		t.Fatalf("runner calls = %d, want 0 (unknown agent_id must not fall back)", runnerSvc.calls)
+	}
+}
+
+func TestEngineInvokeAgentPassesGroupModelOverride(t *testing.T) {
+	ctx := context.Background()
+	defRepo := NewMemoryDefinitionRepo()
+	runRepo := NewMemoryRunRepo()
+	stepRepo := NewMemoryStepRunRepo()
+	runnerSvc := &engineRunner{outputs: []string{"agent output"}}
+	engine := NewEngine(defRepo, runRepo, stepRepo, EngineOptions{Runner: runnerSvc})
+	groupRef := "group:primary-pool"
+
+	automation := &agentsv1.Automation{
+		Name:        "group-override",
+		Enabled:     true,
+		WorkspaceId: "ws1",
+		Trigger:     &agentsv1.AutomationTrigger{Type: agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_MANUAL},
+		Steps: []*agentsv1.AutomationStep{
+			{Name: "summarize", Type: agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_INVOKE_AGENT, InvokeAgent: &agentsv1.AutomationInvokeAgentStep{
+				AgentId: "agent1-id", Input: "go", ModelOverride: groupRef,
+			}},
+		},
+	}
+	if err := defRepo.Create(ctx, automation); err != nil {
+		t.Fatalf("create automation: %v", err)
+	}
+
+	run, err := engine.RunNow(ctx, "ws1", "group-override", "")
+	if err != nil {
+		t.Fatalf("RunNow: %v", err)
+	}
+	if run.GetStatus() != agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SUCCEEDED {
+		t.Fatalf("status = %s, want succeeded", run.GetStatus())
+	}
+	runnerSvc.mu.Lock()
+	got := runnerSvc.modelOverride
+	runnerSvc.mu.Unlock()
+	if got != groupRef {
+		t.Fatalf("model override = %q, want %q", got, groupRef)
 	}
 }

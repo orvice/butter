@@ -109,6 +109,7 @@ func TestValidatePiAgent_RejectsBoxOwnedFields(t *testing.T) {
 		field  string
 		mutate func(pb *agentsv1.Agent)
 	}{
+		{"model", func(pb *agentsv1.Agent) { pb.Config.Model = "fast" }},
 		{"instruction", func(pb *agentsv1.Agent) { pb.Config.Instruction = "do things" }},
 		{"global_instruction", func(pb *agentsv1.Agent) { pb.Config.GlobalInstruction = "always" }},
 		{"mcp_servers", func(pb *agentsv1.Agent) {

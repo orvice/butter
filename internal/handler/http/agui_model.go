@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	internalagent "go.orx.me/apps/butter/internal/agent"
+	"connectrpc.com/connect"
+
+	"go.orx.me/apps/butter/internal/application"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -52,11 +54,14 @@ func (h *AGUIHandler) prepareModelOverride(ctx context.Context, target aguiTarge
 	if h.modelRepo == nil {
 		return "", http.StatusServiceUnavailable, errors.New("model catalog unavailable")
 	}
-	providers, err := h.modelRepo.ListModelProviders(ctx, target.workspaceID)
+	allowed, err := application.WorkspaceModelRefAllowed(ctx, h.modelRepo, h.groupRepo, target.workspaceID, override)
 	if err != nil {
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			return "", http.StatusServiceUnavailable, errors.New("model catalog unavailable")
+		}
 		return "", http.StatusServiceUnavailable, errors.New("model catalog unavailable")
 	}
-	if _, found := internalagent.ResolveModelAliasPtr(override, providers); !found {
+	if !allowed {
 		return "", http.StatusBadRequest, errors.New("model override is not configured in this workspace")
 	}
 	return override, 0, nil
