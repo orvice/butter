@@ -50,6 +50,8 @@ import { Route as AuthenticatedLinearAppsIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedLinearAppsCreateRouteImport } from './routes/_authenticated/linear-apps/create'
 import { Route as AuthenticatedMcpServersIndexRouteImport } from './routes/_authenticated/mcp-servers/index'
 import { Route as AuthenticatedMcpServersCreateRouteImport } from './routes/_authenticated/mcp-servers/create'
+import { Route as AuthenticatedModelGroupsIndexRouteImport } from './routes/_authenticated/model-groups/index'
+import { Route as AuthenticatedModelGroupsCreateRouteImport } from './routes/_authenticated/model-groups/create'
 import { Route as AuthenticatedModelProvidersIndexRouteImport } from './routes/_authenticated/model-providers/index'
 import { Route as AuthenticatedModelProvidersCreateRouteImport } from './routes/_authenticated/model-providers/create'
 import { Route as AuthenticatedNotifyGroupsIndexRouteImport } from './routes/_authenticated/notify-groups/index'
@@ -74,6 +76,7 @@ import { Route as AuthenticatedAutomationsNameEditRouteImport } from './routes/_
 import { Route as AuthenticatedButterboxesIdEditRouteImport } from './routes/_authenticated/butterboxes/$id.edit'
 import { Route as AuthenticatedLinearAppsIdEditRouteImport } from './routes/_authenticated/linear-apps/$id.edit'
 import { Route as AuthenticatedMcpServersIdEditRouteImport } from './routes/_authenticated/mcp-servers/$id.edit'
+import { Route as AuthenticatedModelGroupsGroupIdEditRouteImport } from './routes/_authenticated/model-groups/$groupId.edit'
 import { Route as AuthenticatedModelProvidersNameEditRouteImport } from './routes/_authenticated/model-providers/$name.edit'
 import { Route as AuthenticatedNotifyGroupsNameEditRouteImport } from './routes/_authenticated/notify-groups/$name.edit'
 import { Route as AuthenticatedPlaneAppsIdEditRouteImport } from './routes/_authenticated/plane-apps/$id.edit'
@@ -307,6 +310,18 @@ const AuthenticatedMcpServersCreateRoute =
     path: '/mcp-servers/create',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedModelGroupsIndexRoute =
+  AuthenticatedModelGroupsIndexRouteImport.update({
+    id: '/model-groups/',
+    path: '/model-groups/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModelGroupsCreateRoute =
+  AuthenticatedModelGroupsCreateRouteImport.update({
+    id: '/model-groups/create',
+    path: '/model-groups/create',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedModelProvidersIndexRoute =
   AuthenticatedModelProvidersIndexRouteImport.update({
     id: '/model-providers/',
@@ -451,6 +466,12 @@ const AuthenticatedMcpServersIdEditRoute =
     path: '/mcp-servers/$id/edit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedModelGroupsGroupIdEditRoute =
+  AuthenticatedModelGroupsGroupIdEditRouteImport.update({
+    id: '/model-groups/$groupId/edit',
+    path: '/model-groups/$groupId/edit',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedModelProvidersNameEditRoute =
   AuthenticatedModelProvidersNameEditRouteImport.update({
     id: '/model-providers/$name/edit',
@@ -530,6 +551,7 @@ export interface FileRoutesByFullPath {
   '/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
   '/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
+  '/model-groups/create': typeof AuthenticatedModelGroupsCreateRoute
   '/model-providers/create': typeof AuthenticatedModelProvidersCreateRoute
   '/notify-groups/create': typeof AuthenticatedNotifyGroupsCreateRoute
   '/plane-apps/create': typeof AuthenticatedPlaneAppsCreateRoute
@@ -544,6 +566,7 @@ export interface FileRoutesByFullPath {
   '/butterboxes/': typeof AuthenticatedButterboxesIndexRoute
   '/linear-apps/': typeof AuthenticatedLinearAppsIndexRoute
   '/mcp-servers/': typeof AuthenticatedMcpServersIndexRoute
+  '/model-groups/': typeof AuthenticatedModelGroupsIndexRoute
   '/model-providers/': typeof AuthenticatedModelProvidersIndexRoute
   '/notify-groups/': typeof AuthenticatedNotifyGroupsIndexRoute
   '/plane-apps/': typeof AuthenticatedPlaneAppsIndexRoute
@@ -558,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/butterboxes/$id/edit': typeof AuthenticatedButterboxesIdEditRoute
   '/linear-apps/$id/edit': typeof AuthenticatedLinearAppsIdEditRoute
   '/mcp-servers/$id/edit': typeof AuthenticatedMcpServersIdEditRoute
+  '/model-groups/$groupId/edit': typeof AuthenticatedModelGroupsGroupIdEditRoute
   '/model-providers/$name/edit': typeof AuthenticatedModelProvidersNameEditRoute
   '/notify-groups/$name/edit': typeof AuthenticatedNotifyGroupsNameEditRoute
   '/plane-apps/$id/edit': typeof AuthenticatedPlaneAppsIdEditRoute
@@ -602,6 +626,7 @@ export interface FileRoutesByTo {
   '/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
   '/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
+  '/model-groups/create': typeof AuthenticatedModelGroupsCreateRoute
   '/model-providers/create': typeof AuthenticatedModelProvidersCreateRoute
   '/notify-groups/create': typeof AuthenticatedNotifyGroupsCreateRoute
   '/plane-apps/create': typeof AuthenticatedPlaneAppsCreateRoute
@@ -616,6 +641,7 @@ export interface FileRoutesByTo {
   '/butterboxes': typeof AuthenticatedButterboxesIndexRoute
   '/linear-apps': typeof AuthenticatedLinearAppsIndexRoute
   '/mcp-servers': typeof AuthenticatedMcpServersIndexRoute
+  '/model-groups': typeof AuthenticatedModelGroupsIndexRoute
   '/model-providers': typeof AuthenticatedModelProvidersIndexRoute
   '/notify-groups': typeof AuthenticatedNotifyGroupsIndexRoute
   '/plane-apps': typeof AuthenticatedPlaneAppsIndexRoute
@@ -630,6 +656,7 @@ export interface FileRoutesByTo {
   '/butterboxes/$id/edit': typeof AuthenticatedButterboxesIdEditRoute
   '/linear-apps/$id/edit': typeof AuthenticatedLinearAppsIdEditRoute
   '/mcp-servers/$id/edit': typeof AuthenticatedMcpServersIdEditRoute
+  '/model-groups/$groupId/edit': typeof AuthenticatedModelGroupsGroupIdEditRoute
   '/model-providers/$name/edit': typeof AuthenticatedModelProvidersNameEditRoute
   '/notify-groups/$name/edit': typeof AuthenticatedNotifyGroupsNameEditRoute
   '/plane-apps/$id/edit': typeof AuthenticatedPlaneAppsIdEditRoute
@@ -677,6 +704,7 @@ export interface FileRoutesById {
   '/_authenticated/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
   '/_authenticated/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/_authenticated/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
+  '/_authenticated/model-groups/create': typeof AuthenticatedModelGroupsCreateRoute
   '/_authenticated/model-providers/create': typeof AuthenticatedModelProvidersCreateRoute
   '/_authenticated/notify-groups/create': typeof AuthenticatedNotifyGroupsCreateRoute
   '/_authenticated/plane-apps/create': typeof AuthenticatedPlaneAppsCreateRoute
@@ -691,6 +719,7 @@ export interface FileRoutesById {
   '/_authenticated/butterboxes/': typeof AuthenticatedButterboxesIndexRoute
   '/_authenticated/linear-apps/': typeof AuthenticatedLinearAppsIndexRoute
   '/_authenticated/mcp-servers/': typeof AuthenticatedMcpServersIndexRoute
+  '/_authenticated/model-groups/': typeof AuthenticatedModelGroupsIndexRoute
   '/_authenticated/model-providers/': typeof AuthenticatedModelProvidersIndexRoute
   '/_authenticated/notify-groups/': typeof AuthenticatedNotifyGroupsIndexRoute
   '/_authenticated/plane-apps/': typeof AuthenticatedPlaneAppsIndexRoute
@@ -705,6 +734,7 @@ export interface FileRoutesById {
   '/_authenticated/butterboxes/$id/edit': typeof AuthenticatedButterboxesIdEditRoute
   '/_authenticated/linear-apps/$id/edit': typeof AuthenticatedLinearAppsIdEditRoute
   '/_authenticated/mcp-servers/$id/edit': typeof AuthenticatedMcpServersIdEditRoute
+  '/_authenticated/model-groups/$groupId/edit': typeof AuthenticatedModelGroupsGroupIdEditRoute
   '/_authenticated/model-providers/$name/edit': typeof AuthenticatedModelProvidersNameEditRoute
   '/_authenticated/notify-groups/$name/edit': typeof AuthenticatedNotifyGroupsNameEditRoute
   '/_authenticated/plane-apps/$id/edit': typeof AuthenticatedPlaneAppsIdEditRoute
@@ -752,6 +782,7 @@ export interface FileRouteTypes {
     | '/butterboxes/create'
     | '/linear-apps/create'
     | '/mcp-servers/create'
+    | '/model-groups/create'
     | '/model-providers/create'
     | '/notify-groups/create'
     | '/plane-apps/create'
@@ -766,6 +797,7 @@ export interface FileRouteTypes {
     | '/butterboxes/'
     | '/linear-apps/'
     | '/mcp-servers/'
+    | '/model-groups/'
     | '/model-providers/'
     | '/notify-groups/'
     | '/plane-apps/'
@@ -780,6 +812,7 @@ export interface FileRouteTypes {
     | '/butterboxes/$id/edit'
     | '/linear-apps/$id/edit'
     | '/mcp-servers/$id/edit'
+    | '/model-groups/$groupId/edit'
     | '/model-providers/$name/edit'
     | '/notify-groups/$name/edit'
     | '/plane-apps/$id/edit'
@@ -824,6 +857,7 @@ export interface FileRouteTypes {
     | '/butterboxes/create'
     | '/linear-apps/create'
     | '/mcp-servers/create'
+    | '/model-groups/create'
     | '/model-providers/create'
     | '/notify-groups/create'
     | '/plane-apps/create'
@@ -838,6 +872,7 @@ export interface FileRouteTypes {
     | '/butterboxes'
     | '/linear-apps'
     | '/mcp-servers'
+    | '/model-groups'
     | '/model-providers'
     | '/notify-groups'
     | '/plane-apps'
@@ -852,6 +887,7 @@ export interface FileRouteTypes {
     | '/butterboxes/$id/edit'
     | '/linear-apps/$id/edit'
     | '/mcp-servers/$id/edit'
+    | '/model-groups/$groupId/edit'
     | '/model-providers/$name/edit'
     | '/notify-groups/$name/edit'
     | '/plane-apps/$id/edit'
@@ -898,6 +934,7 @@ export interface FileRouteTypes {
     | '/_authenticated/butterboxes/create'
     | '/_authenticated/linear-apps/create'
     | '/_authenticated/mcp-servers/create'
+    | '/_authenticated/model-groups/create'
     | '/_authenticated/model-providers/create'
     | '/_authenticated/notify-groups/create'
     | '/_authenticated/plane-apps/create'
@@ -912,6 +949,7 @@ export interface FileRouteTypes {
     | '/_authenticated/butterboxes/'
     | '/_authenticated/linear-apps/'
     | '/_authenticated/mcp-servers/'
+    | '/_authenticated/model-groups/'
     | '/_authenticated/model-providers/'
     | '/_authenticated/notify-groups/'
     | '/_authenticated/plane-apps/'
@@ -926,6 +964,7 @@ export interface FileRouteTypes {
     | '/_authenticated/butterboxes/$id/edit'
     | '/_authenticated/linear-apps/$id/edit'
     | '/_authenticated/mcp-servers/$id/edit'
+    | '/_authenticated/model-groups/$groupId/edit'
     | '/_authenticated/model-providers/$name/edit'
     | '/_authenticated/notify-groups/$name/edit'
     | '/_authenticated/plane-apps/$id/edit'
@@ -1236,6 +1275,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMcpServersCreateRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/model-groups/': {
+      id: '/_authenticated/model-groups/'
+      path: '/model-groups'
+      fullPath: '/model-groups/'
+      preLoaderRoute: typeof AuthenticatedModelGroupsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/model-groups/create': {
+      id: '/_authenticated/model-groups/create'
+      path: '/model-groups/create'
+      fullPath: '/model-groups/create'
+      preLoaderRoute: typeof AuthenticatedModelGroupsCreateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/model-providers/': {
       id: '/_authenticated/model-providers/'
       path: '/model-providers'
@@ -1404,6 +1457,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMcpServersIdEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/model-groups/$groupId/edit': {
+      id: '/_authenticated/model-groups/$groupId/edit'
+      path: '/model-groups/$groupId/edit'
+      fullPath: '/model-groups/$groupId/edit'
+      preLoaderRoute: typeof AuthenticatedModelGroupsGroupIdEditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/model-providers/$name/edit': {
       id: '/_authenticated/model-providers/$name/edit'
       path: '/model-providers/$name/edit'
@@ -1504,6 +1564,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedButterboxesCreateRoute: typeof AuthenticatedButterboxesCreateRoute
   AuthenticatedLinearAppsCreateRoute: typeof AuthenticatedLinearAppsCreateRoute
   AuthenticatedMcpServersCreateRoute: typeof AuthenticatedMcpServersCreateRoute
+  AuthenticatedModelGroupsCreateRoute: typeof AuthenticatedModelGroupsCreateRoute
   AuthenticatedModelProvidersCreateRoute: typeof AuthenticatedModelProvidersCreateRoute
   AuthenticatedNotifyGroupsCreateRoute: typeof AuthenticatedNotifyGroupsCreateRoute
   AuthenticatedPlaneAppsCreateRoute: typeof AuthenticatedPlaneAppsCreateRoute
@@ -1516,6 +1577,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedButterboxesIndexRoute: typeof AuthenticatedButterboxesIndexRoute
   AuthenticatedLinearAppsIndexRoute: typeof AuthenticatedLinearAppsIndexRoute
   AuthenticatedMcpServersIndexRoute: typeof AuthenticatedMcpServersIndexRoute
+  AuthenticatedModelGroupsIndexRoute: typeof AuthenticatedModelGroupsIndexRoute
   AuthenticatedModelProvidersIndexRoute: typeof AuthenticatedModelProvidersIndexRoute
   AuthenticatedNotifyGroupsIndexRoute: typeof AuthenticatedNotifyGroupsIndexRoute
   AuthenticatedPlaneAppsIndexRoute: typeof AuthenticatedPlaneAppsIndexRoute
@@ -1529,6 +1591,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedButterboxesIdEditRoute: typeof AuthenticatedButterboxesIdEditRoute
   AuthenticatedLinearAppsIdEditRoute: typeof AuthenticatedLinearAppsIdEditRoute
   AuthenticatedMcpServersIdEditRoute: typeof AuthenticatedMcpServersIdEditRoute
+  AuthenticatedModelGroupsGroupIdEditRoute: typeof AuthenticatedModelGroupsGroupIdEditRoute
   AuthenticatedModelProvidersNameEditRoute: typeof AuthenticatedModelProvidersNameEditRoute
   AuthenticatedNotifyGroupsNameEditRoute: typeof AuthenticatedNotifyGroupsNameEditRoute
   AuthenticatedPlaneAppsIdEditRoute: typeof AuthenticatedPlaneAppsIdEditRoute
@@ -1569,6 +1632,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedButterboxesCreateRoute: AuthenticatedButterboxesCreateRoute,
   AuthenticatedLinearAppsCreateRoute: AuthenticatedLinearAppsCreateRoute,
   AuthenticatedMcpServersCreateRoute: AuthenticatedMcpServersCreateRoute,
+  AuthenticatedModelGroupsCreateRoute: AuthenticatedModelGroupsCreateRoute,
   AuthenticatedModelProvidersCreateRoute:
     AuthenticatedModelProvidersCreateRoute,
   AuthenticatedNotifyGroupsCreateRoute: AuthenticatedNotifyGroupsCreateRoute,
@@ -1584,6 +1648,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedButterboxesIndexRoute: AuthenticatedButterboxesIndexRoute,
   AuthenticatedLinearAppsIndexRoute: AuthenticatedLinearAppsIndexRoute,
   AuthenticatedMcpServersIndexRoute: AuthenticatedMcpServersIndexRoute,
+  AuthenticatedModelGroupsIndexRoute: AuthenticatedModelGroupsIndexRoute,
   AuthenticatedModelProvidersIndexRoute: AuthenticatedModelProvidersIndexRoute,
   AuthenticatedNotifyGroupsIndexRoute: AuthenticatedNotifyGroupsIndexRoute,
   AuthenticatedPlaneAppsIndexRoute: AuthenticatedPlaneAppsIndexRoute,
@@ -1598,6 +1663,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedButterboxesIdEditRoute: AuthenticatedButterboxesIdEditRoute,
   AuthenticatedLinearAppsIdEditRoute: AuthenticatedLinearAppsIdEditRoute,
   AuthenticatedMcpServersIdEditRoute: AuthenticatedMcpServersIdEditRoute,
+  AuthenticatedModelGroupsGroupIdEditRoute:
+    AuthenticatedModelGroupsGroupIdEditRoute,
   AuthenticatedModelProvidersNameEditRoute:
     AuthenticatedModelProvidersNameEditRoute,
   AuthenticatedNotifyGroupsNameEditRoute:
