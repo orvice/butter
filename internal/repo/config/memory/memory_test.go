@@ -18,6 +18,12 @@ func TestAgentRepositoryConformance(t *testing.T) {
 	})
 }
 
+func TestModelGroupRepositoryConformance(t *testing.T) {
+	repotest.RunModelGroups(t, func(t *testing.T) configrepo.ModelGroupRepository {
+		return New()
+	})
+}
+
 func TestModelProviderRepositoryConformance(t *testing.T) {
 	repotest.RunModelProviders(t, func(t *testing.T) configrepo.ModelProviderRepository {
 		return New()
