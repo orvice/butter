@@ -109,7 +109,7 @@ test('edits members, timeout, and order then persists through UpdateModelGroup',
   await expect(rows).toHaveCount(2)
 
   await page.getByRole('spinbutton', { name: 'First-output timeout (seconds)' }).fill('')
-  await page.getByRole('button', { name: 'Move member 2 down' }).click()
+  await page.getByRole('button', { name: 'Move member 1 down' }).click()
   await page.getByRole('button', { name: 'Remove member 2' }).click()
   await expect(rows).toHaveCount(1)
 
