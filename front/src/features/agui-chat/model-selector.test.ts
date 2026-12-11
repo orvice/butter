@@ -1,5 +1,11 @@
 import type { Agent } from '@/types/api'
 import { describe, expect, it } from 'vitest'
+import { groupRef } from '@/features/model-groups/members'
+import {
+  chatModelRefSelectOptions,
+  chatSelectValue,
+  storedRefFromChatSelect,
+} from '@/features/model-groups/model-ref-options'
 import { chatModelOptions, supportsChatModelOverride } from './model-selector'
 
 describe('chat model selection', () => {
@@ -26,6 +32,30 @@ describe('chat model selection', () => {
       { value: 'fast', label: 'fast', provider: 'Provider' },
     ])
     expect(chatModelOptions()).toEqual([])
+  })
+
+  it('lists workspace model groups beside single models', () => {
+    const providers = [
+      {
+        name: 'Provider',
+        type: 'openai',
+        models: [{ name: 'model-fast', alias: 'fast' }],
+      },
+    ]
+    const groups = [{ group_id: 'g1', name: 'Primary', members: [] }]
+    expect(chatModelRefSelectOptions(providers, groups)).toMatchObject({
+      groups: [{ value: groupRef('g1'), label: 'Primary', kind: 'group' }],
+      models: [{ value: 'fast', kind: 'model' }],
+    })
+    expect(chatSelectValue(groupRef('g1'))).toBe(groupRef('g1'))
+    expect(storedRefFromChatSelect(groupRef('g1'))).toBe(groupRef('g1'))
+  })
+
+  it('keeps a missing group ref visible as unavailable', () => {
+    const stale = groupRef('deleted')
+    const { unavailable } = chatModelRefSelectOptions([], [], stale)
+    expect(unavailable?.value).toBe(stale)
+    expect(unavailable?.unavailable).toBe(true)
   })
 
   it('offers overrides only for LLM agents, including legacy unspecified types', () => {
