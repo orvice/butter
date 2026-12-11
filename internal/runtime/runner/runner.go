@@ -90,7 +90,7 @@ type Service struct {
 	agentResources   map[string]*internalagent.Resources // live MCP connections each agent owns, keyed by name
 	agentBuilders    map[string]AgentBuilderFunc         // dynamic builder funcs keyed by agent name
 	providers        []agentsv1.ModelProvider            // model providers for runtime resolution
-	modelGroups      []agentsv1.ModelGroup               // workspace model groups (failover); not consumed until T3
+	modelGroups      []agentsv1.ModelGroup               // workspace model groups for failover routing
 	mcpRegistry      []agentsv1.MCPServer
 	remoteAgents     []agentsv1.RemoteAgent
 	daemonRegistry   *daemon.Registry

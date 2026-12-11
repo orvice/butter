@@ -37,7 +37,7 @@ func newGroupSnapshotRuntime(recorder modelgroup.Recorder) *groupSnapshotRuntime
 	}
 }
 
-// SetGroupRecorder assigns the attempt recorder (T6 injects a real Recorder here).
+// SetGroupRecorder assigns the attempt recorder used for generation logging and tracing.
 func (s *Service) SetGroupRecorder(rec modelgroup.Recorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -51,7 +51,7 @@ func (s *Service) SetGroupRecorder(rec modelgroup.Recorder) {
 	s.groupRuntime.recorder = rec
 }
 
-// GroupRegistry returns the process-wide rotation registry (T6/T9 seam).
+// GroupRegistry returns the process-wide rotation registry shared by all group routers.
 func (s *Service) GroupRegistry() *modelgroup.Registry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
