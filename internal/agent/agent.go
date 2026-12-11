@@ -61,7 +61,7 @@ func NewFromProto(ctx context.Context, pb *agentsv1.Agent, providers []agentsv1.
 // NewFromProtoWithMCPHTTPClientFactory creates an ADK agent with a custom MCP
 // HTTP client factory for static headers, OAuth2 bearer injection, and tests.
 func NewFromProtoWithMCPHTTPClientFactory(ctx context.Context, pb *agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, httpFactory MCPHTTPClientFactory) (agent.Agent, *Resources, error) {
-	return NewFromProtoWithToolsetFactory(ctx, pb, providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, httpFactory, nil, nil)
+	return NewFromProtoWithToolsetFactory(ctx, pb, providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, httpFactory, nil, nil, nil)
 }
 
 // NewFromProtoWithToolsetFactory creates an ADK agent with custom MCP HTTP,
@@ -73,9 +73,10 @@ func NewFromProtoWithMCPHTTPClientFactory(ctx context.Context, pb *agentsv1.Agen
 // The returned Resources own the live MCP connections of every agent in the
 // tree, children included; the caller must Close them when it discards the
 // tree. A failed build closes whatever it had already opened.
-func NewFromProtoWithToolsetFactory(ctx context.Context, pb *agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, httpFactory MCPHTTPClientFactory, toolsetFactory ToolsetFactory, boxBuilders *BoxAgentBuilders, pool ...AgentPool) (agent.Agent, *Resources, error) {
+func NewFromProtoWithToolsetFactory(ctx context.Context, pb *agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, httpFactory MCPHTTPClientFactory, toolsetFactory ToolsetFactory, boxBuilders *BoxAgentBuilders, wire *ModelGroupWire, pool ...AgentPool) (agent.Agent, *Resources, error) {
 	b := &treeBuilder{
 		providers:           providers,
+		modelGroupWire:      wire,
 		mcpRegistry:         mcpRegistry,
 		remoteAgentRegistry: remoteAgentRegistry,
 		daemonRegistry:      daemonRegistry,
@@ -99,6 +100,7 @@ func NewFromProtoWithToolsetFactory(ctx context.Context, pb *agentsv1.Agent, pro
 // treeBuilder holds what every agent of one tree is built with.
 type treeBuilder struct {
 	providers           []agentsv1.ModelProvider
+	modelGroupWire      *ModelGroupWire
 	mcpRegistry         []agentsv1.MCPServer
 	remoteAgentRegistry []agentsv1.RemoteAgent
 	daemonRegistry      *daemon.Registry
@@ -147,7 +149,7 @@ func (b *treeBuilder) build(ctx context.Context, pb *agentsv1.Agent, parentCardP
 
 	switch pb.GetType() {
 	case agentsv1.AgentType_AGENT_TYPE_LLM, agentsv1.AgentType_AGENT_TYPE_UNSPECIFIED:
-		return newLLMAgent(ctx, pb, mcpServers, subAgents, b.providers, b.httpFactory, b.toolsetFactory, cardPolicy, b.resources)
+		return newLLMAgent(ctx, pb, mcpServers, subAgents, b.providers, b.modelGroupWire, b.httpFactory, b.toolsetFactory, cardPolicy, b.resources)
 	case agentsv1.AgentType_AGENT_TYPE_LOOP:
 		return newLoopAgent(pb, subAgents)
 	case agentsv1.AgentType_AGENT_TYPE_SEQUENTIAL:
@@ -165,7 +167,7 @@ func (b *treeBuilder) build(ctx context.Context, pb *agentsv1.Agent, parentCardP
 	}
 }
 
-func newLLMAgent(ctx context.Context, pb *agentsv1.Agent, mcpServers []*agentsv1.MCPServer, subAgents []agent.Agent, providers []agentsv1.ModelProvider, httpFactory MCPHTTPClientFactory, toolsetFactory ToolsetFactory, cardPolicy a2ui.CardPolicy, resources *Resources) (agent.Agent, error) {
+func newLLMAgent(ctx context.Context, pb *agentsv1.Agent, mcpServers []*agentsv1.MCPServer, subAgents []agent.Agent, providers []agentsv1.ModelProvider, wire *ModelGroupWire, httpFactory MCPHTTPClientFactory, toolsetFactory ToolsetFactory, cardPolicy a2ui.CardPolicy, resources *Resources) (agent.Agent, error) {
 	logger := log.FromContext(ctx)
 	acfg := pb.GetConfig()
 
@@ -191,7 +193,7 @@ func newLLMAgent(ctx context.Context, pb *agentsv1.Agent, mcpServers []*agentsv1
 		"disallow_transfer_to_peers", acfg.GetDisallowTransferToPeers(),
 	)
 
-	m, err := ResolveModel(ctx, acfg.GetModel(), providers)
+	m, err := ResolveAgentModel(ctx, acfg.GetModel(), pb.GetWorkspaceId(), providers, wire)
 	if err != nil {
 		return nil, fmt.Errorf("agent %q: creating model %q: %w", pb.GetName(), acfg.GetModel(), err)
 	}

@@ -144,7 +144,7 @@ func TestNewFromProtoClosesToolsetsOfAFailedTree(t *testing.T) {
 		ChildAgentIds: []string{"good", "bad"},
 	}
 
-	_, _, err := NewFromProtoWithToolsetFactory(t.Context(), root, workflowProviders(), nil, nil, nil, nil, factory, nil,
+	_, _, err := NewFromProtoWithToolsetFactory(t.Context(), root, workflowProviders(), nil, nil, nil, nil, factory, nil, nil,
 		AgentPool{"good": good, "bad": bad})
 	if err == nil {
 		t.Fatal("NewFromProto accepted a CURSOR child without a box builder")
@@ -171,7 +171,7 @@ func TestNewFromProtoOwnsToolsetConnections(t *testing.T) {
 	}
 	root := &agentsv1.Agent{AgentId: "root", Name: "root", Config: &agentsv1.AgentConfig{Model: "m1"}}
 
-	_, res, err := NewFromProtoWithToolsetFactory(t.Context(), root, workflowProviders(), nil, nil, nil, nil, factory, nil)
+	_, res, err := NewFromProtoWithToolsetFactory(t.Context(), root, workflowProviders(), nil, nil, nil, nil, factory, nil, nil)
 	if err != nil {
 		t.Fatalf("NewFromProto: %v", err)
 	}
