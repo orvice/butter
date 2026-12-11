@@ -63,6 +63,7 @@ func rejectBoxOwnedFields(cfg *agentsv1.AgentConfig, kind, hint string) error {
 		set   bool
 		field string
 	}{
+		{cfg.GetModel() != "", "model"},
 		{cfg.GetInstruction() != "", "instruction"},
 		{cfg.GetGlobalInstruction() != "", "global_instruction"},
 		{len(cfg.GetMcpServers()) > 0, "mcp_servers"},
