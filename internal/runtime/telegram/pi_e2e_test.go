@@ -91,7 +91,7 @@ func TestPiAgentAnswersInTelegramTopicWithContinuityAndPhoto(t *testing.T) {
 				ButterboxId: "box-1",
 				WorkingDir:  "projects/demo",
 			}},
-		}}, nil, nil, nil, nil,
+		}}, nil, nil, nil, nil, nil,
 		sessions, nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil,
 		&internalagent.BoxAgentBuilders{Pi: pibox.AgentBuilder(telegramPiFactory{client: piClient})},
 	)

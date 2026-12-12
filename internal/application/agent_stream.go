@@ -72,6 +72,9 @@ func (s *AgentServiceServer) StreamAgent(
 	if err := s.authorizeTurn(ctx, ctxInfo.GetChannelName(), ctxInfo.GetUserId(), ctxInfo.GetSessionId()); err != nil {
 		return err
 	}
+	if err := s.validateTurnModelOverride(ctx, ctxInfo.GetWorkspaceId(), req.Msg.GetModelOverride()); err != nil {
+		return err
+	}
 
 	logger := log.FromContext(ctx)
 	logger.Info("streaming agent started",

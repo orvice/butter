@@ -22,6 +22,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/auth"
+	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/inputpart"
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
@@ -104,6 +105,7 @@ type SessionServiceServer struct {
 	mu              sync.RWMutex
 	sessionSvc      session.Service
 	runnerSvc       sessionReplyRunner
+	modelGroups     configrepo.ModelGroupRepository
 	titleStore      SessionTitleStore
 	wsStore         WorkspaceSessionStore
 	wsRepo          workspacerepo.Repository
@@ -174,6 +176,13 @@ func (s *SessionServiceServer) SetRunnerService(svc *runner.Service) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.runnerSvc = svc
+}
+
+// SetModelGroupRepo wires workspace model groups for group: model_override validation.
+func (s *SessionServiceServer) SetModelGroupRepo(repo configrepo.ModelGroupRepository) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.modelGroups = repo
 }
 
 // SetTitleStore wires the Butter-owned session title persistence.
@@ -788,12 +797,19 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 
+	wsID, _ := workspace.FromContext(ctx)
+	s.mu.RLock()
+	groupRepo := s.modelGroups
+	s.mu.RUnlock()
+	if err := ValidateWorkspaceGroupModelRef(ctx, wsID, req.Msg.GetModelOverride(), "model_override", groupRepo); err != nil {
+		return nil, err
+	}
+
 	// The workspace header scopes agent resolution to the intended tenant.
 	// It is also stamped onto ContextInfo so the runner re-checks the resolved
 	// agent belongs to this workspace before executing — without it a request
 	// carrying no X-Workspace-ID would resolve an agent_id across tenants
 	// (agent_ids are only workspace-unique) and run it unscoped.
-	wsID, _ := workspace.FromContext(ctx)
 	agentName, err := resolveAgentRunnerRef(runnerSvc, wsID, req.Msg.GetAgentId())
 	if err != nil {
 		return nil, err

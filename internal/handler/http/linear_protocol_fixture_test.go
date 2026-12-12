@@ -1,6 +1,6 @@
 package http
 
-// Protocol regression at the public webhook boundary (KON-77). The Stage 1
+// Protocol regression at the public webhook boundary (#77). The Stage 1
 // evidence package is a sanitized shape fixture, not live evidence: these
 // tests replay its request shapes so the documented field paths, dedupe and
 // organization routing keep matching the accepted implementation.

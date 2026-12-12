@@ -29,6 +29,8 @@ const (
 	GlobalMCPServerServiceName = "agents.v1.GlobalMCPServerService"
 	// ModelProviderServiceName is the fully-qualified name of the ModelProviderService service.
 	ModelProviderServiceName = "agents.v1.ModelProviderService"
+	// ModelGroupServiceName is the fully-qualified name of the ModelGroupService service.
+	ModelGroupServiceName = "agents.v1.ModelGroupService"
 	// NotifyGroupServiceName is the fully-qualified name of the NotifyGroupService service.
 	NotifyGroupServiceName = "agents.v1.NotifyGroupService"
 	// RemoteAgentServiceName is the fully-qualified name of the RemoteAgentService service.
@@ -177,6 +179,21 @@ const (
 	// ModelProviderServiceDeleteModelProviderProcedure is the fully-qualified name of the
 	// ModelProviderService's DeleteModelProvider RPC.
 	ModelProviderServiceDeleteModelProviderProcedure = "/agents.v1.ModelProviderService/DeleteModelProvider"
+	// ModelGroupServiceListModelGroupsProcedure is the fully-qualified name of the ModelGroupService's
+	// ListModelGroups RPC.
+	ModelGroupServiceListModelGroupsProcedure = "/agents.v1.ModelGroupService/ListModelGroups"
+	// ModelGroupServiceGetModelGroupProcedure is the fully-qualified name of the ModelGroupService's
+	// GetModelGroup RPC.
+	ModelGroupServiceGetModelGroupProcedure = "/agents.v1.ModelGroupService/GetModelGroup"
+	// ModelGroupServiceCreateModelGroupProcedure is the fully-qualified name of the ModelGroupService's
+	// CreateModelGroup RPC.
+	ModelGroupServiceCreateModelGroupProcedure = "/agents.v1.ModelGroupService/CreateModelGroup"
+	// ModelGroupServiceUpdateModelGroupProcedure is the fully-qualified name of the ModelGroupService's
+	// UpdateModelGroup RPC.
+	ModelGroupServiceUpdateModelGroupProcedure = "/agents.v1.ModelGroupService/UpdateModelGroup"
+	// ModelGroupServiceDeleteModelGroupProcedure is the fully-qualified name of the ModelGroupService's
+	// DeleteModelGroup RPC.
+	ModelGroupServiceDeleteModelGroupProcedure = "/agents.v1.ModelGroupService/DeleteModelGroup"
 	// NotifyGroupServiceListNotifyGroupsProcedure is the fully-qualified name of the
 	// NotifyGroupService's ListNotifyGroups RPC.
 	NotifyGroupServiceListNotifyGroupsProcedure = "/agents.v1.NotifyGroupService/ListNotifyGroups"
@@ -1735,6 +1752,180 @@ func (UnimplementedModelProviderServiceHandler) UpdateModelProvider(context.Cont
 
 func (UnimplementedModelProviderServiceHandler) DeleteModelProvider(context.Context, *connect.Request[v1.DeleteModelProviderRequest]) (*connect.Response[v1.DeleteModelProviderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.ModelProviderService.DeleteModelProvider is not implemented"))
+}
+
+// ModelGroupServiceClient is a client for the agents.v1.ModelGroupService service.
+type ModelGroupServiceClient interface {
+	ListModelGroups(context.Context, *connect.Request[v1.ListModelGroupsRequest]) (*connect.Response[v1.ListModelGroupsResponse], error)
+	GetModelGroup(context.Context, *connect.Request[v1.GetModelGroupRequest]) (*connect.Response[v1.GetModelGroupResponse], error)
+	CreateModelGroup(context.Context, *connect.Request[v1.CreateModelGroupRequest]) (*connect.Response[v1.CreateModelGroupResponse], error)
+	UpdateModelGroup(context.Context, *connect.Request[v1.UpdateModelGroupRequest]) (*connect.Response[v1.UpdateModelGroupResponse], error)
+	DeleteModelGroup(context.Context, *connect.Request[v1.DeleteModelGroupRequest]) (*connect.Response[v1.DeleteModelGroupResponse], error)
+}
+
+// NewModelGroupServiceClient constructs a client for the agents.v1.ModelGroupService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewModelGroupServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ModelGroupServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	modelGroupServiceMethods := v1.File_agents_v1_agent_service_proto.Services().ByName("ModelGroupService").Methods()
+	return &modelGroupServiceClient{
+		listModelGroups: connect.NewClient[v1.ListModelGroupsRequest, v1.ListModelGroupsResponse](
+			httpClient,
+			baseURL+ModelGroupServiceListModelGroupsProcedure,
+			connect.WithSchema(modelGroupServiceMethods.ByName("ListModelGroups")),
+			connect.WithClientOptions(opts...),
+		),
+		getModelGroup: connect.NewClient[v1.GetModelGroupRequest, v1.GetModelGroupResponse](
+			httpClient,
+			baseURL+ModelGroupServiceGetModelGroupProcedure,
+			connect.WithSchema(modelGroupServiceMethods.ByName("GetModelGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		createModelGroup: connect.NewClient[v1.CreateModelGroupRequest, v1.CreateModelGroupResponse](
+			httpClient,
+			baseURL+ModelGroupServiceCreateModelGroupProcedure,
+			connect.WithSchema(modelGroupServiceMethods.ByName("CreateModelGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		updateModelGroup: connect.NewClient[v1.UpdateModelGroupRequest, v1.UpdateModelGroupResponse](
+			httpClient,
+			baseURL+ModelGroupServiceUpdateModelGroupProcedure,
+			connect.WithSchema(modelGroupServiceMethods.ByName("UpdateModelGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteModelGroup: connect.NewClient[v1.DeleteModelGroupRequest, v1.DeleteModelGroupResponse](
+			httpClient,
+			baseURL+ModelGroupServiceDeleteModelGroupProcedure,
+			connect.WithSchema(modelGroupServiceMethods.ByName("DeleteModelGroup")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// modelGroupServiceClient implements ModelGroupServiceClient.
+type modelGroupServiceClient struct {
+	listModelGroups  *connect.Client[v1.ListModelGroupsRequest, v1.ListModelGroupsResponse]
+	getModelGroup    *connect.Client[v1.GetModelGroupRequest, v1.GetModelGroupResponse]
+	createModelGroup *connect.Client[v1.CreateModelGroupRequest, v1.CreateModelGroupResponse]
+	updateModelGroup *connect.Client[v1.UpdateModelGroupRequest, v1.UpdateModelGroupResponse]
+	deleteModelGroup *connect.Client[v1.DeleteModelGroupRequest, v1.DeleteModelGroupResponse]
+}
+
+// ListModelGroups calls agents.v1.ModelGroupService.ListModelGroups.
+func (c *modelGroupServiceClient) ListModelGroups(ctx context.Context, req *connect.Request[v1.ListModelGroupsRequest]) (*connect.Response[v1.ListModelGroupsResponse], error) {
+	return c.listModelGroups.CallUnary(ctx, req)
+}
+
+// GetModelGroup calls agents.v1.ModelGroupService.GetModelGroup.
+func (c *modelGroupServiceClient) GetModelGroup(ctx context.Context, req *connect.Request[v1.GetModelGroupRequest]) (*connect.Response[v1.GetModelGroupResponse], error) {
+	return c.getModelGroup.CallUnary(ctx, req)
+}
+
+// CreateModelGroup calls agents.v1.ModelGroupService.CreateModelGroup.
+func (c *modelGroupServiceClient) CreateModelGroup(ctx context.Context, req *connect.Request[v1.CreateModelGroupRequest]) (*connect.Response[v1.CreateModelGroupResponse], error) {
+	return c.createModelGroup.CallUnary(ctx, req)
+}
+
+// UpdateModelGroup calls agents.v1.ModelGroupService.UpdateModelGroup.
+func (c *modelGroupServiceClient) UpdateModelGroup(ctx context.Context, req *connect.Request[v1.UpdateModelGroupRequest]) (*connect.Response[v1.UpdateModelGroupResponse], error) {
+	return c.updateModelGroup.CallUnary(ctx, req)
+}
+
+// DeleteModelGroup calls agents.v1.ModelGroupService.DeleteModelGroup.
+func (c *modelGroupServiceClient) DeleteModelGroup(ctx context.Context, req *connect.Request[v1.DeleteModelGroupRequest]) (*connect.Response[v1.DeleteModelGroupResponse], error) {
+	return c.deleteModelGroup.CallUnary(ctx, req)
+}
+
+// ModelGroupServiceHandler is an implementation of the agents.v1.ModelGroupService service.
+type ModelGroupServiceHandler interface {
+	ListModelGroups(context.Context, *connect.Request[v1.ListModelGroupsRequest]) (*connect.Response[v1.ListModelGroupsResponse], error)
+	GetModelGroup(context.Context, *connect.Request[v1.GetModelGroupRequest]) (*connect.Response[v1.GetModelGroupResponse], error)
+	CreateModelGroup(context.Context, *connect.Request[v1.CreateModelGroupRequest]) (*connect.Response[v1.CreateModelGroupResponse], error)
+	UpdateModelGroup(context.Context, *connect.Request[v1.UpdateModelGroupRequest]) (*connect.Response[v1.UpdateModelGroupResponse], error)
+	DeleteModelGroup(context.Context, *connect.Request[v1.DeleteModelGroupRequest]) (*connect.Response[v1.DeleteModelGroupResponse], error)
+}
+
+// NewModelGroupServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewModelGroupServiceHandler(svc ModelGroupServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	modelGroupServiceMethods := v1.File_agents_v1_agent_service_proto.Services().ByName("ModelGroupService").Methods()
+	modelGroupServiceListModelGroupsHandler := connect.NewUnaryHandler(
+		ModelGroupServiceListModelGroupsProcedure,
+		svc.ListModelGroups,
+		connect.WithSchema(modelGroupServiceMethods.ByName("ListModelGroups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelGroupServiceGetModelGroupHandler := connect.NewUnaryHandler(
+		ModelGroupServiceGetModelGroupProcedure,
+		svc.GetModelGroup,
+		connect.WithSchema(modelGroupServiceMethods.ByName("GetModelGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelGroupServiceCreateModelGroupHandler := connect.NewUnaryHandler(
+		ModelGroupServiceCreateModelGroupProcedure,
+		svc.CreateModelGroup,
+		connect.WithSchema(modelGroupServiceMethods.ByName("CreateModelGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelGroupServiceUpdateModelGroupHandler := connect.NewUnaryHandler(
+		ModelGroupServiceUpdateModelGroupProcedure,
+		svc.UpdateModelGroup,
+		connect.WithSchema(modelGroupServiceMethods.ByName("UpdateModelGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelGroupServiceDeleteModelGroupHandler := connect.NewUnaryHandler(
+		ModelGroupServiceDeleteModelGroupProcedure,
+		svc.DeleteModelGroup,
+		connect.WithSchema(modelGroupServiceMethods.ByName("DeleteModelGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/agents.v1.ModelGroupService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ModelGroupServiceListModelGroupsProcedure:
+			modelGroupServiceListModelGroupsHandler.ServeHTTP(w, r)
+		case ModelGroupServiceGetModelGroupProcedure:
+			modelGroupServiceGetModelGroupHandler.ServeHTTP(w, r)
+		case ModelGroupServiceCreateModelGroupProcedure:
+			modelGroupServiceCreateModelGroupHandler.ServeHTTP(w, r)
+		case ModelGroupServiceUpdateModelGroupProcedure:
+			modelGroupServiceUpdateModelGroupHandler.ServeHTTP(w, r)
+		case ModelGroupServiceDeleteModelGroupProcedure:
+			modelGroupServiceDeleteModelGroupHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedModelGroupServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedModelGroupServiceHandler struct{}
+
+func (UnimplementedModelGroupServiceHandler) ListModelGroups(context.Context, *connect.Request[v1.ListModelGroupsRequest]) (*connect.Response[v1.ListModelGroupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.ModelGroupService.ListModelGroups is not implemented"))
+}
+
+func (UnimplementedModelGroupServiceHandler) GetModelGroup(context.Context, *connect.Request[v1.GetModelGroupRequest]) (*connect.Response[v1.GetModelGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.ModelGroupService.GetModelGroup is not implemented"))
+}
+
+func (UnimplementedModelGroupServiceHandler) CreateModelGroup(context.Context, *connect.Request[v1.CreateModelGroupRequest]) (*connect.Response[v1.CreateModelGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.ModelGroupService.CreateModelGroup is not implemented"))
+}
+
+func (UnimplementedModelGroupServiceHandler) UpdateModelGroup(context.Context, *connect.Request[v1.UpdateModelGroupRequest]) (*connect.Response[v1.UpdateModelGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.ModelGroupService.UpdateModelGroup is not implemented"))
+}
+
+func (UnimplementedModelGroupServiceHandler) DeleteModelGroup(context.Context, *connect.Request[v1.DeleteModelGroupRequest]) (*connect.Response[v1.DeleteModelGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.ModelGroupService.DeleteModelGroup is not implemented"))
 }
 
 // NotifyGroupServiceClient is a client for the agents.v1.NotifyGroupService service.

@@ -25,6 +25,11 @@ import (
 // AgentRunner is the slice of the runner service the Telegram orchestrator
 // needs. Declaring it here keeps the orchestrator testable without an ADK
 // runtime — the routing and policy decisions are the part worth testing.
+// ModelGroupLister lists workspace model groups for /model display-name resolution.
+type ModelGroupLister interface {
+	ListModelGroups(ctx context.Context, workspaceID string) ([]*agentsv1.ModelGroup, error)
+}
+
 type AgentRunner interface {
 	// ResolveAgentRef maps a workspace-scoped agent_id to a runnable name.
 	ResolveAgentRef(workspaceID, agentID string) (string, bool)
@@ -53,11 +58,12 @@ type SessionClearer interface {
 // must not get an Agent run. The snapshot still travels so a worker can see
 // what changed.
 type Orchestrator struct {
-	repo    telegramrepo.Repository
-	sender  *telegramsend.Sender
-	runner  AgentRunner
-	session SessionClearer
-	prefs   PreferenceStore
+	repo        telegramrepo.Repository
+	sender      *telegramsend.Sender
+	runner      AgentRunner
+	modelGroups ModelGroupLister
+	session     SessionClearer
+	prefs       PreferenceStore
 	// processing persists the auditable state of each accepted update.
 	processing telegramprocessing.Repository
 	// sessions serializes turns within one derived session.
@@ -78,6 +84,20 @@ func NewOrchestrator(repo telegramrepo.Repository, sender *telegramsend.Sender, 
 
 // SetSessionClearer wires `/clear`.
 func (o *Orchestrator) SetSessionClearer(clearer SessionClearer) { o.session = clearer }
+
+// SetModelGroupLister wires workspace model groups for /model display labels.
+func (o *Orchestrator) SetModelGroupLister(lister ModelGroupLister) { o.modelGroups = lister }
+
+func (o *Orchestrator) loadModelGroups(ctx context.Context, workspaceID string) []*agentsv1.ModelGroup {
+	if o.modelGroups == nil {
+		return nil
+	}
+	groups, err := o.modelGroups.ListModelGroups(ctx, workspaceID)
+	if err != nil {
+		return nil
+	}
+	return groups
+}
 
 // SetProcessingRepo wires the durable processing state machine.
 func (o *Orchestrator) SetProcessingRepo(repo telegramprocessing.Repository) { o.processing = repo }
@@ -269,7 +289,7 @@ func contextWithPeerCancellation(ctx, peer context.Context) (context.Context, fu
 func (o *Orchestrator) handleCommand(ctx context.Context, event *telegramqueue.Event, dest *agentsv1.TelegramDestination, decision Interaction) error {
 	switch decision.Command {
 	case "status":
-		return o.reply(ctx, event, decision, o.formatStatus(dest, decision))
+		return o.reply(ctx, event, decision, o.formatStatus(ctx, event.WorkspaceID, dest, decision))
 	case "debug", "clear", "agent", "model":
 		if !decision.IsController {
 			return o.reply(ctx, event, decision,
@@ -306,16 +326,13 @@ func (o *Orchestrator) clearSession(ctx context.Context, event *telegramqueue.Ev
 	return o.reply(ctx, event, decision, "Conversation cleared.")
 }
 
-func (o *Orchestrator) formatStatus(dest *agentsv1.TelegramDestination, decision Interaction) string {
+func (o *Orchestrator) formatStatus(ctx context.Context, workspaceID string, dest *agentsv1.TelegramDestination, decision Interaction) string {
 	var b strings.Builder
 	b.WriteString("*Destination status*\n")
 	fmt.Fprintf(&b, "destination: %s\n", dest.GetKey())
 	fmt.Fprintf(&b, "agent: %s\n", decision.AgentID)
-	if decision.Model != "" {
-		fmt.Fprintf(&b, "model: %s\n", decision.Model)
-	} else {
-		b.WriteString("model: (agent default)\n")
-	}
+	b.WriteString(formatModelStatusLine(decision.Model, o.loadModelGroups(ctx, workspaceID)))
+	b.WriteByte('\n')
 	fmt.Fprintf(&b, "session: %s\n", decision.SessionID)
 	fmt.Fprintf(&b, "trigger: %s\n", dest.GetConfig().GetTriggerMode().String())
 	fmt.Fprintf(&b, "history: %s", dest.GetConfig().GetSessionPolicy().String())
@@ -482,6 +499,7 @@ func (o *Orchestrator) handleAgentCommand(ctx context.Context, event *telegramqu
 // handleModelCommand switches, resets, or lists the selectable Models.
 func (o *Orchestrator) handleModelCommand(ctx context.Context, event *telegramqueue.Event, dest *agentsv1.TelegramDestination, decision Interaction) error {
 	config := dest.GetConfig()
+	groups := o.loadModelGroups(ctx, event.WorkspaceID)
 	if !o.agentSupportsModelOverride(event.WorkspaceID, decision.AgentID) {
 		return o.reply(ctx, event, decision,
 			"Model selection is unavailable for Pi agents. Configure the model in the Agent's ButterBox settings.")
@@ -497,20 +515,27 @@ func (o *Orchestrator) handleModelCommand(ctx context.Context, event *telegramqu
 	arg := strings.TrimSpace(decision.CommandArgs)
 	switch {
 	case arg == "":
-		return o.reply(ctx, event, decision, listChoices("model",
-			config.GetSelectableModels(), decision.Model, config.GetModel()))
+		return o.reply(ctx, event, decision, listModelChoices(
+			config.GetSelectableModels(), groups, decision.Model, config.GetModel()))
 	case strings.EqualFold(arg, resetArg):
 		return o.applySelection(ctx, event, decision, func(p *Preferences) { p.Model = "" },
 			"Model reset to the destination default.")
-	case !modelSelectable(config, arg):
-		return o.reply(ctx, event, decision,
-			fmt.Sprintf("%q is not selectable here. Choose one of: %s",
-				arg, strings.Join(config.GetSelectableModels(), ", ")))
 	default:
+		resolved, matched := matchModelSelection(arg, config.GetSelectableModels(), groups)
+		if !matched || !modelSelectable(config, resolved) {
+			labels := make([]string, len(config.GetSelectableModels()))
+			for i, ref := range config.GetSelectableModels() {
+				labels[i] = modelChoiceLabel(ref, groups)
+			}
+			return o.reply(ctx, event, decision,
+				fmt.Sprintf("%q is not selectable here. Choose one of: %s",
+					arg, strings.Join(labels, ", ")))
+		}
 		// A Model switch deliberately does *not* move the session: changing
 		// model should not silently start a new conversation.
-		return o.applySelection(ctx, event, decision, func(p *Preferences) { p.Model = arg },
-			fmt.Sprintf("Model set to %s. The current conversation continues.", arg))
+		label := modelChoiceLabel(resolved, groups)
+		return o.applySelection(ctx, event, decision, func(p *Preferences) { p.Model = resolved },
+			fmt.Sprintf("Model set to %s. The current conversation continues.", label))
 	}
 }
 
@@ -583,8 +608,10 @@ func (o *Orchestrator) handleCallback(ctx context.Context, event *telegramqueue.
 			return o.reply(ctx, event, decision,
 				"That model is no longer selectable at this destination.")
 		}
+		groups := o.loadModelGroups(ctx, event.WorkspaceID)
+		label := modelChoiceLabel(value, groups)
 		return o.applySelection(ctx, event, decision, func(p *Preferences) { p.Model = value },
-			fmt.Sprintf("Model set to %s.", value))
+			fmt.Sprintf("Model set to %s.", label))
 	default:
 		return nil
 	}

@@ -31,6 +31,7 @@ type TelegramDestinationServiceServer struct {
 	workspaceRepo workspacerepo.Repository
 	agentRepo     configrepo.AgentRepository
 	modelRepo     configrepo.ModelProviderRepository
+	modelGroups   configrepo.ModelGroupRepository
 	// notifyRepo and automationRepo back the deletion guard: a Destination
 	// that a Notify Group or Automation still points at may not be removed.
 	notifyRepo     configrepo.NotifyGroupRepository
@@ -66,6 +67,10 @@ func (s *TelegramDestinationServiceServer) SetWorkspaceRepo(repo workspacerepo.R
 func (s *TelegramDestinationServiceServer) SetConfigRepos(agents configrepo.AgentRepository, models configrepo.ModelProviderRepository) {
 	s.agentRepo = agents
 	s.modelRepo = models
+}
+
+func (s *TelegramDestinationServiceServer) SetModelGroupRepo(repo configrepo.ModelGroupRepository) {
+	s.modelGroups = repo
 }
 
 // SetReferenceRepos wires the repositories consulted before a Destination is
@@ -510,20 +515,24 @@ func (s *TelegramDestinationServiceServer) validateConfig(ctx context.Context, w
 	model := strings.TrimSpace(in.GetModel())
 	selectableModels := trimmedUnique(in.GetSelectableModels())
 	if model != "" || len(selectableModels) > 0 {
-		aliases, err := workspaceModelAliases(ctx, s.modelRepo, workspaceID)
-		if err != nil {
-			return nil, err
-		}
 		if model != "" {
-			if _, ok := aliases[model]; !ok {
+			ok, err := WorkspaceModelRefAllowed(ctx, s.modelRepo, s.modelGroups, workspaceID, model)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
 				return nil, connectx.InvalidArgument("config.model",
-					fmt.Sprintf("references unknown model alias %q", model))
+					fmt.Sprintf("references unknown model %q", model))
 			}
 		}
 		for _, candidate := range selectableModels {
-			if _, ok := aliases[candidate]; !ok {
+			ok, err := WorkspaceModelRefAllowed(ctx, s.modelRepo, s.modelGroups, workspaceID, candidate)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
 				return nil, connectx.InvalidArgument("config.selectable_models",
-					fmt.Sprintf("references unknown model alias %q", candidate))
+					fmt.Sprintf("references unknown model %q", candidate))
 			}
 		}
 	}

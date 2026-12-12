@@ -48,6 +48,7 @@ type Handlers struct {
 	skillSvcServer           *application.SkillServiceServer
 	mcpSvcServer             *application.MCPServerServiceServer
 	modelProviderSvcServer   *application.ModelProviderServiceServer
+	modelGroupSvcServer      *application.ModelGroupServiceServer
 	notifyGroupSvcServer     *application.NotifyGroupServiceServer
 	remoteSvcServer          *application.RemoteAgentServiceServer
 	automationSvcServer      *application.AutomationServiceServer
@@ -349,6 +350,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		h.agentSvcServer.SetRuntime(h.configRuntime)
 		h.mcpSvcServer.SetRuntime(h.configRuntime)
 		h.modelProviderSvcServer.SetRuntime(h.configRuntime)
+		if h.modelGroupSvcServer != nil {
+			h.modelGroupSvcServer.SetRuntime(h.configRuntime)
+		}
 		h.remoteSvcServer.SetRuntime(h.configRuntime)
 	}
 	if result.APITokenRepo != nil {
@@ -505,6 +509,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			var interactions telegramruntime.EventHandler
 			if result.RunnerSvc != nil {
 				orchestrator := telegramruntime.NewOrchestrator(result.TelegramRepo, sender, result.RunnerSvc)
+				if h.configStore != nil {
+					orchestrator.SetModelGroupLister(h.configStore)
+				}
 				if result.SessionSvc != nil {
 					orchestrator.SetSessionClearer(result.SessionSvc)
 				}
@@ -542,6 +549,16 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		}
 		if result.AutomationEngine != nil {
 			result.AutomationEngine.SetTelegramDelivery(sender)
+		}
+	}
+	if h.configStore != nil {
+		mgGuard := application.NewModelGroupReferenceGuard(
+			h.configStore, h.configStore, result.AutomationDefRepo, result.TelegramRepo)
+		if h.modelGroupSvcServer != nil {
+			h.modelGroupSvcServer.SetReferenceGuard(mgGuard)
+		}
+		if h.modelProviderSvcServer != nil {
+			h.modelProviderSvcServer.SetModelGroupGuard(mgGuard)
 		}
 	}
 	// Linear Apps (ADR-0015). Their secrets go through the same
@@ -709,20 +726,24 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	openAIHandler := httpHandler.NewOpenAIHandler(configStore)
 	aguiHandler := httpHandler.NewAGUIHandler(configStore)
 	aguiHandler.SetModelProviderRepo(configStore)
+	aguiHandler.SetModelGroupRepo(configStore)
 	// Lazy provider: SetupRoutes runs before core.New loads YAML into cfg,
 	// so we read cfg.Static on every request instead of snapshotting now.
 	uploadSvc := service.NewUploadServiceLazy(func() config.StaticConfig { return cfg.Static })
 	uploadHandler := httpHandler.NewUploadHandler(uploadSvc)
 
 	agentSvcServer := application.NewAgentServiceServer(configStore)
+	agentSvcServer.SetModelGroupRepo(configStore)
 	agentFileSvcServer := application.NewAgentFileServiceServer(nil)
 	skillSvcServer := application.NewSkillServiceServer(nil)
 	mcpSvcServer := application.NewMCPServerServiceServer(configStore)
 	modelProviderSvcServer := application.NewModelProviderServiceServer(configStore)
+	modelGroupSvcServer := application.NewModelGroupServiceServer(configStore, configStore)
 	notifyGroupSvcServer := application.NewNotifyGroupServiceServer(configStore)
 	remoteSvcServer := application.NewRemoteAgentServiceServer(configStore)
 	remoteSvcServer.SetDaemonRegistry(daemonRegistry)
 	automationSvcServer := application.NewAutomationServiceServer()
+	automationSvcServer.SetModelGroupRepo(configStore)
 	// Every Connect handler shares the same option set so the wire format
 	// matches the pre-migration Twirp behavior (snake_case JSON). Without
 	// this, dashboard callers that still read response fields like
@@ -734,6 +755,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	skillConnectPath, skillConnectHandler := agentsv1connect.NewSkillServiceHandler(skillSvcServer, connectOpts...)
 	mcpConnectPath, mcpConnectHandler := agentsv1connect.NewMCPServerServiceHandler(mcpSvcServer, connectOpts...)
 	modelProviderConnectPath, modelProviderConnectHandler := agentsv1connect.NewModelProviderServiceHandler(modelProviderSvcServer, connectOpts...)
+	modelGroupConnectPath, modelGroupConnectHandler := agentsv1connect.NewModelGroupServiceHandler(modelGroupSvcServer, connectOpts...)
 	notifyGroupConnectPath, notifyGroupConnectHandler := agentsv1connect.NewNotifyGroupServiceHandler(notifyGroupSvcServer, connectOpts...)
 	remoteConnectPath, remoteConnectHandler := agentsv1connect.NewRemoteAgentServiceHandler(remoteSvcServer, connectOpts...)
 	automationConnectPath, automationConnectHandler := agentsv1connect.NewAutomationServiceHandler(automationSvcServer, connectOpts...)
@@ -741,6 +763,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	channelSvcServer.SetAgentRepo(configStore)
 	channelConnectPath, channelConnectHandler := agentsv1connect.NewChannelServiceHandler(channelSvcServer, connectOpts...)
 	sessionSvcServer := application.NewSessionServiceServer()
+	sessionSvcServer.SetModelGroupRepo(configStore)
 	// StreamAgent and InvokeAgent run turns on sessions, so they answer to
 	// the same session access policy as ReplySession.
 	agentSvcServer.SetSessionAuthorizer(sessionSvcServer)
@@ -792,6 +815,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	tgChannelConnectPath, tgChannelConnectHandler := agentsv1connect.NewTelegramChannelServiceHandler(tgChannelSvcServer, connectOpts...)
 	tgDestinationSvcServer := application.NewTelegramDestinationServiceServer(nil)
 	tgDestinationSvcServer.SetConfigRepos(configStore, configStore)
+	tgDestinationSvcServer.SetModelGroupRepo(configStore)
 	tgDestinationConnectPath, tgDestinationConnectHandler := agentsv1connect.NewTelegramDestinationServiceHandler(tgDestinationSvcServer, connectOpts...)
 	tgAdminSvcServer := application.NewTelegramAdminServiceServer(nil)
 	tgAdminConnectPath, tgAdminConnectHandler := agentsv1connect.NewTelegramAdminServiceHandler(tgAdminSvcServer, connectOpts...)
@@ -824,6 +848,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		skillSvcServer:           skillSvcServer,
 		mcpSvcServer:             mcpSvcServer,
 		modelProviderSvcServer:   modelProviderSvcServer,
+		modelGroupSvcServer:      modelGroupSvcServer,
 		notifyGroupSvcServer:     notifyGroupSvcServer,
 		remoteSvcServer:          remoteSvcServer,
 		automationSvcServer:      automationSvcServer,
@@ -885,6 +910,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+agentConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", agentConnectHandler)))
 		r.Any("/api"+mcpConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", mcpConnectHandler)))
 		r.Any("/api"+modelProviderConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", modelProviderConnectHandler)))
+		r.Any("/api"+modelGroupConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", modelGroupConnectHandler)))
 		r.Any("/api"+notifyGroupConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", notifyGroupConnectHandler)))
 		r.Any("/api"+remoteConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", remoteConnectHandler)))
 		r.Any("/api"+automationConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", automationConnectHandler)))

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"go.orx.me/apps/butter/internal/modelgroup"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -43,13 +44,24 @@ func TestPrepareModelOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	group, err := store.CreateModelGroup(t.Context(), "ws-a", &agentsv1.ModelGroup{
+		Name: "Pool", Members: []*agentsv1.ModelGroupMember{{Provider: "provider", Model: "model-a"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupRef := modelgroup.Ref(group.GetGroupId())
 	h := NewAGUIHandler(store)
 	h.SetModelProviderRepo(store)
+	h.SetModelGroupRepo(store)
 	for _, tt := range []struct {
 		name, workspace, model string
 		kind                   agentsv1.AgentType
 		status                 int
 	}{
+		{name: "group", workspace: "ws-a", model: groupRef, kind: agentsv1.AgentType_AGENT_TYPE_LLM},
+		{name: "foreign group", workspace: "ws-b", model: groupRef, status: http.StatusBadRequest},
+		{name: "unknown group", workspace: "ws-a", model: modelgroup.Ref("missing"), status: http.StatusBadRequest},
 		{name: "alias", workspace: "ws-a", model: "fast", kind: agentsv1.AgentType_AGENT_TYPE_LLM},
 		{name: "name", workspace: "ws-a", model: "model-a", kind: agentsv1.AgentType_AGENT_TYPE_LLM},
 		{name: "legacy LLM", workspace: "ws-a", model: "fast"},

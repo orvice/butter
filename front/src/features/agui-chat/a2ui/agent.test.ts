@@ -282,6 +282,16 @@ describe('ButterAGUIAgent', () => {
     ])
   })
 
+  it('forwards a model group ref in butterModel.override', async () => {
+    const { agent: a, bodies } = agent()
+    a.messages = [user('u1', 'hi')]
+    a.setModelOverride('group:failover-1')
+    await a.runAgent({})
+    expect(bodies[0].forwardedProps).toMatchObject({
+      butterModel: { override: 'group:failover-1' },
+    })
+  })
+
   it('asks to detach whatever the run carries', async () => {
     const { agent: a, bodies } = agent()
     // An answer to one open Interrupt.

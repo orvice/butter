@@ -85,7 +85,7 @@ func buildIntegrationRouter(t *testing.T, upstream *fakeUpstream) *gin.Engine {
 		Models:  []*agentsv1.ModelConfig{{Name: "fake-model"}},
 	}}
 
-	svc, err := runner.NewService(context.Background(), agents, providers,
+	svc, err := runner.NewService(context.Background(), agents, providers, nil,
 		nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

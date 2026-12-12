@@ -29,6 +29,7 @@ import (
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	"go.orx.me/apps/butter/internal/agentfiletool"
 	"go.orx.me/apps/butter/internal/memorytool"
+	"go.orx.me/apps/butter/internal/modelgroup"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
@@ -89,6 +90,7 @@ type Service struct {
 	agentResources   map[string]*internalagent.Resources // live MCP connections each agent owns, keyed by name
 	agentBuilders    map[string]AgentBuilderFunc         // dynamic builder funcs keyed by agent name
 	providers        []agentsv1.ModelProvider            // model providers for runtime resolution
+	modelGroups      []agentsv1.ModelGroup               // workspace model groups for failover routing
 	mcpRegistry      []agentsv1.MCPServer
 	remoteAgents     []agentsv1.RemoteAgent
 	daemonRegistry   *daemon.Registry
@@ -115,6 +117,8 @@ type Service struct {
 	admission *internalagent.Resources
 
 	invRecorder InvocationRecorder
+
+	groupRuntime *groupSnapshotRuntime
 
 	listenerMu    sync.Mutex
 	turnListeners []TurnListener
@@ -274,15 +278,15 @@ func (s *Service) releaseSessionTurnRef(key string, entry *sessionTurnLock) {
 //
 // artifactSvc is optional; pass nil to run without artifact persistence (ADK
 // then no-ops artifact reads/writes inside agent tools).
-func NewService(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, pluginConfig adkrunner.PluginConfig) (*Service, error) {
-	return NewServiceWithMCPHTTPClientFactory(ctx, agents, providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, sessionSvc, memorySvc, artifactSvc, nil, 0, nil, pluginConfig, nil, nil)
+func NewService(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, pluginConfig adkrunner.PluginConfig) (*Service, error) {
+	return NewServiceWithMCPHTTPClientFactory(ctx, agents, providers, modelGroups, mcpRegistry, remoteAgentRegistry, daemonRegistry, sessionSvc, memorySvc, artifactSvc, nil, 0, nil, pluginConfig, nil, nil)
 }
 
 // NewServiceWithMCPHTTPClientFactory builds the agent registry with a shared
 // MCP HTTP client factory used by runtime toolsets and optional box-backed
 // agent builders (the ButterBox bridges for PI and CURSOR agents, ADR-0011 /
 // ADR-0012).
-func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, agentFileRepo agentfile.Repository, agentFileMaxBytes int64, skillRepo skillrepo.Repository, pluginConfig adkrunner.PluginConfig, mcpHTTPFactory internalagent.MCPHTTPClientFactory, boxBuilders *internalagent.BoxAgentBuilders) (*Service, error) {
+func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, agentFileRepo agentfile.Repository, agentFileMaxBytes int64, skillRepo skillrepo.Repository, pluginConfig adkrunner.PluginConfig, mcpHTTPFactory internalagent.MCPHTTPClientFactory, boxBuilders *internalagent.BoxAgentBuilders) (*Service, error) {
 	logger := log.FromContext(ctx)
 	basePluginConfig := pluginConfig
 	registry := make(map[string]agent.Agent, len(agents))
@@ -300,6 +304,19 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 	}
 
 	logger.Info("building agent registry", "agent_count", len(agents))
+
+	svc := &Service{
+		agents:       nil,
+		modelGroups:  append([]agentsv1.ModelGroup(nil), modelGroups...),
+		providers:    providers,
+		groupRuntime: newGroupSnapshotRuntime(modelgroup.DefaultRecorder()),
+		runtimeCache: newRuntimeCache(),
+		admission:    &internalagent.Resources{},
+	}
+	if err := svc.refreshGroupSnapshots(ctx, modelGroups, providers); err != nil {
+		return nil, err
+	}
+	wire := svc.modelGroupWire()
 
 	wsPools := buildWorkspacePools(agents)
 
@@ -322,7 +339,7 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 			return nil, fmt.Errorf("agent name %q is used by both workspace %q and workspace %q: agent names must be unique across workspaces", name, prev.GetWorkspaceId(), agents[i].GetWorkspaceId())
 		}
 
-		a, res, err := internalagent.NewFromProtoWithToolsetFactory(ctx, &agents[i], providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, mcpHTTPFactory, toolsetFactory, boxBuilders, wsPools[agents[i].GetWorkspaceId()])
+		a, res, err := internalagent.NewFromProtoWithToolsetFactory(ctx, &agents[i], providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, mcpHTTPFactory, toolsetFactory, boxBuilders, wire, wsPools[agents[i].GetWorkspaceId()])
 		if err != nil {
 			_ = closeOwnedResources(logger, resources)
 			return nil, fmt.Errorf("building agent %q: %w", name, err)
@@ -334,33 +351,29 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 	}
 
 	// Build contextguard plugin if any agent has context_guard config.
-	guardPC, err := buildContextGuardPlugin(ctx, agents, providers)
+	guardPC, err := buildContextGuardPlugin(ctx, agents, providers, modelGroups, wire)
 	if err != nil {
 		_ = closeOwnedResources(logger, resources)
 		return nil, fmt.Errorf("building context guard plugin: %w", err)
 	}
 	pluginConfig = mergePluginConfigs(pluginConfig, guardPC)
 
-	svc := &Service{
-		agents:           registry,
-		agentsProto:      protoRegistry,
-		agentResources:   resources,
-		agentBuilders:    make(map[string]AgentBuilderFunc),
-		providers:        providers,
-		mcpRegistry:      mcpRegistry,
-		remoteAgents:     remoteAgentRegistry,
-		daemonRegistry:   daemonRegistry,
-		sessionSvc:       sessionSvc,
-		memorySvc:        memorySvc,
-		artifactSvc:      artifactSvc,
-		toolsetDeps:      deps,
-		basePluginConfig: basePluginConfig,
-		pluginConfig:     pluginConfig,
-		mcpHTTPFactory:   mcpHTTPFactory,
-		boxBuilders:      boxBuilders,
-		runtimeCache:     newRuntimeCache(),
-		admission:        &internalagent.Resources{},
-	}
+	svc.agents = registry
+	svc.agentsProto = protoRegistry
+	svc.agentResources = resources
+	svc.agentBuilders = make(map[string]AgentBuilderFunc)
+	svc.providers = providers
+	svc.mcpRegistry = mcpRegistry
+	svc.remoteAgents = remoteAgentRegistry
+	svc.daemonRegistry = daemonRegistry
+	svc.sessionSvc = sessionSvc
+	svc.memorySvc = memorySvc
+	svc.artifactSvc = artifactSvc
+	svc.toolsetDeps = deps
+	svc.basePluginConfig = basePluginConfig
+	svc.pluginConfig = pluginConfig
+	svc.mcpHTTPFactory = mcpHTTPFactory
+	svc.boxBuilders = boxBuilders
 
 	// Add compaction notifier plugin (must be after contextguard).
 	if len(guardPC.Plugins) > 0 {
@@ -429,14 +442,15 @@ func newToolsetFactory(deps toolsetDeps) internalagent.ToolsetFactory {
 
 // buildContextGuardPlugin walks agent proto configs and builds a contextguard
 // plugin for agents that have context_guard configured.
-func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider) (adkrunner.PluginConfig, error) {
+func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, wire *internalagent.ModelGroupWire) (adkrunner.PluginConfig, error) {
 	logger := log.FromContext(ctx)
 
 	// Collect all agents with context_guard config from the proto tree.
 	type guardEntry struct {
-		name      string
-		modelName string
-		cfg       *agentsv1.ContextGuardConfig
+		name        string
+		workspaceID string
+		modelName   string
+		cfg         *agentsv1.ContextGuardConfig
 	}
 	var entries []guardEntry
 	var walk func(a *agentsv1.Agent)
@@ -444,9 +458,10 @@ func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, provi
 		if cg := a.GetConfig().GetContextGuard(); cg != nil && cg.GetStrategy() != agentsv1.ContextGuardStrategy_CONTEXT_GUARD_STRATEGY_UNSPECIFIED {
 			if model := a.GetConfig().GetModel(); model != "" {
 				entries = append(entries, guardEntry{
-					name:      a.GetName(),
-					modelName: model,
-					cfg:       cg,
+					name:        a.GetName(),
+					workspaceID: a.GetWorkspaceId(),
+					modelName:   model,
+					cfg:         cg,
 				})
 			}
 		}
@@ -458,7 +473,8 @@ func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, provi
 		walk(&agents[i])
 	}
 
-	registry, err := newConfiguredModelRegistry(providers, newEmbeddedModelRegistry())
+	embedded := newEmbeddedModelRegistry()
+	registry, err := newConfiguredModelRegistry(providers, embedded)
 	if err != nil {
 		return adkrunner.PluginConfig{}, fmt.Errorf("configured model registry: %w", err)
 	}
@@ -470,7 +486,7 @@ func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, provi
 	policies := make(map[string]contextGuardPolicy, len(entries))
 
 	for _, e := range entries {
-		m, err := internalagent.ResolveModel(ctx, e.modelName, providers)
+		m, err := internalagent.ResolveAgentModel(ctx, e.modelName, e.workspaceID, providers, wire)
 		if err != nil {
 			return adkrunner.PluginConfig{}, fmt.Errorf("resolving model %q for context guard on agent %q: %w", e.modelName, e.name, err)
 		}
@@ -497,13 +513,23 @@ func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, provi
 			opts = append(opts, contextguard.WithSlidingWindow(effectiveMaxTurns))
 		}
 
-		guard.Add(e.name, m, opts...)
-		policies[e.name] = contextGuardPolicy{
+		policy := contextGuardPolicy{
 			strategy:           e.cfg.GetStrategy(),
 			agentOverride:      int(e.cfg.GetMaxTokens()),
 			configuredMaxTurns: configuredMaxTurns,
 			effectiveMaxTurns:  effectiveMaxTurns,
+			configuredModelRef: e.modelName,
+			workspaceID:        e.workspaceID,
 		}
+		if _, isGroup := modelgroup.ParseRef(e.modelName); isGroup {
+			cap, capErr := registry.groupCapacityForGroup(e.modelName, e.workspaceID, modelGroups, providers, embedded.ContextWindow)
+			if capErr != nil {
+				return adkrunner.PluginConfig{}, fmt.Errorf("context guard on agent %q: %w", e.name, capErr)
+			}
+			policy.groupContextWindow = cap
+		}
+		guard.Add(e.name, m, opts...)
+		policies[e.name] = policy
 		logger.Info("context guard configured",
 			"agent", e.name,
 			"strategy", e.cfg.GetStrategy().String(),
@@ -512,7 +538,7 @@ func buildContextGuardPlugin(ctx context.Context, agents []agentsv1.Agent, provi
 		)
 	}
 
-	loggerPC, err := newEffectiveContextWindowLoggerPlugin(registry, policies)
+	loggerPC, err := newEffectiveContextWindowLoggerPlugin(registry, policies, modelGroups, providers)
 	if err != nil {
 		return adkrunner.PluginConfig{}, fmt.Errorf("effective context window logger: %w", err)
 	}
@@ -561,8 +587,15 @@ func (s *Service) IsReservedAgentName(name string) bool {
 	return ok
 }
 
+// ModelGroups returns the last model-group snapshot passed to NewService or ReloadProtoAgents.
+func (s *Service) ModelGroups() []agentsv1.ModelGroup {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]agentsv1.ModelGroup(nil), s.modelGroups...)
+}
+
 // ReloadProtoAgents rebuilds all proto-configured agents and refreshes runtime registries.
-func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent) error {
+func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent) error {
 	logger := log.FromContext(ctx)
 	registry := make(map[string]agent.Agent, len(agents))
 	protoRegistry := make(map[string]*agentsv1.Agent, len(agents))
@@ -579,6 +612,16 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 		reserved[name] = struct{}{}
 	}
 	s.mu.Unlock()
+
+	s.mu.Lock()
+	s.providers = providers
+	s.modelGroups = append([]agentsv1.ModelGroup(nil), modelGroups...)
+	s.mu.Unlock()
+
+	if err := s.refreshGroupSnapshots(ctx, modelGroups, providers); err != nil {
+		return err
+	}
+	wire := s.modelGroupWire()
 
 	wsPools := buildWorkspacePools(agents)
 
@@ -597,7 +640,7 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 			logger.Warn("skipping proto agent that collides with a reserved builder name", "agent", name, "workspace_id", agents[i].GetWorkspaceId())
 			continue
 		}
-		a, res, err := internalagent.NewFromProtoWithToolsetFactory(ctx, &agents[i], providers, mcpRegistry, remoteAgentRegistry, s.daemonRegistry, s.mcpHTTPFactory, toolsetFactory, s.boxBuilders, wsPools[agents[i].GetWorkspaceId()])
+		a, res, err := internalagent.NewFromProtoWithToolsetFactory(ctx, &agents[i], providers, mcpRegistry, remoteAgentRegistry, s.daemonRegistry, s.mcpHTTPFactory, toolsetFactory, s.boxBuilders, wire, wsPools[agents[i].GetWorkspaceId()])
 		if err != nil {
 			_ = closeOwnedResources(logger, resources)
 			return fmt.Errorf("rebuilding agent %q: %w", name, err)
@@ -607,7 +650,7 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 		protoRegistry[name] = &agents[i]
 	}
 
-	guardPC, err := buildContextGuardPlugin(ctx, agents, providers)
+	guardPC, err := buildContextGuardPlugin(ctx, agents, providers, modelGroups, wire)
 	if err != nil {
 		_ = closeOwnedResources(logger, resources)
 		return fmt.Errorf("building context guard plugin: %w", err)
@@ -649,7 +692,6 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 	s.agents = registry
 	s.agentsProto = protoRegistry
 	s.agentResources = resources
-	s.providers = providers
 	s.mcpRegistry = mcpRegistry
 	s.remoteAgents = remoteAgentRegistry
 	s.pluginConfig = pluginConfig
@@ -1015,10 +1057,14 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 			clone.Config = &agentsv1.AgentConfig{}
 		}
 		clone.Config.Model = modelOverride
-		a, resources, err = internalagent.NewFromProtoWithToolsetFactory(ctx, clone, providers, mcpRegistry, remoteAgents, daemonRegistry, mcpHTTPFactory, newToolsetFactory(deps), boxBuilders, pool)
+		a, resources, err = internalagent.NewFromProtoWithToolsetFactory(ctx, clone, providers, mcpRegistry, remoteAgents, daemonRegistry, mcpHTTPFactory, newToolsetFactory(deps), boxBuilders, s.modelGroupWire(), pool)
 	} else if hasBuilder {
-		// Builder-based agent: rebuild with the resolved model.
-		a, err = builder(ctx, resolvedName)
+		if _, isGroup := modelgroup.ParseRef(modelOverride); isGroup {
+			err = fmt.Errorf("model override %q: group refs require a workspace-configured agent, not built-in agent %q", modelOverride, agentName)
+		} else {
+			// Builder-based agent: rebuild with the resolved model.
+			a, err = builder(ctx, resolvedName)
+		}
 	} else {
 		err = fmt.Errorf("agent %q has no proto config or builder for model override", agentName)
 	}
@@ -1423,6 +1469,12 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 	// Memory Recall: once per turn, against the root agent's MemoryConfig.
 	// The recalled block rides in ctx to the injection plugin.
 	ctx, memTurn := s.memoryHooks.Begin(ctx, agentProto, ctxInfo, priorSession, userParts)
+
+	effectiveModelRef := modelOverride
+	if effectiveModelRef == "" && agentProto != nil && agentProto.GetConfig() != nil {
+		effectiveModelRef = agentProto.GetConfig().GetModel()
+	}
+	ctx = contextWithTurnModelRef(ctx, effectiveModelRef)
 
 	msg := &genai.Content{Parts: parts, Role: genai.RoleUser}
 

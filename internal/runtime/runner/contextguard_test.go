@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
@@ -207,7 +208,7 @@ func TestReloadProtoAgentsUsesNewCapacityForWarmedDefaultAndOverrideCaches(t *te
 		{Name: "actual-default", Alias: "default-alias", ContextWindowTokens: 128},
 		{Name: "actual-override", Alias: "override-alias", ContextWindowTokens: 128},
 	})
-	if err := svc.ReloadProtoAgents(context.Background(), agents, updatedProviders, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), agents, updatedProviders, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 
@@ -297,7 +298,7 @@ func TestReloadProtoAgentsPreservesContextGuardStateAndCompactionCallbacks(t *te
 		t.Fatalf("ContextGuard contents state is missing runtime-name key %q: %v", contentsKey, beforeState)
 	}
 
-	if err := svc.ReloadProtoAgents(context.Background(), agents, providers, nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), agents, providers, nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 	afterReloadSession, err := svc.GetSession(context.Background(), ctxInfo.GetChannelName(), ctxInfo.GetSessionId(), ctxInfo.GetUserId())
@@ -614,6 +615,49 @@ func contextGuardRuntimeAgent(name, modelRef string, maxTokens int32) agentsv1.A
 				MaxTokens: maxTokens,
 			},
 		},
+	}
+}
+
+func TestRun_ContextGuardGroupUsesMinMemberCapacity(t *testing.T) {
+	const marker = "[System: The conversation was compacted because it exceeded the context window."
+	longInput := strings.Repeat("Long group context input. ", 30)
+	backend := newFakeBackend(t)
+	groupRef := "group:g-cap"
+	models := []*agentsv1.ModelConfig{
+		{Name: "large-model", ContextWindowTokens: 128_000},
+		{Name: "small-model", ContextWindowTokens: 128},
+	}
+	agents := []agentsv1.Agent{{
+		Name: "group-guard", AgentId: "group-guard", WorkspaceId: "ws-a",
+		Config: &agentsv1.AgentConfig{
+			Model: groupRef,
+			ContextGuard: &agentsv1.ContextGuardConfig{
+				Strategy: agentsv1.ContextGuardStrategy_CONTEXT_GUARD_STRATEGY_THRESHOLD,
+			},
+		},
+	}}
+	providers := []agentsv1.ModelProvider{{
+		Name: "fake", Type: "openai", BaseUrl: backend.URL(), WorkspaceId: "ws-a", Models: models,
+	}}
+	svc, err := NewService(context.Background(), agents, providers, []agentsv1.ModelGroup{{
+		GroupId: "g-cap", WorkspaceId: "ws-a",
+		Members: []*agentsv1.ModelGroupMember{
+			{Provider: "fake", Model: "large-model"},
+			{Provider: "fake", Model: "small-model"},
+		},
+	}},
+		nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &agents[0]
+	if _, err := svc.Run(context.Background(), a.GetName(), []*genai.Part{{Text: longInput}}, "", turnCtxInfo(a), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Rotation may serve either member; both should compact against group min (128).
+	compacted := strings.Contains(backend.lastInput("large-model"), marker) || strings.Contains(backend.lastInput("small-model"), marker)
+	if !compacted {
+		t.Fatal("group guard should compact using min member capacity, not large member only")
 	}
 }
 

@@ -1030,7 +1030,7 @@ func buildWorkflowServiceWithModels(t *testing.T, b *fakeBackend, agents []agent
 	t.Helper()
 
 	providers := fakeBackendProviders(b, models)
-	svc, err := NewService(context.Background(), agents, providers,
+	svc, err := NewService(context.Background(), agents, providers, nil, // model groups
 		nil, nil, nil, sessSvc, nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

@@ -72,7 +72,7 @@ func TestCursorAgentAnswersInTelegramTopicWithContinuityAndPhoto(t *testing.T) {
 				ButterboxId: "box-1",
 				WorkingDir:  "projects/demo",
 			}},
-		}}, nil, nil, nil, nil,
+		}}, nil, nil, nil, nil, nil,
 		adksession.InMemoryService(), nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil,
 		&internalagent.BoxAgentBuilders{Cursor: cursorbox.AgentBuilder(telegramCursorFactory{client: cursorClient})},
 	)

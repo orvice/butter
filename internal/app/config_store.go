@@ -22,6 +22,7 @@ type configBackend interface {
 	configrepo.DaemonRuntimeRepository
 	configrepo.ChannelRepository
 	configrepo.ModelProviderRepository
+	configrepo.ModelGroupRepository
 	configrepo.NotifyGroupRepository
 }
 
@@ -98,6 +99,7 @@ func (s *ConfigStore) loadIntoConfig(ctx context.Context, cfg *config.AppConfig)
 	cfg.RemoteAgents = nil
 	cfg.Channels = nil
 	cfg.ModelProviders = nil
+	cfg.ModelGroups = nil
 
 	agents, err := s.current().ListAgentsAcrossWorkspaces(ctx)
 	if err != nil {
@@ -158,6 +160,15 @@ func (s *ConfigStore) loadIntoConfig(ctx context.Context, cfg *config.AppConfig)
 	for _, provider := range modelProviders {
 		cfg.ModelProviders = append(cfg.ModelProviders, agentsv1.ModelProvider{})
 		proto.Merge(&cfg.ModelProviders[len(cfg.ModelProviders)-1], provider)
+	}
+
+	modelGroups, err := s.current().ListModelGroupsAcrossWorkspaces(ctx)
+	if err != nil {
+		return err
+	}
+	for _, group := range modelGroups {
+		cfg.ModelGroups = append(cfg.ModelGroups, agentsv1.ModelGroup{})
+		proto.Merge(&cfg.ModelGroups[len(cfg.ModelGroups)-1], group)
 	}
 
 	return nil
@@ -401,6 +412,32 @@ func (s *ConfigStore) UpdateModelProvider(ctx context.Context, workspaceID strin
 
 func (s *ConfigStore) DeleteModelProvider(ctx context.Context, workspaceID, name string) error {
 	return s.current().DeleteModelProvider(ctx, workspaceID, name)
+}
+
+// --- Model Groups ---
+
+func (s *ConfigStore) ListModelGroups(ctx context.Context, workspaceID string) ([]*agentsv1.ModelGroup, error) {
+	return s.current().ListModelGroups(ctx, workspaceID)
+}
+
+func (s *ConfigStore) ListModelGroupsAcrossWorkspaces(ctx context.Context) ([]*agentsv1.ModelGroup, error) {
+	return s.current().ListModelGroupsAcrossWorkspaces(ctx)
+}
+
+func (s *ConfigStore) GetModelGroup(ctx context.Context, workspaceID, groupID string) (*agentsv1.ModelGroup, error) {
+	return s.current().GetModelGroup(ctx, workspaceID, groupID)
+}
+
+func (s *ConfigStore) CreateModelGroup(ctx context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error) {
+	return s.current().CreateModelGroup(ctx, workspaceID, group)
+}
+
+func (s *ConfigStore) UpdateModelGroup(ctx context.Context, workspaceID string, group *agentsv1.ModelGroup) (*agentsv1.ModelGroup, error) {
+	return s.current().UpdateModelGroup(ctx, workspaceID, group)
+}
+
+func (s *ConfigStore) DeleteModelGroup(ctx context.Context, workspaceID, groupID string) error {
+	return s.current().DeleteModelGroup(ctx, workspaceID, groupID)
 }
 
 // --- Notify Groups ---

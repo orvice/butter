@@ -330,7 +330,7 @@ func (r reloader) ReloadRunner(ctx context.Context) error {
 			remotes[len(remotes)-1].WorkspaceId = ws
 		}
 	}
-	return r.runner.ReloadProtoAgents(ctx, all, r.providers, mcps, remotes)
+	return r.runner.ReloadProtoAgents(ctx, all, r.providers, nil, mcps, remotes)
 }
 
 func (reloader) ReloadChannels(context.Context) error { return nil }

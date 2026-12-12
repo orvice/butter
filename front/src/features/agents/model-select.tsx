@@ -1,77 +1,111 @@
 import { useMemo } from 'react'
+import { useModelGroups } from '@/api/model-groups'
 import { useModelProviders } from '@/api/model-providers'
+import { Badge } from '@/components/ui/badge'
 import { FormControl } from '@/components/ui/form'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { ModelProvider } from '@/types/api'
-
-type ModelOption = {
-  value: string
-  label: string
-  description: string
-}
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  agentModelSelectOptions,
+  type WorkspaceModelRefOption,
+} from '@/features/model-groups/model-ref-options'
 
 type AgentModelSelectProps = {
   value?: string
   onChange: (value: string) => void
 }
 
-function buildModelOptions(providers?: ModelProvider[]): ModelOption[] {
-  const seen = new Set<string>()
-  const options: ModelOption[] = []
-
-  for (const provider of providers ?? []) {
-    for (const model of provider.models ?? []) {
-      const value = (model.alias || model.name || '').trim()
-      if (!value || seen.has(value)) continue
-
-      seen.add(value)
-      options.push({
-        value,
-        label: model.alias || model.name,
-        description: model.alias ? `${model.name} · ${provider.name}` : provider.name,
-      })
-    }
-  }
-
-  return options.sort((a, b) => a.label.localeCompare(b.label))
+function ModelRefSelectItem({ option }: { option: WorkspaceModelRefOption }) {
+  const unavailable = option.unavailable
+  return (
+    <SelectItem key={option.value} value={option.value} disabled={unavailable}>
+      <div className='flex flex-col'>
+        <span className='flex items-center gap-2'>
+          {option.label}
+          {option.kind === 'group' && !unavailable && (
+            <Badge variant='secondary' className='text-[10px]'>
+              Group
+            </Badge>
+          )}
+          {unavailable && (
+            <span className='text-xs text-muted-foreground'>(unavailable)</span>
+          )}
+        </span>
+        {option.description && (
+          <span className='text-xs text-muted-foreground'>
+            {option.description}
+          </span>
+        )}
+      </div>
+    </SelectItem>
+  )
 }
 
 export function AgentModelSelect({ value, onChange }: AgentModelSelectProps) {
-  const { data, isLoading } = useModelProviders()
-  const options = useMemo(() => {
-    const configuredOptions = buildModelOptions(data?.model_providers)
-    const currentValue = value?.trim()
+  const { data: providersData, isLoading: providersLoading } =
+    useModelProviders()
+  const { data: groupsData, isLoading: groupsLoading } = useModelGroups()
+  const isLoading = providersLoading || groupsLoading
 
-    if (currentValue && !configuredOptions.some((option) => option.value === currentValue)) {
-      return [
-        ...configuredOptions,
-        {
-          value: currentValue,
-          label: currentValue,
-          description: 'Current value (not in configured providers)',
-        },
-      ]
+  const { groupOptions, modelOptions, unavailable } = useMemo(() => {
+    const options = agentModelSelectOptions(
+      providersData?.model_providers,
+      groupsData?.model_groups,
+      value
+    )
+    const groups = options.filter((option) => option.kind === 'group')
+    const models = options.filter(
+      (option) => option.kind === 'model' && !option.unavailable
+    )
+    const missing = options.find((option) => option.unavailable)
+    return {
+      groupOptions: groups.filter((option) => !option.unavailable),
+      modelOptions: models,
+      unavailable: missing,
     }
+  }, [providersData?.model_providers, groupsData?.model_groups, value])
 
-    return configuredOptions
-  }, [data?.model_providers, value])
+  const optionCount =
+    groupOptions.length + modelOptions.length + (unavailable ? 1 : 0)
 
   return (
-    <Select onValueChange={(nextValue) => nextValue && onChange(nextValue)} value={value || undefined} disabled={isLoading || options.length === 0}>
+    <Select
+      onValueChange={(nextValue) => nextValue && onChange(nextValue)}
+      value={value || undefined}
+      disabled={isLoading || optionCount === 0}
+    >
       <FormControl>
         <SelectTrigger>
-          <SelectValue placeholder={isLoading ? 'Loading models...' : 'Select a model'} />
+          <SelectValue
+            placeholder={isLoading ? 'Loading models...' : 'Select a model'}
+          />
         </SelectTrigger>
       </FormControl>
       <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            <div className='flex flex-col'>
-              <span>{option.label}</span>
-              <span className='text-xs text-muted-foreground'>{option.description}</span>
-            </div>
-          </SelectItem>
-        ))}
+        {groupOptions.length > 0 && (
+          <SelectGroup>
+            <SelectLabel>Model groups</SelectLabel>
+            {groupOptions.map((option) => (
+              <ModelRefSelectItem key={option.value} option={option} />
+            ))}
+          </SelectGroup>
+        )}
+        {modelOptions.length > 0 && (
+          <SelectGroup>
+            <SelectLabel>Models</SelectLabel>
+            {modelOptions.map((option) => (
+              <ModelRefSelectItem key={option.value} option={option} />
+            ))}
+          </SelectGroup>
+        )}
+        {unavailable && <ModelRefSelectItem option={unavailable} />}
       </SelectContent>
     </Select>
   )

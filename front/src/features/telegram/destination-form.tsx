@@ -1,21 +1,22 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import {
+  TelegramReplyMode,
+  TelegramSessionPolicy,
+  TelegramTriggerMode,
+} from '@/gen/agents/v1/telegram_pb'
+import type { AgentType } from '@/types/api'
 import { toast } from 'sonner'
 import { useAgents } from '@/api/agents'
+import { useModelGroups } from '@/api/model-groups'
 import { useModelProviders } from '@/api/model-providers'
 import {
   useCreateTelegramDestination,
   useTelegramDestination,
   useUpdateTelegramDestination,
 } from '@/api/telegram'
-import {
-  TelegramReplyMode,
-  TelegramSessionPolicy,
-  TelegramTriggerMode,
-} from '@/gen/agents/v1/telegram_pb'
 import { AGENT_TYPE_LABELS } from '@/lib/constants'
-import type { AgentType } from '@/types/api'
-import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -23,11 +24,15 @@ import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { agentModelSelectOptions } from '@/features/model-groups/model-ref-options'
 import {
   REPLY_MODE_OPTIONS,
   SESSION_POLICY_OPTIONS,
@@ -95,6 +100,7 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
   const { data: existing } = useTelegramDestination(destinationId)
   const { data: agentsData } = useAgents()
   const { data: providersData } = useModelProviders()
+  const { data: groupsData } = useModelGroups()
   const create = useCreateTelegramDestination()
   const update = useUpdateTelegramDestination()
 
@@ -128,11 +134,24 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
     })
   }
 
-  const agents = (agentsData?.agents ?? []).filter((agent) => Boolean(agent.agent_id))
+  const agents = (agentsData?.agents ?? []).filter((agent) =>
+    Boolean(agent.agent_id)
+  )
   const selectedAgent = agents.find((agent) => agent.agent_id === form.agentId)
   const selectedAgentOwnsModel = ownsModelSelection(selectedAgent?.type)
-  const modelAliases = (providersData?.model_providers ?? []).flatMap((provider) =>
-    (provider.models ?? []).map((model) => model.alias || model.name)
+  const modelRefOptions = agentModelSelectOptions(
+    providersData?.model_providers,
+    groupsData?.model_groups,
+    form.model
+  )
+  const groupModelOptions = modelRefOptions.filter(
+    (option) => option.kind === 'group' && !option.unavailable
+  )
+  const singleModelOptions = modelRefOptions.filter(
+    (option) => option.kind === 'model' && !option.unavailable
+  )
+  const unavailableModelOption = modelRefOptions.find(
+    (option) => option.unavailable
   )
 
   function set<K extends keyof FormState>(field: K, value: FormState[K]) {
@@ -140,7 +159,9 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
   }
 
   function setAgent(agentId: string) {
-    const ownsModel = ownsModelSelection(agents.find((agent) => agent.agent_id === agentId)?.type)
+    const ownsModel = ownsModelSelection(
+      agents.find((agent) => agent.agent_id === agentId)?.type
+    )
     setForm((prev) => ({
       ...prev,
       agentId,
@@ -153,7 +174,9 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
       agentId: form.agentId,
       model: selectedAgentOwnsModel ? '' : form.model,
       selectableAgentIds: parseIdList(form.selectableAgentIds),
-      selectableModels: selectedAgentOwnsModel ? [] : parseIdList(form.selectableModels),
+      selectableModels: selectedAgentOwnsModel
+        ? []
+        : parseIdList(form.selectableModels),
       triggerMode: form.triggerMode,
       sessionPolicy: form.sessionPolicy,
       allowedUserIds: parseIdList(form.allowedUserIds),
@@ -175,7 +198,10 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any)
         toast.success('Destination created')
-        navigate({ to: '/telegram-destinations/$id', params: { id: created.id } })
+        navigate({
+          to: '/telegram-destinations/$id',
+          params: { id: created.id },
+        })
       } else {
         await update.mutateAsync({
           id: destinationId,
@@ -238,7 +264,9 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                   />
                 </div>
                 <div className='space-y-2'>
-                  <Label htmlFor='destination-thread-id'>Topic ID (optional)</Label>
+                  <Label htmlFor='destination-thread-id'>
+                    Topic ID (optional)
+                  </Label>
                   <Input
                     id='destination-thread-id'
                     value={form.messageThreadId}
@@ -249,8 +277,8 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                 </div>
               </div>
               <p className='text-xs text-muted-foreground'>
-                Run <code>/where</code> in the target chat or topic to read these
-                identifiers.
+                Run <code>/where</code> in the target chat or topic to read
+                these identifiers.
                 {addressDisabled &&
                   ' The address is immutable — create a new destination to point somewhere else.'}
               </p>
@@ -259,7 +287,9 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                   <Switch
                     checked={form.inboundEnabled}
                     aria-label='Inbound enabled'
-                    onCheckedChange={(checked) => set('inboundEnabled', checked)}
+                    onCheckedChange={(checked) =>
+                      set('inboundEnabled', checked)
+                    }
                   />
                   <span className='text-sm'>Handle incoming messages</span>
                 </label>
@@ -267,7 +297,9 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                   <Switch
                     checked={form.outboundEnabled}
                     aria-label='Outbound enabled'
-                    onCheckedChange={(checked) => set('outboundEnabled', checked)}
+                    onCheckedChange={(checked) =>
+                      set('outboundEnabled', checked)
+                    }
                   />
                   <span className='text-sm'>Allow proactive sends</span>
                 </label>
@@ -286,7 +318,10 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                   value={form.agentId || undefined}
                   onValueChange={setAgent}
                 >
-                  <SelectTrigger id='destination-agent' aria-label='Default agent'>
+                  <SelectTrigger
+                    id='destination-agent'
+                    aria-label='Default agent'
+                  >
                     <SelectValue placeholder='Select an agent' />
                   </SelectTrigger>
                   <SelectContent>
@@ -302,21 +337,54 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                 </p>
               </div>
               <div className='space-y-2'>
-                <Label htmlFor='destination-model'>Model override (optional)</Label>
+                <Label htmlFor='destination-model'>
+                  Model override (optional)
+                </Label>
                 <Select
                   value={form.model || undefined}
                   onValueChange={(value) => set('model', value)}
                   disabled={selectedAgentOwnsModel}
                 >
-                  <SelectTrigger id='destination-model' aria-label='Model override'>
+                  <SelectTrigger
+                    id='destination-model'
+                    aria-label='Model override'
+                  >
                     <SelectValue placeholder="Inherit the agent's model" />
                   </SelectTrigger>
                   <SelectContent>
-                    {modelAliases.map((alias) => (
-                      <SelectItem key={alias} value={alias}>
-                        {alias}
+                    {unavailableModelOption && (
+                      <SelectItem value={unavailableModelOption.value} disabled>
+                        {unavailableModelOption.label} (unavailable)
                       </SelectItem>
-                    ))}
+                    )}
+                    {groupModelOptions.length > 0 && (
+                      <SelectGroup>
+                        <SelectLabel>Model groups</SelectLabel>
+                        {groupModelOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            <span className='flex items-center gap-2'>
+                              {option.label}
+                              <Badge
+                                variant='secondary'
+                                className='text-[10px]'
+                              >
+                                Group
+                              </Badge>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    )}
+                    {singleModelOptions.length > 0 && (
+                      <SelectGroup>
+                        <SelectLabel>Models</SelectLabel>
+                        {singleModelOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -340,16 +408,16 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                     id='destination-selectable-models'
                     value={form.selectableModels}
                     onChange={(e) => set('selectableModels', e.target.value)}
-                    placeholder='leave empty to lock the model'
+                    placeholder='model aliases or group:<id>, leave empty to lock'
                     disabled={selectedAgentOwnsModel}
                   />
                 </div>
               </div>
               {selectedAgentOwnsModel && (
                 <p className='text-sm text-muted-foreground'>
-                  {AGENT_TYPE_LABELS[selectedAgent?.type ?? '']} uses the model in
-                  its ButterBox binding, so Telegram model switching is locked while this Agent is
-                  active.
+                  {AGENT_TYPE_LABELS[selectedAgent?.type ?? '']} uses the model
+                  in its ButterBox binding, so Telegram model switching is
+                  locked while this Agent is active.
                 </p>
               )}
             </CardContent>
@@ -373,7 +441,10 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                   </SelectTrigger>
                   <SelectContent>
                     {TRIGGER_MODE_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={String(option.value)}>
+                      <SelectItem
+                        key={option.value}
+                        value={String(option.value)}
+                      >
                         {option.label}
                       </SelectItem>
                     ))}
@@ -381,19 +452,27 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                 </Select>
               </div>
               <div className='space-y-2'>
-                <Label htmlFor='destination-session'>Conversation history</Label>
+                <Label htmlFor='destination-session'>
+                  Conversation history
+                </Label>
                 <Select
                   value={String(form.sessionPolicy)}
                   onValueChange={(value) =>
                     set('sessionPolicy', Number(value) as TelegramSessionPolicy)
                   }
                 >
-                  <SelectTrigger id='destination-session' aria-label='Conversation history'>
+                  <SelectTrigger
+                    id='destination-session'
+                    aria-label='Conversation history'
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {SESSION_POLICY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={String(option.value)}>
+                      <SelectItem
+                        key={option.value}
+                        value={String(option.value)}
+                      >
                         {option.label}
                       </SelectItem>
                     ))}
@@ -408,12 +487,18 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                     set('replyMode', Number(value) as TelegramReplyMode)
                   }
                 >
-                  <SelectTrigger id='destination-reply' aria-label='Reply style'>
+                  <SelectTrigger
+                    id='destination-reply'
+                    aria-label='Reply style'
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {REPLY_MODE_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={String(option.value)}>
+                      <SelectItem
+                        key={option.value}
+                        value={String(option.value)}
+                      >
                         {option.label}
                       </SelectItem>
                     ))}
@@ -422,7 +507,9 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
               </div>
               <div className='grid gap-4 sm:grid-cols-2'>
                 <div className='space-y-2'>
-                  <Label htmlFor='destination-allowed-users'>Allowed user IDs</Label>
+                  <Label htmlFor='destination-allowed-users'>
+                    Allowed user IDs
+                  </Label>
                   <Input
                     id='destination-allowed-users'
                     value={form.allowedUserIds}
@@ -443,7 +530,8 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                 </div>
               </div>
               <p className='text-xs text-muted-foreground'>
-                Controllers must also appear in the allowed list when one is set.
+                Controllers must also appear in the allowed list when one is
+                set.
               </p>
               <label className='flex items-center gap-2'>
                 <Switch
@@ -451,16 +539,24 @@ export function TelegramDestinationForm({ mode }: { mode: 'create' | 'edit' }) {
                   aria-label='Debug by default'
                   onCheckedChange={(checked) => set('debugDefault', checked)}
                 />
-                <span className='text-sm'>Start new sessions with debug output</span>
+                <span className='text-sm'>
+                  Start new sessions with debug output
+                </span>
               </label>
             </CardContent>
           </Card>
 
           <div className='flex justify-end gap-2'>
-            <Button variant='outline' onClick={() => navigate({ to: '/telegram-channels' })}>
+            <Button
+              variant='outline'
+              onClick={() => navigate({ to: '/telegram-channels' })}
+            >
               Cancel
             </Button>
-            <Button onClick={submit} disabled={create.isPending || update.isPending}>
+            <Button
+              onClick={submit}
+              disabled={create.isPending || update.isPending}
+            >
               Save
             </Button>
           </div>

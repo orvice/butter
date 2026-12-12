@@ -60,6 +60,7 @@ func newLifecycleService(t *testing.T) *Service {
 	svc, err := NewService(context.Background(),
 		[]agentsv1.Agent{lifecycleAgent("mcp-agent")},
 		lifecycleProviders(),
+		nil,
 		[]agentsv1.MCPServer{lifecycleMCPServer()},
 		nil, nil,
 		session.InMemoryService(), nil, nil,
@@ -140,6 +141,7 @@ func TestReloadReplacesAgentMCPResources(t *testing.T) {
 	if err := svc.ReloadProtoAgents(context.Background(),
 		[]agentsv1.Agent{lifecycleAgent("mcp-agent")},
 		lifecycleProviders(),
+		nil,
 		[]agentsv1.MCPServer{lifecycleMCPServer()},
 		nil,
 	); err != nil {
@@ -165,7 +167,7 @@ func TestReloadClosesResourcesOfRemovedAgents(t *testing.T) {
 	svc := newLifecycleService(t)
 	old := resourcesOf(t, svc, "mcp-agent")
 
-	if err := svc.ReloadProtoAgents(context.Background(), nil, lifecycleProviders(), nil, nil); err != nil {
+	if err := svc.ReloadProtoAgents(context.Background(), nil, lifecycleProviders(), nil, nil, nil); err != nil {
 		t.Fatalf("ReloadProtoAgents: %v", err)
 	}
 	if _, ok := old.Acquire(); ok {
@@ -225,6 +227,7 @@ func TestBuildOverriddenAgentSharesAndRetiresResources(t *testing.T) {
 	if err := svc.ReloadProtoAgents(context.Background(),
 		[]agentsv1.Agent{lifecycleAgent("mcp-agent")},
 		lifecycleProviders(),
+		nil,
 		[]agentsv1.MCPServer{lifecycleMCPServer()},
 		nil,
 	); err != nil {
@@ -243,6 +246,7 @@ func TestRunAfterCloseRejectsNewTurns(t *testing.T) {
 	svc, err := NewService(context.Background(),
 		[]agentsv1.Agent{lifecycleAgent("mcp-agent")},
 		lifecycleProviders(),
+		nil,
 		[]agentsv1.MCPServer{lifecycleMCPServer()},
 		nil, nil,
 		session.InMemoryService(), nil, nil,
@@ -319,7 +323,7 @@ func (m *blockedTestModel) GenerateContent(_ context.Context, _ *model.LLMReques
 // A turn whose builder lookup is in flight when Close lands must be refused
 // when it comes back, not admitted against a registry that no longer exists.
 func TestRunBlockedInBuilderLookupIsRefusedWhenCloseLands(t *testing.T) {
-	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -368,7 +372,7 @@ func TestRunBlockedInBuilderLookupIsRefusedWhenCloseLands(t *testing.T) {
 // A turn admitted before Close keeps its lease and finishes normally: shutdown
 // retires the lease but does not yank it away from work already in progress.
 func TestRunAdmittedBeforeCloseCompletes(t *testing.T) {
-	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -450,7 +454,7 @@ func TestAdmissionRefusesTurnClosedWithoutGenerationChange(t *testing.T) {
 // generation, which would hide the admission decision behind a stale-snapshot
 // retry. The state modelled is the one Close publishes under s.mu.
 func TestRunInFlightBeforeAdmissionIsRefusedWhenCloseLands(t *testing.T) {
-	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(context.Background(), nil, lifecycleProviders(), nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

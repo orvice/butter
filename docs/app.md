@@ -112,6 +112,7 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 - **安全日志**：每次受管 model callback 在 ContextGuard 前记录 Agent、strategy、实际 Model ID、`agent|model|embedded|fallback` 来源、两个配置值与 Effective Context Window；不记录 prompt、summary、state、tool 或消息 payload。
 - **OpenAI 兼容性**：运行时使用 ADK Go v2.8 原生 `openaimodel`，Provider 可选择 Chat Completions 或 Responses API。v2.1.0 时的迁移评估和历史限制见 `docs/research/adk-go-v2.1-openai.md`。
 - **Langfuse Tracing**：运行时初始化 Langfuse plugin 支持模型调用追踪。
+- **Model Group（模型组）**：在同一 Workspace 内把多个 Provider 上的**实际模型名**组成有序 failover 池，对外用一个固定引用 `group:<group_id>` 选择（`group_id` 为服务端生成的 UUID，显示名称可改且不参与引用）。Dashboard 在 `/model-groups` 提供列表、创建与编辑页（成员顺序、`first_output_timeout_seconds`，0 表示默认 60 秒，上限 3600）。产品侧每个模型选择器都会列出 Model Group（与 alias 并列）；具体选择器 UI 由并行中的前端票完善。运行时按 **Group Rotation** 在每次 `GenerateContent` 开始时轮换起始成员（含 tool 结果后的新一轮）；仅在尚未向下游输出 text 或 function-call 之前，才在成员之间做 **Pre-output Failover**（连接错误、首包超时、429/5xx、鉴权失败、不可用模型，以及上下文/图片/工具相关的明确 4xx 等，见 ADR-0019）。一旦已有输出，错误原样中断，不会换成员重放。全部成员在输出前失败时返回 `group <name> exhausted: [provider/model: reason, …]`。**Group Context Capacity** 取各成员已知容量的最小值（未知成员不参与；全无已知值时与单模型相同回退 128,000）；Agent Context Override 仍优先。成员 LLM 关闭 SDK 自动重试；直接选中的单模型保持原有重试策略。删除组或改动 Provider/模型若会破坏引用或成员解析，会被拒绝并列出关联资源或组名。
 
 ## 3. MCP 工具集
 

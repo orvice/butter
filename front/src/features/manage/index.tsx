@@ -20,6 +20,7 @@ import {
   Globe,
   KeyRound,
   Laptop,
+  Layers,
   ListTree,
   Monitor,
   Moon,
@@ -137,6 +138,13 @@ const MODEL_SECTIONS: ManageSection[] = [
         description: 'Manage provider credentials and available model aliases.',
         to: '/model-providers',
         icon: Workflow,
+      },
+      {
+        title: 'Model Groups',
+        description:
+          'Configure ordered failover rotations across provider models.',
+        to: '/model-groups',
+        icon: Layers,
       },
       {
         title: 'Remote Agents',

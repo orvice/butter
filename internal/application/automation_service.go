@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/transport/connectx"
@@ -30,13 +31,14 @@ const removedForumEventTrigger = int32(4)
 // AutomationServiceServer implements workspace-scoped automation CRUD,
 // manual execution, and run history APIs.
 type AutomationServiceServer struct {
-	mu        sync.RWMutex
-	defRepo   runtimeautomation.DefinitionRepo
-	runRepo   runtimeautomation.RunRepo
-	stepRepo  runtimeautomation.StepRunRepo
-	engine    *runtimeautomation.Engine
-	scheduler *runtimeautomation.Scheduler
-	agent     automationAgentValidator
+	mu          sync.RWMutex
+	defRepo     runtimeautomation.DefinitionRepo
+	runRepo     runtimeautomation.RunRepo
+	stepRepo    runtimeautomation.StepRunRepo
+	engine      *runtimeautomation.Engine
+	scheduler   *runtimeautomation.Scheduler
+	agent       automationAgentValidator
+	modelGroups configrepo.ModelGroupRepository
 	// telegramRepo resolves TELEGRAM_DESTINATION delivery references so an
 	// automation cannot be saved pointing at an address that cannot receive it.
 	telegramRepo telegramrepo.Repository
@@ -68,6 +70,13 @@ func (s *AutomationServiceServer) SetScheduler(scheduler *runtimeautomation.Sche
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.scheduler = scheduler
+}
+
+// SetModelGroupRepo wires workspace model groups for group: model_override validation.
+func (s *AutomationServiceServer) SetModelGroupRepo(repo configrepo.ModelGroupRepository) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.modelGroups = repo
 }
 
 // SetTelegramRepo wires Telegram Destination resolution after bootstrap.
@@ -188,7 +197,10 @@ func (s *AutomationServiceServer) createAutomation(ctx context.Context, a *agent
 	now := timestamppb.New(time.Now().UTC())
 	a.CreatedAt = now
 	a.UpdatedAt = now
-	if err := validateAutomation(a, agent); err != nil {
+	s.mu.RLock()
+	groupRepo := s.modelGroups
+	s.mu.RUnlock()
+	if err := validateAutomation(ctx, a, agent, groupRepo); err != nil {
 		return nil, err
 	}
 	if err := s.validateDelivery(ctx, wsID, a.GetDelivery()); err != nil {
@@ -361,7 +373,10 @@ func (s *AutomationServiceServer) updateAutomation(ctx context.Context, name, ex
 		next.WorkspaceId = wsID
 		next.Version = ""
 		next.UpdatedAt = timestamppb.Now()
-		if err := validateAutomation(next, agent); err != nil {
+		s.mu.RLock()
+		groupRepo := s.modelGroups
+		s.mu.RUnlock()
+		if err := validateAutomation(ctx, next, agent, groupRepo); err != nil {
 			return nil, err
 		}
 		// Only a changed target is re-resolved: disabling or editing an
@@ -481,7 +496,7 @@ func (s *AutomationServiceServer) ListAutomationStepRuns(ctx context.Context, re
 	return connect.NewResponse(&agentsv1.ListAutomationStepRunsResponse{StepRuns: stepRuns}), nil
 }
 
-func validateAutomation(a *agentsv1.Automation, agent automationAgentValidator) error {
+func validateAutomation(ctx context.Context, a *agentsv1.Automation, agent automationAgentValidator, groups configrepo.ModelGroupRepository) error {
 	if strings.TrimSpace(a.GetName()) == "" {
 		return connectx.RequiredArgument("automation.name")
 	}
@@ -557,6 +572,10 @@ func validateAutomation(a *agentsv1.Automation, agent automationAgentValidator) 
 					return connectx.InvalidArgument(fmt.Sprintf("automation.steps[%d].invoke_agent.agent_id", i), fmt.Sprintf("agent %q does not exist in workspace %q", agentID, a.GetWorkspaceId()))
 				}
 				invoke.AgentName = name
+			}
+			if err := ValidateWorkspaceGroupModelRef(ctx, a.GetWorkspaceId(), invoke.GetModelOverride(),
+				fmt.Sprintf("automation.steps[%d].invoke_agent.model_override", i), groups); err != nil {
+				return err
 			}
 		case agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_CALL_WEBHOOK:
 			if strings.TrimSpace(step.GetCallWebhook().GetUrl()) == "" {

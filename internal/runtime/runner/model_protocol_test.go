@@ -33,7 +33,7 @@ func TestModelOverrideRetainsProviderProtocolForDuplicateModelIDs(t *testing.T) 
 		{Name: "chat", Type: "openai", ApiKey: "test-only", BaseUrl: chat.URL(), Models: []*agentsv1.ModelConfig{{Name: "shared-model", Alias: "chat-alias"}}},
 		{Name: "responses", Type: "openai", ApiKey: "test-only", BaseUrl: responses.URL, OpenaiApi: "responses", Models: []*agentsv1.ModelConfig{{Name: "shared-model", Alias: "responses-alias"}}},
 	}
-	svc, err := NewService(t.Context(), agents, providers, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+	svc, err := NewService(t.Context(), agents, providers, nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -106,7 +106,7 @@ func (h *a2uiHarness) build(agents []agentsv1.Agent, models []string) *gin.Engin
 		modelCfgs = append(modelCfgs, &agentsv1.ModelConfig{Name: m})
 	}
 	providers := []agentsv1.ModelProvider{{Name: "fake", Type: "openai", BaseUrl: h.backend.URL(), Models: modelCfgs}}
-	svc, err := runner.NewServiceWithMCPHTTPClientFactory(context.Background(), agents, providers,
+	svc, err := runner.NewServiceWithMCPHTTPClientFactory(context.Background(), agents, providers, nil,
 		nil, nil, nil, h.sessions, nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil, h.boxBuilders)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -165,7 +165,7 @@ func (h *a2uiHarness) build(agents []agentsv1.Agent, models []string) *gin.Engin
 // after an agent is saved does.
 func (h *a2uiHarness) reload(agents []agentsv1.Agent) {
 	h.t.Helper()
-	if err := h.runner.ReloadProtoAgents(context.Background(), agents, h.providers, nil, nil); err != nil {
+	if err := h.runner.ReloadProtoAgents(context.Background(), agents, h.providers, nil, nil, nil); err != nil {
 		h.t.Fatalf("reload: %v", err)
 	}
 	h.repo.agents = nil

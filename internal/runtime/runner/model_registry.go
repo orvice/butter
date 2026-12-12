@@ -5,10 +5,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"charm.land/catwalk/pkg/embedded"
 	"github.com/achetronic/adk-utils-go/plugin/contextguard"
 
+	internalagent "go.orx.me/apps/butter/internal/agent"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -71,6 +73,9 @@ func (r *embeddedModelRegistry) resolveContextWindow(modelID string) (int, conte
 type configuredModelRegistry struct {
 	fallback       contextguard.ModelRegistry
 	contextWindows map[string]int
+	// turnGroupWindow is set before each model call when the turn selects a
+	// group ref (default or override) so ContextWindow ignores the serving member.
+	turnGroupWindow atomic.Int64
 }
 
 var _ contextguard.ModelRegistry = (*configuredModelRegistry)(nil)
@@ -153,9 +158,24 @@ func (r *configuredModelRegistry) Resolve(modelID string, agentOverride int) con
 }
 
 func (r *configuredModelRegistry) ContextWindow(modelID string) int {
+	if v := r.turnGroupWindow.Load(); v > 0 {
+		return int(v)
+	}
 	return r.Resolve(modelID, 0).EffectiveContextWindow
+}
+
+func (r *configuredModelRegistry) setTurnGroupWindow(cap int) {
+	if cap <= 0 {
+		r.turnGroupWindow.Store(0)
+		return
+	}
+	r.turnGroupWindow.Store(int64(cap))
 }
 
 func (r *configuredModelRegistry) DefaultMaxTokens(modelID string) int {
 	return r.fallback.DefaultMaxTokens(modelID)
+}
+
+func (r *configuredModelRegistry) groupCapacityForGroup(modelRef, workspaceID string, groups []agentsv1.ModelGroup, providers []agentsv1.ModelProvider, embeddedLookup func(string) int) (int, error) {
+	return internalagent.GroupContextWindowCapacity(modelRef, workspaceID, groups, providers, embeddedLookup)
 }

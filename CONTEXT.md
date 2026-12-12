@@ -33,8 +33,36 @@ The threshold ContextGuard value stored in `context_guard.max_tokens`. It overri
 _Avoid_: maximum output tokens
 
 **Effective Context Window**:
-The input-context value ContextGuard uses after resolving the Agent Context Override, configured Model Context Capacity, embedded model metadata, and the 128,000-token unknown-model fallback in that order.
+The input-context value ContextGuard uses after resolving the Agent Context Override, configured Model Context Capacity, embedded model metadata, and the 128,000-token unknown-model fallback in that order. When the selected model is a Group Reference, Group Context Capacity supplies the configured- and embedded-metadata tiers for that ref before the global unknown-model fallback.
 _Avoid_: provider hard limit
+
+**Model Group**:
+A workspace-scoped, ordered pool of provider models that Butter treats as one selectable model. Runtime picks a starting member by Group Rotation, then may perform Pre-output Failover across the remaining members for a single generation.
+_Avoid_: model pool, load balancer
+
+**Group Member**:
+One row in a Model Group: a Model Provider name in the same Workspace paired with that provider's actual ModelConfig name (never an alias). Membership survives alias edits because refs bind to model names.
+_Avoid_: group model alias
+
+**Group Reference**:
+The string `group:<group_id>` that selects a Model Group anywhere a model reference is accepted. `group_id` is server-generated and immutable; the group's display name is not part of the ref.
+_Avoid_: group name as ref
+
+**Group Rotation**:
+Process-local, fair rotation across a group's members at generation start. One ticket advances per `GenerateContent` call (each tool-result round is its own call). Every Agent in the Workspace that shares the group shares one cursor for that `(workspace, group_id)`.
+_Avoid_: per-request random, weighted routing
+
+**Pre-output Failover**:
+Within one generation, trying the next Group Member only while no text or function-call part has been yielded downstream yet. After output starts, errors pass through as an interruption with no replay on another member.
+_Avoid_: retry after partial stream
+
+**First-Output Timeout**:
+Per-member attempt limit while waiting for the first text or function-call part of a generation. Configured per Model Group; zero means the default of 60 seconds (maximum 3600).
+_Avoid_: whole-turn timeout
+
+**Group Context Capacity**:
+The input-context metadata Butter uses for a Group Reference: the minimum known Model Context Capacity and embedded context window across the group's members. Members with unknown capacity are skipped and do not lower the minimum; when no member has a known capacity, Butter uses the same 128,000-token unknown-model fallback as a single model. Agent Context Override still takes precedence over Group Context Capacity exactly as for a single model.
+_Avoid_: sum of member windows, maximum member capacity
 
 **Git Host**:
 A platform-admin-configured Git service endpoint (GitHub, GitHub Enterprise, GitLab, or self-hosted GitLab) with a fixed API base URL. Workspaces bind repositories only on configured hosts; workspace input can never introduce an arbitrary URL.

@@ -12,7 +12,7 @@ import (
 )
 
 type AppConfig struct {
-	// Agents, Channels, ModelProviders, MCPServerConfigs, and RemoteAgents are
+	// Agents, Channels, ModelProviders, ModelGroups, MCPServerConfigs, and RemoteAgents are
 	// NOT configuration inputs — they are the flattened runtime snapshot of the
 	// persisted configs, rebuilt from the config store on every reload (see
 	// app.ConfigStore.SyncToConfig). Anything YAML supplied here would be
@@ -22,6 +22,7 @@ type AppConfig struct {
 	Agents           []agentsv1.Agent         `yaml:"-"`
 	Channels         []agentsv1.AgentChannel  `yaml:"-"`
 	ModelProviders   []agentsv1.ModelProvider `yaml:"-"`
+	ModelGroups      []agentsv1.ModelGroup    `yaml:"-"`
 	MCPServerConfigs []agentsv1.MCPServer     `yaml:"-"`
 	RemoteAgents     []agentsv1.RemoteAgent   `yaml:"-"`
 

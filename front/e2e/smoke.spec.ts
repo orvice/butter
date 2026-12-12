@@ -197,6 +197,8 @@ test.describe('Authenticated pages smoke test', () => {
     { path: '/mcp-servers/create', name: 'Create MCP Server' },
     { path: '/model-providers', name: 'Model Providers' },
     { path: '/model-providers/create', name: 'Create Model Provider' },
+    { path: '/model-groups', name: 'Model Groups' },
+    { path: '/model-groups/create', name: 'Create Model Group' },
     { path: '/remote-agents', name: 'Remote Agents' },
     { path: '/remote-agents/create', name: 'Create Remote Agent' },
     { path: '/telegram-channels', name: 'Telegram Channels' },
