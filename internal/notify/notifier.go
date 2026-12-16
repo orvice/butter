@@ -185,14 +185,17 @@ func (s *Sender) sendBark(ctx context.Context, target *agentsv1.BarkNotifyTarget
 
 	const maxBodyRead = 4096
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyRead))
-	var result struct {
-		Code    *int   `json:"code"`
-		Message string `json:"message"`
-	}
-	hasResult := json.Unmarshal(respBody, &result) == nil
+	// Decode into raw fields so a present-but-invalid "code" (null, a string,
+	// a float, ...) is distinguishable from an absent one: only an absent
+	// "code", or a body that is not a JSON object, is tolerated on 2xx.
+	var fields map[string]json.RawMessage
+	isObject := json.Unmarshal(respBody, &fields) == nil && fields != nil
 	message := ""
-	if hasResult {
-		message = strings.TrimSpace(result.Message)
+	if isObject {
+		var m string
+		if raw, ok := fields["message"]; ok && json.Unmarshal(raw, &m) == nil {
+			message = strings.TrimSpace(m)
+		}
 	}
 	if resp.StatusCode >= 300 {
 		if message != "" {
@@ -200,11 +203,26 @@ func (s *Sender) sendBark(ctx context.Context, target *agentsv1.BarkNotifyTarget
 		}
 		return fmt.Errorf("bark request returned status %d", resp.StatusCode)
 	}
-	if hasResult && result.Code != nil && *result.Code != 200 {
+	if !isObject {
+		return nil
+	}
+	rawCode, hasCode := fields["code"]
+	if !hasCode {
+		return nil
+	}
+	code, err := strconv.ParseInt(strings.TrimSpace(string(rawCode)), 10, 64)
+	if err != nil {
+		// null, a string, a float or any other non-integer value.
 		if message != "" {
-			return fmt.Errorf("bark request failed with code %d: %s", *result.Code, message)
+			return fmt.Errorf("bark response has invalid code: %s", message)
 		}
-		return fmt.Errorf("bark request failed with code %d", *result.Code)
+		return fmt.Errorf("bark response has invalid code")
+	}
+	if code != 200 {
+		if message != "" {
+			return fmt.Errorf("bark request failed with code %d: %s", code, message)
+		}
+		return fmt.Errorf("bark request failed with code %d", code)
 	}
 	return nil
 }

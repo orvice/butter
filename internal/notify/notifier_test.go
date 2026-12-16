@@ -245,6 +245,14 @@ func TestSendBarkReportsFailures(t *testing.T) {
 		{"http status", http.StatusBadRequest, `{"code":400,"message":"failed to push"}`, "failed to push"},
 		{"http status without body", http.StatusInternalServerError, ``, "500"},
 		{"json code", http.StatusOK, `{"code":400,"message":"device key invalid"}`, "device key invalid"},
+		{"null code", http.StatusOK, `{"code":null,"message":"null code reported"}`, "invalid code"},
+		{"null code without message", http.StatusOK, `{"code":null}`, "invalid code"},
+		{"string code", http.StatusOK, `{"code":"200","message":"string code reported"}`, "invalid code"},
+		{"float code", http.StatusOK, `{"code":200.5}`, "invalid code"},
+		{"bool code", http.StatusOK, `{"code":true}`, "invalid code"},
+		{"object code", http.StatusOK, `{"code":{"a":1},"message":"object code"}`, "invalid code"},
+		{"zero code", http.StatusOK, `{"code":0,"message":"zero code"}`, "code 0"},
+		{"invalid code with non-string message", http.StatusOK, `{"code":null,"message":5}`, "invalid code"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -261,6 +269,32 @@ func TestSendBarkReportsFailures(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), "secret-key") {
 				t.Fatalf("error leaks device key: %v", err)
+			}
+		})
+	}
+}
+
+// Responses that carry no "code" at all, or are not a JSON object, are not
+// failures on a 2xx: only a present, valid-and-not-200 or invalid code is.
+func TestSendBarkAcceptsResponsesWithoutCode(t *testing.T) {
+	for name, response := range map[string]string{
+		"empty body":     ``,
+		"no code field":  `{"message":"success"}`,
+		"empty object":   `{}`,
+		"not json":       `OK`,
+		"json array":     `[{"code":400}]`,
+		"json null":      `null`,
+		"code 200":       `{"code":200,"message":"success"}`,
+		"non-string msg": `{"code":200,"message":5}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got barkCapture
+			server := barkServer(t, &got, http.StatusOK, response)
+			defer server.Close()
+			err := NewSender(server.Client()).Send(context.Background(), "ws-test",
+				barkTarget(&agentsv1.BarkNotifyTarget{ServerUrl: server.URL, DeviceKey: "secret-key"}), Message{Text: "hi"})
+			if err != nil {
+				t.Fatalf("expected success, got %v", err)
 			}
 		})
 	}
