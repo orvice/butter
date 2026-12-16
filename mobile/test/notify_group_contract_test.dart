@@ -49,6 +49,31 @@ void main() {
         expect(await c.delete(name), isTrue);
       });
 
+      test('creates and reads back a bark target', () async {
+        final c = NotifyGroupController(
+          newApi: () => ButterApi(ServerAddress.parse(base, allowHttp: true)),
+          token: token,
+          workspaceId: workspace,
+          onUnauthenticated: () {},
+        );
+        addTearDown(c.dispose);
+        final name = 'contract-bark-${DateTime.now().millisecondsSinceEpoch}';
+        final draft = NotifyGroupDraft.create()
+          ..name = name
+          ..targets.add(
+            NotifyTargetDraft(type: NotifyTargetType.NOTIFY_TARGET_TYPE_BARK)
+              ..barkDeviceKey = 'contract-key'
+              ..barkLevel = 'timeSensitive'
+              ..barkUrl = 'myapp://open',
+          );
+        expect(await c.create(draft.build()), isTrue, reason: c.writeError);
+        final saved = c.items.firstWhere((g) => g.name == name).targets.single;
+        expect(saved.type, NotifyTargetType.NOTIFY_TARGET_TYPE_BARK);
+        expect(saved.bark.deviceKey, 'contract-key');
+        expect(saved.bark.level, 'timeSensitive');
+        expect(await c.delete(name), isTrue);
+      });
+
       test('rejects legacy telegram bot_token on create', () async {
         final c = NotifyGroupController(
           newApi: () => ButterApi(ServerAddress.parse(base, allowHttp: true)),

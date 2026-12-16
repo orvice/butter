@@ -235,6 +235,7 @@ const NotifyTargetType$json = {
     {'1': 'NOTIFY_TARGET_TYPE_TELEGRAM', '2': 1},
     {'1': 'NOTIFY_TARGET_TYPE_LARK_WEBHOOK', '2': 2},
     {'1': 'NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK', '2': 3},
+    {'1': 'NOTIFY_TARGET_TYPE_BARK', '2': 4},
   ],
 };
 
@@ -242,7 +243,8 @@ const NotifyTargetType$json = {
 final $typed_data.Uint8List notifyTargetTypeDescriptor = $convert.base64Decode(
     'ChBOb3RpZnlUYXJnZXRUeXBlEiIKHk5PVElGWV9UQVJHRVRfVFlQRV9VTlNQRUNJRklFRBAAEh'
     '8KG05PVElGWV9UQVJHRVRfVFlQRV9URUxFR1JBTRABEiMKH05PVElGWV9UQVJHRVRfVFlQRV9M'
-    'QVJLX1dFQkhPT0sQAhImCiJOT1RJRllfVEFSR0VUX1RZUEVfRElTQ09SRF9XRUJIT09LEAM=');
+    'QVJLX1dFQkhPT0sQAhImCiJOT1RJRllfVEFSR0VUX1RZUEVfRElTQ09SRF9XRUJIT09LEAMSGw'
+    'oXTk9USUZZX1RBUkdFVF9UWVBFX0JBUksQBA==');
 
 @$core.Deprecated('Use agentDescriptor instead')
 const Agent$json = {
@@ -1173,6 +1175,52 @@ final $typed_data.Uint8List modelProviderDescriptor = $convert.base64Decode(
     'FwaRgGIAEoCUIk+kIhch9SAFIQY2hhdF9jb21wbGV0aW9uc1IJcmVzcG9uc2VzUglvcGVuYWlB'
     'cGkSIQoMd29ya3NwYWNlX2lkGGQgASgJUgt3b3Jrc3BhY2VJZA==');
 
+@$core.Deprecated('Use modelGroupMemberDescriptor instead')
+const ModelGroupMember$json = {
+  '1': 'ModelGroupMember',
+  '2': [
+    {'1': 'provider', '3': 1, '4': 1, '5': 9, '10': 'provider'},
+    {'1': 'model', '3': 2, '4': 1, '5': 9, '10': 'model'},
+  ],
+};
+
+/// Descriptor for `ModelGroupMember`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelGroupMemberDescriptor = $convert.base64Decode(
+    'ChBNb2RlbEdyb3VwTWVtYmVyEhoKCHByb3ZpZGVyGAEgASgJUghwcm92aWRlchIUCgVtb2RlbB'
+    'gCIAEoCVIFbW9kZWw=');
+
+@$core.Deprecated('Use modelGroupDescriptor instead')
+const ModelGroup$json = {
+  '1': 'ModelGroup',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'members',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.agents.v1.ModelGroupMember',
+      '10': 'members'
+    },
+    {
+      '1': 'first_output_timeout_seconds',
+      '3': 4,
+      '4': 1,
+      '5': 13,
+      '10': 'firstOutputTimeoutSeconds'
+    },
+    {'1': 'workspace_id', '3': 100, '4': 1, '5': 9, '10': 'workspaceId'},
+  ],
+};
+
+/// Descriptor for `ModelGroup`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelGroupDescriptor = $convert.base64Decode(
+    'CgpNb2RlbEdyb3VwEhkKCGdyb3VwX2lkGAEgASgJUgdncm91cElkEhIKBG5hbWUYAiABKAlSBG'
+    '5hbWUSNQoHbWVtYmVycxgDIAMoCzIbLmFnZW50cy52MS5Nb2RlbEdyb3VwTWVtYmVyUgdtZW1i'
+    'ZXJzEj8KHGZpcnN0X291dHB1dF90aW1lb3V0X3NlY29uZHMYBCABKA1SGWZpcnN0T3V0cHV0VG'
+    'ltZW91dFNlY29uZHMSIQoMd29ya3NwYWNlX2lkGGQgASgJUgt3b3Jrc3BhY2VJZA==');
+
 @$core.Deprecated('Use notifyGroupDescriptor instead')
 const NotifyGroup$json = {
   '1': 'NotifyGroup',
@@ -1257,6 +1305,14 @@ const NotifyTarget$json = {
       '10': 'discord'
     },
     {
+      '1': 'bark',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.BarkNotifyTarget',
+      '10': 'bark'
+    },
+    {
       '1': 'metadata',
       '3': 10,
       '4': 3,
@@ -1285,9 +1341,10 @@ final $typed_data.Uint8List notifyTargetDescriptor = $convert.base64Decode(
     'Cgh0ZWxlZ3JhbRgEIAEoCzIfLmFnZW50cy52MS5UZWxlZ3JhbU5vdGlmeVRhcmdldFIIdGVsZW'
     'dyYW0SLwoEbGFyaxgFIAEoCzIbLmFnZW50cy52MS5MYXJrTm90aWZ5VGFyZ2V0UgRsYXJrEjgK'
     'B2Rpc2NvcmQYBiABKAsyHi5hZ2VudHMudjEuRGlzY29yZE5vdGlmeVRhcmdldFIHZGlzY29yZB'
-    'JBCghtZXRhZGF0YRgKIAMoCzIlLmFnZW50cy52MS5Ob3RpZnlUYXJnZXQuTWV0YWRhdGFFbnRy'
-    'eVIIbWV0YWRhdGEaOwoNTWV0YWRhdGFFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZR'
-    'gCIAEoCVIFdmFsdWU6AjgB');
+    'IvCgRiYXJrGAcgASgLMhsuYWdlbnRzLnYxLkJhcmtOb3RpZnlUYXJnZXRSBGJhcmsSQQoIbWV0'
+    'YWRhdGEYCiADKAsyJS5hZ2VudHMudjEuTm90aWZ5VGFyZ2V0Lk1ldGFkYXRhRW50cnlSCG1ldG'
+    'FkYXRhGjsKDU1ldGFkYXRhRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlS'
+    'BXZhbHVlOgI4AQ==');
 
 @$core.Deprecated('Use telegramNotifyTargetDescriptor instead')
 const TelegramNotifyTarget$json = {
@@ -1366,3 +1423,24 @@ final $typed_data.Uint8List discordNotifyTargetDescriptor = $convert.base64Decod
     'ChNEaXNjb3JkTm90aWZ5VGFyZ2V0Eh8KC3dlYmhvb2tfdXJsGAEgASgJUgp3ZWJob29rVXJsEh'
     'oKCHVzZXJuYW1lGAIgASgJUgh1c2VybmFtZRIdCgphdmF0YXJfdXJsGAMgASgJUglhdmF0YXJV'
     'cmwSGwoJdGhyZWFkX2lkGAQgASgJUgh0aHJlYWRJZA==');
+
+@$core.Deprecated('Use barkNotifyTargetDescriptor instead')
+const BarkNotifyTarget$json = {
+  '1': 'BarkNotifyTarget',
+  '2': [
+    {'1': 'server_url', '3': 1, '4': 1, '5': 9, '10': 'serverUrl'},
+    {'1': 'device_key', '3': 2, '4': 1, '5': 9, '10': 'deviceKey'},
+    {'1': 'group', '3': 3, '4': 1, '5': 9, '10': 'group'},
+    {'1': 'level', '3': 4, '4': 1, '5': 9, '10': 'level'},
+    {'1': 'sound', '3': 5, '4': 1, '5': 9, '10': 'sound'},
+    {'1': 'icon', '3': 6, '4': 1, '5': 9, '10': 'icon'},
+    {'1': 'url', '3': 7, '4': 1, '5': 9, '10': 'url'},
+  ],
+};
+
+/// Descriptor for `BarkNotifyTarget`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List barkNotifyTargetDescriptor = $convert.base64Decode(
+    'ChBCYXJrTm90aWZ5VGFyZ2V0Eh0KCnNlcnZlcl91cmwYASABKAlSCXNlcnZlclVybBIdCgpkZX'
+    'ZpY2Vfa2V5GAIgASgJUglkZXZpY2VLZXkSFAoFZ3JvdXAYAyABKAlSBWdyb3VwEhQKBWxldmVs'
+    'GAQgASgJUgVsZXZlbBIUCgVzb3VuZBgFIAEoCVIFc291bmQSEgoEaWNvbhgGIAEoCVIEaWNvbh'
+    'IQCgN1cmwYByABKAlSA3VybA==');

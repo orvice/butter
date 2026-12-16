@@ -18,12 +18,34 @@ const TARGET_TYPES = [
   'NOTIFY_TARGET_TYPE_TELEGRAM',
   'NOTIFY_TARGET_TYPE_LARK_WEBHOOK',
   'NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK',
+  'NOTIFY_TARGET_TYPE_BARK',
 ] as const
+
+const BARK_LEVELS = ['active', 'timeSensitive', 'passive', 'critical'] as const
+const BARK_LEVEL_DEFAULT = '__default__'
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.host
+  } catch {
+    return false
+  }
+}
+
+function hasUrlScheme(value: string): boolean {
+  try {
+    return !!new URL(value).protocol
+  } catch {
+    return false
+  }
+}
 
 const TARGET_TYPE_LABELS: Record<(typeof TARGET_TYPES)[number], string> = {
   NOTIFY_TARGET_TYPE_TELEGRAM: 'Telegram',
   NOTIFY_TARGET_TYPE_LARK_WEBHOOK: 'Lark Webhook',
   NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK: 'Discord Webhook',
+  NOTIFY_TARGET_TYPE_BARK: 'Bark',
 }
 
 
@@ -38,6 +60,13 @@ const targetSchema = z.object({
   discord_username: z.string().optional(),
   discord_avatar_url: z.string().optional(),
   discord_thread_id: z.string().optional(),
+  bark_server_url: z.string().optional(),
+  bark_device_key: z.string().optional(),
+  bark_group: z.string().optional(),
+  bark_level: z.string().optional(),
+  bark_sound: z.string().optional(),
+  bark_icon: z.string().optional(),
+  bark_url: z.string().optional(),
   metadata: z.record(z.string(), z.string()).optional(),
 }).superRefine((target, ctx) => {
   if (target.type === 'NOTIFY_TARGET_TYPE_TELEGRAM' && !target.telegram_destination_id?.trim()) {
@@ -54,6 +83,28 @@ const targetSchema = z.object({
 
   if (target.type === 'NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK' && !target.discord_webhook_url?.trim()) {
     ctx.addIssue({ code: 'custom', path: ['discord_webhook_url'], message: 'Webhook URL is required' })
+  }
+
+  if (target.type === 'NOTIFY_TARGET_TYPE_BARK') {
+    if (!target.bark_device_key?.trim()) {
+      ctx.addIssue({ code: 'custom', path: ['bark_device_key'], message: 'Device key is required' })
+    }
+    const serverUrl = target.bark_server_url?.trim()
+    if (serverUrl && !isHttpUrl(serverUrl)) {
+      ctx.addIssue({ code: 'custom', path: ['bark_server_url'], message: 'Must be an http(s) URL' })
+    }
+    const level = target.bark_level?.trim()
+    if (level && !(BARK_LEVELS as readonly string[]).includes(level)) {
+      ctx.addIssue({ code: 'custom', path: ['bark_level'], message: 'Invalid level' })
+    }
+    const icon = target.bark_icon?.trim()
+    if (icon && !isHttpUrl(icon)) {
+      ctx.addIssue({ code: 'custom', path: ['bark_icon'], message: 'Must be an http(s) URL' })
+    }
+    const clickUrl = target.bark_url?.trim()
+    if (clickUrl && !hasUrlScheme(clickUrl)) {
+      ctx.addIssue({ code: 'custom', path: ['bark_url'], message: 'Must be a URL with a scheme' })
+    }
   }
 })
 
@@ -159,6 +210,7 @@ export function NotifyGroupForm({ initialValue, submitting, submitLabel, onSubmi
                               <SelectItem value='NOTIFY_TARGET_TYPE_TELEGRAM'>Telegram</SelectItem>
                               <SelectItem value='NOTIFY_TARGET_TYPE_LARK_WEBHOOK'>Lark Webhook</SelectItem>
                               <SelectItem value='NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK'>Discord Webhook</SelectItem>
+                              <SelectItem value='NOTIFY_TARGET_TYPE_BARK'>Bark</SelectItem>
                             </SelectContent>
                           </Select>
                           <FormMessage />
@@ -264,6 +316,76 @@ export function NotifyGroupForm({ initialValue, submitting, submitLabel, onSubmi
                         )} />
                       </div>
                     )}
+
+                    {targetType === 'NOTIFY_TARGET_TYPE_BARK' && (
+                      <div className='grid gap-4 md:grid-cols-2'>
+                        <FormField control={form.control} name={`targets.${index}.bark_device_key`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Device Key</FormLabel>
+                            <FormControl><Input type='password' autoComplete='off' placeholder='Bark device key' {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_server_url`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Server URL</FormLabel>
+                            <FormControl><Input placeholder='https://api.day.app' {...field} /></FormControl>
+                            <FormDescription>Leave empty for the official server; self-hosted URLs may include a path prefix.</FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_group`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Group</FormLabel>
+                            <FormControl><Input placeholder='Optional notification group' {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_level`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Level</FormLabel>
+                            <Select
+                              onValueChange={(v) => field.onChange(v === BARK_LEVEL_DEFAULT ? '' : v)}
+                              value={field.value || BARK_LEVEL_DEFAULT}
+                            >
+                              <FormControl>
+                                <SelectTrigger aria-label='Bark level'>
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value={BARK_LEVEL_DEFAULT}>Default</SelectItem>
+                                {BARK_LEVELS.map((level) => (
+                                  <SelectItem key={level} value={level}>{level}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_sound`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Sound</FormLabel>
+                            <FormControl><Input placeholder='Optional, e.g. minuet' {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_icon`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Icon URL</FormLabel>
+                            <FormControl><Input placeholder='Optional icon URL (iOS 15+)' {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_url`} render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Click URL</FormLabel>
+                            <FormControl><Input placeholder='Optional URL or deep link' {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
+                    )}
                   </div>
                 )
               })
@@ -292,6 +414,13 @@ function blankTarget(): TargetFormValue {
     discord_username: '',
     discord_avatar_url: '',
     discord_thread_id: '',
+    bark_server_url: '',
+    bark_device_key: '',
+    bark_group: '',
+    bark_level: '',
+    bark_sound: '',
+    bark_icon: '',
+    bark_url: '',
     metadata: undefined,
   }
 }
@@ -317,6 +446,13 @@ function notifyTargetToFormTarget(target: NotifyTarget): TargetFormValue {
     discord_username: target.discord?.username ?? '',
     discord_avatar_url: target.discord?.avatar_url ?? '',
     discord_thread_id: target.discord?.thread_id ?? '',
+    bark_server_url: target.bark?.server_url ?? '',
+    bark_device_key: target.bark?.device_key ?? '',
+    bark_group: target.bark?.group ?? '',
+    bark_level: target.bark?.level ?? '',
+    bark_sound: target.bark?.sound ?? '',
+    bark_icon: target.bark?.icon ?? '',
+    bark_url: target.bark?.url ?? '',
     metadata: target.metadata,
   }
 }
@@ -344,6 +480,21 @@ function formTargetToNotifyTarget(target: TargetFormValue): NotifyTarget {
       lark: {
         webhook_url: target.lark_webhook_url?.trim() || undefined,
         secret: target.lark_secret?.trim() || undefined,
+      },
+    }
+  }
+
+  if (target.type === 'NOTIFY_TARGET_TYPE_BARK') {
+    return {
+      ...base,
+      bark: {
+        server_url: target.bark_server_url?.trim() || undefined,
+        device_key: target.bark_device_key?.trim() || undefined,
+        group: target.bark_group?.trim() || undefined,
+        level: target.bark_level?.trim() || undefined,
+        sound: target.bark_sound?.trim() || undefined,
+        icon: target.bark_icon?.trim() || undefined,
+        url: target.bark_url?.trim() || undefined,
       },
     }
   }

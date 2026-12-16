@@ -17,6 +17,13 @@ class NotifyTargetDraft {
   String discordUsername = '';
   String discordAvatarUrl = '';
   String discordThreadId = '';
+  String barkServerUrl = '';
+  String barkDeviceKey = '';
+  String barkGroup = '';
+  String barkLevel = '';
+  String barkSound = '';
+  String barkIcon = '';
+  String barkUrl = '';
   final Map<String, String> metadata = {};
 
   factory NotifyTargetDraft.fromProto(NotifyTarget t) {
@@ -33,6 +40,15 @@ class NotifyTargetDraft {
       d.discordUsername = t.discord.username;
       d.discordAvatarUrl = t.discord.avatarUrl;
       d.discordThreadId = t.discord.threadId;
+    }
+    if (t.hasBark()) {
+      d.barkServerUrl = t.bark.serverUrl;
+      d.barkDeviceKey = t.bark.deviceKey;
+      d.barkGroup = t.bark.group;
+      d.barkLevel = t.bark.level;
+      d.barkSound = t.bark.sound;
+      d.barkIcon = t.bark.icon;
+      d.barkUrl = t.bark.url;
     }
     d.metadata.addAll(t.metadata);
     return d;
@@ -58,6 +74,16 @@ class NotifyTargetDraft {
           avatarUrl: discordAvatarUrl.trim(),
           threadId: discordThreadId.trim(),
         );
+      case NotifyTargetType.NOTIFY_TARGET_TYPE_BARK:
+        t.bark = BarkNotifyTarget(
+          serverUrl: barkServerUrl.trim(),
+          deviceKey: barkDeviceKey.trim(),
+          group: barkGroup.trim(),
+          level: barkLevel.trim(),
+          sound: barkSound.trim(),
+          icon: barkIcon.trim(),
+          url: barkUrl.trim(),
+        );
       default:
         break;
     }
@@ -78,11 +104,65 @@ class NotifyTargetDraft {
         if (discordWebhookUrl.trim().isEmpty) {
           return 'Discord webhook URL is required.';
         }
+      case NotifyTargetType.NOTIFY_TARGET_TYPE_BARK:
+        return _validateBark();
       default:
         return 'Choose a target type.';
     }
     return null;
   }
+
+  String? _validateBark() {
+    if (barkDeviceKey.trim().isEmpty) return 'Bark device key is required.';
+    final server = barkServerUrl.trim();
+    if (server.isNotEmpty && !_isHttpUrl(server)) {
+      return 'Bark server URL must be an http or https URL.';
+    }
+    final level = barkLevel.trim();
+    if (level.isNotEmpty && !barkLevels.contains(level)) {
+      return 'Bark level must be one of ${barkLevels.join(', ')}.';
+    }
+    final icon = barkIcon.trim();
+    if (icon.isNotEmpty && !_isHttpUrl(icon)) {
+      return 'Bark icon must be an http or https URL.';
+    }
+    final click = barkUrl.trim();
+    if (click.isNotEmpty && !(Uri.tryParse(click)?.hasScheme ?? false)) {
+      return 'Bark click URL must include a scheme.';
+    }
+    return null;
+  }
+
+  /// Everything the user can edit on this target, for dirty detection.
+  String snapshot() => [
+    type.value,
+    name,
+    enabled,
+    telegramDestinationId,
+    larkWebhookUrl,
+    larkSecret,
+    discordWebhookUrl,
+    discordUsername,
+    discordAvatarUrl,
+    discordThreadId,
+    barkServerUrl,
+    barkDeviceKey,
+    barkGroup,
+    barkLevel,
+    barkSound,
+    barkIcon,
+    barkUrl,
+  ].join('|');
+}
+
+/// Interruption levels Bark accepts for `level`.
+const barkLevels = ['active', 'timeSensitive', 'passive', 'critical'];
+
+bool _isHttpUrl(String raw) {
+  final u = Uri.tryParse(raw);
+  return u != null &&
+      (u.scheme == 'http' || u.scheme == 'https') &&
+      u.host.isNotEmpty;
 }
 
 /// Editable Notify Group form preserving unknown metadata.
@@ -112,9 +192,7 @@ class NotifyGroupDraft {
   String snapshot() => [
     name,
     enabled.toString(),
-    for (final t in targets)
-      '${t.type.value}|${t.name}|${t.enabled}|${t.telegramDestinationId}|'
-          '${t.larkWebhookUrl}|${t.discordWebhookUrl}',
+    for (final t in targets) t.snapshot(),
     for (final e in metadata.entries) '${e.key}\u0001${e.value}',
   ].join('\u0000');
 
@@ -146,5 +224,6 @@ String notifyTargetTypeLabel(NotifyTargetType t) => switch (t) {
   NotifyTargetType.NOTIFY_TARGET_TYPE_TELEGRAM => 'Telegram',
   NotifyTargetType.NOTIFY_TARGET_TYPE_LARK_WEBHOOK => 'Lark Webhook',
   NotifyTargetType.NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK => 'Discord Webhook',
+  NotifyTargetType.NOTIFY_TARGET_TYPE_BARK => 'Bark',
   _ => 'Unspecified',
 };

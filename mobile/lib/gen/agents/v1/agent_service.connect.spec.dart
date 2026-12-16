@@ -405,6 +405,46 @@ abstract final class ModelProviderService {
     agentsv1agent_service.DeleteModelProviderResponse.new,
   );
 }
+/// ModelGroupService manages workspace model failover groups.
+abstract final class ModelGroupService {
+  /// Fully-qualified name of the ModelGroupService service.
+  static const name = 'agents.v1.ModelGroupService';
+
+  static const listModelGroups = connect.Spec(
+    '/$name/ListModelGroups',
+    connect.StreamType.unary,
+    agentsv1agent_service.ListModelGroupsRequest.new,
+    agentsv1agent_service.ListModelGroupsResponse.new,
+  );
+
+  static const getModelGroup = connect.Spec(
+    '/$name/GetModelGroup',
+    connect.StreamType.unary,
+    agentsv1agent_service.GetModelGroupRequest.new,
+    agentsv1agent_service.GetModelGroupResponse.new,
+  );
+
+  static const createModelGroup = connect.Spec(
+    '/$name/CreateModelGroup',
+    connect.StreamType.unary,
+    agentsv1agent_service.CreateModelGroupRequest.new,
+    agentsv1agent_service.CreateModelGroupResponse.new,
+  );
+
+  static const updateModelGroup = connect.Spec(
+    '/$name/UpdateModelGroup',
+    connect.StreamType.unary,
+    agentsv1agent_service.UpdateModelGroupRequest.new,
+    agentsv1agent_service.UpdateModelGroupResponse.new,
+  );
+
+  static const deleteModelGroup = connect.Spec(
+    '/$name/DeleteModelGroup',
+    connect.StreamType.unary,
+    agentsv1agent_service.DeleteModelGroupRequest.new,
+    agentsv1agent_service.DeleteModelGroupResponse.new,
+  );
+}
 /// NotifyGroupService manages outbound notification groups.
 abstract final class NotifyGroupService {
   /// Fully-qualified name of the NotifyGroupService service.

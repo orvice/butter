@@ -303,7 +303,7 @@ Fixture: `tool/contractserver/dashboard_ops.go` (workspace `ops468`). Contract: 
 
 ## Notify Groups and Automations (#467)
 
-Agents → **Notify Groups** lists outbound groups and supports CRUD with structured targets (Telegram Destination ID, Lark webhook, Discord webhook). Legacy raw Telegram fields (`bot_token`, `chat_id`, …) are refused on write.
+Agents → **Notify Groups** lists outbound groups and supports CRUD with structured targets (Telegram Destination ID, Lark webhook, Discord webhook, Bark). Legacy raw Telegram fields (`bot_token`, `chat_id`, …) are refused on write.
 
 Agents → **Automations** is the one place for scheduled and event-style jobs (the former Cron jobs screen is gone; a scheduled job is a Schedule trigger plus an Invoke Agent step). It lists workspace automations (schedule, step count, enabled switch), supports create/edit/delete, structured trigger/step/policy/delivery editing, manual run (confirmed, never auto-retried) that opens the run it started by id, run list with live status and step-run detail, and **WAITING_INPUT** reply through `SessionController.reply` (not Chat or Telegram). Edits send the stored `version` as `expected_version`, so a concurrent change is an explicit conflict instead of an overwrite, and the form starts from the stored definition so fields it does not show (conditions, webhook trigger settings, step policy, ...) are kept. The enabled switch writes only `enabled` through an update mask. Only **Manual** and **Schedule** triggers are selectable; webhook/channel/daemon triggers appear disabled because the server does not execute them yet.
 

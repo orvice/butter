@@ -68,6 +68,8 @@ func (s *Sender) Send(ctx context.Context, workspaceID string, target *agentsv1.
 		return s.sendLark(ctx, target.GetLark(), msg)
 	case agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK:
 		return s.sendDiscord(ctx, target.GetDiscord(), msg)
+	case agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK:
+		return s.sendBark(ctx, target.GetBark(), msg)
 	default:
 		return fmt.Errorf("unsupported notify target type %s", target.GetType().String())
 	}
@@ -126,6 +128,85 @@ func (s *Sender) sendDiscord(ctx context.Context, target *agentsv1.DiscordNotify
 		payload["avatar_url"] = target.GetAvatarUrl()
 	}
 	return s.postJSON(ctx, endpoint, payload)
+}
+
+// DefaultBarkServerURL is the official Bark server, used when a Bark target
+// leaves server_url empty.
+const DefaultBarkServerURL = "https://api.day.app"
+
+// sendBark pushes through Bark's JSON API (POST <server>/push). The device key
+// travels in the body, never the URL path, so it cannot leak into access logs
+// or error strings; errors below deliberately never echo it.
+func (s *Sender) sendBark(ctx context.Context, target *agentsv1.BarkNotifyTarget, msg Message) error {
+	deviceKey := strings.TrimSpace(target.GetDeviceKey())
+	if deviceKey == "" {
+		return fmt.Errorf("bark target requires device_key")
+	}
+	server := strings.TrimRight(strings.TrimSpace(target.GetServerUrl()), "/")
+	if server == "" {
+		server = DefaultBarkServerURL
+	}
+	body := msg.Text
+	if strings.TrimSpace(body) == "" {
+		body = msg.Title
+	}
+	payload := map[string]any{
+		"device_key": deviceKey,
+		"body":       body,
+	}
+	if strings.TrimSpace(msg.Title) != "" {
+		payload["title"] = msg.Title
+	}
+	for key, value := range map[string]string{
+		"group": target.GetGroup(),
+		"level": target.GetLevel(),
+		"sound": target.GetSound(),
+		"icon":  target.GetIcon(),
+		"url":   target.GetUrl(),
+	} {
+		if v := strings.TrimSpace(value); v != "" {
+			payload[key] = v
+		}
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("marshal bark payload: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server+"/push", bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Errorf("create bark request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("send bark request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	const maxBodyRead = 4096
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyRead))
+	var result struct {
+		Code    *int   `json:"code"`
+		Message string `json:"message"`
+	}
+	hasResult := json.Unmarshal(respBody, &result) == nil
+	message := ""
+	if hasResult {
+		message = strings.TrimSpace(result.Message)
+	}
+	if resp.StatusCode >= 300 {
+		if message != "" {
+			return fmt.Errorf("bark request returned status %d: %s", resp.StatusCode, message)
+		}
+		return fmt.Errorf("bark request returned status %d", resp.StatusCode)
+	}
+	if hasResult && result.Code != nil && *result.Code != 200 {
+		if message != "" {
+			return fmt.Errorf("bark request failed with code %d: %s", *result.Code, message)
+		}
+		return fmt.Errorf("bark request failed with code %d", *result.Code)
+	}
+	return nil
 }
 
 func (s *Sender) postJSON(ctx context.Context, endpoint string, payload any) error {

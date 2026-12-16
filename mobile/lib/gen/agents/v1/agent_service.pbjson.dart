@@ -2154,6 +2154,175 @@ const DeleteModelProviderResponse$json = {
 final $typed_data.Uint8List deleteModelProviderResponseDescriptor =
     $convert.base64Decode('ChtEZWxldGVNb2RlbFByb3ZpZGVyUmVzcG9uc2U=');
 
+@$core.Deprecated('Use listModelGroupsRequestDescriptor instead')
+const ListModelGroupsRequest$json = {
+  '1': 'ListModelGroupsRequest',
+};
+
+/// Descriptor for `ListModelGroupsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listModelGroupsRequestDescriptor =
+    $convert.base64Decode('ChZMaXN0TW9kZWxHcm91cHNSZXF1ZXN0');
+
+@$core.Deprecated('Use listModelGroupsResponseDescriptor instead')
+const ListModelGroupsResponse$json = {
+  '1': 'ListModelGroupsResponse',
+  '2': [
+    {
+      '1': 'model_groups',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.agents.v1.ModelGroup',
+      '10': 'modelGroups'
+    },
+  ],
+};
+
+/// Descriptor for `ListModelGroupsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listModelGroupsResponseDescriptor =
+    $convert.base64Decode(
+        'ChdMaXN0TW9kZWxHcm91cHNSZXNwb25zZRI4Cgxtb2RlbF9ncm91cHMYASADKAsyFS5hZ2VudH'
+        'MudjEuTW9kZWxHcm91cFILbW9kZWxHcm91cHM=');
+
+@$core.Deprecated('Use getModelGroupRequestDescriptor instead')
+const GetModelGroupRequest$json = {
+  '1': 'GetModelGroupRequest',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `GetModelGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getModelGroupRequestDescriptor =
+    $convert.base64Decode(
+        'ChRHZXRNb2RlbEdyb3VwUmVxdWVzdBIZCghncm91cF9pZBgBIAEoCVIHZ3JvdXBJZA==');
+
+@$core.Deprecated('Use getModelGroupResponseDescriptor instead')
+const GetModelGroupResponse$json = {
+  '1': 'GetModelGroupResponse',
+  '2': [
+    {
+      '1': 'model_group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.ModelGroup',
+      '10': 'modelGroup'
+    },
+  ],
+};
+
+/// Descriptor for `GetModelGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getModelGroupResponseDescriptor = $convert.base64Decode(
+    'ChVHZXRNb2RlbEdyb3VwUmVzcG9uc2USNgoLbW9kZWxfZ3JvdXAYASABKAsyFS5hZ2VudHMudj'
+    'EuTW9kZWxHcm91cFIKbW9kZWxHcm91cA==');
+
+@$core.Deprecated('Use createModelGroupRequestDescriptor instead')
+const CreateModelGroupRequest$json = {
+  '1': 'CreateModelGroupRequest',
+  '2': [
+    {
+      '1': 'model_group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.ModelGroup',
+      '10': 'modelGroup'
+    },
+  ],
+};
+
+/// Descriptor for `CreateModelGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createModelGroupRequestDescriptor =
+    $convert.base64Decode(
+        'ChdDcmVhdGVNb2RlbEdyb3VwUmVxdWVzdBI2Cgttb2RlbF9ncm91cBgBIAEoCzIVLmFnZW50cy'
+        '52MS5Nb2RlbEdyb3VwUgptb2RlbEdyb3Vw');
+
+@$core.Deprecated('Use createModelGroupResponseDescriptor instead')
+const CreateModelGroupResponse$json = {
+  '1': 'CreateModelGroupResponse',
+  '2': [
+    {
+      '1': 'model_group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.ModelGroup',
+      '10': 'modelGroup'
+    },
+  ],
+};
+
+/// Descriptor for `CreateModelGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createModelGroupResponseDescriptor =
+    $convert.base64Decode(
+        'ChhDcmVhdGVNb2RlbEdyb3VwUmVzcG9uc2USNgoLbW9kZWxfZ3JvdXAYASABKAsyFS5hZ2VudH'
+        'MudjEuTW9kZWxHcm91cFIKbW9kZWxHcm91cA==');
+
+@$core.Deprecated('Use updateModelGroupRequestDescriptor instead')
+const UpdateModelGroupRequest$json = {
+  '1': 'UpdateModelGroupRequest',
+  '2': [
+    {
+      '1': 'model_group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.ModelGroup',
+      '10': 'modelGroup'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateModelGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateModelGroupRequestDescriptor =
+    $convert.base64Decode(
+        'ChdVcGRhdGVNb2RlbEdyb3VwUmVxdWVzdBI2Cgttb2RlbF9ncm91cBgBIAEoCzIVLmFnZW50cy'
+        '52MS5Nb2RlbEdyb3VwUgptb2RlbEdyb3Vw');
+
+@$core.Deprecated('Use updateModelGroupResponseDescriptor instead')
+const UpdateModelGroupResponse$json = {
+  '1': 'UpdateModelGroupResponse',
+  '2': [
+    {
+      '1': 'model_group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.agents.v1.ModelGroup',
+      '10': 'modelGroup'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateModelGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateModelGroupResponseDescriptor =
+    $convert.base64Decode(
+        'ChhVcGRhdGVNb2RlbEdyb3VwUmVzcG9uc2USNgoLbW9kZWxfZ3JvdXAYASABKAsyFS5hZ2VudH'
+        'MudjEuTW9kZWxHcm91cFIKbW9kZWxHcm91cA==');
+
+@$core.Deprecated('Use deleteModelGroupRequestDescriptor instead')
+const DeleteModelGroupRequest$json = {
+  '1': 'DeleteModelGroupRequest',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `DeleteModelGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteModelGroupRequestDescriptor =
+    $convert.base64Decode(
+        'ChdEZWxldGVNb2RlbEdyb3VwUmVxdWVzdBIZCghncm91cF9pZBgBIAEoCVIHZ3JvdXBJZA==');
+
+@$core.Deprecated('Use deleteModelGroupResponseDescriptor instead')
+const DeleteModelGroupResponse$json = {
+  '1': 'DeleteModelGroupResponse',
+};
+
+/// Descriptor for `DeleteModelGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteModelGroupResponseDescriptor =
+    $convert.base64Decode('ChhEZWxldGVNb2RlbEdyb3VwUmVzcG9uc2U=');
+
 @$core.Deprecated('Use listNotifyGroupsRequestDescriptor instead')
 const ListNotifyGroupsRequest$json = {
   '1': 'ListNotifyGroupsRequest',
@@ -3757,6 +3926,66 @@ final $typed_data.Uint8List modelProviderServiceDescriptor = $convert.base64Deco
     'YWdlbnRzLnYxLkRlbGV0ZU1vZGVsUHJvdmlkZXJSZXF1ZXN0GiYuYWdlbnRzLnYxLkRlbGV0ZU'
     '1vZGVsUHJvdmlkZXJSZXNwb25zZQ==');
 
+const $core.Map<$core.String, $core.dynamic> ModelGroupServiceBase$json = {
+  '1': 'ModelGroupService',
+  '2': [
+    {
+      '1': 'ListModelGroups',
+      '2': '.agents.v1.ListModelGroupsRequest',
+      '3': '.agents.v1.ListModelGroupsResponse'
+    },
+    {
+      '1': 'GetModelGroup',
+      '2': '.agents.v1.GetModelGroupRequest',
+      '3': '.agents.v1.GetModelGroupResponse'
+    },
+    {
+      '1': 'CreateModelGroup',
+      '2': '.agents.v1.CreateModelGroupRequest',
+      '3': '.agents.v1.CreateModelGroupResponse'
+    },
+    {
+      '1': 'UpdateModelGroup',
+      '2': '.agents.v1.UpdateModelGroupRequest',
+      '3': '.agents.v1.UpdateModelGroupResponse'
+    },
+    {
+      '1': 'DeleteModelGroup',
+      '2': '.agents.v1.DeleteModelGroupRequest',
+      '3': '.agents.v1.DeleteModelGroupResponse'
+    },
+  ],
+};
+
+@$core.Deprecated('Use modelGroupServiceDescriptor instead')
+const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
+    ModelGroupServiceBase$messageJson = {
+  '.agents.v1.ListModelGroupsRequest': ListModelGroupsRequest$json,
+  '.agents.v1.ListModelGroupsResponse': ListModelGroupsResponse$json,
+  '.agents.v1.ModelGroup': $0.ModelGroup$json,
+  '.agents.v1.ModelGroupMember': $0.ModelGroupMember$json,
+  '.agents.v1.GetModelGroupRequest': GetModelGroupRequest$json,
+  '.agents.v1.GetModelGroupResponse': GetModelGroupResponse$json,
+  '.agents.v1.CreateModelGroupRequest': CreateModelGroupRequest$json,
+  '.agents.v1.CreateModelGroupResponse': CreateModelGroupResponse$json,
+  '.agents.v1.UpdateModelGroupRequest': UpdateModelGroupRequest$json,
+  '.agents.v1.UpdateModelGroupResponse': UpdateModelGroupResponse$json,
+  '.agents.v1.DeleteModelGroupRequest': DeleteModelGroupRequest$json,
+  '.agents.v1.DeleteModelGroupResponse': DeleteModelGroupResponse$json,
+};
+
+/// Descriptor for `ModelGroupService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
+final $typed_data.Uint8List modelGroupServiceDescriptor = $convert.base64Decode(
+    'ChFNb2RlbEdyb3VwU2VydmljZRJYCg9MaXN0TW9kZWxHcm91cHMSIS5hZ2VudHMudjEuTGlzdE'
+    '1vZGVsR3JvdXBzUmVxdWVzdBoiLmFnZW50cy52MS5MaXN0TW9kZWxHcm91cHNSZXNwb25zZRJS'
+    'Cg1HZXRNb2RlbEdyb3VwEh8uYWdlbnRzLnYxLkdldE1vZGVsR3JvdXBSZXF1ZXN0GiAuYWdlbn'
+    'RzLnYxLkdldE1vZGVsR3JvdXBSZXNwb25zZRJbChBDcmVhdGVNb2RlbEdyb3VwEiIuYWdlbnRz'
+    'LnYxLkNyZWF0ZU1vZGVsR3JvdXBSZXF1ZXN0GiMuYWdlbnRzLnYxLkNyZWF0ZU1vZGVsR3JvdX'
+    'BSZXNwb25zZRJbChBVcGRhdGVNb2RlbEdyb3VwEiIuYWdlbnRzLnYxLlVwZGF0ZU1vZGVsR3Jv'
+    'dXBSZXF1ZXN0GiMuYWdlbnRzLnYxLlVwZGF0ZU1vZGVsR3JvdXBSZXNwb25zZRJbChBEZWxldG'
+    'VNb2RlbEdyb3VwEiIuYWdlbnRzLnYxLkRlbGV0ZU1vZGVsR3JvdXBSZXF1ZXN0GiMuYWdlbnRz'
+    'LnYxLkRlbGV0ZU1vZGVsR3JvdXBSZXNwb25zZQ==');
+
 const $core.Map<$core.String, $core.dynamic> NotifyGroupServiceBase$json = {
   '1': 'NotifyGroupService',
   '2': [
@@ -3798,6 +4027,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.TelegramNotifyTarget': $0.TelegramNotifyTarget$json,
   '.agents.v1.LarkNotifyTarget': $0.LarkNotifyTarget$json,
   '.agents.v1.DiscordNotifyTarget': $0.DiscordNotifyTarget$json,
+  '.agents.v1.BarkNotifyTarget': $0.BarkNotifyTarget$json,
   '.agents.v1.NotifyTarget.MetadataEntry': $0.NotifyTarget_MetadataEntry$json,
   '.agents.v1.NotifyGroup.MetadataEntry': $0.NotifyGroup_MetadataEntry$json,
   '.agents.v1.GetNotifyGroupRequest': GetNotifyGroupRequest$json,
