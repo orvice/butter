@@ -75,6 +75,7 @@ export type NotifyTargetType =
   | 'NOTIFY_TARGET_TYPE_TELEGRAM'
   | 'NOTIFY_TARGET_TYPE_LARK_WEBHOOK'
   | 'NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK'
+  | 'NOTIFY_TARGET_TYPE_BARK'
 
 export type StreamingMode =
   'STREAMING_MODE_UNSPECIFIED' | 'STREAMING_MODE_NONE' | 'STREAMING_MODE_SSE'
@@ -387,6 +388,18 @@ export interface DiscordNotifyTarget {
   thread_id?: string
 }
 
+export interface BarkNotifyTarget {
+  /** Empty means https://api.day.app. */
+  server_url?: string
+  device_key?: string
+  group?: string
+  /** active | timeSensitive | passive | critical */
+  level?: string
+  sound?: string
+  icon?: string
+  url?: string
+}
+
 export interface NotifyTarget {
   name?: string
   enabled?: boolean
@@ -394,6 +407,7 @@ export interface NotifyTarget {
   telegram?: TelegramNotifyTarget
   lark?: LarkNotifyTarget
   discord?: DiscordNotifyTarget
+  bark?: BarkNotifyTarget
   metadata?: Record<string, string>
 }
 

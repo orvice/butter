@@ -400,6 +400,59 @@ abstract class ModelProviderServiceBase extends $pb.GeneratedService {
       get $messageJson => ModelProviderServiceBase$messageJson;
 }
 
+abstract class ModelGroupServiceBase extends $pb.GeneratedService {
+  $async.Future<$10.ListModelGroupsResponse> listModelGroups(
+      $pb.ServerContext ctx, $10.ListModelGroupsRequest request);
+  $async.Future<$10.GetModelGroupResponse> getModelGroup(
+      $pb.ServerContext ctx, $10.GetModelGroupRequest request);
+  $async.Future<$10.CreateModelGroupResponse> createModelGroup(
+      $pb.ServerContext ctx, $10.CreateModelGroupRequest request);
+  $async.Future<$10.UpdateModelGroupResponse> updateModelGroup(
+      $pb.ServerContext ctx, $10.UpdateModelGroupRequest request);
+  $async.Future<$10.DeleteModelGroupResponse> deleteModelGroup(
+      $pb.ServerContext ctx, $10.DeleteModelGroupRequest request);
+
+  $pb.GeneratedMessage createRequest($core.String methodName) {
+    switch (methodName) {
+      case 'ListModelGroups':
+        return $10.ListModelGroupsRequest();
+      case 'GetModelGroup':
+        return $10.GetModelGroupRequest();
+      case 'CreateModelGroup':
+        return $10.CreateModelGroupRequest();
+      case 'UpdateModelGroup':
+        return $10.UpdateModelGroupRequest();
+      case 'DeleteModelGroup':
+        return $10.DeleteModelGroupRequest();
+      default:
+        throw $core.ArgumentError('Unknown method: $methodName');
+    }
+  }
+
+  $async.Future<$pb.GeneratedMessage> handleCall($pb.ServerContext ctx,
+      $core.String methodName, $pb.GeneratedMessage request) {
+    switch (methodName) {
+      case 'ListModelGroups':
+        return listModelGroups(ctx, request as $10.ListModelGroupsRequest);
+      case 'GetModelGroup':
+        return getModelGroup(ctx, request as $10.GetModelGroupRequest);
+      case 'CreateModelGroup':
+        return createModelGroup(ctx, request as $10.CreateModelGroupRequest);
+      case 'UpdateModelGroup':
+        return updateModelGroup(ctx, request as $10.UpdateModelGroupRequest);
+      case 'DeleteModelGroup':
+        return deleteModelGroup(ctx, request as $10.DeleteModelGroupRequest);
+      default:
+        throw $core.ArgumentError('Unknown method: $methodName');
+    }
+  }
+
+  $core.Map<$core.String, $core.dynamic> get $json =>
+      ModelGroupServiceBase$json;
+  $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
+      get $messageJson => ModelGroupServiceBase$messageJson;
+}
+
 abstract class NotifyGroupServiceBase extends $pb.GeneratedService {
   $async.Future<$10.ListNotifyGroupsResponse> listNotifyGroups(
       $pb.ServerContext ctx, $10.ListNotifyGroupsRequest request);

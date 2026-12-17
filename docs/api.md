@@ -3428,11 +3428,25 @@ Endpoints:
 |-------|------|-------------|
 | `name` | string | Unique group name |
 | `enabled` | bool | Disabled groups are skipped by automation delivery |
-| `targets` | NotifyTarget[] | Telegram, Lark webhook, or Discord webhook targets |
+| `targets` | NotifyTarget[] | Telegram, Lark webhook, Discord webhook, or Bark targets |
 | `metadata` | map<string,string> | Optional metadata |
 | `workspace_id` | string | Owning workspace |
 
-`NotifyTarget.type` is one of `NOTIFY_TARGET_TYPE_TELEGRAM`, `NOTIFY_TARGET_TYPE_LARK_WEBHOOK`, or `NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK`. Target-specific config is stored under `telegram`, `lark`, or `discord`.
+`NotifyTarget.type` is one of `NOTIFY_TARGET_TYPE_TELEGRAM`, `NOTIFY_TARGET_TYPE_LARK_WEBHOOK`, `NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK`, or `NOTIFY_TARGET_TYPE_BARK`. Target-specific config is stored under `telegram`, `lark`, `discord`, or `bark`.
+
+`BarkNotifyTarget` (`NOTIFY_TARGET_TYPE_BARK`) pushes through [Bark](https://github.com/Finb/Bark), either the official server or a self-hosted `bark-server`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `device_key` | string | Required. Bark device key. Sent in the JSON body, never in the URL, and never echoed in delivery errors |
+| `server_url` | string | Optional `http`/`https` base URL (path prefixes allowed, e.g. `https://example.com/bark`). Defaults to `https://api.day.app` |
+| `group` | string | Optional notification group |
+| `level` | string | Optional interruption level: `active`, `timeSensitive`, `passive`, or `critical` |
+| `sound` | string | Optional sound name, e.g. `minuet` |
+| `icon` | string | Optional `http`/`https` icon URL (iOS 15+) |
+| `url` | string | Optional URL or deep link opened on tap; any scheme is allowed |
+
+Delivery is `POST <server_url>/push` with a JSON body. The message title maps to `title` and the text to `body` (the title fills `body` when the text is empty). A non-2xx status, or a JSON response whose `code` is not `200`, is a delivery failure. End-to-end encryption, batch `device_keys`, and other long-tail Bark parameters are not supported yet.
 
 ---
 

@@ -118,6 +118,7 @@ export const NOTIFY_TARGET_TYPE_LABELS: Record<string, string> = {
   NOTIFY_TARGET_TYPE_TELEGRAM: "Telegram",
   NOTIFY_TARGET_TYPE_LARK_WEBHOOK: "Lark Webhook",
   NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK: "Discord Webhook",
+  NOTIFY_TARGET_TYPE_BARK: "Bark",
 };
 
 export const STREAMING_MODE_LABELS: Record<string, string> = {

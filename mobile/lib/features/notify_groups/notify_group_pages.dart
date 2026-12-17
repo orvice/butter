@@ -386,9 +386,61 @@ class _TargetEditor extends StatelessWidget {
                   onChanged();
                 },
               ),
+            if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_BARK)
+              ..._barkFields(),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _barkFields() {
+    Widget field(
+      String label,
+      String value,
+      void Function(String) set, {
+      bool obscure = false,
+      String? hint,
+    }) => TextField(
+      decoration: InputDecoration(labelText: label, hintText: hint),
+      obscureText: obscure,
+      controller: TextEditingController(text: value)
+        ..selection = TextSelection.collapsed(offset: value.length),
+      onChanged: (v) {
+        set(v);
+        onChanged();
+      },
+    );
+    return [
+      field(
+        'Bark device key',
+        draft.barkDeviceKey,
+        (v) => draft.barkDeviceKey = v,
+        obscure: true,
+      ),
+      field(
+        'Bark server URL (optional)',
+        draft.barkServerUrl,
+        (v) => draft.barkServerUrl = v,
+        hint: 'https://api.day.app',
+      ),
+      field('Group (optional)', draft.barkGroup, (v) => draft.barkGroup = v),
+      DropdownButtonFormField<String>(
+        decoration: const InputDecoration(labelText: 'Level'),
+        initialValue: draft.barkLevel,
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Default')),
+          for (final l in barkLevels)
+            DropdownMenuItem(value: l, child: Text(l)),
+        ],
+        onChanged: (v) {
+          draft.barkLevel = v ?? '';
+          onChanged();
+        },
+      ),
+      field('Sound (optional)', draft.barkSound, (v) => draft.barkSound = v),
+      field('Icon URL (optional)', draft.barkIcon, (v) => draft.barkIcon = v),
+      field('Click URL (optional)', draft.barkUrl, (v) => draft.barkUrl = v),
+    ];
   }
 }

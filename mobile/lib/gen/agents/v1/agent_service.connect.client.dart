@@ -837,6 +837,93 @@ extension type ModelProviderServiceClient (connect.Transport _transport) {
     );
   }
 }
+/// ModelGroupService manages workspace model failover groups.
+extension type ModelGroupServiceClient (connect.Transport _transport) {
+  Future<agentsv1agent_service.ListModelGroupsResponse> listModelGroups(
+    agentsv1agent_service.ListModelGroupsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModelGroupService.listModelGroups,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<agentsv1agent_service.GetModelGroupResponse> getModelGroup(
+    agentsv1agent_service.GetModelGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModelGroupService.getModelGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<agentsv1agent_service.CreateModelGroupResponse> createModelGroup(
+    agentsv1agent_service.CreateModelGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModelGroupService.createModelGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<agentsv1agent_service.UpdateModelGroupResponse> updateModelGroup(
+    agentsv1agent_service.UpdateModelGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModelGroupService.updateModelGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<agentsv1agent_service.DeleteModelGroupResponse> deleteModelGroup(
+    agentsv1agent_service.DeleteModelGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModelGroupService.deleteModelGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+}
 /// NotifyGroupService manages outbound notification groups.
 extension type NotifyGroupServiceClient (connect.Transport _transport) {
   Future<agentsv1agent_service.ListNotifyGroupsResponse> listNotifyGroups(

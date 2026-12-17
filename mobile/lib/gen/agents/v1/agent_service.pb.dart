@@ -7401,6 +7401,576 @@ class DeleteModelProviderResponse extends $pb.GeneratedMessage {
   static DeleteModelProviderResponse? _defaultInstance;
 }
 
+class ListModelGroupsRequest extends $pb.GeneratedMessage {
+  factory ListModelGroupsRequest() => ListModelGroupsRequest._();
+
+  ListModelGroupsRequest._();
+
+  factory ListModelGroupsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListModelGroupsRequest()..mergeFromBuffer(data, registry);
+  factory ListModelGroupsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListModelGroupsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListModelGroupsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: ListModelGroupsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListModelGroupsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListModelGroupsRequest copyWith(
+          void Function(ListModelGroupsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListModelGroupsRequest))
+          as ListModelGroupsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListModelGroupsRequest() / ListModelGroupsRequest.new instead')
+  static ListModelGroupsRequest create() => ListModelGroupsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListModelGroupsRequest._();
+  @$core.override
+  ListModelGroupsRequest createEmptyInstance() => ListModelGroupsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListModelGroupsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListModelGroupsRequest>(
+          ListModelGroupsRequest.$_createMessage);
+  static ListModelGroupsRequest? _defaultInstance;
+}
+
+class ListModelGroupsResponse extends $pb.GeneratedMessage {
+  factory ListModelGroupsResponse({
+    $core.Iterable<$0.ModelGroup>? modelGroups,
+  }) {
+    final result = ListModelGroupsResponse._();
+    if (modelGroups != null) result.modelGroups.addAll(modelGroups);
+    return result;
+  }
+
+  ListModelGroupsResponse._();
+
+  factory ListModelGroupsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListModelGroupsResponse()..mergeFromBuffer(data, registry);
+  factory ListModelGroupsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListModelGroupsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListModelGroupsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: ListModelGroupsResponse.$_createMessage)
+    ..pPM<$0.ModelGroup>(1, _omitFieldNames ? '' : 'modelGroups',
+        subBuilder: $0.ModelGroup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListModelGroupsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListModelGroupsResponse copyWith(
+          void Function(ListModelGroupsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListModelGroupsResponse))
+          as ListModelGroupsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListModelGroupsResponse() / ListModelGroupsResponse.new instead')
+  static ListModelGroupsResponse create() => ListModelGroupsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListModelGroupsResponse._();
+  @$core.override
+  ListModelGroupsResponse createEmptyInstance() => ListModelGroupsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListModelGroupsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListModelGroupsResponse>(
+          ListModelGroupsResponse.$_createMessage);
+  static ListModelGroupsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$0.ModelGroup> get modelGroups => $_getList(0);
+}
+
+class GetModelGroupRequest extends $pb.GeneratedMessage {
+  factory GetModelGroupRequest({
+    $core.String? groupId,
+  }) {
+    final result = GetModelGroupRequest._();
+    if (groupId != null) result.groupId = groupId;
+    return result;
+  }
+
+  GetModelGroupRequest._();
+
+  factory GetModelGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetModelGroupRequest()..mergeFromBuffer(data, registry);
+  factory GetModelGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetModelGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetModelGroupRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: GetModelGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetModelGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetModelGroupRequest copyWith(void Function(GetModelGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as GetModelGroupRequest))
+          as GetModelGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetModelGroupRequest() / GetModelGroupRequest.new instead')
+  static GetModelGroupRequest create() => GetModelGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetModelGroupRequest._();
+  @$core.override
+  GetModelGroupRequest createEmptyInstance() => GetModelGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetModelGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetModelGroupRequest>(
+          GetModelGroupRequest.$_createMessage);
+  static GetModelGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+}
+
+class GetModelGroupResponse extends $pb.GeneratedMessage {
+  factory GetModelGroupResponse({
+    $0.ModelGroup? modelGroup,
+  }) {
+    final result = GetModelGroupResponse._();
+    if (modelGroup != null) result.modelGroup = modelGroup;
+    return result;
+  }
+
+  GetModelGroupResponse._();
+
+  factory GetModelGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetModelGroupResponse()..mergeFromBuffer(data, registry);
+  factory GetModelGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetModelGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetModelGroupResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: GetModelGroupResponse.$_createMessage)
+    ..aOM<$0.ModelGroup>(1, _omitFieldNames ? '' : 'modelGroup',
+        subBuilder: $0.ModelGroup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetModelGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetModelGroupResponse copyWith(
+          void Function(GetModelGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as GetModelGroupResponse))
+          as GetModelGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetModelGroupResponse() / GetModelGroupResponse.new instead')
+  static GetModelGroupResponse create() => GetModelGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetModelGroupResponse._();
+  @$core.override
+  GetModelGroupResponse createEmptyInstance() => GetModelGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetModelGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetModelGroupResponse>(
+          GetModelGroupResponse.$_createMessage);
+  static GetModelGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ModelGroup get modelGroup => $_getN(0);
+  @$pb.TagNumber(1)
+  set modelGroup($0.ModelGroup value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasModelGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearModelGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ModelGroup ensureModelGroup() => $_ensure(0);
+}
+
+class CreateModelGroupRequest extends $pb.GeneratedMessage {
+  factory CreateModelGroupRequest({
+    $0.ModelGroup? modelGroup,
+  }) {
+    final result = CreateModelGroupRequest._();
+    if (modelGroup != null) result.modelGroup = modelGroup;
+    return result;
+  }
+
+  CreateModelGroupRequest._();
+
+  factory CreateModelGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateModelGroupRequest()..mergeFromBuffer(data, registry);
+  factory CreateModelGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateModelGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateModelGroupRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: CreateModelGroupRequest.$_createMessage)
+    ..aOM<$0.ModelGroup>(1, _omitFieldNames ? '' : 'modelGroup',
+        subBuilder: $0.ModelGroup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateModelGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateModelGroupRequest copyWith(
+          void Function(CreateModelGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as CreateModelGroupRequest))
+          as CreateModelGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateModelGroupRequest() / CreateModelGroupRequest.new instead')
+  static CreateModelGroupRequest create() => CreateModelGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CreateModelGroupRequest._();
+  @$core.override
+  CreateModelGroupRequest createEmptyInstance() => CreateModelGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CreateModelGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateModelGroupRequest>(
+          CreateModelGroupRequest.$_createMessage);
+  static CreateModelGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ModelGroup get modelGroup => $_getN(0);
+  @$pb.TagNumber(1)
+  set modelGroup($0.ModelGroup value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasModelGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearModelGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ModelGroup ensureModelGroup() => $_ensure(0);
+}
+
+class CreateModelGroupResponse extends $pb.GeneratedMessage {
+  factory CreateModelGroupResponse({
+    $0.ModelGroup? modelGroup,
+  }) {
+    final result = CreateModelGroupResponse._();
+    if (modelGroup != null) result.modelGroup = modelGroup;
+    return result;
+  }
+
+  CreateModelGroupResponse._();
+
+  factory CreateModelGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateModelGroupResponse()..mergeFromBuffer(data, registry);
+  factory CreateModelGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateModelGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateModelGroupResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: CreateModelGroupResponse.$_createMessage)
+    ..aOM<$0.ModelGroup>(1, _omitFieldNames ? '' : 'modelGroup',
+        subBuilder: $0.ModelGroup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateModelGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateModelGroupResponse copyWith(
+          void Function(CreateModelGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as CreateModelGroupResponse))
+          as CreateModelGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateModelGroupResponse() / CreateModelGroupResponse.new instead')
+  static CreateModelGroupResponse create() => CreateModelGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CreateModelGroupResponse._();
+  @$core.override
+  CreateModelGroupResponse createEmptyInstance() =>
+      CreateModelGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CreateModelGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateModelGroupResponse>(
+          CreateModelGroupResponse.$_createMessage);
+  static CreateModelGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ModelGroup get modelGroup => $_getN(0);
+  @$pb.TagNumber(1)
+  set modelGroup($0.ModelGroup value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasModelGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearModelGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ModelGroup ensureModelGroup() => $_ensure(0);
+}
+
+class UpdateModelGroupRequest extends $pb.GeneratedMessage {
+  factory UpdateModelGroupRequest({
+    $0.ModelGroup? modelGroup,
+  }) {
+    final result = UpdateModelGroupRequest._();
+    if (modelGroup != null) result.modelGroup = modelGroup;
+    return result;
+  }
+
+  UpdateModelGroupRequest._();
+
+  factory UpdateModelGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateModelGroupRequest()..mergeFromBuffer(data, registry);
+  factory UpdateModelGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateModelGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateModelGroupRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: UpdateModelGroupRequest.$_createMessage)
+    ..aOM<$0.ModelGroup>(1, _omitFieldNames ? '' : 'modelGroup',
+        subBuilder: $0.ModelGroup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateModelGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateModelGroupRequest copyWith(
+          void Function(UpdateModelGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateModelGroupRequest))
+          as UpdateModelGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateModelGroupRequest() / UpdateModelGroupRequest.new instead')
+  static UpdateModelGroupRequest create() => UpdateModelGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateModelGroupRequest._();
+  @$core.override
+  UpdateModelGroupRequest createEmptyInstance() => UpdateModelGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateModelGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateModelGroupRequest>(
+          UpdateModelGroupRequest.$_createMessage);
+  static UpdateModelGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ModelGroup get modelGroup => $_getN(0);
+  @$pb.TagNumber(1)
+  set modelGroup($0.ModelGroup value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasModelGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearModelGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ModelGroup ensureModelGroup() => $_ensure(0);
+}
+
+class UpdateModelGroupResponse extends $pb.GeneratedMessage {
+  factory UpdateModelGroupResponse({
+    $0.ModelGroup? modelGroup,
+  }) {
+    final result = UpdateModelGroupResponse._();
+    if (modelGroup != null) result.modelGroup = modelGroup;
+    return result;
+  }
+
+  UpdateModelGroupResponse._();
+
+  factory UpdateModelGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateModelGroupResponse()..mergeFromBuffer(data, registry);
+  factory UpdateModelGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateModelGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateModelGroupResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: UpdateModelGroupResponse.$_createMessage)
+    ..aOM<$0.ModelGroup>(1, _omitFieldNames ? '' : 'modelGroup',
+        subBuilder: $0.ModelGroup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateModelGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateModelGroupResponse copyWith(
+          void Function(UpdateModelGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as UpdateModelGroupResponse))
+          as UpdateModelGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateModelGroupResponse() / UpdateModelGroupResponse.new instead')
+  static UpdateModelGroupResponse create() => UpdateModelGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateModelGroupResponse._();
+  @$core.override
+  UpdateModelGroupResponse createEmptyInstance() =>
+      UpdateModelGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateModelGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateModelGroupResponse>(
+          UpdateModelGroupResponse.$_createMessage);
+  static UpdateModelGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ModelGroup get modelGroup => $_getN(0);
+  @$pb.TagNumber(1)
+  set modelGroup($0.ModelGroup value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasModelGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearModelGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ModelGroup ensureModelGroup() => $_ensure(0);
+}
+
+class DeleteModelGroupRequest extends $pb.GeneratedMessage {
+  factory DeleteModelGroupRequest({
+    $core.String? groupId,
+  }) {
+    final result = DeleteModelGroupRequest._();
+    if (groupId != null) result.groupId = groupId;
+    return result;
+  }
+
+  DeleteModelGroupRequest._();
+
+  factory DeleteModelGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteModelGroupRequest()..mergeFromBuffer(data, registry);
+  factory DeleteModelGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteModelGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteModelGroupRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: DeleteModelGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteModelGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteModelGroupRequest copyWith(
+          void Function(DeleteModelGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteModelGroupRequest))
+          as DeleteModelGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteModelGroupRequest() / DeleteModelGroupRequest.new instead')
+  static DeleteModelGroupRequest create() => DeleteModelGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteModelGroupRequest._();
+  @$core.override
+  DeleteModelGroupRequest createEmptyInstance() => DeleteModelGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteModelGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteModelGroupRequest>(
+          DeleteModelGroupRequest.$_createMessage);
+  static DeleteModelGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+}
+
+class DeleteModelGroupResponse extends $pb.GeneratedMessage {
+  factory DeleteModelGroupResponse() => DeleteModelGroupResponse._();
+
+  DeleteModelGroupResponse._();
+
+  factory DeleteModelGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteModelGroupResponse()..mergeFromBuffer(data, registry);
+  factory DeleteModelGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteModelGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteModelGroupResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: DeleteModelGroupResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteModelGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteModelGroupResponse copyWith(
+          void Function(DeleteModelGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteModelGroupResponse))
+          as DeleteModelGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteModelGroupResponse() / DeleteModelGroupResponse.new instead')
+  static DeleteModelGroupResponse create() => DeleteModelGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteModelGroupResponse._();
+  @$core.override
+  DeleteModelGroupResponse createEmptyInstance() =>
+      DeleteModelGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteModelGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteModelGroupResponse>(
+          DeleteModelGroupResponse.$_createMessage);
+  static DeleteModelGroupResponse? _defaultInstance;
+}
+
 class ListNotifyGroupsRequest extends $pb.GeneratedMessage {
   factory ListNotifyGroupsRequest() => ListNotifyGroupsRequest._();
 
@@ -11652,6 +12222,34 @@ class ModelProviderServiceApi {
           $pb.ClientContext? ctx, DeleteModelProviderRequest request) =>
       _client.invoke<DeleteModelProviderResponse>(ctx, 'ModelProviderService',
           'DeleteModelProvider', request, DeleteModelProviderResponse());
+}
+
+/// ModelGroupService manages workspace model failover groups.
+class ModelGroupServiceApi {
+  final $pb.RpcClient _client;
+
+  ModelGroupServiceApi(this._client);
+
+  $async.Future<ListModelGroupsResponse> listModelGroups(
+          $pb.ClientContext? ctx, ListModelGroupsRequest request) =>
+      _client.invoke<ListModelGroupsResponse>(ctx, 'ModelGroupService',
+          'ListModelGroups', request, ListModelGroupsResponse());
+  $async.Future<GetModelGroupResponse> getModelGroup(
+          $pb.ClientContext? ctx, GetModelGroupRequest request) =>
+      _client.invoke<GetModelGroupResponse>(ctx, 'ModelGroupService',
+          'GetModelGroup', request, GetModelGroupResponse());
+  $async.Future<CreateModelGroupResponse> createModelGroup(
+          $pb.ClientContext? ctx, CreateModelGroupRequest request) =>
+      _client.invoke<CreateModelGroupResponse>(ctx, 'ModelGroupService',
+          'CreateModelGroup', request, CreateModelGroupResponse());
+  $async.Future<UpdateModelGroupResponse> updateModelGroup(
+          $pb.ClientContext? ctx, UpdateModelGroupRequest request) =>
+      _client.invoke<UpdateModelGroupResponse>(ctx, 'ModelGroupService',
+          'UpdateModelGroup', request, UpdateModelGroupResponse());
+  $async.Future<DeleteModelGroupResponse> deleteModelGroup(
+          $pb.ClientContext? ctx, DeleteModelGroupRequest request) =>
+      _client.invoke<DeleteModelGroupResponse>(ctx, 'ModelGroupService',
+          'DeleteModelGroup', request, DeleteModelGroupResponse());
 }
 
 /// NotifyGroupService manages outbound notification groups.

@@ -960,6 +960,10 @@ message NotifyTarget {
   // @gotags: json:"discord,omitempty" yaml:"discord,omitempty"
   DiscordNotifyTarget discord = 6;
 
+  // Bark (iOS push) target config.
+  // @gotags: json:"bark,omitempty" yaml:"bark,omitempty"
+  BarkNotifyTarget bark = 7;
+
   // @gotags: json:"metadata,omitempty" yaml:"metadata,omitempty"
   map<string, string> metadata = 10;
 }
@@ -969,6 +973,7 @@ enum NotifyTargetType {
   NOTIFY_TARGET_TYPE_TELEGRAM = 1;
   NOTIFY_TARGET_TYPE_LARK_WEBHOOK = 2;
   NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK = 3;
+  NOTIFY_TARGET_TYPE_BARK = 4;
 }
 
 // TelegramNotifyTarget addresses one Telegram Destination (issue #264).
@@ -1014,4 +1019,31 @@ message DiscordNotifyTarget {
   string avatar_url = 3;
   // @gotags: json:"thread_id,omitempty" yaml:"thread_id,omitempty"
   string thread_id = 4;
+}
+
+// BarkNotifyTarget delivers through Bark (https://github.com/Finb/Bark), either
+// the official https://api.day.app or a self-hosted bark-server.
+message BarkNotifyTarget {
+  // Optional Bark server base URL (path prefixes allowed). Empty means
+  // https://api.day.app.
+  // @gotags: json:"server_url,omitempty" yaml:"server_url,omitempty"
+  string server_url = 1;
+  // Required Bark device key.
+  // @gotags: json:"device_key,omitempty" yaml:"device_key,omitempty"
+  string device_key = 2;
+  // Optional notification group.
+  // @gotags: json:"group,omitempty" yaml:"group,omitempty"
+  string group = 3;
+  // Optional interruption level: active, timeSensitive, passive or critical.
+  // @gotags: json:"level,omitempty" yaml:"level,omitempty"
+  string level = 4;
+  // Optional sound name (e.g. minuet, alarm).
+  // @gotags: json:"sound,omitempty" yaml:"sound,omitempty"
+  string sound = 5;
+  // Optional custom icon URL (iOS 15+).
+  // @gotags: json:"icon,omitempty" yaml:"icon,omitempty"
+  string icon = 6;
+  // Optional URL or deep link opened when the notification is tapped.
+  // @gotags: json:"url,omitempty" yaml:"url,omitempty"
+  string url = 7;
 }

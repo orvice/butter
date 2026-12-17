@@ -422,16 +422,19 @@ class NotifyTargetType extends $pb.ProtobufEnum {
   static const NotifyTargetType NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK =
       NotifyTargetType._(
           3, _omitEnumNames ? '' : 'NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK');
+  static const NotifyTargetType NOTIFY_TARGET_TYPE_BARK =
+      NotifyTargetType._(4, _omitEnumNames ? '' : 'NOTIFY_TARGET_TYPE_BARK');
 
   static const $core.List<NotifyTargetType> values = <NotifyTargetType>[
     NOTIFY_TARGET_TYPE_UNSPECIFIED,
     NOTIFY_TARGET_TYPE_TELEGRAM,
     NOTIFY_TARGET_TYPE_LARK_WEBHOOK,
     NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK,
+    NOTIFY_TARGET_TYPE_BARK,
   ];
 
   static final $core.List<NotifyTargetType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static NotifyTargetType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

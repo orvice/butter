@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import {
+  BarkNotifyTargetSchema,
   DiscordNotifyTargetSchema,
   LarkNotifyTargetSchema,
   NotifyGroupSchema,
@@ -22,6 +23,7 @@ const NOTIFY_TARGET_TYPE_NAMES: LegacyType[] = [
   "NOTIFY_TARGET_TYPE_TELEGRAM",
   "NOTIFY_TARGET_TYPE_LARK_WEBHOOK",
   "NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK",
+  "NOTIFY_TARGET_TYPE_BARK",
 ];
 
 function typeFromProto(t: NotifyTargetType): LegacyType {
@@ -60,6 +62,17 @@ function targetFromProto(t: PbNotifyTarget): NotifyTarget {
           thread_id: t.discord.threadId,
         }
       : undefined,
+    bark: t.bark
+      ? {
+          server_url: t.bark.serverUrl,
+          device_key: t.bark.deviceKey,
+          group: t.bark.group,
+          level: t.bark.level,
+          sound: t.bark.sound,
+          icon: t.bark.icon,
+          url: t.bark.url,
+        }
+      : undefined,
     metadata: t.metadata,
   };
 }
@@ -89,6 +102,17 @@ function targetToProto(t: NotifyTarget): PbNotifyTarget {
           username: t.discord.username ?? "",
           avatarUrl: t.discord.avatar_url ?? "",
           threadId: t.discord.thread_id ?? "",
+        })
+      : undefined,
+    bark: t.bark
+      ? create(BarkNotifyTargetSchema, {
+          serverUrl: t.bark.server_url ?? "",
+          deviceKey: t.bark.device_key ?? "",
+          group: t.bark.group ?? "",
+          level: t.bark.level ?? "",
+          sound: t.bark.sound ?? "",
+          icon: t.bark.icon ?? "",
+          url: t.bark.url ?? "",
         })
       : undefined,
     metadata: t.metadata ?? {},

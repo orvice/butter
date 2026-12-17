@@ -3042,6 +3042,192 @@ class ModelProvider extends $pb.GeneratedMessage {
   void clearWorkspaceId() => $_clearField(100);
 }
 
+/// ModelGroupMember binds a group to a provider's actual model name (not alias).
+class ModelGroupMember extends $pb.GeneratedMessage {
+  factory ModelGroupMember({
+    $core.String? provider,
+    $core.String? model,
+  }) {
+    final result = ModelGroupMember._();
+    if (provider != null) result.provider = provider;
+    if (model != null) result.model = model;
+    return result;
+  }
+
+  ModelGroupMember._();
+
+  factory ModelGroupMember.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelGroupMember()..mergeFromBuffer(data, registry);
+  factory ModelGroupMember.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelGroupMember()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelGroupMember',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: ModelGroupMember.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'provider')
+    ..aOS(2, _omitFieldNames ? '' : 'model')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelGroupMember clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelGroupMember copyWith(void Function(ModelGroupMember) updates) =>
+      super.copyWith((message) => updates(message as ModelGroupMember))
+          as ModelGroupMember;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelGroupMember() / ModelGroupMember.new instead')
+  static ModelGroupMember create() => ModelGroupMember._();
+  static $pb.GeneratedMessage $_createMessage() => ModelGroupMember._();
+  @$core.override
+  ModelGroupMember createEmptyInstance() => ModelGroupMember._();
+  @$core.pragma('dart2js:noInline')
+  static ModelGroupMember getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelGroupMember>(
+          ModelGroupMember.$_createMessage);
+  static ModelGroupMember? _defaultInstance;
+
+  /// ModelProvider.name in the same workspace.
+  /// @gotags: json:"provider,omitempty" yaml:"provider,omitempty"
+  @$pb.TagNumber(1)
+  $core.String get provider => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set provider($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProvider() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProvider() => $_clearField(1);
+
+  /// ModelConfig.name on that provider.
+  /// @gotags: json:"model,omitempty" yaml:"model,omitempty"
+  @$pb.TagNumber(2)
+  $core.String get model => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set model($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasModel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearModel() => $_clearField(2);
+}
+
+/// ModelGroup is a workspace-scoped failover rotation across member models.
+class ModelGroup extends $pb.GeneratedMessage {
+  factory ModelGroup({
+    $core.String? groupId,
+    $core.String? name,
+    $core.Iterable<ModelGroupMember>? members,
+    $core.int? firstOutputTimeoutSeconds,
+    $core.String? workspaceId,
+  }) {
+    final result = ModelGroup._();
+    if (groupId != null) result.groupId = groupId;
+    if (name != null) result.name = name;
+    if (members != null) result.members.addAll(members);
+    if (firstOutputTimeoutSeconds != null)
+      result.firstOutputTimeoutSeconds = firstOutputTimeoutSeconds;
+    if (workspaceId != null) result.workspaceId = workspaceId;
+    return result;
+  }
+
+  ModelGroup._();
+
+  factory ModelGroup.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelGroup()..mergeFromBuffer(data, registry);
+  factory ModelGroup.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelGroup()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelGroup',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: ModelGroup.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..pPM<ModelGroupMember>(3, _omitFieldNames ? '' : 'members',
+        subBuilder: ModelGroupMember.$_createMessage)
+    ..aI(4, _omitFieldNames ? '' : 'firstOutputTimeoutSeconds',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOS(100, _omitFieldNames ? '' : 'workspaceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelGroup clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelGroup copyWith(void Function(ModelGroup) updates) =>
+      super.copyWith((message) => updates(message as ModelGroup)) as ModelGroup;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelGroup() / ModelGroup.new instead')
+  static ModelGroup create() => ModelGroup._();
+  static $pb.GeneratedMessage $_createMessage() => ModelGroup._();
+  @$core.override
+  ModelGroup createEmptyInstance() => ModelGroup._();
+  @$core.pragma('dart2js:noInline')
+  static ModelGroup getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ModelGroup>(ModelGroup.$_createMessage);
+  static ModelGroup? _defaultInstance;
+
+  /// Server-generated stable ID; immutable after create. Referenced as group:<group_id>.
+  /// @gotags: json:"group_id,omitempty" yaml:"group_id,omitempty" bson:"group_id,omitempty"
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+
+  /// Display name; editable; unique within the workspace (case-insensitive).
+  /// @gotags: json:"name,omitempty" yaml:"name,omitempty"
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// Ordered failover members.
+  /// @gotags: json:"members,omitempty" yaml:"members,omitempty"
+  @$pb.TagNumber(3)
+  $pb.PbList<ModelGroupMember> get members => $_getList(2);
+
+  /// Per-attempt first-output timeout in seconds. 0 = default 60; max 3600.
+  /// @gotags: json:"first_output_timeout_seconds,omitempty" yaml:"first_output_timeout_seconds,omitempty"
+  @$pb.TagNumber(4)
+  $core.int get firstOutputTimeoutSeconds => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set firstOutputTimeoutSeconds($core.int value) =>
+      $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFirstOutputTimeoutSeconds() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFirstOutputTimeoutSeconds() => $_clearField(4);
+
+  /// ID of the workspace this group belongs to.
+  /// @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
+  @$pb.TagNumber(100)
+  $core.String get workspaceId => $_getSZ(4);
+  @$pb.TagNumber(100)
+  set workspaceId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(100)
+  $core.bool hasWorkspaceId() => $_has(4);
+  @$pb.TagNumber(100)
+  void clearWorkspaceId() => $_clearField(100);
+}
+
 /// NotifyGroup groups outbound notification targets for cron delivery.
 class NotifyGroup extends $pb.GeneratedMessage {
   factory NotifyGroup({
@@ -3159,6 +3345,7 @@ class NotifyTarget extends $pb.GeneratedMessage {
     TelegramNotifyTarget? telegram,
     LarkNotifyTarget? lark,
     DiscordNotifyTarget? discord,
+    BarkNotifyTarget? bark,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? metadata,
   }) {
     final result = NotifyTarget._();
@@ -3168,6 +3355,7 @@ class NotifyTarget extends $pb.GeneratedMessage {
     if (telegram != null) result.telegram = telegram;
     if (lark != null) result.lark = lark;
     if (discord != null) result.discord = discord;
+    if (bark != null) result.bark = bark;
     if (metadata != null) result.metadata.addEntries(metadata);
     return result;
   }
@@ -3195,6 +3383,8 @@ class NotifyTarget extends $pb.GeneratedMessage {
         subBuilder: LarkNotifyTarget.$_createMessage)
     ..aOM<DiscordNotifyTarget>(6, _omitFieldNames ? '' : 'discord',
         subBuilder: DiscordNotifyTarget.$_createMessage)
+    ..aOM<BarkNotifyTarget>(7, _omitFieldNames ? '' : 'bark',
+        subBuilder: BarkNotifyTarget.$_createMessage)
     ..m<$core.String, $core.String>(10, _omitFieldNames ? '' : 'metadata',
         entryClassName: 'NotifyTarget.MetadataEntry',
         keyFieldType: $pb.PbFieldType.OS,
@@ -3296,9 +3486,22 @@ class NotifyTarget extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   DiscordNotifyTarget ensureDiscord() => $_ensure(5);
 
+  /// Bark (iOS push) target config.
+  /// @gotags: json:"bark,omitempty" yaml:"bark,omitempty"
+  @$pb.TagNumber(7)
+  BarkNotifyTarget get bark => $_getN(6);
+  @$pb.TagNumber(7)
+  set bark(BarkNotifyTarget value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBark() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBark() => $_clearField(7);
+  @$pb.TagNumber(7)
+  BarkNotifyTarget ensureBark() => $_ensure(6);
+
   /// @gotags: json:"metadata,omitempty" yaml:"metadata,omitempty"
   @$pb.TagNumber(10)
-  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(6);
+  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(7);
 }
 
 /// TelegramNotifyTarget addresses one Telegram Destination (issue #264).
@@ -3609,6 +3812,152 @@ class DiscordNotifyTarget extends $pb.GeneratedMessage {
   $core.bool hasThreadId() => $_has(3);
   @$pb.TagNumber(4)
   void clearThreadId() => $_clearField(4);
+}
+
+/// BarkNotifyTarget delivers through Bark (https://github.com/Finb/Bark), either
+/// the official https://api.day.app or a self-hosted bark-server.
+class BarkNotifyTarget extends $pb.GeneratedMessage {
+  factory BarkNotifyTarget({
+    $core.String? serverUrl,
+    $core.String? deviceKey,
+    $core.String? group,
+    $core.String? level,
+    $core.String? sound,
+    $core.String? icon,
+    $core.String? url,
+  }) {
+    final result = BarkNotifyTarget._();
+    if (serverUrl != null) result.serverUrl = serverUrl;
+    if (deviceKey != null) result.deviceKey = deviceKey;
+    if (group != null) result.group = group;
+    if (level != null) result.level = level;
+    if (sound != null) result.sound = sound;
+    if (icon != null) result.icon = icon;
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  BarkNotifyTarget._();
+
+  factory BarkNotifyTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BarkNotifyTarget()..mergeFromBuffer(data, registry);
+  factory BarkNotifyTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BarkNotifyTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BarkNotifyTarget',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
+      createEmptyInstance: BarkNotifyTarget.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'serverUrl')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceKey')
+    ..aOS(3, _omitFieldNames ? '' : 'group')
+    ..aOS(4, _omitFieldNames ? '' : 'level')
+    ..aOS(5, _omitFieldNames ? '' : 'sound')
+    ..aOS(6, _omitFieldNames ? '' : 'icon')
+    ..aOS(7, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BarkNotifyTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BarkNotifyTarget copyWith(void Function(BarkNotifyTarget) updates) =>
+      super.copyWith((message) => updates(message as BarkNotifyTarget))
+          as BarkNotifyTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BarkNotifyTarget() / BarkNotifyTarget.new instead')
+  static BarkNotifyTarget create() => BarkNotifyTarget._();
+  static $pb.GeneratedMessage $_createMessage() => BarkNotifyTarget._();
+  @$core.override
+  BarkNotifyTarget createEmptyInstance() => BarkNotifyTarget._();
+  @$core.pragma('dart2js:noInline')
+  static BarkNotifyTarget getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BarkNotifyTarget>(
+          BarkNotifyTarget.$_createMessage);
+  static BarkNotifyTarget? _defaultInstance;
+
+  /// Optional Bark server base URL (path prefixes allowed). Empty means
+  /// https://api.day.app.
+  /// @gotags: json:"server_url,omitempty" yaml:"server_url,omitempty"
+  @$pb.TagNumber(1)
+  $core.String get serverUrl => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set serverUrl($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasServerUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearServerUrl() => $_clearField(1);
+
+  /// Required Bark device key.
+  /// @gotags: json:"device_key,omitempty" yaml:"device_key,omitempty"
+  @$pb.TagNumber(2)
+  $core.String get deviceKey => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceKey($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceKey() => $_clearField(2);
+
+  /// Optional notification group.
+  /// @gotags: json:"group,omitempty" yaml:"group,omitempty"
+  @$pb.TagNumber(3)
+  $core.String get group => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set group($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasGroup() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearGroup() => $_clearField(3);
+
+  /// Optional interruption level: active, timeSensitive, passive or critical.
+  /// @gotags: json:"level,omitempty" yaml:"level,omitempty"
+  @$pb.TagNumber(4)
+  $core.String get level => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set level($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLevel() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLevel() => $_clearField(4);
+
+  /// Optional sound name (e.g. minuet, alarm).
+  /// @gotags: json:"sound,omitempty" yaml:"sound,omitempty"
+  @$pb.TagNumber(5)
+  $core.String get sound => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set sound($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSound() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSound() => $_clearField(5);
+
+  /// Optional custom icon URL (iOS 15+).
+  /// @gotags: json:"icon,omitempty" yaml:"icon,omitempty"
+  @$pb.TagNumber(6)
+  $core.String get icon => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set icon($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasIcon() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearIcon() => $_clearField(6);
+
+  /// Optional URL or deep link opened when the notification is tapped.
+  /// @gotags: json:"url,omitempty" yaml:"url,omitempty"
+  @$pb.TagNumber(7)
+  $core.String get url => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set url($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasUrl() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearUrl() => $_clearField(7);
 }
 
 const $core.bool _omitFieldNames =

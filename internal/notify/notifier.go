@@ -68,6 +68,8 @@ func (s *Sender) Send(ctx context.Context, workspaceID string, target *agentsv1.
 		return s.sendLark(ctx, target.GetLark(), msg)
 	case agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK:
 		return s.sendDiscord(ctx, target.GetDiscord(), msg)
+	case agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK:
+		return s.sendBark(ctx, target.GetBark(), msg)
 	default:
 		return fmt.Errorf("unsupported notify target type %s", target.GetType().String())
 	}
@@ -126,6 +128,103 @@ func (s *Sender) sendDiscord(ctx context.Context, target *agentsv1.DiscordNotify
 		payload["avatar_url"] = target.GetAvatarUrl()
 	}
 	return s.postJSON(ctx, endpoint, payload)
+}
+
+// DefaultBarkServerURL is the official Bark server, used when a Bark target
+// leaves server_url empty.
+const DefaultBarkServerURL = "https://api.day.app"
+
+// sendBark pushes through Bark's JSON API (POST <server>/push). The device key
+// travels in the body, never the URL path, so it cannot leak into access logs
+// or error strings; errors below deliberately never echo it.
+func (s *Sender) sendBark(ctx context.Context, target *agentsv1.BarkNotifyTarget, msg Message) error {
+	deviceKey := strings.TrimSpace(target.GetDeviceKey())
+	if deviceKey == "" {
+		return fmt.Errorf("bark target requires device_key")
+	}
+	server := strings.TrimRight(strings.TrimSpace(target.GetServerUrl()), "/")
+	if server == "" {
+		server = DefaultBarkServerURL
+	}
+	body := msg.Text
+	if strings.TrimSpace(body) == "" {
+		body = msg.Title
+	}
+	payload := map[string]any{
+		"device_key": deviceKey,
+		"body":       body,
+	}
+	if strings.TrimSpace(msg.Title) != "" {
+		payload["title"] = msg.Title
+	}
+	for key, value := range map[string]string{
+		"group": target.GetGroup(),
+		"level": target.GetLevel(),
+		"sound": target.GetSound(),
+		"icon":  target.GetIcon(),
+		"url":   target.GetUrl(),
+	} {
+		if v := strings.TrimSpace(value); v != "" {
+			payload[key] = v
+		}
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("marshal bark payload: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server+"/push", bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Errorf("create bark request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("send bark request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	const maxBodyRead = 4096
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyRead))
+	// Decode into raw fields so a present-but-invalid "code" (null, a string,
+	// a float, ...) is distinguishable from an absent one: only an absent
+	// "code", or a body that is not a JSON object, is tolerated on 2xx.
+	var fields map[string]json.RawMessage
+	isObject := json.Unmarshal(respBody, &fields) == nil && fields != nil
+	message := ""
+	if isObject {
+		var m string
+		if raw, ok := fields["message"]; ok && json.Unmarshal(raw, &m) == nil {
+			message = strings.TrimSpace(m)
+		}
+	}
+	if resp.StatusCode >= 300 {
+		if message != "" {
+			return fmt.Errorf("bark request returned status %d: %s", resp.StatusCode, message)
+		}
+		return fmt.Errorf("bark request returned status %d", resp.StatusCode)
+	}
+	if !isObject {
+		return nil
+	}
+	rawCode, hasCode := fields["code"]
+	if !hasCode {
+		return nil
+	}
+	code, err := strconv.ParseInt(strings.TrimSpace(string(rawCode)), 10, 64)
+	if err != nil {
+		// null, a string, a float or any other non-integer value.
+		if message != "" {
+			return fmt.Errorf("bark response has invalid code: %s", message)
+		}
+		return fmt.Errorf("bark response has invalid code")
+	}
+	if code != 200 {
+		if message != "" {
+			return fmt.Errorf("bark request failed with code %d: %s", code, message)
+		}
+		return fmt.Errorf("bark request failed with code %d", code)
+	}
+	return nil
 }
 
 func (s *Sender) postJSON(ctx context.Context, endpoint string, payload any) error {

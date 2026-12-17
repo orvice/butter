@@ -77,6 +77,82 @@ func TestNotifyGroupServiceServer_ValidatesNotifyGroup(t *testing.T) {
 				}},
 			},
 		},
+		{
+			name: "bark missing config",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+				}},
+			},
+		},
+		{
+			name: "bark missing device key",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "  "},
+				}},
+			},
+		},
+		{
+			name: "bark bad server url",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", ServerUrl: "ftp://example.com"},
+				}},
+			},
+		},
+		{
+			name: "bark server url without host",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", ServerUrl: "https://"},
+				}},
+			},
+		},
+		{
+			name: "bark bad level",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", Level: "loud"},
+				}},
+			},
+		},
+		{
+			name: "bark bad icon",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", Icon: "icon.png"},
+				}},
+			},
+		},
+		{
+			name: "bark url without scheme",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", Url: "example.com/x"},
+				}},
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -124,6 +200,26 @@ func TestNotifyGroupServiceServer_AcceptsSupportedTargets(t *testing.T) {
 					Discord: &agentsv1.DiscordNotifyTarget{
 						WebhookUrl: "https://example.com/discord",
 					},
+				},
+				{
+					Name:    "bark",
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark: &agentsv1.BarkNotifyTarget{
+						DeviceKey: "device-key",
+						ServerUrl: "https://example.com/bark",
+						Group:     "ops",
+						Level:     "timeSensitive",
+						Sound:     "minuet",
+						Icon:      "https://example.com/icon.png",
+						Url:       "myapp://open/alerts",
+					},
+				},
+				{
+					Name:    "bark minimal",
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "device-key"},
 				},
 			},
 		},

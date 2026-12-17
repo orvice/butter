@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"butterfly.orx.me/core/log"
@@ -83,11 +84,53 @@ func validateNotifyGroup(group *agentsv1.NotifyGroup) error {
 			if strings.TrimSpace(target.GetDiscord().GetWebhookUrl()) == "" {
 				return connectx.RequiredArgument(field + ".discord.webhook_url")
 			}
+		case agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK:
+			if err := validateBarkTarget(field, target.GetBark()); err != nil {
+				return err
+			}
 		default:
 			return connectx.InvalidArgument(field+".type", fmt.Sprintf("unsupported notify target type %s", target.GetType()))
 		}
 	}
 	return nil
+}
+
+// validateBarkTarget checks a Bark target's required device key and the
+// optional fields that would otherwise only fail at delivery time.
+func validateBarkTarget(field string, bark *agentsv1.BarkNotifyTarget) error {
+	if bark == nil {
+		return connectx.RequiredArgument(field + ".bark")
+	}
+	if strings.TrimSpace(bark.GetDeviceKey()) == "" {
+		return connectx.RequiredArgument(field + ".bark.device_key")
+	}
+	if v := strings.TrimSpace(bark.GetServerUrl()); v != "" && !isHTTPURL(v) {
+		return connectx.InvalidArgument(field+".bark.server_url", "must be an http or https URL with a host")
+	}
+	switch strings.TrimSpace(bark.GetLevel()) {
+	case "", "active", "timeSensitive", "passive", "critical":
+	default:
+		return connectx.InvalidArgument(field+".bark.level",
+			"must be one of active, timeSensitive, passive, critical")
+	}
+	if v := strings.TrimSpace(bark.GetIcon()); v != "" && !isHTTPURL(v) {
+		return connectx.InvalidArgument(field+".bark.icon", "must be an http or https URL with a host")
+	}
+	if v := strings.TrimSpace(bark.GetUrl()); v != "" {
+		u, err := url.Parse(v)
+		if err != nil || u.Scheme == "" {
+			return connectx.InvalidArgument(field+".bark.url", "must be a URL with a scheme")
+		}
+	}
+	return nil
+}
+
+func isHTTPURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return u.Scheme == "http" || u.Scheme == "https"
 }
 
 // rejectLegacyTelegramTargetFields refuses the pre-#264 raw address fields.
