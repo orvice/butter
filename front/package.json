@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test:pwa": "playwright test -c playwright.pwa.config.ts",
     "typecheck:e2e": "tsc -p tsconfig.e2e.json",
     "lint": "eslint .",
     "preview": "vite preview",

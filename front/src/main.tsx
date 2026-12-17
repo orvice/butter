@@ -10,6 +10,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { handleServerError } from '@/lib/handle-server-error'
+import { registerServiceWorker } from '@/lib/pwa'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -80,6 +81,8 @@ declare module '@tanstack/react-router' {
     router: typeof router
   }
 }
+
+registerServiceWorker()
 
 // Render the app
 const rootElement = document.getElementById('root')!

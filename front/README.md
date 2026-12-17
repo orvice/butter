@@ -88,4 +88,20 @@ npm run dev      # Start Vite dev server
 npm run build    # Type-check and build production assets
 npm run lint     # Run ESLint
 npm run preview  # Preview production build locally
+npm run test:pwa # PWA checks against the production build (run `npm run build` first)
 ```
+
+## Installable PWA
+
+The dashboard ships a Web App Manifest (`public/manifest.webmanifest`, standalone display), icons
+(`public/icons/`, regenerate with `node scripts/generate-pwa-icons.mjs`) and a service worker
+(`public/sw.js`, registered by `src/lib/pwa.ts` in production builds only).
+
+- The service worker caches **public static assets only** (`/assets/*`, icons, favicon, manifest)
+  and an offline page. HTML shells, `/api/*`, auth state and chat content are never cached; requests
+  with an `Authorization` header are not touched.
+- A failed page navigation (offline) shows `public/offline.html`; while the app is open, a banner
+  (`src/components/offline-banner.tsx`) appears when the browser goes offline.
+- Installing requires a secure context (HTTPS or `localhost`). Serve `/sw.js`, `/offline.html` and the
+  manifest without long-lived caching (see `nginx.conf`).
+- No push notifications or offline chat.
