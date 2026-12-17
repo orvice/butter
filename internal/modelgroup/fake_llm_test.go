@@ -74,17 +74,6 @@ func (f *fakeLLM) GenerateContent(ctx context.Context, req *model.LLMRequest, st
 	}
 }
 
-func (f *fakeLLM) succeedText(text string) {
-	f.behavior = func(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
-		return func(yield func(*model.LLMResponse, error) bool) {
-			yield(&model.LLMResponse{
-				Content:      genai.NewContentFromText(text, genai.RoleModel),
-				FinishReason: genai.FinishReasonStop,
-			}, nil)
-		}
-	}
-}
-
 func (f *fakeLLM) fail(err error) {
 	f.behavior = func(_ context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 		return func(yield func(*model.LLMResponse, error) bool) {
@@ -123,20 +112,6 @@ func (f *fakeLLM) emitFunctionCall(name string) {
 						FunctionCall: &genai.FunctionCall{Name: name},
 					}},
 				},
-				FinishReason: genai.FinishReasonStop,
-			}, nil)
-		}
-	}
-}
-
-func (f *fakeLLM) metadataOnlyPartials() {
-	f.behavior = func(_ context.Context, _ *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
-		return func(yield func(*model.LLMResponse, error) bool) {
-			if !yield(&model.LLMResponse{Partial: stream, TurnComplete: false}, nil) {
-				return
-			}
-			yield(&model.LLMResponse{
-				Content:      genai.NewContentFromText("late", genai.RoleModel),
 				FinishReason: genai.FinishReasonStop,
 			}, nil)
 		}

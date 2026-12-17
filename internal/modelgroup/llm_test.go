@@ -385,16 +385,6 @@ func TestSnapshotImmutabilityDuringGeneration(t *testing.T) {
 	}
 }
 
-type testRecorder struct {
-	attempts []modelgroup.Attempt
-}
-
-func (r *testRecorder) RecordAttempt(_ context.Context, a modelgroup.Attempt) {
-	r.attempts = append(r.attempts, a)
-}
-
-func (r *testRecorder) RecordGenerationEnd(context.Context, modelgroup.GenerationEnd) {}
-
 func TestConcurrentGenerationsDistinctStarts(t *testing.T) {
 	a, b := newFake("a"), newFake("b")
 	snap := testSnapshot(
