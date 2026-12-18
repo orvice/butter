@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"go.orx.me/apps/butter/internal/application"
+	"go.orx.me/apps/butter/internal/barksend"
 	"go.orx.me/apps/butter/internal/config"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
 	workspacemcp "go.orx.me/apps/butter/internal/mcpserver"
@@ -62,6 +63,7 @@ type Handlers struct {
 	workspaceSvcServer       *application.WorkspaceServiceServer
 	gitHostSvcServer         *application.GitHostServiceServer
 	butterBoxSvcServer       *application.ButterBoxServiceServer
+	barkDestSvcServer        *application.BarkDestinationServiceServer
 	workStationSvcServer     *application.WorkStationServiceServer
 	workStationHostSvcServer *application.WorkStationHostServiceServer
 	stopWorkStation          context.CancelFunc
@@ -419,6 +421,26 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	h.agentSvcServer.SetCutoverSources(cutoverSources)
 	if h.gitHostSvcServer != nil && result.GitHostRepo != nil {
 		h.gitHostSvcServer.SetRepo(result.GitHostRepo)
+	}
+	// Bark Destinations (KON-275): device keys go through the same
+	// database-backed master key as Telegram and ButterBox credentials. One
+	// sender backs every outbound Bark path: Dashboard test messages, Notify
+	// Groups, and Automation delivery.
+	if result.BarkRepo != nil {
+		barkKeyring := secretbox.NewKeyring(result.CryptoKeyRepo)
+		barkSender := barksend.New(result.BarkRepo, barkKeyring, nil)
+		if h.barkDestSvcServer != nil {
+			h.barkDestSvcServer.SetRepo(result.BarkRepo)
+			h.barkDestSvcServer.SetKeyring(barkKeyring)
+			h.barkDestSvcServer.SetSender(barkSender)
+			h.barkDestSvcServer.SetNotifyGroupRepo(h.notifyGroupRepo)
+		}
+		if h.notifyGroupSvcServer != nil {
+			h.notifyGroupSvcServer.SetBarkRepo(result.BarkRepo)
+		}
+		if result.AutomationEngine != nil {
+			result.AutomationEngine.SetBarkDelivery(barkSender)
+		}
 	}
 	// ButterBoxes (ADR-0011). Box tokens go through the same database-backed
 	// master key as Telegram bot tokens. The two reference checks are
@@ -793,6 +815,8 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	gitHostSvcServer := application.NewGitHostServiceServer(nil)
 	gitHostConnectPath, gitHostConnectHandler := agentsv1connect.NewGitHostServiceHandler(gitHostSvcServer, connectOpts...)
 	butterBoxSvcServer := application.NewButterBoxServiceServer(nil)
+	barkDestSvcServer := application.NewBarkDestinationServiceServer(nil)
+	barkDestConnectPath, barkDestConnectHandler := agentsv1connect.NewBarkDestinationServiceHandler(barkDestSvcServer, connectOpts...)
 	butterBoxConnectPath, butterBoxConnectHandler := agentsv1connect.NewButterBoxServiceHandler(butterBoxSvcServer, connectOpts...)
 	workStationHostSvcServer := application.NewWorkStationHostServiceServer()
 	workStationHostConnectPath, workStationHostConnectHandler := agentsv1connect.NewWorkStationHostServiceHandler(workStationHostSvcServer, connectOpts...)
@@ -862,6 +886,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		workspaceSvcServer:       workspaceSvcServer,
 		gitHostSvcServer:         gitHostSvcServer,
 		butterBoxSvcServer:       butterBoxSvcServer,
+		barkDestSvcServer:        barkDestSvcServer,
 		workStationSvcServer:     workStationSvcServer,
 		workStationHostSvcServer: workStationHostSvcServer,
 		memoryConfigSvcServer:    memoryConfigSvcServer,
@@ -924,6 +949,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+globalMCPConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", globalMCPConnectHandler)))
 		r.Any("/api"+gitHostConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", gitHostConnectHandler)))
 		r.Any("/api"+butterBoxConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", butterBoxConnectHandler)))
+		r.Any("/api"+barkDestConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", barkDestConnectHandler)))
 		r.Any("/api"+workStationHostConnectPath+"*path", gin.WrapH(workStationNoCache(http.StripPrefix("/api", workStationHostConnectHandler))))
 		r.Any("/api"+workStationConnectPath+"*path", gin.WrapH(workStationNoCache(http.StripPrefix("/api", workStationConnectHandler))))
 		r.Any("/api"+memoryConfigConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", memoryConfigConnectHandler)))

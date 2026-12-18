@@ -64,8 +64,9 @@ function targetFromProto(t: PbNotifyTarget): NotifyTarget {
       : undefined,
     bark: t.bark
       ? {
-          server_url: t.bark.serverUrl,
-          device_key: t.bark.deviceKey,
+          // The deprecated inline server_url/device_key are never surfaced:
+          // they now live on the Bark Destination.
+          destination_id: t.bark.destinationId,
           group: t.bark.group,
           level: t.bark.level,
           sound: t.bark.sound,
@@ -106,8 +107,9 @@ function targetToProto(t: NotifyTarget): PbNotifyTarget {
       : undefined,
     bark: t.bark
       ? create(BarkNotifyTargetSchema, {
-          serverUrl: t.bark.server_url ?? "",
-          deviceKey: t.bark.device_key ?? "",
+          // Only the destination reference and overrides are written; the
+          // inline server_url/device_key are rejected by the API.
+          destinationId: t.bark.destination_id ?? "",
           group: t.bark.group ?? "",
           level: t.bark.level ?? "",
           sound: t.bark.sound ?? "",

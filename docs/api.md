@@ -526,6 +526,7 @@ The header is required for most methods on these app-facing services:
 | `ModelProviderService` | Workspace model provider config |
 | `ModelGroupService` | Workspace model failover groups |
 | `NotifyGroupService` | Workspace notification groups |
+| `BarkDestinationService` | Bark devices (server + encrypted device key + push defaults), rotate key, test push |
 | `RemoteAgentService` | Workspace remote agent config/status |
 | `TelegramChannelService` | Telegram bot transports: create, rotate credential, enable, status |
 | `TelegramDestinationService` | Telegram addresses (chat + optional forum topic), policy, test send |
@@ -3434,19 +3435,37 @@ Endpoints:
 
 `NotifyTarget.type` is one of `NOTIFY_TARGET_TYPE_TELEGRAM`, `NOTIFY_TARGET_TYPE_LARK_WEBHOOK`, `NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK`, or `NOTIFY_TARGET_TYPE_BARK`. Target-specific config is stored under `telegram`, `lark`, `discord`, or `bark`.
 
-`BarkNotifyTarget` (`NOTIFY_TARGET_TYPE_BARK`) pushes through [Bark](https://github.com/Finb/Bark), either the official server or a self-hosted `bark-server`:
+`BarkNotifyTarget` (`NOTIFY_TARGET_TYPE_BARK`) binds a target to a workspace [Bark Destination](#barkdestinationservice) and may override its push defaults. The device key and server live on the Destination, never on the group:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `device_key` | string | Required. Bark device key. Sent in the JSON body, never in the URL, and never echoed in delivery errors |
-| `server_url` | string | Optional `http`/`https` base URL (path prefixes allowed, e.g. `https://example.com/bark`). Defaults to `https://api.day.app` |
-| `group` | string | Optional notification group |
-| `level` | string | Optional interruption level: `active`, `timeSensitive`, `passive`, or `critical` |
-| `sound` | string | Optional sound name, e.g. `minuet` |
-| `icon` | string | Optional `http`/`https` icon URL (iOS 15+) |
-| `url` | string | Optional URL or deep link opened on tap; any scheme is allowed |
+| `destination_id` | string | Required. A `BarkDestination` in the same workspace that is `outbound_enabled` and has a device key. A group may not bind the same Destination twice |
+| `group` | string | Optional override of the Destination's notification group |
+| `level` | string | Optional override: `active`, `timeSensitive`, `passive`, or `critical` |
+| `sound` | string | Optional override sound name, e.g. `minuet` |
+| `icon` | string | Optional override `http`/`https` icon URL (iOS 15+) |
+| `url` | string | Optional override URL or deep link opened on tap; any scheme is allowed |
+| `server_url`, `device_key` | string | **Deprecated and rejected** on Create/Update (`InvalidArgument`). Legacy records are returned with both fields cleared; re-save them with a `destination_id` |
 
-Delivery is `POST <server_url>/push` with a JSON body. The message title maps to `title` and the text to `body` (the title fills `body` when the text is empty). A non-2xx status, or a JSON response whose `code` is not `200`, is a delivery failure. End-to-end encryption, batch `device_keys`, and other long-tail Bark parameters are not supported yet.
+A non-empty target override replaces the Destination default for that field; an empty one inherits it. Create/Update fail with `InvalidArgument` when the Destination does not exist in the workspace, is outbound-disabled, or has no device key.
+
+Delivery is `POST <server_url>/push` with a JSON body, where the server comes from the Destination (default `https://api.day.app`). The device key is decrypted per send and travels only in the body: never in the URL and never in an error. The message title maps to `title` and the text to `body` (the title fills `body` when the text is empty). A non-2xx status, or a JSON response whose `code` is not `200`, is a delivery failure. End-to-end encryption, batch `device_keys`, and other long-tail Bark parameters are not supported yet.
+
+#### BarkDestinationService
+
+Workspace-scoped Bark devices, modelled on the Telegram Destination (ADR-0008). Requires `X-Workspace-ID` for user-session and root-token callers; API-token callers use the token's workspace. The device key is encrypted at rest with the `cryptokey` keyring, is **write-only**, and appears in no response, log, or error; `credential_state` (`BARK_CREDENTIAL_STATE_SET` / `_MISSING`) and `credential_updated_at` report whether one is stored.
+
+| RPC | Path | Notes |
+|-----|------|-------|
+| `ListBarkDestinations` | `POST /api/agents.v1.BarkDestinationService/ListBarkDestinations` | `{}` → `{ "destinations": BarkDestination[] }` |
+| `GetBarkDestination` | `POST /api/agents.v1.BarkDestinationService/GetBarkDestination` | `{ "id" }` |
+| `CreateBarkDestination` | `POST /api/agents.v1.BarkDestinationService/CreateBarkDestination` | `{ "destination", "device_key" }`; `key` is unique in the workspace and `device_key` is required. Sends no push |
+| `UpdateBarkDestination` | `POST /api/agents.v1.BarkDestinationService/UpdateBarkDestination` | `{ "destination" }`; name, server, enablement and push defaults. `key` is immutable and the device key is untouched |
+| `DeleteBarkDestination` | `POST /api/agents.v1.BarkDestinationService/DeleteBarkDestination` | `FailedPrecondition` (naming the groups) while any Notify Group in the workspace references it |
+| `RotateBarkDestinationCredential` | `POST /api/agents.v1.BarkDestinationService/RotateBarkDestinationCredential` | `{ "id", "device_key" }` replaces the stored key |
+| `SendBarkTestMessage` | `POST /api/agents.v1.BarkDestinationService/SendBarkTestMessage` | `{ "id", "text" }`; the explicit action that proves the device works. Send failures are `FailedPrecondition` |
+
+`BarkDestination` fields: `id`, `key`, `name`, `server_url` (optional `http`/`https` base URL, path prefixes allowed; empty means `https://api.day.app`), `outbound_enabled`, push defaults `group` / `level` / `sound` / `icon` / `url` (same rules as the target overrides above), the read-only `credential_state`, `credential_updated_at`, `created_at`, `updated_at`, optional `metadata`, and `workspace_id`.
 
 ---
 

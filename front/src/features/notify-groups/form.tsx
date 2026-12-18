@@ -4,6 +4,7 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
+import { useBarkDestinations } from '@/api/bark-destinations'
 import { useTelegramDestinations } from '@/api/telegram'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,8 +61,7 @@ const targetSchema = z.object({
   discord_username: z.string().optional(),
   discord_avatar_url: z.string().optional(),
   discord_thread_id: z.string().optional(),
-  bark_server_url: z.string().optional(),
-  bark_device_key: z.string().optional(),
+  bark_destination_id: z.string().optional(),
   bark_group: z.string().optional(),
   bark_level: z.string().optional(),
   bark_sound: z.string().optional(),
@@ -86,12 +86,12 @@ const targetSchema = z.object({
   }
 
   if (target.type === 'NOTIFY_TARGET_TYPE_BARK') {
-    if (!target.bark_device_key?.trim()) {
-      ctx.addIssue({ code: 'custom', path: ['bark_device_key'], message: 'Device key is required' })
-    }
-    const serverUrl = target.bark_server_url?.trim()
-    if (serverUrl && !isHttpUrl(serverUrl)) {
-      ctx.addIssue({ code: 'custom', path: ['bark_server_url'], message: 'Must be an http(s) URL' })
+    if (!target.bark_destination_id?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['bark_destination_id'],
+        message: 'Select a Bark Destination',
+      })
     }
     const level = target.bark_level?.trim()
     if (level && !(BARK_LEVELS as readonly string[]).includes(level)) {
@@ -129,6 +129,9 @@ export function NotifyGroupForm({ initialValue, submitting, submitLabel, onSubmi
   // Outbound Telegram addressing is destination-only; the form offers the
   // workspace's destinations instead of raw credentials (issue #264).
   const { data: telegramDestinations = [] } = useTelegramDestinations()
+  // Bark addressing is destination-only too: the device key and server live on
+  // the Bark Destination, the target only binds to it and may override pushes.
+  const { data: barkDestinations = [] } = useBarkDestinations()
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: groupToFormValues(initialValue),
@@ -319,25 +322,40 @@ export function NotifyGroupForm({ initialValue, submitting, submitLabel, onSubmi
 
                     {targetType === 'NOTIFY_TARGET_TYPE_BARK' && (
                       <div className='grid gap-4 md:grid-cols-2'>
-                        <FormField control={form.control} name={`targets.${index}.bark_device_key`} render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Device Key</FormLabel>
-                            <FormControl><Input type='password' autoComplete='off' placeholder='Bark device key' {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )} />
-                        <FormField control={form.control} name={`targets.${index}.bark_server_url`} render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Server URL</FormLabel>
-                            <FormControl><Input placeholder='https://api.day.app' {...field} /></FormControl>
-                            <FormDescription>Leave empty for the official server; self-hosted URLs may include a path prefix.</FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )} />
+                        <FormField control={form.control} name={`targets.${index}.bark_destination_id`} render={({ field }) => {
+                          const bound = field.value?.trim() ?? ''
+                          const known = barkDestinations.some((d) => d.id === bound)
+                          return (
+                            <FormItem className='md:col-span-2'>
+                              <FormLabel>Bark Destination</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value || undefined}>
+                                <FormControl>
+                                  <SelectTrigger aria-label='Bark Destination'>
+                                    <SelectValue placeholder='Select a Bark Destination' />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {barkDestinations.map((d) => (
+                                    <SelectItem key={d.id} value={d.id}>
+                                      {d.name || d.key}{d.outboundEnabled ? '' : ' (disabled)'}
+                                    </SelectItem>
+                                  ))}
+                                  {bound && !known && (
+                                    <SelectItem value={bound}>Unknown ({bound})</SelectItem>
+                                  )}
+                                </SelectContent>
+                              </Select>
+                              <FormDescription>
+                                The device key and server live on the Bark Destination. Fields below override its defaults when set.
+                              </FormDescription>
+                              <FormMessage />
+                            </FormItem>
+                          )
+                        }} />
                         <FormField control={form.control} name={`targets.${index}.bark_group`} render={({ field }) => (
                           <FormItem>
                             <FormLabel>Group</FormLabel>
-                            <FormControl><Input placeholder='Optional notification group' {...field} /></FormControl>
+                            <FormControl><Input placeholder='Override the Destination group' {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
@@ -366,21 +384,21 @@ export function NotifyGroupForm({ initialValue, submitting, submitLabel, onSubmi
                         <FormField control={form.control} name={`targets.${index}.bark_sound`} render={({ field }) => (
                           <FormItem>
                             <FormLabel>Sound</FormLabel>
-                            <FormControl><Input placeholder='Optional, e.g. minuet' {...field} /></FormControl>
+                            <FormControl><Input placeholder='Override sound, e.g. minuet' {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={form.control} name={`targets.${index}.bark_icon`} render={({ field }) => (
                           <FormItem>
                             <FormLabel>Icon URL</FormLabel>
-                            <FormControl><Input placeholder='Optional icon URL (iOS 15+)' {...field} /></FormControl>
+                            <FormControl><Input placeholder='Override icon URL (iOS 15+)' {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={form.control} name={`targets.${index}.bark_url`} render={({ field }) => (
                           <FormItem>
                             <FormLabel>Click URL</FormLabel>
-                            <FormControl><Input placeholder='Optional URL or deep link' {...field} /></FormControl>
+                            <FormControl><Input placeholder='Override click URL or deep link' {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
@@ -414,8 +432,7 @@ function blankTarget(): TargetFormValue {
     discord_username: '',
     discord_avatar_url: '',
     discord_thread_id: '',
-    bark_server_url: '',
-    bark_device_key: '',
+    bark_destination_id: '',
     bark_group: '',
     bark_level: '',
     bark_sound: '',
@@ -446,8 +463,7 @@ function notifyTargetToFormTarget(target: NotifyTarget): TargetFormValue {
     discord_username: target.discord?.username ?? '',
     discord_avatar_url: target.discord?.avatar_url ?? '',
     discord_thread_id: target.discord?.thread_id ?? '',
-    bark_server_url: target.bark?.server_url ?? '',
-    bark_device_key: target.bark?.device_key ?? '',
+    bark_destination_id: target.bark?.destination_id ?? '',
     bark_group: target.bark?.group ?? '',
     bark_level: target.bark?.level ?? '',
     bark_sound: target.bark?.sound ?? '',
@@ -488,8 +504,7 @@ function formTargetToNotifyTarget(target: TargetFormValue): NotifyTarget {
     return {
       ...base,
       bark: {
-        server_url: target.bark_server_url?.trim() || undefined,
-        device_key: target.bark_device_key?.trim() || undefined,
+        destination_id: target.bark_destination_id?.trim() || undefined,
         group: target.bark_group?.trim() || undefined,
         level: target.bark_level?.trim() || undefined,
         sound: target.bark_sound?.trim() || undefined,

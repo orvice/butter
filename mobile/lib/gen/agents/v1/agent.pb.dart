@@ -3814,17 +3814,24 @@ class DiscordNotifyTarget extends $pb.GeneratedMessage {
   void clearThreadId() => $_clearField(4);
 }
 
-/// BarkNotifyTarget delivers through Bark (https://github.com/Finb/Bark), either
-/// the official https://api.day.app or a self-hosted bark-server.
+/// BarkNotifyTarget delivers through one Bark Destination (KON-275).
+///
+/// Fields 1 and 2 held an inline server URL and device key. They remain
+/// declared so historical records still decode, but create/update calls reject
+/// any value in them and responses never echo the device key: a device key
+/// copied into every notify group is exactly the duplication `destination_id`
+/// removes. The Destination owns the server, the encrypted device key and the
+/// default push parameters.
 class BarkNotifyTarget extends $pb.GeneratedMessage {
   factory BarkNotifyTarget({
-    $core.String? serverUrl,
-    $core.String? deviceKey,
+    @$core.Deprecated('This field is deprecated.') $core.String? serverUrl,
+    @$core.Deprecated('This field is deprecated.') $core.String? deviceKey,
     $core.String? group,
     $core.String? level,
     $core.String? sound,
     $core.String? icon,
     $core.String? url,
+    $core.String? destinationId,
   }) {
     final result = BarkNotifyTarget._();
     if (serverUrl != null) result.serverUrl = serverUrl;
@@ -3834,6 +3841,7 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
     if (sound != null) result.sound = sound;
     if (icon != null) result.icon = icon;
     if (url != null) result.url = url;
+    if (destinationId != null) result.destinationId = destinationId;
     return result;
   }
 
@@ -3857,6 +3865,7 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'sound')
     ..aOS(6, _omitFieldNames ? '' : 'icon')
     ..aOS(7, _omitFieldNames ? '' : 'url')
+    ..aOS(8, _omitFieldNames ? '' : 'destinationId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3881,30 +3890,38 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
           BarkNotifyTarget.$_createMessage);
   static BarkNotifyTarget? _defaultInstance;
 
-  /// Optional Bark server base URL (path prefixes allowed). Empty means
-  /// https://api.day.app.
+  /// Deprecated: rejected on write. The Destination owns the server URL.
   /// @gotags: json:"server_url,omitempty" yaml:"server_url,omitempty"
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(1)
   $core.String get serverUrl => $_getSZ(0);
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(1)
   set serverUrl($core.String value) => $_setString(0, value);
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(1)
   $core.bool hasServerUrl() => $_has(0);
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(1)
   void clearServerUrl() => $_clearField(1);
 
-  /// Required Bark device key.
+  /// Deprecated: rejected on write and never returned. The Destination owns
+  /// the encrypted device key.
   /// @gotags: json:"device_key,omitempty" yaml:"device_key,omitempty"
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(2)
   $core.String get deviceKey => $_getSZ(1);
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(2)
   set deviceKey($core.String value) => $_setString(1, value);
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(2)
   $core.bool hasDeviceKey() => $_has(1);
+  @$core.Deprecated('This field is deprecated.')
   @$pb.TagNumber(2)
   void clearDeviceKey() => $_clearField(2);
 
-  /// Optional notification group.
+  /// Optional override of the Destination's default group. Empty inherits.
   /// @gotags: json:"group,omitempty" yaml:"group,omitempty"
   @$pb.TagNumber(3)
   $core.String get group => $_getSZ(2);
@@ -3915,7 +3932,8 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearGroup() => $_clearField(3);
 
-  /// Optional interruption level: active, timeSensitive, passive or critical.
+  /// Optional override of the Destination's default interruption level: active,
+  /// timeSensitive, passive or critical. Empty inherits.
   /// @gotags: json:"level,omitempty" yaml:"level,omitempty"
   @$pb.TagNumber(4)
   $core.String get level => $_getSZ(3);
@@ -3926,7 +3944,7 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearLevel() => $_clearField(4);
 
-  /// Optional sound name (e.g. minuet, alarm).
+  /// Optional override of the Destination's default sound. Empty inherits.
   /// @gotags: json:"sound,omitempty" yaml:"sound,omitempty"
   @$pb.TagNumber(5)
   $core.String get sound => $_getSZ(4);
@@ -3937,7 +3955,7 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearSound() => $_clearField(5);
 
-  /// Optional custom icon URL (iOS 15+).
+  /// Optional override of the Destination's default icon URL. Empty inherits.
   /// @gotags: json:"icon,omitempty" yaml:"icon,omitempty"
   @$pb.TagNumber(6)
   $core.String get icon => $_getSZ(5);
@@ -3948,7 +3966,7 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearIcon() => $_clearField(6);
 
-  /// Optional URL or deep link opened when the notification is tapped.
+  /// Optional override of the Destination's default tap URL. Empty inherits.
   /// @gotags: json:"url,omitempty" yaml:"url,omitempty"
   @$pb.TagNumber(7)
   $core.String get url => $_getSZ(6);
@@ -3958,6 +3976,17 @@ class BarkNotifyTarget extends $pb.GeneratedMessage {
   $core.bool hasUrl() => $_has(6);
   @$pb.TagNumber(7)
   void clearUrl() => $_clearField(7);
+
+  /// The Bark Destination this target delivers to. Required.
+  /// @gotags: json:"destination_id,omitempty" yaml:"destination_id,omitempty" bson:"destination_id,omitempty"
+  @$pb.TagNumber(8)
+  $core.String get destinationId => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set destinationId($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasDestinationId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearDestinationId() => $_clearField(8);
 }
 
 const $core.bool _omitFieldNames =

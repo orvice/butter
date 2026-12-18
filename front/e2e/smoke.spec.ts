@@ -206,6 +206,8 @@ test.describe('Authenticated pages smoke test', () => {
     { path: '/telegram-updates', name: 'Telegram Updates' },
     { path: '/notify-groups', name: 'Notify Groups' },
     { path: '/notify-groups/create', name: 'Create Notify Group' },
+    { path: '/bark-destinations', name: 'Bark Destinations' },
+    { path: '/bark-destinations/create', name: 'Create Bark Destination' },
     { path: '/agent-files', name: 'Agent Files' },
     { path: '/daemons', name: 'Daemons' },
     { path: '/integrations', name: 'Integrations' },

@@ -88,36 +88,57 @@ func TestNotifyGroupServiceServer_ValidatesNotifyGroup(t *testing.T) {
 			},
 		},
 		{
-			name: "bark missing device key",
+			name: "bark missing destination id",
 			group: &agentsv1.NotifyGroup{
 				Name: "ops",
 				Targets: []*agentsv1.NotifyTarget{{
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "  "},
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "  "},
 				}},
 			},
 		},
 		{
-			name: "bark bad server url",
+			name: "bark legacy inline device key",
 			group: &agentsv1.NotifyGroup{
 				Name: "ops",
 				Targets: []*agentsv1.NotifyTarget{{
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", ServerUrl: "ftp://example.com"},
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "d1", DeviceKey: "k"},
 				}},
 			},
 		},
 		{
-			name: "bark server url without host",
+			name: "bark legacy inline device key without destination",
 			group: &agentsv1.NotifyGroup{
 				Name: "ops",
 				Targets: []*agentsv1.NotifyTarget{{
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", ServerUrl: "https://"},
+					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k"},
 				}},
+			},
+		},
+		{
+			name: "bark legacy inline server url",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{{
+					Enabled: true,
+					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "d1", ServerUrl: "https://example.com"},
+				}},
+			},
+		},
+		{
+			name: "bark duplicate destination in one group",
+			group: &agentsv1.NotifyGroup{
+				Name: "ops",
+				Targets: []*agentsv1.NotifyTarget{
+					{Enabled: true, Type: agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK, Bark: &agentsv1.BarkNotifyTarget{DestinationId: "d1"}},
+					{Enabled: true, Type: agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK, Bark: &agentsv1.BarkNotifyTarget{DestinationId: " d1 "}},
+				},
 			},
 		},
 		{
@@ -127,7 +148,7 @@ func TestNotifyGroupServiceServer_ValidatesNotifyGroup(t *testing.T) {
 				Targets: []*agentsv1.NotifyTarget{{
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", Level: "loud"},
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "d1", Level: "loud"},
 				}},
 			},
 		},
@@ -138,7 +159,7 @@ func TestNotifyGroupServiceServer_ValidatesNotifyGroup(t *testing.T) {
 				Targets: []*agentsv1.NotifyTarget{{
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", Icon: "icon.png"},
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "d1", Icon: "icon.png"},
 				}},
 			},
 		},
@@ -149,7 +170,7 @@ func TestNotifyGroupServiceServer_ValidatesNotifyGroup(t *testing.T) {
 				Targets: []*agentsv1.NotifyTarget{{
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "k", Url: "example.com/x"},
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "d1", Url: "example.com/x"},
 				}},
 			},
 		},
@@ -206,20 +227,19 @@ func TestNotifyGroupServiceServer_AcceptsSupportedTargets(t *testing.T) {
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
 					Bark: &agentsv1.BarkNotifyTarget{
-						DeviceKey: "device-key",
-						ServerUrl: "https://example.com/bark",
-						Group:     "ops",
-						Level:     "timeSensitive",
-						Sound:     "minuet",
-						Icon:      "https://example.com/icon.png",
-						Url:       "myapp://open/alerts",
+						DestinationId: "bark-dest-1",
+						Group:         "ops",
+						Level:         "timeSensitive",
+						Sound:         "minuet",
+						Icon:          "https://example.com/icon.png",
+						Url:           "myapp://open/alerts",
 					},
 				},
 				{
 					Name:    "bark minimal",
 					Enabled: true,
 					Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-					Bark:    &agentsv1.BarkNotifyTarget{DeviceKey: "device-key"},
+					Bark:    &agentsv1.BarkNotifyTarget{DestinationId: "bark-dest-2"},
 				},
 			},
 		},

@@ -389,9 +389,9 @@ export interface DiscordNotifyTarget {
 }
 
 export interface BarkNotifyTarget {
-  /** Empty means https://api.day.app. */
-  server_url?: string
-  device_key?: string
+  /** The workspace Bark Destination this target delivers to. */
+  destination_id?: string
+  /** The fields below override the Destination's defaults when non-empty. */
   group?: string
   /** active | timeSensitive | passive | critical */
   level?: string

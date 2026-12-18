@@ -143,6 +143,15 @@ func (e *Engine) SetTelegramDelivery(delivery notify.TelegramDelivery) {
 	}
 }
 
+// SetBarkDelivery wires the unified Bark sender so notify-group steps and
+// deliveries can reach Bark Destinations. Without it, Bark targets fail
+// explicitly rather than being skipped.
+func (e *Engine) SetBarkDelivery(delivery notify.BarkDelivery) {
+	if sender, ok := e.notifier.(*notify.Sender); ok {
+		sender.SetBarkDelivery(delivery)
+	}
+}
+
 func NewEngine(defRepo DefinitionRepo, runRepo RunRepo, stepRepo StepRunRepo, opts EngineOptions) *Engine {
 	notifier := opts.Notifier
 	if notifier == nil {

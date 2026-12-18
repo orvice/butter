@@ -13,10 +13,14 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/notify"
+	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
+	barkmemory "go.orx.me/apps/butter/internal/repo/bark/memory"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
+	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
 )
@@ -27,6 +31,7 @@ const (
 	automationNotifyGroup    = "alerts"
 	automationTelegramDestID = "auto-destination"
 	automationTelegramChan   = "auto-channel"
+	automationBarkDestID     = "contract-bark-destination"
 	automationSeededManual   = "seeded-manual"
 	automationCondFail       = "cond-fail"
 	automationWebhookFail    = "webhook-fail"
@@ -39,6 +44,14 @@ const (
 type contractTelegramDelivery struct{}
 
 func (contractTelegramDelivery) SendToDestination(context.Context, string, string, string) error {
+	return nil
+}
+
+// contractBarkDelivery accepts every Bark push, so the contract exercises the
+// real Bark Destination service without reaching a Bark server.
+type contractBarkDelivery struct{}
+
+func (contractBarkDelivery) SendToDestination(context.Context, string, string, notify.Message, notify.BarkOverrides) error {
 	return nil
 }
 
@@ -250,6 +263,27 @@ func registerAutomationFixture(
 
 	notifySvc := application.NewNotifyGroupServiceServer(agentRepo)
 	notifySvc.SetTelegramRepo(telegramRepo)
+
+	// Bark Destinations: the production service over in-memory storage, with the
+	// same reference guard and write-time resolution as the server.
+	barkRepo := barkmemory.New()
+	barkSvc := application.NewBarkDestinationServiceServer(barkRepo)
+	barkKeyring := secretbox.NewKeyring(cryptokeymemory.New())
+	barkSvc.SetKeyring(barkKeyring)
+	barkCipher, barkKeyID, err := barkKeyring.Encrypt(ctx, []byte("contract-device-key"))
+	if err != nil {
+		return err
+	}
+	if _, err := barkRepo.Create(ctx, automationWorkspace, &agentsv1.BarkDestination{
+		Id: automationBarkDestID, Key: "phone", Name: "Phone", OutboundEnabled: true,
+	}, barkrepo.Credential{Ciphertext: barkCipher, KeyID: barkKeyID}); err != nil {
+		return err
+	}
+	barkSvc.SetSender(contractBarkDelivery{})
+	barkSvc.SetNotifyGroupRepo(agentRepo)
+	notifySvc.SetBarkRepo(barkRepo)
+	barkPath, barkHandler := agentsv1connect.NewBarkDestinationServiceHandler(barkSvc, opts...)
+	r.Any("/api"+barkPath+"*path", gin.WrapH(http.StripPrefix("/api", barkHandler)))
 	notifyPath, notifyHandler := agentsv1connect.NewNotifyGroupServiceHandler(notifySvc, opts...)
 	r.Any("/api"+notifyPath+"*path", gin.WrapH(http.StripPrefix("/api", notifyHandler)))
 

@@ -7,6 +7,7 @@ import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent.pb.dart';
+import '../../gen/agents/v1/bark.pb.dart';
 import '../../gen/agents/v1/telegram.pb.dart';
 import 'notify_group_controller.dart';
 import 'notify_group_draft.dart';
@@ -238,46 +239,54 @@ class _NotifyGroupFormPageState extends State<NotifyGroupFormPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (ng?.writeError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(ng!.writeError!),
-            ),
-          TextField(
-            decoration: const InputDecoration(labelText: 'Name'),
-            enabled: _draft.isCreate,
-            controller: TextEditingController(text: _draft.name)
-              ..selection = TextSelection.collapsed(offset: _draft.name.length),
-            onChanged: (v) => setState(() => _draft.name = v),
-          ),
-          SwitchListTile(
-            title: const Text('Enabled'),
-            value: _draft.enabled,
-            onChanged: (v) => setState(() => _draft.enabled = v),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Targets', style: Theme.of(context).textTheme.titleMedium),
-              TextButton.icon(
-                onPressed: () =>
-                    setState(() => _draft.targets.add(NotifyTargetDraft())),
-                icon: const Icon(Icons.add),
-                label: const Text('Add target'),
+      // The reference lists arrive after the first frame; rebuild when they do
+      // so the Destination dropdowns fill in.
+      body: ListenableBuilder(
+        listenable: ng ?? ValueNotifier<int>(0),
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (ng?.writeError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(ng!.writeError!),
               ),
-            ],
-          ),
-          for (var i = 0; i < _draft.targets.length; i++)
-            _TargetEditor(
-              draft: _draft.targets[i],
-              destinations: ng?.telegramDestinations ?? const [],
-              onChanged: () => setState(() {}),
-              onRemove: () => setState(() => _draft.targets.removeAt(i)),
+            TextField(
+              decoration: const InputDecoration(labelText: 'Name'),
+              enabled: _draft.isCreate,
+              controller: TextEditingController(text: _draft.name)
+                ..selection = TextSelection.collapsed(
+                  offset: _draft.name.length,
+                ),
+              onChanged: (v) => setState(() => _draft.name = v),
             ),
-        ],
+            SwitchListTile(
+              title: const Text('Enabled'),
+              value: _draft.enabled,
+              onChanged: (v) => setState(() => _draft.enabled = v),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Targets', style: Theme.of(context).textTheme.titleMedium),
+                TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _draft.targets.add(NotifyTargetDraft())),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add target'),
+                ),
+              ],
+            ),
+            for (var i = 0; i < _draft.targets.length; i++)
+              _TargetEditor(
+                draft: _draft.targets[i],
+                destinations: ng?.telegramDestinations ?? const [],
+                barkDestinations: ng?.barkDestinations ?? const [],
+                onChanged: () => setState(() {}),
+                onRemove: () => setState(() => _draft.targets.removeAt(i)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -287,11 +296,13 @@ class _TargetEditor extends StatelessWidget {
   const _TargetEditor({
     required this.draft,
     required this.destinations,
+    required this.barkDestinations,
     required this.onChanged,
     required this.onRemove,
   });
   final NotifyTargetDraft draft;
   final List<TelegramDestination> destinations;
+  final List<BarkDestination> barkDestinations;
   final VoidCallback onChanged;
   final VoidCallback onRemove;
 
@@ -395,34 +406,42 @@ class _TargetEditor extends StatelessWidget {
   }
 
   List<Widget> _barkFields() {
-    Widget field(
-      String label,
-      String value,
-      void Function(String) set, {
-      bool obscure = false,
-      String? hint,
-    }) => TextField(
-      decoration: InputDecoration(labelText: label, hintText: hint),
-      obscureText: obscure,
-      controller: TextEditingController(text: value)
-        ..selection = TextSelection.collapsed(offset: value.length),
-      onChanged: (v) {
-        set(v);
-        onChanged();
-      },
-    );
+    Widget field(String label, String value, void Function(String) set) =>
+        TextField(
+          decoration: InputDecoration(labelText: label),
+          controller: TextEditingController(text: value)
+            ..selection = TextSelection.collapsed(offset: value.length),
+          onChanged: (v) {
+            set(v);
+            onChanged();
+          },
+        );
+    // A saved target may point at a Destination the list does not hold (still
+    // loading, or deleted since). Keep it selectable so the dropdown never
+    // asserts and the user sees what is bound.
+    final known = {for (final d in barkDestinations) d.id};
+    final bound = draft.barkDestinationId;
     return [
-      field(
-        'Bark device key',
-        draft.barkDeviceKey,
-        (v) => draft.barkDeviceKey = v,
-        obscure: true,
-      ),
-      field(
-        'Bark server URL (optional)',
-        draft.barkServerUrl,
-        (v) => draft.barkServerUrl = v,
-        hint: 'https://api.day.app',
+      DropdownButtonFormField<String>(
+        key: ValueKey('bark-destination-${barkDestinations.length}-$bound'),
+        decoration: const InputDecoration(labelText: 'Bark Destination'),
+        initialValue: bound.isEmpty ? null : bound,
+        items: [
+          for (final d in barkDestinations)
+            DropdownMenuItem(
+              value: d.id,
+              child: Text(
+                '${d.name.isEmpty ? d.key : d.name}'
+                '${d.outboundEnabled ? '' : ' (disabled)'}',
+              ),
+            ),
+          if (bound.isNotEmpty && !known.contains(bound))
+            DropdownMenuItem(value: bound, child: Text('Unknown ($bound)')),
+        ],
+        onChanged: (v) {
+          draft.barkDestinationId = v ?? '';
+          onChanged();
+        },
       ),
       field('Group (optional)', draft.barkGroup, (v) => draft.barkGroup = v),
       DropdownButtonFormField<String>(

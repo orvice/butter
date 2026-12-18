@@ -7,6 +7,7 @@ import {
 import { fonts } from '@/config/fonts'
 import {
   Bell,
+  BellRing,
   Blocks,
   Bot,
   Box,
@@ -122,6 +123,13 @@ const CONNECTION_SECTIONS: ManageSection[] = [
         description: 'Choose where automated results and alerts are delivered.',
         to: '/notify-groups',
         icon: Bell,
+      },
+      {
+        title: 'Bark Destinations',
+        description:
+          'Register Bark devices that Notify Groups deliver push notifications to.',
+        to: '/bark-destinations',
+        icon: BellRing,
       },
     ],
   },
