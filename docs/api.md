@@ -609,6 +609,26 @@ A2A routes are addressed by `:agent_ref`, which **is** the agent's immutable
 `agent_id` and `enable_a2a: true` is reachable; any other ref returns
 `agent not found`. The agent card advertises the `agent_id` URL.
 
+**Workspace scoping.** A2A routes sit behind the same auth middleware as the
+rest of the API, and `:agent_ref` is resolved **only inside the caller's
+workspace**. `agent_id` is unique per workspace (ADR-0010), so two workspaces
+may each expose an A2A agent with the same `agent_id`; a request reaches the
+one in its own workspace and never the other. The task runs with the caller's
+workspace, so the runner enforces the same boundary.
+
+- Authenticate with `Authorization: Bearer <token>`. A **user session** or the
+  **root token** must also send `X-Workspace-ID: <workspace-id>`; a session must
+  be a member of that workspace (global `admin` users bypass the check). An
+  **API token** uses the workspace it was created in and ignores the header.
+- A caller with no workspace (no `X-Workspace-ID` for a session or root token)
+  is rejected with `400` `{"error": "workspace required (set X-Workspace-ID header)"}`
+  on both routes, before any agent is looked up.
+- An unknown workspace, or one the session is not a member of, is rejected by the
+  middleware with `403` `workspace access denied`.
+- An agent in another workspace, a disabled agent and a missing agent are
+  indistinguishable: the card route returns `404 agent not found`, and
+  `POST` returns the JSON-RPC error `-32001 agent not found`.
+
 #### Get Agent Card
 
 ```

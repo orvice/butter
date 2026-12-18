@@ -167,7 +167,7 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 ### HTTP（Gin）
 
 - `GET /ping`：健康检查，免鉴权。
-- `GET /a2a/:agent_ref/.well-known/agent.json`：A2A agent card（仅有 agent_id 且 `enable_a2a: true` 的 Agent）；`:agent_ref` **即** agent_id（legacy name 匹配已移除），card 广告 agent_id URL。
+- `GET /a2a/:agent_ref/.well-known/agent.json`：A2A agent card（仅有 agent_id 且 `enable_a2a: true` 的 Agent）；`:agent_ref` **即** agent_id（legacy name 匹配已移除），card 广告 agent_id URL。解析严格限定在**调用方所属 Workspace** 内（`X-Workspace-ID` 经成员校验，或 API token 绑定的 workspace）：缺少 workspace 返回 400，不同 Workspace 下相同的 `agent_id` 各自路由到本 Workspace 的 Agent，其他 Workspace 的 Agent 与不存在/未开启的 Agent 无法区分（404 / JSON-RPC `-32001`）。
 - `POST /a2a/:agent_ref`：A2A JSON-RPC `tasks/send`。
 - `GET /api/v1/models` / `POST /api/v1/chat/completions`：OpenAI 兼容 API（仅 `enable_openai_api: true` 的 Agent）；`model` 字段**即** agent_id（legacy name 查找已移除），`/v1/models` 只列出有 agent_id 的 agent。
 - `POST /api/uploads/*`：头像/静态资源 multipart 上传（REST，非 Connect）；见 `docs/storage.md`。
