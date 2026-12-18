@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/http"
 	"sync"
 
@@ -10,15 +11,22 @@ import (
 
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
+
+// a2aRunner is the slice of runner.Service the A2A handler uses; it lets tests
+// observe which agent and workspace a task is dispatched with.
+type a2aRunner interface {
+	Run(ctx context.Context, agentName string, parts []*genai.Part, modelOverride string, ctxInfo *agentsv1.ContextInfo, onEvent runner.EventCallback, onCompaction runner.CompactionCallback) (string, error)
+}
 
 // A2AHandler serves the A2A protocol endpoints for enabled agents.
 type A2AHandler struct {
 	cfg *config.AppConfig // read agents at request time (populated by Butterfly after init)
 
 	mu        sync.RWMutex
-	runnerSvc *runner.Service
+	runnerSvc a2aRunner
 }
 
 // NewA2AHandler creates an A2A handler. The runner service must be set
@@ -28,13 +36,13 @@ func NewA2AHandler(cfg *config.AppConfig) *A2AHandler {
 }
 
 // SetRunnerService sets the runner service after bootstrap completes.
-func (h *A2AHandler) SetRunnerService(svc *runner.Service) {
+func (h *A2AHandler) SetRunnerService(svc a2aRunner) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.runnerSvc = svc
 }
 
-func (h *A2AHandler) getRunner() *runner.Service {
+func (h *A2AHandler) getRunner() a2aRunner {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.runnerSvc
@@ -48,24 +56,45 @@ func (h *A2AHandler) Register(r *gin.Engine) {
 	r.POST("/a2a/:agent_ref", h.TaskSend)
 }
 
+// errWorkspaceRequired is returned when the authenticated caller carries no
+// workspace (no X-Workspace-ID for a session/root token, or an unauthenticated
+// dev setup). A2A never guesses a workspace: it would otherwise have to scan
+// every workspace's agents.
+const errWorkspaceRequired = "workspace required (set X-Workspace-ID header)"
+
 // findA2AAgent returns the agent proto config addressed by its immutable
-// agent_id, if it exists and has enable_a2a set. agent_id is the sole agent
-// reference on the A2A interface (issue #213 contract step).
-func (h *A2AHandler) findA2AAgent(agentID string) *agentsv1.Agent {
-	if agentID == "" {
+// agent_id inside the caller's workspace, if it exists and has enable_a2a set.
+// agent_id is unique only within one workspace (ADR-0010), so the lookup is
+// scoped to workspaceID; an agent in another workspace is indistinguishable
+// from a missing one.
+func (h *A2AHandler) findA2AAgent(workspaceID, agentID string) *agentsv1.Agent {
+	if workspaceID == "" || agentID == "" {
 		return nil
 	}
 	for i := range h.cfg.Agents {
-		if h.cfg.Agents[i].GetAgentId() == agentID && h.cfg.Agents[i].GetEnableA2A() {
-			return &h.cfg.Agents[i]
+		ag := &h.cfg.Agents[i]
+		if ag.GetWorkspaceId() == workspaceID && ag.GetAgentId() == agentID && ag.GetEnableA2A() {
+			return ag
 		}
 	}
 	return nil
 }
 
+// callerWorkspace returns the workspace the auth middleware resolved for the
+// request (X-Workspace-ID after the membership check, or the API token's own
+// workspace).
+func callerWorkspace(c *gin.Context) (string, bool) {
+	return wsctx.FromContext(c.Request.Context())
+}
+
 // AgentCard serves the A2A agent card for a specific agent.
 func (h *A2AHandler) AgentCard(c *gin.Context) {
-	ag := h.findA2AAgent(c.Param("agent_ref"))
+	workspaceID, ok := callerWorkspace(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": errWorkspaceRequired})
+		return
+	}
+	ag := h.findA2AAgent(workspaceID, c.Param("agent_ref"))
 	if ag == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "agent not found"})
 		return
@@ -77,7 +106,12 @@ func (h *A2AHandler) AgentCard(c *gin.Context) {
 
 // TaskSend handles A2A tasks/send JSON-RPC requests.
 func (h *A2AHandler) TaskSend(c *gin.Context) {
-	ag := h.findA2AAgent(c.Param("agent_ref"))
+	workspaceID, ok := callerWorkspace(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": errWorkspaceRequired})
+		return
+	}
+	ag := h.findA2AAgent(workspaceID, c.Param("agent_ref"))
 	if ag == nil {
 		c.JSON(http.StatusOK, jsonRPCError(nil, -32001, "agent not found"))
 		return
@@ -121,7 +155,9 @@ func (h *A2AHandler) TaskSend(c *gin.Context) {
 		ChannelName: "a2a:" + agentName,
 		Source:      agentsv1.ContextSource_CONTEXT_SOURCE_A2A,
 		ChatType:    agentsv1.ChatType_CHAT_TYPE_PRIVATE,
-		WorkspaceId: ag.GetWorkspaceId(),
+		// The caller's workspace, not the agent's: the runner enforces the
+		// tenant boundary against it as a second line of defense.
+		WorkspaceId: workspaceID,
 		Metadata: map[string]string{
 			"task_id": sessionID,
 		},

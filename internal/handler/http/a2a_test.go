@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go.orx.me/apps/butter/internal/config"
+	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -30,6 +31,7 @@ func TestAgentCard_EnabledAgent(t *testing.T) {
 	cfg := newTestConfig(agentsv1.Agent{
 		Name:        "test-agent",
 		AgentId:     "test-agent",
+		WorkspaceId: "ws-a",
 		Description: "A test agent",
 		EnableA2A:   true,
 	})
@@ -37,6 +39,7 @@ func TestAgentCard_EnabledAgent(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/a2a/test-agent/.well-known/agent.json", nil)
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
@@ -57,14 +60,16 @@ func TestAgentCard_EnabledAgent(t *testing.T) {
 
 func TestAgentCard_DisabledAgent(t *testing.T) {
 	cfg := newTestConfig(agentsv1.Agent{
-		Name:      "disabled-agent",
-		AgentId:   "disabled-agent",
-		EnableA2A: false,
+		Name:        "disabled-agent",
+		AgentId:     "disabled-agent",
+		WorkspaceId: "ws-a",
+		EnableA2A:   false,
 	})
 	router := setupTestRouter(cfg)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/a2a/disabled-agent/.well-known/agent.json", nil)
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusNotFound {
@@ -78,6 +83,7 @@ func TestAgentCard_NonExistentAgent(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/a2a/no-such-agent/.well-known/agent.json", nil)
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusNotFound {
@@ -87,9 +93,10 @@ func TestAgentCard_NonExistentAgent(t *testing.T) {
 
 func TestTaskSend_NoRunner(t *testing.T) {
 	cfg := newTestConfig(agentsv1.Agent{
-		Name:      "test-agent",
-		AgentId:   "test-agent",
-		EnableA2A: true,
+		Name:        "test-agent",
+		AgentId:     "test-agent",
+		WorkspaceId: "ws-a",
+		EnableA2A:   true,
 	})
 	router := setupTestRouter(cfg)
 
@@ -108,6 +115,7 @@ func TestTaskSend_NoRunner(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("POST", "/a2a/test-agent", bytes.NewReader(b))
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(w, req)
 
@@ -135,6 +143,7 @@ func TestTaskSend_UnknownAgent(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("POST", "/a2a/nonexistent", bytes.NewReader(b))
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(w, req)
 
@@ -153,12 +162,16 @@ func TestTaskSend_UnknownAgent(t *testing.T) {
 
 func TestTaskSend_InvalidMethod(t *testing.T) {
 	cfg := newTestConfig(agentsv1.Agent{
-		Name:      "test-agent",
-		AgentId:   "test-agent",
-		EnableA2A: true,
+		Name:        "test-agent",
+		AgentId:     "test-agent",
+		WorkspaceId: "ws-a",
+		EnableA2A:   true,
 	})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(wsctx.WithID(c.Request.Context(), "ws-a"))
+	})
 	h := NewA2AHandler(cfg)
 	// Set a non-nil runner to pass the runner check.
 	// We test method validation, which happens before runner invocation.
@@ -174,6 +187,7 @@ func TestTaskSend_InvalidMethod(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("POST", "/a2a/test-agent", bytes.NewReader(b))
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)
 
@@ -188,9 +202,10 @@ func TestTaskSend_UnauthorizedWithoutToken(t *testing.T) {
 	cfg := &config.AppConfig{
 		APIToken: "secret-token",
 		Agents: []agentsv1.Agent{{
-			Name:      "test-agent",
-			AgentId:   "test-agent",
-			EnableA2A: true,
+			Name:        "test-agent",
+			AgentId:     "test-agent",
+			WorkspaceId: "ws-a",
+			EnableA2A:   true,
 		}},
 	}
 	router := setupTestRouter(cfg)
@@ -210,6 +225,7 @@ func TestTaskSend_UnauthorizedWithoutToken(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("POST", "/a2a/test-agent", bytes.NewReader(b))
+	req.Header.Set(wsctx.HeaderName, "ws-a")
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(w, req)
 
