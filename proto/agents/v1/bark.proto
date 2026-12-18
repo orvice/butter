@@ -1,0 +1,192 @@
+syntax = "proto3";
+
+package agents.v1;
+
+import "google/protobuf/timestamp.proto";
+import "validate/validate.proto";
+
+option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
+
+// =============================================================================
+// Bark Destinations (KON-275).
+//
+// A BarkDestination is one reusable Bark push endpoint: a Bark server (the
+// official https://api.day.app or a self-hosted bark-server), one device key,
+// and default push parameters. Notify Groups reference it by ID instead of
+// carrying the device key themselves, exactly as they reference a Telegram
+// Destination (ADR-0008).
+//
+// Bark only pushes outbound and has no inbound or Topic semantics, so a single
+// workspace-scoped resource is enough; there is no Channel layer above it.
+//
+// The device key is intentionally not a field of BarkDestination: it is
+// encrypted at rest through the same cryptokey/secretbox seam as Telegram Bot
+// Tokens, written only through Create/Rotate, and never returned by any API,
+// log line or error. `credential_state` only reports whether one is stored.
+// =============================================================================
+
+// BarkCredentialState reports whether a Destination has a device key without
+// ever revealing it.
+enum BarkCredentialState {
+  BARK_CREDENTIAL_STATE_UNSPECIFIED = 0;
+  // No device key is stored.
+  BARK_CREDENTIAL_STATE_MISSING = 1;
+  // A device key is stored (encrypted).
+  BARK_CREDENTIAL_STATE_SET = 2;
+}
+
+// BarkDestination is one Bark push endpoint in a workspace.
+message BarkDestination {
+  // Service-generated immutable identifier.
+  // @gotags: json:"id,omitempty" bson:"id,omitempty"
+  string id = 1;
+
+  // Workspace-unique immutable key chosen by the operator. Stable handle for
+  // configuration and logs.
+  // @gotags: json:"key,omitempty" bson:"key,omitempty"
+  string key = 2 [(validate.rules).string.min_len = 1];
+
+  // Mutable display name. Defaults to the key.
+  // @gotags: json:"name,omitempty" bson:"name,omitempty"
+  string name = 3;
+
+  // Optional Bark server base URL (http/https, path prefixes allowed). Empty
+  // means https://api.day.app.
+  // @gotags: json:"server_url,omitempty" bson:"server_url,omitempty"
+  string server_url = 4;
+
+  // Whether this Destination may send. A disabled Destination cannot be newly
+  // bound by a Notify Group and fails delivery explicitly.
+  // @gotags: json:"outbound_enabled,omitempty" bson:"outbound_enabled,omitempty"
+  bool outbound_enabled = 5;
+
+  // Default notification group. A Notify Group target may override it.
+  // @gotags: json:"group,omitempty" bson:"group,omitempty"
+  string group = 6;
+
+  // Default interruption level: active, timeSensitive, passive or critical.
+  // @gotags: json:"level,omitempty" bson:"level,omitempty"
+  string level = 7;
+
+  // Default sound name (e.g. minuet, alarm).
+  // @gotags: json:"sound,omitempty" bson:"sound,omitempty"
+  string sound = 8;
+
+  // Default custom icon URL (iOS 15+).
+  // @gotags: json:"icon,omitempty" bson:"icon,omitempty"
+  string icon = 9;
+
+  // Default URL or deep link opened when the notification is tapped.
+  // @gotags: json:"url,omitempty" bson:"url,omitempty"
+  string url = 10;
+
+  // Server-owned. Never carries credential material.
+  // @gotags: json:"credential_state,omitempty" bson:"credential_state,omitempty"
+  BarkCredentialState credential_state = 11;
+
+  // When the device key was last set or rotated. Server-owned.
+  // @gotags: json:"credential_updated_at,omitempty" bson:"credential_updated_at,omitempty"
+  google.protobuf.Timestamp credential_updated_at = 12;
+
+  // @gotags: json:"created_at,omitempty" bson:"created_at,omitempty"
+  google.protobuf.Timestamp created_at = 13;
+
+  // @gotags: json:"updated_at,omitempty" bson:"updated_at,omitempty"
+  google.protobuf.Timestamp updated_at = 14;
+
+  // @gotags: json:"metadata,omitempty" bson:"metadata,omitempty"
+  map<string, string> metadata = 15;
+
+  // @gotags: json:"workspace_id,omitempty" bson:"workspace_id,omitempty"
+  string workspace_id = 100;
+}
+
+// BarkDestinationService manages the workspace's Bark Destinations.
+service BarkDestinationService {
+  rpc ListBarkDestinations(ListBarkDestinationsRequest) returns (ListBarkDestinationsResponse);
+  rpc GetBarkDestination(GetBarkDestinationRequest) returns (GetBarkDestinationResponse);
+
+  // CreateBarkDestination stores the Destination and its device key together.
+  rpc CreateBarkDestination(CreateBarkDestinationRequest) returns (CreateBarkDestinationResponse);
+
+  // UpdateBarkDestination replaces the mutable fields (name, server URL,
+  // outbound switch, default push parameters). `key` is immutable and the
+  // device key is never touched; use RotateBarkDestinationCredential.
+  rpc UpdateBarkDestination(UpdateBarkDestinationRequest) returns (UpdateBarkDestinationResponse);
+
+  // DeleteBarkDestination refuses while any Notify Group in the workspace still
+  // references the Destination.
+  rpc DeleteBarkDestination(DeleteBarkDestinationRequest) returns (DeleteBarkDestinationResponse);
+
+  // RotateBarkDestinationCredential replaces the stored device key. The new
+  // key is write-only.
+  rpc RotateBarkDestinationCredential(RotateBarkDestinationCredentialRequest) returns (RotateBarkDestinationCredentialResponse);
+
+  // SendBarkTestMessage pushes a test notification to the Destination. It is
+  // the explicit action that proves the endpoint works: creating a Destination
+  // never sends anything.
+  rpc SendBarkTestMessage(SendBarkTestMessageRequest) returns (SendBarkTestMessageResponse);
+}
+
+message ListBarkDestinationsRequest {}
+
+message ListBarkDestinationsResponse {
+  repeated BarkDestination destinations = 1;
+}
+
+message GetBarkDestinationRequest {
+  string id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message GetBarkDestinationResponse {
+  BarkDestination destination = 1;
+}
+
+message CreateBarkDestinationRequest {
+  // `id`, credential fields, timestamps and `workspace_id` are server-owned.
+  BarkDestination destination = 1;
+
+  // Required Bark device key. Write-only: encrypted at rest, never read back.
+  string device_key = 2;
+}
+
+message CreateBarkDestinationResponse {
+  BarkDestination destination = 1;
+}
+
+message UpdateBarkDestinationRequest {
+  // `id` selects the Destination. `key` and server-owned fields are ignored.
+  BarkDestination destination = 1;
+}
+
+message UpdateBarkDestinationResponse {
+  BarkDestination destination = 1;
+}
+
+message DeleteBarkDestinationRequest {
+  string id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeleteBarkDestinationResponse {}
+
+message RotateBarkDestinationCredentialRequest {
+  string id = 1 [(validate.rules).string.min_len = 1];
+
+  // New Bark device key. Required, write-only.
+  string device_key = 2;
+}
+
+message RotateBarkDestinationCredentialResponse {
+  BarkDestination destination = 1;
+}
+
+message SendBarkTestMessageRequest {
+  string id = 1 [(validate.rules).string.min_len = 1];
+
+  // Optional message body. Empty sends a default confirmation text.
+  string text = 2;
+}
+
+message SendBarkTestMessageResponse {
+  BarkDestination destination = 1;
+}

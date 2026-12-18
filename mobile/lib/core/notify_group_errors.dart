@@ -10,6 +10,14 @@ String? describeNotifyGroupFailure(
   final message = failure.message.toLowerCase();
   switch (failure.code) {
     case Code.invalidArgument:
+      if (message.contains('.bark.')) {
+        if (message.contains('device_key') || message.contains('server_url')) {
+          return 'Legacy inline Bark fields are not accepted. Choose a Bark Destination instead.';
+        }
+        if (message.contains('destination_id')) {
+          return 'Choose a Bark Destination that exists in this Workspace, is enabled and has a device key.';
+        }
+      }
       if (message.contains('bot_token') ||
           message.contains('chat_id') ||
           message.contains('parse_mode') ||

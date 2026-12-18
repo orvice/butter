@@ -23,6 +23,8 @@ import '../gen/agents/v1/api_token.connect.client.dart';
 import '../gen/agents/v1/api_token.pb.dart';
 import '../gen/agents/v1/auth.connect.client.dart';
 import '../gen/agents/v1/auth.pb.dart';
+import '../gen/agents/v1/bark.connect.client.dart';
+import '../gen/agents/v1/bark.pb.dart';
 import '../gen/agents/v1/butterbox.connect.client.dart';
 import '../gen/agents/v1/butterbox.pb.dart';
 import '../gen/agents/v1/automation.connect.client.dart';
@@ -73,6 +75,7 @@ final class ButterApi {
     _automations = AutomationServiceClient(transport);
     _notifyGroups = NotifyGroupServiceClient(transport);
     _telegramDestinations = TelegramDestinationServiceClient(transport);
+    _barkDestinations = BarkDestinationServiceClient(transport);
     _telegramChannels = TelegramChannelServiceClient(transport);
     _telegramProcessing = TelegramProcessingServiceClient(transport);
     _telegramAdmin = TelegramAdminServiceClient(transport);
@@ -104,6 +107,7 @@ final class ButterApi {
   late final AutomationServiceClient _automations;
   late final NotifyGroupServiceClient _notifyGroups;
   late final TelegramDestinationServiceClient _telegramDestinations;
+  late final BarkDestinationServiceClient _barkDestinations;
   late final TelegramChannelServiceClient _telegramChannels;
   late final TelegramProcessingServiceClient _telegramProcessing;
   late final TelegramAdminServiceClient _telegramAdmin;
@@ -2181,6 +2185,15 @@ final class ButterApi {
     headers: _headers(token, workspace),
     signal: _deadline,
   )).stepRuns;
+
+  Future<List<BarkDestination>> listBarkDestinations(
+    String token,
+    String workspace,
+  ) async => (await _barkDestinations.listBarkDestinations(
+    ListBarkDestinationsRequest(),
+    headers: _headers(token, workspace),
+    signal: _deadline,
+  )).destinations;
 
   Future<List<TelegramDestination>> listTelegramDestinations(
     String token,

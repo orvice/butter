@@ -4111,6 +4111,8 @@ func (m *BarkNotifyTarget) validate(all bool) error {
 
 	// no validation rules for Url
 
+	// no validation rules for DestinationId
+
 	if len(errors) > 0 {
 		return BarkNotifyTargetMultiError(errors)
 	}

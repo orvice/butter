@@ -23,21 +23,17 @@ void main() {
       ..targets.add(t);
     NotifyTargetDraft bark() =>
         NotifyTargetDraft(type: NotifyTargetType.NOTIFY_TARGET_TYPE_BARK)
-          ..barkDeviceKey = 'key';
+          ..barkDestinationId = 'dest-1';
 
-    test('requires a device key', () {
+    test('requires a bark destination', () {
       final t = NotifyTargetDraft(
         type: NotifyTargetType.NOTIFY_TARGET_TYPE_BARK,
-      )..barkDeviceKey = '  ';
-      expect(draftWith(t).validate(), contains('device key'));
+      )..barkDestinationId = '  ';
+      expect(draftWith(t).validate(), contains('Bark Destination'));
     });
 
-    test('validates optional fields', () {
+    test('validates optional overrides', () {
       expect(draftWith(bark()).validate(), isNull);
-      expect(
-        draftWith(bark()..barkServerUrl = 'ftp://x.test').validate(),
-        contains('server URL'),
-      );
       expect(
         draftWith(bark()..barkLevel = 'loud').validate(),
         contains('level'),
@@ -53,7 +49,6 @@ void main() {
       expect(
         draftWith(
           bark()
-            ..barkServerUrl = 'https://example.com/bark'
             ..barkLevel = 'timeSensitive'
             ..barkIcon = 'https://example.com/i.png'
             ..barkUrl = 'myapp://open',
@@ -62,10 +57,9 @@ void main() {
       );
     });
 
-    test('round-trips through the proto', () {
+    test('round-trips through the proto without inline credentials', () {
       final t = bark()
         ..name = 'phone'
-        ..barkServerUrl = ' https://example.com/bark '
         ..barkGroup = 'ops'
         ..barkLevel = 'critical'
         ..barkSound = 'alarm'
@@ -73,20 +67,47 @@ void main() {
         ..barkUrl = 'myapp://open';
       final proto = draftWith(t).build().targets.single;
       expect(proto.type, NotifyTargetType.NOTIFY_TARGET_TYPE_BARK);
-      expect(proto.bark.serverUrl, 'https://example.com/bark');
-      expect(proto.bark.deviceKey, 'key');
+      expect(proto.bark.destinationId, 'dest-1');
       expect(proto.bark.group, 'ops');
       expect(proto.bark.level, 'critical');
       expect(proto.bark.sound, 'alarm');
       expect(proto.bark.icon, 'https://example.com/i.png');
       expect(proto.bark.url, 'myapp://open');
+      // The device key and server now live on the Destination.
+      // ignore: deprecated_member_use_from_same_package
+      expect(proto.bark.deviceKey, isEmpty);
+      // ignore: deprecated_member_use_from_same_package
+      expect(proto.bark.serverUrl, isEmpty);
 
       final back = NotifyTargetDraft.fromProto(proto);
-      expect(back.barkDeviceKey, 'key');
-      expect(back.barkServerUrl, 'https://example.com/bark');
+      expect(back.barkDestinationId, 'dest-1');
       expect(back.barkLevel, 'critical');
       expect(back.barkUrl, 'myapp://open');
       expect(notifyTargetTypeLabel(back.type), 'Bark');
+    });
+
+    test('editing a legacy target drops its inline credentials', () {
+      final group = NotifyGroup(
+        name: 'ops',
+        enabled: true,
+        targets: [
+          NotifyTarget(
+            type: NotifyTargetType.NOTIFY_TARGET_TYPE_BARK,
+            // ignore: deprecated_member_use_from_same_package
+            bark: BarkNotifyTarget(deviceKey: 'legacy', serverUrl: 'https://x'),
+          ),
+        ],
+      );
+      final d = NotifyGroupDraft.edit(group);
+      // No destination yet: the form must ask for one before saving.
+      expect(d.validate(), contains('Bark Destination'));
+      d.targets.single.barkDestinationId = 'dest-1';
+      expect(d.validate(), isNull);
+      final saved = d.build().targets.single.bark;
+      // ignore: deprecated_member_use_from_same_package
+      expect(saved.deviceKey, isEmpty);
+      // ignore: deprecated_member_use_from_same_package
+      expect(saved.serverUrl, isEmpty);
     });
 
     test('dirty detection covers every bark field', () {
@@ -96,13 +117,12 @@ void main() {
         targets: [
           NotifyTarget(
             type: NotifyTargetType.NOTIFY_TARGET_TYPE_BARK,
-            bark: BarkNotifyTarget(deviceKey: 'key'),
+            bark: BarkNotifyTarget(destinationId: 'dest-1'),
           ),
         ],
       );
       final edits = <String, void Function(NotifyTargetDraft)>{
-        'serverUrl': (t) => t.barkServerUrl = 'https://x.test',
-        'deviceKey': (t) => t.barkDeviceKey = 'other',
+        'destinationId': (t) => t.barkDestinationId = 'dest-2',
         'group': (t) => t.barkGroup = 'g',
         'level': (t) => t.barkLevel = 'passive',
         'sound': (t) => t.barkSound = 's',

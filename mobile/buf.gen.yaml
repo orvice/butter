@@ -19,6 +19,7 @@ inputs:
       - ../proto/agents/v1/repobinding.proto
       - ../proto/agents/v1/agent_file.proto
       - ../proto/agents/v1/telegram.proto
+      - ../proto/agents/v1/bark.proto
       - ../proto/agents/v1/workspace_memory.proto
       - ../proto/agents/v1/automation.proto
       - ../proto/agents/v1/linear.proto

@@ -17,8 +17,7 @@ class NotifyTargetDraft {
   String discordUsername = '';
   String discordAvatarUrl = '';
   String discordThreadId = '';
-  String barkServerUrl = '';
-  String barkDeviceKey = '';
+  String barkDestinationId = '';
   String barkGroup = '';
   String barkLevel = '';
   String barkSound = '';
@@ -42,8 +41,7 @@ class NotifyTargetDraft {
       d.discordThreadId = t.discord.threadId;
     }
     if (t.hasBark()) {
-      d.barkServerUrl = t.bark.serverUrl;
-      d.barkDeviceKey = t.bark.deviceKey;
+      d.barkDestinationId = t.bark.destinationId;
       d.barkGroup = t.bark.group;
       d.barkLevel = t.bark.level;
       d.barkSound = t.bark.sound;
@@ -76,8 +74,7 @@ class NotifyTargetDraft {
         );
       case NotifyTargetType.NOTIFY_TARGET_TYPE_BARK:
         t.bark = BarkNotifyTarget(
-          serverUrl: barkServerUrl.trim(),
-          deviceKey: barkDeviceKey.trim(),
+          destinationId: barkDestinationId.trim(),
           group: barkGroup.trim(),
           level: barkLevel.trim(),
           sound: barkSound.trim(),
@@ -113,10 +110,8 @@ class NotifyTargetDraft {
   }
 
   String? _validateBark() {
-    if (barkDeviceKey.trim().isEmpty) return 'Bark device key is required.';
-    final server = barkServerUrl.trim();
-    if (server.isNotEmpty && !_isHttpUrl(server)) {
-      return 'Bark server URL must be an http or https URL.';
+    if (barkDestinationId.trim().isEmpty) {
+      return 'Choose a Bark Destination.';
     }
     final level = barkLevel.trim();
     if (level.isNotEmpty && !barkLevels.contains(level)) {
@@ -145,8 +140,7 @@ class NotifyTargetDraft {
     discordUsername,
     discordAvatarUrl,
     discordThreadId,
-    barkServerUrl,
-    barkDeviceKey,
+    barkDestinationId,
     barkGroup,
     barkLevel,
     barkSound,

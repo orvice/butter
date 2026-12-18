@@ -44,6 +44,9 @@ import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentsCreateRouteImport } from './routes/_authenticated/agents/create'
 import { Route as AuthenticatedAutomationsIndexRouteImport } from './routes/_authenticated/automations/index'
 import { Route as AuthenticatedAutomationsCreateRouteImport } from './routes/_authenticated/automations/create'
+import { Route as AuthenticatedBarkDestinationsIndexRouteImport } from './routes/_authenticated/bark-destinations/index'
+import { Route as AuthenticatedBarkDestinationsIdRouteImport } from './routes/_authenticated/bark-destinations/$id'
+import { Route as AuthenticatedBarkDestinationsCreateRouteImport } from './routes/_authenticated/bark-destinations/create'
 import { Route as AuthenticatedButterboxesIndexRouteImport } from './routes/_authenticated/butterboxes/index'
 import { Route as AuthenticatedButterboxesCreateRouteImport } from './routes/_authenticated/butterboxes/create'
 import { Route as AuthenticatedLinearAppsIndexRouteImport } from './routes/_authenticated/linear-apps/index'
@@ -272,6 +275,24 @@ const AuthenticatedAutomationsCreateRoute =
   AuthenticatedAutomationsCreateRouteImport.update({
     id: '/automations/create',
     path: '/automations/create',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedBarkDestinationsIndexRoute =
+  AuthenticatedBarkDestinationsIndexRouteImport.update({
+    id: '/bark-destinations/',
+    path: '/bark-destinations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedBarkDestinationsIdRoute =
+  AuthenticatedBarkDestinationsIdRouteImport.update({
+    id: '/bark-destinations/$id',
+    path: '/bark-destinations/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedBarkDestinationsCreateRoute =
+  AuthenticatedBarkDestinationsCreateRouteImport.update({
+    id: '/bark-destinations/create',
+    path: '/bark-destinations/create',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedButterboxesIndexRoute =
@@ -548,6 +569,8 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/agents/create': typeof AuthenticatedAgentsCreateRoute
   '/automations/create': typeof AuthenticatedAutomationsCreateRoute
+  '/bark-destinations/$id': typeof AuthenticatedBarkDestinationsIdRoute
+  '/bark-destinations/create': typeof AuthenticatedBarkDestinationsCreateRoute
   '/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
   '/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
@@ -563,6 +586,7 @@ export interface FileRoutesByFullPath {
   '/telegram-destinations/$id': typeof AuthenticatedTelegramDestinationsIdRoute
   '/agents/': typeof AuthenticatedAgentsIndexRoute
   '/automations/': typeof AuthenticatedAutomationsIndexRoute
+  '/bark-destinations/': typeof AuthenticatedBarkDestinationsIndexRoute
   '/butterboxes/': typeof AuthenticatedButterboxesIndexRoute
   '/linear-apps/': typeof AuthenticatedLinearAppsIndexRoute
   '/mcp-servers/': typeof AuthenticatedMcpServersIndexRoute
@@ -623,6 +647,8 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/agents/create': typeof AuthenticatedAgentsCreateRoute
   '/automations/create': typeof AuthenticatedAutomationsCreateRoute
+  '/bark-destinations/$id': typeof AuthenticatedBarkDestinationsIdRoute
+  '/bark-destinations/create': typeof AuthenticatedBarkDestinationsCreateRoute
   '/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
   '/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
@@ -638,6 +664,7 @@ export interface FileRoutesByTo {
   '/telegram-destinations/$id': typeof AuthenticatedTelegramDestinationsIdRoute
   '/agents': typeof AuthenticatedAgentsIndexRoute
   '/automations': typeof AuthenticatedAutomationsIndexRoute
+  '/bark-destinations': typeof AuthenticatedBarkDestinationsIndexRoute
   '/butterboxes': typeof AuthenticatedButterboxesIndexRoute
   '/linear-apps': typeof AuthenticatedLinearAppsIndexRoute
   '/mcp-servers': typeof AuthenticatedMcpServersIndexRoute
@@ -701,6 +728,8 @@ export interface FileRoutesById {
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/agents/create': typeof AuthenticatedAgentsCreateRoute
   '/_authenticated/automations/create': typeof AuthenticatedAutomationsCreateRoute
+  '/_authenticated/bark-destinations/$id': typeof AuthenticatedBarkDestinationsIdRoute
+  '/_authenticated/bark-destinations/create': typeof AuthenticatedBarkDestinationsCreateRoute
   '/_authenticated/butterboxes/create': typeof AuthenticatedButterboxesCreateRoute
   '/_authenticated/linear-apps/create': typeof AuthenticatedLinearAppsCreateRoute
   '/_authenticated/mcp-servers/create': typeof AuthenticatedMcpServersCreateRoute
@@ -716,6 +745,7 @@ export interface FileRoutesById {
   '/_authenticated/telegram-destinations/$id': typeof AuthenticatedTelegramDestinationsIdRoute
   '/_authenticated/agents/': typeof AuthenticatedAgentsIndexRoute
   '/_authenticated/automations/': typeof AuthenticatedAutomationsIndexRoute
+  '/_authenticated/bark-destinations/': typeof AuthenticatedBarkDestinationsIndexRoute
   '/_authenticated/butterboxes/': typeof AuthenticatedButterboxesIndexRoute
   '/_authenticated/linear-apps/': typeof AuthenticatedLinearAppsIndexRoute
   '/_authenticated/mcp-servers/': typeof AuthenticatedMcpServersIndexRoute
@@ -779,6 +809,8 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/agents/create'
     | '/automations/create'
+    | '/bark-destinations/$id'
+    | '/bark-destinations/create'
     | '/butterboxes/create'
     | '/linear-apps/create'
     | '/mcp-servers/create'
@@ -794,6 +826,7 @@ export interface FileRouteTypes {
     | '/telegram-destinations/$id'
     | '/agents/'
     | '/automations/'
+    | '/bark-destinations/'
     | '/butterboxes/'
     | '/linear-apps/'
     | '/mcp-servers/'
@@ -854,6 +887,8 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/agents/create'
     | '/automations/create'
+    | '/bark-destinations/$id'
+    | '/bark-destinations/create'
     | '/butterboxes/create'
     | '/linear-apps/create'
     | '/mcp-servers/create'
@@ -869,6 +904,7 @@ export interface FileRouteTypes {
     | '/telegram-destinations/$id'
     | '/agents'
     | '/automations'
+    | '/bark-destinations'
     | '/butterboxes'
     | '/linear-apps'
     | '/mcp-servers'
@@ -931,6 +967,8 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/users'
     | '/_authenticated/agents/create'
     | '/_authenticated/automations/create'
+    | '/_authenticated/bark-destinations/$id'
+    | '/_authenticated/bark-destinations/create'
     | '/_authenticated/butterboxes/create'
     | '/_authenticated/linear-apps/create'
     | '/_authenticated/mcp-servers/create'
@@ -946,6 +984,7 @@ export interface FileRouteTypes {
     | '/_authenticated/telegram-destinations/$id'
     | '/_authenticated/agents/'
     | '/_authenticated/automations/'
+    | '/_authenticated/bark-destinations/'
     | '/_authenticated/butterboxes/'
     | '/_authenticated/linear-apps/'
     | '/_authenticated/mcp-servers/'
@@ -1231,6 +1270,27 @@ declare module '@tanstack/react-router' {
       path: '/automations/create'
       fullPath: '/automations/create'
       preLoaderRoute: typeof AuthenticatedAutomationsCreateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bark-destinations/': {
+      id: '/_authenticated/bark-destinations/'
+      path: '/bark-destinations'
+      fullPath: '/bark-destinations/'
+      preLoaderRoute: typeof AuthenticatedBarkDestinationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bark-destinations/$id': {
+      id: '/_authenticated/bark-destinations/$id'
+      path: '/bark-destinations/$id'
+      fullPath: '/bark-destinations/$id'
+      preLoaderRoute: typeof AuthenticatedBarkDestinationsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bark-destinations/create': {
+      id: '/_authenticated/bark-destinations/create'
+      path: '/bark-destinations/create'
+      fullPath: '/bark-destinations/create'
+      preLoaderRoute: typeof AuthenticatedBarkDestinationsCreateRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/butterboxes/': {
@@ -1561,6 +1621,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAgentsCreateRoute: typeof AuthenticatedAgentsCreateRoute
   AuthenticatedAutomationsCreateRoute: typeof AuthenticatedAutomationsCreateRoute
+  AuthenticatedBarkDestinationsIdRoute: typeof AuthenticatedBarkDestinationsIdRoute
+  AuthenticatedBarkDestinationsCreateRoute: typeof AuthenticatedBarkDestinationsCreateRoute
   AuthenticatedButterboxesCreateRoute: typeof AuthenticatedButterboxesCreateRoute
   AuthenticatedLinearAppsCreateRoute: typeof AuthenticatedLinearAppsCreateRoute
   AuthenticatedMcpServersCreateRoute: typeof AuthenticatedMcpServersCreateRoute
@@ -1574,6 +1636,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTelegramDestinationsIdRoute: typeof AuthenticatedTelegramDestinationsIdRoute
   AuthenticatedAgentsIndexRoute: typeof AuthenticatedAgentsIndexRoute
   AuthenticatedAutomationsIndexRoute: typeof AuthenticatedAutomationsIndexRoute
+  AuthenticatedBarkDestinationsIndexRoute: typeof AuthenticatedBarkDestinationsIndexRoute
   AuthenticatedButterboxesIndexRoute: typeof AuthenticatedButterboxesIndexRoute
   AuthenticatedLinearAppsIndexRoute: typeof AuthenticatedLinearAppsIndexRoute
   AuthenticatedMcpServersIndexRoute: typeof AuthenticatedMcpServersIndexRoute
@@ -1629,6 +1692,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAgentsCreateRoute: AuthenticatedAgentsCreateRoute,
   AuthenticatedAutomationsCreateRoute: AuthenticatedAutomationsCreateRoute,
+  AuthenticatedBarkDestinationsIdRoute: AuthenticatedBarkDestinationsIdRoute,
+  AuthenticatedBarkDestinationsCreateRoute:
+    AuthenticatedBarkDestinationsCreateRoute,
   AuthenticatedButterboxesCreateRoute: AuthenticatedButterboxesCreateRoute,
   AuthenticatedLinearAppsCreateRoute: AuthenticatedLinearAppsCreateRoute,
   AuthenticatedMcpServersCreateRoute: AuthenticatedMcpServersCreateRoute,
@@ -1645,6 +1711,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedTelegramDestinationsIdRoute,
   AuthenticatedAgentsIndexRoute: AuthenticatedAgentsIndexRoute,
   AuthenticatedAutomationsIndexRoute: AuthenticatedAutomationsIndexRoute,
+  AuthenticatedBarkDestinationsIndexRoute:
+    AuthenticatedBarkDestinationsIndexRoute,
   AuthenticatedButterboxesIndexRoute: AuthenticatedButterboxesIndexRoute,
   AuthenticatedLinearAppsIndexRoute: AuthenticatedLinearAppsIndexRoute,
   AuthenticatedMcpServersIndexRoute: AuthenticatedMcpServersIndexRoute,

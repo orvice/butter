@@ -3,6 +3,7 @@ import '../../core/config_errors.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/notify_group_errors.dart';
 import '../../gen/agents/v1/agent.pb.dart';
+import '../../gen/agents/v1/bark.pb.dart';
 import '../../gen/agents/v1/telegram.pb.dart';
 
 class NotifyGroupController extends ConfigResourceController<NotifyGroup> {
@@ -52,6 +53,7 @@ class NotifyGroupController extends ConfigResourceController<NotifyGroup> {
   }
 
   List<TelegramDestination> telegramDestinations = const [];
+  List<BarkDestination> barkDestinations = const [];
   ConfigLoad referenceState = ConfigLoad.idle;
   String? referenceError;
   int _referenceSeq = 0;
@@ -62,18 +64,33 @@ class NotifyGroupController extends ConfigResourceController<NotifyGroup> {
     referenceState = ConfigLoad.loading;
     referenceError = null;
     emit();
+    // Each list is read on its own and kept when it succeeds, so a failure of
+    // one never discards the other. The first failure is what the page shows.
+    Object? failed;
     try {
-      telegramDestinations = List.unmodifiable(
-        await api.listTelegramDestinations(token, workspaceId),
-      );
+      final telegram = await api.listTelegramDestinations(token, workspaceId);
       if (!live(epoch) || seq != _referenceSeq) return;
-      referenceState = ConfigLoad.ready;
+      telegramDestinations = List.unmodifiable(telegram);
     } catch (failure) {
       if (!live(epoch) || seq != _referenceSeq) return;
-      if (expired(failure)) return;
+      failed ??= failure;
+    }
+    try {
+      final bark = await api.listBarkDestinations(token, workspaceId);
+      if (!live(epoch) || seq != _referenceSeq) return;
+      barkDestinations = List.unmodifiable(bark);
+    } catch (failure) {
+      if (!live(epoch) || seq != _referenceSeq) return;
+      failed ??= failure;
+    }
+    if (failed == null) {
+      referenceState = ConfigLoad.ready;
+    } else if (expired(failed)) {
+      return;
+    } else {
       referenceState = ConfigLoad.failed;
       referenceError = notifyGroupFailureMessage(
-        failure,
+        failed,
         NotifyGroupOperation.load,
       );
     }
@@ -83,6 +100,7 @@ class NotifyGroupController extends ConfigResourceController<NotifyGroup> {
   @override
   void onSuspend() {
     telegramDestinations = const [];
+    barkDestinations = const [];
     referenceState = ConfigLoad.idle;
     referenceError = null;
   }

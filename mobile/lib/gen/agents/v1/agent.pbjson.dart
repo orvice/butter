@@ -1428,19 +1428,35 @@ final $typed_data.Uint8List discordNotifyTargetDescriptor = $convert.base64Decod
 const BarkNotifyTarget$json = {
   '1': 'BarkNotifyTarget',
   '2': [
-    {'1': 'server_url', '3': 1, '4': 1, '5': 9, '10': 'serverUrl'},
-    {'1': 'device_key', '3': 2, '4': 1, '5': 9, '10': 'deviceKey'},
+    {
+      '1': 'server_url',
+      '3': 1,
+      '4': 1,
+      '5': 9,
+      '8': {'3': true},
+      '10': 'serverUrl',
+    },
+    {
+      '1': 'device_key',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '8': {'3': true},
+      '10': 'deviceKey',
+    },
     {'1': 'group', '3': 3, '4': 1, '5': 9, '10': 'group'},
     {'1': 'level', '3': 4, '4': 1, '5': 9, '10': 'level'},
     {'1': 'sound', '3': 5, '4': 1, '5': 9, '10': 'sound'},
     {'1': 'icon', '3': 6, '4': 1, '5': 9, '10': 'icon'},
     {'1': 'url', '3': 7, '4': 1, '5': 9, '10': 'url'},
+    {'1': 'destination_id', '3': 8, '4': 1, '5': 9, '10': 'destinationId'},
   ],
 };
 
 /// Descriptor for `BarkNotifyTarget`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List barkNotifyTargetDescriptor = $convert.base64Decode(
-    'ChBCYXJrTm90aWZ5VGFyZ2V0Eh0KCnNlcnZlcl91cmwYASABKAlSCXNlcnZlclVybBIdCgpkZX'
-    'ZpY2Vfa2V5GAIgASgJUglkZXZpY2VLZXkSFAoFZ3JvdXAYAyABKAlSBWdyb3VwEhQKBWxldmVs'
-    'GAQgASgJUgVsZXZlbBIUCgVzb3VuZBgFIAEoCVIFc291bmQSEgoEaWNvbhgGIAEoCVIEaWNvbh'
-    'IQCgN1cmwYByABKAlSA3VybA==');
+    'ChBCYXJrTm90aWZ5VGFyZ2V0EiEKCnNlcnZlcl91cmwYASABKAlCAhgBUglzZXJ2ZXJVcmwSIQ'
+    'oKZGV2aWNlX2tleRgCIAEoCUICGAFSCWRldmljZUtleRIUCgVncm91cBgDIAEoCVIFZ3JvdXAS'
+    'FAoFbGV2ZWwYBCABKAlSBWxldmVsEhQKBXNvdW5kGAUgASgJUgVzb3VuZBISCgRpY29uGAYgAS'
+    'gJUgRpY29uEhAKA3VybBgHIAEoCVIDdXJsEiUKDmRlc3RpbmF0aW9uX2lkGAggASgJUg1kZXN0'
+    'aW5hdGlvbklk');

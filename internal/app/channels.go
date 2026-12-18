@@ -37,6 +37,9 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authmongo "go.orx.me/apps/butter/internal/repo/auth/mongo"
 	authredis "go.orx.me/apps/butter/internal/repo/auth/redis"
+	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
+	barkmemory "go.orx.me/apps/butter/internal/repo/bark/memory"
+	barkmongo "go.orx.me/apps/butter/internal/repo/bark/mongo"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	butterboxmemory "go.orx.me/apps/butter/internal/repo/butterbox/memory"
 	butterboxmongo "go.orx.me/apps/butter/internal/repo/butterbox/mongo"
@@ -161,6 +164,7 @@ type BootstrapResult struct {
 	AgentFileMaxBytes      int64
 	GitHostRepo            githostrepo.Repository
 	ButterBoxRepo          butterboxrepo.Repository
+	BarkRepo               barkrepo.Repository
 	WorkStationRepo        workstation.Repository
 	MemoryConfigRepo       memoryconfigrepo.Repository
 	RepoBindingRepo        repobindingrepo.Repository
@@ -263,6 +267,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		oauthHandoffRepo       oauthhandoff.Repository
 		gitHostRepo            githostrepo.Repository
 		butterBoxRepo          butterboxrepo.Repository
+		barkRepo               barkrepo.Repository
 		workStationRepo        workstation.Repository
 		memoryConfigRepo       memoryconfigrepo.Repository
 		bindingRepo            repobindingrepo.Repository
@@ -320,6 +325,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		oauthHandoffRepo = oauthhandoffmongo.New(db)
 		gitHostRepo = githostmongo.New(db)
 		butterBoxRepo = butterboxmongo.New(db)
+		barkRepo = barkmongo.New(db)
 		memoryConfigRepo = memoryconfigmongo.New(db)
 		workStationRepo = workstationmongo.New(db)
 		bindingRepo = repobindingmongo.New(db)
@@ -356,6 +362,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		oauthHandoffRepo = oauthhandoffmemory.New()
 		gitHostRepo = githostmemory.New()
 		butterBoxRepo = butterboxmemory.New()
+		barkRepo = barkmemory.New()
 		memoryConfigRepo = memoryconfigmem.New()
 		workStationRepo = workstationmemory.New()
 		bindingRepo = repobindingmemory.New()
@@ -420,6 +427,10 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	}
 	if err := gitHostRepo.EnsureIndexes(ctx); err != nil {
 		logger.Error("failed to create git host indexes", "err", err)
+		return nil, err
+	}
+	if err := barkRepo.EnsureIndexes(ctx); err != nil {
+		logger.Error("failed to create bark destination indexes", "err", err)
 		return nil, err
 	}
 	if err := butterBoxRepo.EnsureIndexes(ctx); err != nil {
@@ -730,6 +741,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		AgentFileRepo:          fileRepo,
 		GitHostRepo:            gitHostRepo,
 		ButterBoxRepo:          butterBoxRepo,
+		BarkRepo:               barkRepo,
 		MemoryConfigRepo:       memoryConfigRepo,
 		WorkStationRepo:        workStationRepo,
 		RepoBindingRepo:        bindingRepo,

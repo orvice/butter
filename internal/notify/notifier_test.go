@@ -117,203 +117,6 @@ func TestSendDiscordPayload(t *testing.T) {
 	}
 }
 
-type barkCapture struct {
-	path        string
-	contentType string
-	payload     map[string]any
-}
-
-func barkServer(t *testing.T, capture *barkCapture, status int, response string) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		capture.path = r.URL.Path
-		capture.contentType = r.Header.Get("Content-Type")
-		if err := json.NewDecoder(r.Body).Decode(&capture.payload); err != nil {
-			t.Errorf("decode payload: %v", err)
-		}
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(response))
-	}))
-}
-
-func barkTarget(bark *agentsv1.BarkNotifyTarget) *agentsv1.NotifyTarget {
-	return &agentsv1.NotifyTarget{
-		Enabled: true,
-		Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
-		Bark:    bark,
-	}
-}
-
-func TestSendBarkPayload(t *testing.T) {
-	var got barkCapture
-	server := barkServer(t, &got, http.StatusOK, `{"code":200,"message":"success"}`)
-	defer server.Close()
-
-	err := NewSender(server.Client()).Send(context.Background(), "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{
-		ServerUrl: server.URL + "/bark/",
-		DeviceKey: "secret-key",
-		Group:     "ops",
-		Level:     "timeSensitive",
-		Sound:     "minuet",
-		Icon:      "https://example.com/icon.png",
-		Url:       "myapp://open",
-	}), Message{Title: "title", Text: "body"})
-	if err != nil {
-		t.Fatalf("send bark: %v", err)
-	}
-	if got.path != "/bark/push" {
-		t.Fatalf("unexpected path %q", got.path)
-	}
-	if got.contentType != "application/json; charset=utf-8" {
-		t.Fatalf("unexpected content type %q", got.contentType)
-	}
-	want := map[string]any{
-		"device_key": "secret-key",
-		"title":      "title",
-		"body":       "body",
-		"group":      "ops",
-		"level":      "timeSensitive",
-		"sound":      "minuet",
-		"icon":       "https://example.com/icon.png",
-		"url":        "myapp://open",
-	}
-	if len(got.payload) != len(want) {
-		t.Fatalf("unexpected payload %#v", got.payload)
-	}
-	for k, v := range want {
-		if got.payload[k] != v {
-			t.Fatalf("payload[%q] = %#v, want %#v", k, got.payload[k], v)
-		}
-	}
-}
-
-func TestSendBarkOmitsEmptyOptionalFields(t *testing.T) {
-	var got barkCapture
-	server := barkServer(t, &got, http.StatusOK, `{"code":200}`)
-	defer server.Close()
-
-	err := NewSender(server.Client()).Send(context.Background(), "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{
-		ServerUrl: server.URL,
-		DeviceKey: "k",
-	}), Message{Title: "only title"})
-	if err != nil {
-		t.Fatalf("send bark: %v", err)
-	}
-	if got.path != "/push" {
-		t.Fatalf("unexpected path %q", got.path)
-	}
-	if got.payload["body"] != "only title" {
-		t.Fatalf("expected title to back-fill empty body, got %#v", got.payload["body"])
-	}
-	for _, k := range []string{"group", "level", "sound", "icon", "url"} {
-		if _, ok := got.payload[k]; ok {
-			t.Fatalf("expected %q to be omitted, payload %#v", k, got.payload)
-		}
-	}
-}
-
-func TestSendBarkDefaultsToOfficialServer(t *testing.T) {
-	transport := &captureTransport{}
-	err := NewSender(&http.Client{Transport: transport}).Send(context.Background(), "ws-test",
-		barkTarget(&agentsv1.BarkNotifyTarget{DeviceKey: "k"}), Message{Text: "hi"})
-	if err != nil {
-		t.Fatalf("send bark: %v", err)
-	}
-	if len(transport.reqs) != 1 {
-		t.Fatalf("expected one request, got %d", len(transport.reqs))
-	}
-	if got := transport.reqs[0].URL.String(); got != "https://api.day.app/push" {
-		t.Fatalf("unexpected url %q", got)
-	}
-}
-
-func TestSendBarkRequiresDeviceKey(t *testing.T) {
-	err := NewSender(&http.Client{Transport: &captureTransport{}}).Send(context.Background(), "ws-test",
-		barkTarget(&agentsv1.BarkNotifyTarget{DeviceKey: " "}), Message{Text: "hi"})
-	if err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestSendBarkReportsFailures(t *testing.T) {
-	tests := []struct {
-		name     string
-		status   int
-		response string
-		want     string
-	}{
-		{"http status", http.StatusBadRequest, `{"code":400,"message":"failed to push"}`, "failed to push"},
-		{"http status without body", http.StatusInternalServerError, ``, "500"},
-		{"json code", http.StatusOK, `{"code":400,"message":"device key invalid"}`, "device key invalid"},
-		{"null code", http.StatusOK, `{"code":null,"message":"null code reported"}`, "invalid code"},
-		{"null code without message", http.StatusOK, `{"code":null}`, "invalid code"},
-		{"string code", http.StatusOK, `{"code":"200","message":"string code reported"}`, "invalid code"},
-		{"float code", http.StatusOK, `{"code":200.5}`, "invalid code"},
-		{"bool code", http.StatusOK, `{"code":true}`, "invalid code"},
-		{"object code", http.StatusOK, `{"code":{"a":1},"message":"object code"}`, "invalid code"},
-		{"zero code", http.StatusOK, `{"code":0,"message":"zero code"}`, "code 0"},
-		{"invalid code with non-string message", http.StatusOK, `{"code":null,"message":5}`, "invalid code"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var got barkCapture
-			server := barkServer(t, &got, tt.status, tt.response)
-			defer server.Close()
-			err := NewSender(server.Client()).Send(context.Background(), "ws-test",
-				barkTarget(&agentsv1.BarkNotifyTarget{ServerUrl: server.URL, DeviceKey: "secret-key"}), Message{Text: "hi"})
-			if err == nil {
-				t.Fatal("expected error")
-			}
-			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("error %q does not contain %q", err, tt.want)
-			}
-			if strings.Contains(err.Error(), "secret-key") {
-				t.Fatalf("error leaks device key: %v", err)
-			}
-		})
-	}
-}
-
-// Responses that carry no "code" at all, or are not a JSON object, are not
-// failures on a 2xx: only a present, valid-and-not-200 or invalid code is.
-func TestSendBarkAcceptsResponsesWithoutCode(t *testing.T) {
-	for name, response := range map[string]string{
-		"empty body":     ``,
-		"no code field":  `{"message":"success"}`,
-		"empty object":   `{}`,
-		"not json":       `OK`,
-		"json array":     `[{"code":400}]`,
-		"json null":      `null`,
-		"code 200":       `{"code":200,"message":"success"}`,
-		"non-string msg": `{"code":200,"message":5}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			var got barkCapture
-			server := barkServer(t, &got, http.StatusOK, response)
-			defer server.Close()
-			err := NewSender(server.Client()).Send(context.Background(), "ws-test",
-				barkTarget(&agentsv1.BarkNotifyTarget{ServerUrl: server.URL, DeviceKey: "secret-key"}), Message{Text: "hi"})
-			if err != nil {
-				t.Fatalf("expected success, got %v", err)
-			}
-		})
-	}
-}
-
-func TestSendBarkHonorsContextTimeout(t *testing.T) {
-	sender := NewSender(&http.Client{Transport: blockingTransport{}})
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-
-	err := sender.Send(ctx, "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{DeviceKey: "secret-key"}), Message{Text: "hi"})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected DeadlineExceeded, got %v", err)
-	}
-	if strings.Contains(err.Error(), "secret-key") {
-		t.Fatalf("error leaks device key: %v", err)
-	}
-}
-
 func TestPostJSONIncludesResponseBody(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
@@ -439,6 +242,122 @@ func TestSendTelegramSurfacesDeliveryFailure(t *testing.T) {
 		Type:     agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_TELEGRAM,
 		Telegram: &agentsv1.TelegramNotifyTarget{DestinationId: "dest-1"},
 	}, Message{Text: "hi"})
+	if err == nil || !strings.Contains(err.Error(), "destination is disabled") {
+		t.Fatalf("err = %v, want the delivery failure surfaced", err)
+	}
+}
+
+// --- Bark delegation (KON-275) ----------------------------------------------
+
+type barkCall struct {
+	workspaceID, destinationID string
+	msg                        Message
+	overrides                  BarkOverrides
+}
+
+// fakeBarkDelivery records what the notifier handed to the unified sender.
+type fakeBarkDelivery struct {
+	calls []barkCall
+	err   error
+}
+
+func (f *fakeBarkDelivery) SendToDestination(_ context.Context, workspaceID, destinationID string, msg Message, overrides BarkOverrides) error {
+	f.calls = append(f.calls, barkCall{workspaceID, destinationID, msg, overrides})
+	return f.err
+}
+
+func barkTarget(bark *agentsv1.BarkNotifyTarget) *agentsv1.NotifyTarget {
+	return &agentsv1.NotifyTarget{
+		Enabled: true,
+		Type:    agentsv1.NotifyTargetType_NOTIFY_TARGET_TYPE_BARK,
+		Bark:    bark,
+	}
+}
+
+// A Bark target carries only a Destination ID and optional overrides; the
+// notifier resolves nothing itself and issues no HTTP request of its own.
+func TestSendBarkDelegatesToTheUnifiedSender(t *testing.T) {
+	transport := &captureTransport{}
+	delivery := &fakeBarkDelivery{}
+	sender := NewSender(&http.Client{Transport: transport})
+	sender.SetBarkDelivery(delivery)
+
+	err := sender.Send(context.Background(), "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{
+		DestinationId: " dest-1 ",
+		Group:         "ops",
+		Level:         "critical",
+		Sound:         "alarm",
+		Icon:          "https://example.com/i.png",
+		Url:           "myapp://open",
+	}), Message{Title: "title", Text: "body"})
+	if err != nil {
+		t.Fatalf("send bark: %v", err)
+	}
+	if len(transport.reqs) != 0 {
+		t.Fatalf("notifier issued %d bark HTTP requests itself", len(transport.reqs))
+	}
+	if len(delivery.calls) != 1 {
+		t.Fatalf("expected one delivery, got %d", len(delivery.calls))
+	}
+	call := delivery.calls[0]
+	if call.workspaceID != "ws-test" || call.destinationID != "dest-1" {
+		t.Errorf("delivered to workspace %q destination %q", call.workspaceID, call.destinationID)
+	}
+	if call.msg != (Message{Title: "title", Text: "body"}) {
+		t.Errorf("msg = %+v", call.msg)
+	}
+	want := BarkOverrides{Group: "ops", Level: "critical", Sound: "alarm", Icon: "https://example.com/i.png", URL: "myapp://open"}
+	if call.overrides != want {
+		t.Errorf("overrides = %+v, want %+v", call.overrides, want)
+	}
+}
+
+func TestSendBarkRequiresADestination(t *testing.T) {
+	delivery := &fakeBarkDelivery{}
+	sender := NewSender(&http.Client{Transport: &captureTransport{}})
+	sender.SetBarkDelivery(delivery)
+
+	// The pre-KON-275 inline fields never deliver, even with a device key.
+	//nolint:staticcheck // deliberately setting deprecated fields
+	err := sender.Send(context.Background(), "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{DeviceKey: "legacy-key"}), Message{Text: "hi"})
+	if err == nil {
+		t.Fatal("expected a target without destination_id to fail")
+	}
+	if strings.Contains(err.Error(), "legacy-key") {
+		t.Fatalf("error leaks device key: %v", err)
+	}
+	if len(delivery.calls) != 0 {
+		t.Fatalf("delivery called %d times", len(delivery.calls))
+	}
+}
+
+// An unconfigured delivery fails loudly. Skipping would turn a misconfigured
+// deployment into alerts that silently go nowhere.
+func TestSendBarkFailsWhenDeliveryIsUnconfigured(t *testing.T) {
+	sender := NewSender(&http.Client{Transport: &captureTransport{}})
+
+	err := sender.Send(context.Background(), "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{DestinationId: "dest-1"}), Message{Text: "hi"})
+	if err == nil {
+		t.Fatal("expected an unconfigured bark delivery to fail")
+	}
+}
+
+func TestSendBarkRequiresAWorkspace(t *testing.T) {
+	sender := NewSender(&http.Client{Transport: &captureTransport{}})
+	sender.SetBarkDelivery(&fakeBarkDelivery{})
+
+	err := sender.Send(context.Background(), "", barkTarget(&agentsv1.BarkNotifyTarget{DestinationId: "dest-1"}), Message{Text: "hi"})
+	if err == nil {
+		t.Fatal("expected a workspace-less bark delivery to fail")
+	}
+}
+
+func TestSendBarkSurfacesDeliveryFailure(t *testing.T) {
+	delivery := &fakeBarkDelivery{err: errors.New("destination is disabled")}
+	sender := NewSender(&http.Client{Transport: &captureTransport{}})
+	sender.SetBarkDelivery(delivery)
+
+	err := sender.Send(context.Background(), "ws-test", barkTarget(&agentsv1.BarkNotifyTarget{DestinationId: "dest-1"}), Message{Text: "hi"})
 	if err == nil || !strings.Contains(err.Error(), "destination is disabled") {
 		t.Fatalf("err = %v, want the delivery failure surfaced", err)
 	}

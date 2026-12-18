@@ -1021,29 +1021,39 @@ message DiscordNotifyTarget {
   string thread_id = 4;
 }
 
-// BarkNotifyTarget delivers through Bark (https://github.com/Finb/Bark), either
-// the official https://api.day.app or a self-hosted bark-server.
+// BarkNotifyTarget delivers through one Bark Destination (KON-275).
+//
+// Fields 1 and 2 held an inline server URL and device key. They remain
+// declared so historical records still decode, but create/update calls reject
+// any value in them and responses never echo the device key: a device key
+// copied into every notify group is exactly the duplication `destination_id`
+// removes. The Destination owns the server, the encrypted device key and the
+// default push parameters.
 message BarkNotifyTarget {
-  // Optional Bark server base URL (path prefixes allowed). Empty means
-  // https://api.day.app.
+  // Deprecated: rejected on write. The Destination owns the server URL.
   // @gotags: json:"server_url,omitempty" yaml:"server_url,omitempty"
-  string server_url = 1;
-  // Required Bark device key.
+  string server_url = 1 [deprecated = true];
+  // Deprecated: rejected on write and never returned. The Destination owns
+  // the encrypted device key.
   // @gotags: json:"device_key,omitempty" yaml:"device_key,omitempty"
-  string device_key = 2;
-  // Optional notification group.
+  string device_key = 2 [deprecated = true];
+  // Optional override of the Destination's default group. Empty inherits.
   // @gotags: json:"group,omitempty" yaml:"group,omitempty"
   string group = 3;
-  // Optional interruption level: active, timeSensitive, passive or critical.
+  // Optional override of the Destination's default interruption level: active,
+  // timeSensitive, passive or critical. Empty inherits.
   // @gotags: json:"level,omitempty" yaml:"level,omitempty"
   string level = 4;
-  // Optional sound name (e.g. minuet, alarm).
+  // Optional override of the Destination's default sound. Empty inherits.
   // @gotags: json:"sound,omitempty" yaml:"sound,omitempty"
   string sound = 5;
-  // Optional custom icon URL (iOS 15+).
+  // Optional override of the Destination's default icon URL. Empty inherits.
   // @gotags: json:"icon,omitempty" yaml:"icon,omitempty"
   string icon = 6;
-  // Optional URL or deep link opened when the notification is tapped.
+  // Optional override of the Destination's default tap URL. Empty inherits.
   // @gotags: json:"url,omitempty" yaml:"url,omitempty"
   string url = 7;
+  // The Bark Destination this target delivers to. Required.
+  // @gotags: json:"destination_id,omitempty" yaml:"destination_id,omitempty" bson:"destination_id,omitempty"
+  string destination_id = 8;
 }
