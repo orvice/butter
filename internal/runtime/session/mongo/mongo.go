@@ -649,8 +649,11 @@ func (s *Service) AppendEvent(ctx context.Context, sess session.Session, evt *se
 		)
 	}
 
+	// Several users can hold this session ID (see sessionshare). The event is
+	// theirs in common, the state is only the holder's whose turn this is.
 	filter := bson.M{
 		"app_name":   sess.AppName(),
+		"user_id":    sess.UserID(),
 		"session_id": sess.ID(),
 	}
 	if _, err := s.sessions.UpdateOne(ctx, filter, update); err != nil {
