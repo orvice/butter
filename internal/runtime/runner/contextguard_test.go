@@ -13,6 +13,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -702,5 +703,40 @@ func TestRun_ContextGuardSlidingWindowUsesContentEntryLimit(t *testing.T) {
 	}
 	if input := backend.lastInput("model-a"); !strings.Contains(input, "[System: The conversation was compacted because it exceeded the context window.") {
 		t.Fatalf("last model input does not show sliding-window compaction: %q", input)
+	}
+}
+
+// The guard remembers where it last compacted in session state, and only reads
+// that number back as an int or a float64. A store returning anything else
+// makes it compact again on every turn.
+func TestRun_ContextGuardSlidingWindowRemembersTheLastCompaction(t *testing.T) {
+	const turns = 14
+	calls := func(store session.Service) int {
+		backend := newFakeBackend(t)
+		agents := []agentsv1.Agent{{
+			Name: "guarded", AgentId: "guarded", WorkspaceId: "ws-a",
+			Config: &agentsv1.AgentConfig{
+				Model: "model-a",
+				ContextGuard: &agentsv1.ContextGuardConfig{
+					Strategy: agentsv1.ContextGuardStrategy_CONTEXT_GUARD_STRATEGY_SLIDING_WINDOW,
+					MaxTurns: 6,
+				},
+			},
+		}}
+		svc := buildWorkflowService(t, backend, agents, []string{"model-a"}, store)
+		for range turns {
+			if _, err := svc.Run(context.Background(), "guarded", []*genai.Part{{Text: "hi"}}, "", turnCtxInfo(&agents[0]), nil, nil); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+		}
+		return backend.callCount("model-a")
+	}
+	// ADK's own store hands back the very values that were set.
+	want := calls(session.InMemoryService())
+	if want <= turns {
+		t.Fatalf("%d model calls in %d turns: nothing was compacted", want, turns)
+	}
+	if got := calls(sessionmemory.New()); got != want {
+		t.Errorf("%d model calls in %d turns, want %d", got, turns, want)
 	}
 }

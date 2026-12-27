@@ -57,14 +57,16 @@ func decodeState(stored map[string]any) map[string]any {
 }
 
 // plainValue replaces the driver's document and array types with maps and
-// slices. BSON hands a small integer back as int32, which ADK's tool-search
-// discovery order does not recognize, so it is widened to int64, the type ADK
-// itself accepts from a database session service. Escaping covers only a
-// state's own keys; keys nested inside a value are stored as they are.
+// slices, and its integers with int: Context Guard and ADK read numbers from
+// state as int or float64, and take a value of another type for no value.
+// Escaping covers only a state's own keys; keys nested inside a value are
+// stored as they are.
 func plainValue(v any) any {
 	switch v := v.(type) {
 	case int32:
-		return int64(v)
+		return int(v)
+	case int64:
+		return int(v)
 	case bson.D:
 		m := make(map[string]any, len(v))
 		for _, e := range v {

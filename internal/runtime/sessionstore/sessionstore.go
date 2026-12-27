@@ -20,6 +20,9 @@ var ErrSessionNotFound = errors.New("session not found")
 // Store persists sessions. Events are kept per (app_name, session_id), not per
 // user, so Create refuses a session ID another user holds unless the context
 // allows sharing (see sessionshare).
+//
+// State comes back as plain maps and slices, with whole numbers as int: Context
+// Guard and ADK read a number only as an int or a float64.
 type Store interface {
 	session.Service
 

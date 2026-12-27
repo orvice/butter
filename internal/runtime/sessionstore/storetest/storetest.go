@@ -120,8 +120,8 @@ func Run(t *testing.T, factory Factory) {
 			"kept":   "x",
 			"a.b":    "new",
 			"100%":   true,
-			"count":  int64(3),
-			"nested": map[string]any{"id": "p1", "list": []any{"x", map[string]any{"n": int64(1)}}},
+			"count":  3,
+			"nested": map[string]any{"id": "p1", "list": []any{"x", map[string]any{"n": 1}}},
 		}
 		if got := stateOf(get(t, s, session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"})); !reflect.DeepEqual(got, want) {
 			t.Fatalf("state = %#v\nwant    %#v", got, want)

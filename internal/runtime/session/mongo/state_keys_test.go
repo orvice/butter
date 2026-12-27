@@ -67,8 +67,8 @@ func TestStateDocumentRoundTrip(t *testing.T) {
 		t.Fatalf("decoded %d keys, want %d: %v", len(got), len(state), got)
 	}
 	want := map[string]any{
-		"tool_search:discovered:agent:docs.search": int64(0),
-		"tool_search:discovered:agent:docs":        int64(1),
+		"tool_search:discovered:agent:docs.search": 0,
+		"tool_search:discovered:agent:docs":        1,
 		"note":                                     "x",
 	}
 	for k, v := range want {
@@ -95,7 +95,7 @@ func TestNestedStateDecodesToPlainValues(t *testing.T) {
 	}
 	want := map[string]any{"pibox:agent": map[string]any{
 		"pi_session_id": "pi-1",
-		"list":          []any{int64(1), map[string]any{"a.b": "x"}},
+		"list":          []any{1, map[string]any{"a.b": "x"}},
 	}}
 	if got := decodeState(doc.State); !reflect.DeepEqual(got, want) {
 		t.Fatalf("state = %#v\nwant    %#v", got, want)
