@@ -364,6 +364,10 @@ func (s *Service) Get(ctx context.Context, req *session.GetRequest) (*session.Ge
 		return nil, fmt.Errorf("finding session: %w", err)
 	}
 
+	if req.ExcludeEvents {
+		return &session.GetResponse{Session: sessionstore.NewSession(doc.record(), nil)}, nil
+	}
+
 	// Query events
 	eventFilter := bson.M{
 		"app_name":   req.AppName,

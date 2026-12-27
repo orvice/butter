@@ -3,8 +3,6 @@ package mongo_test
 import (
 	"context"
 	"errors"
-	"fmt"
-	"sync"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -118,37 +116,6 @@ func TestCreate_UnmarkedHoldersFromBeforeTheMark(t *testing.T) {
 	}
 	if _, err := create(ctx, svc, "telegram", "intruder", "tg:c:d:d3:a"); !errors.Is(err, sessionshare.ErrIDTaken) {
 		t.Fatalf("intruder: err = %v, want ErrIDTaken", err)
-	}
-}
-
-// Users racing for one fresh ID: exactly one holds it afterwards, however
-// the inserts interleave.
-func TestCreate_RacingUsersLeaveOneHolder(t *testing.T) {
-	db := testDB(t)
-	svc := newService(t, db)
-	const racers = 8
-	var wg sync.WaitGroup
-	errs := make([]error, racers)
-	for i := range racers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			_, errs[i] = create(context.Background(), svc, "agui", fmt.Sprintf("user-%d", i), "agui-race")
-		}()
-	}
-	wg.Wait()
-
-	won := 0
-	for i, err := range errs {
-		switch {
-		case err == nil:
-			won++
-		case !errors.Is(err, sessionshare.ErrIDTaken):
-			t.Errorf("racer %d: err = %v, want ErrIDTaken", i, err)
-		}
-	}
-	if won != 1 {
-		t.Fatalf("%d racers hold the ID, want exactly one", won)
 	}
 }
 

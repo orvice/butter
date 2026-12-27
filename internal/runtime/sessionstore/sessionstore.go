@@ -5,7 +5,6 @@ package sessionstore
 
 import (
 	"context"
-	"errors"
 	"iter"
 	"sync"
 	"time"
@@ -15,7 +14,8 @@ import (
 
 // ErrSessionNotFound is wrapped into errors returned when a session addressed
 // by app_name/user_id/session_id does not exist; callers match with errors.Is.
-var ErrSessionNotFound = errors.New("session not found")
+// It is ADK's own error, which ADK asks of every session service.
+var ErrSessionNotFound = session.ErrNotFound
 
 // Store persists sessions. Events are kept per (app_name, session_id), not per
 // user, so Create refuses a session ID another user holds unless the context

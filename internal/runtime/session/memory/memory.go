@@ -5,13 +5,10 @@
 package memory
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -116,6 +113,9 @@ func (s *Store) Get(_ context.Context, req *session.GetRequest) (*session.GetRes
 		return nil, key.notFound()
 	}
 	rows := s.events[key.conversation]
+	if req.ExcludeEvents {
+		rows = nil
+	}
 	if !req.After.IsZero() {
 		first := slices.IndexFunc(rows, func(e eventRow) bool { return !e.timestamp.Before(req.After) })
 		if first < 0 {
@@ -302,7 +302,7 @@ func (r *sessionRow) decoded() (sessionstore.Record, error) {
 	record := r.record
 	record.State = make(map[string]any, len(r.state))
 	for k, raw := range r.state {
-		v, err := decodeValue(raw)
+		v, err := sessionstore.DecodeStateValue(raw)
 		if err != nil {
 			return sessionstore.Record{}, fmt.Errorf("decoding state %q: %w", k, err)
 		}
@@ -333,36 +333,4 @@ func encodeState(state map[string]any) (map[string]json.RawMessage, error) {
 		out[k] = raw
 	}
 	return out, nil
-}
-
-// decodeValue decodes a JSON value, with whole numbers as int like the MongoDB
-// store.
-func decodeValue(raw json.RawMessage) (any, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	return plainNumbers(v), nil
-}
-
-func plainNumbers(v any) any {
-	switch v := v.(type) {
-	case json.Number:
-		if n, err := v.Int64(); err == nil {
-			return int(n)
-		}
-		f, _ := v.Float64()
-		return f
-	case map[string]any:
-		for k, e := range v {
-			v[k] = plainNumbers(e)
-		}
-	case []any:
-		for i, e := range v {
-			v[i] = plainNumbers(e)
-		}
-	}
-	return v
 }

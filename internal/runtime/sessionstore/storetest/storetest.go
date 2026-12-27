@@ -5,7 +5,9 @@ package storetest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -44,6 +46,39 @@ func textEvent(text string, at time.Time) *session.Event {
 		Timestamp:   at,
 		Author:      "agent",
 		LLMResponse: model.LLMResponse{Content: genai.NewContentFromText(text, genai.RoleModel)},
+	}
+}
+
+// fullEvent sets every part of an event that ADK or Butter reads back.
+func fullEvent(at time.Time) *session.Event {
+	return &session.Event{
+		ID: "event-1", Timestamp: at, InvocationID: "inv-1", Branch: "root.worker", IsolationScope: "task-1", Author: "worker",
+		Actions: session.EventActions{
+			StateDelta:        map[string]any{"phase": "done"},
+			ArtifactDelta:     map[string]int64{"report.txt": 3},
+			SkipSummarization: true,
+			TransferToAgent:   "reviewer",
+			Escalate:          true,
+		},
+		LongRunningToolIDs: []string{"call-1"},
+		Routes:             []string{"approved"},
+		RequestedInput:     &session.RequestInput{InterruptID: "ask-1", Message: "Approve?", Payload: map[string]any{"document": "draft"}},
+		Output:             map[string]any{"status": "ok"},
+		NodeInfo:           &session.NodeInfo{Path: "review", MessageAsOutput: true, OutputFor: []string{"review"}},
+		LLMResponse: model.LLMResponse{
+			Content: genai.NewContentFromParts([]*genai.Part{
+				{Text: "done", ThoughtSignature: []byte{0, 0xff}},
+				{InlineData: &genai.Blob{MIMEType: "image/png", Data: []byte{0x89, 'P', 'N', 'G', 0}}},
+				{FunctionCall: &genai.FunctionCall{ID: "call-1", Name: "search", Args: map[string]any{"q": "x"}}},
+			}, genai.RoleModel),
+			CustomMetadata: map[string]any{"response_id": "resp-1"},
+			UsageMetadata:  &genai.GenerateContentResponseUsageMetadata{PromptTokenCount: 7, CandidatesTokenCount: 2},
+			TurnComplete:   true,
+			Interrupted:    true,
+			FinishReason:   genai.FinishReasonMaxTokens,
+			ModelVersion:   "model-v1",
+			AvgLogprobs:    -0.25,
+		},
 	}
 }
 
@@ -167,10 +202,81 @@ func Run(t *testing.T, factory Factory) {
 		if got := texts(get(t, s, recent)); !reflect.DeepEqual(got, []string{"two", "three"}) {
 			t.Fatalf("2 recent events = %v", got)
 		}
+		without := req
+		without.ExcludeEvents = true
+		without.NumRecentEvents = 2 // ignored
+		if n := get(t, s, without).Events().Len(); n != 0 {
+			t.Fatalf("ExcludeEvents returned %d events", n)
+		}
 		after := req
 		after.After = base.Add(time.Second)
 		if got := texts(get(t, s, after)); !reflect.DeepEqual(got, []string{"two", "three"}) {
 			t.Fatalf("events from the second on = %v", got)
+		}
+	})
+
+	t.Run("EventsOfOneInstantKeepTheirOrder", func(t *testing.T) {
+		s := factory(t)
+		sess := create(ctx, t, s, "app", "u", "s", nil)
+		want := []string{"d", "a", "c", "b"}
+		for _, text := range want {
+			if err := s.AppendEvent(ctx, sess, textEvent(text, base)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req := session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}
+		if got := texts(get(t, s, req)); !reflect.DeepEqual(got, want) {
+			t.Errorf("events = %v, want %v", got, want)
+		}
+		req.NumRecentEvents = 3
+		if got := texts(get(t, s, req)); !reflect.DeepEqual(got, want[1:]) {
+			t.Errorf("3 recent events = %v, want %v", got, want[1:])
+		}
+	})
+
+	t.Run("EventsRoundTripInFull", func(t *testing.T) {
+		s := factory(t)
+		sess := create(ctx, t, s, "app", "u", "s", nil)
+		want := fullEvent(base)
+		if err := s.AppendEvent(ctx, sess, want); err != nil {
+			t.Fatal(err)
+		}
+		got := get(t, s, session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}).Events().At(0)
+		if !got.Timestamp.Equal(want.Timestamp) {
+			t.Errorf("timestamp = %v, want %v", got.Timestamp, want.Timestamp)
+		}
+		got.Timestamp = want.Timestamp // the zone may differ
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("event = %#v\nwant    %#v", got, want)
+		}
+	})
+
+	// Parallel leaves of one turn append to the session at the same time.
+	t.Run("ConcurrentDeltasAllLand", func(t *testing.T) {
+		s := factory(t)
+		create(ctx, t, s, "app", "u", "s", map[string]any{"kept": "x"})
+		req := session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}
+		const writers = 8
+		want := map[string]any{"kept": "x"}
+		var wg sync.WaitGroup
+		for i := range writers {
+			k := fmt.Sprintf("k%d", i)
+			want[k] = i
+			sess, evt := get(t, s, req), textEvent(k, base)
+			evt.Actions.StateDelta = map[string]any{k: i}
+			wg.Go(func() {
+				if err := s.AppendEvent(ctx, sess, evt); err != nil {
+					t.Errorf("writer %d: %v", i, err)
+				}
+			})
+		}
+		wg.Wait()
+		got := get(t, s, req)
+		if state := stateOf(got); !reflect.DeepEqual(state, want) {
+			t.Errorf("state = %v, want %v", state, want)
+		}
+		if n := got.Events().Len(); n != writers {
+			t.Errorf("%d events, want %d", n, writers)
 		}
 	})
 
@@ -213,6 +319,30 @@ func Run(t *testing.T, factory Factory) {
 		}
 		if err := attempt(ctx, "carol", "group"); !errors.Is(err, sessionshare.ErrIDTaken) {
 			t.Errorf("joining a shared ID without sharing: err = %v, want ErrIDTaken", err)
+		}
+	})
+
+	t.Run("OneOfSeveralRacingUsersHoldsTheID", func(t *testing.T) {
+		s := factory(t)
+		const racers = 8
+		errs := make([]error, racers)
+		var wg sync.WaitGroup
+		for i := range racers {
+			wg.Go(func() {
+				_, errs[i] = s.Create(ctx, &session.CreateRequest{AppName: "app", UserID: fmt.Sprintf("u%d", i), SessionID: "race"})
+			})
+		}
+		wg.Wait()
+		won := 0
+		for i, err := range errs {
+			if err == nil {
+				won++
+			} else if !errors.Is(err, sessionshare.ErrIDTaken) {
+				t.Errorf("racer %d: err = %v, want ErrIDTaken", i, err)
+			}
+		}
+		if won != 1 {
+			t.Errorf("%d users hold the ID, want one", won)
 		}
 	})
 

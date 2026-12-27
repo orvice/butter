@@ -27,6 +27,12 @@ type CryptoMasterKey func(*sql.Selector)
 // GitHost is the predicate function for githost builders.
 type GitHost func(*sql.Selector)
 
+// Session is the predicate function for session builders.
+type Session func(*sql.Selector)
+
+// SessionEvent is the predicate function for sessionevent builders.
+type SessionEvent func(*sql.Selector)
+
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
 
