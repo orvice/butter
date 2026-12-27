@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/postgres"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	configmongo "go.orx.me/apps/butter/internal/repo/config/mongo"
@@ -77,6 +79,13 @@ func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (co
 		return configmongo.New(db), nil
 	case "memory":
 		return configmemory.New(), nil
+	case "postgres":
+		// Connect and migrate first, so a misconfigured database is reported
+		// as such.
+		if _, _, err := postgres.Open(ctx, cfg.Postgres); err != nil {
+			return nil, err
+		}
+		return nil, errors.New(`storage backend "postgres" cannot be used yet: the database is reachable and migrated, but most repositories have no PostgreSQL implementation`)
 	default:
 		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)
 	}

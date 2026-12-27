@@ -23,6 +23,13 @@ make buf
 
 # Lint protos
 buf lint
+
+# After editing internal/ent/schema: regenerate the client and record a migration
+# (BUTTER_DEV_PG_URI must name an empty scratch PostgreSQL database)
+make migration NAME=add_things
+
+# Run the PostgreSQL tests (skipped without this variable)
+BUTTER_TEST_PG_URI='postgres://user:pass@localhost:5432/db?sslmode=disable' go test ./internal/postgres/... ./internal/repo/...
 ```
 
 ## Architecture
@@ -44,6 +51,8 @@ Every `Agent`, `AgentChannel`, `MCPServer`, `RemoteAgent`, `ModelProvider`, `Mod
 - `internal/transport/connectx/` — Shared ConnectRPC plumbing: `connect.Error` constructor helpers (`RequiredArgument` / `InvalidArgument` / `NotFound` / `Internal` / `InternalWith`) and the snake_case JSON codec installed via `HandlerOptions()` so the wire format stays compatible with the pre-migration JSON output.
 - `internal/service/` — Business logic.
 - `internal/repo/` — Data access abstractions.
+- `internal/ent/` — Generated ent client for PostgreSQL; only `schema/` is written by hand, and its conventions are in `schema/common.go` (one id column plus a unique index starting with `workspace_id`, `json` rather than `jsonb` for payloads because `jsonb` refuses `\u0000`, `COLLATE "C"` on sorted strings). Only `internal/postgres` and the `internal/repo/*/postgres` adapters import it.
+- `internal/postgres/` — Plumbing for `storage_backend: postgres` (in progress; startup connects, migrates and then refuses, since most repositories have no PostgreSQL implementation yet): `Open` (pool limits, reachability), embedded goose migrations applied under an advisory lock, `UniqueViolation`, `WithTx`, and the `Janitor` that replaces Mongo's TTL indexes (reads must still filter expired rows). `pgtest` gives each test its own migrated schema. `internal/repo/githost/postgres` is the reference adapter.
 - `internal/store/config/` — In-memory CRUD store for agent/MCP/remote-agent configurations.
 - `internal/agent/` — `NewFromProto()` factory: converts proto `agentsv1.Agent` configs into ADK agent instances (LLM, Loop, Sequential, Parallel, Workflow, and box-backed Pi/Cursor leaves via the runtime-provided `BoxAgentBuilders`). Workflow agents are directed graphs of nodes and edges (see `workflow.go`, `workflow_router.go`, `workflow_human_input.go`). LLM `config.model` and runner overrides accept single-model refs or `group:<group_id>` via `ModelGroupWire` and `ResolveAgentModel` / `GroupContextWindowCapacity` (`model_group_wire.go`).
 - `internal/modelgroup/` — Workspace Model Group router (ADR-0019, #553): `Ref`/`ParseRef`, process-local rotation `Registry`, pre-output failover `GroupLLM` (`GenerateContent` snapshots members, classifies errors, clones requests per attempt, first-output timeout), `Recorder` + `DefaultRecorder` (structured logs and `butter.model_group.*` span events on the invocation trace, ADR-0018). Pure package; runner owns `AtomicSnapshot` hot reload and member LLM construction with SDK retries off.

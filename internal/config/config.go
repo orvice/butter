@@ -46,9 +46,57 @@ type AppConfig struct {
 	MCPOAuth       MCPOAuthConfig    `yaml:"mcp_oauth"`
 	Git            GitConfig         `yaml:"git"`
 	AGUI           AGUIConfig        `yaml:"agui"`
-	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default) or "memory"
+	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default), "memory", or "postgres" (in progress)
+	Postgres       PostgresConfig    `yaml:"postgres"`
 	WorkStation    WorkStationConfig `yaml:"work_station"`
 	Plane          PlaneConfig       `yaml:"plane"`
+}
+
+// PostgresConfig tunes the pool used when storage_backend is postgres. The
+// connection itself (host, credentials, TLS) is configured with butterfly core
+// under `store.db.<Store>`.
+type PostgresConfig struct {
+	// Store is the key under `store.db` to use. Empty means "butter".
+	Store string `yaml:"store"`
+
+	// MaxOpenConns caps this process's connections. Zero means 20. Every Pod
+	// has its own pool, so keep Pods times this value under the server's
+	// max_connections.
+	MaxOpenConns int `yaml:"max_open_conns"`
+
+	// MaxIdleConns caps the idle connections kept open. Zero means 10.
+	MaxIdleConns int `yaml:"max_idle_conns"`
+
+	// ConnMaxLifetime is how long a connection is reused. Zero means 30m.
+	ConnMaxLifetime time.Duration `yaml:"conn_max_lifetime"`
+}
+
+func (c PostgresConfig) EffectiveStore() string {
+	if name := strings.TrimSpace(c.Store); name != "" {
+		return name
+	}
+	return "butter"
+}
+
+func (c PostgresConfig) EffectiveMaxOpenConns() int {
+	if c.MaxOpenConns <= 0 {
+		return 20
+	}
+	return c.MaxOpenConns
+}
+
+func (c PostgresConfig) EffectiveMaxIdleConns() int {
+	if c.MaxIdleConns <= 0 {
+		return 10
+	}
+	return c.MaxIdleConns
+}
+
+func (c PostgresConfig) EffectiveConnMaxLifetime() time.Duration {
+	if c.ConnMaxLifetime <= 0 {
+		return 30 * time.Minute
+	}
+	return c.ConnMaxLifetime
 }
 
 // PlaneConfig fixes the one Plane provider profile this deployment registers

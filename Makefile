@@ -15,3 +15,14 @@ butter-daemon:
 buf:
 	buf generate
 	protoc-go-inject-tag -input="pkg/proto/agents/v1/*.pb.go"
+
+# Regenerate the PostgreSQL client after editing internal/ent/schema.
+.PHONY: ent
+ent:
+	go generate ./internal/ent
+
+# Record schema changes as a goose migration: make migration NAME=add_things
+# BUTTER_DEV_PG_URI must name an empty scratch database.
+.PHONY: migration
+migration: ent
+	go run ./internal/postgres/migratediff $(NAME)

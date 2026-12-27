@@ -39,6 +39,12 @@ jobs:
     - name: Build
       run: go build -v ./...
 
+    - name: Generated PostgreSQL client is up to date
+      run: |
+        make ent
+        git diff --exit-code -- internal/ent
+        test -z "$(git status --porcelain -- internal/ent)"
+
     - name: Test
       run: go test -v ./...
 
@@ -54,6 +60,18 @@ jobs:
           - 27017:27017
         options: >-
           --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: butter_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -78,5 +96,6 @@ jobs:
       env:
         MONGO_URI: mongodb://localhost:27017
         BUTTER_TEST_MONGO_URI: mongodb://localhost:27017
+        BUTTER_TEST_PG_URI: postgres://postgres:postgres@localhost:5432/butter_test?sslmode=disable
         REDIS_ADDR: localhost:6379
       run: go test -v ./...
