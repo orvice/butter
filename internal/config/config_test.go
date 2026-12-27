@@ -74,3 +74,12 @@ func TestAGUIMaxRunDuration(t *testing.T) {
 		t.Fatalf("default max run duration = %v, want 30m", got)
 	}
 }
+
+func TestSessionRetention(t *testing.T) {
+	const day = 24 * time.Hour
+	for days, want := range map[int]time.Duration{0: 90 * day, 7: 7 * day, -1: 0} {
+		if got := (SessionsConfig{RetentionDays: days}).EffectiveRetention(); got != want {
+			t.Errorf("retention_days %d = %v, want %v", days, got, want)
+		}
+	}
+}

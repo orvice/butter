@@ -19,6 +19,8 @@ const (
 	FieldTimestamp = "timestamp"
 	// FieldEvent holds the string denoting the event field in the database.
 	FieldEvent = "event"
+	// FieldBlobs holds the string denoting the blobs field in the database.
+	FieldBlobs = "blobs"
 	// Table holds the table name of the sessionevent in the database.
 	Table = "adk_events"
 )
@@ -30,6 +32,7 @@ var Columns = []string{
 	FieldSessionID,
 	FieldTimestamp,
 	FieldEvent,
+	FieldBlobs,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

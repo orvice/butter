@@ -1613,7 +1613,7 @@ authorization details, and response examples.
 Uploads intentionally stay as **REST multipart** endpoints (not ConnectRPC):
 browsers upload via `FormData`, and the dashboard persists the returned URL
 through `AuthService.UpdateProfile` (user avatars) or agent metadata updates
-(agent icons). See [storage.md](storage.md) §6.
+(agent icons). See [storage.md](storage.md) §7.
 
 #### Upload current user avatar
 

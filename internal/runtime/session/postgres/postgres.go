@@ -1,4 +1,5 @@
-// Package postgres implements sessionstore.Store backed by PostgreSQL.
+// Package postgres implements sessionstore.Store backed by PostgreSQL, with
+// images and other binary parts of messages in an object store.
 //
 // It is stricter than the MongoDB store in one way: an event for a session that
 // was deleted meanwhile is refused with ErrSessionNotFound. MongoDB stores it,
@@ -19,8 +20,11 @@ import (
 
 	"go.orx.me/apps/butter/internal/ent"
 	"go.orx.me/apps/butter/internal/ent/predicate"
+	"go.orx.me/apps/butter/internal/ent/schema"
 	entsession "go.orx.me/apps/butter/internal/ent/session"
+	entblob "go.orx.me/apps/butter/internal/ent/sessionblob"
 	entevent "go.orx.me/apps/butter/internal/ent/sessionevent"
+	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
@@ -29,12 +33,26 @@ import (
 
 // Store implements sessionstore.Store backed by PostgreSQL.
 type Store struct {
-	client *ent.Client
+	client  *ent.Client
+	objects objectstore.Store
+	cache   *blobCache
 }
 
 var _ sessionstore.Store = (*Store)(nil)
 
-func New(client *ent.Client) *Store { return &Store{client: client} }
+// New returns a Store that keeps binary parts in objects. Nothing else may use
+// the same bucket and prefix.
+func New(client *ent.Client, objects objectstore.Store) *Store {
+	return &Store{client: client, objects: objects, cache: newBlobCache(cacheBytes)}
+}
+
+// lockConversation takes turns, until the end of the transaction, with others
+// that create or expire sessions of the conversation conversationLock names.
+const lockConversation = `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`
+
+func conversationLock(appName, sessionID string) string {
+	return "session " + appName + "/" + sessionID
+}
 
 // key addresses one user's session.
 type key struct{ appName, userID, sessionID string }
@@ -95,7 +113,7 @@ func (s *Store) Create(ctx context.Context, req *session.CreateRequest) (*sessio
 	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		// Two users creating one session ID each see only what is committed,
 		// so without taking turns both could find it free.
-		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "session "+k.appName+"/"+id); err != nil {
+		if _, err := tx.ExecContext(ctx, lockConversation, conversationLock(k.appName, id)); err != nil {
 			return err
 		}
 		others := []predicate.Session{entsession.AppName(k.appName), entsession.SessionID(id), entsession.UserIDNEQ(k.userID)}
@@ -175,11 +193,22 @@ func (s *Store) events(ctx context.Context, req *session.GetRequest) ([]*session
 	if newestFirst {
 		slices.Reverse(rows)
 	}
+	var refs []schema.BlobRef
+	for _, row := range rows {
+		refs = append(refs, row.Blobs...)
+	}
+	data, err := s.download(ctx, refs)
+	if err != nil {
+		return nil, fmt.Errorf("session %s/%s: %w", req.AppName, req.SessionID, err)
+	}
 	events := make([]*session.Event, 0, len(rows))
 	for _, row := range rows {
 		evt := &session.Event{}
 		if err := json.Unmarshal(row.Event, evt); err != nil {
 			return nil, fmt.Errorf("decoding event %d of session %s/%s: %w", row.ID, req.AppName, req.SessionID, err)
+		}
+		if err := attachBlobs(evt, row.Blobs, data); err != nil {
+			return nil, fmt.Errorf("event %d of session %s/%s: %w", row.ID, req.AppName, req.SessionID, err)
 		}
 		events = append(events, evt)
 	}
@@ -253,8 +282,14 @@ func (s *Store) delete(ctx context.Context, appName, sessionID string, holders p
 		if _, err := tx.Session.Delete().Where(holders).Exec(ctx); err != nil {
 			return err
 		}
-		_, err := tx.SessionEvent.Delete().Where(entevent.AppName(appName), entevent.SessionID(sessionID)).Exec(ctx)
-		return err
+		if _, err := tx.SessionEvent.Delete().Where(entevent.AppName(appName), entevent.SessionID(sessionID)).Exec(ctx); err != nil {
+			return err
+		}
+		// Those of an upload in progress expire on their own.
+		return tx.SessionBlob.Update().
+			Where(entblob.AppName(appName), entblob.SessionID(sessionID), entblob.DeleteAfterIsNil()).
+			SetDeleteAfter(time.Now()).
+			Exec(ctx)
 	})
 }
 
@@ -266,7 +301,8 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 	if evt.ID == "" {
 		evt.ID = uuid.NewString()
 	}
-	encoded, err := json.Marshal(evt)
+	stored, blobs := detachBlobs(evt)
+	encoded, err := json.Marshal(stored)
 	if err != nil {
 		return fmt.Errorf("encoding event: %w", err)
 	}
@@ -275,6 +311,11 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 		return err
 	}
 	k := key{sess.AppName(), sess.UserID(), sess.ID()}
+	if len(blobs) > 0 {
+		if err := s.upload(ctx, k, blobs); err != nil {
+			return k.error("appending an event to", err)
+		}
+	}
 	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		update := tx.Session.Update().Where(k.match()).SetLastUpdateTime(now)
 		if len(evt.Actions.StateDelta) > 0 {
@@ -291,10 +332,20 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 		if n == 0 {
 			return sessionstore.ErrSessionNotFound
 		}
-		return tx.SessionEvent.Create().
+		create := tx.SessionEvent.Create().
 			SetAppName(k.appName).SetSessionID(k.sessionID).
-			SetTimestamp(evt.Timestamp).SetEvent(encoded).
-			Exec(ctx)
+			SetTimestamp(evt.Timestamp).SetEvent(encoded)
+		if len(blobs) > 0 {
+			if err := claim(ctx, tx, blobs); err != nil {
+				return err
+			}
+			refs := make([]schema.BlobRef, 0, len(blobs))
+			for _, b := range blobs {
+				refs = append(refs, b.ref)
+			}
+			create.SetBlobs(refs)
+		}
+		return create.Exec(ctx)
 	})
 	if err != nil {
 		return k.error("appending an event to", err)

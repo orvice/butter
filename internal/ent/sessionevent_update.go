@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"go.orx.me/apps/butter/internal/ent/predicate"
+	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 )
 
@@ -39,6 +40,24 @@ func (_u *SessionEventUpdate) SetEvent(v jsontext.Value) *SessionEventUpdate {
 // AppendEvent appends value to the "event" field.
 func (_u *SessionEventUpdate) AppendEvent(v jsontext.Value) *SessionEventUpdate {
 	_u.mutation.AppendEvent(v)
+	return _u
+}
+
+// SetBlobs sets the "blobs" field.
+func (_u *SessionEventUpdate) SetBlobs(v []schema.BlobRef) *SessionEventUpdate {
+	_u.mutation.SetBlobs(v)
+	return _u
+}
+
+// AppendBlobs appends value to the "blobs" field.
+func (_u *SessionEventUpdate) AppendBlobs(v []schema.BlobRef) *SessionEventUpdate {
+	_u.mutation.AppendBlobs(v)
+	return _u
+}
+
+// ClearBlobs clears the value of the "blobs" field.
+func (_u *SessionEventUpdate) ClearBlobs() *SessionEventUpdate {
+	_u.mutation.ClearBlobs()
 	return _u
 }
 
@@ -97,6 +116,17 @@ func (_u *SessionEventUpdate) sqlSave(ctx context.Context) (_node int, err error
 			sqljson.Append(u, sessionevent.FieldEvent, value)
 		})
 	}
+	if value, ok := _u.mutation.Blobs(); ok {
+		_spec.SetField(sessionevent.FieldBlobs, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedBlobs(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, sessionevent.FieldBlobs, value)
+		})
+	}
+	if _u.mutation.BlobsCleared() {
+		_spec.ClearField(sessionevent.FieldBlobs, field.TypeJSON)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -128,6 +158,24 @@ func (_u *SessionEventUpdateOne) SetEvent(v jsontext.Value) *SessionEventUpdateO
 // AppendEvent appends value to the "event" field.
 func (_u *SessionEventUpdateOne) AppendEvent(v jsontext.Value) *SessionEventUpdateOne {
 	_u.mutation.AppendEvent(v)
+	return _u
+}
+
+// SetBlobs sets the "blobs" field.
+func (_u *SessionEventUpdateOne) SetBlobs(v []schema.BlobRef) *SessionEventUpdateOne {
+	_u.mutation.SetBlobs(v)
+	return _u
+}
+
+// AppendBlobs appends value to the "blobs" field.
+func (_u *SessionEventUpdateOne) AppendBlobs(v []schema.BlobRef) *SessionEventUpdateOne {
+	_u.mutation.AppendBlobs(v)
+	return _u
+}
+
+// ClearBlobs clears the value of the "blobs" field.
+func (_u *SessionEventUpdateOne) ClearBlobs() *SessionEventUpdateOne {
+	_u.mutation.ClearBlobs()
 	return _u
 }
 
@@ -215,6 +263,17 @@ func (_u *SessionEventUpdateOne) sqlSave(ctx context.Context) (_node *SessionEve
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, sessionevent.FieldEvent, value)
 		})
+	}
+	if value, ok := _u.mutation.Blobs(); ok {
+		_spec.SetField(sessionevent.FieldBlobs, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedBlobs(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, sessionevent.FieldBlobs, value)
+		})
+	}
+	if _u.mutation.BlobsCleared() {
+		_spec.ClearField(sessionevent.FieldBlobs, field.TypeJSON)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &SessionEvent{config: _u.config}

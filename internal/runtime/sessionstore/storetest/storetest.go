@@ -3,6 +3,7 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -248,6 +249,33 @@ func Run(t *testing.T, factory Factory) {
 		got.Timestamp = want.Timestamp // the zone may differ
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("event = %#v\nwant    %#v", got, want)
+		}
+	})
+
+	t.Run("LargeBinaryPartsRoundTrip", func(t *testing.T) {
+		s := factory(t)
+		sess := create(ctx, t, s, "app", "u", "s", nil)
+		big := func(b byte) []byte { return bytes.Repeat([]byte{b, 0, 0xff}, 40<<10) }
+		event := func() *session.Event {
+			evt := textEvent("two images", base)
+			evt.Content.Parts = append(evt.Content.Parts,
+				&genai.Part{InlineData: &genai.Blob{MIMEType: "image/png", DisplayName: "a.png", Data: big(1)}},
+				&genai.Part{FunctionResponse: &genai.FunctionResponse{ID: "call-1", Name: "draw", Response: map[string]any{"ok": true}, Parts: []*genai.FunctionResponsePart{
+					{InlineData: &genai.FunctionResponseBlob{MIMEType: "image/png", Data: []byte("small")}},
+					{InlineData: &genai.FunctionResponseBlob{MIMEType: "image/webp", Data: big(2)}},
+				}}},
+			)
+			return evt
+		}
+		given := event()
+		if err := s.AppendEvent(ctx, sess, given); err != nil {
+			t.Fatal(err)
+		}
+		if want := event().Content; !reflect.DeepEqual(given.Content, want) || !reflect.DeepEqual(sess.Events().At(0).Content, want) {
+			t.Error("storing the event changed the caller's")
+		}
+		if got := get(t, s, session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}).Events().At(0); !reflect.DeepEqual(got.Content, event().Content) {
+			t.Error("the loaded event differs")
 		}
 	})
 

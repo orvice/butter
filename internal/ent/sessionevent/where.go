@@ -239,6 +239,16 @@ func TimestampLTE(v time.Time) predicate.SessionEvent {
 	return predicate.SessionEvent(sql.FieldLTE(FieldTimestamp, v))
 }
 
+// BlobsIsNil applies the IsNil predicate on the "blobs" field.
+func BlobsIsNil() predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldIsNull(FieldBlobs))
+}
+
+// BlobsNotNil applies the NotNil predicate on the "blobs" field.
+func BlobsNotNil() predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldNotNull(FieldBlobs))
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.SessionEvent) predicate.SessionEvent {
 	return predicate.SessionEvent(sql.AndPredicates(predicates...))

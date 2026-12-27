@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"butterfly.orx.me/core/log"
 	"butterfly.orx.me/core/store/s3"
@@ -15,6 +17,7 @@ import (
 	adkrunner "google.golang.org/adk/v2/runner"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/runtime/tracing"
@@ -132,6 +135,19 @@ func setupAgentFileContentStore(ctx context.Context, cfg *config.AppConfig) agen
 		"key_prefix", cfg.AgentFiles.KeyPrefix,
 	)
 	return agentfile.NewS3ContentStore(bucket, client, cfg.AgentFiles.KeyPrefix)
+}
+
+// setupSessionObjects opens the bucket for the binary parts of messages. The
+// PostgreSQL backend has nowhere else to put them, so there is no fallback.
+func setupSessionObjects(cfg *config.AppConfig) (objectstore.Store, error) {
+	if cfg.Sessions.S3Bucket == "" {
+		return nil, errors.New(`storage backend "postgres" needs sessions.s3_bucket, for the images in conversations`)
+	}
+	client, bucket, ok := registeredS3(cfg.Sessions.S3Bucket)
+	if !ok {
+		return nil, fmt.Errorf("sessions.s3_bucket: no S3 client is configured under store.s3.%s", cfg.Sessions.S3Bucket)
+	}
+	return objectstore.NewS3(client, bucket, cfg.Sessions.KeyPrefix), nil
 }
 
 // setupSkillContentStore builds the skill.ContentStore from cfg.Skills.
