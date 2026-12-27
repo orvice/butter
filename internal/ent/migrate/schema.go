@@ -37,6 +37,123 @@ var (
 			},
 		},
 	}
+	// AgentsColumns holds the columns for the "agents" table.
+	AgentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "agent_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "version", Type: field.TypeInt64},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AgentsTable holds the schema information for the "agents" table.
+	AgentsTable = &schema.Table{
+		Name:       "agents",
+		Columns:    AgentsColumns,
+		PrimaryKey: []*schema.Column{AgentsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agent_workspace_id_agent_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentsColumns[1], AgentsColumns[2]},
+			},
+			{
+				Name:    "agent_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{AgentsColumns[1], AgentsColumns[3]},
+			},
+		},
+	}
+	// BarkDestinationsColumns holds the columns for the "bark_destinations" table.
+	BarkDestinationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_key_id", Type: field.TypeString, Default: ""},
+		{Name: "credential_updated_at", Type: field.TypeTime, Nullable: true},
+	}
+	// BarkDestinationsTable holds the schema information for the "bark_destinations" table.
+	BarkDestinationsTable = &schema.Table{
+		Name:       "bark_destinations",
+		Columns:    BarkDestinationsColumns,
+		PrimaryKey: []*schema.Column{BarkDestinationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "barkdestination_workspace_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{BarkDestinationsColumns[1], BarkDestinationsColumns[2]},
+			},
+		},
+	}
+	// ButterBoxesColumns holds the columns for the "butter_boxes" table.
+	ButterBoxesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_key_id", Type: field.TypeString, Default: ""},
+		{Name: "credential_updated_at", Type: field.TypeTime, Nullable: true},
+	}
+	// ButterBoxesTable holds the schema information for the "butter_boxes" table.
+	ButterBoxesTable = &schema.Table{
+		Name:       "butter_boxes",
+		Columns:    ButterBoxesColumns,
+		PrimaryKey: []*schema.Column{ButterBoxesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "butterbox_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{ButterBoxesColumns[1], ButterBoxesColumns[2]},
+			},
+		},
+	}
+	// ConfigResourcesColumns holds the columns for the "config_resources" table.
+	ConfigResourcesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// ConfigResourcesTable holds the schema information for the "config_resources" table.
+	ConfigResourcesTable = &schema.Table{
+		Name:       "config_resources",
+		Columns:    ConfigResourcesColumns,
+		PrimaryKey: []*schema.Column{ConfigResourcesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "configresource_kind_workspace_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{ConfigResourcesColumns[1], ConfigResourcesColumns[2], ConfigResourcesColumns[3]},
+			},
+		},
+	}
+	// CryptoMasterKeysColumns holds the columns for the "crypto_master_keys" table.
+	CryptoMasterKeysColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "material", Type: field.TypeBytes},
+		{Name: "active", Type: field.TypeBool},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// CryptoMasterKeysTable holds the schema information for the "crypto_master_keys" table.
+	CryptoMasterKeysTable = &schema.Table{
+		Name:       "crypto_master_keys",
+		Columns:    CryptoMasterKeysColumns,
+		PrimaryKey: []*schema.Column{CryptoMasterKeysColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "cryptomasterkey_active",
+				Unique:  true,
+				Columns: []*schema.Column{CryptoMasterKeysColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "active",
+				},
+			},
+		},
+	}
 	// GitHostsColumns holds the columns for the "git_hosts" table.
 	GitHostsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -129,19 +246,57 @@ var (
 			},
 		},
 	}
+	// WorkspaceMemoryConfigsColumns holds the columns for the "workspace_memory_configs" table.
+	WorkspaceMemoryConfigsColumns = []*schema.Column{
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "base_url", Type: field.TypeString},
+		{Name: "enabled", Type: field.TypeBool},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_key_id", Type: field.TypeString, Default: ""},
+		{Name: "credential_updated_at", Type: field.TypeTime, Nullable: true},
+	}
+	// WorkspaceMemoryConfigsTable holds the schema information for the "workspace_memory_configs" table.
+	WorkspaceMemoryConfigsTable = &schema.Table{
+		Name:       "workspace_memory_configs",
+		Columns:    WorkspaceMemoryConfigsColumns,
+		PrimaryKey: []*schema.Column{WorkspaceMemoryConfigsColumns[0]},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APITokensTable,
+		AgentsTable,
+		BarkDestinationsTable,
+		ButterBoxesTable,
+		ConfigResourcesTable,
+		CryptoMasterKeysTable,
 		GitHostsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
+		WorkspaceMemoryConfigsTable,
 	}
 )
 
 func init() {
 	APITokensTable.Annotation = &entsql.Annotation{
 		Table: "api_tokens",
+	}
+	AgentsTable.Annotation = &entsql.Annotation{
+		Table: "agents",
+	}
+	BarkDestinationsTable.Annotation = &entsql.Annotation{
+		Table: "bark_destinations",
+	}
+	ButterBoxesTable.Annotation = &entsql.Annotation{
+		Table: "butter_boxes",
+	}
+	ConfigResourcesTable.Annotation = &entsql.Annotation{
+		Table: "config_resources",
+	}
+	CryptoMasterKeysTable.Annotation = &entsql.Annotation{
+		Table: "crypto_master_keys",
 	}
 	GitHostsTable.Annotation = &entsql.Annotation{
 		Table: "git_hosts",
@@ -155,5 +310,8 @@ func init() {
 	WorkspaceMembersTable.ForeignKeys[0].RefTable = WorkspacesTable
 	WorkspaceMembersTable.Annotation = &entsql.Annotation{
 		Table: "workspace_members",
+	}
+	WorkspaceMemoryConfigsTable.Annotation = &entsql.Annotation{
+		Table: "workspace_memory_configs",
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -41,7 +40,7 @@ func mapError(id string, err error) error {
 
 func decode(row *ent.GitHost) (*agentsv1.GitHost, error) {
 	h := &agentsv1.GitHost{}
-	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(row.Spec, h); err != nil {
+	if err := postgres.DecodeSpec(row.Spec, h); err != nil {
 		return nil, fmt.Errorf("unmarshal git host %q: %w", row.ID, err)
 	}
 	return h, nil
@@ -78,7 +77,7 @@ func (s *Store) Create(ctx context.Context, host *agentsv1.GitHost) (*agentsv1.G
 	now := timestamppb.New(time.Now().UTC())
 	clone.CreatedAt = now
 	clone.UpdatedAt = now
-	spec, err := protojson.Marshal(clone)
+	spec, err := postgres.EncodeSpec(clone)
 	if err != nil {
 		return nil, fmt.Errorf("marshal git host %q: %w", clone.GetId(), err)
 	}
@@ -98,7 +97,7 @@ func (s *Store) Update(ctx context.Context, host *agentsv1.GitHost) (*agentsv1.G
 	clone := proto.Clone(host).(*agentsv1.GitHost)
 	clone.CreatedAt = prev.GetCreatedAt()
 	clone.UpdatedAt = timestamppb.New(time.Now().UTC())
-	spec, err := protojson.Marshal(clone)
+	spec, err := postgres.EncodeSpec(clone)
 	if err != nil {
 		return nil, fmt.Errorf("marshal git host %q: %w", clone.GetId(), err)
 	}

@@ -16,6 +16,16 @@ type Tx struct {
 	config
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
+	// Agent is the client for interacting with the Agent builders.
+	Agent *AgentClient
+	// BarkDestination is the client for interacting with the BarkDestination builders.
+	BarkDestination *BarkDestinationClient
+	// ButterBox is the client for interacting with the ButterBox builders.
+	ButterBox *ButterBoxClient
+	// ConfigResource is the client for interacting with the ConfigResource builders.
+	ConfigResource *ConfigResourceClient
+	// CryptoMasterKey is the client for interacting with the CryptoMasterKey builders.
+	CryptoMasterKey *CryptoMasterKeyClient
 	// GitHost is the client for interacting with the GitHost builders.
 	GitHost *GitHostClient
 	// User is the client for interacting with the User builders.
@@ -24,6 +34,8 @@ type Tx struct {
 	Workspace *WorkspaceClient
 	// WorkspaceMember is the client for interacting with the WorkspaceMember builders.
 	WorkspaceMember *WorkspaceMemberClient
+	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
+	WorkspaceMemoryConfig *WorkspaceMemoryConfigClient
 
 	// lazily loaded.
 	client     *Client
@@ -156,10 +168,16 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
+	tx.Agent = NewAgentClient(tx.config)
+	tx.BarkDestination = NewBarkDestinationClient(tx.config)
+	tx.ButterBox = NewButterBoxClient(tx.config)
+	tx.ConfigResource = NewConfigResourceClient(tx.config)
+	tx.CryptoMasterKey = NewCryptoMasterKeyClient(tx.config)
 	tx.GitHost = NewGitHostClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)
+	tx.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.
