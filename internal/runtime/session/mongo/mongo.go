@@ -2,10 +2,7 @@ package mongo
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"iter"
-	"sync"
 	"time"
 
 	"butterfly.orx.me/core/log"
@@ -16,6 +13,7 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
+	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/workspace"
 )
 
@@ -26,10 +24,6 @@ const (
 	// exclusiveHolderIndex allows one exclusive holder per session ID.
 	exclusiveHolderIndex = "app_name_session_id_exclusive"
 )
-
-// ErrSessionNotFound is wrapped into errors returned when a session addressed
-// by app_name/user_id/session_id does not exist; callers match with errors.Is.
-var ErrSessionNotFound = errors.New("session not found")
 
 // sessionDoc is the MongoDB document for a session.
 type sessionDoc struct {
@@ -47,6 +41,19 @@ type sessionDoc struct {
 	Exclusive bool `bson:"exclusive,omitempty"`
 }
 
+func (d sessionDoc) record() sessionstore.Record {
+	return sessionstore.Record{
+		SessionID:      d.SessionID,
+		AppName:        d.AppName,
+		UserID:         d.UserID,
+		State:          decodeState(d.State),
+		LastUpdateTime: d.LastUpdateTime,
+		Title:          d.Title,
+		WorkspaceID:    d.WorkspaceID,
+		LastReadAt:     d.LastReadAt,
+	}
+}
+
 // eventDoc is the MongoDB document for an event. Events are keyed by
 // (app_name, session_id), not by user: every holder of a session ID shares
 // them (see sessionshare).
@@ -62,12 +69,14 @@ type eventDoc struct {
 	Timestamp    time.Time `bson:"timestamp"`
 }
 
-// Service implements session.Service backed by MongoDB.
+// Service implements sessionstore.Store backed by MongoDB.
 type Service struct {
 	db       *mongo.Database
 	sessions *mongo.Collection
 	events   *mongo.Collection
 }
+
+var _ sessionstore.Store = (*Service)(nil)
 
 // CountSessions returns the total number of stored ADK sessions, used by the
 // dashboard overview. Returns 0 if the underlying collection cannot be read.
@@ -77,7 +86,7 @@ func (s *Service) CountSessions(ctx context.Context) (int64, error) {
 
 // SetSessionTitle updates the first-class title on a session document without
 // touching last_update_time, so rename does not reorder conversation history.
-func (s *Service) SetSessionTitle(ctx context.Context, appName, userID, sessionID, title string) (SessionTitleResult, error) {
+func (s *Service) SetSessionTitle(ctx context.Context, appName, userID, sessionID, title string) (sessionstore.Record, error) {
 	filter := bson.M{
 		"app_name":   appName,
 		"user_id":    userID,
@@ -88,26 +97,11 @@ func (s *Service) SetSessionTitle(ctx context.Context, appName, userID, sessionI
 	var doc sessionDoc
 	if err := s.sessions.FindOneAndUpdate(ctx, filter, update, opts).Decode(&doc); err != nil {
 		if err == mongo.ErrNoDocuments {
-			return SessionTitleResult{}, fmt.Errorf("%w: %s/%s/%s", ErrSessionNotFound, appName, userID, sessionID)
+			return sessionstore.Record{}, fmt.Errorf("%w: %s/%s/%s", sessionstore.ErrSessionNotFound, appName, userID, sessionID)
 		}
-		return SessionTitleResult{}, fmt.Errorf("updating session title: %w", err)
+		return sessionstore.Record{}, fmt.Errorf("updating session title: %w", err)
 	}
-	return SessionTitleResult{
-		SessionID:      doc.SessionID,
-		AppName:        doc.AppName,
-		UserID:         doc.UserID,
-		Title:          doc.Title,
-		LastUpdateTime: doc.LastUpdateTime,
-	}, nil
-}
-
-// SessionTitleResult carries the post-update session snapshot.
-type SessionTitleResult struct {
-	SessionID      string
-	AppName        string
-	UserID         string
-	Title          string
-	LastUpdateTime time.Time
+	return doc.record(), nil
 }
 
 // SetSessionTitleIfEmpty is an atomic compare-and-set that writes the title
@@ -119,7 +113,7 @@ type SessionTitleResult struct {
 // Returns (result, true) when a new title was actually written, or
 // (current, false) when an effective title already existed.
 // last_update_time is never changed.
-func (s *Service) SetSessionTitleIfEmpty(ctx context.Context, appName, userID, sessionID, title string) (SessionTitleResult, bool, error) {
+func (s *Service) SetSessionTitleIfEmpty(ctx context.Context, appName, userID, sessionID, title string) (sessionstore.Record, bool, error) {
 	// {"$in": [nil, ""]} matches documents where the field is missing, null,
 	// or the empty string.
 	filter := bson.M{
@@ -144,27 +138,15 @@ func (s *Service) SetSessionTitleIfEmpty(ctx context.Context, appName, userID, s
 			}
 			if findErr := s.sessions.FindOne(ctx, lookupFilter).Decode(&existing); findErr != nil {
 				if findErr == mongo.ErrNoDocuments {
-					return SessionTitleResult{}, false, fmt.Errorf("%w: %s/%s/%s", ErrSessionNotFound, appName, userID, sessionID)
+					return sessionstore.Record{}, false, fmt.Errorf("%w: %s/%s/%s", sessionstore.ErrSessionNotFound, appName, userID, sessionID)
 				}
-				return SessionTitleResult{}, false, fmt.Errorf("looking up session: %w", findErr)
+				return sessionstore.Record{}, false, fmt.Errorf("looking up session: %w", findErr)
 			}
-			return SessionTitleResult{
-				SessionID:      existing.SessionID,
-				AppName:        existing.AppName,
-				UserID:         existing.UserID,
-				Title:          existing.Title,
-				LastUpdateTime: existing.LastUpdateTime,
-			}, false, nil
+			return existing.record(), false, nil
 		}
-		return SessionTitleResult{}, false, fmt.Errorf("cas update session title: %w", err)
+		return sessionstore.Record{}, false, fmt.Errorf("cas update session title: %w", err)
 	}
-	return SessionTitleResult{
-		SessionID:      doc.SessionID,
-		AppName:        doc.AppName,
-		UserID:         doc.UserID,
-		Title:          doc.Title,
-		LastUpdateTime: doc.LastUpdateTime,
-	}, true, nil
+	return doc.record(), true, nil
 }
 
 // New creates a new MongoDB session service and ensures indexes.
@@ -322,15 +304,14 @@ func (s *Service) Create(ctx context.Context, req *session.CreateRequest) (*sess
 		return nil, fmt.Errorf("inserting session: %w", err)
 	}
 
-	sess := &mongoSession{
-		id:             sid,
-		appName:        req.AppName,
-		userID:         req.UserID,
-		state:          newState(state),
-		events:         newEvents(nil),
-		lastUpdateTime: doc.LastUpdateTime,
-		workspaceID:    wsID,
-	}
+	sess := sessionstore.NewSession(sessionstore.Record{
+		SessionID:      sid,
+		AppName:        req.AppName,
+		UserID:         req.UserID,
+		State:          state,
+		LastUpdateTime: doc.LastUpdateTime,
+		WorkspaceID:    wsID,
+	}, nil)
 
 	logger.Debug("session created", "app_name", req.AppName, "session_id", sid)
 	return &session.CreateResponse{Session: sess}, nil
@@ -378,7 +359,7 @@ func (s *Service) Get(ctx context.Context, req *session.GetRequest) (*session.Ge
 				"app_name", req.AppName,
 				"session_id", req.SessionID,
 			)
-			return nil, fmt.Errorf("%w: %s/%s/%s", ErrSessionNotFound, req.AppName, req.UserID, req.SessionID)
+			return nil, fmt.Errorf("%w: %s/%s/%s", sessionstore.ErrSessionNotFound, req.AppName, req.UserID, req.SessionID)
 		}
 		return nil, fmt.Errorf("finding session: %w", err)
 	}
@@ -429,17 +410,7 @@ func (s *Service) Get(ctx context.Context, req *session.GetRequest) (*session.Ge
 		events = append(events, evt)
 	}
 
-	sess := &mongoSession{
-		id:             doc.SessionID,
-		appName:        doc.AppName,
-		userID:         doc.UserID,
-		state:          newState(decodeState(doc.State)),
-		events:         newEvents(events),
-		lastUpdateTime: doc.LastUpdateTime,
-		title:          doc.Title,
-		workspaceID:    doc.WorkspaceID,
-		lastReadAt:     doc.LastReadAt,
-	}
+	sess := sessionstore.NewSession(doc.record(), events)
 
 	logger.Debug("session loaded",
 		"app_name", req.AppName,
@@ -479,17 +450,7 @@ func (s *Service) List(ctx context.Context, req *session.ListRequest) (*session.
 
 	sessions := make([]session.Session, 0, len(docs))
 	for _, doc := range docs {
-		sessions = append(sessions, &mongoSession{
-			id:             doc.SessionID,
-			appName:        doc.AppName,
-			userID:         doc.UserID,
-			state:          newState(decodeState(doc.State)),
-			events:         newEvents(nil),
-			lastUpdateTime: doc.LastUpdateTime,
-			title:          doc.Title,
-			workspaceID:    doc.WorkspaceID,
-			lastReadAt:     doc.LastReadAt,
-		})
+		sessions = append(sessions, sessionstore.NewSession(doc.record(), nil))
 	}
 
 	logger.Debug("sessions listed",
@@ -530,17 +491,7 @@ func (s *Service) ListByWorkspace(ctx context.Context, workspaceID, userID, appN
 
 	result := make([]session.Session, 0, len(docs))
 	for _, doc := range docs {
-		result = append(result, &mongoSession{
-			id:             doc.SessionID,
-			appName:        doc.AppName,
-			userID:         doc.UserID,
-			state:          newState(decodeState(doc.State)),
-			events:         newEvents(nil),
-			lastUpdateTime: doc.LastUpdateTime,
-			title:          doc.Title,
-			workspaceID:    doc.WorkspaceID,
-			lastReadAt:     doc.LastReadAt,
-		})
+		result = append(result, sessionstore.NewSession(doc.record(), nil))
 	}
 
 	logger.Debug("workspace sessions listed", "workspace_id", workspaceID, "user_id", userID, "count", len(result))
@@ -558,7 +509,7 @@ func (s *Service) GetWorkspaceID(ctx context.Context, appName, userID, sessionID
 	var doc sessionDoc
 	if err := s.sessions.FindOne(ctx, filter, options.FindOne().SetProjection(bson.M{"workspace_id": 1})).Decode(&doc); err != nil {
 		if err == mongo.ErrNoDocuments {
-			return "", fmt.Errorf("%w: %s/%s/%s", ErrSessionNotFound, appName, userID, sessionID)
+			return "", fmt.Errorf("%w: %s/%s/%s", sessionstore.ErrSessionNotFound, appName, userID, sessionID)
 		}
 		return "", fmt.Errorf("looking up session workspace: %w", err)
 	}
@@ -660,69 +611,14 @@ func (s *Service) AppendEvent(ctx context.Context, sess session.Session, evt *se
 		return fmt.Errorf("updating session: %w", err)
 	}
 
-	// Update in-memory session state and events.
-	if evt.Actions.StateDelta != nil {
-		st := sess.State()
-		for k, v := range evt.Actions.StateDelta {
-			st.Set(k, v)
-		}
-	}
-
-	if ms, ok := sess.(*mongoSession); ok {
-		ms.events.mu.Lock()
-		ms.events.events = append(ms.events.events, evt)
-		ms.events.mu.Unlock()
-		ms.lastUpdateTime = now
-	}
-
+	sessionstore.ApplyEvent(sess, evt, now)
 	return nil
-}
-
-// mongoSession implements session.Session and carries the Butter-owned title.
-type mongoSession struct {
-	id             string
-	appName        string
-	userID         string
-	state          *stateImpl
-	events         *eventsImpl
-	lastUpdateTime time.Time
-	title          string
-	workspaceID    string
-	lastReadAt     *time.Time
-}
-
-func (s *mongoSession) ID() string                { return s.id }
-func (s *mongoSession) AppName() string           { return s.appName }
-func (s *mongoSession) UserID() string            { return s.userID }
-func (s *mongoSession) State() session.State      { return s.state }
-func (s *mongoSession) Events() session.Events    { return s.events }
-func (s *mongoSession) LastUpdateTime() time.Time { return s.lastUpdateTime }
-
-// Title returns the Butter-owned first-class title. Empty means unset.
-func (s *mongoSession) Title() string { return s.title }
-
-// WorkspaceID returns the owning workspace. Empty for legacy sessions.
-func (s *mongoSession) WorkspaceID() string { return s.workspaceID }
-
-// LastReadAt returns when the session owner last marked the session read.
-// Nil means never read.
-func (s *mongoSession) LastReadAt() *time.Time { return s.lastReadAt }
-
-// MarkReadResult carries the post-update session snapshot.
-type MarkReadResult struct {
-	SessionID      string
-	AppName        string
-	UserID         string
-	Title          string
-	LastUpdateTime time.Time
-	LastReadAt     time.Time
-	WorkspaceID    string
 }
 
 // MarkRead atomically records a read timestamp on the session. Returns the
 // updated session snapshot. The caller validates ownership; this method only
 // ensures the session exists.
-func (s *Service) MarkRead(ctx context.Context, appName, userID, sessionID string, readAt time.Time) (MarkReadResult, error) {
+func (s *Service) MarkRead(ctx context.Context, appName, userID, sessionID string, readAt time.Time) (sessionstore.Record, error) {
 	filter := bson.M{
 		"app_name":   appName,
 		"user_id":    userID,
@@ -733,102 +629,9 @@ func (s *Service) MarkRead(ctx context.Context, appName, userID, sessionID strin
 	var doc sessionDoc
 	if err := s.sessions.FindOneAndUpdate(ctx, filter, update, opts).Decode(&doc); err != nil {
 		if err == mongo.ErrNoDocuments {
-			return MarkReadResult{}, fmt.Errorf("%w: %s/%s/%s", ErrSessionNotFound, appName, userID, sessionID)
+			return sessionstore.Record{}, fmt.Errorf("%w: %s/%s/%s", sessionstore.ErrSessionNotFound, appName, userID, sessionID)
 		}
-		return MarkReadResult{}, fmt.Errorf("marking session read: %w", err)
+		return sessionstore.Record{}, fmt.Errorf("marking session read: %w", err)
 	}
-	ra := readAt
-	if doc.LastReadAt != nil {
-		ra = *doc.LastReadAt
-	}
-	return MarkReadResult{
-		SessionID:      doc.SessionID,
-		AppName:        doc.AppName,
-		UserID:         doc.UserID,
-		Title:          doc.Title,
-		LastUpdateTime: doc.LastUpdateTime,
-		LastReadAt:     ra,
-		WorkspaceID:    doc.WorkspaceID,
-	}, nil
-}
-
-// stateImpl implements session.State backed by a map.
-type stateImpl struct {
-	mu   sync.RWMutex
-	data map[string]any
-}
-
-func newState(data map[string]any) *stateImpl {
-	if data == nil {
-		data = make(map[string]any)
-	}
-	return &stateImpl{data: data}
-}
-
-func (s *stateImpl) Get(key string) (any, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	v, ok := s.data[key]
-	if !ok {
-		return nil, session.ErrStateKeyNotExist
-	}
-	return v, nil
-}
-
-func (s *stateImpl) Set(key string, value any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.data[key] = value
-	return nil
-}
-
-func (s *stateImpl) All() iter.Seq2[string, any] {
-	return func(yield func(string, any) bool) {
-		s.mu.RLock()
-		defer s.mu.RUnlock()
-		for k, v := range s.data {
-			if !yield(k, v) {
-				return
-			}
-		}
-	}
-}
-
-// eventsImpl implements session.Events.
-type eventsImpl struct {
-	mu     sync.RWMutex
-	events []*session.Event
-}
-
-func newEvents(events []*session.Event) *eventsImpl {
-	if events == nil {
-		events = []*session.Event{}
-	}
-	return &eventsImpl{events: events}
-}
-
-func (e *eventsImpl) All() iter.Seq[*session.Event] {
-	return func(yield func(*session.Event) bool) {
-		e.mu.RLock()
-		snapshot := make([]*session.Event, len(e.events))
-		copy(snapshot, e.events)
-		e.mu.RUnlock()
-		for _, evt := range snapshot {
-			if !yield(evt) {
-				return
-			}
-		}
-	}
-}
-
-func (e *eventsImpl) Len() int {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return len(e.events)
-}
-
-func (e *eventsImpl) At(i int) *session.Event {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.events[i]
+	return doc.record(), nil
 }

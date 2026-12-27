@@ -8,7 +8,6 @@ import (
 	"butterfly.orx.me/core/log"
 	"connectrpc.com/connect"
 	"github.com/redis/go-redis/v9"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
@@ -26,7 +25,7 @@ type DashboardServiceServer struct {
 	store             DashboardConfigStore
 	automationRepo    automation.DefinitionRepo
 	daemonReg         *daemon.Registry
-	mongoDB           *mongo.Database
+	storageProbe      StorageProbe
 	rdb               *redis.Client
 	runnerReady       func() bool
 	invRepo           invocation.Repository
@@ -54,8 +53,16 @@ func NewDashboardServiceServer(store DashboardConfigStore, daemonReg *daemon.Reg
 	}
 }
 
-// SetMongo wires the MongoDB database used for liveness probes.
-func (s *DashboardServiceServer) SetMongo(db *mongo.Database) { s.mongoDB = db }
+// StorageProbe checks the database behind the storage backend.
+type StorageProbe interface {
+	// Name is the database's name, shown when it is healthy.
+	Name() string
+	Ping(ctx context.Context) error
+}
+
+// SetStorageProbe wires the database liveness probe. Without one, as on the
+// memory backend, the database's status is unspecified.
+func (s *DashboardServiceServer) SetStorageProbe(probe StorageProbe) { s.storageProbe = probe }
 
 // SetRedis wires the Redis client used for liveness probes.
 func (s *DashboardServiceServer) SetRedis(rdb *redis.Client) { s.rdb = rdb }
@@ -305,27 +312,27 @@ func (s *DashboardServiceServer) counts(ctx context.Context) (*agentsv1.Overview
 
 func (s *DashboardServiceServer) health(ctx context.Context) *agentsv1.HealthSummary {
 	return &agentsv1.HealthSummary{
-		Mongodb: s.checkMongo(ctx),
+		Mongodb: s.checkStorage(ctx),
 		Redis:   s.checkRedis(ctx),
 		Runner:  s.checkRunner(),
 	}
 }
 
-func (s *DashboardServiceServer) checkMongo(ctx context.Context) *agentsv1.ComponentHealth {
-	if s.mongoDB == nil {
+func (s *DashboardServiceServer) checkStorage(ctx context.Context) *agentsv1.ComponentHealth {
+	if s.storageProbe == nil {
 		return &agentsv1.ComponentHealth{
 			Status: agentsv1.ComponentHealth_STATUS_UNSPECIFIED,
-			Detail: "mongodb client not wired",
+			Detail: "the storage backend has no database",
 		}
 	}
 	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	start := time.Now()
-	err := s.mongoDB.Client().Ping(pingCtx, nil)
+	err := s.storageProbe.Ping(pingCtx)
 	latency := time.Since(start).Milliseconds()
 	now := timestamppb.New(time.Now().UTC())
 	if err != nil {
-		log.FromContext(ctx).Warn("mongodb health probe failed", "latency_ms", latency, "err", err)
+		log.FromContext(ctx).Warn("storage health probe failed", "latency_ms", latency, "err", err)
 		return &agentsv1.ComponentHealth{
 			Status:    agentsv1.ComponentHealth_STATUS_DOWN,
 			Detail:    err.Error(),
@@ -335,7 +342,7 @@ func (s *DashboardServiceServer) checkMongo(ctx context.Context) *agentsv1.Compo
 	}
 	return &agentsv1.ComponentHealth{
 		Status:    agentsv1.ComponentHealth_STATUS_HEALTHY,
-		Detail:    s.mongoDB.Name(),
+		Detail:    s.storageProbe.Name(),
 		CheckedAt: now,
 		LatencyMs: latency,
 	}

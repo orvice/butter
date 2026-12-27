@@ -15,10 +15,7 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-const (
-	usersCollection    = "users"
-	sessionsCollection = "auth_sessions"
-)
+const usersCollection = "users"
 
 type userDoc struct {
 	ID           string    `bson:"_id"`
@@ -35,26 +32,15 @@ type userDoc struct {
 	UpdatedAt    time.Time `bson:"updated_at"`
 }
 
-type sessionDoc struct {
-	ID         string    `bson:"_id"`
-	UserID     string    `bson:"user_id"`
-	TokenHash  string    `bson:"token_hash"`
-	CreatedAt  time.Time `bson:"created_at"`
-	ExpiresAt  time.Time `bson:"expires_at"`
-	LastUsedAt time.Time `bson:"last_used_at,omitempty"`
-	Revoked    bool      `bson:"revoked,omitempty"`
+// Store implements auth.UserRepository backed by MongoDB.
+type Store struct {
+	users *mongo.Collection
 }
 
-type Store struct {
-	users    *mongo.Collection
-	sessions *mongo.Collection
-}
+var _ auth.UserRepository = (*Store)(nil)
 
 func New(db *mongo.Database) *Store {
-	return &Store{
-		users:    db.Collection(usersCollection),
-		sessions: db.Collection(sessionsCollection),
-	}
+	return &Store{users: db.Collection(usersCollection)}
 }
 
 func (s *Store) EnsureIndexes(ctx context.Context) error {
@@ -64,22 +50,6 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 	})
 	if err != nil {
 		return fmt.Errorf("create users username index: %w", err)
-	}
-
-	_, err = s.sessions.Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys:    bson.D{{Key: "token_hash", Value: 1}},
-		Options: options.Index().SetUnique(true),
-	})
-	if err != nil {
-		return fmt.Errorf("create auth_sessions token_hash index: %w", err)
-	}
-
-	_, err = s.sessions.Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys:    bson.D{{Key: "expires_at", Value: 1}},
-		Options: options.Index().SetExpireAfterSeconds(0),
-	})
-	if err != nil {
-		return fmt.Errorf("create auth_sessions expires_at ttl index: %w", err)
 	}
 
 	_, err = s.users.Indexes().CreateOne(ctx, mongo.IndexModel{
@@ -251,56 +221,6 @@ func (s *Store) FindUserByID(ctx context.Context, id string) (*agentsv1.User, st
 	return userToProto(&doc), doc.PasswordHash, nil
 }
 
-func (s *Store) CreateSession(ctx context.Context, session *auth.Session) error {
-	doc := sessionDoc{
-		ID:         session.ID,
-		UserID:     session.UserID,
-		TokenHash:  session.TokenHash,
-		CreatedAt:  session.CreatedAt,
-		ExpiresAt:  session.ExpiresAt,
-		LastUsedAt: session.LastUsedAt,
-		Revoked:    session.Revoked,
-	}
-	if _, err := s.sessions.InsertOne(ctx, doc); err != nil {
-		return fmt.Errorf("insert auth_session: %w", err)
-	}
-	return nil
-}
-
-func (s *Store) LookupSession(ctx context.Context, tokenHash string, now time.Time) (*auth.Session, *agentsv1.User, error) {
-	var sess sessionDoc
-	err := s.sessions.FindOne(ctx, bson.M{
-		"token_hash": tokenHash,
-		"revoked":    bson.M{"$ne": true},
-		"expires_at": bson.M{"$gt": now},
-	}).Decode(&sess)
-	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return nil, nil, auth.ErrSessionNotFound
-		}
-		return nil, nil, fmt.Errorf("lookup auth_session: %w", err)
-	}
-
-	user, err := s.GetUser(ctx, sess.UserID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if user.GetDisabled() {
-		return nil, nil, auth.ErrUserDisabled
-	}
-	return sessionToModel(&sess), user, nil
-}
-
-func (s *Store) TouchSession(ctx context.Context, id string, at time.Time) error {
-	_, err := s.sessions.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"last_used_at": at}})
-	return err
-}
-
-func (s *Store) RevokeSession(ctx context.Context, id string) error {
-	_, err := s.sessions.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"revoked": true}})
-	return err
-}
-
 func userToProto(doc *userDoc) *agentsv1.User {
 	user := &agentsv1.User{
 		Id:          doc.ID,
@@ -316,16 +236,4 @@ func userToProto(doc *userDoc) *agentsv1.User {
 		UpdatedAt:   timestamppb.New(doc.UpdatedAt),
 	}
 	return user
-}
-
-func sessionToModel(doc *sessionDoc) *auth.Session {
-	return &auth.Session{
-		ID:         doc.ID,
-		UserID:     doc.UserID,
-		TokenHash:  doc.TokenHash,
-		CreatedAt:  doc.CreatedAt,
-		ExpiresAt:  doc.ExpiresAt,
-		LastUsedAt: doc.LastUsedAt,
-		Revoked:    doc.Revoked,
-	}
 }

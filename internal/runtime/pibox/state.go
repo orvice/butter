@@ -54,9 +54,9 @@ func readBinding(state adksession.State, agentID string) (binding, bool) {
 	return bindingFromValue(v)
 }
 
-// bindingFromValue parses a stored state value (map or Mongo-decoded bson.D).
+// bindingFromValue parses a stored state value (a map, whichever backend loaded it).
 func bindingFromValue(v any) (binding, bool) {
-	m, ok := butterboxconn.StateMap(v)
+	m, ok := v.(map[string]any)
 	if !ok {
 		return binding{}, false
 	}

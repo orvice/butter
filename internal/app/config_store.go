@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -85,7 +84,7 @@ func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (co
 		if _, _, err := postgres.Open(ctx, cfg.Postgres); err != nil {
 			return nil, err
 		}
-		return nil, errors.New(`storage backend "postgres" cannot be used yet: the database is reachable and migrated, but most repositories have no PostgreSQL implementation`)
+		return nil, errPostgresIncomplete
 	default:
 		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)
 	}

@@ -109,9 +109,10 @@ Persistence
 - `config_store.go` 根据 `storage_backend` 选择 memory 或 mongo 配置后端，并把配置同步回 `AppConfig`。
 - `config_runtime.go` 在配置变更后同步 `AppConfig`，并触发 runner/channel reload。
 - `runtime.go` 初始化 MongoDB、Redis 和 Langfuse plugin。
-- `channels.go` 创建 ADK session/memory、runner、automation engine/scheduler、system agent 和 channel manager。
+- `storage.go` 按 `storage_backend` 打开全部业务存储（会话、用户、automation、Plane 等）；只有 `mongo` 后端会连接 MongoDB。
+- `channels.go` 装配 ADK session/memory、runner、automation engine/scheduler、system agent 和 channel manager。
 - `invocations.go` 发布本进程的存活键，并启动 Invocation 遗留清理（见下文"Invocation 的 owner 与遗留清理"）。
-- `automation` runtime 创建 MongoDB-backed definition/run/step-run repositories，`Engine` 负责手动/调度执行与 step lifecycle（step 输入支持 `{{ selector }}` 模板插值，见 `template.go`），`Scheduler` 负责注册 enabled schedule-triggered automations。多 Pod 语义由 `internal/redislease` 承载：scheduler leader lease（`butter:automation:lease:scheduler`）保证一个 schedule 只由一个 Pod 触发；每个 automation 的 run lease（`butter:automation:lease:run:*`，`redislease.Guard`，续租 TTL/3、丢锁即取消 run context）把 SKIP/QUEUE 并发策略扩展到跨实例（REPLACE 跨实例退化为 QUEUE）。`RunAutomationNow` 异步执行：同步落 RUNNING 记录后在 engine base context 上后台执行。启动时 `ReconcileStaleRuns` 把超过 `StaleRunAge`（24h）仍 RUNNING 的 run 标记为 FAILED；完成的 run/step-run 由 `finished_at` TTL 索引保留 30 天。
+- `automation` runtime 的 definition/run/step-run 仓库由 `storage.go` 按后端提供，`Engine` 负责手动/调度执行与 step lifecycle（step 输入支持 `{{ selector }}` 模板插值，见 `template.go`），`Scheduler` 负责注册 enabled schedule-triggered automations。多 Pod 语义由 `internal/redislease` 承载：scheduler leader lease（`butter:automation:lease:scheduler`）保证一个 schedule 只由一个 Pod 触发；每个 automation 的 run lease（`butter:automation:lease:run:*`，`redislease.Guard`，续租 TTL/3、丢锁即取消 run context）把 SKIP/QUEUE 并发策略扩展到跨实例（REPLACE 跨实例退化为 QUEUE）。`RunAutomationNow` 异步执行：同步落 RUNNING 记录后在 engine base context 上后台执行。启动时 `ReconcileStaleRuns` 把超过 `StaleRunAge`（24h）仍 RUNNING 的 run 标记为 FAILED；完成的 run/step-run 由 `finished_at` TTL 索引保留 30 天。
 - `system_agent.go` 注册内置系统 agent。
 
 启动时先创建 HTTP/ConnectRPC handler，再初始化配置仓库。配置仓库 seed 完成后，`StartChannels` 用当前配置构建 runner、automation 和渠道管理器。最后 `Handlers.Wire` 把 runner、session、automation、config runtime 等运行时依赖注入到已创建的 RPC/HTTP handler。
@@ -658,7 +659,7 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 - Telegram：`telegram_channels` / `telegram_destinations` / `telegram_processing_records`、平台设置和数据库主密钥集合；Bot credential 不进入 proto 响应。
 - Repository binding：Git host、workspace binding、缓存、Agent Content snapshot 与 Agent lifecycle operation 集合。
 
-后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时用内存仓库（`api_tokens` / `invocations` 也支持 memory 实现，方便测试）。
+后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时全部用内存仓库，不连接 MongoDB，进程重启后数据丢失。`"postgres"` 尚在开发，目前启动时会明确报错。两种后端都需要 Redis（dashboard 登录会话、队列、租约）。
 
 Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不可用时登录/session 校验会失败。
 

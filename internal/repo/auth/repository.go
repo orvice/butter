@@ -25,10 +25,21 @@ type Session struct {
 	Revoked    bool
 }
 
+// Repository is users plus their dashboard sign-in sessions. The two are
+// stored apart: users in the storage backend, sessions always in Redis.
 type Repository interface {
+	UserRepository
+	SessionRepository
+}
+
+// UserRepository stores dashboard users.
+type UserRepository interface {
 	EnsureIndexes(ctx context.Context) error
 	CountUsers(ctx context.Context) (int64, error)
+	// ListUsers returns every user, oldest first.
 	ListUsers(ctx context.Context) ([]*agentsv1.User, error)
+	// CreateUser returns ErrUserAlreadyExists when the ID, the username or the
+	// (provider, external ID) pair is taken.
 	CreateUser(ctx context.Context, user *agentsv1.User, passwordHash string) error
 	UpdateUserPassword(ctx context.Context, id string, passwordHash string, updatedAt time.Time) (*agentsv1.User, error)
 	// UpdateUserProfile updates the user's display name and (optionally)
@@ -42,6 +53,10 @@ type Repository interface {
 	// (provider, externalID). Returns ErrUserNotFound when the pair is unknown.
 	FindUserByExternalID(ctx context.Context, provider, externalID string) (*agentsv1.User, error)
 	GetUser(ctx context.Context, id string) (*agentsv1.User, error)
+}
+
+// SessionRepository stores dashboard sign-in sessions.
+type SessionRepository interface {
 	CreateSession(ctx context.Context, session *Session) error
 	LookupSession(ctx context.Context, tokenHash string, now time.Time) (*Session, *agentsv1.User, error)
 	TouchSession(ctx context.Context, id string, at time.Time) error

@@ -2,7 +2,7 @@ package planprogressmemory
 
 import (
 	"context"
-	mongoprogress "go.orx.me/apps/butter/internal/repo/planeprogress/mongo"
+	"go.orx.me/apps/butter/internal/repo/planeprogress"
 	plane "go.orx.me/apps/butter/internal/runtime/plane"
 	"sort"
 	"sync"
@@ -11,24 +11,30 @@ import (
 
 type Store struct {
 	mu   sync.RWMutex
-	rows map[string]mongoprogress.Record
+	rows map[string]planeprogress.Record
 }
 
-func New() *Store { return &Store{rows: map[string]mongoprogress.Record{}} }
+var _ planeprogress.Repository = (*Store)(nil)
+
+func New() *Store                                    { return &Store{rows: map[string]planeprogress.Record{}} }
+func (s *Store) EnsureIndexes(context.Context) error { return nil }
 func (s *Store) EmitProgress(_ context.Context, e *plane.Event, p plane.ProgressEvent) error {
+	if e == nil {
+		return planeprogress.ErrNoEvent
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, ok := s.rows[p.Key]
 	if ok && old.WorkspaceID == e.WorkspaceID && old.Sequence >= p.Sequence {
 		return nil
 	}
-	s.rows[p.Key] = mongoprogress.Record{Key: p.Key, WorkspaceID: e.WorkspaceID, AppID: e.AppID, InstallationID: e.InstallationID, RunID: e.AgentRunID, ActivityID: e.ActivityID, WorkflowID: p.WorkflowID, DeliveryID: p.DeliveryID, Sequence: p.Sequence, State: string(p.State), Error: p.Error, UpdatedAt: time.Now().UTC()}
+	s.rows[p.Key] = planeprogress.Record{Key: p.Key, WorkspaceID: e.WorkspaceID, AppID: e.AppID, InstallationID: e.InstallationID, RunID: e.AgentRunID, ActivityID: e.ActivityID, WorkflowID: p.WorkflowID, DeliveryID: p.DeliveryID, Sequence: p.Sequence, State: string(p.State), Error: p.Error, UpdatedAt: time.Now().UTC()}
 	return nil
 }
-func (s *Store) List(_ context.Context, q mongoprogress.Query) ([]mongoprogress.Record, error) {
+func (s *Store) List(_ context.Context, q planeprogress.Query) ([]planeprogress.Record, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	out := make([]mongoprogress.Record, 0)
+	out := make([]planeprogress.Record, 0)
 	for _, r := range s.rows {
 		if r.WorkspaceID != q.WorkspaceID || (q.AppID != "" && r.AppID != q.AppID) || (q.InstallationID != "" && r.InstallationID != q.InstallationID) || (q.RunID != "" && r.RunID != q.RunID) || (q.ActivityID != "" && r.ActivityID != q.ActivityID) {
 			continue

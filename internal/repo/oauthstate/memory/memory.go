@@ -5,6 +5,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -26,10 +27,13 @@ func (s *Store) EnsureIndexes(_ context.Context) error { return nil }
 
 func (s *Store) Create(_ context.Context, entry *oauthstate.Entry) error {
 	if entry == nil || entry.State == "" {
-		return oauthstate.ErrNotFound
+		return errors.New("oauth state entry invalid")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, exists := s.entries[entry.State]; exists {
+		return errors.New("oauth state already exists")
+	}
 	s.entries[entry.State] = *entry
 	return nil
 }
