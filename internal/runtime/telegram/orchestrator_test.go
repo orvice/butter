@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
@@ -86,8 +85,8 @@ type fakeSessionClearer struct {
 	err     error
 }
 
-func (c *fakeSessionClearer) Delete(_ context.Context, req *session.DeleteRequest) error {
-	c.deleted = append(c.deleted, req.SessionID)
+func (c *fakeSessionClearer) DeleteConversation(_ context.Context, _, sessionID string) error {
+	c.deleted = append(c.deleted, sessionID)
 	return c.err
 }
 

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
 	"butterfly.orx.me/core/log"
@@ -43,11 +42,15 @@ type AgentRunner interface {
 		onCompaction runner.CompactionCallback) (*runner.TurnResult, error)
 }
 
-// SessionClearer removes a session's history, backing `/clear`. It matches
-// the ADK session service so the runtime's own store satisfies it directly.
+// SessionClearer forgets a conversation for everyone who holds its session ID,
+// backing `/clear`. The runtime's session store satisfies it.
 type SessionClearer interface {
-	Delete(ctx context.Context, req *session.DeleteRequest) error
+	DeleteConversation(ctx context.Context, appName, sessionID string) error
 }
+
+// sessionApp is the ADK app a Destination's sessions are stored under. A turn
+// passes it to the runner as the channel name, and `/clear` deletes by it.
+func sessionApp(dest *agentsv1.TelegramDestination) string { return dest.GetKey() }
 
 // Orchestrator turns an accepted event into a Destination-scoped Agent
 // interaction and delivers the response.
@@ -69,15 +72,13 @@ type Orchestrator struct {
 	// sessions serializes turns within one derived session.
 	sessions SessionGuard
 	// files downloads user-uploaded media at invocation time.
-	files func(ctx context.Context, workspaceID, channelID string) (telegramapi.FileClient, error)
-	// appName scopes ADK sessions for the Telegram entry point.
-	appName            string
+	files              func(ctx context.Context, workspaceID, channelID string) (telegramapi.FileClient, error)
 	processingLeaseTTL time.Duration
 }
 
 func NewOrchestrator(repo telegramrepo.Repository, sender *telegramsend.Sender, agents AgentRunner) *Orchestrator {
 	return &Orchestrator{
-		repo: repo, sender: sender, runner: agents, appName: "telegram",
+		repo: repo, sender: sender, runner: agents,
 		processingLeaseTTL: processingLeaseTTL,
 	}
 }
@@ -297,7 +298,7 @@ func (o *Orchestrator) handleCommand(ctx context.Context, event *telegramqueue.E
 		}
 		switch decision.Command {
 		case "clear":
-			return o.clearSession(ctx, event, decision)
+			return o.clearSession(ctx, event, dest, decision)
 		case "agent":
 			return o.handleAgentCommand(ctx, event, dest, decision)
 		case "model":
@@ -310,15 +311,11 @@ func (o *Orchestrator) handleCommand(ctx context.Context, event *telegramqueue.E
 	}
 }
 
-func (o *Orchestrator) clearSession(ctx context.Context, event *telegramqueue.Event, decision Interaction) error {
+func (o *Orchestrator) clearSession(ctx context.Context, event *telegramqueue.Event, dest *agentsv1.TelegramDestination, decision Interaction) error {
 	if o.session == nil {
 		return o.reply(ctx, event, decision, "Session storage is not available.")
 	}
-	if err := o.session.Delete(ctx, &session.DeleteRequest{
-		AppName:   o.appName,
-		UserID:    decision.SessionSubject,
-		SessionID: decision.SessionID,
-	}); err != nil {
+	if err := o.session.DeleteConversation(ctx, sessionApp(dest), decision.SessionID); err != nil {
 		log.FromContext(ctx).Warn("could not clear telegram session",
 			"session_id", decision.SessionID, "err", err)
 		return o.reply(ctx, event, decision, "Could not clear the conversation.")
@@ -382,7 +379,7 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 		SessionId:   decision.SessionID,
 		UserId:      decision.UserID,
 		ChatId:      event.Address.ChatID,
-		ChannelName: dest.GetKey(),
+		ChannelName: sessionApp(dest),
 		ChannelType: "telegram",
 	}
 	logger.Info("invoking telegram agent",
