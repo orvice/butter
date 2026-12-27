@@ -424,7 +424,7 @@ func normalizeRole(role string) string {
 	return role
 }
 
-func BootstrapInitialAdmin(ctx context.Context, repo auth.Repository, cfg config.AuthConfig) error {
+func BootstrapInitialAdmin(ctx context.Context, repo auth.UserRepository, cfg config.AuthConfig) error {
 	logger := log.FromContext(ctx)
 	if repo == nil {
 		logger.Info("skipping initial admin bootstrap, auth repo is nil")

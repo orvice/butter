@@ -1,6 +1,7 @@
 package mongo
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -74,6 +75,30 @@ func TestStateDocumentRoundTrip(t *testing.T) {
 		if got[k] != v {
 			t.Errorf("state[%q] = %#v (%T), want %#v", k, got[k], got[k], v)
 		}
+	}
+}
+
+// Readers of session state, such as the box session bindings, get plain maps
+// and slices however deep a value is nested.
+func TestNestedStateDecodesToPlainValues(t *testing.T) {
+	state := map[string]any{"pibox:agent": map[string]any{
+		"pi_session_id": "pi-1",
+		"list":          []any{1, map[string]any{"a.b": "x"}},
+	}}
+	raw, err := bson.Marshal(sessionDoc{SessionID: "s", State: encodeState(state)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc sessionDoc
+	if err := bson.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"pibox:agent": map[string]any{
+		"pi_session_id": "pi-1",
+		"list":          []any{int64(1), map[string]any{"a.b": "x"}},
+	}}
+	if got := decodeState(doc.State); !reflect.DeepEqual(got, want) {
+		t.Fatalf("state = %#v\nwant    %#v", got, want)
 	}
 }
 

@@ -49,7 +49,7 @@ func readBinding(state adksession.State, agentID string) (binding, bool) {
 	if err != nil {
 		return binding{}, false
 	}
-	m, ok := butterboxconn.StateMap(v)
+	m, ok := v.(map[string]any)
 	if !ok {
 		return binding{}, false
 	}

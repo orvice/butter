@@ -39,6 +39,9 @@ type DiagnosticRecord struct {
 
 const DiagnosticHistoryLimit = 200
 
+// ErrDiagnosticNotFound reports that a workspace has no record under a key.
+var ErrDiagnosticNotFound = errors.New("diagnostic record not found")
+
 type DiagnosticStore interface {
 	Put(context.Context, *DiagnosticRecord) error
 	Get(context.Context, string, string) (*DiagnosticRecord, error)
@@ -67,7 +70,7 @@ func (s *MemoryDiagnosticStore) Get(_ context.Context, ws, k string) (*Diagnosti
 	defer s.mu.Unlock()
 	r, ok := s.rows[k]
 	if !ok || r.WorkspaceID != ws {
-		return nil, errors.New("diagnostic record not found")
+		return nil, ErrDiagnosticNotFound
 	}
 	c := *r
 	return &c, nil

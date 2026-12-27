@@ -13,6 +13,7 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	mongosession "go.orx.me/apps/butter/internal/runtime/session/mongo"
+	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/workspace"
 )
 
@@ -143,7 +144,7 @@ func TestSetSessionTitle_MissingSessionReturnsErrSessionNotFound(t *testing.T) {
 	svc := newService(t, testDB(t))
 
 	_, err := svc.SetSessionTitle(context.Background(), "web", "u1", "does-not-exist", "x")
-	if !errors.Is(err, mongosession.ErrSessionNotFound) {
+	if !errors.Is(err, sessionstore.ErrSessionNotFound) {
 		t.Fatalf("expected ErrSessionNotFound, got %v", err)
 	}
 }
@@ -283,7 +284,7 @@ func TestSetSessionTitleIfEmpty_MissingSessionReturnsNotFound(t *testing.T) {
 	svc := newService(t, testDB(t))
 
 	_, _, err := svc.SetSessionTitleIfEmpty(context.Background(), "web", "u1", "does-not-exist", "x")
-	if !errors.Is(err, mongosession.ErrSessionNotFound) {
+	if !errors.Is(err, sessionstore.ErrSessionNotFound) {
 		t.Fatalf("expected ErrSessionNotFound, got %v", err)
 	}
 }

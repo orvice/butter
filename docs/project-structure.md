@@ -153,8 +153,11 @@ butter/
 │   │   │   ├── memory/
 │   │   │   ├── mongo/
 │   │   │   └── repository.go
-│   │   ├── auth/                # users + auth_sessions (Redis wrapper in production)
+│   │   ├── auth/                # users (storage backend) + sign-in sessions (always Redis)
+│   │   │   ├── memory/
 │   │   │   ├── mongo/
+│   │   │   ├── redis/           # sign-in sessions over a UserRepository
+│   │   │   ├── repotest/        # UserRepository conformance suite
 │   │   │   └── repository.go
 │   │   ├── butterbox/           # workspace ButterBoxes; access token behind the credential seam
 │   │   ├── config/              # workspace-scoped CRUD + AcrossWorkspaces listings
@@ -179,6 +182,7 @@ butter/
 │   │   ├── memoryconfig/        # per-workspace mem0 connection (WorkspaceMemoryConfig)
 │   │   ├── oauthstate/          # OAuth state nonce store (used by auth + MCP OAuth)
 │   │   │   └── repository.go
+│   │   ├── redisonce/           # single-use Redis entries behind the OAuth/install state stores
 │   │   ├── repobinding/         # zero-or-one workspace repository binding; PAT via credential seam
 │   │   ├── repocache/           # workspace repository cache snapshots from sync
 │   │   ├── skill/               # skills: Mongo metadata + ContentStore for SKILL.md (ADR 0004)
@@ -212,8 +216,9 @@ butter/
 │   │   ├── runlog/               # AG-UI Run Log of a Detached Run (Redis Stream + in-process)
 │   │   ├── runner/              # Service.Run, InvocationRecorder, CancelInvocation
 │   │   ├── runstate/             # AG-UI run state next to the thread lease (Redis + in-process)
-│   │   ├── session/mongo/        # CountSessions and ADK event persistence
+│   │   ├── session/              # session backends: memory/ and mongo/
 │   │   ├── sessionguard/          # serializes turns within one session across Pods
+│   │   ├── sessionstore/          # contract of the session backends + storetest/ suite
 │   │   ├── streamorch/            # Shared streaming orchestration
 │   │   └── telegram/             # Telegram receiver, poller, worker and router
 │   ├── service/
@@ -297,7 +302,7 @@ butter/
 - 新增模块优先放在现有分层下，避免在 `internal/` 根目录继续平铺。
 - `pkg/proto/` 与 `front/src/gen/` 均为生成代码目录，手动变更应在 `proto/` 中进行后 `make buf` 重新生成。
 - 新增 RPC service：在 `proto/agents/v1/*.proto` 定义 service + messages → `make buf` 生成代码 → 在 `internal/application/` 加 `<svc>_service.go`，每个 RPC 方法签名为 `func (s *XxxServiceServer) Method(ctx context.Context, req *connect.Request[agentsv1.YyyRequest]) (*connect.Response[agentsv1.YyyResponse], error)`，方法体访问 `req.Msg.GetX()`，返回 `connect.NewResponse(&agentsv1.YyyResponse{...})` → 在 `internal/app/routes.go` 用 `agentsv1connect.NewXxxServiceHandler(svc, connectOpts...)` 创建 handler，并挂到 `/api/agents.v1.XxxService/*`（`http.StripPrefix("/api", handler)`）→ 前端在 `front/src/api/` 加文件，`makeClient(XxxService)` 拿到类型化 client。
-- 新增 MongoDB collection：在 `internal/repo/` 下加同名子包，提供 interface + memory + mongo 两实现，在 `internal/app/channels.go` 按 `storage_backend` 选择后端并注入 BootstrapResult。
+- 新增 MongoDB collection：在 `internal/repo/` 下加同名子包，提供 interface + memory + mongo 两实现，在 `internal/app/storage.go` 按 `storage_backend` 选择后端，再由 `channels.go` 注入 BootstrapResult。
 - 结构变更后同步更新本文件，保证文档与仓库一致。
 
 ## Work Station four-provider preview

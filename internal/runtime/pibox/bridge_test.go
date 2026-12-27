@@ -2,6 +2,7 @@ package pibox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,7 +15,6 @@ import (
 	"connectrpc.com/connect"
 	piv1 "github.com/orvice/butter-box/pkg/proto/butterbox/pi/v1"
 	"github.com/orvice/butter-box/pkg/proto/butterbox/pi/v1/piv1connect"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"google.golang.org/adk/v2/agent"
 	adkrunner "google.golang.org/adk/v2/runner"
 	adksession "google.golang.org/adk/v2/session"
@@ -296,23 +296,16 @@ func TestBridge_SecondTurnReusesPiSessionAfterBSONRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get binding state: %v", err)
 	}
-	encoded, err := bson.Marshal(struct {
-		State map[string]any `bson:"state"`
-	}{State: map[string]any{stateKey("pi-coder"): value}})
+	// A stored session comes back decoded from JSON or BSON, as plain maps.
+	encoded, err := json.Marshal(value)
 	if err != nil {
-		t.Fatalf("marshal session state: %v", err)
+		t.Fatalf("encode binding: %v", err)
 	}
-	var persisted struct {
-		State map[string]any `bson:"state"`
+	var reloaded any
+	if err := json.Unmarshal(encoded, &reloaded); err != nil {
+		t.Fatalf("decode binding: %v", err)
 	}
-	if err := bson.Unmarshal(encoded, &persisted); err != nil {
-		t.Fatalf("unmarshal session state: %v", err)
-	}
-	roundTripped := persisted.State[stateKey("pi-coder")]
-	if _, ok := roundTripped.(bson.D); !ok {
-		t.Fatalf("round-tripped binding type = %T, want bson.D", roundTripped)
-	}
-	if err := resp.Session.State().Set(stateKey("pi-coder"), roundTripped); err != nil {
+	if err := resp.Session.State().Set(stateKey("pi-coder"), reloaded); err != nil {
 		t.Fatalf("replace binding state: %v", err)
 	}
 
@@ -320,7 +313,7 @@ func TestBridge_SecondTurnReusesPiSessionAfterBSONRoundTrip(t *testing.T) {
 		t.Fatalf("second turn: %v", err)
 	}
 	if fake.createCount() != 1 {
-		t.Fatalf("expected BSON-loaded binding to reuse the pi session, got %d creates", fake.createCount())
+		t.Fatalf("expected reloaded binding to reuse the pi session, got %d creates", fake.createCount())
 	}
 	if got := fake.submitReqs[1].GetSessionId(); got != "pi-1" {
 		t.Fatalf("second submit session: got %q", got)

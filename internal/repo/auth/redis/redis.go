@@ -34,13 +34,13 @@ return 1
 // Store keeps dashboard auth sessions in Redis while delegating user storage to
 // the existing user repository.
 type Store struct {
-	users auth.Repository
+	users auth.UserRepository
 	rdb   *goredis.Client
 }
 
 var _ auth.Repository = (*Store)(nil)
 
-func New(users auth.Repository, rdb *goredis.Client) *Store {
+func New(users auth.UserRepository, rdb *goredis.Client) *Store {
 	return &Store{users: users, rdb: rdb}
 }
 

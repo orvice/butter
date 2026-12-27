@@ -3,6 +3,7 @@ package mongodiagnostic
 import (
 	"cmp"
 	"context"
+	"errors"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -77,7 +78,7 @@ func fromDoc(d doc) *plane.DiagnosticRecord {
 }
 func (s *Store) Put(ctx context.Context, r *plane.DiagnosticRecord) error {
 	if r == nil {
-		return mongo.ErrNilDocument
+		return errors.New("plane diagnostic record is nil")
 	}
 	if r.CreatedAt.IsZero() {
 		r.CreatedAt = time.Now().UTC()
@@ -92,6 +93,9 @@ func (s *Store) Get(ctx context.Context, ws, k string) (*plane.DiagnosticRecord,
 	query := scopedField("workspace_id", "workspaceid", ws)
 	query["key"] = k
 	if e := s.c.FindOne(ctx, query).Decode(&d); e != nil {
+		if errors.Is(e, mongo.ErrNoDocuments) {
+			return nil, plane.ErrDiagnosticNotFound
+		}
 		return nil, e
 	}
 	return fromDoc(d), nil

@@ -670,8 +670,8 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		reconciler.Start(context.Background())
 	}
 	if h.dashboardSvcServer != nil {
-		if result.MongoDB != nil {
-			h.dashboardSvcServer.SetMongo(result.MongoDB)
+		if result.StorageProbe != nil {
+			h.dashboardSvcServer.SetStorageProbe(result.StorageProbe)
 		}
 		if result.Redis != nil {
 			h.dashboardSvcServer.SetRedis(result.Redis)

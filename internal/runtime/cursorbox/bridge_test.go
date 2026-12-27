@@ -2,6 +2,7 @@ package cursorbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,7 +15,6 @@ import (
 	"connectrpc.com/connect"
 	cursorv1 "github.com/orvice/butter-box/pkg/proto/butterbox/cursor/v1"
 	"github.com/orvice/butter-box/pkg/proto/butterbox/cursor/v1/cursorv1connect"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"google.golang.org/adk/v2/agent"
 	adkrunner "google.golang.org/adk/v2/runner"
 	adksession "google.golang.org/adk/v2/session"
@@ -263,19 +263,16 @@ func TestBridge_SecondTurnReusesSessionAfterBSONRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get binding state: %v", err)
 	}
-	encoded, err := bson.Marshal(struct {
-		State map[string]any `bson:"state"`
-	}{State: map[string]any{stateKey("cursor-coder"): value}})
+	// A stored session comes back decoded from JSON or BSON, as plain maps.
+	encoded, err := json.Marshal(value)
 	if err != nil {
-		t.Fatalf("marshal: %v", err)
+		t.Fatalf("encode binding: %v", err)
 	}
-	var persisted struct {
-		State map[string]any `bson:"state"`
+	var reloaded any
+	if err := json.Unmarshal(encoded, &reloaded); err != nil {
+		t.Fatalf("decode binding: %v", err)
 	}
-	if err := bson.Unmarshal(encoded, &persisted); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if err := resp.Session.State().Set(stateKey("cursor-coder"), persisted.State[stateKey("cursor-coder")]); err != nil {
+	if err := resp.Session.State().Set(stateKey("cursor-coder"), reloaded); err != nil {
 		t.Fatalf("replace binding state: %v", err)
 	}
 
@@ -283,7 +280,7 @@ func TestBridge_SecondTurnReusesSessionAfterBSONRoundTrip(t *testing.T) {
 		t.Fatalf("second turn: %v", err)
 	}
 	if fake.createCount() != 1 {
-		t.Fatalf("expected BSON-loaded binding to reuse the session, got %d creates", fake.createCount())
+		t.Fatalf("expected reloaded binding to reuse the session, got %d creates", fake.createCount())
 	}
 }
 
