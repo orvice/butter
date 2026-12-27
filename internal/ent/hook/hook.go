@@ -21,6 +21,66 @@ func (f APITokenFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.APITokenMutation", m)
 }
 
+// The AgentFunc type is an adapter to allow the use of ordinary
+// function as Agent mutator.
+type AgentFunc func(context.Context, *ent.AgentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentMutation", m)
+}
+
+// The BarkDestinationFunc type is an adapter to allow the use of ordinary
+// function as BarkDestination mutator.
+type BarkDestinationFunc func(context.Context, *ent.BarkDestinationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BarkDestinationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BarkDestinationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BarkDestinationMutation", m)
+}
+
+// The ButterBoxFunc type is an adapter to allow the use of ordinary
+// function as ButterBox mutator.
+type ButterBoxFunc func(context.Context, *ent.ButterBoxMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ButterBoxFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ButterBoxMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ButterBoxMutation", m)
+}
+
+// The ConfigResourceFunc type is an adapter to allow the use of ordinary
+// function as ConfigResource mutator.
+type ConfigResourceFunc func(context.Context, *ent.ConfigResourceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ConfigResourceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ConfigResourceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ConfigResourceMutation", m)
+}
+
+// The CryptoMasterKeyFunc type is an adapter to allow the use of ordinary
+// function as CryptoMasterKey mutator.
+type CryptoMasterKeyFunc func(context.Context, *ent.CryptoMasterKeyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CryptoMasterKeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CryptoMasterKeyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CryptoMasterKeyMutation", m)
+}
+
 // The GitHostFunc type is an adapter to allow the use of ordinary
 // function as GitHost mutator.
 type GitHostFunc func(context.Context, *ent.GitHostMutation) (ent.Value, error)
@@ -67,6 +127,18 @@ func (f WorkspaceMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkspaceMemberMutation", m)
+}
+
+// The WorkspaceMemoryConfigFunc type is an adapter to allow the use of ordinary
+// function as WorkspaceMemoryConfig mutator.
+type WorkspaceMemoryConfigFunc func(context.Context, *ent.WorkspaceMemoryConfigMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkspaceMemoryConfigFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkspaceMemoryConfigMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkspaceMemoryConfigMutation", m)
 }
 
 // Condition is a hook condition function.

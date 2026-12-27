@@ -59,6 +59,10 @@ func TestMongoModelProviderRepositoryConformance(t *testing.T) {
 	})
 }
 
+func TestMongoResourceRepositoriesConformance(t *testing.T) {
+	repotest.RunResources(t, func(t *testing.T) repotest.Resources { return newStore(t, testDB(t)) })
+}
+
 func TestMongoModelGroupRepositoryConformance(t *testing.T) {
 	repotest.RunModelGroups(t, func(t *testing.T) configrepo.ModelGroupRepository {
 		return newStore(t, testDB(t))

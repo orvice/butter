@@ -9,6 +9,21 @@ import (
 // APIToken is the predicate function for apitoken builders.
 type APIToken func(*sql.Selector)
 
+// Agent is the predicate function for agent builders.
+type Agent func(*sql.Selector)
+
+// BarkDestination is the predicate function for barkdestination builders.
+type BarkDestination func(*sql.Selector)
+
+// ButterBox is the predicate function for butterbox builders.
+type ButterBox func(*sql.Selector)
+
+// ConfigResource is the predicate function for configresource builders.
+type ConfigResource func(*sql.Selector)
+
+// CryptoMasterKey is the predicate function for cryptomasterkey builders.
+type CryptoMasterKey func(*sql.Selector)
+
 // GitHost is the predicate function for githost builders.
 type GitHost func(*sql.Selector)
 
@@ -20,3 +35,6 @@ type Workspace func(*sql.Selector)
 
 // WorkspaceMember is the predicate function for workspacemember builders.
 type WorkspaceMember func(*sql.Selector)
+
+// WorkspaceMemoryConfig is the predicate function for workspacememoryconfig builders.
+type WorkspaceMemoryConfig func(*sql.Selector)

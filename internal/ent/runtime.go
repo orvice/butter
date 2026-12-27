@@ -4,7 +4,10 @@ package ent
 
 import (
 	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/barkdestination"
+	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/schema"
+	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -17,4 +20,34 @@ func init() {
 	apitokenDescRevoked := apitokenFields[8].Descriptor()
 	// apitoken.DefaultRevoked holds the default value on creation for the revoked field.
 	apitoken.DefaultRevoked = apitokenDescRevoked.Default.(bool)
+	barkdestinationFields := schema.BarkDestination{}.Fields()
+	_ = barkdestinationFields
+	// barkdestinationDescCredential is the schema descriptor for credential field.
+	barkdestinationDescCredential := barkdestinationFields[4].Descriptor()
+	// barkdestination.DefaultCredential holds the default value on creation for the credential field.
+	barkdestination.DefaultCredential = barkdestinationDescCredential.Default.(string)
+	// barkdestinationDescCredentialKeyID is the schema descriptor for credential_key_id field.
+	barkdestinationDescCredentialKeyID := barkdestinationFields[5].Descriptor()
+	// barkdestination.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
+	barkdestination.DefaultCredentialKeyID = barkdestinationDescCredentialKeyID.Default.(string)
+	butterboxFields := schema.ButterBox{}.Fields()
+	_ = butterboxFields
+	// butterboxDescCredential is the schema descriptor for credential field.
+	butterboxDescCredential := butterboxFields[4].Descriptor()
+	// butterbox.DefaultCredential holds the default value on creation for the credential field.
+	butterbox.DefaultCredential = butterboxDescCredential.Default.(string)
+	// butterboxDescCredentialKeyID is the schema descriptor for credential_key_id field.
+	butterboxDescCredentialKeyID := butterboxFields[5].Descriptor()
+	// butterbox.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
+	butterbox.DefaultCredentialKeyID = butterboxDescCredentialKeyID.Default.(string)
+	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
+	_ = workspacememoryconfigFields
+	// workspacememoryconfigDescCredential is the schema descriptor for credential field.
+	workspacememoryconfigDescCredential := workspacememoryconfigFields[5].Descriptor()
+	// workspacememoryconfig.DefaultCredential holds the default value on creation for the credential field.
+	workspacememoryconfig.DefaultCredential = workspacememoryconfigDescCredential.Default.(string)
+	// workspacememoryconfigDescCredentialKeyID is the schema descriptor for credential_key_id field.
+	workspacememoryconfigDescCredentialKeyID := workspacememoryconfigFields[6].Descriptor()
+	// workspacememoryconfig.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
+	workspacememoryconfig.DefaultCredentialKeyID = workspacememoryconfigDescCredentialKeyID.Default.(string)
 }

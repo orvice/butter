@@ -15,11 +15,17 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"go.orx.me/apps/butter/internal/ent/agent"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/barkdestination"
+	"go.orx.me/apps/butter/internal/ent/butterbox"
+	"go.orx.me/apps/butter/internal/ent/configresource"
+	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
+	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 
 	stdsql "database/sql"
 )
@@ -31,6 +37,16 @@ type Client struct {
 	Schema *migrate.Schema
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
+	// Agent is the client for interacting with the Agent builders.
+	Agent *AgentClient
+	// BarkDestination is the client for interacting with the BarkDestination builders.
+	BarkDestination *BarkDestinationClient
+	// ButterBox is the client for interacting with the ButterBox builders.
+	ButterBox *ButterBoxClient
+	// ConfigResource is the client for interacting with the ConfigResource builders.
+	ConfigResource *ConfigResourceClient
+	// CryptoMasterKey is the client for interacting with the CryptoMasterKey builders.
+	CryptoMasterKey *CryptoMasterKeyClient
 	// GitHost is the client for interacting with the GitHost builders.
 	GitHost *GitHostClient
 	// User is the client for interacting with the User builders.
@@ -39,6 +55,8 @@ type Client struct {
 	Workspace *WorkspaceClient
 	// WorkspaceMember is the client for interacting with the WorkspaceMember builders.
 	WorkspaceMember *WorkspaceMemberClient
+	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
+	WorkspaceMemoryConfig *WorkspaceMemoryConfigClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -51,10 +69,16 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIToken = NewAPITokenClient(c.config)
+	c.Agent = NewAgentClient(c.config)
+	c.BarkDestination = NewBarkDestinationClient(c.config)
+	c.ButterBox = NewButterBoxClient(c.config)
+	c.ConfigResource = NewConfigResourceClient(c.config)
+	c.CryptoMasterKey = NewCryptoMasterKeyClient(c.config)
 	c.GitHost = NewGitHostClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
+	c.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(c.config)
 }
 
 type (
@@ -145,13 +169,19 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		APIToken:        NewAPITokenClient(cfg),
-		GitHost:         NewGitHostClient(cfg),
-		User:            NewUserClient(cfg),
-		Workspace:       NewWorkspaceClient(cfg),
-		WorkspaceMember: NewWorkspaceMemberClient(cfg),
+		ctx:                   ctx,
+		config:                cfg,
+		APIToken:              NewAPITokenClient(cfg),
+		Agent:                 NewAgentClient(cfg),
+		BarkDestination:       NewBarkDestinationClient(cfg),
+		ButterBox:             NewButterBoxClient(cfg),
+		ConfigResource:        NewConfigResourceClient(cfg),
+		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
+		GitHost:               NewGitHostClient(cfg),
+		User:                  NewUserClient(cfg),
+		Workspace:             NewWorkspaceClient(cfg),
+		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
+		WorkspaceMemoryConfig: NewWorkspaceMemoryConfigClient(cfg),
 	}, nil
 }
 
@@ -169,13 +199,19 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		APIToken:        NewAPITokenClient(cfg),
-		GitHost:         NewGitHostClient(cfg),
-		User:            NewUserClient(cfg),
-		Workspace:       NewWorkspaceClient(cfg),
-		WorkspaceMember: NewWorkspaceMemberClient(cfg),
+		ctx:                   ctx,
+		config:                cfg,
+		APIToken:              NewAPITokenClient(cfg),
+		Agent:                 NewAgentClient(cfg),
+		BarkDestination:       NewBarkDestinationClient(cfg),
+		ButterBox:             NewButterBoxClient(cfg),
+		ConfigResource:        NewConfigResourceClient(cfg),
+		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
+		GitHost:               NewGitHostClient(cfg),
+		User:                  NewUserClient(cfg),
+		Workspace:             NewWorkspaceClient(cfg),
+		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
+		WorkspaceMemoryConfig: NewWorkspaceMemoryConfigClient(cfg),
 	}, nil
 }
 
@@ -204,21 +240,25 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.APIToken.Use(hooks...)
-	c.GitHost.Use(hooks...)
-	c.User.Use(hooks...)
-	c.Workspace.Use(hooks...)
-	c.WorkspaceMember.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.APIToken, c.Agent, c.BarkDestination, c.ButterBox, c.ConfigResource,
+		c.CryptoMasterKey, c.GitHost, c.User, c.Workspace, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.APIToken.Intercept(interceptors...)
-	c.GitHost.Intercept(interceptors...)
-	c.User.Intercept(interceptors...)
-	c.Workspace.Intercept(interceptors...)
-	c.WorkspaceMember.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.APIToken, c.Agent, c.BarkDestination, c.ButterBox, c.ConfigResource,
+		c.CryptoMasterKey, c.GitHost, c.User, c.Workspace, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -226,6 +266,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *APITokenMutation:
 		return c.APIToken.mutate(ctx, m)
+	case *AgentMutation:
+		return c.Agent.mutate(ctx, m)
+	case *BarkDestinationMutation:
+		return c.BarkDestination.mutate(ctx, m)
+	case *ButterBoxMutation:
+		return c.ButterBox.mutate(ctx, m)
+	case *ConfigResourceMutation:
+		return c.ConfigResource.mutate(ctx, m)
+	case *CryptoMasterKeyMutation:
+		return c.CryptoMasterKey.mutate(ctx, m)
 	case *GitHostMutation:
 		return c.GitHost.mutate(ctx, m)
 	case *UserMutation:
@@ -234,6 +284,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Workspace.mutate(ctx, m)
 	case *WorkspaceMemberMutation:
 		return c.WorkspaceMember.mutate(ctx, m)
+	case *WorkspaceMemoryConfigMutation:
+		return c.WorkspaceMemoryConfig.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -369,6 +421,671 @@ func (c *APITokenClient) mutate(ctx context.Context, m *APITokenMutation) (Value
 		return (&APITokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown APIToken mutation op: %q", m.Op())
+	}
+}
+
+// AgentClient is a client for the Agent schema.
+type AgentClient struct {
+	config
+}
+
+// NewAgentClient returns a client for the Agent from the given config.
+func NewAgentClient(c config) *AgentClient {
+	return &AgentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agent.Hooks(f(g(h())))`.
+func (c *AgentClient) Use(hooks ...Hook) {
+	c.hooks.Agent = append(c.hooks.Agent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agent.Intercept(f(g(h())))`.
+func (c *AgentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Agent = append(c.inters.Agent, interceptors...)
+}
+
+// Create returns a builder for creating a Agent entity.
+func (c *AgentClient) Create() *AgentCreate {
+	mutation := newAgentMutation(c.config, OpCreate)
+	return &AgentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Agent entities.
+func (c *AgentClient) CreateBulk(builders ...*AgentCreate) *AgentCreateBulk {
+	return &AgentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentClient) MapCreateBulk(slice any, setFunc func(*AgentCreate, int)) *AgentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentCreateBulk{err: fmt.Errorf("calling to AgentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Agent.
+func (c *AgentClient) Update() *AgentUpdate {
+	mutation := newAgentMutation(c.config, OpUpdate)
+	return &AgentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentClient) UpdateOne(_m *Agent) *AgentUpdateOne {
+	mutation := newAgentMutation(c.config, OpUpdateOne, withAgent(_m))
+	return &AgentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentClient) UpdateOneID(id int) *AgentUpdateOne {
+	mutation := newAgentMutation(c.config, OpUpdateOne, withAgentID(id))
+	return &AgentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Agent.
+func (c *AgentClient) Delete() *AgentDelete {
+	mutation := newAgentMutation(c.config, OpDelete)
+	return &AgentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentClient) DeleteOne(_m *Agent) *AgentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentClient) DeleteOneID(id int) *AgentDeleteOne {
+	builder := c.Delete().Where(agent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentDeleteOne{builder}
+}
+
+// Query returns a query builder for Agent.
+func (c *AgentClient) Query() *AgentQuery {
+	return &AgentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Agent entity by its id.
+func (c *AgentClient) Get(ctx context.Context, id int) (*Agent, error) {
+	return c.Query().Where(agent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentClient) GetX(ctx context.Context, id int) *Agent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AgentClient) Hooks() []Hook {
+	return c.hooks.Agent
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentClient) Interceptors() []Interceptor {
+	return c.inters.Agent
+}
+
+func (c *AgentClient) mutate(ctx context.Context, m *AgentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Agent mutation op: %q", m.Op())
+	}
+}
+
+// BarkDestinationClient is a client for the BarkDestination schema.
+type BarkDestinationClient struct {
+	config
+}
+
+// NewBarkDestinationClient returns a client for the BarkDestination from the given config.
+func NewBarkDestinationClient(c config) *BarkDestinationClient {
+	return &BarkDestinationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `barkdestination.Hooks(f(g(h())))`.
+func (c *BarkDestinationClient) Use(hooks ...Hook) {
+	c.hooks.BarkDestination = append(c.hooks.BarkDestination, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `barkdestination.Intercept(f(g(h())))`.
+func (c *BarkDestinationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BarkDestination = append(c.inters.BarkDestination, interceptors...)
+}
+
+// Create returns a builder for creating a BarkDestination entity.
+func (c *BarkDestinationClient) Create() *BarkDestinationCreate {
+	mutation := newBarkDestinationMutation(c.config, OpCreate)
+	return &BarkDestinationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BarkDestination entities.
+func (c *BarkDestinationClient) CreateBulk(builders ...*BarkDestinationCreate) *BarkDestinationCreateBulk {
+	return &BarkDestinationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BarkDestinationClient) MapCreateBulk(slice any, setFunc func(*BarkDestinationCreate, int)) *BarkDestinationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BarkDestinationCreateBulk{err: fmt.Errorf("calling to BarkDestinationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BarkDestinationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BarkDestinationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BarkDestination.
+func (c *BarkDestinationClient) Update() *BarkDestinationUpdate {
+	mutation := newBarkDestinationMutation(c.config, OpUpdate)
+	return &BarkDestinationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BarkDestinationClient) UpdateOne(_m *BarkDestination) *BarkDestinationUpdateOne {
+	mutation := newBarkDestinationMutation(c.config, OpUpdateOne, withBarkDestination(_m))
+	return &BarkDestinationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BarkDestinationClient) UpdateOneID(id string) *BarkDestinationUpdateOne {
+	mutation := newBarkDestinationMutation(c.config, OpUpdateOne, withBarkDestinationID(id))
+	return &BarkDestinationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BarkDestination.
+func (c *BarkDestinationClient) Delete() *BarkDestinationDelete {
+	mutation := newBarkDestinationMutation(c.config, OpDelete)
+	return &BarkDestinationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BarkDestinationClient) DeleteOne(_m *BarkDestination) *BarkDestinationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BarkDestinationClient) DeleteOneID(id string) *BarkDestinationDeleteOne {
+	builder := c.Delete().Where(barkdestination.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BarkDestinationDeleteOne{builder}
+}
+
+// Query returns a query builder for BarkDestination.
+func (c *BarkDestinationClient) Query() *BarkDestinationQuery {
+	return &BarkDestinationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBarkDestination},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BarkDestination entity by its id.
+func (c *BarkDestinationClient) Get(ctx context.Context, id string) (*BarkDestination, error) {
+	return c.Query().Where(barkdestination.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BarkDestinationClient) GetX(ctx context.Context, id string) *BarkDestination {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *BarkDestinationClient) Hooks() []Hook {
+	return c.hooks.BarkDestination
+}
+
+// Interceptors returns the client interceptors.
+func (c *BarkDestinationClient) Interceptors() []Interceptor {
+	return c.inters.BarkDestination
+}
+
+func (c *BarkDestinationClient) mutate(ctx context.Context, m *BarkDestinationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BarkDestinationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BarkDestinationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BarkDestinationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BarkDestinationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BarkDestination mutation op: %q", m.Op())
+	}
+}
+
+// ButterBoxClient is a client for the ButterBox schema.
+type ButterBoxClient struct {
+	config
+}
+
+// NewButterBoxClient returns a client for the ButterBox from the given config.
+func NewButterBoxClient(c config) *ButterBoxClient {
+	return &ButterBoxClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `butterbox.Hooks(f(g(h())))`.
+func (c *ButterBoxClient) Use(hooks ...Hook) {
+	c.hooks.ButterBox = append(c.hooks.ButterBox, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `butterbox.Intercept(f(g(h())))`.
+func (c *ButterBoxClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ButterBox = append(c.inters.ButterBox, interceptors...)
+}
+
+// Create returns a builder for creating a ButterBox entity.
+func (c *ButterBoxClient) Create() *ButterBoxCreate {
+	mutation := newButterBoxMutation(c.config, OpCreate)
+	return &ButterBoxCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ButterBox entities.
+func (c *ButterBoxClient) CreateBulk(builders ...*ButterBoxCreate) *ButterBoxCreateBulk {
+	return &ButterBoxCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ButterBoxClient) MapCreateBulk(slice any, setFunc func(*ButterBoxCreate, int)) *ButterBoxCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ButterBoxCreateBulk{err: fmt.Errorf("calling to ButterBoxClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ButterBoxCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ButterBoxCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ButterBox.
+func (c *ButterBoxClient) Update() *ButterBoxUpdate {
+	mutation := newButterBoxMutation(c.config, OpUpdate)
+	return &ButterBoxUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ButterBoxClient) UpdateOne(_m *ButterBox) *ButterBoxUpdateOne {
+	mutation := newButterBoxMutation(c.config, OpUpdateOne, withButterBox(_m))
+	return &ButterBoxUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ButterBoxClient) UpdateOneID(id string) *ButterBoxUpdateOne {
+	mutation := newButterBoxMutation(c.config, OpUpdateOne, withButterBoxID(id))
+	return &ButterBoxUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ButterBox.
+func (c *ButterBoxClient) Delete() *ButterBoxDelete {
+	mutation := newButterBoxMutation(c.config, OpDelete)
+	return &ButterBoxDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ButterBoxClient) DeleteOne(_m *ButterBox) *ButterBoxDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ButterBoxClient) DeleteOneID(id string) *ButterBoxDeleteOne {
+	builder := c.Delete().Where(butterbox.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ButterBoxDeleteOne{builder}
+}
+
+// Query returns a query builder for ButterBox.
+func (c *ButterBoxClient) Query() *ButterBoxQuery {
+	return &ButterBoxQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeButterBox},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ButterBox entity by its id.
+func (c *ButterBoxClient) Get(ctx context.Context, id string) (*ButterBox, error) {
+	return c.Query().Where(butterbox.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ButterBoxClient) GetX(ctx context.Context, id string) *ButterBox {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ButterBoxClient) Hooks() []Hook {
+	return c.hooks.ButterBox
+}
+
+// Interceptors returns the client interceptors.
+func (c *ButterBoxClient) Interceptors() []Interceptor {
+	return c.inters.ButterBox
+}
+
+func (c *ButterBoxClient) mutate(ctx context.Context, m *ButterBoxMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ButterBoxCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ButterBoxUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ButterBoxUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ButterBoxDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ButterBox mutation op: %q", m.Op())
+	}
+}
+
+// ConfigResourceClient is a client for the ConfigResource schema.
+type ConfigResourceClient struct {
+	config
+}
+
+// NewConfigResourceClient returns a client for the ConfigResource from the given config.
+func NewConfigResourceClient(c config) *ConfigResourceClient {
+	return &ConfigResourceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `configresource.Hooks(f(g(h())))`.
+func (c *ConfigResourceClient) Use(hooks ...Hook) {
+	c.hooks.ConfigResource = append(c.hooks.ConfigResource, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `configresource.Intercept(f(g(h())))`.
+func (c *ConfigResourceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ConfigResource = append(c.inters.ConfigResource, interceptors...)
+}
+
+// Create returns a builder for creating a ConfigResource entity.
+func (c *ConfigResourceClient) Create() *ConfigResourceCreate {
+	mutation := newConfigResourceMutation(c.config, OpCreate)
+	return &ConfigResourceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ConfigResource entities.
+func (c *ConfigResourceClient) CreateBulk(builders ...*ConfigResourceCreate) *ConfigResourceCreateBulk {
+	return &ConfigResourceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ConfigResourceClient) MapCreateBulk(slice any, setFunc func(*ConfigResourceCreate, int)) *ConfigResourceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ConfigResourceCreateBulk{err: fmt.Errorf("calling to ConfigResourceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ConfigResourceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ConfigResourceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ConfigResource.
+func (c *ConfigResourceClient) Update() *ConfigResourceUpdate {
+	mutation := newConfigResourceMutation(c.config, OpUpdate)
+	return &ConfigResourceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ConfigResourceClient) UpdateOne(_m *ConfigResource) *ConfigResourceUpdateOne {
+	mutation := newConfigResourceMutation(c.config, OpUpdateOne, withConfigResource(_m))
+	return &ConfigResourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ConfigResourceClient) UpdateOneID(id int) *ConfigResourceUpdateOne {
+	mutation := newConfigResourceMutation(c.config, OpUpdateOne, withConfigResourceID(id))
+	return &ConfigResourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ConfigResource.
+func (c *ConfigResourceClient) Delete() *ConfigResourceDelete {
+	mutation := newConfigResourceMutation(c.config, OpDelete)
+	return &ConfigResourceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ConfigResourceClient) DeleteOne(_m *ConfigResource) *ConfigResourceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ConfigResourceClient) DeleteOneID(id int) *ConfigResourceDeleteOne {
+	builder := c.Delete().Where(configresource.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ConfigResourceDeleteOne{builder}
+}
+
+// Query returns a query builder for ConfigResource.
+func (c *ConfigResourceClient) Query() *ConfigResourceQuery {
+	return &ConfigResourceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeConfigResource},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ConfigResource entity by its id.
+func (c *ConfigResourceClient) Get(ctx context.Context, id int) (*ConfigResource, error) {
+	return c.Query().Where(configresource.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ConfigResourceClient) GetX(ctx context.Context, id int) *ConfigResource {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ConfigResourceClient) Hooks() []Hook {
+	return c.hooks.ConfigResource
+}
+
+// Interceptors returns the client interceptors.
+func (c *ConfigResourceClient) Interceptors() []Interceptor {
+	return c.inters.ConfigResource
+}
+
+func (c *ConfigResourceClient) mutate(ctx context.Context, m *ConfigResourceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ConfigResourceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ConfigResourceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ConfigResourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ConfigResourceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ConfigResource mutation op: %q", m.Op())
+	}
+}
+
+// CryptoMasterKeyClient is a client for the CryptoMasterKey schema.
+type CryptoMasterKeyClient struct {
+	config
+}
+
+// NewCryptoMasterKeyClient returns a client for the CryptoMasterKey from the given config.
+func NewCryptoMasterKeyClient(c config) *CryptoMasterKeyClient {
+	return &CryptoMasterKeyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `cryptomasterkey.Hooks(f(g(h())))`.
+func (c *CryptoMasterKeyClient) Use(hooks ...Hook) {
+	c.hooks.CryptoMasterKey = append(c.hooks.CryptoMasterKey, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `cryptomasterkey.Intercept(f(g(h())))`.
+func (c *CryptoMasterKeyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CryptoMasterKey = append(c.inters.CryptoMasterKey, interceptors...)
+}
+
+// Create returns a builder for creating a CryptoMasterKey entity.
+func (c *CryptoMasterKeyClient) Create() *CryptoMasterKeyCreate {
+	mutation := newCryptoMasterKeyMutation(c.config, OpCreate)
+	return &CryptoMasterKeyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CryptoMasterKey entities.
+func (c *CryptoMasterKeyClient) CreateBulk(builders ...*CryptoMasterKeyCreate) *CryptoMasterKeyCreateBulk {
+	return &CryptoMasterKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CryptoMasterKeyClient) MapCreateBulk(slice any, setFunc func(*CryptoMasterKeyCreate, int)) *CryptoMasterKeyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CryptoMasterKeyCreateBulk{err: fmt.Errorf("calling to CryptoMasterKeyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CryptoMasterKeyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CryptoMasterKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CryptoMasterKey.
+func (c *CryptoMasterKeyClient) Update() *CryptoMasterKeyUpdate {
+	mutation := newCryptoMasterKeyMutation(c.config, OpUpdate)
+	return &CryptoMasterKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CryptoMasterKeyClient) UpdateOne(_m *CryptoMasterKey) *CryptoMasterKeyUpdateOne {
+	mutation := newCryptoMasterKeyMutation(c.config, OpUpdateOne, withCryptoMasterKey(_m))
+	return &CryptoMasterKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CryptoMasterKeyClient) UpdateOneID(id string) *CryptoMasterKeyUpdateOne {
+	mutation := newCryptoMasterKeyMutation(c.config, OpUpdateOne, withCryptoMasterKeyID(id))
+	return &CryptoMasterKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CryptoMasterKey.
+func (c *CryptoMasterKeyClient) Delete() *CryptoMasterKeyDelete {
+	mutation := newCryptoMasterKeyMutation(c.config, OpDelete)
+	return &CryptoMasterKeyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CryptoMasterKeyClient) DeleteOne(_m *CryptoMasterKey) *CryptoMasterKeyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CryptoMasterKeyClient) DeleteOneID(id string) *CryptoMasterKeyDeleteOne {
+	builder := c.Delete().Where(cryptomasterkey.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CryptoMasterKeyDeleteOne{builder}
+}
+
+// Query returns a query builder for CryptoMasterKey.
+func (c *CryptoMasterKeyClient) Query() *CryptoMasterKeyQuery {
+	return &CryptoMasterKeyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCryptoMasterKey},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CryptoMasterKey entity by its id.
+func (c *CryptoMasterKeyClient) Get(ctx context.Context, id string) (*CryptoMasterKey, error) {
+	return c.Query().Where(cryptomasterkey.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CryptoMasterKeyClient) GetX(ctx context.Context, id string) *CryptoMasterKey {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CryptoMasterKeyClient) Hooks() []Hook {
+	return c.hooks.CryptoMasterKey
+}
+
+// Interceptors returns the client interceptors.
+func (c *CryptoMasterKeyClient) Interceptors() []Interceptor {
+	return c.inters.CryptoMasterKey
+}
+
+func (c *CryptoMasterKeyClient) mutate(ctx context.Context, m *CryptoMasterKeyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CryptoMasterKeyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CryptoMasterKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CryptoMasterKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CryptoMasterKeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CryptoMasterKey mutation op: %q", m.Op())
 	}
 }
 
@@ -936,13 +1653,149 @@ func (c *WorkspaceMemberClient) mutate(ctx context.Context, m *WorkspaceMemberMu
 	}
 }
 
+// WorkspaceMemoryConfigClient is a client for the WorkspaceMemoryConfig schema.
+type WorkspaceMemoryConfigClient struct {
+	config
+}
+
+// NewWorkspaceMemoryConfigClient returns a client for the WorkspaceMemoryConfig from the given config.
+func NewWorkspaceMemoryConfigClient(c config) *WorkspaceMemoryConfigClient {
+	return &WorkspaceMemoryConfigClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workspacememoryconfig.Hooks(f(g(h())))`.
+func (c *WorkspaceMemoryConfigClient) Use(hooks ...Hook) {
+	c.hooks.WorkspaceMemoryConfig = append(c.hooks.WorkspaceMemoryConfig, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workspacememoryconfig.Intercept(f(g(h())))`.
+func (c *WorkspaceMemoryConfigClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkspaceMemoryConfig = append(c.inters.WorkspaceMemoryConfig, interceptors...)
+}
+
+// Create returns a builder for creating a WorkspaceMemoryConfig entity.
+func (c *WorkspaceMemoryConfigClient) Create() *WorkspaceMemoryConfigCreate {
+	mutation := newWorkspaceMemoryConfigMutation(c.config, OpCreate)
+	return &WorkspaceMemoryConfigCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkspaceMemoryConfig entities.
+func (c *WorkspaceMemoryConfigClient) CreateBulk(builders ...*WorkspaceMemoryConfigCreate) *WorkspaceMemoryConfigCreateBulk {
+	return &WorkspaceMemoryConfigCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkspaceMemoryConfigClient) MapCreateBulk(slice any, setFunc func(*WorkspaceMemoryConfigCreate, int)) *WorkspaceMemoryConfigCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkspaceMemoryConfigCreateBulk{err: fmt.Errorf("calling to WorkspaceMemoryConfigClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkspaceMemoryConfigCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkspaceMemoryConfigCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkspaceMemoryConfig.
+func (c *WorkspaceMemoryConfigClient) Update() *WorkspaceMemoryConfigUpdate {
+	mutation := newWorkspaceMemoryConfigMutation(c.config, OpUpdate)
+	return &WorkspaceMemoryConfigUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkspaceMemoryConfigClient) UpdateOne(_m *WorkspaceMemoryConfig) *WorkspaceMemoryConfigUpdateOne {
+	mutation := newWorkspaceMemoryConfigMutation(c.config, OpUpdateOne, withWorkspaceMemoryConfig(_m))
+	return &WorkspaceMemoryConfigUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkspaceMemoryConfigClient) UpdateOneID(id string) *WorkspaceMemoryConfigUpdateOne {
+	mutation := newWorkspaceMemoryConfigMutation(c.config, OpUpdateOne, withWorkspaceMemoryConfigID(id))
+	return &WorkspaceMemoryConfigUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkspaceMemoryConfig.
+func (c *WorkspaceMemoryConfigClient) Delete() *WorkspaceMemoryConfigDelete {
+	mutation := newWorkspaceMemoryConfigMutation(c.config, OpDelete)
+	return &WorkspaceMemoryConfigDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkspaceMemoryConfigClient) DeleteOne(_m *WorkspaceMemoryConfig) *WorkspaceMemoryConfigDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkspaceMemoryConfigClient) DeleteOneID(id string) *WorkspaceMemoryConfigDeleteOne {
+	builder := c.Delete().Where(workspacememoryconfig.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkspaceMemoryConfigDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkspaceMemoryConfig.
+func (c *WorkspaceMemoryConfigClient) Query() *WorkspaceMemoryConfigQuery {
+	return &WorkspaceMemoryConfigQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkspaceMemoryConfig},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkspaceMemoryConfig entity by its id.
+func (c *WorkspaceMemoryConfigClient) Get(ctx context.Context, id string) (*WorkspaceMemoryConfig, error) {
+	return c.Query().Where(workspacememoryconfig.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkspaceMemoryConfigClient) GetX(ctx context.Context, id string) *WorkspaceMemoryConfig {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WorkspaceMemoryConfigClient) Hooks() []Hook {
+	return c.hooks.WorkspaceMemoryConfig
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkspaceMemoryConfigClient) Interceptors() []Interceptor {
+	return c.inters.WorkspaceMemoryConfig
+}
+
+func (c *WorkspaceMemoryConfigClient) mutate(ctx context.Context, m *WorkspaceMemoryConfigMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkspaceMemoryConfigCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkspaceMemoryConfigUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkspaceMemoryConfigUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkspaceMemoryConfigDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkspaceMemoryConfig mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIToken, GitHost, User, Workspace, WorkspaceMember []ent.Hook
+		APIToken, Agent, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
+		GitHost, User, Workspace, WorkspaceMember, WorkspaceMemoryConfig []ent.Hook
 	}
 	inters struct {
-		APIToken, GitHost, User, Workspace, WorkspaceMember []ent.Interceptor
+		APIToken, Agent, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
+		GitHost, User, Workspace, WorkspaceMember,
+		WorkspaceMemoryConfig []ent.Interceptor
 	}
 )
 

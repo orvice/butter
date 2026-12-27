@@ -12,11 +12,17 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"go.orx.me/apps/butter/internal/ent/agent"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/barkdestination"
+	"go.orx.me/apps/butter/internal/ent/butterbox"
+	"go.orx.me/apps/butter/internal/ent/configresource"
+	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
+	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -77,11 +83,17 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			apitoken.Table:        apitoken.ValidColumn,
-			githost.Table:         githost.ValidColumn,
-			user.Table:            user.ValidColumn,
-			workspace.Table:       workspace.ValidColumn,
-			workspacemember.Table: workspacemember.ValidColumn,
+			apitoken.Table:              apitoken.ValidColumn,
+			agent.Table:                 agent.ValidColumn,
+			barkdestination.Table:       barkdestination.ValidColumn,
+			butterbox.Table:             butterbox.ValidColumn,
+			configresource.Table:        configresource.ValidColumn,
+			cryptomasterkey.Table:       cryptomasterkey.ValidColumn,
+			githost.Table:               githost.ValidColumn,
+			user.Table:                  user.ValidColumn,
+			workspace.Table:             workspace.ValidColumn,
+			workspacemember.Table:       workspacemember.ValidColumn,
+			workspacememoryconfig.Table: workspacememoryconfig.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

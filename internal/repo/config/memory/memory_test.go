@@ -30,6 +30,10 @@ func TestModelProviderRepositoryConformance(t *testing.T) {
 	})
 }
 
+func TestResourceRepositoriesConformance(t *testing.T) {
+	repotest.RunResources(t, func(*testing.T) repotest.Resources { return New() })
+}
+
 func TestMCPServerCRUD(t *testing.T) {
 	s := New()
 	ctx := context.Background()
