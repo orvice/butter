@@ -348,8 +348,7 @@ var stateKeys = map[string]any{
 }
 
 // assertStateKeys checks the reloaded state holds exactly stateKeys: the same
-// keys (a dotted key must not come back as a nested document), with the
-// positions as int64, the type ADK's discovery order recognizes.
+// keys (a dotted key must not come back as a nested document) and values.
 func assertStateKeys(t *testing.T, sess session.Session) {
 	t.Helper()
 	got := map[string]any{}
@@ -364,9 +363,6 @@ func assertStateKeys(t *testing.T, sess session.Session) {
 		if !ok {
 			t.Errorf("state key %q is missing after the reload: %v", k, got)
 			continue
-		}
-		if n, isInt := want.(int); isInt {
-			want = int64(n)
 		}
 		if v != want {
 			t.Errorf("state[%q] = %#v (%T), want %#v (%T)", k, v, v, want, want)
@@ -421,7 +417,7 @@ func TestState_DottedKeysSurviveReload_FromAppendEvent(t *testing.T) {
 		t.Fatalf("second AppendEvent: %v", err)
 	}
 	v, err := getSession(t, svc, "web", "u1", "s1").State().Get("tool_search:discovered:agent:docs.search")
-	if err != nil || v != int64(7) {
+	if err != nil || v != 7 {
 		t.Fatalf("overwritten key = %#v, %v; want 7", v, err)
 	}
 }

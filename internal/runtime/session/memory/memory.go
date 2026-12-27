@@ -335,8 +335,8 @@ func encodeState(state map[string]any) (map[string]json.RawMessage, error) {
 	return out, nil
 }
 
-// decodeValue decodes a JSON value, keeping whole numbers as int64 like the
-// MongoDB store does.
+// decodeValue decodes a JSON value, with whole numbers as int like the MongoDB
+// store.
 func decodeValue(raw json.RawMessage) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -351,7 +351,7 @@ func plainNumbers(v any) any {
 	switch v := v.(type) {
 	case json.Number:
 		if n, err := v.Int64(); err == nil {
-			return n
+			return int(n)
 		}
 		f, _ := v.Float64()
 		return f
