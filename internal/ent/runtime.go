@@ -7,6 +7,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/schema"
+	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 )
 
@@ -40,6 +41,12 @@ func init() {
 	butterboxDescCredentialKeyID := butterboxFields[5].Descriptor()
 	// butterbox.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
 	butterbox.DefaultCredentialKeyID = butterboxDescCredentialKeyID.Default.(string)
+	sessionFields := schema.Session{}.Fields()
+	_ = sessionFields
+	// sessionDescTitle is the schema descriptor for title field.
+	sessionDescTitle := sessionFields[4].Descriptor()
+	// session.DefaultTitle holds the default value on creation for the title field.
+	session.DefaultTitle = sessionDescTitle.Default.(string)
 	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
 	_ = workspacememoryconfigFields
 	// workspacememoryconfigDescCredential is the schema descriptor for credential field.

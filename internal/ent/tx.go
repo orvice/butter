@@ -28,6 +28,10 @@ type Tx struct {
 	CryptoMasterKey *CryptoMasterKeyClient
 	// GitHost is the client for interacting with the GitHost builders.
 	GitHost *GitHostClient
+	// Session is the client for interacting with the Session builders.
+	Session *SessionClient
+	// SessionEvent is the client for interacting with the SessionEvent builders.
+	SessionEvent *SessionEventClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -174,6 +178,8 @@ func (tx *Tx) init() {
 	tx.ConfigResource = NewConfigResourceClient(tx.config)
 	tx.CryptoMasterKey = NewCryptoMasterKeyClient(tx.config)
 	tx.GitHost = NewGitHostClient(tx.config)
+	tx.Session = NewSessionClient(tx.config)
+	tx.SessionEvent = NewSessionEventClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)

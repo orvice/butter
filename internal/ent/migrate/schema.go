@@ -166,6 +166,71 @@ var (
 		Columns:    GitHostsColumns,
 		PrimaryKey: []*schema.Column{GitHostsColumns[0]},
 	}
+	// AdkSessionsColumns holds the columns for the "adk_sessions" table.
+	AdkSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "app_name", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString, Default: ""},
+		{Name: "state", Type: field.TypeJSON},
+		{Name: "exclusive", Type: field.TypeBool},
+		{Name: "last_read_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_update_time", Type: field.TypeTime},
+	}
+	// AdkSessionsTable holds the schema information for the "adk_sessions" table.
+	AdkSessionsTable = &schema.Table{
+		Name:       "adk_sessions",
+		Columns:    AdkSessionsColumns,
+		PrimaryKey: []*schema.Column{AdkSessionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "session_app_name_user_id_session_id",
+				Unique:  true,
+				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[2], AdkSessionsColumns[3]},
+			},
+			{
+				Name:    "session_app_name_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[3]},
+			},
+			{
+				Name:    "session_exclusive_holder",
+				Unique:  true,
+				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "exclusive",
+				},
+			},
+			{
+				Name:    "session_workspace_id_last_update_time",
+				Unique:  false,
+				Columns: []*schema.Column{AdkSessionsColumns[4], AdkSessionsColumns[9]},
+			},
+		},
+	}
+	// AdkEventsColumns holds the columns for the "adk_events" table.
+	AdkEventsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "app_name", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "timestamp", Type: field.TypeTime},
+		{Name: "event", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AdkEventsTable holds the schema information for the "adk_events" table.
+	AdkEventsTable = &schema.Table{
+		Name:       "adk_events",
+		Columns:    AdkEventsColumns,
+		PrimaryKey: []*schema.Column{AdkEventsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sessionevent_app_name_session_id_timestamp",
+				Unique:  false,
+				Columns: []*schema.Column{AdkEventsColumns[1], AdkEventsColumns[2], AdkEventsColumns[3]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -272,6 +337,8 @@ var (
 		ConfigResourcesTable,
 		CryptoMasterKeysTable,
 		GitHostsTable,
+		AdkSessionsTable,
+		AdkEventsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
@@ -300,6 +367,12 @@ func init() {
 	}
 	GitHostsTable.Annotation = &entsql.Annotation{
 		Table: "git_hosts",
+	}
+	AdkSessionsTable.Annotation = &entsql.Annotation{
+		Table: "adk_sessions",
+	}
+	AdkEventsTable.Annotation = &entsql.Annotation{
+		Table: "adk_events",
 	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",
