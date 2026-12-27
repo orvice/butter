@@ -8,6 +8,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/apitoken"
@@ -46,7 +47,7 @@ func (s *Store) List(ctx context.Context, workspaceID string) ([]*agentsv1.APITo
 	if workspaceID != "" {
 		filter["workspace_id"] = workspaceID
 	}
-	cursor, err := s.coll.Find(ctx, filter)
+	cursor, err := s.coll.Find(ctx, filter, options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}))
 	if err != nil {
 		return nil, fmt.Errorf("list api_tokens: %w", err)
 	}

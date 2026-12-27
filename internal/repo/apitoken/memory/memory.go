@@ -1,7 +1,11 @@
 package memory
 
 import (
+	"cmp"
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,9 +18,9 @@ import (
 // Store is an in-memory implementation of apitoken.Repository, primarily used
 // for tests and when no MongoDB backend is configured.
 type Store struct {
-	mu      sync.RWMutex
-	byID    map[string]*record
-	byHash  map[string]string // secret hash → id
+	mu     sync.RWMutex
+	byID   map[string]*record
+	byHash map[string]string // secret hash → id
 }
 
 type record struct {
@@ -41,6 +45,9 @@ func (s *Store) List(_ context.Context, workspaceID string) ([]*agentsv1.APIToke
 		}
 		out = append(out, proto.Clone(r.token).(*agentsv1.APIToken))
 	}
+	slices.SortFunc(out, func(a, b *agentsv1.APIToken) int {
+		return cmp.Or(a.GetCreatedAt().AsTime().Compare(b.GetCreatedAt().AsTime()), strings.Compare(a.GetId(), b.GetId()))
+	})
 	return out, nil
 }
 
@@ -57,6 +64,9 @@ func (s *Store) Get(_ context.Context, id string) (*agentsv1.APIToken, error) {
 func (s *Store) Create(_ context.Context, token *agentsv1.APIToken, secretHash string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, taken := s.byID[token.GetId()]; taken {
+		return fmt.Errorf("api token %q already exists", token.GetId())
+	}
 	s.byID[token.GetId()] = &record{token: proto.Clone(token).(*agentsv1.APIToken), secretHash: secretHash}
 	s.byHash[secretHash] = token.GetId()
 	return nil
@@ -91,10 +101,8 @@ func (s *Store) Lookup(_ context.Context, secretHash string) (*agentsv1.APIToken
 func (s *Store) TouchLastUsed(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r, ok := s.byID[id]
-	if !ok {
-		return apitoken.ErrNotFound
+	if r, ok := s.byID[id]; ok {
+		r.token.LastUsedAt = timestamppb.New(time.Now().UTC())
 	}
-	r.token.LastUsedAt = timestamppb.New(time.Now().UTC())
 	return nil
 }

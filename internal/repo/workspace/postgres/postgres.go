@@ -1,0 +1,217 @@
+// Package postgres implements workspace.Repository backed by PostgreSQL.
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"go.orx.me/apps/butter/internal/ent"
+	entworkspace "go.orx.me/apps/butter/internal/ent/workspace"
+	entmember "go.orx.me/apps/butter/internal/ent/workspacemember"
+	"go.orx.me/apps/butter/internal/postgres"
+	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
+)
+
+// Store implements workspace.Repository backed by PostgreSQL.
+type Store struct {
+	client *ent.Client
+}
+
+var _ workspacerepo.Repository = (*Store)(nil)
+
+func New(client *ent.Client) *Store { return &Store{client: client} }
+
+// EnsureIndexes is a no-op: migrations create the schema.
+func (s *Store) EnsureIndexes(context.Context) error { return nil }
+
+func mapError(op string, err error) error {
+	if _, dup := postgres.UniqueViolation(err); dup {
+		return workspacerepo.ErrAlreadyExists
+	}
+	if ent.IsNotFound(err) || postgres.ForeignKeyViolation(err) {
+		return workspacerepo.ErrNotFound
+	}
+	return fmt.Errorf("%s: %w", op, err)
+}
+
+func toWorkspace(row *ent.Workspace) *agentsv1.Workspace {
+	return &agentsv1.Workspace{
+		Id:          row.ID,
+		Name:        row.Name,
+		Slug:        row.Slug,
+		Description: row.Description,
+		CreatedAt:   timestamppb.New(row.CreatedAt),
+		UpdatedAt:   timestamppb.New(row.UpdatedAt),
+	}
+}
+
+func toMember(row *ent.WorkspaceMember) *agentsv1.WorkspaceMember {
+	return &agentsv1.WorkspaceMember{
+		WorkspaceId: row.WorkspaceID,
+		UserId:      row.UserID,
+		Role:        row.Role,
+		CreatedAt:   timestamppb.New(row.CreatedAt),
+	}
+}
+
+func toMembers(rows []*ent.WorkspaceMember) []*agentsv1.WorkspaceMember {
+	out := make([]*agentsv1.WorkspaceMember, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toMember(row))
+	}
+	return out
+}
+
+func (s *Store) ListWorkspaces(ctx context.Context) ([]*agentsv1.Workspace, error) {
+	rows, err := s.client.Workspace.Query().Order(entworkspace.BySlug()).All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list workspaces: %w", err)
+	}
+	out := make([]*agentsv1.Workspace, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toWorkspace(row))
+	}
+	return out, nil
+}
+
+func (s *Store) GetWorkspace(ctx context.Context, id string) (*agentsv1.Workspace, error) {
+	row, err := s.client.Workspace.Get(ctx, id)
+	if err != nil {
+		return nil, mapError("get workspace", err)
+	}
+	return toWorkspace(row), nil
+}
+
+func (s *Store) GetWorkspaceBySlug(ctx context.Context, slug string) (*agentsv1.Workspace, error) {
+	row, err := s.client.Workspace.Query().Where(entworkspace.Slug(slug)).Only(ctx)
+	if err != nil {
+		return nil, mapError("get workspace by slug", err)
+	}
+	return toWorkspace(row), nil
+}
+
+func (s *Store) CreateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
+	row, err := s.client.Workspace.Create().
+		SetID(ws.GetId()).
+		SetName(ws.GetName()).
+		SetSlug(ws.GetSlug()).
+		SetDescription(ws.GetDescription()).
+		SetCreatedAt(ws.GetCreatedAt().AsTime()).
+		SetUpdatedAt(ws.GetUpdatedAt().AsTime()).
+		Save(ctx)
+	if err != nil {
+		return nil, mapError("create workspace", err)
+	}
+	return toWorkspace(row), nil
+}
+
+func (s *Store) UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
+	row, err := s.client.Workspace.UpdateOneID(ws.GetId()).
+		SetName(ws.GetName()).
+		SetSlug(ws.GetSlug()).
+		SetDescription(ws.GetDescription()).
+		SetUpdatedAt(ws.GetUpdatedAt().AsTime()).
+		Save(ctx)
+	if err != nil {
+		return nil, mapError("update workspace", err)
+	}
+	return toWorkspace(row), nil
+}
+
+// DeleteWorkspace removes the memberships through their foreign key.
+func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
+	if err := s.client.Workspace.DeleteOneID(id).Exec(ctx); err != nil {
+		return mapError("delete workspace", err)
+	}
+	return nil
+}
+
+func (s *Store) CountWorkspaces(ctx context.Context) (int64, error) {
+	n, err := s.client.Workspace.Query().Count(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count workspaces: %w", err)
+	}
+	return int64(n), nil
+}
+
+func (s *Store) ListMembers(ctx context.Context, workspaceID string) ([]*agentsv1.WorkspaceMember, error) {
+	rows, err := s.client.WorkspaceMember.Query().
+		Where(entmember.WorkspaceID(workspaceID)).
+		Order(entmember.ByUserID()).
+		All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list members: %w", err)
+	}
+	return toMembers(rows), nil
+}
+
+func (s *Store) ListMembershipsForUser(ctx context.Context, userID string) ([]*agentsv1.WorkspaceMember, error) {
+	rows, err := s.client.WorkspaceMember.Query().
+		Where(entmember.UserID(userID)).
+		Order(entmember.ByWorkspaceID()).
+		All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list memberships for user: %w", err)
+	}
+	return toMembers(rows), nil
+}
+
+func (s *Store) IsMember(ctx context.Context, workspaceID, userID string) (bool, error) {
+	ok, err := s.client.WorkspaceMember.Query().
+		Where(entmember.WorkspaceID(workspaceID), entmember.UserID(userID)).
+		Exist(ctx)
+	if err != nil {
+		return false, fmt.Errorf("is member: %w", err)
+	}
+	return ok, nil
+}
+
+func (s *Store) GetMember(ctx context.Context, workspaceID, userID string) (*agentsv1.WorkspaceMember, error) {
+	row, err := s.client.WorkspaceMember.Query().
+		Where(entmember.WorkspaceID(workspaceID), entmember.UserID(userID)).
+		Only(ctx)
+	if err != nil {
+		return nil, mapError("get member", err)
+	}
+	return toMember(row), nil
+}
+
+func (s *Store) AddMember(ctx context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
+	row, err := s.client.WorkspaceMember.Create().
+		SetWorkspaceID(member.GetWorkspaceId()).
+		SetUserID(member.GetUserId()).
+		SetRole(member.GetRole()).
+		SetCreatedAt(member.GetCreatedAt().AsTime()).
+		Save(ctx)
+	if err != nil {
+		return nil, mapError("add member", err)
+	}
+	return toMember(row), nil
+}
+
+func (s *Store) UpdateMember(ctx context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
+	// Updating nothing is not an error here: GetMember then finds nothing.
+	if err := s.client.WorkspaceMember.Update().
+		Where(entmember.WorkspaceID(member.GetWorkspaceId()), entmember.UserID(member.GetUserId())).
+		SetRole(member.GetRole()).
+		Exec(ctx); err != nil {
+		return nil, mapError("update member", err)
+	}
+	return s.GetMember(ctx, member.GetWorkspaceId(), member.GetUserId())
+}
+
+func (s *Store) RemoveMember(ctx context.Context, workspaceID, userID string) error {
+	n, err := s.client.WorkspaceMember.Delete().
+		Where(entmember.WorkspaceID(workspaceID), entmember.UserID(userID)).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("remove member: %w", err)
+	}
+	if n == 0 {
+		return workspacerepo.ErrNotFound
+	}
+	return nil
+}

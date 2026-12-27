@@ -5,7 +5,6 @@ package oncetest
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"reflect"
 	"sync"
@@ -15,8 +14,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 // Repository is the shape the state repositories have in common.
@@ -107,24 +104,4 @@ func Redis(t *testing.T) *redis.Client {
 		t.Fatalf("ping redis: %v", err)
 	}
 	return rdb
-}
-
-// Mongo returns a throwaway database on the server BUTTER_TEST_MONGO_URI
-// names, or skips the test.
-func Mongo(t *testing.T) *mongo.Database {
-	t.Helper()
-	uri := os.Getenv("BUTTER_TEST_MONGO_URI")
-	if uri == "" {
-		t.Skip("BUTTER_TEST_MONGO_URI not set; skipping mongo integration test")
-	}
-	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetTimeout(10 * time.Second))
-	if err != nil {
-		t.Fatalf("connect mongo: %v", err)
-	}
-	db := client.Database(fmt.Sprintf("butter_once_test_%d", time.Now().UnixNano()))
-	t.Cleanup(func() {
-		_ = db.Drop(context.Background())
-		_ = client.Disconnect(context.Background())
-	})
-	return db
 }

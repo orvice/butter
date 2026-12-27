@@ -14,7 +14,7 @@ func (GitHost) Annotations() []schema.Annotation { return table("git_hosts") }
 func (GitHost) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
-		sortedString("name"),
+		field.String("name").Annotations(byteOrder),
 		payload("spec"),
 	}
 }
