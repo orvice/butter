@@ -1,5 +1,5 @@
 // Package repotest is a conformance suite for githost.Repository
-// implementations: the memory and mongo backends must behave identically
+// implementations: every backend must behave identically
 // through this seam (issue #214).
 package repotest
 
@@ -81,6 +81,35 @@ func Run(t *testing.T, factory Factory) {
 		}
 		if len(hosts) != 2 || hosts[0].GetName() != "Alpha GitHub" || hosts[1].GetName() != "Zeta GitLab" {
 			t.Fatalf("unexpected list: %v", hosts)
+		}
+	})
+
+	t.Run("ListOrdersNamesByByteValue", func(t *testing.T) {
+		repo := factory(t)
+		create(t, repo, "gh-1", "alpha")
+		create(t, repo, "gh-2", "Beta")
+		hosts, err := repo.List(ctx)
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		if len(hosts) != 2 || hosts[0].GetName() != "Beta" || hosts[1].GetName() != "alpha" {
+			t.Fatalf("unexpected list: %v", hosts)
+		}
+	})
+
+	t.Run("NULCharacterRoundTrips", func(t *testing.T) {
+		repo := factory(t)
+		host := newHost("gh-1", "GitHub.com")
+		host.WebBaseUrl = "https://github.com/\x00"
+		if _, err := repo.Create(ctx, host); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		got, err := repo.Get(ctx, "gh-1")
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if got.GetWebBaseUrl() != host.GetWebBaseUrl() {
+			t.Fatalf("url = %q, want %q", got.GetWebBaseUrl(), host.GetWebBaseUrl())
 		}
 	})
 

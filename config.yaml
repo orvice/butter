@@ -47,6 +47,26 @@ mongo_uri: "mongodb://localhost:27017"
 mongo_db: "butter"
 storage_backend: "mongo"
 
+# PostgreSQL pool for storage_backend "postgres". Work in progress: the backend
+# connects and migrates, then refuses to start because most repositories have no
+# PostgreSQL implementation yet. The connection is a butterfly core database:
+#
+# store:
+#   db:
+#     butter:
+#       driver: "postgres"
+#       host: "localhost"
+#       port: 5432
+#       user: "butter"
+#       password: "..."
+#       db_name: "butter"
+#       ssl_mode: "disable"
+postgres:
+  store: "butter"          # key under store.db
+  max_open_conns: 20       # per Pod; keep Pods x this under max_connections
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
+
 # Redis for dashboard auth sessions and agent selection persistence
 redis_addr: "localhost:6379"
 redis_password: ""
