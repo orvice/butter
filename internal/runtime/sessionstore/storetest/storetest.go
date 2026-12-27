@@ -216,6 +216,43 @@ func Run(t *testing.T, factory Factory) {
 		}
 	})
 
+	t.Run("StateBelongsToTheHolderWhoseTurnWroteIt", func(t *testing.T) {
+		s := factory(t)
+		shared := sessionshare.Allow(ctx)
+		holders := []string{"alice", "bob", "carol"}
+		load := func(user string) session.Session {
+			return get(t, s, session.GetRequest{AppName: "app", UserID: user, SessionID: "group"})
+		}
+		for _, user := range holders {
+			create(shared, t, s, "app", user, "group", nil)
+		}
+		for i, user := range holders {
+			before := map[string]time.Time{}
+			for _, other := range holders {
+				before[other] = load(other).LastUpdateTime()
+			}
+			evt := textEvent(user, base.Add(time.Duration(i)*time.Second))
+			evt.Actions.StateDelta = map[string]any{"binding": "of-" + user}
+			if err := s.AppendEvent(shared, load(user), evt); err != nil {
+				t.Fatalf("AppendEvent for %s: %v", user, err)
+			}
+			for _, other := range holders {
+				if moved := !load(other).LastUpdateTime().Equal(before[other]); moved != (other == user) {
+					t.Errorf("after %s's turn, LastUpdateTime of %s moved = %v", user, other, moved)
+				}
+			}
+		}
+		for _, user := range holders {
+			got := load(user)
+			if state := stateOf(got); !reflect.DeepEqual(state, map[string]any{"binding": "of-" + user}) {
+				t.Errorf("state of %s = %v, want only its own", user, state)
+			}
+			if seen := texts(got); !reflect.DeepEqual(seen, holders) {
+				t.Errorf("%s sees %v, want the whole conversation", user, seen)
+			}
+		}
+	})
+
 	t.Run("Titles", func(t *testing.T) {
 		s := factory(t)
 		before := create(ctx, t, s, "app", "u", "s", nil).LastUpdateTime()
@@ -318,6 +355,48 @@ func Run(t *testing.T, factory Factory) {
 		create(ctx, t, s, "app", "u2", "s", nil)
 		if got := texts(get(t, s, session.GetRequest{AppName: "app", UserID: "u2", SessionID: "s"})); len(got) != 0 {
 			t.Fatalf("a new holder of the ID reads %v", got)
+		}
+	})
+
+	t.Run("DeleteConversationRemovesEveryHolder", func(t *testing.T) {
+		s := factory(t)
+		shared := sessionshare.Allow(ctx)
+		say := func(app, user, id string) {
+			t.Helper()
+			evt := textEvent("from "+user, base)
+			evt.Actions.StateDelta = map[string]any{"k": user}
+			if err := s.AppendEvent(shared, create(shared, t, s, app, user, id, nil), evt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		say("app", "alice", "group")
+		say("app", "bob", "group")
+		say("app", "alice", "other")
+		say("app2", "alice", "group")
+
+		if err := s.DeleteConversation(ctx, "app", "group"); err != nil {
+			t.Fatalf("DeleteConversation: %v", err)
+		}
+		for _, user := range []string{"alice", "bob"} {
+			if _, err := s.Get(ctx, &session.GetRequest{AppName: "app", UserID: user, SessionID: "group"}); !errors.Is(err, sessionstore.ErrSessionNotFound) {
+				t.Errorf("Get for %s: err = %v, want ErrSessionNotFound", user, err)
+			}
+		}
+		for _, kept := range []session.GetRequest{
+			{AppName: "app", UserID: "alice", SessionID: "other"},
+			{AppName: "app2", UserID: "alice", SessionID: "group"},
+		} {
+			if got := texts(get(t, s, kept)); !reflect.DeepEqual(got, []string{"from alice"}) {
+				t.Errorf("%s/%s kept %v", kept.AppName, kept.SessionID, got)
+			}
+		}
+		create(shared, t, s, "app", "bob", "group", nil)
+		fresh := get(t, s, session.GetRequest{AppName: "app", UserID: "bob", SessionID: "group"})
+		if len(texts(fresh)) != 0 || len(stateOf(fresh)) != 0 {
+			t.Errorf("starting over finds messages %v and state %v", texts(fresh), stateOf(fresh))
+		}
+		if err := s.DeleteConversation(ctx, "app", "never-existed"); err != nil {
+			t.Errorf("a conversation nobody holds: %v", err)
 		}
 	})
 }

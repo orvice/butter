@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/adk/v2/plugin"
-	"google.golang.org/adk/v2/session"
 
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	systemagent "go.orx.me/apps/butter/internal/agent/system"
@@ -64,6 +63,7 @@ import (
 	planedeliveryrepo "go.orx.me/apps/butter/internal/runtime/plane"
 	planediagnosticrepo "go.orx.me/apps/butter/internal/runtime/plane"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/workstation"
 )
@@ -71,7 +71,7 @@ import (
 // BootstrapResult holds the services created during bootstrap.
 type BootstrapResult struct {
 	RunnerSvc           *runner.Service
-	SessionSvc          session.Service
+	SessionSvc          sessionstore.Store
 	AutomationEngine    *internalautomation.Engine
 	AutomationScheduler *internalautomation.Scheduler
 	AutomationDefRepo   internalautomation.DefinitionRepo

@@ -252,6 +252,8 @@ debug 默认值。
 `/clear`（仅 controller）。`/agent <agent_id>` 与 `/agent reset` 切换或复位；切换 Agent
 会切到该 Agent 自己的历史（切回可恢复），切换 Model 则保留当前对话。选择存在
 Redis，重启后仍然有效；候选列表被改动后失效的选择会自动回落到默认值。
+`/clear` 删除当前会话的全部消息和每位成员的会话状态，下一条消息从空会话开始；长期记忆、
+Agent / Model 选择和其他 Agent 的历史不受影响。
 
 **已知降级**：BotFather 的 Group Privacy 打开时，Bot 在群里只能收到命令和回复，
 `ALL` 触发模式看不到普通消息。Butter 只能诊断并提示，无法代为关闭——请在 BotFather

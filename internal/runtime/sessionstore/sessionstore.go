@@ -23,6 +23,9 @@ var ErrSessionNotFound = errors.New("session not found")
 type Store interface {
 	session.Service
 
+	// DeleteConversation removes a session ID for everyone: its events and
+	// every holder's session. Delete removes the events and one holder's.
+	DeleteConversation(ctx context.Context, appName, sessionID string) error
 	// CountSessions returns the number of stored sessions.
 	CountSessions(ctx context.Context) (int64, error)
 	// SetSessionTitle sets the title without touching LastUpdateTime, so a

@@ -189,6 +189,19 @@ func (s *Store) Delete(_ context.Context, req *session.DeleteRequest) error {
 	return nil
 }
 
+func (s *Store) DeleteConversation(_ context.Context, appName, sessionID string) error {
+	conv := conversation{appName, sessionID}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key := range s.sessions {
+		if key.conversation == conv {
+			delete(s.sessions, key)
+		}
+	}
+	delete(s.events, conv)
+	return nil
+}
+
 func (s *Store) AppendEvent(_ context.Context, sess session.Session, evt *session.Event) error {
 	now := time.Now()
 	if evt.Timestamp.IsZero() {

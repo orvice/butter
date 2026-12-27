@@ -553,6 +553,25 @@ func (s *Service) Delete(ctx context.Context, req *session.DeleteRequest) error 
 	return nil
 }
 
+func (s *Service) DeleteConversation(ctx context.Context, appName, sessionID string) error {
+	conversation := bson.M{"app_name": appName, "session_id": sessionID}
+	sessions, err := s.sessions.DeleteMany(ctx, conversation)
+	if err != nil {
+		return fmt.Errorf("deleting sessions: %w", err)
+	}
+	events, err := s.events.DeleteMany(ctx, conversation)
+	if err != nil {
+		return fmt.Errorf("deleting events: %w", err)
+	}
+	log.FromContext(ctx).Info("conversation deleted",
+		"app_name", appName,
+		"session_id", sessionID,
+		"sessions_deleted", sessions.DeletedCount,
+		"events_deleted", events.DeletedCount,
+	)
+	return nil
+}
+
 func (s *Service) AppendEvent(ctx context.Context, sess session.Session, evt *session.Event) error {
 	logger := log.FromContext(ctx)
 
