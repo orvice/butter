@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"google.golang.org/adk/v2/session"
@@ -82,6 +83,51 @@ func TestCreate_SharedHoldersShareOneConversation(t *testing.T) {
 	// A caller-chosen ID still cannot join the shared conversation.
 	if _, err := create(context.Background(), svc, "telegram", "intruder", "tg:c:d:d1:a"); !errors.Is(err, sessionshare.ErrIDTaken) {
 		t.Fatalf("intruder: err = %v, want ErrIDTaken", err)
+	}
+}
+
+// Holders of one session ID share its events, but state is each holder's own:
+// what a member's turn writes must be there on that member's next turn, and
+// must not land on anyone else.
+func TestAppendEvent_StateBelongsToTheHolderWhoseTurnWroteIt(t *testing.T) {
+	db := testDB(t)
+	svc := newService(t, db)
+	shared := sessionshare.Allow(context.Background())
+	const app, sid = "ops-topic", "tg:c:d:d1:a"
+	members := []string{"111", "222", "333"}
+
+	for _, user := range members {
+		if _, err := create(shared, svc, app, user, sid); err != nil {
+			t.Fatalf("member %s: %v", user, err)
+		}
+	}
+	// Each member takes one turn, on a session loaded the way the runner does.
+	for _, user := range members {
+		before := map[string]time.Time{}
+		for _, other := range members {
+			before[other] = getSession(t, svc, app, other, sid).LastUpdateTime()
+		}
+		evt := textEvent("from " + user)
+		evt.Actions.StateDelta = map[string]any{"binding": "of-" + user}
+		if err := svc.AppendEvent(shared, getSession(t, svc, app, user, sid), evt); err != nil {
+			t.Fatalf("AppendEvent for %s: %v", user, err)
+		}
+		for _, other := range members {
+			moved := !getSession(t, svc, app, other, sid).LastUpdateTime().Equal(before[other])
+			if moved != (other == user) {
+				t.Errorf("after %s's turn, last_update_time of %s moved = %v", user, other, moved)
+			}
+		}
+	}
+
+	for _, user := range members {
+		got := getSession(t, svc, app, user, sid)
+		if v, err := got.State().Get("binding"); err != nil || v != "of-"+user {
+			t.Errorf("binding of %s = %v (err %v), want its own", user, v, err)
+		}
+		if n := got.Events().Len(); n != len(members) {
+			t.Errorf("%s sees %d events, want all %d of the shared conversation", user, n, len(members))
+		}
 	}
 }
 
