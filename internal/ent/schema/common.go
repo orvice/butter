@@ -5,7 +5,10 @@
 //     column plus a unique index that starts with workspace_id.
 //   - Every field a query filters, sorts or enforces uniqueness on is its own
 //     column. The rest of the message is kept in a payload column.
-//   - Strings that queries sort by use sortedString, so the order matches Go's.
+//   - Strings that queries sort by are annotated byteOrder, to match Go's order.
+//   - A foreign key, with ON DELETE CASCADE, only from rows that mean nothing
+//     without their parent, such as a workspace's members. Resources that refer
+//     to each other are guarded in the services, which name what still refers.
 package schema
 
 import (
@@ -26,11 +29,9 @@ func payload(name string) ent.Field {
 		SchemaType(map[string]string{dialect.Postgres: "json"})
 }
 
-// sortedString is a string column ordered by byte value, as Go compares
-// strings, whatever the database's default collation is.
-func sortedString(name string) ent.Field {
-	return field.String(name).Annotations(entsql.Annotation{Collation: "C"})
-}
+// byteOrder makes a string column sort by byte value, as Go compares strings,
+// whatever the database's default collation is.
+var byteOrder = entsql.Annotation{Collation: "C"}
 
 func table(name string) []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: name}}

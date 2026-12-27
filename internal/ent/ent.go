@@ -12,7 +12,11 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/githost"
+	"go.orx.me/apps/butter/internal/ent/user"
+	"go.orx.me/apps/butter/internal/ent/workspace"
+	"go.orx.me/apps/butter/internal/ent/workspacemember"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -73,7 +77,11 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			githost.Table: githost.ValidColumn,
+			apitoken.Table:        apitoken.ValidColumn,
+			githost.Table:         githost.ValidColumn,
+			user.Table:            user.ValidColumn,
+			workspace.Table:       workspace.ValidColumn,
+			workspacemember.Table: workspacemember.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

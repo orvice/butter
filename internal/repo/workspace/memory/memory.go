@@ -15,8 +15,8 @@ import (
 // the default storage backend.
 type Store struct {
 	mu         sync.RWMutex
-	workspaces map[string]*agentsv1.Workspace          // id -> workspace
-	bySlug     map[string]string                       // slug -> id
+	workspaces map[string]*agentsv1.Workspace                  // id -> workspace
+	bySlug     map[string]string                               // slug -> id
 	members    map[string]map[string]*agentsv1.WorkspaceMember // workspaceID -> userID -> member
 }
 
@@ -91,6 +91,7 @@ func (s *Store) UpdateWorkspace(_ context.Context, ws *agentsv1.Workspace) (*age
 		s.bySlug[ws.GetSlug()] = ws.GetId()
 	}
 	stored := proto.Clone(ws).(*agentsv1.Workspace)
+	stored.CreatedAt = existing.GetCreatedAt()
 	s.workspaces[stored.GetId()] = stored
 	return proto.Clone(stored).(*agentsv1.Workspace), nil
 }
@@ -189,15 +190,11 @@ func (s *Store) AddMember(_ context.Context, member *agentsv1.WorkspaceMember) (
 func (s *Store) UpdateMember(_ context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	bucket, ok := s.members[member.GetWorkspaceId()]
+	stored, ok := s.members[member.GetWorkspaceId()][member.GetUserId()]
 	if !ok {
 		return nil, workspacerepo.ErrNotFound
 	}
-	if _, ok := bucket[member.GetUserId()]; !ok {
-		return nil, workspacerepo.ErrNotFound
-	}
-	stored := proto.Clone(member).(*agentsv1.WorkspaceMember)
-	bucket[stored.GetUserId()] = stored
+	stored.Role = member.GetRole()
 	return proto.Clone(stored).(*agentsv1.WorkspaceMember), nil
 }
 

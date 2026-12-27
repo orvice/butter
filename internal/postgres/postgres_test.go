@@ -1,13 +1,16 @@
 package postgres_test
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"strings"
 	"sync"
 	"testing"
+
+	"ariga.io/atlas/sql/migrate"
+	atlas "ariga.io/atlas/sql/postgres"
+	"ariga.io/atlas/sql/schema"
 
 	"go.orx.me/apps/butter/internal/ent"
 	"go.orx.me/apps/butter/internal/postgres"
@@ -35,18 +38,49 @@ func TestMigrateConcurrently(t *testing.T) {
 }
 
 // A schema change without `make migration` would otherwise show up only as a
-// failing query.
+// failing query. Both sides are built and read back, because PostgreSQL
+// rewrites expressions such as a partial index's predicate.
 func TestMigrationsMatchSchema(t *testing.T) {
-	client, _ := pgtest.New(t)
-	var pending bytes.Buffer
-	if err := client.Schema.WriteTo(context.Background(), &pending); err != nil {
+	ctx := context.Background()
+	inspect := func(db *sql.DB) (migrate.Driver, *schema.Schema) {
+		t.Helper()
+		drv, err := atlas.Open(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := drv.InspectSchema(ctx, "", &schema.InspectOptions{Exclude: []string{"goose_db_version"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found.Name = "" // each test database is a schema with its own name
+		return drv, found
+	}
+	_, migratedDB := pgtest.New(t)
+	declaredDB := pgtest.NewDB(t)
+	if err := postgres.NewClient(declaredDB).Schema.Create(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range strings.Split(pending.String(), "\n") {
-		if line = strings.TrimSpace(line); line != "" && line != "BEGIN;" && line != "COMMIT;" {
-			t.Fatalf("internal/ent/schema differs from the migrations; run `make migration NAME=...`:\n%s", &pending)
-		}
+	drv, migrated := inspect(migratedDB)
+	_, declared := inspect(declaredDB)
+	if len(declared.Tables) == 0 {
+		t.Fatal("found no declared tables")
 	}
+	changes, err := drv.SchemaDiff(migrated, declared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) == 0 {
+		return
+	}
+	plan, err := drv.PlanChanges(ctx, "drift", changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var missing strings.Builder
+	for _, c := range plan.Changes {
+		missing.WriteString(c.Cmd + ";\n")
+	}
+	t.Fatalf("internal/ent/schema differs from the migrations; run `make migration NAME=...`:\n%s", missing.String())
 }
 
 func createHost(ctx context.Context, c *ent.GitHostClient, id string) error {

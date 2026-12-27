@@ -19,10 +19,12 @@ var ErrNotFound = errors.New("api token not found")
 // at create time. Authentication is performed via Lookup using the SHA-256
 // hash of the bearer secret.
 type Repository interface {
-	// List returns tokens scoped to the given workspace. Pass an empty string
-	// to list every token across all workspaces (admin/internal use).
+	// List returns the given workspace's tokens, oldest first and including
+	// revoked ones. Pass an empty string to list every token across all
+	// workspaces (admin/internal use).
 	List(ctx context.Context, workspaceID string) ([]*agentsv1.APIToken, error)
 	Get(ctx context.Context, id string) (*agentsv1.APIToken, error)
+	// Create fails when the ID is taken.
 	Create(ctx context.Context, token *agentsv1.APIToken, secretHash string) error
 	Revoke(ctx context.Context, id string) (*agentsv1.APIToken, error)
 	// Lookup returns the token whose secret hash matches the argument or
@@ -30,7 +32,8 @@ type Repository interface {
 	// returned token carries its WorkspaceId so the auth middleware can scope
 	// the request to the right workspace.
 	Lookup(ctx context.Context, secretHash string) (*agentsv1.APIToken, error)
-	// TouchLastUsed updates the last_used_at timestamp for the given token.
+	// TouchLastUsed updates the last_used_at timestamp for the given token, if
+	// it exists.
 	// Failures should be logged but not propagated to the caller of auth.
 	TouchLastUsed(ctx context.Context, id string) error
 }

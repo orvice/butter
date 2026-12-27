@@ -2,8 +2,19 @@
 
 package ent
 
+import (
+	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/schema"
+)
+
 // The init function reads all schema descriptors with runtime code
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	apitokenFields := schema.APIToken{}.Fields()
+	_ = apitokenFields
+	// apitokenDescRevoked is the schema descriptor for revoked field.
+	apitokenDescRevoked := apitokenFields[8].Descriptor()
+	// apitoken.DefaultRevoked holds the default value on creation for the revoked field.
+	apitoken.DefaultRevoked = apitokenDescRevoked.Default.(bool)
 }

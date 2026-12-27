@@ -125,16 +125,20 @@ func (s *Store) CreateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*a
 }
 
 func (s *Store) UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
-	doc := protoToWorkspace(ws)
-	res, err := s.workspaces.ReplaceOne(ctx, bson.M{"_id": doc.ID}, doc)
+	in := protoToWorkspace(ws)
+	var doc workspaceDoc
+	err := s.workspaces.FindOneAndUpdate(ctx, bson.M{"_id": in.ID},
+		bson.M{"$set": bson.M{"name": in.Name, "slug": in.Slug, "description": in.Description, "updated_at": in.UpdatedAt}},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&doc)
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
 			return nil, workspacerepo.ErrAlreadyExists
 		}
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, workspacerepo.ErrNotFound
+		}
 		return nil, fmt.Errorf("update workspace: %w", err)
-	}
-	if res.MatchedCount == 0 {
-		return nil, workspacerepo.ErrNotFound
 	}
 	return workspaceToProto(&doc), nil
 }
@@ -217,6 +221,9 @@ func (s *Store) GetMember(ctx context.Context, workspaceID, userID string) (*age
 
 func (s *Store) AddMember(ctx context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
 	doc := protoToMember(member)
+	if _, err := s.GetWorkspace(ctx, doc.WorkspaceID); err != nil {
+		return nil, err
+	}
 	if _, err := s.members.InsertOne(ctx, doc); err != nil {
 		if mongo.IsDuplicateKeyError(err) {
 			return nil, workspacerepo.ErrAlreadyExists
