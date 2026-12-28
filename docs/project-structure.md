@@ -21,7 +21,7 @@ butter/
 │   ├── dashboard-api-gap.md
 │   ├── design-daemon-agent.md
 │   ├── design-dashboard-chat-async.md
-│   ├── postgres-migration-analysis.md
+│   ├── postgres.md
 │   ├── prd-workspace-agent-git-content.md
 │   ├── project-structure.md
 │   ├── repo-binding-migration.md

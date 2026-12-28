@@ -659,13 +659,13 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 - Telegram：`telegram_channels` / `telegram_destinations` / `telegram_processing_records`、平台设置和数据库主密钥集合；Bot credential 不进入 proto 响应。
 - Repository binding：Git host、workspace binding、缓存、Agent Content snapshot 与 Agent lifecycle operation 集合。
 
-后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时全部用内存仓库，不连接 MongoDB，进程重启后数据丢失。`"postgres"` 时全部走 PostgreSQL（自动执行迁移），一次性的登录与安装状态放 Redis，会话图片、Skill 内容和 Agent 文件放 S3，缺少任一 bucket 配置则拒绝启动。所有后端都需要 Redis（dashboard 登录会话、队列、租约）。
+后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时全部用内存仓库，不连接 MongoDB，进程重启后数据丢失。`"postgres"` 时全部走 PostgreSQL（自动执行迁移），一次性的登录与安装状态放 Redis，会话图片、Skill 内容和 Agent 文件放 S3，缺少任一 bucket 配置则拒绝启动（配置、切换与运维见 [postgres.md](postgres.md)，决策见 [ADR-0021](adr/0021-postgresql-storage-backend.md)）。所有后端都需要 Redis（dashboard 登录会话、队列、租约）。
 
 Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不可用时登录/session 校验会失败。
 
 ## 运维面板与可观测性
 
-- `DashboardService.GetOverview` 实时探活 MongoDB / Redis / Runner（带 latency），聚合所有 counts。
+- `DashboardService.GetOverview` 实时探活存储数据库 / Redis / Runner（带 latency），聚合所有 counts。
 - `GetActivityFeed` 从 `invocations` 集合派生最近活动。
 - `GetAutomationRunTimeseries` 用 `automation_runs` 的时间范围查询 + bucket 聚合（1D=1h / 7D=1d / 30D=1d）。
 - Automation list/detail 页直接读取 `automations`、`automation_runs` 和 `automation_step_runs`，展示 workflow 配置、手动 run 和 step 级历史。
