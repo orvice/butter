@@ -13,6 +13,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"go.orx.me/apps/butter/internal/ent/agent"
+	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
+	"go.orx.me/apps/butter/internal/ent/agentfile"
+	"go.orx.me/apps/butter/internal/ent/agentfilespace"
+	"go.orx.me/apps/butter/internal/ent/agentfileversion"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
@@ -20,16 +24,20 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
+	"go.orx.me/apps/butter/internal/ent/skill"
+	"go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
+	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -92,22 +100,30 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			apitoken.Table:              apitoken.ValidColumn,
 			agent.Table:                 agent.ValidColumn,
+			agentcontentsnapshot.Table:  agentcontentsnapshot.ValidColumn,
+			agentfile.Table:             agentfile.ValidColumn,
+			agentfilespace.Table:        agentfilespace.ValidColumn,
+			agentfileversion.Table:      agentfileversion.ValidColumn,
 			barkdestination.Table:       barkdestination.ValidColumn,
 			butterbox.Table:             butterbox.ValidColumn,
 			configresource.Table:        configresource.ValidColumn,
 			cryptomasterkey.Table:       cryptomasterkey.ValidColumn,
 			githost.Table:               githost.ValidColumn,
 			invocation.Table:            invocation.ValidColumn,
+			mcpoauthconnection.Table:    mcpoauthconnection.ValidColumn,
 			planediagnostic.Table:       planediagnostic.ValidColumn,
 			repocachefile.Table:         repocachefile.ValidColumn,
 			repocachesnapshot.Table:     repocachesnapshot.ValidColumn,
 			session.Table:               session.ValidColumn,
 			sessionblob.Table:           sessionblob.ValidColumn,
 			sessionevent.Table:          sessionevent.ValidColumn,
+			skill.Table:                 skill.ValidColumn,
+			skillresource.Table:         skillresource.ValidColumn,
 			user.Table:                  user.ValidColumn,
 			workspace.Table:             workspace.ValidColumn,
 			workspacemember.Table:       workspacemember.ValidColumn,
 			workspacememoryconfig.Table: workspacememoryconfig.ValidColumn,
+			workspacerepobinding.Table:  workspacerepobinding.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

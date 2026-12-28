@@ -247,6 +247,28 @@ func Run(t *testing.T, factory Factory) {
 		}
 	})
 
+	t.Run("WebhookSecretBelongsToTheBinding", func(t *testing.T) {
+		repo := factory(t)
+		if err := repo.SetWebhookSecret(ctx, "ws-a", "sealed"); !errors.Is(err, repobindingrepo.ErrNotFound) {
+			t.Fatalf("SetWebhookSecret without binding: err = %v, want ErrNotFound", err)
+		}
+		if _, err := repo.GetWebhookSecret(ctx, "ws-a"); !errors.Is(err, repobindingrepo.ErrNotFound) {
+			t.Fatalf("GetWebhookSecret without binding: err = %v, want ErrNotFound", err)
+		}
+		forged := newBinding()
+		forged.WebhookSecretSet = true
+		if stored, err := repo.Put(ctx, "ws-a", forged); err != nil || stored.GetWebhookSecretSet() {
+			t.Fatalf("Put = %v, %v; webhook_secret_set must be derived from stored state", stored, err)
+		}
+		if err := repo.SetWebhookSecret(ctx, "ws-a", "sealed"); err != nil {
+			t.Fatalf("SetWebhookSecret: %v", err)
+		}
+		stored := put(t, repo, "ws-a")
+		if secret, err := repo.GetWebhookSecret(ctx, "ws-a"); err != nil || secret != "sealed" || !stored.GetWebhookSecretSet() {
+			t.Fatalf("Put dropped the webhook secret: %q, %v, set=%v", secret, err, stored.GetWebhookSecretSet())
+		}
+	})
+
 	t.Run("WebhookSecretLifecycle", func(t *testing.T) {
 		repo := factory(t)
 		put(t, repo, "ws-a")

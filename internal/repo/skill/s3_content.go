@@ -103,12 +103,17 @@ func (s *s3ContentStore) Delete(ctx context.Context, keys []string) error {
 		for _, key := range keys[start:end] {
 			objects = append(objects, types.ObjectIdentifier{Key: aws.String(s.fullKey(key))})
 		}
-		_, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+		out, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
 			Bucket: aws.String(s.bucket),
 			Delete: &types.Delete{Objects: objects, Quiet: aws.Bool(true)},
 		})
 		if err != nil {
 			return fmt.Errorf("delete skill contents: %w", err)
+		}
+		// The request succeeds even when S3 refuses single keys.
+		if len(out.Errors) > 0 {
+			first := out.Errors[0]
+			return fmt.Errorf("delete skill contents: %d refused, first %q: %s", len(out.Errors), aws.ToString(first.Key), aws.ToString(first.Message))
 		}
 	}
 	return nil

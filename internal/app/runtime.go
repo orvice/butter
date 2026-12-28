@@ -137,17 +137,34 @@ func setupAgentFileContentStore(ctx context.Context, cfg *config.AppConfig) agen
 	return agentfile.NewS3ContentStore(bucket, client, cfg.AgentFiles.KeyPrefix)
 }
 
-// setupSessionObjects opens the bucket for the binary parts of messages. The
-// PostgreSQL backend has nowhere else to put them, so there is no fallback.
-func setupSessionObjects(cfg *config.AppConfig) (objectstore.Store, error) {
-	if cfg.Sessions.S3Bucket == "" {
-		return nil, errors.New(`storage backend "postgres" needs sessions.s3_bucket, for the images in conversations`)
+// requiredBucket opens the bucket that setting names. The PostgreSQL backend
+// has no fallback for content it does not keep: it would be gone after a
+// restart, and what refers to it would not.
+func requiredBucket(setting, key, what string) (objectstore.S3Client, string, error) {
+	if key == "" {
+		return nil, "", fmt.Errorf("storage backend \"postgres\" needs %s, for %s", setting, what)
 	}
-	client, bucket, ok := registeredS3(cfg.Sessions.S3Bucket)
+	client, bucket, ok := registeredS3(key)
 	if !ok {
-		return nil, fmt.Errorf("sessions.s3_bucket: no S3 client is configured under store.s3.%s", cfg.Sessions.S3Bucket)
+		return nil, "", fmt.Errorf("%s: no S3 client is configured under store.s3.%s", setting, key)
+	}
+	return client, bucket, nil
+}
+
+func setupSessionObjects(cfg *config.AppConfig) (objectstore.Store, error) {
+	client, bucket, err := requiredBucket("sessions.s3_bucket", cfg.Sessions.S3Bucket, "the images in conversations")
+	if err != nil {
+		return nil, err
 	}
 	return objectstore.NewS3(client, bucket, cfg.Sessions.KeyPrefix), nil
+}
+
+// checkPostgresBuckets reports every bucket the PostgreSQL backend lacks.
+func checkPostgresBuckets(cfg *config.AppConfig) error {
+	_, sessions := setupSessionObjects(cfg)
+	_, _, skills := requiredBucket("skills.s3_bucket", cfg.Skills.S3Bucket, "the files of skills")
+	_, _, files := requiredBucket("agent_files.s3_bucket", cfg.AgentFiles.S3Bucket, "the text of agent files")
+	return errors.Join(sessions, skills, files)
 }
 
 // setupSkillContentStore builds the skill.ContentStore from cfg.Skills.

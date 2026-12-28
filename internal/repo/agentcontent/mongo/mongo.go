@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -91,6 +93,12 @@ func (s *Store) PutSnapshot(ctx context.Context, workspaceID string, snapshot ag
 		return errors.New("snapshot commit SHA is required")
 	}
 
+	// An entry left from storing the same commit before would make the snapshot
+	// count as incomplete.
+	stale := bson.M{"workspace_id": workspaceID, "commit_sha": snapshot.CommitSHA, "agent_id": bson.M{"$nin": slices.AppendSeq([]string{}, maps.Keys(snapshot.Entries))}}
+	if _, err := s.entries.DeleteMany(ctx, stale); err != nil {
+		return fmt.Errorf("delete stale Agent Content entries (workspace %q, commit %q): %w", workspaceID, snapshot.CommitSHA, err)
+	}
 	for agentID, content := range snapshot.Entries {
 		doc := entryDoc{
 			ID:                documentID(workspaceID, snapshot.CommitSHA, agentID),

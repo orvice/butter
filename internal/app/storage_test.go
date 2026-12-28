@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"go.orx.me/apps/butter/internal/config"
@@ -41,10 +42,17 @@ func TestOpenStorageRefusesUnfinishedAndUnknownBackends(t *testing.T) {
 	}
 }
 
-func TestPostgresNeedsABucketForConversations(t *testing.T) {
+func TestPostgresNeedsBuckets(t *testing.T) {
 	for name, bucket := range map[string]string{"none": "", "not configured": "nope"} {
-		if _, err := setupSessionObjects(&config.AppConfig{Sessions: config.SessionsConfig{S3Bucket: bucket}}); err == nil {
-			t.Errorf("%s: the backend would start without a place for images", name)
+		err := checkPostgresBuckets(&config.AppConfig{
+			Sessions:   config.SessionsConfig{S3Bucket: bucket},
+			Skills:     config.SkillsConfig{S3Bucket: bucket},
+			AgentFiles: config.AgentFilesConfig{S3Bucket: bucket},
+		})
+		for _, setting := range []string{"sessions.s3_bucket", "skills.s3_bucket", "agent_files.s3_bucket"} {
+			if err == nil || !strings.Contains(err.Error(), setting) {
+				t.Errorf("%s: %v does not name %s", name, err, setting)
+			}
 		}
 	}
 }

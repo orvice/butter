@@ -64,6 +64,113 @@ var (
 			},
 		},
 	}
+	// AgentContentSnapshotsColumns holds the columns for the "agent_content_snapshots" table.
+	AgentContentSnapshotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "commit_sha", Type: field.TypeString},
+		{Name: "entries", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AgentContentSnapshotsTable holds the schema information for the "agent_content_snapshots" table.
+	AgentContentSnapshotsTable = &schema.Table{
+		Name:       "agent_content_snapshots",
+		Columns:    AgentContentSnapshotsColumns,
+		PrimaryKey: []*schema.Column{AgentContentSnapshotsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentcontentsnapshot_workspace_id_commit_sha",
+				Unique:  true,
+				Columns: []*schema.Column{AgentContentSnapshotsColumns[1], AgentContentSnapshotsColumns[2]},
+			},
+		},
+	}
+	// AgentFilesColumns holds the columns for the "agent_files" table.
+	AgentFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "path", Type: field.TypeString, Collation: "C"},
+		{Name: "metadata", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "version", Type: field.TypeInt64},
+		{Name: "content_key", Type: field.TypeString},
+		{Name: "content_type", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "space_id", Type: field.TypeInt},
+	}
+	// AgentFilesTable holds the schema information for the "agent_files" table.
+	AgentFilesTable = &schema.Table{
+		Name:       "agent_files",
+		Columns:    AgentFilesColumns,
+		PrimaryKey: []*schema.Column{AgentFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_files_agent_file_spaces_files",
+				Columns:    []*schema.Column{AgentFilesColumns[9]},
+				RefColumns: []*schema.Column{AgentFileSpacesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentfile_space_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{AgentFilesColumns[9], AgentFilesColumns[1]},
+			},
+		},
+	}
+	// AgentFileSpacesColumns holds the columns for the "agent_file_spaces" table.
+	AgentFileSpacesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "public_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// AgentFileSpacesTable holds the schema information for the "agent_file_spaces" table.
+	AgentFileSpacesTable = &schema.Table{
+		Name:       "agent_file_spaces",
+		Columns:    AgentFileSpacesColumns,
+		PrimaryKey: []*schema.Column{AgentFileSpacesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentfilespace_workspace_id_public_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentFileSpacesColumns[1], AgentFileSpacesColumns[2]},
+			},
+		},
+	}
+	// AgentFileVersionsColumns holds the columns for the "agent_file_versions" table.
+	AgentFileVersionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "version", Type: field.TypeInt64},
+		{Name: "content_key", Type: field.TypeString},
+		{Name: "content_type", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "file_id", Type: field.TypeString},
+	}
+	// AgentFileVersionsTable holds the schema information for the "agent_file_versions" table.
+	AgentFileVersionsTable = &schema.Table{
+		Name:       "agent_file_versions",
+		Columns:    AgentFileVersionsColumns,
+		PrimaryKey: []*schema.Column{AgentFileVersionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_file_versions_agent_files_versions",
+				Columns:    []*schema.Column{AgentFileVersionsColumns[6]},
+				RefColumns: []*schema.Column{AgentFilesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentfileversion_file_id_version",
+				Unique:  true,
+				Columns: []*schema.Column{AgentFileVersionsColumns[6], AgentFileVersionsColumns[2]},
+			},
+		},
+	}
 	// BarkDestinationsColumns holds the columns for the "bark_destinations" table.
 	BarkDestinationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -234,6 +341,41 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "status = 'INVOCATION_STATUS_QUEUED' OR status = 'INVOCATION_STATUS_RUNNING'",
 				},
+			},
+		},
+	}
+	// McpOauthConnectionsColumns holds the columns for the "mcp_oauth_connections" table.
+	McpOauthConnectionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "server_id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "state", Type: field.TypeInt32},
+		{Name: "client_id", Type: field.TypeString},
+		{Name: "encrypted_client_secret", Type: field.TypeString},
+		{Name: "authorization_url", Type: field.TypeString},
+		{Name: "token_url", Type: field.TypeString},
+		{Name: "resource", Type: field.TypeString},
+		{Name: "scopes", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "encrypted_token", Type: field.TypeString},
+		{Name: "connected_at", Type: field.TypeTime, Nullable: true},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_checked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error", Type: field.TypeString},
+		{Name: "reauthorization_required", Type: field.TypeBool},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// McpOauthConnectionsTable holds the schema information for the "mcp_oauth_connections" table.
+	McpOauthConnectionsTable = &schema.Table{
+		Name:       "mcp_oauth_connections",
+		Columns:    McpOauthConnectionsColumns,
+		PrimaryKey: []*schema.Column{McpOauthConnectionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "mcpoauthconnection_workspace_id_server_id",
+				Unique:  true,
+				Columns: []*schema.Column{McpOauthConnectionsColumns[1], McpOauthConnectionsColumns[2]},
 			},
 		},
 	}
@@ -430,6 +572,56 @@ var (
 			},
 		},
 	}
+	// SkillsColumns holds the columns for the "skills" table.
+	SkillsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// SkillsTable holds the schema information for the "skills" table.
+	SkillsTable = &schema.Table{
+		Name:       "skills",
+		Columns:    SkillsColumns,
+		PrimaryKey: []*schema.Column{SkillsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "skill_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SkillsColumns[1], SkillsColumns[2]},
+			},
+		},
+	}
+	// SkillResourcesColumns holds the columns for the "skill_resources" table.
+	SkillResourcesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "path", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "skill_id", Type: field.TypeInt},
+	}
+	// SkillResourcesTable holds the schema information for the "skill_resources" table.
+	SkillResourcesTable = &schema.Table{
+		Name:       "skill_resources",
+		Columns:    SkillResourcesColumns,
+		PrimaryKey: []*schema.Column{SkillResourcesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "skill_resources_skills_resources",
+				Columns:    []*schema.Column{SkillResourcesColumns[4]},
+				RefColumns: []*schema.Column{SkillsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "skillresource_skill_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{SkillResourcesColumns[4], SkillResourcesColumns[1]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -527,26 +719,49 @@ var (
 		Columns:    WorkspaceMemoryConfigsColumns,
 		PrimaryKey: []*schema.Column{WorkspaceMemoryConfigsColumns[0]},
 	}
+	// WorkspaceRepoBindingsColumns holds the columns for the "workspace_repo_bindings" table.
+	WorkspaceRepoBindingsColumns = []*schema.Column{
+		{Name: "workspace_id", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_updated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "webhook_secret", Type: field.TypeString, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// WorkspaceRepoBindingsTable holds the schema information for the "workspace_repo_bindings" table.
+	WorkspaceRepoBindingsTable = &schema.Table{
+		Name:       "workspace_repo_bindings",
+		Columns:    WorkspaceRepoBindingsColumns,
+		PrimaryKey: []*schema.Column{WorkspaceRepoBindingsColumns[0]},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APITokensTable,
 		AgentsTable,
+		AgentContentSnapshotsTable,
+		AgentFilesTable,
+		AgentFileSpacesTable,
+		AgentFileVersionsTable,
 		BarkDestinationsTable,
 		ButterBoxesTable,
 		ConfigResourcesTable,
 		CryptoMasterKeysTable,
 		GitHostsTable,
 		InvocationsTable,
+		McpOauthConnectionsTable,
 		PlaneDiagnosticsTable,
 		RepoCacheFilesTable,
 		RepoCacheSnapshotsTable,
 		AdkSessionsTable,
 		AdkBlobsTable,
 		AdkEventsTable,
+		SkillsTable,
+		SkillResourcesTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
 		WorkspaceMemoryConfigsTable,
+		WorkspaceRepoBindingsTable,
 	}
 )
 
@@ -556,6 +771,20 @@ func init() {
 	}
 	AgentsTable.Annotation = &entsql.Annotation{
 		Table: "agents",
+	}
+	AgentContentSnapshotsTable.Annotation = &entsql.Annotation{
+		Table: "agent_content_snapshots",
+	}
+	AgentFilesTable.ForeignKeys[0].RefTable = AgentFileSpacesTable
+	AgentFilesTable.Annotation = &entsql.Annotation{
+		Table: "agent_files",
+	}
+	AgentFileSpacesTable.Annotation = &entsql.Annotation{
+		Table: "agent_file_spaces",
+	}
+	AgentFileVersionsTable.ForeignKeys[0].RefTable = AgentFilesTable
+	AgentFileVersionsTable.Annotation = &entsql.Annotation{
+		Table: "agent_file_versions",
 	}
 	BarkDestinationsTable.Annotation = &entsql.Annotation{
 		Table: "bark_destinations",
@@ -574,6 +803,9 @@ func init() {
 	}
 	InvocationsTable.Annotation = &entsql.Annotation{
 		Table: "invocations",
+	}
+	McpOauthConnectionsTable.Annotation = &entsql.Annotation{
+		Table: "mcp_oauth_connections",
 	}
 	PlaneDiagnosticsTable.Annotation = &entsql.Annotation{
 		Table: "plane_diagnostics",
@@ -594,6 +826,13 @@ func init() {
 	AdkEventsTable.Annotation = &entsql.Annotation{
 		Table: "adk_events",
 	}
+	SkillsTable.Annotation = &entsql.Annotation{
+		Table: "skills",
+	}
+	SkillResourcesTable.ForeignKeys[0].RefTable = SkillsTable
+	SkillResourcesTable.Annotation = &entsql.Annotation{
+		Table: "skill_resources",
+	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",
 	}
@@ -606,5 +845,8 @@ func init() {
 	}
 	WorkspaceMemoryConfigsTable.Annotation = &entsql.Annotation{
 		Table: "workspace_memory_configs",
+	}
+	WorkspaceRepoBindingsTable.Annotation = &entsql.Annotation{
+		Table: "workspace_repo_bindings",
 	}
 }

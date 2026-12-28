@@ -18,6 +18,7 @@ type fakeS3Client struct {
 	objects      map[string]string
 	buckets      map[string]struct{}
 	contentTypes map[string]string
+	refused      []types.Error
 }
 
 func newFakeS3Client() *fakeS3Client {
@@ -51,7 +52,7 @@ func (f *fakeS3Client) DeleteObjects(_ context.Context, in *s3.DeleteObjectsInpu
 	for _, obj := range in.Delete.Objects {
 		delete(f.objects, aws.ToString(obj.Key))
 	}
-	return &s3.DeleteObjectsOutput{}, nil
+	return &s3.DeleteObjectsOutput{Errors: f.refused}, nil
 }
 
 // Both ContentStore implementations must report a missing key as
@@ -116,6 +117,15 @@ func TestS3ContentStoreDeleteRemovesObjects(t *testing.T) {
 	}
 	if len(client.objects) != 0 {
 		t.Fatalf("expected no objects after delete, got %v", client.objects)
+	}
+}
+
+func TestS3ContentStoreReportsRefusedDeletes(t *testing.T) {
+	client := newFakeS3Client()
+	client.refused = []types.Error{{Key: aws.String("skills/a"), Message: aws.String("Access Denied")}}
+	err := skillrepo.NewS3ContentStore("butter-bucket", client, "skills").Delete(t.Context(), []string{"a", "b"})
+	if err == nil || !strings.Contains(err.Error(), "Access Denied") {
+		t.Fatalf("Delete = %v, want the refusal", err)
 	}
 }
 

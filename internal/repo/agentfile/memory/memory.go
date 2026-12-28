@@ -3,6 +3,8 @@ package memory
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -237,7 +239,7 @@ func (s *Store) WriteFile(_ context.Context, workspaceID, spaceID, p, content, c
 	stored.ContentType = contentType
 	stored.SizeBytes = int64(len([]byte(content)))
 	stored.Version = version
-	stored.Metadata = metadata
+	stored.Metadata = maps.Clone(metadata)
 	stored.UpdatedAt = now
 	s.files[workspaceID][spaceID][clean] = stored
 	s.contents[workspaceID][spaceID][clean] = append(s.contents[workspaceID][spaceID][clean], fileVersion{
@@ -276,40 +278,23 @@ func (s *Store) SearchFiles(_ context.Context, workspaceID, spaceID, query strin
 	if _, ok := s.spaces[workspaceID][spaceID]; !ok {
 		return nil, notFound("agent file space", workspaceID, spaceID)
 	}
+	files := s.files[workspaceID][spaceID]
 	var out []*agentsv1.AgentFileSearchResult
-	for p, file := range s.files[workspaceID][spaceID] {
+	for _, p := range slices.Sorted(maps.Keys(files)) {
 		versions := s.contents[workspaceID][spaceID][p]
 		if len(versions) == 0 {
 			continue
 		}
-		content := versions[len(versions)-1].content
-		lower := strings.ToLower(content)
-		idx := strings.Index(lower, query)
-		if idx < 0 {
+		snippet, ok := agentfile.Match(versions[len(versions)-1].content, query)
+		if !ok {
 			continue
 		}
-		out = append(out, &agentsv1.AgentFileSearchResult{
-			File:     cloneFile(file),
-			Snippets: []string{snippet(content, idx, len(query))},
-		})
+		out = append(out, &agentsv1.AgentFileSearchResult{File: cloneFile(files[p]), Snippets: []string{snippet}})
 		if len(out) >= limit {
 			break
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].GetFile().GetPath() < out[j].GetFile().GetPath() })
 	return out, nil
-}
-
-func snippet(content string, idx, queryLen int) string {
-	start := idx - 80
-	if start < 0 {
-		start = 0
-	}
-	end := idx + queryLen + 80
-	if end > len(content) {
-		end = len(content)
-	}
-	return content[start:end]
 }
 
 var _ agentfile.Repository = (*Store)(nil)
