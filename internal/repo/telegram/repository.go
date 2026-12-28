@@ -129,7 +129,8 @@ type Repository interface {
 	// CreateDestination stores a new Destination. It returns ErrKeyExists on
 	// a workspace key collision and ErrAddressExists when the exact
 	// (channel, chat, thread) address is already covered — the check that
-	// guarantees one inbound update can never match two Destinations.
+	// guarantees one inbound update can never match two Destinations. It
+	// returns ErrNotFound when the workspace has no such Channel.
 	CreateDestination(ctx context.Context, workspaceID string, dest *agentsv1.TelegramDestination) (*agentsv1.TelegramDestination, error)
 
 	// UpdateDestination replaces the mutable fields of an existing

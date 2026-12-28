@@ -24,8 +24,13 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/linearapp"
+	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
+	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
+	"go.orx.me/apps/butter/internal/ent/planeinstallation"
+	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
@@ -33,6 +38,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/ent/skill"
 	"go.orx.me/apps/butter/internal/ent/skillresource"
+	"go.orx.me/apps/butter/internal/ent/telegramchannel"
+	"go.orx.me/apps/butter/internal/ent/telegramdestination"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -110,8 +117,13 @@ func checkColumn(t, c string) error {
 			cryptomasterkey.Table:       cryptomasterkey.ValidColumn,
 			githost.Table:               githost.ValidColumn,
 			invocation.Table:            invocation.ValidColumn,
+			linearapp.Table:             linearapp.ValidColumn,
+			linearinstallation.Table:    linearinstallation.ValidColumn,
 			mcpoauthconnection.Table:    mcpoauthconnection.ValidColumn,
+			planeapp.Table:              planeapp.ValidColumn,
 			planediagnostic.Table:       planediagnostic.ValidColumn,
+			planeinstallation.Table:     planeinstallation.ValidColumn,
+			platformsetting.Table:       platformsetting.ValidColumn,
 			repocachefile.Table:         repocachefile.ValidColumn,
 			repocachesnapshot.Table:     repocachesnapshot.ValidColumn,
 			session.Table:               session.ValidColumn,
@@ -119,6 +131,8 @@ func checkColumn(t, c string) error {
 			sessionevent.Table:          sessionevent.ValidColumn,
 			skill.Table:                 skill.ValidColumn,
 			skillresource.Table:         skillresource.ValidColumn,
+			telegramchannel.Table:       telegramchannel.ValidColumn,
+			telegramdestination.Table:   telegramdestination.ValidColumn,
 			user.Table:                  user.ValidColumn,
 			workspace.Table:             workspace.ValidColumn,
 			workspacemember.Table:       workspacemember.ValidColumn,

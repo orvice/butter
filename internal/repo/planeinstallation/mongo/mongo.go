@@ -52,7 +52,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 	return e
 }
 func from(d doc) *agentsv1.PlaneInstallation {
-	return &agentsv1.PlaneInstallation{Id: d.ID, AppId: d.AppID, PlaneWorkspaceId: d.PlaneWorkspaceID, WorkspaceSlug: d.WorkspaceSlug, AppInstallationId: d.InstallationID, AppBotUserId: d.BotUserID, AppBotName: d.BotName, GrantedScopes: d.Scopes, Status: d.Status, CredentialState: d.CredentialState, TokenExpiresAt: timestamppb.New(d.ExpiresAt), InstalledAt: timestamppb.New(d.InstalledAt), UpdatedAt: timestamppb.New(d.UpdatedAt)}
+	return &agentsv1.PlaneInstallation{Id: d.ID, AppId: d.AppID, PlaneWorkspaceId: d.PlaneWorkspaceID, WorkspaceSlug: d.WorkspaceSlug, AppInstallationId: d.InstallationID, AppBotUserId: d.BotUserID, AppBotName: d.BotName, GrantedScopes: d.Scopes, Status: d.Status, CredentialState: d.CredentialState, TokenExpiresAt: repo.Timestamp(d.ExpiresAt), InstalledAt: timestamppb.New(d.InstalledAt), UpdatedAt: timestamppb.New(d.UpdatedAt)}
 }
 func (s *Store) Upsert(ctx context.Context, w, a string, in *agentsv1.PlaneInstallation, t repo.Tokens) (*agentsv1.PlaneInstallation, error) {
 	if in.GetAppInstallationId() == "" || in.GetPlaneWorkspaceId() == "" || in.GetAppId() != a {
@@ -89,7 +89,7 @@ func (s *Store) Upsert(ctx context.Context, w, a string, in *agentsv1.PlaneInsta
 	return from(d), nil
 }
 func (s *Store) List(ctx context.Context, w, a string) ([]*agentsv1.PlaneInstallation, error) {
-	cur, e := s.c.Find(ctx, bson.M{"workspace_id": w, "app_id": a})
+	cur, e := s.c.Find(ctx, bson.M{"workspace_id": w, "app_id": a}, options.Find().SetSort(bson.D{{Key: "id", Value: 1}}))
 	if e != nil {
 		return nil, e
 	}
@@ -126,6 +126,9 @@ func (s *Store) CASRuntimeToken(ctx context.Context, w, a, installation string, 
 		return repo.TokenMaterial{}, err
 	}
 	if r.MatchedCount != 1 {
+		if _, err := s.GetScoped(ctx, w, a, installation); err != nil {
+			return repo.TokenMaterial{}, err
+		}
 		return repo.TokenMaterial{}, repo.ErrTokenCAS
 	}
 	return s.GetRuntimeToken(ctx, w, a, installation)

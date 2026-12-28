@@ -293,7 +293,6 @@ func (s *Store) ReplaceInstallationTokens(_ context.Context, workspaceID, id str
 	}
 	tokens.Revision = expectedRevision + 1
 	r.tokens = tokens
-	r.inst.UpdatedAt = timestamppb.New(time.Now().UTC())
 	return tokens.Revision, nil
 }
 

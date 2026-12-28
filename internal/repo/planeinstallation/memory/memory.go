@@ -26,11 +26,14 @@ type Store struct {
 func New() *Store                                    { return &Store{rows: map[string]*rec{}} }
 func (s *Store) EnsureIndexes(context.Context) error { return nil }
 func (s *Store) Upsert(_ context.Context, w, a string, in *agentsv1.PlaneInstallation, t repo.Tokens) (*agentsv1.PlaneInstallation, error) {
+	if in.GetAppInstallationId() == "" || in.GetPlaneWorkspaceId() == "" || in.GetAppId() != a {
+		return nil, repo.ErrConflict
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var old *rec
 	for _, r := range s.rows {
-		if in.GetAppInstallationId() != "" && r.inst.GetAppInstallationId() == in.GetAppInstallationId() &&
+		if r.inst.GetAppInstallationId() == in.GetAppInstallationId() &&
 			(r.workspace != w || r.app != a || r.inst.GetPlaneWorkspaceId() != in.GetPlaneWorkspaceId()) {
 			return nil, repo.ErrConflict
 		}
@@ -40,16 +43,17 @@ func (s *Store) Upsert(_ context.Context, w, a string, in *agentsv1.PlaneInstall
 	}
 	now := time.Now().UTC()
 	x := proto.Clone(in).(*agentsv1.PlaneInstallation)
-	x.AppId = a
 	if old != nil {
 		x.Id = old.inst.Id
 		x.InstalledAt = old.inst.InstalledAt
 	} else {
-		x.Id = uuid.NewString()
+		if x.Id == "" {
+			x.Id = uuid.NewString()
+		}
 		x.InstalledAt = timestamppb.New(now)
 	}
 	x.UpdatedAt = timestamppb.New(now)
-	x.TokenExpiresAt = timestamppb.New(t.ExpiresAt)
+	x.TokenExpiresAt = repo.Timestamp(t.ExpiresAt)
 	r := &rec{workspace: w, app: a, inst: x, tokens: t, revision: func() int64 {
 		if old == nil {
 			return 1
@@ -91,7 +95,8 @@ func (s *Store) CASRuntimeToken(_ context.Context, w, a, installation string, ex
 			}
 			r.tokens = t
 			r.revision++
-			r.inst.TokenExpiresAt = timestamppb.New(t.ExpiresAt)
+			r.inst.TokenExpiresAt = repo.Timestamp(t.ExpiresAt)
+			r.inst.UpdatedAt = timestamppb.Now()
 			return repo.TokenMaterial{WorkspaceID: w, AppID: a, InstallationID: installation, AccessToken: t.AccessToken, ExpiresAt: t.ExpiresAt, Revision: r.revision}, nil
 		}
 	}

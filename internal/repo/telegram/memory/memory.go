@@ -6,9 +6,10 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -72,7 +73,7 @@ func (s *Store) ListChannels(_ context.Context, workspaceID string) ([]*agentsv1
 		}
 		out = append(out, s.decodeChannel(rec))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetKey() < out[j].GetKey() })
+	sortByKey(out)
 	return out, nil
 }
 
@@ -261,7 +262,7 @@ func (s *Store) ListChannelsAcrossWorkspaces(_ context.Context) ([]*agentsv1.Tel
 	for _, rec := range s.channels {
 		out = append(out, s.decodeChannel(rec))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })
+	sortByKey(out)
 	return out, nil
 }
 
@@ -280,7 +281,7 @@ func (s *Store) ListDestinations(_ context.Context, workspaceID, channelID strin
 		}
 		out = append(out, proto.Clone(rec.spec).(*agentsv1.TelegramDestination))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetKey() < out[j].GetKey() })
+	sortByKey(out)
 	return out, nil
 }
 
@@ -298,6 +299,9 @@ func (s *Store) CreateDestination(_ context.Context, workspaceID string, dest *a
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if ch, ok := s.channels[dest.GetChannelId()]; !ok || ch.spec.GetWorkspaceId() != workspaceID {
+		return nil, channelNotFound(dest.GetChannelId())
+	}
 	for _, rec := range s.destinations {
 		if rec.spec.GetWorkspaceId() == workspaceID && rec.spec.GetKey() == dest.GetKey() {
 			return nil, fmt.Errorf("telegram destination %q: %w", dest.GetKey(), telegramrepo.ErrKeyExists)
@@ -380,8 +384,17 @@ func (s *Store) ListDestinationsAcrossWorkspaces(_ context.Context) ([]*agentsv1
 	for _, rec := range s.destinations {
 		out = append(out, proto.Clone(rec.spec).(*agentsv1.TelegramDestination))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })
+	sortByKey(out)
 	return out, nil
+}
+
+func sortByKey[T interface {
+	GetKey() string
+	GetId() string
+}](items []T) {
+	slices.SortFunc(items, func(a, b T) int {
+		return cmp.Or(cmp.Compare(a.GetKey(), b.GetKey()), cmp.Compare(a.GetId(), b.GetId()))
+	})
 }
 
 func channelNotFound(id string) error {

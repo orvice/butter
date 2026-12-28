@@ -38,10 +38,20 @@ type Tx struct {
 	GitHost *GitHostClient
 	// Invocation is the client for interacting with the Invocation builders.
 	Invocation *InvocationClient
+	// LinearApp is the client for interacting with the LinearApp builders.
+	LinearApp *LinearAppClient
+	// LinearInstallation is the client for interacting with the LinearInstallation builders.
+	LinearInstallation *LinearInstallationClient
 	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
 	MCPOAuthConnection *MCPOAuthConnectionClient
+	// PlaneApp is the client for interacting with the PlaneApp builders.
+	PlaneApp *PlaneAppClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
+	// PlaneInstallation is the client for interacting with the PlaneInstallation builders.
+	PlaneInstallation *PlaneInstallationClient
+	// PlatformSetting is the client for interacting with the PlatformSetting builders.
+	PlatformSetting *PlatformSettingClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
 	RepoCacheFile *RepoCacheFileClient
 	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
@@ -56,6 +66,10 @@ type Tx struct {
 	Skill *SkillClient
 	// SkillResource is the client for interacting with the SkillResource builders.
 	SkillResource *SkillResourceClient
+	// TelegramChannel is the client for interacting with the TelegramChannel builders.
+	TelegramChannel *TelegramChannelClient
+	// TelegramDestination is the client for interacting with the TelegramDestination builders.
+	TelegramDestination *TelegramDestinationClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -209,8 +223,13 @@ func (tx *Tx) init() {
 	tx.CryptoMasterKey = NewCryptoMasterKeyClient(tx.config)
 	tx.GitHost = NewGitHostClient(tx.config)
 	tx.Invocation = NewInvocationClient(tx.config)
+	tx.LinearApp = NewLinearAppClient(tx.config)
+	tx.LinearInstallation = NewLinearInstallationClient(tx.config)
 	tx.MCPOAuthConnection = NewMCPOAuthConnectionClient(tx.config)
+	tx.PlaneApp = NewPlaneAppClient(tx.config)
 	tx.PlaneDiagnostic = NewPlaneDiagnosticClient(tx.config)
+	tx.PlaneInstallation = NewPlaneInstallationClient(tx.config)
+	tx.PlatformSetting = NewPlatformSettingClient(tx.config)
 	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
 	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
@@ -218,6 +237,8 @@ func (tx *Tx) init() {
 	tx.SessionEvent = NewSessionEventClient(tx.config)
 	tx.Skill = NewSkillClient(tx.config)
 	tx.SkillResource = NewSkillResourceClient(tx.config)
+	tx.TelegramChannel = NewTelegramChannelClient(tx.config)
+	tx.TelegramDestination = NewTelegramDestinationClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)

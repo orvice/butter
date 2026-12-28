@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	telegrammemory "go.orx.me/apps/butter/internal/repo/telegram/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -17,6 +18,9 @@ import (
 func guardWithDestination(t *testing.T, config *agentsv1.TelegramDestinationConfig) *TelegramReferenceGuard {
 	t.Helper()
 	repo := telegrammemory.New()
+	if _, err := repo.CreateChannel(t.Context(), "ws-a", &agentsv1.TelegramChannel{Id: "ch-1", Key: "bot", BotId: "1"}, telegramrepo.ChannelCredentials{}); err != nil {
+		t.Fatalf("seed channel: %v", err)
+	}
 	if _, err := repo.CreateDestination(t.Context(), "ws-a", &agentsv1.TelegramDestination{
 		Id: "dest-1", Key: "incidents", ChannelId: "ch-1", ChatId: "-100",
 		InboundEnabled: true, OutboundEnabled: true, Config: config,

@@ -8,14 +8,18 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// credential is a secret sealed by the secretbox keyring, kept beside its
-// resource and never in the payload. An empty credential means none is set.
-func credential() []ent.Field {
+// secret is a value sealed by the secretbox keyring, kept beside its resource
+// and never in the payload. An empty one means none is set.
+func secret(name string) []ent.Field {
 	return []ent.Field{
-		field.String("credential").Default("").Sensitive(),
-		field.String("credential_key_id").Default(""),
-		field.Time("credential_updated_at").Optional().Nillable(),
+		field.String(name).Default("").Sensitive(),
+		field.String(name + "_key_id").Default(""),
 	}
+}
+
+// credential is a secret whose last change clients can see.
+func credential() []ent.Field {
+	return append(secret("credential"), field.Time("credential_updated_at").Optional().Nillable())
 }
 
 // Agent is one agent definition.

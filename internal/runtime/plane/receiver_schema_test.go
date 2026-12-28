@@ -68,6 +68,7 @@ func newReceiverFixture(t *testing.T) *receiverFixture {
 		t.Fatal(err)
 	}
 	inst, err := installations.Upsert(t.Context(), "ws", "app", &agentsv1.PlaneInstallation{
+		AppId:             "app",
 		AppInstallationId: "external-installation", PlaneWorkspaceId: "plane-ws", WorkspaceSlug: "plane-workspace",
 		AppBotUserId: "bot", Status: "installed",
 		// Independent of the receiver's requirements: these are the names in

@@ -59,6 +59,7 @@ func TestPlaneWebhookOfficialPayloadAndSafeDiagnostics(t *testing.T) {
 				scopes = []string{"read", "write"}
 			}
 			_, err = installations.Upsert(t.Context(), "ws", app.GetId(), &agentsv1.PlaneInstallation{
+				AppId:             app.GetId(),
 				AppInstallationId: "private-installation-id", PlaneWorkspaceId: "plane-ws", AppBotUserId: "bot", Status: "installed",
 				GrantedScopes: scopes,
 			}, installationrepo.Tokens{})

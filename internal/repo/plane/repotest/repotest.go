@@ -4,7 +4,11 @@ package repotest
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	planerepo "go.orx.me/apps/butter/internal/repo/plane"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -29,6 +33,58 @@ func cred(v string) planerepo.Credential {
 
 // Run exercises the conformance suite against the factory's repository.
 func Run(t *testing.T, factory Factory) {
+	t.Run("AppsRoundTripAndAreListedByName", func(t *testing.T) {
+		repo := factory(t)
+		ctx := t.Context()
+		in := app("app-1", "client-1", "b")
+		in.InboundEnabled, in.AllowedUserIds, in.MaxRunSeconds = true, []string{"u-1", "u-2"}, proto.Int32(0)
+		created, err := repo.CreateApp(ctx, "ws-a", in, planerepo.AppCredentials{ClientSecret: cred("client"), WebhookSecret: cred("webhook")})
+		if err != nil {
+			t.Fatalf("CreateApp: %v", err)
+		}
+		want := proto.Clone(in).(*agentsv1.PlaneApp)
+		want.WorkspaceId, want.Revision, want.CreatedAt, want.UpdatedAt = "ws-a", 1, created.GetCreatedAt(), created.GetUpdatedAt()
+		planerepo.StampCredentialState(want, planerepo.AppCredentials{ClientSecret: cred("client"), WebhookSecret: cred("webhook")})
+		if !proto.Equal(created, want) {
+			t.Errorf("CreateApp = %v, want %v", created, want)
+		}
+		change := app("app-1", "", "b2")
+		change.WorkspaceId, change.ClientSecretSet, change.CallbackUrl = "forged", false, "https://forged"
+		updated, err := repo.UpdateApp(ctx, "ws-a", change, 1)
+		if err != nil {
+			t.Fatalf("UpdateApp: %v", err)
+		}
+		want.DisplayName, want.InboundEnabled, want.AllowedUserIds, want.MaxRunSeconds = "b2", false, nil, nil
+		want.Revision, want.CreatedAt, want.UpdatedAt = 2, updated.GetCreatedAt(), updated.GetUpdatedAt()
+		if !proto.Equal(updated, want) {
+			t.Errorf("UpdateApp = %v, want %v", updated, want)
+		}
+		same, err := repo.SetAppCredentials(ctx, "ws-a", "app-1", planerepo.CredentialChange{})
+		if err != nil || !proto.Equal(same, updated) {
+			t.Errorf("SetAppCredentials without a change = %v, %v, want %v", same, err, updated)
+		}
+		if _, err := repo.SetAppCredentials(ctx, "ws-a", "none", planerepo.CredentialChange{}); !errors.Is(err, planerepo.ErrNotFound) {
+			t.Errorf("SetAppCredentials of a missing app: %v, want ErrNotFound", err)
+		}
+		for i, name := range []string{"a", "B", "a"} {
+			id := fmt.Sprintf("app-%d", 9-i)
+			if _, err := repo.CreateApp(ctx, "ws-a", app(id, id, name), planerepo.AppCredentials{}); err != nil {
+				t.Fatalf("CreateApp: %v", err)
+			}
+		}
+		list, err := repo.ListApps(ctx, "ws-a")
+		if err != nil {
+			t.Fatalf("ListApps: %v", err)
+		}
+		var ids []string
+		for _, a := range list {
+			ids = append(ids, a.GetId())
+		}
+		if !slices.Equal(ids, []string{"app-8", "app-7", "app-9", "app-1"}) {
+			t.Errorf("ListApps = %q", ids)
+		}
+	})
+
 	t.Run("AppCRUDAndWorkspaceIsolation", func(t *testing.T) {
 		repo := factory(t)
 		ctx := t.Context()

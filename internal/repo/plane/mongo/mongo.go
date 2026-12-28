@@ -19,7 +19,11 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-const appsCollection = "plane_apps"
+const (
+	appsCollection = "plane_apps"
+	// installationsCollection belongs to the planeinstallation store.
+	installationsCollection = "plane_installations"
+)
 
 // appDoc keeps the secrets in dedicated columns, never inside the protojson
 // spec, so they cannot leak through a decoded public model. provider_profile
@@ -48,13 +52,14 @@ func (d appDoc) credentials() planerepo.AppCredentials {
 
 // Store implements plane.Repository backed by MongoDB.
 type Store struct {
-	apps *mongo.Collection
+	apps          *mongo.Collection
+	installations *mongo.Collection
 }
 
 var _ planerepo.Repository = (*Store)(nil)
 
 func New(db *mongo.Database) *Store {
-	return &Store{apps: db.Collection(appsCollection)}
+	return &Store{apps: db.Collection(appsCollection), installations: db.Collection(installationsCollection)}
 }
 
 // EnsureIndexes creates the (provider profile, client ID) uniqueness index.
@@ -261,6 +266,9 @@ func (s *Store) DeleteApp(ctx context.Context, workspaceID, id string) error {
 	}
 	if res.DeletedCount == 0 {
 		return fmt.Errorf("plane app %q: %w", id, planerepo.ErrNotFound)
+	}
+	if _, err := s.installations.DeleteMany(ctx, bson.M{"workspace_id": workspaceID, "app_id": id}); err != nil {
+		return fmt.Errorf("delete installations of plane app %q: %w", id, err)
 	}
 	return nil
 }
