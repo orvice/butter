@@ -123,6 +123,24 @@ type TelegramProcessingRecord func(*sql.Selector)
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
 
+// WorkStationBudget is the predicate function for workstationbudget builders.
+type WorkStationBudget func(*sql.Selector)
+
+// WorkStationConnection is the predicate function for workstationconnection builders.
+type WorkStationConnection func(*sql.Selector)
+
+// WorkStationHost is the predicate function for workstationhost builders.
+type WorkStationHost func(*sql.Selector)
+
+// WorkStationObservation is the predicate function for workstationobservation builders.
+type WorkStationObservation func(*sql.Selector)
+
+// WorkStationScope is the predicate function for workstationscope builders.
+type WorkStationScope func(*sql.Selector)
+
+// WorkStationSnapshot is the predicate function for workstationsnapshot builders.
+type WorkStationSnapshot func(*sql.Selector)
+
 // Workspace is the predicate function for workspace builders.
 type Workspace func(*sql.Selector)
 

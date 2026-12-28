@@ -55,6 +55,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
+	"go.orx.me/apps/butter/internal/ent/workstationbudget"
+	"go.orx.me/apps/butter/internal/ent/workstationconnection"
+	"go.orx.me/apps/butter/internal/ent/workstationhost"
+	"go.orx.me/apps/butter/internal/ent/workstationobservation"
+	"go.orx.me/apps/butter/internal/ent/workstationscope"
+	"go.orx.me/apps/butter/internal/ent/workstationsnapshot"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -154,6 +160,12 @@ func checkColumn(t, c string) error {
 			telegramdestination.Table:      telegramdestination.ValidColumn,
 			telegramprocessingrecord.Table: telegramprocessingrecord.ValidColumn,
 			user.Table:                     user.ValidColumn,
+			workstationbudget.Table:        workstationbudget.ValidColumn,
+			workstationconnection.Table:    workstationconnection.ValidColumn,
+			workstationhost.Table:          workstationhost.ValidColumn,
+			workstationobservation.Table:   workstationobservation.ValidColumn,
+			workstationscope.Table:         workstationscope.ValidColumn,
+			workstationsnapshot.Table:      workstationsnapshot.ValidColumn,
 			workspace.Table:                workspace.ValidColumn,
 			workspacemember.Table:          workspacemember.ValidColumn,
 			workspacememoryconfig.Table:    workspacememoryconfig.ValidColumn,

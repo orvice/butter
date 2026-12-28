@@ -57,6 +57,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
+	"go.orx.me/apps/butter/internal/ent/workstationbudget"
+	"go.orx.me/apps/butter/internal/ent/workstationconnection"
+	"go.orx.me/apps/butter/internal/ent/workstationhost"
+	"go.orx.me/apps/butter/internal/ent/workstationobservation"
+	"go.orx.me/apps/butter/internal/ent/workstationscope"
+	"go.orx.me/apps/butter/internal/ent/workstationsnapshot"
 )
 
 const (
@@ -107,6 +113,12 @@ const (
 	TypeTelegramDestination      = "TelegramDestination"
 	TypeTelegramProcessingRecord = "TelegramProcessingRecord"
 	TypeUser                     = "User"
+	TypeWorkStationBudget        = "WorkStationBudget"
+	TypeWorkStationConnection    = "WorkStationConnection"
+	TypeWorkStationHost          = "WorkStationHost"
+	TypeWorkStationObservation   = "WorkStationObservation"
+	TypeWorkStationScope         = "WorkStationScope"
+	TypeWorkStationSnapshot      = "WorkStationSnapshot"
 	TypeWorkspace                = "Workspace"
 	TypeWorkspaceMember          = "WorkspaceMember"
 	TypeWorkspaceMemoryConfig    = "WorkspaceMemoryConfig"
@@ -29499,6 +29511,4627 @@ func (m *UserMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *UserMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown User edge %s", name)
+}
+
+// WorkStationBudgetMutation represents an operation that mutates the WorkStationBudget nodes in the graph.
+type WorkStationBudgetMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	next_at       *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*WorkStationBudget, error)
+	predicates    []predicate.WorkStationBudget
+}
+
+var _ ent.Mutation = (*WorkStationBudgetMutation)(nil)
+
+// workstationbudgetOption allows management of the mutation configuration using functional options.
+type workstationbudgetOption func(*WorkStationBudgetMutation)
+
+// newWorkStationBudgetMutation creates new mutation for the WorkStationBudget entity.
+func newWorkStationBudgetMutation(c config, op Op, opts ...workstationbudgetOption) *WorkStationBudgetMutation {
+	m := &WorkStationBudgetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWorkStationBudget,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWorkStationBudgetID sets the ID field of the mutation.
+func withWorkStationBudgetID(id string) workstationbudgetOption {
+	return func(m *WorkStationBudgetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WorkStationBudget
+		)
+		m.oldValue = func(ctx context.Context) (*WorkStationBudget, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WorkStationBudget.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWorkStationBudget sets the old WorkStationBudget of the mutation.
+func withWorkStationBudget(node *WorkStationBudget) workstationbudgetOption {
+	return func(m *WorkStationBudgetMutation) {
+		m.oldValue = func(context.Context) (*WorkStationBudget, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WorkStationBudgetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WorkStationBudgetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WorkStationBudget entities.
+func (m *WorkStationBudgetMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WorkStationBudgetMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WorkStationBudgetMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WorkStationBudget.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetNextAt sets the "next_at" field.
+func (m *WorkStationBudgetMutation) SetNextAt(t time.Time) {
+	m.next_at = &t
+}
+
+// NextAt returns the value of the "next_at" field in the mutation.
+func (m *WorkStationBudgetMutation) NextAt() (r time.Time, exists bool) {
+	v := m.next_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextAt returns the old "next_at" field's value of the WorkStationBudget entity.
+// If the WorkStationBudget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationBudgetMutation) OldNextAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextAt: %w", err)
+	}
+	return oldValue.NextAt, nil
+}
+
+// ResetNextAt resets all changes to the "next_at" field.
+func (m *WorkStationBudgetMutation) ResetNextAt() {
+	m.next_at = nil
+}
+
+// Where appends a list predicates to the WorkStationBudgetMutation builder.
+func (m *WorkStationBudgetMutation) Where(ps ...predicate.WorkStationBudget) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WorkStationBudgetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WorkStationBudgetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WorkStationBudget, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WorkStationBudgetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WorkStationBudgetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WorkStationBudget).
+func (m *WorkStationBudgetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WorkStationBudgetMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.next_at != nil {
+		fields = append(fields, workstationbudget.FieldNextAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WorkStationBudgetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case workstationbudget.FieldNextAt:
+		return m.NextAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WorkStationBudgetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case workstationbudget.FieldNextAt:
+		return m.OldNextAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WorkStationBudget field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationBudgetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case workstationbudget.FieldNextAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationBudget field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WorkStationBudgetMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WorkStationBudgetMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationBudgetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown WorkStationBudget numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WorkStationBudgetMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WorkStationBudgetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WorkStationBudgetMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WorkStationBudget nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WorkStationBudgetMutation) ResetField(name string) error {
+	switch name {
+	case workstationbudget.FieldNextAt:
+		m.ResetNextAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationBudget field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WorkStationBudgetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WorkStationBudgetMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WorkStationBudgetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WorkStationBudgetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WorkStationBudgetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WorkStationBudgetMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WorkStationBudgetMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown WorkStationBudget unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WorkStationBudgetMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown WorkStationBudget edge %s", name)
+}
+
+// WorkStationConnectionMutation represents an operation that mutates the WorkStationConnection nodes in the graph.
+type WorkStationConnectionMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int
+	workspace_id      *string
+	connection_id     *string
+	version           *int64
+	addversion        *int64
+	paused            *bool
+	host_id           *string
+	spec              *jsontext.Value
+	appendspec        jsontext.Value
+	credential        *string
+	credential_key_id *string
+	clearedFields     map[string]struct{}
+	scopes            map[int]struct{}
+	removedscopes     map[int]struct{}
+	clearedscopes     bool
+	done              bool
+	oldValue          func(context.Context) (*WorkStationConnection, error)
+	predicates        []predicate.WorkStationConnection
+}
+
+var _ ent.Mutation = (*WorkStationConnectionMutation)(nil)
+
+// workstationconnectionOption allows management of the mutation configuration using functional options.
+type workstationconnectionOption func(*WorkStationConnectionMutation)
+
+// newWorkStationConnectionMutation creates new mutation for the WorkStationConnection entity.
+func newWorkStationConnectionMutation(c config, op Op, opts ...workstationconnectionOption) *WorkStationConnectionMutation {
+	m := &WorkStationConnectionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWorkStationConnection,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWorkStationConnectionID sets the ID field of the mutation.
+func withWorkStationConnectionID(id int) workstationconnectionOption {
+	return func(m *WorkStationConnectionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WorkStationConnection
+		)
+		m.oldValue = func(ctx context.Context) (*WorkStationConnection, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WorkStationConnection.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWorkStationConnection sets the old WorkStationConnection of the mutation.
+func withWorkStationConnection(node *WorkStationConnection) workstationconnectionOption {
+	return func(m *WorkStationConnectionMutation) {
+		m.oldValue = func(context.Context) (*WorkStationConnection, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WorkStationConnectionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WorkStationConnectionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WorkStationConnectionMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WorkStationConnectionMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WorkStationConnection.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *WorkStationConnectionMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *WorkStationConnectionMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *WorkStationConnectionMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (m *WorkStationConnectionMutation) SetConnectionID(s string) {
+	m.connection_id = &s
+}
+
+// ConnectionID returns the value of the "connection_id" field in the mutation.
+func (m *WorkStationConnectionMutation) ConnectionID() (r string, exists bool) {
+	v := m.connection_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConnectionID returns the old "connection_id" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldConnectionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConnectionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConnectionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConnectionID: %w", err)
+	}
+	return oldValue.ConnectionID, nil
+}
+
+// ResetConnectionID resets all changes to the "connection_id" field.
+func (m *WorkStationConnectionMutation) ResetConnectionID() {
+	m.connection_id = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *WorkStationConnectionMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *WorkStationConnectionMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *WorkStationConnectionMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *WorkStationConnectionMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *WorkStationConnectionMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetPaused sets the "paused" field.
+func (m *WorkStationConnectionMutation) SetPaused(b bool) {
+	m.paused = &b
+}
+
+// Paused returns the value of the "paused" field in the mutation.
+func (m *WorkStationConnectionMutation) Paused() (r bool, exists bool) {
+	v := m.paused
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPaused returns the old "paused" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldPaused(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPaused is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPaused requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPaused: %w", err)
+	}
+	return oldValue.Paused, nil
+}
+
+// ResetPaused resets all changes to the "paused" field.
+func (m *WorkStationConnectionMutation) ResetPaused() {
+	m.paused = nil
+}
+
+// SetHostID sets the "host_id" field.
+func (m *WorkStationConnectionMutation) SetHostID(s string) {
+	m.host_id = &s
+}
+
+// HostID returns the value of the "host_id" field in the mutation.
+func (m *WorkStationConnectionMutation) HostID() (r string, exists bool) {
+	v := m.host_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHostID returns the old "host_id" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldHostID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHostID: %w", err)
+	}
+	return oldValue.HostID, nil
+}
+
+// ResetHostID resets all changes to the "host_id" field.
+func (m *WorkStationConnectionMutation) ResetHostID() {
+	m.host_id = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *WorkStationConnectionMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *WorkStationConnectionMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *WorkStationConnectionMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *WorkStationConnectionMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *WorkStationConnectionMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetCredential sets the "credential" field.
+func (m *WorkStationConnectionMutation) SetCredential(s string) {
+	m.credential = &s
+}
+
+// Credential returns the value of the "credential" field in the mutation.
+func (m *WorkStationConnectionMutation) Credential() (r string, exists bool) {
+	v := m.credential
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredential returns the old "credential" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldCredential(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredential is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredential requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredential: %w", err)
+	}
+	return oldValue.Credential, nil
+}
+
+// ResetCredential resets all changes to the "credential" field.
+func (m *WorkStationConnectionMutation) ResetCredential() {
+	m.credential = nil
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (m *WorkStationConnectionMutation) SetCredentialKeyID(s string) {
+	m.credential_key_id = &s
+}
+
+// CredentialKeyID returns the value of the "credential_key_id" field in the mutation.
+func (m *WorkStationConnectionMutation) CredentialKeyID() (r string, exists bool) {
+	v := m.credential_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialKeyID returns the old "credential_key_id" field's value of the WorkStationConnection entity.
+// If the WorkStationConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationConnectionMutation) OldCredentialKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialKeyID: %w", err)
+	}
+	return oldValue.CredentialKeyID, nil
+}
+
+// ResetCredentialKeyID resets all changes to the "credential_key_id" field.
+func (m *WorkStationConnectionMutation) ResetCredentialKeyID() {
+	m.credential_key_id = nil
+}
+
+// AddScopeIDs adds the "scopes" edge to the WorkStationScope entity by ids.
+func (m *WorkStationConnectionMutation) AddScopeIDs(ids ...int) {
+	if m.scopes == nil {
+		m.scopes = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.scopes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearScopes clears the "scopes" edge to the WorkStationScope entity.
+func (m *WorkStationConnectionMutation) ClearScopes() {
+	m.clearedscopes = true
+}
+
+// ScopesCleared reports if the "scopes" edge to the WorkStationScope entity was cleared.
+func (m *WorkStationConnectionMutation) ScopesCleared() bool {
+	return m.clearedscopes
+}
+
+// RemoveScopeIDs removes the "scopes" edge to the WorkStationScope entity by IDs.
+func (m *WorkStationConnectionMutation) RemoveScopeIDs(ids ...int) {
+	if m.removedscopes == nil {
+		m.removedscopes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.scopes, ids[i])
+		m.removedscopes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedScopes returns the removed IDs of the "scopes" edge to the WorkStationScope entity.
+func (m *WorkStationConnectionMutation) RemovedScopesIDs() (ids []int) {
+	for id := range m.removedscopes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ScopesIDs returns the "scopes" edge IDs in the mutation.
+func (m *WorkStationConnectionMutation) ScopesIDs() (ids []int) {
+	for id := range m.scopes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetScopes resets all changes to the "scopes" edge.
+func (m *WorkStationConnectionMutation) ResetScopes() {
+	m.scopes = nil
+	m.clearedscopes = false
+	m.removedscopes = nil
+}
+
+// Where appends a list predicates to the WorkStationConnectionMutation builder.
+func (m *WorkStationConnectionMutation) Where(ps ...predicate.WorkStationConnection) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WorkStationConnectionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WorkStationConnectionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WorkStationConnection, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WorkStationConnectionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WorkStationConnectionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WorkStationConnection).
+func (m *WorkStationConnectionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WorkStationConnectionMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.workspace_id != nil {
+		fields = append(fields, workstationconnection.FieldWorkspaceID)
+	}
+	if m.connection_id != nil {
+		fields = append(fields, workstationconnection.FieldConnectionID)
+	}
+	if m.version != nil {
+		fields = append(fields, workstationconnection.FieldVersion)
+	}
+	if m.paused != nil {
+		fields = append(fields, workstationconnection.FieldPaused)
+	}
+	if m.host_id != nil {
+		fields = append(fields, workstationconnection.FieldHostID)
+	}
+	if m.spec != nil {
+		fields = append(fields, workstationconnection.FieldSpec)
+	}
+	if m.credential != nil {
+		fields = append(fields, workstationconnection.FieldCredential)
+	}
+	if m.credential_key_id != nil {
+		fields = append(fields, workstationconnection.FieldCredentialKeyID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WorkStationConnectionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case workstationconnection.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case workstationconnection.FieldConnectionID:
+		return m.ConnectionID()
+	case workstationconnection.FieldVersion:
+		return m.Version()
+	case workstationconnection.FieldPaused:
+		return m.Paused()
+	case workstationconnection.FieldHostID:
+		return m.HostID()
+	case workstationconnection.FieldSpec:
+		return m.Spec()
+	case workstationconnection.FieldCredential:
+		return m.Credential()
+	case workstationconnection.FieldCredentialKeyID:
+		return m.CredentialKeyID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WorkStationConnectionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case workstationconnection.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case workstationconnection.FieldConnectionID:
+		return m.OldConnectionID(ctx)
+	case workstationconnection.FieldVersion:
+		return m.OldVersion(ctx)
+	case workstationconnection.FieldPaused:
+		return m.OldPaused(ctx)
+	case workstationconnection.FieldHostID:
+		return m.OldHostID(ctx)
+	case workstationconnection.FieldSpec:
+		return m.OldSpec(ctx)
+	case workstationconnection.FieldCredential:
+		return m.OldCredential(ctx)
+	case workstationconnection.FieldCredentialKeyID:
+		return m.OldCredentialKeyID(ctx)
+	}
+	return nil, fmt.Errorf("unknown WorkStationConnection field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationConnectionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case workstationconnection.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case workstationconnection.FieldConnectionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConnectionID(v)
+		return nil
+	case workstationconnection.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case workstationconnection.FieldPaused:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPaused(v)
+		return nil
+	case workstationconnection.FieldHostID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHostID(v)
+		return nil
+	case workstationconnection.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case workstationconnection.FieldCredential:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredential(v)
+		return nil
+	case workstationconnection.FieldCredentialKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialKeyID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationConnection field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WorkStationConnectionMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, workstationconnection.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WorkStationConnectionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case workstationconnection.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationConnectionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case workstationconnection.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationConnection numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WorkStationConnectionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WorkStationConnectionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WorkStationConnectionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WorkStationConnection nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WorkStationConnectionMutation) ResetField(name string) error {
+	switch name {
+	case workstationconnection.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case workstationconnection.FieldConnectionID:
+		m.ResetConnectionID()
+		return nil
+	case workstationconnection.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case workstationconnection.FieldPaused:
+		m.ResetPaused()
+		return nil
+	case workstationconnection.FieldHostID:
+		m.ResetHostID()
+		return nil
+	case workstationconnection.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case workstationconnection.FieldCredential:
+		m.ResetCredential()
+		return nil
+	case workstationconnection.FieldCredentialKeyID:
+		m.ResetCredentialKeyID()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationConnection field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WorkStationConnectionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.scopes != nil {
+		edges = append(edges, workstationconnection.EdgeScopes)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WorkStationConnectionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case workstationconnection.EdgeScopes:
+		ids := make([]ent.Value, 0, len(m.scopes))
+		for id := range m.scopes {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WorkStationConnectionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedscopes != nil {
+		edges = append(edges, workstationconnection.EdgeScopes)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WorkStationConnectionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case workstationconnection.EdgeScopes:
+		ids := make([]ent.Value, 0, len(m.removedscopes))
+		for id := range m.removedscopes {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WorkStationConnectionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedscopes {
+		edges = append(edges, workstationconnection.EdgeScopes)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WorkStationConnectionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case workstationconnection.EdgeScopes:
+		return m.clearedscopes
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WorkStationConnectionMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown WorkStationConnection unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WorkStationConnectionMutation) ResetEdge(name string) error {
+	switch name {
+	case workstationconnection.EdgeScopes:
+		m.ResetScopes()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationConnection edge %s", name)
+}
+
+// WorkStationHostMutation represents an operation that mutates the WorkStationHost nodes in the graph.
+type WorkStationHostMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	name          *string
+	api_base_url  *string
+	web_base_url  *string
+	profile       *string
+	revision      *int64
+	addrevision   *int64
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*WorkStationHost, error)
+	predicates    []predicate.WorkStationHost
+}
+
+var _ ent.Mutation = (*WorkStationHostMutation)(nil)
+
+// workstationhostOption allows management of the mutation configuration using functional options.
+type workstationhostOption func(*WorkStationHostMutation)
+
+// newWorkStationHostMutation creates new mutation for the WorkStationHost entity.
+func newWorkStationHostMutation(c config, op Op, opts ...workstationhostOption) *WorkStationHostMutation {
+	m := &WorkStationHostMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWorkStationHost,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWorkStationHostID sets the ID field of the mutation.
+func withWorkStationHostID(id string) workstationhostOption {
+	return func(m *WorkStationHostMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WorkStationHost
+		)
+		m.oldValue = func(ctx context.Context) (*WorkStationHost, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WorkStationHost.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWorkStationHost sets the old WorkStationHost of the mutation.
+func withWorkStationHost(node *WorkStationHost) workstationhostOption {
+	return func(m *WorkStationHostMutation) {
+		m.oldValue = func(context.Context) (*WorkStationHost, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WorkStationHostMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WorkStationHostMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of WorkStationHost entities.
+func (m *WorkStationHostMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WorkStationHostMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WorkStationHostMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WorkStationHost.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *WorkStationHostMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *WorkStationHostMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the WorkStationHost entity.
+// If the WorkStationHost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationHostMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *WorkStationHostMutation) ResetName() {
+	m.name = nil
+}
+
+// SetAPIBaseURL sets the "api_base_url" field.
+func (m *WorkStationHostMutation) SetAPIBaseURL(s string) {
+	m.api_base_url = &s
+}
+
+// APIBaseURL returns the value of the "api_base_url" field in the mutation.
+func (m *WorkStationHostMutation) APIBaseURL() (r string, exists bool) {
+	v := m.api_base_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAPIBaseURL returns the old "api_base_url" field's value of the WorkStationHost entity.
+// If the WorkStationHost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationHostMutation) OldAPIBaseURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAPIBaseURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAPIBaseURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAPIBaseURL: %w", err)
+	}
+	return oldValue.APIBaseURL, nil
+}
+
+// ResetAPIBaseURL resets all changes to the "api_base_url" field.
+func (m *WorkStationHostMutation) ResetAPIBaseURL() {
+	m.api_base_url = nil
+}
+
+// SetWebBaseURL sets the "web_base_url" field.
+func (m *WorkStationHostMutation) SetWebBaseURL(s string) {
+	m.web_base_url = &s
+}
+
+// WebBaseURL returns the value of the "web_base_url" field in the mutation.
+func (m *WorkStationHostMutation) WebBaseURL() (r string, exists bool) {
+	v := m.web_base_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebBaseURL returns the old "web_base_url" field's value of the WorkStationHost entity.
+// If the WorkStationHost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationHostMutation) OldWebBaseURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebBaseURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebBaseURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebBaseURL: %w", err)
+	}
+	return oldValue.WebBaseURL, nil
+}
+
+// ResetWebBaseURL resets all changes to the "web_base_url" field.
+func (m *WorkStationHostMutation) ResetWebBaseURL() {
+	m.web_base_url = nil
+}
+
+// SetProfile sets the "profile" field.
+func (m *WorkStationHostMutation) SetProfile(s string) {
+	m.profile = &s
+}
+
+// Profile returns the value of the "profile" field in the mutation.
+func (m *WorkStationHostMutation) Profile() (r string, exists bool) {
+	v := m.profile
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProfile returns the old "profile" field's value of the WorkStationHost entity.
+// If the WorkStationHost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationHostMutation) OldProfile(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProfile is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProfile requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProfile: %w", err)
+	}
+	return oldValue.Profile, nil
+}
+
+// ResetProfile resets all changes to the "profile" field.
+func (m *WorkStationHostMutation) ResetProfile() {
+	m.profile = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *WorkStationHostMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *WorkStationHostMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the WorkStationHost entity.
+// If the WorkStationHost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationHostMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *WorkStationHostMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *WorkStationHostMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *WorkStationHostMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// Where appends a list predicates to the WorkStationHostMutation builder.
+func (m *WorkStationHostMutation) Where(ps ...predicate.WorkStationHost) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WorkStationHostMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WorkStationHostMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WorkStationHost, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WorkStationHostMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WorkStationHostMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WorkStationHost).
+func (m *WorkStationHostMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WorkStationHostMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.name != nil {
+		fields = append(fields, workstationhost.FieldName)
+	}
+	if m.api_base_url != nil {
+		fields = append(fields, workstationhost.FieldAPIBaseURL)
+	}
+	if m.web_base_url != nil {
+		fields = append(fields, workstationhost.FieldWebBaseURL)
+	}
+	if m.profile != nil {
+		fields = append(fields, workstationhost.FieldProfile)
+	}
+	if m.revision != nil {
+		fields = append(fields, workstationhost.FieldRevision)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WorkStationHostMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case workstationhost.FieldName:
+		return m.Name()
+	case workstationhost.FieldAPIBaseURL:
+		return m.APIBaseURL()
+	case workstationhost.FieldWebBaseURL:
+		return m.WebBaseURL()
+	case workstationhost.FieldProfile:
+		return m.Profile()
+	case workstationhost.FieldRevision:
+		return m.Revision()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WorkStationHostMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case workstationhost.FieldName:
+		return m.OldName(ctx)
+	case workstationhost.FieldAPIBaseURL:
+		return m.OldAPIBaseURL(ctx)
+	case workstationhost.FieldWebBaseURL:
+		return m.OldWebBaseURL(ctx)
+	case workstationhost.FieldProfile:
+		return m.OldProfile(ctx)
+	case workstationhost.FieldRevision:
+		return m.OldRevision(ctx)
+	}
+	return nil, fmt.Errorf("unknown WorkStationHost field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationHostMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case workstationhost.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case workstationhost.FieldAPIBaseURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAPIBaseURL(v)
+		return nil
+	case workstationhost.FieldWebBaseURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebBaseURL(v)
+		return nil
+	case workstationhost.FieldProfile:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProfile(v)
+		return nil
+	case workstationhost.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationHost field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WorkStationHostMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, workstationhost.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WorkStationHostMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case workstationhost.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationHostMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case workstationhost.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationHost numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WorkStationHostMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WorkStationHostMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WorkStationHostMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WorkStationHost nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WorkStationHostMutation) ResetField(name string) error {
+	switch name {
+	case workstationhost.FieldName:
+		m.ResetName()
+		return nil
+	case workstationhost.FieldAPIBaseURL:
+		m.ResetAPIBaseURL()
+		return nil
+	case workstationhost.FieldWebBaseURL:
+		m.ResetWebBaseURL()
+		return nil
+	case workstationhost.FieldProfile:
+		m.ResetProfile()
+		return nil
+	case workstationhost.FieldRevision:
+		m.ResetRevision()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationHost field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WorkStationHostMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WorkStationHostMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WorkStationHostMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WorkStationHostMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WorkStationHostMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WorkStationHostMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WorkStationHostMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown WorkStationHost unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WorkStationHostMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown WorkStationHost edge %s", name)
+}
+
+// WorkStationObservationMutation represents an operation that mutates the WorkStationObservation nodes in the graph.
+type WorkStationObservationMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int
+	workspace_id    *string
+	item_id         *string
+	updated         *time.Time
+	observed        *time.Time
+	ended           *time.Time
+	terminal        *bool
+	kind            *string
+	status          *string
+	provider        *string
+	project_id      *string
+	project_name    *string
+	scope_name      *string
+	assignees       *[]string
+	appendassignees []string
+	search          *string
+	payload         *[]byte
+	clearedFields   map[string]struct{}
+	snapshot        *int
+	clearedsnapshot bool
+	done            bool
+	oldValue        func(context.Context) (*WorkStationObservation, error)
+	predicates      []predicate.WorkStationObservation
+}
+
+var _ ent.Mutation = (*WorkStationObservationMutation)(nil)
+
+// workstationobservationOption allows management of the mutation configuration using functional options.
+type workstationobservationOption func(*WorkStationObservationMutation)
+
+// newWorkStationObservationMutation creates new mutation for the WorkStationObservation entity.
+func newWorkStationObservationMutation(c config, op Op, opts ...workstationobservationOption) *WorkStationObservationMutation {
+	m := &WorkStationObservationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWorkStationObservation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWorkStationObservationID sets the ID field of the mutation.
+func withWorkStationObservationID(id int) workstationobservationOption {
+	return func(m *WorkStationObservationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WorkStationObservation
+		)
+		m.oldValue = func(ctx context.Context) (*WorkStationObservation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WorkStationObservation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWorkStationObservation sets the old WorkStationObservation of the mutation.
+func withWorkStationObservation(node *WorkStationObservation) workstationobservationOption {
+	return func(m *WorkStationObservationMutation) {
+		m.oldValue = func(context.Context) (*WorkStationObservation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WorkStationObservationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WorkStationObservationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WorkStationObservationMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WorkStationObservationMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WorkStationObservation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSnapshotID sets the "snapshot_id" field.
+func (m *WorkStationObservationMutation) SetSnapshotID(i int) {
+	m.snapshot = &i
+}
+
+// SnapshotID returns the value of the "snapshot_id" field in the mutation.
+func (m *WorkStationObservationMutation) SnapshotID() (r int, exists bool) {
+	v := m.snapshot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSnapshotID returns the old "snapshot_id" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldSnapshotID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSnapshotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSnapshotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSnapshotID: %w", err)
+	}
+	return oldValue.SnapshotID, nil
+}
+
+// ResetSnapshotID resets all changes to the "snapshot_id" field.
+func (m *WorkStationObservationMutation) ResetSnapshotID() {
+	m.snapshot = nil
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *WorkStationObservationMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *WorkStationObservationMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *WorkStationObservationMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *WorkStationObservationMutation) SetItemID(s string) {
+	m.item_id = &s
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *WorkStationObservationMutation) ItemID() (r string, exists bool) {
+	v := m.item_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldItemID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *WorkStationObservationMutation) ResetItemID() {
+	m.item_id = nil
+}
+
+// SetUpdated sets the "updated" field.
+func (m *WorkStationObservationMutation) SetUpdated(t time.Time) {
+	m.updated = &t
+}
+
+// Updated returns the value of the "updated" field in the mutation.
+func (m *WorkStationObservationMutation) Updated() (r time.Time, exists bool) {
+	v := m.updated
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdated returns the old "updated" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldUpdated(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdated is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdated requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdated: %w", err)
+	}
+	return oldValue.Updated, nil
+}
+
+// ResetUpdated resets all changes to the "updated" field.
+func (m *WorkStationObservationMutation) ResetUpdated() {
+	m.updated = nil
+}
+
+// SetObserved sets the "observed" field.
+func (m *WorkStationObservationMutation) SetObserved(t time.Time) {
+	m.observed = &t
+}
+
+// Observed returns the value of the "observed" field in the mutation.
+func (m *WorkStationObservationMutation) Observed() (r time.Time, exists bool) {
+	v := m.observed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldObserved returns the old "observed" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldObserved(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldObserved is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldObserved requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldObserved: %w", err)
+	}
+	return oldValue.Observed, nil
+}
+
+// ResetObserved resets all changes to the "observed" field.
+func (m *WorkStationObservationMutation) ResetObserved() {
+	m.observed = nil
+}
+
+// SetEnded sets the "ended" field.
+func (m *WorkStationObservationMutation) SetEnded(t time.Time) {
+	m.ended = &t
+}
+
+// Ended returns the value of the "ended" field in the mutation.
+func (m *WorkStationObservationMutation) Ended() (r time.Time, exists bool) {
+	v := m.ended
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnded returns the old "ended" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldEnded(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnded is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnded requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnded: %w", err)
+	}
+	return oldValue.Ended, nil
+}
+
+// ClearEnded clears the value of the "ended" field.
+func (m *WorkStationObservationMutation) ClearEnded() {
+	m.ended = nil
+	m.clearedFields[workstationobservation.FieldEnded] = struct{}{}
+}
+
+// EndedCleared returns if the "ended" field was cleared in this mutation.
+func (m *WorkStationObservationMutation) EndedCleared() bool {
+	_, ok := m.clearedFields[workstationobservation.FieldEnded]
+	return ok
+}
+
+// ResetEnded resets all changes to the "ended" field.
+func (m *WorkStationObservationMutation) ResetEnded() {
+	m.ended = nil
+	delete(m.clearedFields, workstationobservation.FieldEnded)
+}
+
+// SetTerminal sets the "terminal" field.
+func (m *WorkStationObservationMutation) SetTerminal(b bool) {
+	m.terminal = &b
+}
+
+// Terminal returns the value of the "terminal" field in the mutation.
+func (m *WorkStationObservationMutation) Terminal() (r bool, exists bool) {
+	v := m.terminal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTerminal returns the old "terminal" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldTerminal(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTerminal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTerminal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTerminal: %w", err)
+	}
+	return oldValue.Terminal, nil
+}
+
+// ResetTerminal resets all changes to the "terminal" field.
+func (m *WorkStationObservationMutation) ResetTerminal() {
+	m.terminal = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *WorkStationObservationMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *WorkStationObservationMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *WorkStationObservationMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *WorkStationObservationMutation) SetStatus(s string) {
+	m.status = &s
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *WorkStationObservationMutation) Status() (r string, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldStatus(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *WorkStationObservationMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetProvider sets the "provider" field.
+func (m *WorkStationObservationMutation) SetProvider(s string) {
+	m.provider = &s
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *WorkStationObservationMutation) Provider() (r string, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldProvider(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *WorkStationObservationMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetProjectID sets the "project_id" field.
+func (m *WorkStationObservationMutation) SetProjectID(s string) {
+	m.project_id = &s
+}
+
+// ProjectID returns the value of the "project_id" field in the mutation.
+func (m *WorkStationObservationMutation) ProjectID() (r string, exists bool) {
+	v := m.project_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProjectID returns the old "project_id" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldProjectID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProjectID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProjectID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProjectID: %w", err)
+	}
+	return oldValue.ProjectID, nil
+}
+
+// ResetProjectID resets all changes to the "project_id" field.
+func (m *WorkStationObservationMutation) ResetProjectID() {
+	m.project_id = nil
+}
+
+// SetProjectName sets the "project_name" field.
+func (m *WorkStationObservationMutation) SetProjectName(s string) {
+	m.project_name = &s
+}
+
+// ProjectName returns the value of the "project_name" field in the mutation.
+func (m *WorkStationObservationMutation) ProjectName() (r string, exists bool) {
+	v := m.project_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProjectName returns the old "project_name" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldProjectName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProjectName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProjectName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProjectName: %w", err)
+	}
+	return oldValue.ProjectName, nil
+}
+
+// ResetProjectName resets all changes to the "project_name" field.
+func (m *WorkStationObservationMutation) ResetProjectName() {
+	m.project_name = nil
+}
+
+// SetScopeName sets the "scope_name" field.
+func (m *WorkStationObservationMutation) SetScopeName(s string) {
+	m.scope_name = &s
+}
+
+// ScopeName returns the value of the "scope_name" field in the mutation.
+func (m *WorkStationObservationMutation) ScopeName() (r string, exists bool) {
+	v := m.scope_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopeName returns the old "scope_name" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldScopeName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopeName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopeName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopeName: %w", err)
+	}
+	return oldValue.ScopeName, nil
+}
+
+// ResetScopeName resets all changes to the "scope_name" field.
+func (m *WorkStationObservationMutation) ResetScopeName() {
+	m.scope_name = nil
+}
+
+// SetAssignees sets the "assignees" field.
+func (m *WorkStationObservationMutation) SetAssignees(s []string) {
+	m.assignees = &s
+	m.appendassignees = nil
+}
+
+// Assignees returns the value of the "assignees" field in the mutation.
+func (m *WorkStationObservationMutation) Assignees() (r []string, exists bool) {
+	v := m.assignees
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAssignees returns the old "assignees" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldAssignees(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAssignees is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAssignees requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAssignees: %w", err)
+	}
+	return oldValue.Assignees, nil
+}
+
+// AppendAssignees adds s to the "assignees" field.
+func (m *WorkStationObservationMutation) AppendAssignees(s []string) {
+	m.appendassignees = append(m.appendassignees, s...)
+}
+
+// AppendedAssignees returns the list of values that were appended to the "assignees" field in this mutation.
+func (m *WorkStationObservationMutation) AppendedAssignees() ([]string, bool) {
+	if len(m.appendassignees) == 0 {
+		return nil, false
+	}
+	return m.appendassignees, true
+}
+
+// ClearAssignees clears the value of the "assignees" field.
+func (m *WorkStationObservationMutation) ClearAssignees() {
+	m.assignees = nil
+	m.appendassignees = nil
+	m.clearedFields[workstationobservation.FieldAssignees] = struct{}{}
+}
+
+// AssigneesCleared returns if the "assignees" field was cleared in this mutation.
+func (m *WorkStationObservationMutation) AssigneesCleared() bool {
+	_, ok := m.clearedFields[workstationobservation.FieldAssignees]
+	return ok
+}
+
+// ResetAssignees resets all changes to the "assignees" field.
+func (m *WorkStationObservationMutation) ResetAssignees() {
+	m.assignees = nil
+	m.appendassignees = nil
+	delete(m.clearedFields, workstationobservation.FieldAssignees)
+}
+
+// SetSearch sets the "search" field.
+func (m *WorkStationObservationMutation) SetSearch(s string) {
+	m.search = &s
+}
+
+// Search returns the value of the "search" field in the mutation.
+func (m *WorkStationObservationMutation) Search() (r string, exists bool) {
+	v := m.search
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearch returns the old "search" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldSearch(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearch is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearch requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearch: %w", err)
+	}
+	return oldValue.Search, nil
+}
+
+// ResetSearch resets all changes to the "search" field.
+func (m *WorkStationObservationMutation) ResetSearch() {
+	m.search = nil
+}
+
+// SetPayload sets the "payload" field.
+func (m *WorkStationObservationMutation) SetPayload(b []byte) {
+	m.payload = &b
+}
+
+// Payload returns the value of the "payload" field in the mutation.
+func (m *WorkStationObservationMutation) Payload() (r []byte, exists bool) {
+	v := m.payload
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayload returns the old "payload" field's value of the WorkStationObservation entity.
+// If the WorkStationObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationObservationMutation) OldPayload(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayload requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayload: %w", err)
+	}
+	return oldValue.Payload, nil
+}
+
+// ResetPayload resets all changes to the "payload" field.
+func (m *WorkStationObservationMutation) ResetPayload() {
+	m.payload = nil
+}
+
+// ClearSnapshot clears the "snapshot" edge to the WorkStationSnapshot entity.
+func (m *WorkStationObservationMutation) ClearSnapshot() {
+	m.clearedsnapshot = true
+	m.clearedFields[workstationobservation.FieldSnapshotID] = struct{}{}
+}
+
+// SnapshotCleared reports if the "snapshot" edge to the WorkStationSnapshot entity was cleared.
+func (m *WorkStationObservationMutation) SnapshotCleared() bool {
+	return m.clearedsnapshot
+}
+
+// SnapshotIDs returns the "snapshot" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SnapshotID instead. It exists only for internal usage by the builders.
+func (m *WorkStationObservationMutation) SnapshotIDs() (ids []int) {
+	if id := m.snapshot; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSnapshot resets all changes to the "snapshot" edge.
+func (m *WorkStationObservationMutation) ResetSnapshot() {
+	m.snapshot = nil
+	m.clearedsnapshot = false
+}
+
+// Where appends a list predicates to the WorkStationObservationMutation builder.
+func (m *WorkStationObservationMutation) Where(ps ...predicate.WorkStationObservation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WorkStationObservationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WorkStationObservationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WorkStationObservation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WorkStationObservationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WorkStationObservationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WorkStationObservation).
+func (m *WorkStationObservationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WorkStationObservationMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.snapshot != nil {
+		fields = append(fields, workstationobservation.FieldSnapshotID)
+	}
+	if m.workspace_id != nil {
+		fields = append(fields, workstationobservation.FieldWorkspaceID)
+	}
+	if m.item_id != nil {
+		fields = append(fields, workstationobservation.FieldItemID)
+	}
+	if m.updated != nil {
+		fields = append(fields, workstationobservation.FieldUpdated)
+	}
+	if m.observed != nil {
+		fields = append(fields, workstationobservation.FieldObserved)
+	}
+	if m.ended != nil {
+		fields = append(fields, workstationobservation.FieldEnded)
+	}
+	if m.terminal != nil {
+		fields = append(fields, workstationobservation.FieldTerminal)
+	}
+	if m.kind != nil {
+		fields = append(fields, workstationobservation.FieldKind)
+	}
+	if m.status != nil {
+		fields = append(fields, workstationobservation.FieldStatus)
+	}
+	if m.provider != nil {
+		fields = append(fields, workstationobservation.FieldProvider)
+	}
+	if m.project_id != nil {
+		fields = append(fields, workstationobservation.FieldProjectID)
+	}
+	if m.project_name != nil {
+		fields = append(fields, workstationobservation.FieldProjectName)
+	}
+	if m.scope_name != nil {
+		fields = append(fields, workstationobservation.FieldScopeName)
+	}
+	if m.assignees != nil {
+		fields = append(fields, workstationobservation.FieldAssignees)
+	}
+	if m.search != nil {
+		fields = append(fields, workstationobservation.FieldSearch)
+	}
+	if m.payload != nil {
+		fields = append(fields, workstationobservation.FieldPayload)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WorkStationObservationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case workstationobservation.FieldSnapshotID:
+		return m.SnapshotID()
+	case workstationobservation.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case workstationobservation.FieldItemID:
+		return m.ItemID()
+	case workstationobservation.FieldUpdated:
+		return m.Updated()
+	case workstationobservation.FieldObserved:
+		return m.Observed()
+	case workstationobservation.FieldEnded:
+		return m.Ended()
+	case workstationobservation.FieldTerminal:
+		return m.Terminal()
+	case workstationobservation.FieldKind:
+		return m.Kind()
+	case workstationobservation.FieldStatus:
+		return m.Status()
+	case workstationobservation.FieldProvider:
+		return m.Provider()
+	case workstationobservation.FieldProjectID:
+		return m.ProjectID()
+	case workstationobservation.FieldProjectName:
+		return m.ProjectName()
+	case workstationobservation.FieldScopeName:
+		return m.ScopeName()
+	case workstationobservation.FieldAssignees:
+		return m.Assignees()
+	case workstationobservation.FieldSearch:
+		return m.Search()
+	case workstationobservation.FieldPayload:
+		return m.Payload()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WorkStationObservationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case workstationobservation.FieldSnapshotID:
+		return m.OldSnapshotID(ctx)
+	case workstationobservation.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case workstationobservation.FieldItemID:
+		return m.OldItemID(ctx)
+	case workstationobservation.FieldUpdated:
+		return m.OldUpdated(ctx)
+	case workstationobservation.FieldObserved:
+		return m.OldObserved(ctx)
+	case workstationobservation.FieldEnded:
+		return m.OldEnded(ctx)
+	case workstationobservation.FieldTerminal:
+		return m.OldTerminal(ctx)
+	case workstationobservation.FieldKind:
+		return m.OldKind(ctx)
+	case workstationobservation.FieldStatus:
+		return m.OldStatus(ctx)
+	case workstationobservation.FieldProvider:
+		return m.OldProvider(ctx)
+	case workstationobservation.FieldProjectID:
+		return m.OldProjectID(ctx)
+	case workstationobservation.FieldProjectName:
+		return m.OldProjectName(ctx)
+	case workstationobservation.FieldScopeName:
+		return m.OldScopeName(ctx)
+	case workstationobservation.FieldAssignees:
+		return m.OldAssignees(ctx)
+	case workstationobservation.FieldSearch:
+		return m.OldSearch(ctx)
+	case workstationobservation.FieldPayload:
+		return m.OldPayload(ctx)
+	}
+	return nil, fmt.Errorf("unknown WorkStationObservation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationObservationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case workstationobservation.FieldSnapshotID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSnapshotID(v)
+		return nil
+	case workstationobservation.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case workstationobservation.FieldItemID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case workstationobservation.FieldUpdated:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdated(v)
+		return nil
+	case workstationobservation.FieldObserved:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetObserved(v)
+		return nil
+	case workstationobservation.FieldEnded:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnded(v)
+		return nil
+	case workstationobservation.FieldTerminal:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTerminal(v)
+		return nil
+	case workstationobservation.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case workstationobservation.FieldStatus:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case workstationobservation.FieldProvider:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case workstationobservation.FieldProjectID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProjectID(v)
+		return nil
+	case workstationobservation.FieldProjectName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProjectName(v)
+		return nil
+	case workstationobservation.FieldScopeName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopeName(v)
+		return nil
+	case workstationobservation.FieldAssignees:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAssignees(v)
+		return nil
+	case workstationobservation.FieldSearch:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearch(v)
+		return nil
+	case workstationobservation.FieldPayload:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayload(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationObservation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WorkStationObservationMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WorkStationObservationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationObservationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown WorkStationObservation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WorkStationObservationMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(workstationobservation.FieldEnded) {
+		fields = append(fields, workstationobservation.FieldEnded)
+	}
+	if m.FieldCleared(workstationobservation.FieldAssignees) {
+		fields = append(fields, workstationobservation.FieldAssignees)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WorkStationObservationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WorkStationObservationMutation) ClearField(name string) error {
+	switch name {
+	case workstationobservation.FieldEnded:
+		m.ClearEnded()
+		return nil
+	case workstationobservation.FieldAssignees:
+		m.ClearAssignees()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationObservation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WorkStationObservationMutation) ResetField(name string) error {
+	switch name {
+	case workstationobservation.FieldSnapshotID:
+		m.ResetSnapshotID()
+		return nil
+	case workstationobservation.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case workstationobservation.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case workstationobservation.FieldUpdated:
+		m.ResetUpdated()
+		return nil
+	case workstationobservation.FieldObserved:
+		m.ResetObserved()
+		return nil
+	case workstationobservation.FieldEnded:
+		m.ResetEnded()
+		return nil
+	case workstationobservation.FieldTerminal:
+		m.ResetTerminal()
+		return nil
+	case workstationobservation.FieldKind:
+		m.ResetKind()
+		return nil
+	case workstationobservation.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case workstationobservation.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case workstationobservation.FieldProjectID:
+		m.ResetProjectID()
+		return nil
+	case workstationobservation.FieldProjectName:
+		m.ResetProjectName()
+		return nil
+	case workstationobservation.FieldScopeName:
+		m.ResetScopeName()
+		return nil
+	case workstationobservation.FieldAssignees:
+		m.ResetAssignees()
+		return nil
+	case workstationobservation.FieldSearch:
+		m.ResetSearch()
+		return nil
+	case workstationobservation.FieldPayload:
+		m.ResetPayload()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationObservation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WorkStationObservationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.snapshot != nil {
+		edges = append(edges, workstationobservation.EdgeSnapshot)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WorkStationObservationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case workstationobservation.EdgeSnapshot:
+		if id := m.snapshot; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WorkStationObservationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WorkStationObservationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WorkStationObservationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsnapshot {
+		edges = append(edges, workstationobservation.EdgeSnapshot)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WorkStationObservationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case workstationobservation.EdgeSnapshot:
+		return m.clearedsnapshot
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WorkStationObservationMutation) ClearEdge(name string) error {
+	switch name {
+	case workstationobservation.EdgeSnapshot:
+		m.ClearSnapshot()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationObservation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WorkStationObservationMutation) ResetEdge(name string) error {
+	switch name {
+	case workstationobservation.EdgeSnapshot:
+		m.ResetSnapshot()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationObservation edge %s", name)
+}
+
+// WorkStationScopeMutation represents an operation that mutates the WorkStationScope nodes in the graph.
+type WorkStationScopeMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int
+	scope_id          *string
+	position          *int
+	addposition       *int
+	hidden            *bool
+	due               *time.Time
+	lease_until       *time.Time
+	claim             *string
+	snapshot          *string
+	batches           *[]string
+	appendbatches     []string
+	spec              *jsontext.Value
+	appendspec        jsontext.Value
+	clearedFields     map[string]struct{}
+	connection        *int
+	clearedconnection bool
+	done              bool
+	oldValue          func(context.Context) (*WorkStationScope, error)
+	predicates        []predicate.WorkStationScope
+}
+
+var _ ent.Mutation = (*WorkStationScopeMutation)(nil)
+
+// workstationscopeOption allows management of the mutation configuration using functional options.
+type workstationscopeOption func(*WorkStationScopeMutation)
+
+// newWorkStationScopeMutation creates new mutation for the WorkStationScope entity.
+func newWorkStationScopeMutation(c config, op Op, opts ...workstationscopeOption) *WorkStationScopeMutation {
+	m := &WorkStationScopeMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWorkStationScope,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWorkStationScopeID sets the ID field of the mutation.
+func withWorkStationScopeID(id int) workstationscopeOption {
+	return func(m *WorkStationScopeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WorkStationScope
+		)
+		m.oldValue = func(ctx context.Context) (*WorkStationScope, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WorkStationScope.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWorkStationScope sets the old WorkStationScope of the mutation.
+func withWorkStationScope(node *WorkStationScope) workstationscopeOption {
+	return func(m *WorkStationScopeMutation) {
+		m.oldValue = func(context.Context) (*WorkStationScope, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WorkStationScopeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WorkStationScopeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WorkStationScopeMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WorkStationScopeMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WorkStationScope.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetConnectionRow sets the "connection_row" field.
+func (m *WorkStationScopeMutation) SetConnectionRow(i int) {
+	m.connection = &i
+}
+
+// ConnectionRow returns the value of the "connection_row" field in the mutation.
+func (m *WorkStationScopeMutation) ConnectionRow() (r int, exists bool) {
+	v := m.connection
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConnectionRow returns the old "connection_row" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldConnectionRow(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConnectionRow is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConnectionRow requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConnectionRow: %w", err)
+	}
+	return oldValue.ConnectionRow, nil
+}
+
+// ResetConnectionRow resets all changes to the "connection_row" field.
+func (m *WorkStationScopeMutation) ResetConnectionRow() {
+	m.connection = nil
+}
+
+// SetScopeID sets the "scope_id" field.
+func (m *WorkStationScopeMutation) SetScopeID(s string) {
+	m.scope_id = &s
+}
+
+// ScopeID returns the value of the "scope_id" field in the mutation.
+func (m *WorkStationScopeMutation) ScopeID() (r string, exists bool) {
+	v := m.scope_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopeID returns the old "scope_id" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldScopeID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopeID: %w", err)
+	}
+	return oldValue.ScopeID, nil
+}
+
+// ResetScopeID resets all changes to the "scope_id" field.
+func (m *WorkStationScopeMutation) ResetScopeID() {
+	m.scope_id = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *WorkStationScopeMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *WorkStationScopeMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *WorkStationScopeMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *WorkStationScopeMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *WorkStationScopeMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetHidden sets the "hidden" field.
+func (m *WorkStationScopeMutation) SetHidden(b bool) {
+	m.hidden = &b
+}
+
+// Hidden returns the value of the "hidden" field in the mutation.
+func (m *WorkStationScopeMutation) Hidden() (r bool, exists bool) {
+	v := m.hidden
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHidden returns the old "hidden" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldHidden(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHidden is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHidden requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHidden: %w", err)
+	}
+	return oldValue.Hidden, nil
+}
+
+// ResetHidden resets all changes to the "hidden" field.
+func (m *WorkStationScopeMutation) ResetHidden() {
+	m.hidden = nil
+}
+
+// SetDue sets the "due" field.
+func (m *WorkStationScopeMutation) SetDue(t time.Time) {
+	m.due = &t
+}
+
+// Due returns the value of the "due" field in the mutation.
+func (m *WorkStationScopeMutation) Due() (r time.Time, exists bool) {
+	v := m.due
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDue returns the old "due" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldDue(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDue is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDue requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDue: %w", err)
+	}
+	return oldValue.Due, nil
+}
+
+// ResetDue resets all changes to the "due" field.
+func (m *WorkStationScopeMutation) ResetDue() {
+	m.due = nil
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (m *WorkStationScopeMutation) SetLeaseUntil(t time.Time) {
+	m.lease_until = &t
+}
+
+// LeaseUntil returns the value of the "lease_until" field in the mutation.
+func (m *WorkStationScopeMutation) LeaseUntil() (r time.Time, exists bool) {
+	v := m.lease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseUntil returns the old "lease_until" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldLeaseUntil(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseUntil: %w", err)
+	}
+	return oldValue.LeaseUntil, nil
+}
+
+// ResetLeaseUntil resets all changes to the "lease_until" field.
+func (m *WorkStationScopeMutation) ResetLeaseUntil() {
+	m.lease_until = nil
+}
+
+// SetClaim sets the "claim" field.
+func (m *WorkStationScopeMutation) SetClaim(s string) {
+	m.claim = &s
+}
+
+// Claim returns the value of the "claim" field in the mutation.
+func (m *WorkStationScopeMutation) Claim() (r string, exists bool) {
+	v := m.claim
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClaim returns the old "claim" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldClaim(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClaim is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClaim requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClaim: %w", err)
+	}
+	return oldValue.Claim, nil
+}
+
+// ResetClaim resets all changes to the "claim" field.
+func (m *WorkStationScopeMutation) ResetClaim() {
+	m.claim = nil
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (m *WorkStationScopeMutation) SetSnapshot(s string) {
+	m.snapshot = &s
+}
+
+// Snapshot returns the value of the "snapshot" field in the mutation.
+func (m *WorkStationScopeMutation) Snapshot() (r string, exists bool) {
+	v := m.snapshot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSnapshot returns the old "snapshot" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldSnapshot(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSnapshot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSnapshot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSnapshot: %w", err)
+	}
+	return oldValue.Snapshot, nil
+}
+
+// ResetSnapshot resets all changes to the "snapshot" field.
+func (m *WorkStationScopeMutation) ResetSnapshot() {
+	m.snapshot = nil
+}
+
+// SetBatches sets the "batches" field.
+func (m *WorkStationScopeMutation) SetBatches(s []string) {
+	m.batches = &s
+	m.appendbatches = nil
+}
+
+// Batches returns the value of the "batches" field in the mutation.
+func (m *WorkStationScopeMutation) Batches() (r []string, exists bool) {
+	v := m.batches
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBatches returns the old "batches" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldBatches(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBatches is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBatches requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBatches: %w", err)
+	}
+	return oldValue.Batches, nil
+}
+
+// AppendBatches adds s to the "batches" field.
+func (m *WorkStationScopeMutation) AppendBatches(s []string) {
+	m.appendbatches = append(m.appendbatches, s...)
+}
+
+// AppendedBatches returns the list of values that were appended to the "batches" field in this mutation.
+func (m *WorkStationScopeMutation) AppendedBatches() ([]string, bool) {
+	if len(m.appendbatches) == 0 {
+		return nil, false
+	}
+	return m.appendbatches, true
+}
+
+// ClearBatches clears the value of the "batches" field.
+func (m *WorkStationScopeMutation) ClearBatches() {
+	m.batches = nil
+	m.appendbatches = nil
+	m.clearedFields[workstationscope.FieldBatches] = struct{}{}
+}
+
+// BatchesCleared returns if the "batches" field was cleared in this mutation.
+func (m *WorkStationScopeMutation) BatchesCleared() bool {
+	_, ok := m.clearedFields[workstationscope.FieldBatches]
+	return ok
+}
+
+// ResetBatches resets all changes to the "batches" field.
+func (m *WorkStationScopeMutation) ResetBatches() {
+	m.batches = nil
+	m.appendbatches = nil
+	delete(m.clearedFields, workstationscope.FieldBatches)
+}
+
+// SetSpec sets the "spec" field.
+func (m *WorkStationScopeMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *WorkStationScopeMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the WorkStationScope entity.
+// If the WorkStationScope object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationScopeMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *WorkStationScopeMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *WorkStationScopeMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *WorkStationScopeMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetConnectionID sets the "connection" edge to the WorkStationConnection entity by id.
+func (m *WorkStationScopeMutation) SetConnectionID(id int) {
+	m.connection = &id
+}
+
+// ClearConnection clears the "connection" edge to the WorkStationConnection entity.
+func (m *WorkStationScopeMutation) ClearConnection() {
+	m.clearedconnection = true
+	m.clearedFields[workstationscope.FieldConnectionRow] = struct{}{}
+}
+
+// ConnectionCleared reports if the "connection" edge to the WorkStationConnection entity was cleared.
+func (m *WorkStationScopeMutation) ConnectionCleared() bool {
+	return m.clearedconnection
+}
+
+// ConnectionID returns the "connection" edge ID in the mutation.
+func (m *WorkStationScopeMutation) ConnectionID() (id int, exists bool) {
+	if m.connection != nil {
+		return *m.connection, true
+	}
+	return
+}
+
+// ConnectionIDs returns the "connection" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ConnectionID instead. It exists only for internal usage by the builders.
+func (m *WorkStationScopeMutation) ConnectionIDs() (ids []int) {
+	if id := m.connection; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetConnection resets all changes to the "connection" edge.
+func (m *WorkStationScopeMutation) ResetConnection() {
+	m.connection = nil
+	m.clearedconnection = false
+}
+
+// Where appends a list predicates to the WorkStationScopeMutation builder.
+func (m *WorkStationScopeMutation) Where(ps ...predicate.WorkStationScope) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WorkStationScopeMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WorkStationScopeMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WorkStationScope, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WorkStationScopeMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WorkStationScopeMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WorkStationScope).
+func (m *WorkStationScopeMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WorkStationScopeMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.connection != nil {
+		fields = append(fields, workstationscope.FieldConnectionRow)
+	}
+	if m.scope_id != nil {
+		fields = append(fields, workstationscope.FieldScopeID)
+	}
+	if m.position != nil {
+		fields = append(fields, workstationscope.FieldPosition)
+	}
+	if m.hidden != nil {
+		fields = append(fields, workstationscope.FieldHidden)
+	}
+	if m.due != nil {
+		fields = append(fields, workstationscope.FieldDue)
+	}
+	if m.lease_until != nil {
+		fields = append(fields, workstationscope.FieldLeaseUntil)
+	}
+	if m.claim != nil {
+		fields = append(fields, workstationscope.FieldClaim)
+	}
+	if m.snapshot != nil {
+		fields = append(fields, workstationscope.FieldSnapshot)
+	}
+	if m.batches != nil {
+		fields = append(fields, workstationscope.FieldBatches)
+	}
+	if m.spec != nil {
+		fields = append(fields, workstationscope.FieldSpec)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WorkStationScopeMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case workstationscope.FieldConnectionRow:
+		return m.ConnectionRow()
+	case workstationscope.FieldScopeID:
+		return m.ScopeID()
+	case workstationscope.FieldPosition:
+		return m.Position()
+	case workstationscope.FieldHidden:
+		return m.Hidden()
+	case workstationscope.FieldDue:
+		return m.Due()
+	case workstationscope.FieldLeaseUntil:
+		return m.LeaseUntil()
+	case workstationscope.FieldClaim:
+		return m.Claim()
+	case workstationscope.FieldSnapshot:
+		return m.Snapshot()
+	case workstationscope.FieldBatches:
+		return m.Batches()
+	case workstationscope.FieldSpec:
+		return m.Spec()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WorkStationScopeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case workstationscope.FieldConnectionRow:
+		return m.OldConnectionRow(ctx)
+	case workstationscope.FieldScopeID:
+		return m.OldScopeID(ctx)
+	case workstationscope.FieldPosition:
+		return m.OldPosition(ctx)
+	case workstationscope.FieldHidden:
+		return m.OldHidden(ctx)
+	case workstationscope.FieldDue:
+		return m.OldDue(ctx)
+	case workstationscope.FieldLeaseUntil:
+		return m.OldLeaseUntil(ctx)
+	case workstationscope.FieldClaim:
+		return m.OldClaim(ctx)
+	case workstationscope.FieldSnapshot:
+		return m.OldSnapshot(ctx)
+	case workstationscope.FieldBatches:
+		return m.OldBatches(ctx)
+	case workstationscope.FieldSpec:
+		return m.OldSpec(ctx)
+	}
+	return nil, fmt.Errorf("unknown WorkStationScope field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationScopeMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case workstationscope.FieldConnectionRow:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConnectionRow(v)
+		return nil
+	case workstationscope.FieldScopeID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopeID(v)
+		return nil
+	case workstationscope.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case workstationscope.FieldHidden:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHidden(v)
+		return nil
+	case workstationscope.FieldDue:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDue(v)
+		return nil
+	case workstationscope.FieldLeaseUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseUntil(v)
+		return nil
+	case workstationscope.FieldClaim:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClaim(v)
+		return nil
+	case workstationscope.FieldSnapshot:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSnapshot(v)
+		return nil
+	case workstationscope.FieldBatches:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBatches(v)
+		return nil
+	case workstationscope.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationScope field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WorkStationScopeMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, workstationscope.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WorkStationScopeMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case workstationscope.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationScopeMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case workstationscope.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationScope numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WorkStationScopeMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(workstationscope.FieldBatches) {
+		fields = append(fields, workstationscope.FieldBatches)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WorkStationScopeMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WorkStationScopeMutation) ClearField(name string) error {
+	switch name {
+	case workstationscope.FieldBatches:
+		m.ClearBatches()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationScope nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WorkStationScopeMutation) ResetField(name string) error {
+	switch name {
+	case workstationscope.FieldConnectionRow:
+		m.ResetConnectionRow()
+		return nil
+	case workstationscope.FieldScopeID:
+		m.ResetScopeID()
+		return nil
+	case workstationscope.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case workstationscope.FieldHidden:
+		m.ResetHidden()
+		return nil
+	case workstationscope.FieldDue:
+		m.ResetDue()
+		return nil
+	case workstationscope.FieldLeaseUntil:
+		m.ResetLeaseUntil()
+		return nil
+	case workstationscope.FieldClaim:
+		m.ResetClaim()
+		return nil
+	case workstationscope.FieldSnapshot:
+		m.ResetSnapshot()
+		return nil
+	case workstationscope.FieldBatches:
+		m.ResetBatches()
+		return nil
+	case workstationscope.FieldSpec:
+		m.ResetSpec()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationScope field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WorkStationScopeMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.connection != nil {
+		edges = append(edges, workstationscope.EdgeConnection)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WorkStationScopeMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case workstationscope.EdgeConnection:
+		if id := m.connection; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WorkStationScopeMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WorkStationScopeMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WorkStationScopeMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedconnection {
+		edges = append(edges, workstationscope.EdgeConnection)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WorkStationScopeMutation) EdgeCleared(name string) bool {
+	switch name {
+	case workstationscope.EdgeConnection:
+		return m.clearedconnection
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WorkStationScopeMutation) ClearEdge(name string) error {
+	switch name {
+	case workstationscope.EdgeConnection:
+		m.ClearConnection()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationScope unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WorkStationScopeMutation) ResetEdge(name string) error {
+	switch name {
+	case workstationscope.EdgeConnection:
+		m.ResetConnection()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationScope edge %s", name)
+}
+
+// WorkStationSnapshotMutation represents an operation that mutates the WorkStationSnapshot nodes in the graph.
+type WorkStationSnapshotMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *int
+	workspace_id        *string
+	connection_id       *string
+	scope_id            *string
+	token               *string
+	observed_at         *time.Time
+	clearedFields       map[string]struct{}
+	observations        map[int]struct{}
+	removedobservations map[int]struct{}
+	clearedobservations bool
+	done                bool
+	oldValue            func(context.Context) (*WorkStationSnapshot, error)
+	predicates          []predicate.WorkStationSnapshot
+}
+
+var _ ent.Mutation = (*WorkStationSnapshotMutation)(nil)
+
+// workstationsnapshotOption allows management of the mutation configuration using functional options.
+type workstationsnapshotOption func(*WorkStationSnapshotMutation)
+
+// newWorkStationSnapshotMutation creates new mutation for the WorkStationSnapshot entity.
+func newWorkStationSnapshotMutation(c config, op Op, opts ...workstationsnapshotOption) *WorkStationSnapshotMutation {
+	m := &WorkStationSnapshotMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWorkStationSnapshot,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWorkStationSnapshotID sets the ID field of the mutation.
+func withWorkStationSnapshotID(id int) workstationsnapshotOption {
+	return func(m *WorkStationSnapshotMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WorkStationSnapshot
+		)
+		m.oldValue = func(ctx context.Context) (*WorkStationSnapshot, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WorkStationSnapshot.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWorkStationSnapshot sets the old WorkStationSnapshot of the mutation.
+func withWorkStationSnapshot(node *WorkStationSnapshot) workstationsnapshotOption {
+	return func(m *WorkStationSnapshotMutation) {
+		m.oldValue = func(context.Context) (*WorkStationSnapshot, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WorkStationSnapshotMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WorkStationSnapshotMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WorkStationSnapshotMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WorkStationSnapshotMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WorkStationSnapshot.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *WorkStationSnapshotMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *WorkStationSnapshotMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the WorkStationSnapshot entity.
+// If the WorkStationSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationSnapshotMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *WorkStationSnapshotMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (m *WorkStationSnapshotMutation) SetConnectionID(s string) {
+	m.connection_id = &s
+}
+
+// ConnectionID returns the value of the "connection_id" field in the mutation.
+func (m *WorkStationSnapshotMutation) ConnectionID() (r string, exists bool) {
+	v := m.connection_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConnectionID returns the old "connection_id" field's value of the WorkStationSnapshot entity.
+// If the WorkStationSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationSnapshotMutation) OldConnectionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConnectionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConnectionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConnectionID: %w", err)
+	}
+	return oldValue.ConnectionID, nil
+}
+
+// ResetConnectionID resets all changes to the "connection_id" field.
+func (m *WorkStationSnapshotMutation) ResetConnectionID() {
+	m.connection_id = nil
+}
+
+// SetScopeID sets the "scope_id" field.
+func (m *WorkStationSnapshotMutation) SetScopeID(s string) {
+	m.scope_id = &s
+}
+
+// ScopeID returns the value of the "scope_id" field in the mutation.
+func (m *WorkStationSnapshotMutation) ScopeID() (r string, exists bool) {
+	v := m.scope_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopeID returns the old "scope_id" field's value of the WorkStationSnapshot entity.
+// If the WorkStationSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationSnapshotMutation) OldScopeID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopeID: %w", err)
+	}
+	return oldValue.ScopeID, nil
+}
+
+// ResetScopeID resets all changes to the "scope_id" field.
+func (m *WorkStationSnapshotMutation) ResetScopeID() {
+	m.scope_id = nil
+}
+
+// SetToken sets the "token" field.
+func (m *WorkStationSnapshotMutation) SetToken(s string) {
+	m.token = &s
+}
+
+// Token returns the value of the "token" field in the mutation.
+func (m *WorkStationSnapshotMutation) Token() (r string, exists bool) {
+	v := m.token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldToken returns the old "token" field's value of the WorkStationSnapshot entity.
+// If the WorkStationSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationSnapshotMutation) OldToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldToken: %w", err)
+	}
+	return oldValue.Token, nil
+}
+
+// ResetToken resets all changes to the "token" field.
+func (m *WorkStationSnapshotMutation) ResetToken() {
+	m.token = nil
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (m *WorkStationSnapshotMutation) SetObservedAt(t time.Time) {
+	m.observed_at = &t
+}
+
+// ObservedAt returns the value of the "observed_at" field in the mutation.
+func (m *WorkStationSnapshotMutation) ObservedAt() (r time.Time, exists bool) {
+	v := m.observed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldObservedAt returns the old "observed_at" field's value of the WorkStationSnapshot entity.
+// If the WorkStationSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkStationSnapshotMutation) OldObservedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldObservedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldObservedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldObservedAt: %w", err)
+	}
+	return oldValue.ObservedAt, nil
+}
+
+// ResetObservedAt resets all changes to the "observed_at" field.
+func (m *WorkStationSnapshotMutation) ResetObservedAt() {
+	m.observed_at = nil
+}
+
+// AddObservationIDs adds the "observations" edge to the WorkStationObservation entity by ids.
+func (m *WorkStationSnapshotMutation) AddObservationIDs(ids ...int) {
+	if m.observations == nil {
+		m.observations = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.observations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearObservations clears the "observations" edge to the WorkStationObservation entity.
+func (m *WorkStationSnapshotMutation) ClearObservations() {
+	m.clearedobservations = true
+}
+
+// ObservationsCleared reports if the "observations" edge to the WorkStationObservation entity was cleared.
+func (m *WorkStationSnapshotMutation) ObservationsCleared() bool {
+	return m.clearedobservations
+}
+
+// RemoveObservationIDs removes the "observations" edge to the WorkStationObservation entity by IDs.
+func (m *WorkStationSnapshotMutation) RemoveObservationIDs(ids ...int) {
+	if m.removedobservations == nil {
+		m.removedobservations = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.observations, ids[i])
+		m.removedobservations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedObservations returns the removed IDs of the "observations" edge to the WorkStationObservation entity.
+func (m *WorkStationSnapshotMutation) RemovedObservationsIDs() (ids []int) {
+	for id := range m.removedobservations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ObservationsIDs returns the "observations" edge IDs in the mutation.
+func (m *WorkStationSnapshotMutation) ObservationsIDs() (ids []int) {
+	for id := range m.observations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetObservations resets all changes to the "observations" edge.
+func (m *WorkStationSnapshotMutation) ResetObservations() {
+	m.observations = nil
+	m.clearedobservations = false
+	m.removedobservations = nil
+}
+
+// Where appends a list predicates to the WorkStationSnapshotMutation builder.
+func (m *WorkStationSnapshotMutation) Where(ps ...predicate.WorkStationSnapshot) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WorkStationSnapshotMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WorkStationSnapshotMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WorkStationSnapshot, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WorkStationSnapshotMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WorkStationSnapshotMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WorkStationSnapshot).
+func (m *WorkStationSnapshotMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WorkStationSnapshotMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.workspace_id != nil {
+		fields = append(fields, workstationsnapshot.FieldWorkspaceID)
+	}
+	if m.connection_id != nil {
+		fields = append(fields, workstationsnapshot.FieldConnectionID)
+	}
+	if m.scope_id != nil {
+		fields = append(fields, workstationsnapshot.FieldScopeID)
+	}
+	if m.token != nil {
+		fields = append(fields, workstationsnapshot.FieldToken)
+	}
+	if m.observed_at != nil {
+		fields = append(fields, workstationsnapshot.FieldObservedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WorkStationSnapshotMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case workstationsnapshot.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case workstationsnapshot.FieldConnectionID:
+		return m.ConnectionID()
+	case workstationsnapshot.FieldScopeID:
+		return m.ScopeID()
+	case workstationsnapshot.FieldToken:
+		return m.Token()
+	case workstationsnapshot.FieldObservedAt:
+		return m.ObservedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WorkStationSnapshotMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case workstationsnapshot.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case workstationsnapshot.FieldConnectionID:
+		return m.OldConnectionID(ctx)
+	case workstationsnapshot.FieldScopeID:
+		return m.OldScopeID(ctx)
+	case workstationsnapshot.FieldToken:
+		return m.OldToken(ctx)
+	case workstationsnapshot.FieldObservedAt:
+		return m.OldObservedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WorkStationSnapshot field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationSnapshotMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case workstationsnapshot.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case workstationsnapshot.FieldConnectionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConnectionID(v)
+		return nil
+	case workstationsnapshot.FieldScopeID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopeID(v)
+		return nil
+	case workstationsnapshot.FieldToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetToken(v)
+		return nil
+	case workstationsnapshot.FieldObservedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetObservedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationSnapshot field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WorkStationSnapshotMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WorkStationSnapshotMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WorkStationSnapshotMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown WorkStationSnapshot numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WorkStationSnapshotMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WorkStationSnapshotMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WorkStationSnapshotMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WorkStationSnapshot nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WorkStationSnapshotMutation) ResetField(name string) error {
+	switch name {
+	case workstationsnapshot.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case workstationsnapshot.FieldConnectionID:
+		m.ResetConnectionID()
+		return nil
+	case workstationsnapshot.FieldScopeID:
+		m.ResetScopeID()
+		return nil
+	case workstationsnapshot.FieldToken:
+		m.ResetToken()
+		return nil
+	case workstationsnapshot.FieldObservedAt:
+		m.ResetObservedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationSnapshot field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WorkStationSnapshotMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.observations != nil {
+		edges = append(edges, workstationsnapshot.EdgeObservations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WorkStationSnapshotMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case workstationsnapshot.EdgeObservations:
+		ids := make([]ent.Value, 0, len(m.observations))
+		for id := range m.observations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WorkStationSnapshotMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedobservations != nil {
+		edges = append(edges, workstationsnapshot.EdgeObservations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WorkStationSnapshotMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case workstationsnapshot.EdgeObservations:
+		ids := make([]ent.Value, 0, len(m.removedobservations))
+		for id := range m.removedobservations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WorkStationSnapshotMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedobservations {
+		edges = append(edges, workstationsnapshot.EdgeObservations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WorkStationSnapshotMutation) EdgeCleared(name string) bool {
+	switch name {
+	case workstationsnapshot.EdgeObservations:
+		return m.clearedobservations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WorkStationSnapshotMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown WorkStationSnapshot unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WorkStationSnapshotMutation) ResetEdge(name string) error {
+	switch name {
+	case workstationsnapshot.EdgeObservations:
+		m.ResetObservations()
+		return nil
+	}
+	return fmt.Errorf("unknown WorkStationSnapshot edge %s", name)
 }
 
 // WorkspaceMutation represents an operation that mutates the Workspace nodes in the graph.

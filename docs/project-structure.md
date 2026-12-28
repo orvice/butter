@@ -311,6 +311,7 @@ butter/
 - `internal/app/workstation.go`: runtime wiring and bounded graceful shutdown.
 - `internal/application/workstation_service.go`: membership, owner-only management and sanitized RPC errors.
 - `internal/workstation/`: projection, credential/config CAS, durable claims and fenced snapshot publication.
+- `internal/workstation/postgres/`: the PostgreSQL store (not wired yet). Scopes are rows of their connection; observations belong to a snapshot, and a scope names the snapshot readers see.
 - `internal/workstation/{github,linear,gitlab,plane}/`: read-only fixed profiles, full-scan page resume and HTTP fixtures; GitHub adds incremental/ETag.
 - `internal/workstation/outbound/`: approved HTTPS origin and public DNS-at-dial confinement.
 - `internal/application/workstation_providers.go`: perconnection approved registry resolution and shared budget transport.

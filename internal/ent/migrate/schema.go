@@ -1166,6 +1166,178 @@ var (
 			},
 		},
 	}
+	// WorkStationBudgetsColumns holds the columns for the "work_station_budgets" table.
+	WorkStationBudgetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "next_at", Type: field.TypeTime},
+	}
+	// WorkStationBudgetsTable holds the schema information for the "work_station_budgets" table.
+	WorkStationBudgetsTable = &schema.Table{
+		Name:       "work_station_budgets",
+		Columns:    WorkStationBudgetsColumns,
+		PrimaryKey: []*schema.Column{WorkStationBudgetsColumns[0]},
+	}
+	// WorkStationConnectionsColumns holds the columns for the "work_station_connections" table.
+	WorkStationConnectionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "connection_id", Type: field.TypeString, Collation: "C"},
+		{Name: "version", Type: field.TypeInt64},
+		{Name: "paused", Type: field.TypeBool},
+		{Name: "host_id", Type: field.TypeString},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_key_id", Type: field.TypeString, Default: ""},
+	}
+	// WorkStationConnectionsTable holds the schema information for the "work_station_connections" table.
+	WorkStationConnectionsTable = &schema.Table{
+		Name:       "work_station_connections",
+		Columns:    WorkStationConnectionsColumns,
+		PrimaryKey: []*schema.Column{WorkStationConnectionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "workstationconnection_workspace_id_connection_id",
+				Unique:  true,
+				Columns: []*schema.Column{WorkStationConnectionsColumns[1], WorkStationConnectionsColumns[2]},
+			},
+			{
+				Name:    "workstationconnection_host_id",
+				Unique:  false,
+				Columns: []*schema.Column{WorkStationConnectionsColumns[5]},
+			},
+		},
+	}
+	// WorkStationHostsColumns holds the columns for the "work_station_hosts" table.
+	WorkStationHostsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "api_base_url", Type: field.TypeString},
+		{Name: "web_base_url", Type: field.TypeString},
+		{Name: "profile", Type: field.TypeString},
+		{Name: "revision", Type: field.TypeInt64},
+	}
+	// WorkStationHostsTable holds the schema information for the "work_station_hosts" table.
+	WorkStationHostsTable = &schema.Table{
+		Name:       "work_station_hosts",
+		Columns:    WorkStationHostsColumns,
+		PrimaryKey: []*schema.Column{WorkStationHostsColumns[0]},
+	}
+	// WorkStationObservationsColumns holds the columns for the "work_station_observations" table.
+	WorkStationObservationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "item_id", Type: field.TypeString, Collation: "C"},
+		{Name: "updated", Type: field.TypeTime},
+		{Name: "observed", Type: field.TypeTime},
+		{Name: "ended", Type: field.TypeTime, Nullable: true},
+		{Name: "terminal", Type: field.TypeBool},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString},
+		{Name: "provider", Type: field.TypeString},
+		{Name: "project_id", Type: field.TypeString},
+		{Name: "project_name", Type: field.TypeString},
+		{Name: "scope_name", Type: field.TypeString},
+		{Name: "assignees", Type: field.TypeJSON, Nullable: true},
+		{Name: "search", Type: field.TypeString},
+		{Name: "payload", Type: field.TypeBytes},
+		{Name: "snapshot_id", Type: field.TypeInt},
+	}
+	// WorkStationObservationsTable holds the schema information for the "work_station_observations" table.
+	WorkStationObservationsTable = &schema.Table{
+		Name:       "work_station_observations",
+		Columns:    WorkStationObservationsColumns,
+		PrimaryKey: []*schema.Column{WorkStationObservationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "work_station_observations_work_station_snapshots_observations",
+				Columns:    []*schema.Column{WorkStationObservationsColumns[16]},
+				RefColumns: []*schema.Column{WorkStationSnapshotsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "workstationobservation_snapshot_id_item_id",
+				Unique:  true,
+				Columns: []*schema.Column{WorkStationObservationsColumns[16], WorkStationObservationsColumns[2]},
+			},
+			{
+				Name:    "workstationobservation_workspace_id_updated_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{WorkStationObservationsColumns[1], WorkStationObservationsColumns[3], WorkStationObservationsColumns[2]},
+			},
+			{
+				Name:    "workstationobservation_workspace_id_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{WorkStationObservationsColumns[1], WorkStationObservationsColumns[2]},
+			},
+		},
+	}
+	// WorkStationScopesColumns holds the columns for the "work_station_scopes" table.
+	WorkStationScopesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "scope_id", Type: field.TypeString, Collation: "C"},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "hidden", Type: field.TypeBool},
+		{Name: "due", Type: field.TypeTime},
+		{Name: "lease_until", Type: field.TypeTime},
+		{Name: "claim", Type: field.TypeString},
+		{Name: "snapshot", Type: field.TypeString},
+		{Name: "batches", Type: field.TypeJSON, Nullable: true},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "connection_row", Type: field.TypeInt},
+	}
+	// WorkStationScopesTable holds the schema information for the "work_station_scopes" table.
+	WorkStationScopesTable = &schema.Table{
+		Name:       "work_station_scopes",
+		Columns:    WorkStationScopesColumns,
+		PrimaryKey: []*schema.Column{WorkStationScopesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "work_station_scopes_work_station_connections_scopes",
+				Columns:    []*schema.Column{WorkStationScopesColumns[10]},
+				RefColumns: []*schema.Column{WorkStationConnectionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "workstationscope_connection_row_scope_id",
+				Unique:  true,
+				Columns: []*schema.Column{WorkStationScopesColumns[10], WorkStationScopesColumns[1]},
+			},
+			{
+				Name:    "workstationscope_due",
+				Unique:  false,
+				Columns: []*schema.Column{WorkStationScopesColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "NOT hidden",
+				},
+			},
+		},
+	}
+	// WorkStationSnapshotsColumns holds the columns for the "work_station_snapshots" table.
+	WorkStationSnapshotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "connection_id", Type: field.TypeString, Collation: "C"},
+		{Name: "scope_id", Type: field.TypeString, Collation: "C"},
+		{Name: "token", Type: field.TypeString},
+		{Name: "observed_at", Type: field.TypeTime},
+	}
+	// WorkStationSnapshotsTable holds the schema information for the "work_station_snapshots" table.
+	WorkStationSnapshotsTable = &schema.Table{
+		Name:       "work_station_snapshots",
+		Columns:    WorkStationSnapshotsColumns,
+		PrimaryKey: []*schema.Column{WorkStationSnapshotsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "workstationsnapshot_workspace_id_connection_id_scope_id_token",
+				Unique:  true,
+				Columns: []*schema.Column{WorkStationSnapshotsColumns[1], WorkStationSnapshotsColumns[2], WorkStationSnapshotsColumns[3], WorkStationSnapshotsColumns[4]},
+			},
+		},
+	}
 	// WorkspacesColumns holds the columns for the "workspaces" table.
 	WorkspacesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1288,6 +1460,12 @@ var (
 		TelegramDestinationsTable,
 		TelegramProcessingRecordsTable,
 		UsersTable,
+		WorkStationBudgetsTable,
+		WorkStationConnectionsTable,
+		WorkStationHostsTable,
+		WorkStationObservationsTable,
+		WorkStationScopesTable,
+		WorkStationSnapshotsTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
 		WorkspaceMemoryConfigsTable,
@@ -1420,6 +1598,26 @@ func init() {
 	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",
+	}
+	WorkStationBudgetsTable.Annotation = &entsql.Annotation{
+		Table: "work_station_budgets",
+	}
+	WorkStationConnectionsTable.Annotation = &entsql.Annotation{
+		Table: "work_station_connections",
+	}
+	WorkStationHostsTable.Annotation = &entsql.Annotation{
+		Table: "work_station_hosts",
+	}
+	WorkStationObservationsTable.ForeignKeys[0].RefTable = WorkStationSnapshotsTable
+	WorkStationObservationsTable.Annotation = &entsql.Annotation{
+		Table: "work_station_observations",
+	}
+	WorkStationScopesTable.ForeignKeys[0].RefTable = WorkStationConnectionsTable
+	WorkStationScopesTable.Annotation = &entsql.Annotation{
+		Table: "work_station_scopes",
+	}
+	WorkStationSnapshotsTable.Annotation = &entsql.Annotation{
+		Table: "work_station_snapshots",
 	}
 	WorkspacesTable.Annotation = &entsql.Annotation{
 		Table: "workspaces",
