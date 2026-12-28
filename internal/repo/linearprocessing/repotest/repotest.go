@@ -4,8 +4,13 @@ package repotest
 
 import (
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/linearprocessing"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -168,6 +173,170 @@ func Run(t *testing.T, factory Factory) {
 		}
 		if _, err := repo.Get(ctx, "ws-b", all[0].GetId()); !errors.Is(err, linearprocessing.ErrNotFound) {
 			t.Fatalf("cross-workspace Get = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("OneOfManyClaimsWins", func(t *testing.T) {
+		repo := factory(t)
+		for round := range 8 {
+			delivery := received(fmt.Sprint("d-", 10+round))
+			results := make([]error, 8)
+			var wg sync.WaitGroup
+			for i := range results {
+				wg.Go(func() {
+					_, _, results[i] = repo.Claim(t.Context(), delivery, fmt.Sprint(i), now, now.Add(time.Minute))
+				})
+			}
+			wg.Wait()
+			winner := -1
+			for i, err := range results {
+				if err == nil {
+					if winner >= 0 {
+						t.Fatalf("round %d: claims %d and %d both succeeded", round, winner, i)
+					}
+					winner = i
+				} else if !errors.Is(err, linearprocessing.ErrInProgress) {
+					t.Errorf("Claim: %v, want ErrInProgress", err)
+				}
+			}
+			record, _, err := repo.Claim(t.Context(), delivery, "late", now, now)
+			if !errors.Is(err, linearprocessing.ErrInProgress) || record.GetAttempts() != 1 {
+				t.Fatalf("Claim of a claimed record = %v, %v, want the record and ErrInProgress", record, err)
+			}
+			if err := repo.RenewClaim(t.Context(), "ws-a", record.GetId(), fmt.Sprint(winner), now.Add(time.Second)); err != nil {
+				t.Errorf("round %d: the winner %d does not hold the lease: %v", round, winner, err)
+			}
+			// Once more, now that the record exists and its lease has lapsed.
+			for i := range results {
+				wg.Go(func() {
+					_, _, results[i] = repo.Claim(t.Context(), delivery, fmt.Sprint("again ", i), now.Add(time.Minute), now.Add(2*time.Minute))
+				})
+			}
+			wg.Wait()
+			won := 0
+			for _, err := range results {
+				if err == nil {
+					won++
+				}
+			}
+			if won != 1 {
+				t.Fatalf("round %d: %d claims of a lapsed lease succeeded", round, won)
+			}
+		}
+	})
+
+	t.Run("RecordsRoundTrip", func(t *testing.T) {
+		repo := factory(t)
+		in := received("d-1")
+		in.Id, in.InvocationId, in.Error, in.Output = "id", "inv", "失败 \x00", "输出"
+		created, _, err := repo.Claim(t.Context(), in, "lease", now, now.Add(time.Minute))
+		if err != nil {
+			t.Fatalf("Claim: %v", err)
+		}
+		want := proto.Clone(in).(*agentsv1.LinearProcessingRecord)
+		want.Attempts, want.CreatedAt, want.UpdatedAt = 1, timestamppb.New(now), timestamppb.New(now)
+		want.ExpiresAt = timestamppb.New(now.Add(linearprocessing.RetentionPeriod))
+		if !proto.Equal(created, want) {
+			t.Errorf("Claim = %v, want %v", created, want)
+		}
+		if got, err := repo.Get(t.Context(), "ws-a", "id"); err != nil || !proto.Equal(got, want) {
+			t.Errorf("Get = %v, %v, want %v", got, err, want)
+		}
+		for name, update := range map[string]func(*agentsv1.LinearProcessingRecord) (*agentsv1.LinearProcessingRecord, error){
+			"UpdateClaimed": func(r *agentsv1.LinearProcessingRecord) (*agentsv1.LinearProcessingRecord, error) {
+				return repo.UpdateClaimed(t.Context(), r, "lease")
+			},
+			"Update": func(r *agentsv1.LinearProcessingRecord) (*agentsv1.LinearProcessingRecord, error) {
+				return repo.Update(t.Context(), r)
+			},
+		} {
+			want.Status, want.Output = agentsv1.LinearProcessingStatus_LINEAR_PROCESSING_STATUS_SUCCEEDED, name
+			updated, err := update(want)
+			if err != nil || !updated.GetUpdatedAt().AsTime().After(now) {
+				t.Fatalf("%s = %v, %v", name, updated, err)
+			}
+			want.UpdatedAt = updated.GetUpdatedAt()
+			if !proto.Equal(updated, want) {
+				t.Errorf("%s = %v, want %v", name, updated, want)
+			}
+			if got, err := repo.Get(t.Context(), "ws-a", "id"); err != nil || !proto.Equal(got, want) {
+				t.Errorf("Get after %s = %v, %v, want %v", name, got, err, want)
+			}
+		}
+		if rows, err := repo.List(t.Context(), linearprocessing.Filter{WorkspaceID: "ws-a", Status: want.GetStatus()}); err != nil || len(rows) != 1 {
+			t.Errorf("List by the new status = %v, %v", rows, err)
+		}
+	})
+
+	t.Run("WithoutTheLeaseNothingChanges", func(t *testing.T) {
+		repo := factory(t)
+		ctx := t.Context()
+		record, _, err := repo.Claim(ctx, received("d-1"), "lease", now, now.Add(time.Minute))
+		if err != nil {
+			t.Fatalf("Claim: %v", err)
+		}
+		lost := func(when, ws, id, token string) {
+			t.Helper()
+			change := proto.Clone(record).(*agentsv1.LinearProcessingRecord)
+			change.Id, change.Output = id, "changed"
+			if ws == "ws-a" { // the record names its workspace itself
+				if _, err := repo.UpdateClaimed(ctx, change, token); !errors.Is(err, linearprocessing.ErrLeaseLost) {
+					t.Errorf("%s: UpdateClaimed: %v, want ErrLeaseLost", when, err)
+				}
+			}
+			if err := repo.RenewClaim(ctx, ws, id, token, now.Add(time.Hour)); !errors.Is(err, linearprocessing.ErrLeaseLost) {
+				t.Errorf("%s: RenewClaim: %v, want ErrLeaseLost", when, err)
+			}
+			if err := repo.ReleaseClaim(ctx, ws, id, token); !errors.Is(err, linearprocessing.ErrLeaseLost) {
+				t.Errorf("%s: ReleaseClaim: %v, want ErrLeaseLost", when, err)
+			}
+		}
+		lost("with another token", "ws-a", record.GetId(), "other")
+		lost("with no token", "ws-a", record.GetId(), "")
+		lost("in another workspace", "ws-b", record.GetId(), "lease")
+		lost("for a missing record", "ws-a", "none", "lease")
+		if err := repo.ReleaseClaim(ctx, "ws-a", record.GetId(), "lease"); err != nil {
+			t.Fatalf("ReleaseClaim: %v", err)
+		}
+		lost("after the release", "ws-a", record.GetId(), "lease")
+		lost("after the release, with no token", "ws-a", record.GetId(), "")
+		if got, err := repo.Get(ctx, "ws-a", record.GetId()); err != nil || !proto.Equal(got, record) {
+			t.Errorf("Get = %v, %v, want %v", got, err, record)
+		}
+		record.Id = "none"
+		if _, err := repo.Update(ctx, record); !errors.Is(err, linearprocessing.ErrNotFound) {
+			t.Errorf("Update of a missing record: %v, want ErrNotFound", err)
+		}
+		for _, id := range [][2]string{{"ws-a", "none"}, {"ws-b", record.GetId()}} {
+			if _, err := repo.ClaimForResend(ctx, id[0], id[1], "x", now, now.Add(time.Minute)); !errors.Is(err, linearprocessing.ErrNotFound) {
+				t.Errorf("ClaimForResend %q: %v, want ErrNotFound", id, err)
+			}
+		}
+	})
+
+	t.Run("AFinishedRecordKeepsNoLease", func(t *testing.T) {
+		repo := factory(t)
+		ctx := t.Context()
+		record, _, err := repo.Claim(ctx, received("d-1"), "first", now, now.Add(time.Second))
+		if err != nil {
+			t.Fatalf("Claim: %v", err)
+		}
+		record.Status = agentsv1.LinearProcessingStatus_LINEAR_PROCESSING_STATUS_SUCCEEDED
+		if _, err := repo.UpdateClaimed(ctx, record, "first"); err != nil {
+			t.Fatalf("UpdateClaimed: %v", err)
+		}
+		// The first holder died before it released the lease.
+		again, action, err := repo.Claim(ctx, received("d-1"), "second", now.Add(time.Minute), now.Add(time.Hour))
+		if err != nil || action != linearprocessing.ClaimAcknowledge || again.GetAttempts() != 1 {
+			t.Fatalf("Claim = %v, %v, %v, want ClaimAcknowledge at one attempt", again, action, err)
+		}
+		for _, token := range []string{"first", "second"} {
+			if err := repo.ReleaseClaim(ctx, "ws-a", record.GetId(), token); !errors.Is(err, linearprocessing.ErrLeaseLost) {
+				t.Errorf("ReleaseClaim by %s: %v, want ErrLeaseLost", token, err)
+			}
+		}
+		if resend, err := repo.ClaimForResend(ctx, "ws-a", record.GetId(), "third", now.Add(time.Minute), now.Add(time.Hour)); err != nil || resend.GetAttempts() != 2 {
+			t.Errorf("ClaimForResend = %v, %v, want a second attempt", resend, err)
 		}
 	})
 }

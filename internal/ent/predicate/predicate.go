@@ -24,6 +24,18 @@ type AgentFileSpace func(*sql.Selector)
 // AgentFileVersion is the predicate function for agentfileversion builders.
 type AgentFileVersion func(*sql.Selector)
 
+// AgentOperation is the predicate function for agentoperation builders.
+type AgentOperation func(*sql.Selector)
+
+// Automation is the predicate function for automation builders.
+type Automation func(*sql.Selector)
+
+// AutomationRun is the predicate function for automationrun builders.
+type AutomationRun func(*sql.Selector)
+
+// AutomationStepRun is the predicate function for automationsteprun builders.
+type AutomationStepRun func(*sql.Selector)
+
 // BarkDestination is the predicate function for barkdestination builders.
 type BarkDestination func(*sql.Selector)
 
@@ -47,6 +59,9 @@ type LinearApp func(*sql.Selector)
 
 // LinearInstallation is the predicate function for linearinstallation builders.
 type LinearInstallation func(*sql.Selector)
+
+// LinearProcessingRecord is the predicate function for linearprocessingrecord builders.
+type LinearProcessingRecord func(*sql.Selector)
 
 // MCPOAuthConnection is the predicate function for mcpoauthconnection builders.
 type MCPOAuthConnection func(*sql.Selector)
@@ -101,6 +116,9 @@ type TelegramChannel func(*sql.Selector)
 
 // TelegramDestination is the predicate function for telegramdestination builders.
 type TelegramDestination func(*sql.Selector)
+
+// TelegramProcessingRecord is the predicate function for telegramprocessingrecord builders.
+type TelegramProcessingRecord func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)

@@ -171,6 +171,132 @@ var (
 			},
 		},
 	}
+	// AgentOperationsColumns holds the columns for the "agent_operations" table.
+	AgentOperationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "operation_id", Type: field.TypeString, Collation: "C"},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "lease_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// AgentOperationsTable holds the schema information for the "agent_operations" table.
+	AgentOperationsTable = &schema.Table{
+		Name:       "agent_operations",
+		Columns:    AgentOperationsColumns,
+		PrimaryKey: []*schema.Column{AgentOperationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentoperation_workspace_id_operation_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[2]},
+			},
+			{
+				Name:    "agentoperation_workspace_id_created_at_operation_id",
+				Unique:  false,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[4], AgentOperationsColumns[2]},
+			},
+		},
+	}
+	// AutomationsColumns holds the columns for the "automations" table.
+	AutomationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString, Collation: "C"},
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "version", Type: field.TypeString},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AutomationsTable holds the schema information for the "automations" table.
+	AutomationsTable = &schema.Table{
+		Name:       "automations",
+		Columns:    AutomationsColumns,
+		PrimaryKey: []*schema.Column{AutomationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "automation_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{AutomationsColumns[1], AutomationsColumns[2]},
+			},
+		},
+	}
+	// AutomationRunsColumns holds the columns for the "automation_runs" table.
+	AutomationRunsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "automation_name", Type: field.TypeString},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "started_at", Type: field.TypeTime},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "session_app_name", Type: field.TypeString},
+		{Name: "session_user_id", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AutomationRunsTable holds the schema information for the "automation_runs" table.
+	AutomationRunsTable = &schema.Table{
+		Name:       "automation_runs",
+		Columns:    AutomationRunsColumns,
+		PrimaryKey: []*schema.Column{AutomationRunsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "automationrun_workspace_id_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[1], AutomationRunsColumns[4], AutomationRunsColumns[0]},
+			},
+			{
+				Name:    "automationrun_workspace_id_automation_name_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[1], AutomationRunsColumns[2], AutomationRunsColumns[4], AutomationRunsColumns[0]},
+			},
+			{
+				Name:    "automationrun_status_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[3], AutomationRunsColumns[4]},
+			},
+			{
+				Name:    "automationrun_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[8]},
+			},
+			{
+				Name:    "automationrun_finished_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[5]},
+			},
+		},
+	}
+	// AutomationStepRunsColumns holds the columns for the "automation_step_runs" table.
+	AutomationStepRunsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "step_order", Type: field.TypeInt32},
+		{Name: "started_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "run_id", Type: field.TypeString},
+	}
+	// AutomationStepRunsTable holds the schema information for the "automation_step_runs" table.
+	AutomationStepRunsTable = &schema.Table{
+		Name:       "automation_step_runs",
+		Columns:    AutomationStepRunsColumns,
+		PrimaryKey: []*schema.Column{AutomationStepRunsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "automation_step_runs_automation_runs_steps",
+				Columns:    []*schema.Column{AutomationStepRunsColumns[5]},
+				RefColumns: []*schema.Column{AutomationRunsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "automationsteprun_run_id_step_order",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationStepRunsColumns[5], AutomationStepRunsColumns[2]},
+			},
+		},
+	}
 	// BarkDestinationsColumns holds the columns for the "bark_destinations" table.
 	BarkDestinationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -408,6 +534,48 @@ var (
 				Name:    "linearinstallation_app_id_organization_id",
 				Unique:  true,
 				Columns: []*schema.Column{LinearInstallationsColumns[15], LinearInstallationsColumns[2]},
+			},
+		},
+	}
+	// LinearProcessingRecordsColumns holds the columns for the "linear_processing_records" table.
+	LinearProcessingRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "delivery_id", Type: field.TypeString},
+		{Name: "agent_session_id", Type: field.TypeString},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "lease_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// LinearProcessingRecordsTable holds the schema information for the "linear_processing_records" table.
+	LinearProcessingRecordsTable = &schema.Table{
+		Name:       "linear_processing_records",
+		Columns:    LinearProcessingRecordsColumns,
+		PrimaryKey: []*schema.Column{LinearProcessingRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "linearprocessingrecord_app_id_delivery_id",
+				Unique:  true,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[2], LinearProcessingRecordsColumns[3]},
+			},
+			{
+				Name:    "linearprocessingrecord_app_id_agent_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[2], LinearProcessingRecordsColumns[4]},
+			},
+			{
+				Name:    "linearprocessingrecord_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[1], LinearProcessingRecordsColumns[6]},
+			},
+			{
+				Name:    "linearprocessingrecord_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[7]},
 			},
 		},
 	}
@@ -930,6 +1098,43 @@ var (
 			},
 		},
 	}
+	// TelegramProcessingRecordsColumns holds the columns for the "telegram_processing_records" table.
+	TelegramProcessingRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "channel_id", Type: field.TypeString},
+		{Name: "update_id", Type: field.TypeInt64},
+		{Name: "destination_id", Type: field.TypeString},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "lease_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// TelegramProcessingRecordsTable holds the schema information for the "telegram_processing_records" table.
+	TelegramProcessingRecordsTable = &schema.Table{
+		Name:       "telegram_processing_records",
+		Columns:    TelegramProcessingRecordsColumns,
+		PrimaryKey: []*schema.Column{TelegramProcessingRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "telegramprocessingrecord_channel_id_update_id",
+				Unique:  true,
+				Columns: []*schema.Column{TelegramProcessingRecordsColumns[2], TelegramProcessingRecordsColumns[3]},
+			},
+			{
+				Name:    "telegramprocessingrecord_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{TelegramProcessingRecordsColumns[1], TelegramProcessingRecordsColumns[6]},
+			},
+			{
+				Name:    "telegramprocessingrecord_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{TelegramProcessingRecordsColumns[7]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1050,6 +1255,10 @@ var (
 		AgentFilesTable,
 		AgentFileSpacesTable,
 		AgentFileVersionsTable,
+		AgentOperationsTable,
+		AutomationsTable,
+		AutomationRunsTable,
+		AutomationStepRunsTable,
 		BarkDestinationsTable,
 		ButterBoxesTable,
 		ConfigResourcesTable,
@@ -1058,6 +1267,7 @@ var (
 		InvocationsTable,
 		LinearAppsTable,
 		LinearInstallationsTable,
+		LinearProcessingRecordsTable,
 		McpOauthConnectionsTable,
 		PlaneAppsTable,
 		PlaneDeliveriesTable,
@@ -1076,6 +1286,7 @@ var (
 		SkillResourcesTable,
 		TelegramChannelsTable,
 		TelegramDestinationsTable,
+		TelegramProcessingRecordsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
@@ -1105,6 +1316,19 @@ func init() {
 	AgentFileVersionsTable.Annotation = &entsql.Annotation{
 		Table: "agent_file_versions",
 	}
+	AgentOperationsTable.Annotation = &entsql.Annotation{
+		Table: "agent_operations",
+	}
+	AutomationsTable.Annotation = &entsql.Annotation{
+		Table: "automations",
+	}
+	AutomationRunsTable.Annotation = &entsql.Annotation{
+		Table: "automation_runs",
+	}
+	AutomationStepRunsTable.ForeignKeys[0].RefTable = AutomationRunsTable
+	AutomationStepRunsTable.Annotation = &entsql.Annotation{
+		Table: "automation_step_runs",
+	}
 	BarkDestinationsTable.Annotation = &entsql.Annotation{
 		Table: "bark_destinations",
 	}
@@ -1129,6 +1353,9 @@ func init() {
 	LinearInstallationsTable.ForeignKeys[0].RefTable = LinearAppsTable
 	LinearInstallationsTable.Annotation = &entsql.Annotation{
 		Table: "linear_installations",
+	}
+	LinearProcessingRecordsTable.Annotation = &entsql.Annotation{
+		Table: "linear_processing_records",
 	}
 	McpOauthConnectionsTable.Annotation = &entsql.Annotation{
 		Table: "mcp_oauth_connections",
@@ -1187,6 +1414,9 @@ func init() {
 	TelegramDestinationsTable.ForeignKeys[0].RefTable = TelegramChannelsTable
 	TelegramDestinationsTable.Annotation = &entsql.Annotation{
 		Table: "telegram_destinations",
+	}
+	TelegramProcessingRecordsTable.Annotation = &entsql.Annotation{
+		Table: "telegram_processing_records",
 	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",

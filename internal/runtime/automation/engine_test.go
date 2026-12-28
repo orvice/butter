@@ -612,3 +612,11 @@ func TestEngineInvokeAgentPassesGroupModelOverride(t *testing.T) {
 		t.Fatalf("model override = %q, want %q", got, groupRef)
 	}
 }
+
+func ids(runs []*agentsv1.AutomationRun) []string {
+	out := make([]string, len(runs))
+	for i, run := range runs {
+		out[i] = run.GetId()
+	}
+	return out
+}

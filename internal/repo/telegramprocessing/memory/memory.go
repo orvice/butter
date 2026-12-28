@@ -2,9 +2,10 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -95,7 +96,7 @@ func (s *Store) ClaimDelivery(_ context.Context, workspaceID, id, leaseToken str
 		return nil, fmt.Errorf("telegram processing record %q: %w", id, telegramprocessing.ErrNotFound)
 	}
 	if stored.leaseToken != "" && stored.leaseExpiresAt.After(claimedAt) {
-		return proto.Clone(stored.record).(*agentsv1.TelegramProcessingRecord), telegramprocessing.ErrInProgress
+		return nil, telegramprocessing.ErrInProgress
 	}
 	stored.record.Attempts++
 	stored.record.UpdatedAt = timestamppb.New(claimedAt)
@@ -108,10 +109,7 @@ func (s *Store) UpdateClaimed(_ context.Context, record *agentsv1.TelegramProces
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	existing, ok := s.records[record.GetId()]
-	if !ok {
-		return nil, fmt.Errorf("telegram processing record %q: %w", record.GetId(), telegramprocessing.ErrNotFound)
-	}
-	if existing.leaseToken != leaseToken {
+	if !ok || leaseToken == "" || existing.leaseToken != leaseToken {
 		return nil, telegramprocessing.ErrLeaseLost
 	}
 	stored := cloneForUpdate(record, existing.record)
@@ -123,10 +121,7 @@ func (s *Store) RenewClaim(_ context.Context, workspaceID, id, leaseToken string
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored, ok := s.records[id]
-	if !ok || stored.record.GetWorkspaceId() != workspaceID {
-		return telegramprocessing.ErrNotFound
-	}
-	if stored.leaseToken != leaseToken {
+	if !ok || stored.record.GetWorkspaceId() != workspaceID || leaseToken == "" || stored.leaseToken != leaseToken {
 		return telegramprocessing.ErrLeaseLost
 	}
 	stored.leaseExpiresAt = leaseExpiresAt
@@ -137,10 +132,7 @@ func (s *Store) ReleaseClaim(_ context.Context, workspaceID, id, leaseToken stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored, ok := s.records[id]
-	if !ok || stored.record.GetWorkspaceId() != workspaceID {
-		return telegramprocessing.ErrNotFound
-	}
-	if stored.leaseToken != leaseToken {
+	if !ok || stored.record.GetWorkspaceId() != workspaceID || leaseToken == "" || stored.leaseToken != leaseToken {
 		return telegramprocessing.ErrLeaseLost
 	}
 	stored.leaseToken = ""
@@ -201,8 +193,8 @@ func (s *Store) List(_ context.Context, filter telegramprocessing.Filter) ([]*ag
 	}
 	// Newest first: an operator investigating an incident looks at recent
 	// work.
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].GetCreatedAt().AsTime().After(out[j].GetCreatedAt().AsTime())
+	slices.SortFunc(out, func(a, b *agentsv1.TelegramProcessingRecord) int {
+		return cmp.Or(b.GetCreatedAt().AsTime().Compare(a.GetCreatedAt().AsTime()), cmp.Compare(b.GetId(), a.GetId()))
 	})
 	if filter.Limit > 0 && len(out) > filter.Limit {
 		out = out[:filter.Limit]

@@ -89,10 +89,7 @@ func (r *Store) RenewLease(_ context.Context, workspaceID, id, leaseToken string
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	record, ok := r.byID[workspaceID][id]
-	if !ok {
-		return agentoprepo.ErrNotFound
-	}
-	if record.leaseToken != leaseToken {
+	if !ok || leaseToken == "" || record.leaseToken != leaseToken {
 		return agentoprepo.ErrLeaseLost
 	}
 	record.leaseExpiresAt = leaseExpiresAt
@@ -106,10 +103,7 @@ func (r *Store) SaveClaimed(_ context.Context, workspaceID, leaseToken string, o
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	record, ok := r.byID[workspaceID][op.GetId()]
-	if !ok {
-		return agentoprepo.ErrNotFound
-	}
-	if record.leaseToken != leaseToken {
+	if !ok || leaseToken == "" || record.leaseToken != leaseToken {
 		return agentoprepo.ErrLeaseLost
 	}
 	record.op = proto.Clone(op).(*agentsv1.AgentOperation)

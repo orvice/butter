@@ -26,6 +26,14 @@ type Tx struct {
 	AgentFileSpace *AgentFileSpaceClient
 	// AgentFileVersion is the client for interacting with the AgentFileVersion builders.
 	AgentFileVersion *AgentFileVersionClient
+	// AgentOperation is the client for interacting with the AgentOperation builders.
+	AgentOperation *AgentOperationClient
+	// Automation is the client for interacting with the Automation builders.
+	Automation *AutomationClient
+	// AutomationRun is the client for interacting with the AutomationRun builders.
+	AutomationRun *AutomationRunClient
+	// AutomationStepRun is the client for interacting with the AutomationStepRun builders.
+	AutomationStepRun *AutomationStepRunClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -42,6 +50,8 @@ type Tx struct {
 	LinearApp *LinearAppClient
 	// LinearInstallation is the client for interacting with the LinearInstallation builders.
 	LinearInstallation *LinearInstallationClient
+	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
+	LinearProcessingRecord *LinearProcessingRecordClient
 	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
 	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneApp is the client for interacting with the PlaneApp builders.
@@ -78,6 +88,8 @@ type Tx struct {
 	TelegramChannel *TelegramChannelClient
 	// TelegramDestination is the client for interacting with the TelegramDestination builders.
 	TelegramDestination *TelegramDestinationClient
+	// TelegramProcessingRecord is the client for interacting with the TelegramProcessingRecord builders.
+	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -225,6 +237,10 @@ func (tx *Tx) init() {
 	tx.AgentFile = NewAgentFileClient(tx.config)
 	tx.AgentFileSpace = NewAgentFileSpaceClient(tx.config)
 	tx.AgentFileVersion = NewAgentFileVersionClient(tx.config)
+	tx.AgentOperation = NewAgentOperationClient(tx.config)
+	tx.Automation = NewAutomationClient(tx.config)
+	tx.AutomationRun = NewAutomationRunClient(tx.config)
+	tx.AutomationStepRun = NewAutomationStepRunClient(tx.config)
 	tx.BarkDestination = NewBarkDestinationClient(tx.config)
 	tx.ButterBox = NewButterBoxClient(tx.config)
 	tx.ConfigResource = NewConfigResourceClient(tx.config)
@@ -233,6 +249,7 @@ func (tx *Tx) init() {
 	tx.Invocation = NewInvocationClient(tx.config)
 	tx.LinearApp = NewLinearAppClient(tx.config)
 	tx.LinearInstallation = NewLinearInstallationClient(tx.config)
+	tx.LinearProcessingRecord = NewLinearProcessingRecordClient(tx.config)
 	tx.MCPOAuthConnection = NewMCPOAuthConnectionClient(tx.config)
 	tx.PlaneApp = NewPlaneAppClient(tx.config)
 	tx.PlaneDelivery = NewPlaneDeliveryClient(tx.config)
@@ -251,6 +268,7 @@ func (tx *Tx) init() {
 	tx.SkillResource = NewSkillResourceClient(tx.config)
 	tx.TelegramChannel = NewTelegramChannelClient(tx.config)
 	tx.TelegramDestination = NewTelegramDestinationClient(tx.config)
+	tx.TelegramProcessingRecord = NewTelegramProcessingRecordClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)

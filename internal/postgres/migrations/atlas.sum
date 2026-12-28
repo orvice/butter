@@ -1,4 +1,4 @@
-h1:Ow0H+C8eo/GkGSTD3SUzlc7NOZwmDChQ9D8c7Xc/1b8=
+h1:E/+I628WhbdY10iVpuNGWSDfE2V2AL9rx2WB2NbP4VE=
 20261227125108_init.sql h1:y1XgOl0xiT8P+axNI0ofApEdvouIZPvNGZUfWweC038=
 20261227162606_accounts.sql h1:9Jwxfl87Wp3C5f4+DekRAIQuWocyip0PqEBW9Pcl7dY=
 20261227163931_runtime_config.sql h1:+N7Azj02Jy7Z3nVxcCEgecFyfCna2NzwedRh7A4weZc=
@@ -8,3 +8,5 @@ h1:Ow0H+C8eo/GkGSTD3SUzlc7NOZwmDChQ9D8c7Xc/1b8=
 20261228121341_content_and_integrations.sql h1:bWQs67Y4M07uFFFHXiemdBdZnTnOyVIP9Lrepvwnk5U=
 20261228122832_channels.sql h1:3q8ZFYQmLSlLM0rfbxqHJRMe9PJcZah+IqPv1Duxf9w=
 20261228125441_plane_queues.sql h1:ge2IyLMnLk0pv+lyrChln298/dGw16WKY/rOqeMFfNA=
+20261228130403_processing_queues.sql h1:VcMNVNkD1b9qCX8la0EyWmfmvsxbZ30/vjRW1Z/mWDQ=
+20261228130942_automations.sql h1:MRgyc5XTRCmyBILgHsqGl8YpwxYkRCsnfncmvkefxVI=

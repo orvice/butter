@@ -81,6 +81,54 @@ func (f AgentFileVersionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.V
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentFileVersionMutation", m)
 }
 
+// The AgentOperationFunc type is an adapter to allow the use of ordinary
+// function as AgentOperation mutator.
+type AgentOperationFunc func(context.Context, *ent.AgentOperationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentOperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentOperationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentOperationMutation", m)
+}
+
+// The AutomationFunc type is an adapter to allow the use of ordinary
+// function as Automation mutator.
+type AutomationFunc func(context.Context, *ent.AutomationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AutomationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AutomationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationMutation", m)
+}
+
+// The AutomationRunFunc type is an adapter to allow the use of ordinary
+// function as AutomationRun mutator.
+type AutomationRunFunc func(context.Context, *ent.AutomationRunMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AutomationRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AutomationRunMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationRunMutation", m)
+}
+
+// The AutomationStepRunFunc type is an adapter to allow the use of ordinary
+// function as AutomationStepRun mutator.
+type AutomationStepRunFunc func(context.Context, *ent.AutomationStepRunMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AutomationStepRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AutomationStepRunMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationStepRunMutation", m)
+}
+
 // The BarkDestinationFunc type is an adapter to allow the use of ordinary
 // function as BarkDestination mutator.
 type BarkDestinationFunc func(context.Context, *ent.BarkDestinationMutation) (ent.Value, error)
@@ -175,6 +223,18 @@ func (f LinearInstallationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearInstallationMutation", m)
+}
+
+// The LinearProcessingRecordFunc type is an adapter to allow the use of ordinary
+// function as LinearProcessingRecord mutator.
+type LinearProcessingRecordFunc func(context.Context, *ent.LinearProcessingRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LinearProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LinearProcessingRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearProcessingRecordMutation", m)
 }
 
 // The MCPOAuthConnectionFunc type is an adapter to allow the use of ordinary
@@ -391,6 +451,18 @@ func (f TelegramDestinationFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TelegramDestinationMutation", m)
+}
+
+// The TelegramProcessingRecordFunc type is an adapter to allow the use of ordinary
+// function as TelegramProcessingRecord mutator.
+type TelegramProcessingRecordFunc func(context.Context, *ent.TelegramProcessingRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TelegramProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TelegramProcessingRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TelegramProcessingRecordMutation", m)
 }
 
 // The UserFunc type is an adapter to allow the use of ordinary
