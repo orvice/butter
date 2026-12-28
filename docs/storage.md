@@ -121,8 +121,8 @@ agent_files:
 | `key_prefix` | Prepended to every Agent Files object key. |
 | `max_file_bytes` | Maximum UTF-8 text size accepted by write/append tools and direct `WriteAgentFile` API calls. Default 256 KiB. |
 
-Metadata for file spaces and files is stored in MongoDB when
-`storage_backend: mongo`; file contents are versioned in S3. In memory mode,
+Metadata for file spaces and files is stored in the database of the storage
+backend; file contents are versioned in S3. In memory mode,
 both metadata and contents are process-local.
 
 The S3 credentials must be allowed to delete objects. If S3 refuses, the MongoDB
