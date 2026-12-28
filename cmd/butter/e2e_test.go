@@ -9,12 +9,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -153,31 +153,26 @@ func check(t *testing.T, err error) {
 // server is one process of the program.
 type server struct {
 	cmd       *exec.Cmd
-	url       string // of the API
+	url       string // of the API, once ready
 	log       string
 	token     string
 	workspace string
 	exited    chan error
 }
 
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	check(t, err)
-	defer l.Close()
-	return l.Addr().String()
-}
+// listening is the line in which a server says which port it got. A port chosen
+// here beforehand could be taken by the time the server listens on it.
+var listening = regexp.MustCompile(`msg="http server listening".* addr=(\S+)`)
 
 func launch(t *testing.T, cfg object) *server {
 	t.Helper()
 	dir := t.TempDir()
-	addr := freeAddr(t)
-	cfg["server"] = object{"http": object{"addr": addr}, "admin": object{"addr": "127.0.0.1:0"}}
+	cfg["server"] = object{"http": object{"addr": "127.0.0.1:0"}, "admin": object{"addr": "127.0.0.1:0"}}
 	text, err := yaml.Marshal(cfg)
 	check(t, err)
 	path := filepath.Join(dir, "butter.yaml")
 	check(t, os.WriteFile(path, text, 0o600))
-	s := &server{url: "http://" + addr + "/api", log: filepath.Join(dir, "log"), exited: make(chan error, 1)}
+	s := &server{log: filepath.Join(dir, "log"), exited: make(chan error, 1)}
 	out, err := os.Create(s.log)
 	check(t, err)
 	defer out.Close()
@@ -207,12 +202,13 @@ func (s *server) ready(t *testing.T) {
 			t.Fatalf("the server ended while starting: %v", err)
 		case <-time.After(50 * time.Millisecond):
 		}
-		resp, err := http.Get(strings.TrimSuffix(s.url, "/api") + "/status")
-		if err != nil {
-			continue
-		}
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
+		text, err := os.ReadFile(s.log)
+		check(t, err)
+		if addr := listening.FindSubmatch(text); addr != nil {
+			s.url = "http://" + string(addr[1]) + "/api"
+			resp, err := http.Get(strings.TrimSuffix(s.url, "/api") + "/status")
+			check(t, err)
+			_ = resp.Body.Close()
 			return
 		}
 	}
