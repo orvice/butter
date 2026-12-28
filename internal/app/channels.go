@@ -174,7 +174,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	// written (#390).
 	live := startProcessLiveness(ctx, rdb)
 
-	st, err := openStorage(ctx, cfg, live.instanceID)
+	st, err := openStorage(ctx, cfg, live.instanceID, rdb)
 	if err != nil {
 		return nil, err
 	}

@@ -7,10 +7,10 @@ import (
 	"sync"
 
 	"go.orx.me/apps/butter/internal/config"
-	"go.orx.me/apps/butter/internal/postgres"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	configmongo "go.orx.me/apps/butter/internal/repo/config/mongo"
+	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -47,6 +47,8 @@ func (s *ConfigStore) ActiveBackendName() string {
 		return "memory"
 	case *configmongo.Store:
 		return "mongo"
+	case *configpostgres.Store:
+		return "postgres"
 	default:
 		return "unknown"
 	}
@@ -79,15 +81,11 @@ func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (co
 	case "memory":
 		return configmemory.New(), nil
 	case "postgres":
-		// Connect and migrate first, so a misconfigured database is reported
-		// as such.
-		if _, _, err := postgres.Open(ctx, cfg.Postgres); err != nil {
+		client, _, err := openPostgres(ctx, cfg)
+		if err != nil {
 			return nil, err
 		}
-		if err := checkPostgresBuckets(cfg); err != nil {
-			return nil, err
-		}
-		return nil, errPostgresIncomplete
+		return configpostgres.New(client), nil
 	default:
 		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)
 	}

@@ -79,7 +79,7 @@ func (s *StatusService) Status(ctx context.Context) (StatusResponse, error) {
 	storage := StorageStatus{
 		ConfiguredBackend: configuredBackend(s.cfg),
 		ActiveBackend:     active,
-		Persistent:        active == "mongo",
+		Persistent:        active == "mongo" || active == "postgres",
 		Collections: ConfigEntityCounts{
 			Agents:       len(agents),
 			MCPServers:   len(mcpServers),

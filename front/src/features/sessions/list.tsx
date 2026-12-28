@@ -133,7 +133,7 @@ export function SessionListPage() {
     <Page>
       <PageHeader
         title='Session Explorer'
-        subtitle='View ADK sessions, events, and long-term memory stored in MongoDB.'
+        subtitle='View ADK sessions and their events.'
       />
       <PageScroll>
         {/* Filter bar */}

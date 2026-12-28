@@ -2,30 +2,29 @@ package app
 
 import (
 	"context"
-	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
+	"go.orx.me/apps/butter/internal/postgres"
+	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	"go.orx.me/apps/butter/internal/repo/agentfile"
+	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// The memory backend provides every store itself, so it starts without
-// MongoDB: the address here refuses connections.
-func TestMemoryStorageIsCompleteWithoutMongo(t *testing.T) {
-	st, err := openStorage(context.Background(), &config.AppConfig{
-		StorageBackend: "memory",
-		MongoURI:       "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200",
-	}, "owner")
-	if err != nil {
-		t.Fatalf("openStorage: %v", err)
-	}
-	// What a backend may lack, and why, is documented on the fields.
-	optional := map[string]bool{"inputPartRepo": true, "probe": true}
+// checkComplete reports every store st lacks and does not document as optional.
+func checkComplete(t *testing.T, st *storage, optional ...string) {
+	t.Helper()
 	v := reflect.ValueOf(*st)
 	for i := range v.NumField() {
-		if name := v.Type().Field(i).Name; v.Field(i).IsNil() && !optional[name] {
-			t.Errorf("the memory backend has no %s", name)
+		if name := v.Type().Field(i).Name; v.Field(i).IsNil() && !slices.Contains(optional, name) {
+			t.Errorf("the backend has no %s", name)
 		}
 	}
 	if err := st.close(context.Background()); err != nil {
@@ -33,11 +32,80 @@ func TestMemoryStorageIsCompleteWithoutMongo(t *testing.T) {
 	}
 }
 
-func TestOpenStorageRefusesUnfinishedAndUnknownBackends(t *testing.T) {
-	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "postgres"}, "owner"); !errors.Is(err, errPostgresIncomplete) {
-		t.Errorf("postgres: err = %v", err)
+// The memory backend provides every store itself, so it starts without
+// MongoDB: the address here refuses connections.
+func TestMemoryStorageIsCompleteWithoutMongo(t *testing.T) {
+	st, err := openStorage(context.Background(), &config.AppConfig{
+		StorageBackend: "memory",
+		MongoURI:       "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200",
+	}, "owner", nil)
+	if err != nil {
+		t.Fatalf("openStorage: %v", err)
 	}
-	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "sqlite"}, "owner"); err == nil {
+	checkComplete(t, st, "inputPartRepo", "probe")
+}
+
+func TestPostgresStorageIsComplete(t *testing.T) {
+	client, db := pgtest.New(t)
+	st, cleanup := newPostgresStorage(client, nil, "owner", &config.AppConfig{}, postgresContent{
+		sessions: objectstore.NewMemory(), skills: skillrepo.NewMemoryContentStore(), agentFiles: agentfile.NewMemoryContentStore(),
+	})
+	checkComplete(t, st, "inputPartRepo", "probe") // openPostgresStorage sets the probe
+
+	if ran, err := postgres.NewJanitor(db, cleanup...).RunOnce(t.Context()); err != nil || !ran {
+		t.Errorf("the janitor's pass: ran = %v, err = %v", ran, err)
+	}
+
+	// Without an owner, a run whose process died would look alive for a day.
+	if err := st.invRepo.Save(t.Context(), &agentsv1.Invocation{Id: "run", WorkspaceId: "ws", StartedAt: timestamppb.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	var owner string
+	if err := db.QueryRowContext(t.Context(), `SELECT owner FROM invocations`).Scan(&owner); err != nil || owner != "owner" {
+		t.Errorf("the record's owner is %q, %v", owner, err)
+	}
+}
+
+func TestPostgresCleanupFollowsTheRetentionSettings(t *testing.T) {
+	client, _ := pgtest.New(t)
+	tasks := func(sessionDays, runDays int) []string {
+		_, cleanup := newPostgresStorage(client, nil, "owner", &config.AppConfig{
+			Sessions:    config.SessionsConfig{RetentionDays: sessionDays},
+			Invocations: config.InvocationsConfig{RetentionDays: runDays},
+		}, postgresContent{sessions: objectstore.NewMemory()})
+		var names []string
+		for _, task := range cleanup {
+			names = append(names, task.Name)
+		}
+		slices.Sort(names)
+		return names
+	}
+	always := []string{
+		"expired automation runs", "expired linear processing records", "expired plane diagnostics",
+		"expired telegram processing records", "session attachments",
+	}
+	ofRuns := []string{
+		"expired invocations", "expired plane deliveries", "expired plane processing records", "expired plane progress", "expired plane run claims",
+	}
+	const forever = -1
+	for _, tc := range []struct {
+		name           string
+		sessions, runs int
+		want           []string
+	}{
+		{"by default", 0, 0, slices.Concat(always, ofRuns, []string{"expired sessions"})},
+		{"sessions forever", forever, 0, slices.Concat(always, ofRuns)},
+		{"runs forever", 0, forever, append(slices.Clone(always), "expired sessions")},
+	} {
+		slices.Sort(tc.want)
+		if got := tasks(tc.sessions, tc.runs); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: tasks\n%q, want\n%q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestOpenStorageRefusesUnknownBackends(t *testing.T) {
+	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "sqlite"}, "owner", nil); err == nil {
 		t.Error("an unknown backend was accepted")
 	}
 }

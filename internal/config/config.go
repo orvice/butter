@@ -46,7 +46,7 @@ type AppConfig struct {
 	MCPOAuth       MCPOAuthConfig    `yaml:"mcp_oauth"`
 	Git            GitConfig         `yaml:"git"`
 	AGUI           AGUIConfig        `yaml:"agui"`
-	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default), "memory", or "postgres" (in progress)
+	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default), "postgres", or "memory"
 	Postgres       PostgresConfig    `yaml:"postgres"`
 	Sessions       SessionsConfig    `yaml:"sessions"`
 	Invocations    InvocationsConfig `yaml:"invocations"`
