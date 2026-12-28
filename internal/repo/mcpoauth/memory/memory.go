@@ -6,7 +6,6 @@ import (
 	"time"
 
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // Store is a thread-safe in-memory MCP OAuth connection repository.
@@ -72,19 +71,13 @@ func (s *Store) Delete(_ context.Context, workspaceID, serverID string) error {
 	return nil
 }
 
-func (s *Store) MarkState(_ context.Context, workspaceID, serverID string, state agentsv1.MCPOAuthConnectionState, detail string, at time.Time) error {
+func (s *Store) Replace(_ context.Context, conn *repo.Connection, encryptedToken string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	byServer := s.connections[workspaceID]
-	if byServer == nil || byServer[serverID] == nil {
-		return repo.ErrNotFound
+	current := s.connections[conn.WorkspaceID][conn.ServerID]
+	if current == nil || current.EncryptedToken != encryptedToken {
+		return repo.ErrChanged
 	}
-	conn := byServer[serverID].Clone()
-	conn.State = state
-	conn.LastError = detail
-	conn.LastCheckedAt = at
-	conn.UpdatedAt = at
-	conn.ReauthorizationRequired = state == agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED
-	byServer[serverID] = conn
+	s.connections[conn.WorkspaceID][conn.ServerID] = conn.Clone()
 	return nil
 }

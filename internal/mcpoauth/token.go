@@ -25,15 +25,6 @@ func tokenPayloadFromOAuth(tok *oauth2.Token, fallbackScopes []string) TokenPayl
 	}
 }
 
-func oauthTokenFromPayload(payload TokenPayload) *oauth2.Token {
-	return &oauth2.Token{
-		AccessToken:  payload.AccessToken,
-		RefreshToken: payload.RefreshToken,
-		TokenType:    payload.TokenType,
-		Expiry:       payload.Expiry,
-	}
-}
-
 func encryptTokenPayload(cipher *Cipher, payload TokenPayload) (string, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {

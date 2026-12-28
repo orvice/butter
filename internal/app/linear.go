@@ -27,7 +27,6 @@ const (
 	linearSessionLeaseTTL = 5 * time.Minute
 	// linearRefreshLeasePrefix serializes token refreshes per installation.
 	linearRefreshLeasePrefix = "butter:linear:lease:refresh:"
-	linearRefreshLeaseTTL    = 30 * time.Second
 )
 
 var errLinearReceiveNotReady = errors.New("linear receive is not ready")
@@ -74,7 +73,7 @@ func (h *Handlers) wireLinearRuntime(result *BootstrapResult, keyring *secretbox
 	client := linearapi.New(nil, linearapi.DefaultEndpoints)
 	tokens := linearconn.NewTokenSource(result.LinearRepo, keyring)
 	tokens.SetLinearClient(client)
-	tokens.SetRefreshGuard(sessionguard.NewRedis(result.Redis, instanceID, linearRefreshLeasePrefix, linearRefreshLeaseTTL))
+	tokens.SetRefreshGuard(sessionguard.NewRedis(result.Redis, instanceID, linearRefreshLeasePrefix, tokenRefreshLeaseTTL))
 
 	orchestrator := linearruntime.NewOrchestrator(result.LinearRepo, result.RunnerSvc, tokens, client)
 	// Turns in one Linear Agent Session are serialized across Pods, and a

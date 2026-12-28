@@ -8,7 +8,12 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-var ErrNotFound = errors.New("mcp oauth connection not found")
+var (
+	ErrNotFound = errors.New("mcp oauth connection not found")
+	// ErrChanged means the stored token is not the expected one any more: it
+	// was refreshed, the user connected again, or the connection is gone.
+	ErrChanged = errors.New("mcp oauth connection changed")
+)
 
 // Connection stores the server-side OAuth state for one workspace-scoped MCP
 // server. Secret fields are encrypted before they reach repository storage.
@@ -50,7 +55,11 @@ func (c *Connection) Clone() *Connection {
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
 	Get(ctx context.Context, workspaceID, serverID string) (*Connection, error)
+	// Save creates the connection or replaces it, whatever is stored.
 	Save(ctx context.Context, conn *Connection) error
+	// Replace stores conn, a changed result of Get, if the stored token is
+	// still encryptedToken, and returns ErrChanged otherwise. Encrypting a
+	// token twice gives different texts, so equal ones are the same write.
+	Replace(ctx context.Context, conn *Connection, encryptedToken string) error
 	Delete(ctx context.Context, workspaceID, serverID string) error
-	MarkState(ctx context.Context, workspaceID, serverID string, state agentsv1.MCPOAuthConnectionState, detail string, at time.Time) error
 }
