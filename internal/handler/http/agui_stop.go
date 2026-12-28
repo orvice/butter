@@ -2,13 +2,14 @@ package http
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"butterfly.orx.me/core/log"
 	"github.com/gin-gonic/gin"
+	"google.golang.org/adk/v2/session"
 
 	"go.orx.me/apps/butter/internal/a2ui"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -108,10 +109,9 @@ func (h *AGUIHandler) boundThread(c *gin.Context) (threadID, thread string, ok b
 }
 
 // aguiSessionMissing reports whether a session read failed because the
-// session does not exist, as both session stores word it.
-func aguiSessionMissing(err error) bool {
-	return strings.Contains(strings.ToLower(err.Error()), "not found")
-}
+// session does not exist. Any other failure says nothing about the thread, and
+// must not be answered as if it were empty.
+func aguiSessionMissing(err error) bool { return errors.Is(err, session.ErrNotFound) }
 
 // StopInvocation stops the AG-UI run with this Invocation, on any Pod, while
 // it runs: CancelAgentInvocation routes AG-UI-owned Invocations here. Only

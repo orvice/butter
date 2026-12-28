@@ -307,13 +307,16 @@ func (r *aguiRun) prepare(ctx context.Context) *aguiRefusal {
 	return nil
 }
 
+var errAGUISessionStore = errors.New("session store unavailable, retry later")
+
 // prepareThread runs, under the thread's lease, the checks that read the
 // thread's session, and creates the session of a thread that has none yet,
 // carrying this caller's binding:
 //   - a threadId another user holds, or one whose session lives in another
 //     workspace or is bound to another agent, is refused (403);
 //   - client tool results must answer calls the session is waiting on (400),
-//     and their parts are added to the run's.
+//     and their parts are added to the run's;
+//   - a session store that cannot be read refuses the run (503).
 //
 // A refused request creates nothing. A session created before A2UI existed
 // has no binding: it runs with any agent, as text chat with no UI.
@@ -332,12 +335,17 @@ func (h *AGUIHandler) prepareThread(ctx context.Context, rc *aguiRunContext) (*a
 		SessionID: rc.ctxInfo.GetSessionId(),
 	}
 	var ui *aguiUIContext
-	if resp, err := svc.Get(ctx, get); err == nil {
+	resp, err := svc.Get(ctx, get)
+	switch {
+	case err == nil:
 		existing, refusal := existingThread(resp.Session, rc, binding)
 		if refusal != nil {
 			return nil, refusal
 		}
 		ui = existing
+	case !aguiSessionMissing(err):
+		log.FromContext(ctx).Error("agui run could not read the thread", "session_id", get.SessionID, "err", err)
+		return nil, refuseAGUI(http.StatusServiceUnavailable, errAGUISessionStore)
 	}
 	if len(rc.toolResults) > 0 {
 		var sess session.Session
@@ -367,7 +375,7 @@ func (h *AGUIHandler) prepareThread(ctx context.Context, rc *aguiRunContext) (*a
 		if resp, getErr := svc.Get(ctx, get); getErr == nil {
 			return existingThread(resp.Session, rc, binding)
 		}
-		return nil, refuseAGUI(http.StatusServiceUnavailable, errors.New("session store unavailable, retry later"))
+		return nil, refuseAGUI(http.StatusServiceUnavailable, errAGUISessionStore)
 	}
 	return &aguiUIContext{sess: created.Session, bound: true}, nil
 }

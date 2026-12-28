@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -1055,5 +1056,32 @@ func turnCtxInfo(a *agentsv1.Agent) *agentsv1.ContextInfo {
 		ChannelName: "test-app",
 		Source:      agentsv1.ContextSource_CONTEXT_SOURCE_API,
 		WorkspaceId: a.GetWorkspaceId(),
+	}
+}
+
+// unreadableSessions is a session store that cannot be read, and records
+// whether anyone gave up on what it holds.
+type unreadableSessions struct {
+	session.Service
+	created bool
+}
+
+func (s *unreadableSessions) Get(context.Context, *session.GetRequest) (*session.GetResponse, error) {
+	return nil, errors.New("connection refused")
+}
+
+func (s *unreadableSessions) Create(ctx context.Context, req *session.CreateRequest) (*session.CreateResponse, error) {
+	s.created = true
+	return s.Service.Create(ctx, req)
+}
+
+func TestRun_AnUnreadableSessionIsNotReplaced(t *testing.T) {
+	b := newFakeBackend(t)
+	agents := []agentsv1.Agent{{Name: "chat", AgentId: "chat", Config: &agentsv1.AgentConfig{Model: "m"}}}
+	store := &unreadableSessions{Service: session.InMemoryService()}
+	svc := buildWorkflowService(t, b, agents, []string{"m"}, store)
+	_, err := svc.Run(context.Background(), "chat", []*genai.Part{{Text: "hi"}}, "", turnCtxInfo(&agents[0]), nil, nil)
+	if err == nil || store.created || b.callCount("m") != 0 {
+		t.Fatalf("err = %v, new session = %v, model calls = %d; want the store's error and nothing started", err, store.created, b.callCount("m"))
 	}
 }

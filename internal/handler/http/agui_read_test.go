@@ -612,6 +612,28 @@ func TestAGUIRead_AnUnsettledThreadIsRetryable(t *testing.T) {
 			t.Errorf("snapshot: status %d, want 503", code)
 		}
 	})
+
+	// An empty thread would look like a conversation that was lost.
+	t.Run("session store unavailable", func(t *testing.T) {
+		d := newDetachHarness(t)
+		d.answer("card-model", "Hello.")
+		d.runToEnd("t-1", "run-1", "hi")
+		d.handler.SetSessionService(brokenSessions{Service: d.sessions})
+		if code, _ := d.history("carder", "t-1"); code != http.StatusServiceUnavailable {
+			t.Errorf("history: status %d, want 503", code)
+		}
+		if code, _ := d.snapshot("carder", "t-1"); code != http.StatusServiceUnavailable {
+			t.Errorf("snapshot: status %d, want 503", code)
+		}
+	})
+}
+
+// brokenSessions is a session store that cannot be read. Its error says "not
+// found", as one about a missing bucket or host may, without being ADK's.
+type brokenSessions struct{ adksession.Service }
+
+func (brokenSessions) Get(context.Context, *adksession.GetRequest) (*adksession.GetResponse, error) {
+	return nil, errors.New("loading attachments: bucket not found")
 }
 
 // lastRun comes only from this thread's own runs. A record that another

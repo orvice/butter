@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"maps"
 	"net/http"
@@ -155,9 +156,9 @@ func (h *AGUIHandler) readThread(c *gin.Context) (aguiThreadRead, bool) {
 	for attempt := 1; ; attempt++ {
 		pass, err := reader.read(ctx)
 		if err != nil {
-			log.FromContext(ctx).Error("agui thread read: run state unavailable",
+			log.FromContext(ctx).Error("agui thread read failed",
 				"session_id", target.request.SessionID, "err", err)
-			c.JSON(http.StatusServiceUnavailable, aguiErrorResponse{Error: "run state unavailable, retry later"})
+			c.JSON(http.StatusServiceUnavailable, aguiErrorResponse{Error: "thread unavailable, retry later"})
 			return aguiThreadRead{}, false
 		}
 		last := attempt >= attempts
@@ -218,7 +219,7 @@ type aguiReadPass struct {
 // the session was read changed the latest record, which the run state alone
 // cannot show, and the pass is unstable. Otherwise the record gives lastRun.
 //
-// Only a run state that cannot be read is an error.
+// Only a run state or a session that cannot be read is an error.
 func (r *aguiThreadReader) read(ctx context.Context) (aguiReadPass, error) {
 	stateBefore, wasRunning, err := r.runState(ctx)
 	if err != nil {
@@ -232,6 +233,9 @@ func (r *aguiThreadReader) read(ctx context.Context) (aguiReadPass, error) {
 		}
 	}
 	resp, err := r.sessions.Get(ctx, r.request)
+	if err != nil && !aguiSessionMissing(err) {
+		return aguiReadPass{}, fmt.Errorf("reading the session: %w", err)
+	}
 	if err != nil || !a2ui.Bound(resp.Session, r.binding) {
 		// Nothing the caller may see, and so no run to report either.
 		return aguiReadPass{stable: true}, nil
@@ -274,7 +278,7 @@ func (r *aguiThreadReader) runState(ctx context.Context) (st runstate.State, run
 	}
 	st, held, err := r.runStates.Get(ctx, r.thread)
 	if err != nil {
-		return runstate.State{}, false, err
+		return runstate.State{}, false, fmt.Errorf("reading the run state: %w", err)
 	}
 	return st, held && !st.Ended, nil
 }
