@@ -659,7 +659,7 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 - Telegram：`telegram_channels` / `telegram_destinations` / `telegram_processing_records`、平台设置和数据库主密钥集合；Bot credential 不进入 proto 响应。
 - Repository binding：Git host、workspace binding、缓存、Agent Content snapshot 与 Agent lifecycle operation 集合。
 
-后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时全部用内存仓库，不连接 MongoDB，进程重启后数据丢失。`"postgres"` 尚在开发，目前启动时会明确报错。两种后端都需要 Redis（dashboard 登录会话、队列、租约）。
+后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时全部用内存仓库，不连接 MongoDB，进程重启后数据丢失。`"postgres"` 时全部走 PostgreSQL（自动执行迁移），一次性的登录与安装状态放 Redis，会话图片、Skill 内容和 Agent 文件放 S3，缺少任一 bucket 配置则拒绝启动。所有后端都需要 Redis（dashboard 登录会话、队列、租约）。
 
 Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不可用时登录/session 校验会失败。
 

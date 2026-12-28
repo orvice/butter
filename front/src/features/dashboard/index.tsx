@@ -409,7 +409,7 @@ export function Dashboard() {
 
   const infraAttention = useMemo<Attention[]>(() => {
     const components: { label: string; health?: ComponentHealth }[] = [
-      { label: 'MongoDB', health: health?.mongodb },
+      { label: 'Database', health: health?.mongodb },
       { label: 'Redis cache', health: health?.redis },
       { label: 'Runner', health: health?.runner },
     ]

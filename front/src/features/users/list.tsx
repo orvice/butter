@@ -190,7 +190,7 @@ export function UserListPage() {
     <Page>
       <PageHeader
         title="Users"
-        subtitle="Create and manage MongoDB-backed dashboard accounts."
+        subtitle="Create and manage dashboard accounts."
         actions={
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <UserPlus />

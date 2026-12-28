@@ -182,6 +182,9 @@ func BootstrapDefaultWorkspace(ctx context.Context, wsRepo workspacerepo.Reposit
 		UpdatedAt: timestamppb.New(now),
 	}
 	created, err := wsRepo.CreateWorkspace(ctx, ws)
+	if errors.Is(err, workspacerepo.ErrAlreadyExists) {
+		return nil // another process is starting for the first time, too
+	}
 	if err != nil {
 		return err
 	}
@@ -478,7 +481,10 @@ func BootstrapInitialAdmin(ctx context.Context, repo auth.UserRepository, cfg co
 		CreatedAt:   timestamppb.New(now),
 		UpdatedAt:   timestamppb.New(now),
 	}
-	if err := repo.CreateUser(ctx, user, string(hash)); err != nil {
+	if err := repo.CreateUser(ctx, user, string(hash)); errors.Is(err, auth.ErrUserAlreadyExists) {
+		logger.Info("initial admin user created by another process", "username", username)
+		return nil
+	} else if err != nil {
 		logger.Error("failed to create initial admin user", "username", username, "user_id", user.GetId(), "err", err)
 		return err
 	}

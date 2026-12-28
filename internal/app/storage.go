@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"butterfly.orx.me/core/log"
+	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"go.orx.me/apps/butter/internal/application"
@@ -119,9 +119,6 @@ import (
 	workstationmongo "go.orx.me/apps/butter/internal/workstation/mongostore"
 )
 
-// errPostgresIncomplete is why storage_backend "postgres" does not start yet.
-var errPostgresIncomplete = errors.New(`storage backend "postgres" cannot be used yet: the database is reachable and migrated, but the repositories are not connected to it`)
-
 // storage is everything the configured storage backend persists.
 type storage struct {
 	sessions  sessionstore.Store
@@ -175,15 +172,16 @@ type storage struct {
 
 // openStorage opens the backend cfg selects. owner is stamped on the
 // Invocation records this process creates. Only the MongoDB backend connects
-// to MongoDB.
-func openStorage(ctx context.Context, cfg *config.AppConfig, owner string) (*storage, error) {
+// to MongoDB. rdb is for the PostgreSQL backend, which leaves short-lived states
+// to Redis.
+func openStorage(ctx context.Context, cfg *config.AppConfig, owner string, rdb *redis.Client) (*storage, error) {
 	switch backend := strings.ToLower(strings.TrimSpace(cfg.StorageBackend)); backend {
 	case "", "mongo":
 		return openMongoStorage(ctx, cfg, owner)
 	case "memory":
 		return newMemoryStorage(owner), nil
 	case "postgres":
-		return nil, errPostgresIncomplete
+		return openPostgresStorage(ctx, cfg, owner, rdb)
 	default:
 		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)
 	}

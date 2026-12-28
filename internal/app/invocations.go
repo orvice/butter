@@ -18,7 +18,7 @@ const (
 	// this.
 	invocationSweepInterval = time.Minute
 	// invocationSweepTimeout bounds one sweep, so an unresponsive Redis or
-	// MongoDB cannot hold up startup on it.
+	// database cannot hold up startup on it.
 	invocationSweepTimeout = 30 * time.Second
 )
 

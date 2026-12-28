@@ -17,10 +17,9 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 )
 
-const (
-	serviceName = "butter"
-	h2cAddr     = ":8081"
-)
+const serviceName = "butter"
+
+var h2cAddr = ":8081"
 
 func main() {
 	cfg := new(appconfig.AppConfig)

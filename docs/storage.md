@@ -157,7 +157,7 @@ Agent mount example (the runtime Agent configuration is persisted through
 
 ## 5. Conversation images (`storage_backend: postgres`)
 
-The PostgreSQL backend is not finished: it still refuses to start. It keeps
+The PostgreSQL backend keeps
 images and other binary parts of messages over 16 KiB in S3, not in the
 database, so it needs a private bucket and does not start without one:
 

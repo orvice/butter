@@ -120,7 +120,7 @@ class _OverviewPageState extends State<_OverviewPage> {
                   const SizedBox(height: 12),
                   _SectionTitle('Health'),
                   Text(
-                    'MongoDB: ${ops.serverOverview!.health.mongodb.status} · '
+                    'Database: ${ops.serverOverview!.health.mongodb.status} · '
                     'Redis: ${ops.serverOverview!.health.redis.status} · '
                     'Runner: ${ops.serverOverview!.health.runner.status}',
                   ),

@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
@@ -163,9 +162,8 @@ func configRuntimeContextInfo(sessionID string) *agentsv1.ContextInfo {
 
 func TestMongoBackedConfigRuntimeIntegration(t *testing.T) {
 	mongoURI := os.Getenv("MONGO_URI")
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if mongoURI == "" || redisAddr == "" {
-		t.Skip("MONGO_URI and REDIS_ADDR are required for integration test")
+	if mongoURI == "" {
+		t.Skip("MONGO_URI is required for integration test")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -176,7 +174,6 @@ func TestMongoBackedConfigRuntimeIntegration(t *testing.T) {
 		StorageBackend: "mongo",
 		MongoURI:       mongoURI,
 		MongoDB:        "butter_integration_" + uuid.NewString(),
-		RedisAddr:      redisAddr,
 	}
 
 	configStore := NewConfigStore()
@@ -203,15 +200,6 @@ func TestMongoBackedConfigRuntimeIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new runner service: %v", err)
 	}
-
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
-	if err := rdb.Ping(ctx).Err(); err != nil {
-		t.Fatalf("ping redis: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = rdb.FlushDB(context.Background()).Err()
-		_ = rdb.Close()
-	})
 
 	channelMgr, err := channel.NewManager(ctx, configStore)
 	if err != nil {
