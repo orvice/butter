@@ -47,6 +47,7 @@ import (
 	planeprocessingrepo "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	planesettingrepo "go.orx.me/apps/butter/internal/repo/planesetting"
 	planestaterepo "go.orx.me/apps/butter/internal/repo/planestate"
+	"go.orx.me/apps/butter/internal/repo/redisonce"
 	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
 	"go.orx.me/apps/butter/internal/repo/repocache"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
@@ -327,7 +328,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 			AllowInsecureHTTP: cfg.MCPOAuth.AllowInsecureHTTP,
 		}
 	}
-	oauthSvc := mcpoauth.NewService(st.oauthRepo, mcpoauth.NewMemoryFlowStore(), oauthConfigProvider)
+	oauthSvc := mcpoauth.NewService(st.oauthRepo, redisonce.New[string](rdb, "butter:mcp:oauth:flow:"), oauthConfigProvider)
 	mcpAuthResolver := mcpoauth.NewResolver(st.oauthRepo, oauthConfigProvider)
 	mcpAuthResolver.SetRefreshGuard(sessionguard.NewRedis(rdb, live.instanceID, "butter:mcp:lease:refresh:", tokenRefreshLeaseTTL))
 
@@ -489,7 +490,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		return nil, fmt.Errorf("plane activity API credential is missing")
 	}
 	tokenSource := &planedeliveryrepo.InstallationTokenSource{Apps: st.planeRepo, Installations: st.planeInstallationRepo, Keyring: secretbox.NewKeyring(st.cryptoKeyRepo), Client: planeapi.NewClient(http.DefaultClient, profile), Guard: sessionguard.NewRedis(rdb, live.instanceID, "butter:plane:lease:refresh:", tokenRefreshLeaseTTL)}
-	activityClient := planedeliveryrepo.NewActivityHTTPClient(profile.APIBaseURL, http.DefaultClient, tokenSource.Token)
+	activityClient := planedeliveryrepo.NewActivityHTTPClient(profile.APIBaseURL, http.DefaultClient, tokenSource.Token, tokenSource.ForceRefresh)
 	runtime, err := (planedeliveryrepo.PlaneRuntimeFactory{}).Build(planedeliveryrepo.PlaneRuntimeDependencies{Installations: st.planeInstallationRepo, Invocations: st.invRepo, Queue: planedeliveryrepo.NewQueue(rdb), Resolver: scopedPlaneResolver{apps: st.planeRepo, installations: st.planeInstallationRepo}, Runner: runnerSvc, Activity: activityClient, Token: tokenSource.Token, Delivery: st.planeDeliveryStore, Processing: st.planeProcessingRepo, Progress: st.planeProgressStore, Diagnostics: st.planeDiagnosticStore, Consumer: live.instanceID})
 	if err != nil {
 		_ = rdb.Close()

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -210,5 +211,42 @@ func TestPlaneTokenOfAnUnusableInstallation(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.want(source.Token, "")
+	}
+}
+
+func TestPlaneRejectsATokenBeforeItExpires(t *testing.T) {
+	f := newTokenFixture(t)
+	f.install("old", time.Hour)
+	var used []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get("Authorization")
+		used = append(used, token)
+		if token != "Bearer token-1" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, `{"id": "activity"}`)
+	}))
+	defer api.Close()
+	source := f.pod(sessionguard.NewMemory())
+	client := NewActivityHTTPClient(api.URL, api.Client(), source.Token, source.ForceRefresh)
+	reply := ActivityRequest{WorkspaceID: "ws", AppID: "app", InstallationID: "plane-installation", WorkspaceSlug: "slug", RunID: "run", Type: ActivityResponse, Body: "reply"}
+
+	if result, err := client.CreateActivity(t.Context(), reply); err != nil || result.ID != "activity" {
+		t.Errorf("CreateActivity = %+v, %v", result, err)
+	}
+	if want := []string{"Bearer old", "Bearer token-1"}; !slices.Equal(used, want) {
+		t.Errorf("tokens used: %q, want %q", used, want)
+	}
+
+	// Without another token, the caller learns of the rejection.
+	f.install("old", time.Hour)
+	f.answer = func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusBadGateway); return true }
+	used = nil
+	_, err := client.CreateActivity(t.Context(), reply)
+	var rejected *activityError
+	if !errors.As(err, &rejected) || rejected.status != http.StatusUnauthorized || rejected.DeliveryStatus() != DeliveryPermanentFailure || len(used) != 1 {
+		t.Errorf("CreateActivity: %v after %q, want the rejection after one attempt", err, used)
 	}
 }

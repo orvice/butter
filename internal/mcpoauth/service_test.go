@@ -133,12 +133,7 @@ func TestServiceMissingEncryptionKey(t *testing.T) {
 		return Config{CallbackBaseURL: "http://127.0.0.1:8080"}
 	})
 	srv := oauthServer("srv", authServer.URL+"/authorize", authServer.URL)
-	start, err := svc.Start(context.Background(), "ws-a", "user-a", srv, "")
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	authURL, _ := url.Parse(start.AuthorizationURL)
-	if _, err := svc.Complete(context.Background(), "ws-a", start.FlowID, "code", authURL.Query().Get("state")); err == nil {
+	if _, err := svc.Start(context.Background(), "ws-a", "user-a", srv, ""); err == nil {
 		t.Fatalf("expected missing encryption key error")
 	}
 }

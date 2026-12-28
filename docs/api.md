@@ -3044,7 +3044,7 @@ Prepares a workspace-scoped OAuth2 authorization flow for an MCP server.
 Returns the authorization URL to redirect the user to, plus a `flow_id` that
 the frontend must hold until the user returns via the OAuth callback.
 
-**Request:** `{ "mcp_server_id": "<server-id>" }`
+**Request:** `{ "server_id": "<server-id>", "return_url": string }`
 
 **Response:** `{ "authorization_url": string, "flow_id": string }`
 
@@ -3058,7 +3058,8 @@ Exchanges an OAuth code+state (after the callback redirects) for a stored token
 and persists the connection. The HTTP callback `GET /api/mcp/oauth/callback`
 internally invokes this; clients may also call it directly.
 
-**Request:** `{ "flow_id": string, "code": string }`
+**Request:** `{ "flow_id": string, "code": string, "state": string }`. A `state` is
+good for one attempt within ten minutes; after a failed one, start again.
 
 **Response:** `{ "status": MCPOAuthConnectionStatus }`
 
