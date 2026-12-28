@@ -27,8 +27,13 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/linearapp"
+	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
+	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
+	"go.orx.me/apps/butter/internal/ent/planeinstallation"
+	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
@@ -36,6 +41,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/ent/skill"
 	"go.orx.me/apps/butter/internal/ent/skillresource"
+	"go.orx.me/apps/butter/internal/ent/telegramchannel"
+	"go.orx.me/apps/butter/internal/ent/telegramdestination"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -74,10 +81,20 @@ type Client struct {
 	GitHost *GitHostClient
 	// Invocation is the client for interacting with the Invocation builders.
 	Invocation *InvocationClient
+	// LinearApp is the client for interacting with the LinearApp builders.
+	LinearApp *LinearAppClient
+	// LinearInstallation is the client for interacting with the LinearInstallation builders.
+	LinearInstallation *LinearInstallationClient
 	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
 	MCPOAuthConnection *MCPOAuthConnectionClient
+	// PlaneApp is the client for interacting with the PlaneApp builders.
+	PlaneApp *PlaneAppClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
+	// PlaneInstallation is the client for interacting with the PlaneInstallation builders.
+	PlaneInstallation *PlaneInstallationClient
+	// PlatformSetting is the client for interacting with the PlatformSetting builders.
+	PlatformSetting *PlatformSettingClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
 	RepoCacheFile *RepoCacheFileClient
 	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
@@ -92,6 +109,10 @@ type Client struct {
 	Skill *SkillClient
 	// SkillResource is the client for interacting with the SkillResource builders.
 	SkillResource *SkillResourceClient
+	// TelegramChannel is the client for interacting with the TelegramChannel builders.
+	TelegramChannel *TelegramChannelClient
+	// TelegramDestination is the client for interacting with the TelegramDestination builders.
+	TelegramDestination *TelegramDestinationClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -125,8 +146,13 @@ func (c *Client) init() {
 	c.CryptoMasterKey = NewCryptoMasterKeyClient(c.config)
 	c.GitHost = NewGitHostClient(c.config)
 	c.Invocation = NewInvocationClient(c.config)
+	c.LinearApp = NewLinearAppClient(c.config)
+	c.LinearInstallation = NewLinearInstallationClient(c.config)
 	c.MCPOAuthConnection = NewMCPOAuthConnectionClient(c.config)
+	c.PlaneApp = NewPlaneAppClient(c.config)
 	c.PlaneDiagnostic = NewPlaneDiagnosticClient(c.config)
+	c.PlaneInstallation = NewPlaneInstallationClient(c.config)
+	c.PlatformSetting = NewPlatformSettingClient(c.config)
 	c.RepoCacheFile = NewRepoCacheFileClient(c.config)
 	c.RepoCacheSnapshot = NewRepoCacheSnapshotClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -134,6 +160,8 @@ func (c *Client) init() {
 	c.SessionEvent = NewSessionEventClient(c.config)
 	c.Skill = NewSkillClient(c.config)
 	c.SkillResource = NewSkillResourceClient(c.config)
+	c.TelegramChannel = NewTelegramChannelClient(c.config)
+	c.TelegramDestination = NewTelegramDestinationClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
@@ -243,8 +271,13 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
 		GitHost:               NewGitHostClient(cfg),
 		Invocation:            NewInvocationClient(cfg),
+		LinearApp:             NewLinearAppClient(cfg),
+		LinearInstallation:    NewLinearInstallationClient(cfg),
 		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
+		PlaneApp:              NewPlaneAppClient(cfg),
 		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
+		PlaneInstallation:     NewPlaneInstallationClient(cfg),
+		PlatformSetting:       NewPlatformSettingClient(cfg),
 		RepoCacheFile:         NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
 		Session:               NewSessionClient(cfg),
@@ -252,6 +285,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		SessionEvent:          NewSessionEventClient(cfg),
 		Skill:                 NewSkillClient(cfg),
 		SkillResource:         NewSkillResourceClient(cfg),
+		TelegramChannel:       NewTelegramChannelClient(cfg),
+		TelegramDestination:   NewTelegramDestinationClient(cfg),
 		User:                  NewUserClient(cfg),
 		Workspace:             NewWorkspaceClient(cfg),
 		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
@@ -288,8 +323,13 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
 		GitHost:               NewGitHostClient(cfg),
 		Invocation:            NewInvocationClient(cfg),
+		LinearApp:             NewLinearAppClient(cfg),
+		LinearInstallation:    NewLinearInstallationClient(cfg),
 		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
+		PlaneApp:              NewPlaneAppClient(cfg),
 		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
+		PlaneInstallation:     NewPlaneInstallationClient(cfg),
+		PlatformSetting:       NewPlatformSettingClient(cfg),
 		RepoCacheFile:         NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
 		Session:               NewSessionClient(cfg),
@@ -297,6 +337,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		SessionEvent:          NewSessionEventClient(cfg),
 		Skill:                 NewSkillClient(cfg),
 		SkillResource:         NewSkillResourceClient(cfg),
+		TelegramChannel:       NewTelegramChannelClient(cfg),
+		TelegramDestination:   NewTelegramDestinationClient(cfg),
 		User:                  NewUserClient(cfg),
 		Workspace:             NewWorkspaceClient(cfg),
 		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
@@ -333,10 +375,12 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
 		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.MCPOAuthConnection,
-		c.PlaneDiagnostic, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.User, c.Workspace,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
+		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
+		c.TelegramDestination, c.User, c.Workspace, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
 	}
@@ -348,10 +392,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
 		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.MCPOAuthConnection,
-		c.PlaneDiagnostic, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.User, c.Workspace,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
+		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
+		c.TelegramDestination, c.User, c.Workspace, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -384,10 +430,20 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GitHost.mutate(ctx, m)
 	case *InvocationMutation:
 		return c.Invocation.mutate(ctx, m)
+	case *LinearAppMutation:
+		return c.LinearApp.mutate(ctx, m)
+	case *LinearInstallationMutation:
+		return c.LinearInstallation.mutate(ctx, m)
 	case *MCPOAuthConnectionMutation:
 		return c.MCPOAuthConnection.mutate(ctx, m)
+	case *PlaneAppMutation:
+		return c.PlaneApp.mutate(ctx, m)
 	case *PlaneDiagnosticMutation:
 		return c.PlaneDiagnostic.mutate(ctx, m)
+	case *PlaneInstallationMutation:
+		return c.PlaneInstallation.mutate(ctx, m)
+	case *PlatformSettingMutation:
+		return c.PlatformSetting.mutate(ctx, m)
 	case *RepoCacheFileMutation:
 		return c.RepoCacheFile.mutate(ctx, m)
 	case *RepoCacheSnapshotMutation:
@@ -402,6 +458,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Skill.mutate(ctx, m)
 	case *SkillResourceMutation:
 		return c.SkillResource.mutate(ctx, m)
+	case *TelegramChannelMutation:
+		return c.TelegramChannel.mutate(ctx, m)
+	case *TelegramDestinationMutation:
+		return c.TelegramDestination.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	case *WorkspaceMutation:
@@ -2077,6 +2137,304 @@ func (c *InvocationClient) mutate(ctx context.Context, m *InvocationMutation) (V
 	}
 }
 
+// LinearAppClient is a client for the LinearApp schema.
+type LinearAppClient struct {
+	config
+}
+
+// NewLinearAppClient returns a client for the LinearApp from the given config.
+func NewLinearAppClient(c config) *LinearAppClient {
+	return &LinearAppClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `linearapp.Hooks(f(g(h())))`.
+func (c *LinearAppClient) Use(hooks ...Hook) {
+	c.hooks.LinearApp = append(c.hooks.LinearApp, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `linearapp.Intercept(f(g(h())))`.
+func (c *LinearAppClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LinearApp = append(c.inters.LinearApp, interceptors...)
+}
+
+// Create returns a builder for creating a LinearApp entity.
+func (c *LinearAppClient) Create() *LinearAppCreate {
+	mutation := newLinearAppMutation(c.config, OpCreate)
+	return &LinearAppCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LinearApp entities.
+func (c *LinearAppClient) CreateBulk(builders ...*LinearAppCreate) *LinearAppCreateBulk {
+	return &LinearAppCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LinearAppClient) MapCreateBulk(slice any, setFunc func(*LinearAppCreate, int)) *LinearAppCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LinearAppCreateBulk{err: fmt.Errorf("calling to LinearAppClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LinearAppCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LinearAppCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LinearApp.
+func (c *LinearAppClient) Update() *LinearAppUpdate {
+	mutation := newLinearAppMutation(c.config, OpUpdate)
+	return &LinearAppUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LinearAppClient) UpdateOne(_m *LinearApp) *LinearAppUpdateOne {
+	mutation := newLinearAppMutation(c.config, OpUpdateOne, withLinearApp(_m))
+	return &LinearAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LinearAppClient) UpdateOneID(id string) *LinearAppUpdateOne {
+	mutation := newLinearAppMutation(c.config, OpUpdateOne, withLinearAppID(id))
+	return &LinearAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LinearApp.
+func (c *LinearAppClient) Delete() *LinearAppDelete {
+	mutation := newLinearAppMutation(c.config, OpDelete)
+	return &LinearAppDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LinearAppClient) DeleteOne(_m *LinearApp) *LinearAppDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LinearAppClient) DeleteOneID(id string) *LinearAppDeleteOne {
+	builder := c.Delete().Where(linearapp.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LinearAppDeleteOne{builder}
+}
+
+// Query returns a query builder for LinearApp.
+func (c *LinearAppClient) Query() *LinearAppQuery {
+	return &LinearAppQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLinearApp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LinearApp entity by its id.
+func (c *LinearAppClient) Get(ctx context.Context, id string) (*LinearApp, error) {
+	return c.Query().Where(linearapp.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LinearAppClient) GetX(ctx context.Context, id string) *LinearApp {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryInstallations queries the installations edge of a LinearApp.
+func (c *LinearAppClient) QueryInstallations(_m *LinearApp) *LinearInstallationQuery {
+	query := (&LinearInstallationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(linearapp.Table, linearapp.FieldID, id),
+			sqlgraph.To(linearinstallation.Table, linearinstallation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, linearapp.InstallationsTable, linearapp.InstallationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *LinearAppClient) Hooks() []Hook {
+	return c.hooks.LinearApp
+}
+
+// Interceptors returns the client interceptors.
+func (c *LinearAppClient) Interceptors() []Interceptor {
+	return c.inters.LinearApp
+}
+
+func (c *LinearAppClient) mutate(ctx context.Context, m *LinearAppMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LinearAppCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LinearAppUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LinearAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LinearAppDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LinearApp mutation op: %q", m.Op())
+	}
+}
+
+// LinearInstallationClient is a client for the LinearInstallation schema.
+type LinearInstallationClient struct {
+	config
+}
+
+// NewLinearInstallationClient returns a client for the LinearInstallation from the given config.
+func NewLinearInstallationClient(c config) *LinearInstallationClient {
+	return &LinearInstallationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `linearinstallation.Hooks(f(g(h())))`.
+func (c *LinearInstallationClient) Use(hooks ...Hook) {
+	c.hooks.LinearInstallation = append(c.hooks.LinearInstallation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `linearinstallation.Intercept(f(g(h())))`.
+func (c *LinearInstallationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LinearInstallation = append(c.inters.LinearInstallation, interceptors...)
+}
+
+// Create returns a builder for creating a LinearInstallation entity.
+func (c *LinearInstallationClient) Create() *LinearInstallationCreate {
+	mutation := newLinearInstallationMutation(c.config, OpCreate)
+	return &LinearInstallationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LinearInstallation entities.
+func (c *LinearInstallationClient) CreateBulk(builders ...*LinearInstallationCreate) *LinearInstallationCreateBulk {
+	return &LinearInstallationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LinearInstallationClient) MapCreateBulk(slice any, setFunc func(*LinearInstallationCreate, int)) *LinearInstallationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LinearInstallationCreateBulk{err: fmt.Errorf("calling to LinearInstallationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LinearInstallationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LinearInstallationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LinearInstallation.
+func (c *LinearInstallationClient) Update() *LinearInstallationUpdate {
+	mutation := newLinearInstallationMutation(c.config, OpUpdate)
+	return &LinearInstallationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LinearInstallationClient) UpdateOne(_m *LinearInstallation) *LinearInstallationUpdateOne {
+	mutation := newLinearInstallationMutation(c.config, OpUpdateOne, withLinearInstallation(_m))
+	return &LinearInstallationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LinearInstallationClient) UpdateOneID(id string) *LinearInstallationUpdateOne {
+	mutation := newLinearInstallationMutation(c.config, OpUpdateOne, withLinearInstallationID(id))
+	return &LinearInstallationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LinearInstallation.
+func (c *LinearInstallationClient) Delete() *LinearInstallationDelete {
+	mutation := newLinearInstallationMutation(c.config, OpDelete)
+	return &LinearInstallationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LinearInstallationClient) DeleteOne(_m *LinearInstallation) *LinearInstallationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LinearInstallationClient) DeleteOneID(id string) *LinearInstallationDeleteOne {
+	builder := c.Delete().Where(linearinstallation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LinearInstallationDeleteOne{builder}
+}
+
+// Query returns a query builder for LinearInstallation.
+func (c *LinearInstallationClient) Query() *LinearInstallationQuery {
+	return &LinearInstallationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLinearInstallation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LinearInstallation entity by its id.
+func (c *LinearInstallationClient) Get(ctx context.Context, id string) (*LinearInstallation, error) {
+	return c.Query().Where(linearinstallation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LinearInstallationClient) GetX(ctx context.Context, id string) *LinearInstallation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryApp queries the app edge of a LinearInstallation.
+func (c *LinearInstallationClient) QueryApp(_m *LinearInstallation) *LinearAppQuery {
+	query := (&LinearAppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(linearinstallation.Table, linearinstallation.FieldID, id),
+			sqlgraph.To(linearapp.Table, linearapp.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, linearinstallation.AppTable, linearinstallation.AppColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *LinearInstallationClient) Hooks() []Hook {
+	return c.hooks.LinearInstallation
+}
+
+// Interceptors returns the client interceptors.
+func (c *LinearInstallationClient) Interceptors() []Interceptor {
+	return c.inters.LinearInstallation
+}
+
+func (c *LinearInstallationClient) mutate(ctx context.Context, m *LinearInstallationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LinearInstallationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LinearInstallationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LinearInstallationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LinearInstallationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LinearInstallation mutation op: %q", m.Op())
+	}
+}
+
 // MCPOAuthConnectionClient is a client for the MCPOAuthConnection schema.
 type MCPOAuthConnectionClient struct {
 	config
@@ -2210,6 +2568,155 @@ func (c *MCPOAuthConnectionClient) mutate(ctx context.Context, m *MCPOAuthConnec
 	}
 }
 
+// PlaneAppClient is a client for the PlaneApp schema.
+type PlaneAppClient struct {
+	config
+}
+
+// NewPlaneAppClient returns a client for the PlaneApp from the given config.
+func NewPlaneAppClient(c config) *PlaneAppClient {
+	return &PlaneAppClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `planeapp.Hooks(f(g(h())))`.
+func (c *PlaneAppClient) Use(hooks ...Hook) {
+	c.hooks.PlaneApp = append(c.hooks.PlaneApp, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `planeapp.Intercept(f(g(h())))`.
+func (c *PlaneAppClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlaneApp = append(c.inters.PlaneApp, interceptors...)
+}
+
+// Create returns a builder for creating a PlaneApp entity.
+func (c *PlaneAppClient) Create() *PlaneAppCreate {
+	mutation := newPlaneAppMutation(c.config, OpCreate)
+	return &PlaneAppCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlaneApp entities.
+func (c *PlaneAppClient) CreateBulk(builders ...*PlaneAppCreate) *PlaneAppCreateBulk {
+	return &PlaneAppCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlaneAppClient) MapCreateBulk(slice any, setFunc func(*PlaneAppCreate, int)) *PlaneAppCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlaneAppCreateBulk{err: fmt.Errorf("calling to PlaneAppClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlaneAppCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlaneAppCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlaneApp.
+func (c *PlaneAppClient) Update() *PlaneAppUpdate {
+	mutation := newPlaneAppMutation(c.config, OpUpdate)
+	return &PlaneAppUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlaneAppClient) UpdateOne(_m *PlaneApp) *PlaneAppUpdateOne {
+	mutation := newPlaneAppMutation(c.config, OpUpdateOne, withPlaneApp(_m))
+	return &PlaneAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlaneAppClient) UpdateOneID(id string) *PlaneAppUpdateOne {
+	mutation := newPlaneAppMutation(c.config, OpUpdateOne, withPlaneAppID(id))
+	return &PlaneAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlaneApp.
+func (c *PlaneAppClient) Delete() *PlaneAppDelete {
+	mutation := newPlaneAppMutation(c.config, OpDelete)
+	return &PlaneAppDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlaneAppClient) DeleteOne(_m *PlaneApp) *PlaneAppDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlaneAppClient) DeleteOneID(id string) *PlaneAppDeleteOne {
+	builder := c.Delete().Where(planeapp.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlaneAppDeleteOne{builder}
+}
+
+// Query returns a query builder for PlaneApp.
+func (c *PlaneAppClient) Query() *PlaneAppQuery {
+	return &PlaneAppQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlaneApp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlaneApp entity by its id.
+func (c *PlaneAppClient) Get(ctx context.Context, id string) (*PlaneApp, error) {
+	return c.Query().Where(planeapp.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlaneAppClient) GetX(ctx context.Context, id string) *PlaneApp {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryInstallations queries the installations edge of a PlaneApp.
+func (c *PlaneAppClient) QueryInstallations(_m *PlaneApp) *PlaneInstallationQuery {
+	query := (&PlaneInstallationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(planeapp.Table, planeapp.FieldID, id),
+			sqlgraph.To(planeinstallation.Table, planeinstallation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, planeapp.InstallationsTable, planeapp.InstallationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PlaneAppClient) Hooks() []Hook {
+	return c.hooks.PlaneApp
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlaneAppClient) Interceptors() []Interceptor {
+	return c.inters.PlaneApp
+}
+
+func (c *PlaneAppClient) mutate(ctx context.Context, m *PlaneAppMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlaneAppCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlaneAppUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlaneAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlaneAppDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlaneApp mutation op: %q", m.Op())
+	}
+}
+
 // PlaneDiagnosticClient is a client for the PlaneDiagnostic schema.
 type PlaneDiagnosticClient struct {
 	config
@@ -2340,6 +2847,288 @@ func (c *PlaneDiagnosticClient) mutate(ctx context.Context, m *PlaneDiagnosticMu
 		return (&PlaneDiagnosticDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown PlaneDiagnostic mutation op: %q", m.Op())
+	}
+}
+
+// PlaneInstallationClient is a client for the PlaneInstallation schema.
+type PlaneInstallationClient struct {
+	config
+}
+
+// NewPlaneInstallationClient returns a client for the PlaneInstallation from the given config.
+func NewPlaneInstallationClient(c config) *PlaneInstallationClient {
+	return &PlaneInstallationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `planeinstallation.Hooks(f(g(h())))`.
+func (c *PlaneInstallationClient) Use(hooks ...Hook) {
+	c.hooks.PlaneInstallation = append(c.hooks.PlaneInstallation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `planeinstallation.Intercept(f(g(h())))`.
+func (c *PlaneInstallationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlaneInstallation = append(c.inters.PlaneInstallation, interceptors...)
+}
+
+// Create returns a builder for creating a PlaneInstallation entity.
+func (c *PlaneInstallationClient) Create() *PlaneInstallationCreate {
+	mutation := newPlaneInstallationMutation(c.config, OpCreate)
+	return &PlaneInstallationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlaneInstallation entities.
+func (c *PlaneInstallationClient) CreateBulk(builders ...*PlaneInstallationCreate) *PlaneInstallationCreateBulk {
+	return &PlaneInstallationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlaneInstallationClient) MapCreateBulk(slice any, setFunc func(*PlaneInstallationCreate, int)) *PlaneInstallationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlaneInstallationCreateBulk{err: fmt.Errorf("calling to PlaneInstallationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlaneInstallationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlaneInstallationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlaneInstallation.
+func (c *PlaneInstallationClient) Update() *PlaneInstallationUpdate {
+	mutation := newPlaneInstallationMutation(c.config, OpUpdate)
+	return &PlaneInstallationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlaneInstallationClient) UpdateOne(_m *PlaneInstallation) *PlaneInstallationUpdateOne {
+	mutation := newPlaneInstallationMutation(c.config, OpUpdateOne, withPlaneInstallation(_m))
+	return &PlaneInstallationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlaneInstallationClient) UpdateOneID(id string) *PlaneInstallationUpdateOne {
+	mutation := newPlaneInstallationMutation(c.config, OpUpdateOne, withPlaneInstallationID(id))
+	return &PlaneInstallationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlaneInstallation.
+func (c *PlaneInstallationClient) Delete() *PlaneInstallationDelete {
+	mutation := newPlaneInstallationMutation(c.config, OpDelete)
+	return &PlaneInstallationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlaneInstallationClient) DeleteOne(_m *PlaneInstallation) *PlaneInstallationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlaneInstallationClient) DeleteOneID(id string) *PlaneInstallationDeleteOne {
+	builder := c.Delete().Where(planeinstallation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlaneInstallationDeleteOne{builder}
+}
+
+// Query returns a query builder for PlaneInstallation.
+func (c *PlaneInstallationClient) Query() *PlaneInstallationQuery {
+	return &PlaneInstallationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlaneInstallation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlaneInstallation entity by its id.
+func (c *PlaneInstallationClient) Get(ctx context.Context, id string) (*PlaneInstallation, error) {
+	return c.Query().Where(planeinstallation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlaneInstallationClient) GetX(ctx context.Context, id string) *PlaneInstallation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryApp queries the app edge of a PlaneInstallation.
+func (c *PlaneInstallationClient) QueryApp(_m *PlaneInstallation) *PlaneAppQuery {
+	query := (&PlaneAppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(planeinstallation.Table, planeinstallation.FieldID, id),
+			sqlgraph.To(planeapp.Table, planeapp.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, planeinstallation.AppTable, planeinstallation.AppColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PlaneInstallationClient) Hooks() []Hook {
+	return c.hooks.PlaneInstallation
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlaneInstallationClient) Interceptors() []Interceptor {
+	return c.inters.PlaneInstallation
+}
+
+func (c *PlaneInstallationClient) mutate(ctx context.Context, m *PlaneInstallationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlaneInstallationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlaneInstallationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlaneInstallationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlaneInstallationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlaneInstallation mutation op: %q", m.Op())
+	}
+}
+
+// PlatformSettingClient is a client for the PlatformSetting schema.
+type PlatformSettingClient struct {
+	config
+}
+
+// NewPlatformSettingClient returns a client for the PlatformSetting from the given config.
+func NewPlatformSettingClient(c config) *PlatformSettingClient {
+	return &PlatformSettingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `platformsetting.Hooks(f(g(h())))`.
+func (c *PlatformSettingClient) Use(hooks ...Hook) {
+	c.hooks.PlatformSetting = append(c.hooks.PlatformSetting, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `platformsetting.Intercept(f(g(h())))`.
+func (c *PlatformSettingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlatformSetting = append(c.inters.PlatformSetting, interceptors...)
+}
+
+// Create returns a builder for creating a PlatformSetting entity.
+func (c *PlatformSettingClient) Create() *PlatformSettingCreate {
+	mutation := newPlatformSettingMutation(c.config, OpCreate)
+	return &PlatformSettingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlatformSetting entities.
+func (c *PlatformSettingClient) CreateBulk(builders ...*PlatformSettingCreate) *PlatformSettingCreateBulk {
+	return &PlatformSettingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlatformSettingClient) MapCreateBulk(slice any, setFunc func(*PlatformSettingCreate, int)) *PlatformSettingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlatformSettingCreateBulk{err: fmt.Errorf("calling to PlatformSettingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlatformSettingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlatformSettingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlatformSetting.
+func (c *PlatformSettingClient) Update() *PlatformSettingUpdate {
+	mutation := newPlatformSettingMutation(c.config, OpUpdate)
+	return &PlatformSettingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlatformSettingClient) UpdateOne(_m *PlatformSetting) *PlatformSettingUpdateOne {
+	mutation := newPlatformSettingMutation(c.config, OpUpdateOne, withPlatformSetting(_m))
+	return &PlatformSettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlatformSettingClient) UpdateOneID(id string) *PlatformSettingUpdateOne {
+	mutation := newPlatformSettingMutation(c.config, OpUpdateOne, withPlatformSettingID(id))
+	return &PlatformSettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlatformSetting.
+func (c *PlatformSettingClient) Delete() *PlatformSettingDelete {
+	mutation := newPlatformSettingMutation(c.config, OpDelete)
+	return &PlatformSettingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlatformSettingClient) DeleteOne(_m *PlatformSetting) *PlatformSettingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlatformSettingClient) DeleteOneID(id string) *PlatformSettingDeleteOne {
+	builder := c.Delete().Where(platformsetting.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlatformSettingDeleteOne{builder}
+}
+
+// Query returns a query builder for PlatformSetting.
+func (c *PlatformSettingClient) Query() *PlatformSettingQuery {
+	return &PlatformSettingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlatformSetting},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlatformSetting entity by its id.
+func (c *PlatformSettingClient) Get(ctx context.Context, id string) (*PlatformSetting, error) {
+	return c.Query().Where(platformsetting.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlatformSettingClient) GetX(ctx context.Context, id string) *PlatformSetting {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlatformSettingClient) Hooks() []Hook {
+	return c.hooks.PlatformSetting
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlatformSettingClient) Interceptors() []Interceptor {
+	return c.inters.PlatformSetting
+}
+
+func (c *PlatformSettingClient) mutate(ctx context.Context, m *PlatformSettingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlatformSettingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlatformSettingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlatformSettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlatformSettingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlatformSetting mutation op: %q", m.Op())
 	}
 }
 
@@ -3338,6 +4127,304 @@ func (c *SkillResourceClient) mutate(ctx context.Context, m *SkillResourceMutati
 	}
 }
 
+// TelegramChannelClient is a client for the TelegramChannel schema.
+type TelegramChannelClient struct {
+	config
+}
+
+// NewTelegramChannelClient returns a client for the TelegramChannel from the given config.
+func NewTelegramChannelClient(c config) *TelegramChannelClient {
+	return &TelegramChannelClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `telegramchannel.Hooks(f(g(h())))`.
+func (c *TelegramChannelClient) Use(hooks ...Hook) {
+	c.hooks.TelegramChannel = append(c.hooks.TelegramChannel, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `telegramchannel.Intercept(f(g(h())))`.
+func (c *TelegramChannelClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TelegramChannel = append(c.inters.TelegramChannel, interceptors...)
+}
+
+// Create returns a builder for creating a TelegramChannel entity.
+func (c *TelegramChannelClient) Create() *TelegramChannelCreate {
+	mutation := newTelegramChannelMutation(c.config, OpCreate)
+	return &TelegramChannelCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TelegramChannel entities.
+func (c *TelegramChannelClient) CreateBulk(builders ...*TelegramChannelCreate) *TelegramChannelCreateBulk {
+	return &TelegramChannelCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TelegramChannelClient) MapCreateBulk(slice any, setFunc func(*TelegramChannelCreate, int)) *TelegramChannelCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TelegramChannelCreateBulk{err: fmt.Errorf("calling to TelegramChannelClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TelegramChannelCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TelegramChannelCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TelegramChannel.
+func (c *TelegramChannelClient) Update() *TelegramChannelUpdate {
+	mutation := newTelegramChannelMutation(c.config, OpUpdate)
+	return &TelegramChannelUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TelegramChannelClient) UpdateOne(_m *TelegramChannel) *TelegramChannelUpdateOne {
+	mutation := newTelegramChannelMutation(c.config, OpUpdateOne, withTelegramChannel(_m))
+	return &TelegramChannelUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TelegramChannelClient) UpdateOneID(id string) *TelegramChannelUpdateOne {
+	mutation := newTelegramChannelMutation(c.config, OpUpdateOne, withTelegramChannelID(id))
+	return &TelegramChannelUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TelegramChannel.
+func (c *TelegramChannelClient) Delete() *TelegramChannelDelete {
+	mutation := newTelegramChannelMutation(c.config, OpDelete)
+	return &TelegramChannelDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TelegramChannelClient) DeleteOne(_m *TelegramChannel) *TelegramChannelDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TelegramChannelClient) DeleteOneID(id string) *TelegramChannelDeleteOne {
+	builder := c.Delete().Where(telegramchannel.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TelegramChannelDeleteOne{builder}
+}
+
+// Query returns a query builder for TelegramChannel.
+func (c *TelegramChannelClient) Query() *TelegramChannelQuery {
+	return &TelegramChannelQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTelegramChannel},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TelegramChannel entity by its id.
+func (c *TelegramChannelClient) Get(ctx context.Context, id string) (*TelegramChannel, error) {
+	return c.Query().Where(telegramchannel.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TelegramChannelClient) GetX(ctx context.Context, id string) *TelegramChannel {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDestinations queries the destinations edge of a TelegramChannel.
+func (c *TelegramChannelClient) QueryDestinations(_m *TelegramChannel) *TelegramDestinationQuery {
+	query := (&TelegramDestinationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(telegramchannel.Table, telegramchannel.FieldID, id),
+			sqlgraph.To(telegramdestination.Table, telegramdestination.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, telegramchannel.DestinationsTable, telegramchannel.DestinationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TelegramChannelClient) Hooks() []Hook {
+	return c.hooks.TelegramChannel
+}
+
+// Interceptors returns the client interceptors.
+func (c *TelegramChannelClient) Interceptors() []Interceptor {
+	return c.inters.TelegramChannel
+}
+
+func (c *TelegramChannelClient) mutate(ctx context.Context, m *TelegramChannelMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TelegramChannelCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TelegramChannelUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TelegramChannelUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TelegramChannelDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TelegramChannel mutation op: %q", m.Op())
+	}
+}
+
+// TelegramDestinationClient is a client for the TelegramDestination schema.
+type TelegramDestinationClient struct {
+	config
+}
+
+// NewTelegramDestinationClient returns a client for the TelegramDestination from the given config.
+func NewTelegramDestinationClient(c config) *TelegramDestinationClient {
+	return &TelegramDestinationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `telegramdestination.Hooks(f(g(h())))`.
+func (c *TelegramDestinationClient) Use(hooks ...Hook) {
+	c.hooks.TelegramDestination = append(c.hooks.TelegramDestination, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `telegramdestination.Intercept(f(g(h())))`.
+func (c *TelegramDestinationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TelegramDestination = append(c.inters.TelegramDestination, interceptors...)
+}
+
+// Create returns a builder for creating a TelegramDestination entity.
+func (c *TelegramDestinationClient) Create() *TelegramDestinationCreate {
+	mutation := newTelegramDestinationMutation(c.config, OpCreate)
+	return &TelegramDestinationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TelegramDestination entities.
+func (c *TelegramDestinationClient) CreateBulk(builders ...*TelegramDestinationCreate) *TelegramDestinationCreateBulk {
+	return &TelegramDestinationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TelegramDestinationClient) MapCreateBulk(slice any, setFunc func(*TelegramDestinationCreate, int)) *TelegramDestinationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TelegramDestinationCreateBulk{err: fmt.Errorf("calling to TelegramDestinationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TelegramDestinationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TelegramDestinationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TelegramDestination.
+func (c *TelegramDestinationClient) Update() *TelegramDestinationUpdate {
+	mutation := newTelegramDestinationMutation(c.config, OpUpdate)
+	return &TelegramDestinationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TelegramDestinationClient) UpdateOne(_m *TelegramDestination) *TelegramDestinationUpdateOne {
+	mutation := newTelegramDestinationMutation(c.config, OpUpdateOne, withTelegramDestination(_m))
+	return &TelegramDestinationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TelegramDestinationClient) UpdateOneID(id string) *TelegramDestinationUpdateOne {
+	mutation := newTelegramDestinationMutation(c.config, OpUpdateOne, withTelegramDestinationID(id))
+	return &TelegramDestinationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TelegramDestination.
+func (c *TelegramDestinationClient) Delete() *TelegramDestinationDelete {
+	mutation := newTelegramDestinationMutation(c.config, OpDelete)
+	return &TelegramDestinationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TelegramDestinationClient) DeleteOne(_m *TelegramDestination) *TelegramDestinationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TelegramDestinationClient) DeleteOneID(id string) *TelegramDestinationDeleteOne {
+	builder := c.Delete().Where(telegramdestination.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TelegramDestinationDeleteOne{builder}
+}
+
+// Query returns a query builder for TelegramDestination.
+func (c *TelegramDestinationClient) Query() *TelegramDestinationQuery {
+	return &TelegramDestinationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTelegramDestination},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TelegramDestination entity by its id.
+func (c *TelegramDestinationClient) Get(ctx context.Context, id string) (*TelegramDestination, error) {
+	return c.Query().Where(telegramdestination.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TelegramDestinationClient) GetX(ctx context.Context, id string) *TelegramDestination {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryChannel queries the channel edge of a TelegramDestination.
+func (c *TelegramDestinationClient) QueryChannel(_m *TelegramDestination) *TelegramChannelQuery {
+	query := (&TelegramChannelClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(telegramdestination.Table, telegramdestination.FieldID, id),
+			sqlgraph.To(telegramchannel.Table, telegramchannel.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, telegramdestination.ChannelTable, telegramdestination.ChannelColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TelegramDestinationClient) Hooks() []Hook {
+	return c.hooks.TelegramDestination
+}
+
+// Interceptors returns the client interceptors.
+func (c *TelegramDestinationClient) Interceptors() []Interceptor {
+	return c.inters.TelegramDestination
+}
+
+func (c *TelegramDestinationClient) mutate(ctx context.Context, m *TelegramDestinationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TelegramDestinationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TelegramDestinationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TelegramDestinationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TelegramDestinationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TelegramDestination mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -4040,18 +5127,20 @@ type (
 	hooks struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Invocation, MCPOAuthConnection, PlaneDiagnostic, RepoCacheFile,
+		GitHost, Invocation, LinearApp, LinearInstallation, MCPOAuthConnection,
+		PlaneApp, PlaneDiagnostic, PlaneInstallation, PlatformSetting, RepoCacheFile,
 		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		User, Workspace, WorkspaceMember, WorkspaceMemoryConfig,
-		WorkspaceRepoBinding []ent.Hook
+		TelegramChannel, TelegramDestination, User, Workspace, WorkspaceMember,
+		WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Invocation, MCPOAuthConnection, PlaneDiagnostic, RepoCacheFile,
+		GitHost, Invocation, LinearApp, LinearInstallation, MCPOAuthConnection,
+		PlaneApp, PlaneDiagnostic, PlaneInstallation, PlatformSetting, RepoCacheFile,
 		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		User, Workspace, WorkspaceMember, WorkspaceMemoryConfig,
-		WorkspaceRepoBinding []ent.Interceptor
+		TelegramChannel, TelegramDestination, User, Workspace, WorkspaceMember,
+		WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
 	}
 )
 

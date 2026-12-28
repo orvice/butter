@@ -12,10 +12,11 @@
 package mongo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -170,7 +171,7 @@ func (s *Store) findChannels(ctx context.Context, filter bson.M) ([]*agentsv1.Te
 		}
 		out = append(out, ch)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetKey() < out[j].GetKey() })
+	sortByKey(out)
 	return out, nil
 }
 
@@ -465,7 +466,7 @@ func (s *Store) findDestinations(ctx context.Context, filter bson.M) ([]*agentsv
 		}
 		out = append(out, d)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetKey() < out[j].GetKey() })
+	sortByKey(out)
 	return out, nil
 }
 
@@ -490,6 +491,9 @@ func (s *Store) destinationDoc(ctx context.Context, filter bson.M, id string) (d
 }
 
 func (s *Store) CreateDestination(ctx context.Context, workspaceID string, dest *agentsv1.TelegramDestination) (*agentsv1.TelegramDestination, error) {
+	if _, err := s.GetChannel(ctx, workspaceID, dest.GetChannelId()); err != nil {
+		return nil, err
+	}
 	stored := proto.Clone(dest).(*agentsv1.TelegramDestination)
 	stored.WorkspaceId = workspaceID
 	now := timestamppb.New(time.Now().UTC())
@@ -566,6 +570,15 @@ func (s *Store) FindDestinationByAddress(ctx context.Context, channelID, chatID,
 		return nil, err
 	}
 	return decodeDestination(doc)
+}
+
+func sortByKey[T interface {
+	GetKey() string
+	GetId() string
+}](items []T) {
+	slices.SortFunc(items, func(a, b T) int {
+		return cmp.Or(cmp.Compare(a.GetKey(), b.GetKey()), cmp.Compare(a.GetId(), b.GetId()))
+	})
 }
 
 // --- errors ----------------------------------------------------------------

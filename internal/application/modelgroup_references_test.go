@@ -14,6 +14,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/modelgroup"
 	"go.orx.me/apps/butter/internal/repo/config/memory"
+	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	telegrammemory "go.orx.me/apps/butter/internal/repo/telegram/memory"
 	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/workspace"
@@ -99,6 +100,9 @@ func TestModelGroupDeleteBlockedByAutomationAndTelegram(t *testing.T) {
 		}},
 	}); err != nil {
 		t.Fatalf("seed automation: %v", err)
+	}
+	if _, err := tgRepo.CreateChannel(ctx, wsTest, &agentsv1.TelegramChannel{Id: "ch", Key: "bot", BotId: "1"}, telegramrepo.ChannelCredentials{}); err != nil {
+		t.Fatalf("seed channel: %v", err)
 	}
 	if _, err := tgRepo.CreateDestination(ctx, wsTest, &agentsv1.TelegramDestination{
 		Id: "dest-1", Key: "ops", ChannelId: "ch", ChatId: "-100",

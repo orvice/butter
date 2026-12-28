@@ -153,6 +153,30 @@ func (f InvocationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.InvocationMutation", m)
 }
 
+// The LinearAppFunc type is an adapter to allow the use of ordinary
+// function as LinearApp mutator.
+type LinearAppFunc func(context.Context, *ent.LinearAppMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LinearAppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LinearAppMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearAppMutation", m)
+}
+
+// The LinearInstallationFunc type is an adapter to allow the use of ordinary
+// function as LinearInstallation mutator.
+type LinearInstallationFunc func(context.Context, *ent.LinearInstallationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LinearInstallationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LinearInstallationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearInstallationMutation", m)
+}
+
 // The MCPOAuthConnectionFunc type is an adapter to allow the use of ordinary
 // function as MCPOAuthConnection mutator.
 type MCPOAuthConnectionFunc func(context.Context, *ent.MCPOAuthConnectionMutation) (ent.Value, error)
@@ -165,6 +189,18 @@ func (f MCPOAuthConnectionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MCPOAuthConnectionMutation", m)
 }
 
+// The PlaneAppFunc type is an adapter to allow the use of ordinary
+// function as PlaneApp mutator.
+type PlaneAppFunc func(context.Context, *ent.PlaneAppMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneAppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneAppMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneAppMutation", m)
+}
+
 // The PlaneDiagnosticFunc type is an adapter to allow the use of ordinary
 // function as PlaneDiagnostic mutator.
 type PlaneDiagnosticFunc func(context.Context, *ent.PlaneDiagnosticMutation) (ent.Value, error)
@@ -175,6 +211,30 @@ func (f PlaneDiagnosticFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneDiagnosticMutation", m)
+}
+
+// The PlaneInstallationFunc type is an adapter to allow the use of ordinary
+// function as PlaneInstallation mutator.
+type PlaneInstallationFunc func(context.Context, *ent.PlaneInstallationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneInstallationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneInstallationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneInstallationMutation", m)
+}
+
+// The PlatformSettingFunc type is an adapter to allow the use of ordinary
+// function as PlatformSetting mutator.
+type PlatformSettingFunc func(context.Context, *ent.PlatformSettingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlatformSettingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlatformSettingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlatformSettingMutation", m)
 }
 
 // The RepoCacheFileFunc type is an adapter to allow the use of ordinary
@@ -259,6 +319,30 @@ func (f SkillResourceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SkillResourceMutation", m)
+}
+
+// The TelegramChannelFunc type is an adapter to allow the use of ordinary
+// function as TelegramChannel mutator.
+type TelegramChannelFunc func(context.Context, *ent.TelegramChannelMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TelegramChannelFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TelegramChannelMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TelegramChannelMutation", m)
+}
+
+// The TelegramDestinationFunc type is an adapter to allow the use of ordinary
+// function as TelegramDestination mutator.
+type TelegramDestinationFunc func(context.Context, *ent.TelegramDestinationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TelegramDestinationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TelegramDestinationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TelegramDestinationMutation", m)
 }
 
 // The UserFunc type is an adapter to allow the use of ordinary

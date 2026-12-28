@@ -42,11 +42,26 @@ type GitHost func(*sql.Selector)
 // Invocation is the predicate function for invocation builders.
 type Invocation func(*sql.Selector)
 
+// LinearApp is the predicate function for linearapp builders.
+type LinearApp func(*sql.Selector)
+
+// LinearInstallation is the predicate function for linearinstallation builders.
+type LinearInstallation func(*sql.Selector)
+
 // MCPOAuthConnection is the predicate function for mcpoauthconnection builders.
 type MCPOAuthConnection func(*sql.Selector)
 
+// PlaneApp is the predicate function for planeapp builders.
+type PlaneApp func(*sql.Selector)
+
 // PlaneDiagnostic is the predicate function for planediagnostic builders.
 type PlaneDiagnostic func(*sql.Selector)
+
+// PlaneInstallation is the predicate function for planeinstallation builders.
+type PlaneInstallation func(*sql.Selector)
+
+// PlatformSetting is the predicate function for platformsetting builders.
+type PlatformSetting func(*sql.Selector)
 
 // RepoCacheFile is the predicate function for repocachefile builders.
 type RepoCacheFile func(*sql.Selector)
@@ -68,6 +83,12 @@ type Skill func(*sql.Selector)
 
 // SkillResource is the predicate function for skillresource builders.
 type SkillResource func(*sql.Selector)
+
+// TelegramChannel is the predicate function for telegramchannel builders.
+type TelegramChannel func(*sql.Selector)
+
+// TelegramDestination is the predicate function for telegramdestination builders.
+type TelegramDestination func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)

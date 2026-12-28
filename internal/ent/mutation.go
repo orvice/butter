@@ -24,8 +24,13 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/linearapp"
+	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
+	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
+	"go.orx.me/apps/butter/internal/ent/planeinstallation"
+	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/predicate"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
@@ -35,6 +40,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/ent/skill"
 	"go.orx.me/apps/butter/internal/ent/skillresource"
+	"go.orx.me/apps/butter/internal/ent/telegramchannel"
+	"go.orx.me/apps/butter/internal/ent/telegramdestination"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -63,8 +70,13 @@ const (
 	TypeCryptoMasterKey       = "CryptoMasterKey"
 	TypeGitHost               = "GitHost"
 	TypeInvocation            = "Invocation"
+	TypeLinearApp             = "LinearApp"
+	TypeLinearInstallation    = "LinearInstallation"
 	TypeMCPOAuthConnection    = "MCPOAuthConnection"
+	TypePlaneApp              = "PlaneApp"
 	TypePlaneDiagnostic       = "PlaneDiagnostic"
+	TypePlaneInstallation     = "PlaneInstallation"
+	TypePlatformSetting       = "PlatformSetting"
 	TypeRepoCacheFile         = "RepoCacheFile"
 	TypeRepoCacheSnapshot     = "RepoCacheSnapshot"
 	TypeSession               = "Session"
@@ -72,6 +84,8 @@ const (
 	TypeSessionEvent          = "SessionEvent"
 	TypeSkill                 = "Skill"
 	TypeSkillResource         = "SkillResource"
+	TypeTelegramChannel       = "TelegramChannel"
+	TypeTelegramDestination   = "TelegramDestination"
 	TypeUser                  = "User"
 	TypeWorkspace             = "Workspace"
 	TypeWorkspaceMember       = "WorkspaceMember"
@@ -8058,6 +8072,2218 @@ func (m *InvocationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Invocation edge %s", name)
 }
 
+// LinearAppMutation represents an operation that mutates the LinearApp nodes in the graph.
+type LinearAppMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *string
+	workspace_id          *string
+	client_id             *string
+	display_name          *string
+	revision              *int64
+	addrevision           *int64
+	spec                  *jsontext.Value
+	appendspec            jsontext.Value
+	created_at            *time.Time
+	client_secret         *string
+	client_secret_key_id  *string
+	webhook_secret        *string
+	webhook_secret_key_id *string
+	clearedFields         map[string]struct{}
+	installations         map[string]struct{}
+	removedinstallations  map[string]struct{}
+	clearedinstallations  bool
+	done                  bool
+	oldValue              func(context.Context) (*LinearApp, error)
+	predicates            []predicate.LinearApp
+}
+
+var _ ent.Mutation = (*LinearAppMutation)(nil)
+
+// linearappOption allows management of the mutation configuration using functional options.
+type linearappOption func(*LinearAppMutation)
+
+// newLinearAppMutation creates new mutation for the LinearApp entity.
+func newLinearAppMutation(c config, op Op, opts ...linearappOption) *LinearAppMutation {
+	m := &LinearAppMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLinearApp,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLinearAppID sets the ID field of the mutation.
+func withLinearAppID(id string) linearappOption {
+	return func(m *LinearAppMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LinearApp
+		)
+		m.oldValue = func(ctx context.Context) (*LinearApp, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LinearApp.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLinearApp sets the old LinearApp of the mutation.
+func withLinearApp(node *LinearApp) linearappOption {
+	return func(m *LinearAppMutation) {
+		m.oldValue = func(context.Context) (*LinearApp, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LinearAppMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LinearAppMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LinearApp entities.
+func (m *LinearAppMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LinearAppMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LinearAppMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LinearApp.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *LinearAppMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *LinearAppMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *LinearAppMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetClientID sets the "client_id" field.
+func (m *LinearAppMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *LinearAppMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *LinearAppMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetDisplayName sets the "display_name" field.
+func (m *LinearAppMutation) SetDisplayName(s string) {
+	m.display_name = &s
+}
+
+// DisplayName returns the value of the "display_name" field in the mutation.
+func (m *LinearAppMutation) DisplayName() (r string, exists bool) {
+	v := m.display_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayName returns the old "display_name" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldDisplayName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayName: %w", err)
+	}
+	return oldValue.DisplayName, nil
+}
+
+// ResetDisplayName resets all changes to the "display_name" field.
+func (m *LinearAppMutation) ResetDisplayName() {
+	m.display_name = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *LinearAppMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *LinearAppMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *LinearAppMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *LinearAppMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *LinearAppMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *LinearAppMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *LinearAppMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *LinearAppMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *LinearAppMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *LinearAppMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *LinearAppMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *LinearAppMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *LinearAppMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetClientSecret sets the "client_secret" field.
+func (m *LinearAppMutation) SetClientSecret(s string) {
+	m.client_secret = &s
+}
+
+// ClientSecret returns the value of the "client_secret" field in the mutation.
+func (m *LinearAppMutation) ClientSecret() (r string, exists bool) {
+	v := m.client_secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientSecret returns the old "client_secret" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldClientSecret(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientSecret is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientSecret requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientSecret: %w", err)
+	}
+	return oldValue.ClientSecret, nil
+}
+
+// ResetClientSecret resets all changes to the "client_secret" field.
+func (m *LinearAppMutation) ResetClientSecret() {
+	m.client_secret = nil
+}
+
+// SetClientSecretKeyID sets the "client_secret_key_id" field.
+func (m *LinearAppMutation) SetClientSecretKeyID(s string) {
+	m.client_secret_key_id = &s
+}
+
+// ClientSecretKeyID returns the value of the "client_secret_key_id" field in the mutation.
+func (m *LinearAppMutation) ClientSecretKeyID() (r string, exists bool) {
+	v := m.client_secret_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientSecretKeyID returns the old "client_secret_key_id" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldClientSecretKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientSecretKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientSecretKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientSecretKeyID: %w", err)
+	}
+	return oldValue.ClientSecretKeyID, nil
+}
+
+// ResetClientSecretKeyID resets all changes to the "client_secret_key_id" field.
+func (m *LinearAppMutation) ResetClientSecretKeyID() {
+	m.client_secret_key_id = nil
+}
+
+// SetWebhookSecret sets the "webhook_secret" field.
+func (m *LinearAppMutation) SetWebhookSecret(s string) {
+	m.webhook_secret = &s
+}
+
+// WebhookSecret returns the value of the "webhook_secret" field in the mutation.
+func (m *LinearAppMutation) WebhookSecret() (r string, exists bool) {
+	v := m.webhook_secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebhookSecret returns the old "webhook_secret" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldWebhookSecret(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebhookSecret is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebhookSecret requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebhookSecret: %w", err)
+	}
+	return oldValue.WebhookSecret, nil
+}
+
+// ResetWebhookSecret resets all changes to the "webhook_secret" field.
+func (m *LinearAppMutation) ResetWebhookSecret() {
+	m.webhook_secret = nil
+}
+
+// SetWebhookSecretKeyID sets the "webhook_secret_key_id" field.
+func (m *LinearAppMutation) SetWebhookSecretKeyID(s string) {
+	m.webhook_secret_key_id = &s
+}
+
+// WebhookSecretKeyID returns the value of the "webhook_secret_key_id" field in the mutation.
+func (m *LinearAppMutation) WebhookSecretKeyID() (r string, exists bool) {
+	v := m.webhook_secret_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebhookSecretKeyID returns the old "webhook_secret_key_id" field's value of the LinearApp entity.
+// If the LinearApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearAppMutation) OldWebhookSecretKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebhookSecretKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebhookSecretKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebhookSecretKeyID: %w", err)
+	}
+	return oldValue.WebhookSecretKeyID, nil
+}
+
+// ResetWebhookSecretKeyID resets all changes to the "webhook_secret_key_id" field.
+func (m *LinearAppMutation) ResetWebhookSecretKeyID() {
+	m.webhook_secret_key_id = nil
+}
+
+// AddInstallationIDs adds the "installations" edge to the LinearInstallation entity by ids.
+func (m *LinearAppMutation) AddInstallationIDs(ids ...string) {
+	if m.installations == nil {
+		m.installations = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.installations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearInstallations clears the "installations" edge to the LinearInstallation entity.
+func (m *LinearAppMutation) ClearInstallations() {
+	m.clearedinstallations = true
+}
+
+// InstallationsCleared reports if the "installations" edge to the LinearInstallation entity was cleared.
+func (m *LinearAppMutation) InstallationsCleared() bool {
+	return m.clearedinstallations
+}
+
+// RemoveInstallationIDs removes the "installations" edge to the LinearInstallation entity by IDs.
+func (m *LinearAppMutation) RemoveInstallationIDs(ids ...string) {
+	if m.removedinstallations == nil {
+		m.removedinstallations = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.installations, ids[i])
+		m.removedinstallations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedInstallations returns the removed IDs of the "installations" edge to the LinearInstallation entity.
+func (m *LinearAppMutation) RemovedInstallationsIDs() (ids []string) {
+	for id := range m.removedinstallations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// InstallationsIDs returns the "installations" edge IDs in the mutation.
+func (m *LinearAppMutation) InstallationsIDs() (ids []string) {
+	for id := range m.installations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetInstallations resets all changes to the "installations" edge.
+func (m *LinearAppMutation) ResetInstallations() {
+	m.installations = nil
+	m.clearedinstallations = false
+	m.removedinstallations = nil
+}
+
+// Where appends a list predicates to the LinearAppMutation builder.
+func (m *LinearAppMutation) Where(ps ...predicate.LinearApp) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LinearAppMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LinearAppMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LinearApp, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LinearAppMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LinearAppMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LinearApp).
+func (m *LinearAppMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LinearAppMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.workspace_id != nil {
+		fields = append(fields, linearapp.FieldWorkspaceID)
+	}
+	if m.client_id != nil {
+		fields = append(fields, linearapp.FieldClientID)
+	}
+	if m.display_name != nil {
+		fields = append(fields, linearapp.FieldDisplayName)
+	}
+	if m.revision != nil {
+		fields = append(fields, linearapp.FieldRevision)
+	}
+	if m.spec != nil {
+		fields = append(fields, linearapp.FieldSpec)
+	}
+	if m.created_at != nil {
+		fields = append(fields, linearapp.FieldCreatedAt)
+	}
+	if m.client_secret != nil {
+		fields = append(fields, linearapp.FieldClientSecret)
+	}
+	if m.client_secret_key_id != nil {
+		fields = append(fields, linearapp.FieldClientSecretKeyID)
+	}
+	if m.webhook_secret != nil {
+		fields = append(fields, linearapp.FieldWebhookSecret)
+	}
+	if m.webhook_secret_key_id != nil {
+		fields = append(fields, linearapp.FieldWebhookSecretKeyID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LinearAppMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case linearapp.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case linearapp.FieldClientID:
+		return m.ClientID()
+	case linearapp.FieldDisplayName:
+		return m.DisplayName()
+	case linearapp.FieldRevision:
+		return m.Revision()
+	case linearapp.FieldSpec:
+		return m.Spec()
+	case linearapp.FieldCreatedAt:
+		return m.CreatedAt()
+	case linearapp.FieldClientSecret:
+		return m.ClientSecret()
+	case linearapp.FieldClientSecretKeyID:
+		return m.ClientSecretKeyID()
+	case linearapp.FieldWebhookSecret:
+		return m.WebhookSecret()
+	case linearapp.FieldWebhookSecretKeyID:
+		return m.WebhookSecretKeyID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LinearAppMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case linearapp.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case linearapp.FieldClientID:
+		return m.OldClientID(ctx)
+	case linearapp.FieldDisplayName:
+		return m.OldDisplayName(ctx)
+	case linearapp.FieldRevision:
+		return m.OldRevision(ctx)
+	case linearapp.FieldSpec:
+		return m.OldSpec(ctx)
+	case linearapp.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case linearapp.FieldClientSecret:
+		return m.OldClientSecret(ctx)
+	case linearapp.FieldClientSecretKeyID:
+		return m.OldClientSecretKeyID(ctx)
+	case linearapp.FieldWebhookSecret:
+		return m.OldWebhookSecret(ctx)
+	case linearapp.FieldWebhookSecretKeyID:
+		return m.OldWebhookSecretKeyID(ctx)
+	}
+	return nil, fmt.Errorf("unknown LinearApp field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LinearAppMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case linearapp.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case linearapp.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case linearapp.FieldDisplayName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayName(v)
+		return nil
+	case linearapp.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case linearapp.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case linearapp.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case linearapp.FieldClientSecret:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientSecret(v)
+		return nil
+	case linearapp.FieldClientSecretKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientSecretKeyID(v)
+		return nil
+	case linearapp.FieldWebhookSecret:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebhookSecret(v)
+		return nil
+	case linearapp.FieldWebhookSecretKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebhookSecretKeyID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LinearApp field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LinearAppMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, linearapp.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LinearAppMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case linearapp.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LinearAppMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case linearapp.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LinearApp numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LinearAppMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LinearAppMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LinearAppMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown LinearApp nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LinearAppMutation) ResetField(name string) error {
+	switch name {
+	case linearapp.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case linearapp.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case linearapp.FieldDisplayName:
+		m.ResetDisplayName()
+		return nil
+	case linearapp.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case linearapp.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case linearapp.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case linearapp.FieldClientSecret:
+		m.ResetClientSecret()
+		return nil
+	case linearapp.FieldClientSecretKeyID:
+		m.ResetClientSecretKeyID()
+		return nil
+	case linearapp.FieldWebhookSecret:
+		m.ResetWebhookSecret()
+		return nil
+	case linearapp.FieldWebhookSecretKeyID:
+		m.ResetWebhookSecretKeyID()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearApp field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LinearAppMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.installations != nil {
+		edges = append(edges, linearapp.EdgeInstallations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LinearAppMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case linearapp.EdgeInstallations:
+		ids := make([]ent.Value, 0, len(m.installations))
+		for id := range m.installations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LinearAppMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedinstallations != nil {
+		edges = append(edges, linearapp.EdgeInstallations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LinearAppMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case linearapp.EdgeInstallations:
+		ids := make([]ent.Value, 0, len(m.removedinstallations))
+		for id := range m.removedinstallations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LinearAppMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedinstallations {
+		edges = append(edges, linearapp.EdgeInstallations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LinearAppMutation) EdgeCleared(name string) bool {
+	switch name {
+	case linearapp.EdgeInstallations:
+		return m.clearedinstallations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LinearAppMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown LinearApp unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LinearAppMutation) ResetEdge(name string) error {
+	switch name {
+	case linearapp.EdgeInstallations:
+		m.ResetInstallations()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearApp edge %s", name)
+}
+
+// LinearInstallationMutation represents an operation that mutates the LinearInstallation nodes in the graph.
+type LinearInstallationMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *string
+	workspace_id          *string
+	organization_id       *string
+	organization_name     *string
+	spec                  *jsontext.Value
+	appendspec            jsontext.Value
+	credential_state      *int32
+	addcredential_state   *int32
+	last_credential_error *string
+	installed_at          *time.Time
+	updated_at            *time.Time
+	access_token          *string
+	access_token_key_id   *string
+	refresh_token         *string
+	refresh_token_key_id  *string
+	expires_at            *time.Time
+	token_revision        *int64
+	addtoken_revision     *int64
+	clearedFields         map[string]struct{}
+	app                   *string
+	clearedapp            bool
+	done                  bool
+	oldValue              func(context.Context) (*LinearInstallation, error)
+	predicates            []predicate.LinearInstallation
+}
+
+var _ ent.Mutation = (*LinearInstallationMutation)(nil)
+
+// linearinstallationOption allows management of the mutation configuration using functional options.
+type linearinstallationOption func(*LinearInstallationMutation)
+
+// newLinearInstallationMutation creates new mutation for the LinearInstallation entity.
+func newLinearInstallationMutation(c config, op Op, opts ...linearinstallationOption) *LinearInstallationMutation {
+	m := &LinearInstallationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLinearInstallation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLinearInstallationID sets the ID field of the mutation.
+func withLinearInstallationID(id string) linearinstallationOption {
+	return func(m *LinearInstallationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LinearInstallation
+		)
+		m.oldValue = func(ctx context.Context) (*LinearInstallation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LinearInstallation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLinearInstallation sets the old LinearInstallation of the mutation.
+func withLinearInstallation(node *LinearInstallation) linearinstallationOption {
+	return func(m *LinearInstallationMutation) {
+		m.oldValue = func(context.Context) (*LinearInstallation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LinearInstallationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LinearInstallationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LinearInstallation entities.
+func (m *LinearInstallationMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LinearInstallationMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LinearInstallationMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LinearInstallation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *LinearInstallationMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *LinearInstallationMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *LinearInstallationMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetAppID sets the "app_id" field.
+func (m *LinearInstallationMutation) SetAppID(s string) {
+	m.app = &s
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *LinearInstallationMutation) AppID() (r string, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldAppID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *LinearInstallationMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *LinearInstallationMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *LinearInstallationMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *LinearInstallationMutation) ResetOrganizationID() {
+	m.organization_id = nil
+}
+
+// SetOrganizationName sets the "organization_name" field.
+func (m *LinearInstallationMutation) SetOrganizationName(s string) {
+	m.organization_name = &s
+}
+
+// OrganizationName returns the value of the "organization_name" field in the mutation.
+func (m *LinearInstallationMutation) OrganizationName() (r string, exists bool) {
+	v := m.organization_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationName returns the old "organization_name" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldOrganizationName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationName: %w", err)
+	}
+	return oldValue.OrganizationName, nil
+}
+
+// ResetOrganizationName resets all changes to the "organization_name" field.
+func (m *LinearInstallationMutation) ResetOrganizationName() {
+	m.organization_name = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *LinearInstallationMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *LinearInstallationMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *LinearInstallationMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *LinearInstallationMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *LinearInstallationMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetCredentialState sets the "credential_state" field.
+func (m *LinearInstallationMutation) SetCredentialState(i int32) {
+	m.credential_state = &i
+	m.addcredential_state = nil
+}
+
+// CredentialState returns the value of the "credential_state" field in the mutation.
+func (m *LinearInstallationMutation) CredentialState() (r int32, exists bool) {
+	v := m.credential_state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialState returns the old "credential_state" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldCredentialState(ctx context.Context) (v int32, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialState: %w", err)
+	}
+	return oldValue.CredentialState, nil
+}
+
+// AddCredentialState adds i to the "credential_state" field.
+func (m *LinearInstallationMutation) AddCredentialState(i int32) {
+	if m.addcredential_state != nil {
+		*m.addcredential_state += i
+	} else {
+		m.addcredential_state = &i
+	}
+}
+
+// AddedCredentialState returns the value that was added to the "credential_state" field in this mutation.
+func (m *LinearInstallationMutation) AddedCredentialState() (r int32, exists bool) {
+	v := m.addcredential_state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCredentialState resets all changes to the "credential_state" field.
+func (m *LinearInstallationMutation) ResetCredentialState() {
+	m.credential_state = nil
+	m.addcredential_state = nil
+}
+
+// SetLastCredentialError sets the "last_credential_error" field.
+func (m *LinearInstallationMutation) SetLastCredentialError(s string) {
+	m.last_credential_error = &s
+}
+
+// LastCredentialError returns the value of the "last_credential_error" field in the mutation.
+func (m *LinearInstallationMutation) LastCredentialError() (r string, exists bool) {
+	v := m.last_credential_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastCredentialError returns the old "last_credential_error" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldLastCredentialError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastCredentialError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastCredentialError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastCredentialError: %w", err)
+	}
+	return oldValue.LastCredentialError, nil
+}
+
+// ResetLastCredentialError resets all changes to the "last_credential_error" field.
+func (m *LinearInstallationMutation) ResetLastCredentialError() {
+	m.last_credential_error = nil
+}
+
+// SetInstalledAt sets the "installed_at" field.
+func (m *LinearInstallationMutation) SetInstalledAt(t time.Time) {
+	m.installed_at = &t
+}
+
+// InstalledAt returns the value of the "installed_at" field in the mutation.
+func (m *LinearInstallationMutation) InstalledAt() (r time.Time, exists bool) {
+	v := m.installed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInstalledAt returns the old "installed_at" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldInstalledAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInstalledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInstalledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInstalledAt: %w", err)
+	}
+	return oldValue.InstalledAt, nil
+}
+
+// ResetInstalledAt resets all changes to the "installed_at" field.
+func (m *LinearInstallationMutation) ResetInstalledAt() {
+	m.installed_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *LinearInstallationMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *LinearInstallationMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *LinearInstallationMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetAccessToken sets the "access_token" field.
+func (m *LinearInstallationMutation) SetAccessToken(s string) {
+	m.access_token = &s
+}
+
+// AccessToken returns the value of the "access_token" field in the mutation.
+func (m *LinearInstallationMutation) AccessToken() (r string, exists bool) {
+	v := m.access_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccessToken returns the old "access_token" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldAccessToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccessToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccessToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccessToken: %w", err)
+	}
+	return oldValue.AccessToken, nil
+}
+
+// ResetAccessToken resets all changes to the "access_token" field.
+func (m *LinearInstallationMutation) ResetAccessToken() {
+	m.access_token = nil
+}
+
+// SetAccessTokenKeyID sets the "access_token_key_id" field.
+func (m *LinearInstallationMutation) SetAccessTokenKeyID(s string) {
+	m.access_token_key_id = &s
+}
+
+// AccessTokenKeyID returns the value of the "access_token_key_id" field in the mutation.
+func (m *LinearInstallationMutation) AccessTokenKeyID() (r string, exists bool) {
+	v := m.access_token_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccessTokenKeyID returns the old "access_token_key_id" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldAccessTokenKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccessTokenKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccessTokenKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccessTokenKeyID: %w", err)
+	}
+	return oldValue.AccessTokenKeyID, nil
+}
+
+// ResetAccessTokenKeyID resets all changes to the "access_token_key_id" field.
+func (m *LinearInstallationMutation) ResetAccessTokenKeyID() {
+	m.access_token_key_id = nil
+}
+
+// SetRefreshToken sets the "refresh_token" field.
+func (m *LinearInstallationMutation) SetRefreshToken(s string) {
+	m.refresh_token = &s
+}
+
+// RefreshToken returns the value of the "refresh_token" field in the mutation.
+func (m *LinearInstallationMutation) RefreshToken() (r string, exists bool) {
+	v := m.refresh_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefreshToken returns the old "refresh_token" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldRefreshToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefreshToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefreshToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefreshToken: %w", err)
+	}
+	return oldValue.RefreshToken, nil
+}
+
+// ResetRefreshToken resets all changes to the "refresh_token" field.
+func (m *LinearInstallationMutation) ResetRefreshToken() {
+	m.refresh_token = nil
+}
+
+// SetRefreshTokenKeyID sets the "refresh_token_key_id" field.
+func (m *LinearInstallationMutation) SetRefreshTokenKeyID(s string) {
+	m.refresh_token_key_id = &s
+}
+
+// RefreshTokenKeyID returns the value of the "refresh_token_key_id" field in the mutation.
+func (m *LinearInstallationMutation) RefreshTokenKeyID() (r string, exists bool) {
+	v := m.refresh_token_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefreshTokenKeyID returns the old "refresh_token_key_id" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldRefreshTokenKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefreshTokenKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefreshTokenKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefreshTokenKeyID: %w", err)
+	}
+	return oldValue.RefreshTokenKeyID, nil
+}
+
+// ResetRefreshTokenKeyID resets all changes to the "refresh_token_key_id" field.
+func (m *LinearInstallationMutation) ResetRefreshTokenKeyID() {
+	m.refresh_token_key_id = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *LinearInstallationMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *LinearInstallationMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (m *LinearInstallationMutation) ClearExpiresAt() {
+	m.expires_at = nil
+	m.clearedFields[linearinstallation.FieldExpiresAt] = struct{}{}
+}
+
+// ExpiresAtCleared returns if the "expires_at" field was cleared in this mutation.
+func (m *LinearInstallationMutation) ExpiresAtCleared() bool {
+	_, ok := m.clearedFields[linearinstallation.FieldExpiresAt]
+	return ok
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *LinearInstallationMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	delete(m.clearedFields, linearinstallation.FieldExpiresAt)
+}
+
+// SetTokenRevision sets the "token_revision" field.
+func (m *LinearInstallationMutation) SetTokenRevision(i int64) {
+	m.token_revision = &i
+	m.addtoken_revision = nil
+}
+
+// TokenRevision returns the value of the "token_revision" field in the mutation.
+func (m *LinearInstallationMutation) TokenRevision() (r int64, exists bool) {
+	v := m.token_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTokenRevision returns the old "token_revision" field's value of the LinearInstallation entity.
+// If the LinearInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearInstallationMutation) OldTokenRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTokenRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTokenRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTokenRevision: %w", err)
+	}
+	return oldValue.TokenRevision, nil
+}
+
+// AddTokenRevision adds i to the "token_revision" field.
+func (m *LinearInstallationMutation) AddTokenRevision(i int64) {
+	if m.addtoken_revision != nil {
+		*m.addtoken_revision += i
+	} else {
+		m.addtoken_revision = &i
+	}
+}
+
+// AddedTokenRevision returns the value that was added to the "token_revision" field in this mutation.
+func (m *LinearInstallationMutation) AddedTokenRevision() (r int64, exists bool) {
+	v := m.addtoken_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTokenRevision resets all changes to the "token_revision" field.
+func (m *LinearInstallationMutation) ResetTokenRevision() {
+	m.token_revision = nil
+	m.addtoken_revision = nil
+}
+
+// ClearApp clears the "app" edge to the LinearApp entity.
+func (m *LinearInstallationMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[linearinstallation.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the LinearApp entity was cleared.
+func (m *LinearInstallationMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *LinearInstallationMutation) AppIDs() (ids []string) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *LinearInstallationMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// Where appends a list predicates to the LinearInstallationMutation builder.
+func (m *LinearInstallationMutation) Where(ps ...predicate.LinearInstallation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LinearInstallationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LinearInstallationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LinearInstallation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LinearInstallationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LinearInstallationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LinearInstallation).
+func (m *LinearInstallationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LinearInstallationMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.workspace_id != nil {
+		fields = append(fields, linearinstallation.FieldWorkspaceID)
+	}
+	if m.app != nil {
+		fields = append(fields, linearinstallation.FieldAppID)
+	}
+	if m.organization_id != nil {
+		fields = append(fields, linearinstallation.FieldOrganizationID)
+	}
+	if m.organization_name != nil {
+		fields = append(fields, linearinstallation.FieldOrganizationName)
+	}
+	if m.spec != nil {
+		fields = append(fields, linearinstallation.FieldSpec)
+	}
+	if m.credential_state != nil {
+		fields = append(fields, linearinstallation.FieldCredentialState)
+	}
+	if m.last_credential_error != nil {
+		fields = append(fields, linearinstallation.FieldLastCredentialError)
+	}
+	if m.installed_at != nil {
+		fields = append(fields, linearinstallation.FieldInstalledAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, linearinstallation.FieldUpdatedAt)
+	}
+	if m.access_token != nil {
+		fields = append(fields, linearinstallation.FieldAccessToken)
+	}
+	if m.access_token_key_id != nil {
+		fields = append(fields, linearinstallation.FieldAccessTokenKeyID)
+	}
+	if m.refresh_token != nil {
+		fields = append(fields, linearinstallation.FieldRefreshToken)
+	}
+	if m.refresh_token_key_id != nil {
+		fields = append(fields, linearinstallation.FieldRefreshTokenKeyID)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, linearinstallation.FieldExpiresAt)
+	}
+	if m.token_revision != nil {
+		fields = append(fields, linearinstallation.FieldTokenRevision)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LinearInstallationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case linearinstallation.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case linearinstallation.FieldAppID:
+		return m.AppID()
+	case linearinstallation.FieldOrganizationID:
+		return m.OrganizationID()
+	case linearinstallation.FieldOrganizationName:
+		return m.OrganizationName()
+	case linearinstallation.FieldSpec:
+		return m.Spec()
+	case linearinstallation.FieldCredentialState:
+		return m.CredentialState()
+	case linearinstallation.FieldLastCredentialError:
+		return m.LastCredentialError()
+	case linearinstallation.FieldInstalledAt:
+		return m.InstalledAt()
+	case linearinstallation.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case linearinstallation.FieldAccessToken:
+		return m.AccessToken()
+	case linearinstallation.FieldAccessTokenKeyID:
+		return m.AccessTokenKeyID()
+	case linearinstallation.FieldRefreshToken:
+		return m.RefreshToken()
+	case linearinstallation.FieldRefreshTokenKeyID:
+		return m.RefreshTokenKeyID()
+	case linearinstallation.FieldExpiresAt:
+		return m.ExpiresAt()
+	case linearinstallation.FieldTokenRevision:
+		return m.TokenRevision()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LinearInstallationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case linearinstallation.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case linearinstallation.FieldAppID:
+		return m.OldAppID(ctx)
+	case linearinstallation.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case linearinstallation.FieldOrganizationName:
+		return m.OldOrganizationName(ctx)
+	case linearinstallation.FieldSpec:
+		return m.OldSpec(ctx)
+	case linearinstallation.FieldCredentialState:
+		return m.OldCredentialState(ctx)
+	case linearinstallation.FieldLastCredentialError:
+		return m.OldLastCredentialError(ctx)
+	case linearinstallation.FieldInstalledAt:
+		return m.OldInstalledAt(ctx)
+	case linearinstallation.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case linearinstallation.FieldAccessToken:
+		return m.OldAccessToken(ctx)
+	case linearinstallation.FieldAccessTokenKeyID:
+		return m.OldAccessTokenKeyID(ctx)
+	case linearinstallation.FieldRefreshToken:
+		return m.OldRefreshToken(ctx)
+	case linearinstallation.FieldRefreshTokenKeyID:
+		return m.OldRefreshTokenKeyID(ctx)
+	case linearinstallation.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case linearinstallation.FieldTokenRevision:
+		return m.OldTokenRevision(ctx)
+	}
+	return nil, fmt.Errorf("unknown LinearInstallation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LinearInstallationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case linearinstallation.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case linearinstallation.FieldAppID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case linearinstallation.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case linearinstallation.FieldOrganizationName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationName(v)
+		return nil
+	case linearinstallation.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case linearinstallation.FieldCredentialState:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialState(v)
+		return nil
+	case linearinstallation.FieldLastCredentialError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastCredentialError(v)
+		return nil
+	case linearinstallation.FieldInstalledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInstalledAt(v)
+		return nil
+	case linearinstallation.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case linearinstallation.FieldAccessToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccessToken(v)
+		return nil
+	case linearinstallation.FieldAccessTokenKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccessTokenKeyID(v)
+		return nil
+	case linearinstallation.FieldRefreshToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefreshToken(v)
+		return nil
+	case linearinstallation.FieldRefreshTokenKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefreshTokenKeyID(v)
+		return nil
+	case linearinstallation.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case linearinstallation.FieldTokenRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTokenRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LinearInstallation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LinearInstallationMutation) AddedFields() []string {
+	var fields []string
+	if m.addcredential_state != nil {
+		fields = append(fields, linearinstallation.FieldCredentialState)
+	}
+	if m.addtoken_revision != nil {
+		fields = append(fields, linearinstallation.FieldTokenRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LinearInstallationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case linearinstallation.FieldCredentialState:
+		return m.AddedCredentialState()
+	case linearinstallation.FieldTokenRevision:
+		return m.AddedTokenRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LinearInstallationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case linearinstallation.FieldCredentialState:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCredentialState(v)
+		return nil
+	case linearinstallation.FieldTokenRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTokenRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LinearInstallation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LinearInstallationMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(linearinstallation.FieldExpiresAt) {
+		fields = append(fields, linearinstallation.FieldExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LinearInstallationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LinearInstallationMutation) ClearField(name string) error {
+	switch name {
+	case linearinstallation.FieldExpiresAt:
+		m.ClearExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearInstallation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LinearInstallationMutation) ResetField(name string) error {
+	switch name {
+	case linearinstallation.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case linearinstallation.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case linearinstallation.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case linearinstallation.FieldOrganizationName:
+		m.ResetOrganizationName()
+		return nil
+	case linearinstallation.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case linearinstallation.FieldCredentialState:
+		m.ResetCredentialState()
+		return nil
+	case linearinstallation.FieldLastCredentialError:
+		m.ResetLastCredentialError()
+		return nil
+	case linearinstallation.FieldInstalledAt:
+		m.ResetInstalledAt()
+		return nil
+	case linearinstallation.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case linearinstallation.FieldAccessToken:
+		m.ResetAccessToken()
+		return nil
+	case linearinstallation.FieldAccessTokenKeyID:
+		m.ResetAccessTokenKeyID()
+		return nil
+	case linearinstallation.FieldRefreshToken:
+		m.ResetRefreshToken()
+		return nil
+	case linearinstallation.FieldRefreshTokenKeyID:
+		m.ResetRefreshTokenKeyID()
+		return nil
+	case linearinstallation.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case linearinstallation.FieldTokenRevision:
+		m.ResetTokenRevision()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearInstallation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LinearInstallationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.app != nil {
+		edges = append(edges, linearinstallation.EdgeApp)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LinearInstallationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case linearinstallation.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LinearInstallationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LinearInstallationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LinearInstallationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedapp {
+		edges = append(edges, linearinstallation.EdgeApp)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LinearInstallationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case linearinstallation.EdgeApp:
+		return m.clearedapp
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LinearInstallationMutation) ClearEdge(name string) error {
+	switch name {
+	case linearinstallation.EdgeApp:
+		m.ClearApp()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearInstallation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LinearInstallationMutation) ResetEdge(name string) error {
+	switch name {
+	case linearinstallation.EdgeApp:
+		m.ResetApp()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearInstallation edge %s", name)
+}
+
 // MCPOAuthConnectionMutation represents an operation that mutates the MCPOAuthConnection nodes in the graph.
 type MCPOAuthConnectionMutation struct {
 	config
@@ -9434,6 +11660,1023 @@ func (m *MCPOAuthConnectionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown MCPOAuthConnection edge %s", name)
 }
 
+// PlaneAppMutation represents an operation that mutates the PlaneApp nodes in the graph.
+type PlaneAppMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *string
+	workspace_id          *string
+	provider_profile      *string
+	client_id             *string
+	display_name          *string
+	revision              *int64
+	addrevision           *int64
+	spec                  *jsontext.Value
+	appendspec            jsontext.Value
+	created_at            *time.Time
+	client_secret         *string
+	client_secret_key_id  *string
+	webhook_secret        *string
+	webhook_secret_key_id *string
+	clearedFields         map[string]struct{}
+	installations         map[string]struct{}
+	removedinstallations  map[string]struct{}
+	clearedinstallations  bool
+	done                  bool
+	oldValue              func(context.Context) (*PlaneApp, error)
+	predicates            []predicate.PlaneApp
+}
+
+var _ ent.Mutation = (*PlaneAppMutation)(nil)
+
+// planeappOption allows management of the mutation configuration using functional options.
+type planeappOption func(*PlaneAppMutation)
+
+// newPlaneAppMutation creates new mutation for the PlaneApp entity.
+func newPlaneAppMutation(c config, op Op, opts ...planeappOption) *PlaneAppMutation {
+	m := &PlaneAppMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePlaneApp,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPlaneAppID sets the ID field of the mutation.
+func withPlaneAppID(id string) planeappOption {
+	return func(m *PlaneAppMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PlaneApp
+		)
+		m.oldValue = func(ctx context.Context) (*PlaneApp, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PlaneApp.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPlaneApp sets the old PlaneApp of the mutation.
+func withPlaneApp(node *PlaneApp) planeappOption {
+	return func(m *PlaneAppMutation) {
+		m.oldValue = func(context.Context) (*PlaneApp, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PlaneAppMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PlaneAppMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PlaneApp entities.
+func (m *PlaneAppMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PlaneAppMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PlaneAppMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PlaneApp.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *PlaneAppMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *PlaneAppMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *PlaneAppMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetProviderProfile sets the "provider_profile" field.
+func (m *PlaneAppMutation) SetProviderProfile(s string) {
+	m.provider_profile = &s
+}
+
+// ProviderProfile returns the value of the "provider_profile" field in the mutation.
+func (m *PlaneAppMutation) ProviderProfile() (r string, exists bool) {
+	v := m.provider_profile
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderProfile returns the old "provider_profile" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldProviderProfile(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderProfile is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderProfile requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderProfile: %w", err)
+	}
+	return oldValue.ProviderProfile, nil
+}
+
+// ResetProviderProfile resets all changes to the "provider_profile" field.
+func (m *PlaneAppMutation) ResetProviderProfile() {
+	m.provider_profile = nil
+}
+
+// SetClientID sets the "client_id" field.
+func (m *PlaneAppMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *PlaneAppMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *PlaneAppMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetDisplayName sets the "display_name" field.
+func (m *PlaneAppMutation) SetDisplayName(s string) {
+	m.display_name = &s
+}
+
+// DisplayName returns the value of the "display_name" field in the mutation.
+func (m *PlaneAppMutation) DisplayName() (r string, exists bool) {
+	v := m.display_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayName returns the old "display_name" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldDisplayName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayName: %w", err)
+	}
+	return oldValue.DisplayName, nil
+}
+
+// ResetDisplayName resets all changes to the "display_name" field.
+func (m *PlaneAppMutation) ResetDisplayName() {
+	m.display_name = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *PlaneAppMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *PlaneAppMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *PlaneAppMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *PlaneAppMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *PlaneAppMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *PlaneAppMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *PlaneAppMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *PlaneAppMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *PlaneAppMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *PlaneAppMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PlaneAppMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PlaneAppMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PlaneAppMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetClientSecret sets the "client_secret" field.
+func (m *PlaneAppMutation) SetClientSecret(s string) {
+	m.client_secret = &s
+}
+
+// ClientSecret returns the value of the "client_secret" field in the mutation.
+func (m *PlaneAppMutation) ClientSecret() (r string, exists bool) {
+	v := m.client_secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientSecret returns the old "client_secret" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldClientSecret(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientSecret is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientSecret requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientSecret: %w", err)
+	}
+	return oldValue.ClientSecret, nil
+}
+
+// ResetClientSecret resets all changes to the "client_secret" field.
+func (m *PlaneAppMutation) ResetClientSecret() {
+	m.client_secret = nil
+}
+
+// SetClientSecretKeyID sets the "client_secret_key_id" field.
+func (m *PlaneAppMutation) SetClientSecretKeyID(s string) {
+	m.client_secret_key_id = &s
+}
+
+// ClientSecretKeyID returns the value of the "client_secret_key_id" field in the mutation.
+func (m *PlaneAppMutation) ClientSecretKeyID() (r string, exists bool) {
+	v := m.client_secret_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientSecretKeyID returns the old "client_secret_key_id" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldClientSecretKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientSecretKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientSecretKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientSecretKeyID: %w", err)
+	}
+	return oldValue.ClientSecretKeyID, nil
+}
+
+// ResetClientSecretKeyID resets all changes to the "client_secret_key_id" field.
+func (m *PlaneAppMutation) ResetClientSecretKeyID() {
+	m.client_secret_key_id = nil
+}
+
+// SetWebhookSecret sets the "webhook_secret" field.
+func (m *PlaneAppMutation) SetWebhookSecret(s string) {
+	m.webhook_secret = &s
+}
+
+// WebhookSecret returns the value of the "webhook_secret" field in the mutation.
+func (m *PlaneAppMutation) WebhookSecret() (r string, exists bool) {
+	v := m.webhook_secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebhookSecret returns the old "webhook_secret" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldWebhookSecret(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebhookSecret is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebhookSecret requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebhookSecret: %w", err)
+	}
+	return oldValue.WebhookSecret, nil
+}
+
+// ResetWebhookSecret resets all changes to the "webhook_secret" field.
+func (m *PlaneAppMutation) ResetWebhookSecret() {
+	m.webhook_secret = nil
+}
+
+// SetWebhookSecretKeyID sets the "webhook_secret_key_id" field.
+func (m *PlaneAppMutation) SetWebhookSecretKeyID(s string) {
+	m.webhook_secret_key_id = &s
+}
+
+// WebhookSecretKeyID returns the value of the "webhook_secret_key_id" field in the mutation.
+func (m *PlaneAppMutation) WebhookSecretKeyID() (r string, exists bool) {
+	v := m.webhook_secret_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebhookSecretKeyID returns the old "webhook_secret_key_id" field's value of the PlaneApp entity.
+// If the PlaneApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneAppMutation) OldWebhookSecretKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebhookSecretKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebhookSecretKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebhookSecretKeyID: %w", err)
+	}
+	return oldValue.WebhookSecretKeyID, nil
+}
+
+// ResetWebhookSecretKeyID resets all changes to the "webhook_secret_key_id" field.
+func (m *PlaneAppMutation) ResetWebhookSecretKeyID() {
+	m.webhook_secret_key_id = nil
+}
+
+// AddInstallationIDs adds the "installations" edge to the PlaneInstallation entity by ids.
+func (m *PlaneAppMutation) AddInstallationIDs(ids ...string) {
+	if m.installations == nil {
+		m.installations = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.installations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearInstallations clears the "installations" edge to the PlaneInstallation entity.
+func (m *PlaneAppMutation) ClearInstallations() {
+	m.clearedinstallations = true
+}
+
+// InstallationsCleared reports if the "installations" edge to the PlaneInstallation entity was cleared.
+func (m *PlaneAppMutation) InstallationsCleared() bool {
+	return m.clearedinstallations
+}
+
+// RemoveInstallationIDs removes the "installations" edge to the PlaneInstallation entity by IDs.
+func (m *PlaneAppMutation) RemoveInstallationIDs(ids ...string) {
+	if m.removedinstallations == nil {
+		m.removedinstallations = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.installations, ids[i])
+		m.removedinstallations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedInstallations returns the removed IDs of the "installations" edge to the PlaneInstallation entity.
+func (m *PlaneAppMutation) RemovedInstallationsIDs() (ids []string) {
+	for id := range m.removedinstallations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// InstallationsIDs returns the "installations" edge IDs in the mutation.
+func (m *PlaneAppMutation) InstallationsIDs() (ids []string) {
+	for id := range m.installations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetInstallations resets all changes to the "installations" edge.
+func (m *PlaneAppMutation) ResetInstallations() {
+	m.installations = nil
+	m.clearedinstallations = false
+	m.removedinstallations = nil
+}
+
+// Where appends a list predicates to the PlaneAppMutation builder.
+func (m *PlaneAppMutation) Where(ps ...predicate.PlaneApp) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PlaneAppMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PlaneAppMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PlaneApp, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PlaneAppMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PlaneAppMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PlaneApp).
+func (m *PlaneAppMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PlaneAppMutation) Fields() []string {
+	fields := make([]string, 0, 11)
+	if m.workspace_id != nil {
+		fields = append(fields, planeapp.FieldWorkspaceID)
+	}
+	if m.provider_profile != nil {
+		fields = append(fields, planeapp.FieldProviderProfile)
+	}
+	if m.client_id != nil {
+		fields = append(fields, planeapp.FieldClientID)
+	}
+	if m.display_name != nil {
+		fields = append(fields, planeapp.FieldDisplayName)
+	}
+	if m.revision != nil {
+		fields = append(fields, planeapp.FieldRevision)
+	}
+	if m.spec != nil {
+		fields = append(fields, planeapp.FieldSpec)
+	}
+	if m.created_at != nil {
+		fields = append(fields, planeapp.FieldCreatedAt)
+	}
+	if m.client_secret != nil {
+		fields = append(fields, planeapp.FieldClientSecret)
+	}
+	if m.client_secret_key_id != nil {
+		fields = append(fields, planeapp.FieldClientSecretKeyID)
+	}
+	if m.webhook_secret != nil {
+		fields = append(fields, planeapp.FieldWebhookSecret)
+	}
+	if m.webhook_secret_key_id != nil {
+		fields = append(fields, planeapp.FieldWebhookSecretKeyID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PlaneAppMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case planeapp.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case planeapp.FieldProviderProfile:
+		return m.ProviderProfile()
+	case planeapp.FieldClientID:
+		return m.ClientID()
+	case planeapp.FieldDisplayName:
+		return m.DisplayName()
+	case planeapp.FieldRevision:
+		return m.Revision()
+	case planeapp.FieldSpec:
+		return m.Spec()
+	case planeapp.FieldCreatedAt:
+		return m.CreatedAt()
+	case planeapp.FieldClientSecret:
+		return m.ClientSecret()
+	case planeapp.FieldClientSecretKeyID:
+		return m.ClientSecretKeyID()
+	case planeapp.FieldWebhookSecret:
+		return m.WebhookSecret()
+	case planeapp.FieldWebhookSecretKeyID:
+		return m.WebhookSecretKeyID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PlaneAppMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case planeapp.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case planeapp.FieldProviderProfile:
+		return m.OldProviderProfile(ctx)
+	case planeapp.FieldClientID:
+		return m.OldClientID(ctx)
+	case planeapp.FieldDisplayName:
+		return m.OldDisplayName(ctx)
+	case planeapp.FieldRevision:
+		return m.OldRevision(ctx)
+	case planeapp.FieldSpec:
+		return m.OldSpec(ctx)
+	case planeapp.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case planeapp.FieldClientSecret:
+		return m.OldClientSecret(ctx)
+	case planeapp.FieldClientSecretKeyID:
+		return m.OldClientSecretKeyID(ctx)
+	case planeapp.FieldWebhookSecret:
+		return m.OldWebhookSecret(ctx)
+	case planeapp.FieldWebhookSecretKeyID:
+		return m.OldWebhookSecretKeyID(ctx)
+	}
+	return nil, fmt.Errorf("unknown PlaneApp field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PlaneAppMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case planeapp.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case planeapp.FieldProviderProfile:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderProfile(v)
+		return nil
+	case planeapp.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case planeapp.FieldDisplayName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayName(v)
+		return nil
+	case planeapp.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case planeapp.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case planeapp.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case planeapp.FieldClientSecret:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientSecret(v)
+		return nil
+	case planeapp.FieldClientSecretKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientSecretKeyID(v)
+		return nil
+	case planeapp.FieldWebhookSecret:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebhookSecret(v)
+		return nil
+	case planeapp.FieldWebhookSecretKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebhookSecretKeyID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneApp field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PlaneAppMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, planeapp.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PlaneAppMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case planeapp.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PlaneAppMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case planeapp.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneApp numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PlaneAppMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PlaneAppMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PlaneAppMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PlaneApp nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PlaneAppMutation) ResetField(name string) error {
+	switch name {
+	case planeapp.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case planeapp.FieldProviderProfile:
+		m.ResetProviderProfile()
+		return nil
+	case planeapp.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case planeapp.FieldDisplayName:
+		m.ResetDisplayName()
+		return nil
+	case planeapp.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case planeapp.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case planeapp.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case planeapp.FieldClientSecret:
+		m.ResetClientSecret()
+		return nil
+	case planeapp.FieldClientSecretKeyID:
+		m.ResetClientSecretKeyID()
+		return nil
+	case planeapp.FieldWebhookSecret:
+		m.ResetWebhookSecret()
+		return nil
+	case planeapp.FieldWebhookSecretKeyID:
+		m.ResetWebhookSecretKeyID()
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneApp field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PlaneAppMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.installations != nil {
+		edges = append(edges, planeapp.EdgeInstallations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PlaneAppMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case planeapp.EdgeInstallations:
+		ids := make([]ent.Value, 0, len(m.installations))
+		for id := range m.installations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PlaneAppMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedinstallations != nil {
+		edges = append(edges, planeapp.EdgeInstallations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PlaneAppMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case planeapp.EdgeInstallations:
+		ids := make([]ent.Value, 0, len(m.removedinstallations))
+		for id := range m.removedinstallations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PlaneAppMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedinstallations {
+		edges = append(edges, planeapp.EdgeInstallations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PlaneAppMutation) EdgeCleared(name string) bool {
+	switch name {
+	case planeapp.EdgeInstallations:
+		return m.clearedinstallations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PlaneAppMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PlaneApp unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PlaneAppMutation) ResetEdge(name string) error {
+	switch name {
+	case planeapp.EdgeInstallations:
+		m.ResetInstallations()
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneApp edge %s", name)
+}
+
 // PlaneDiagnosticMutation represents an operation that mutates the PlaneDiagnostic nodes in the graph.
 type PlaneDiagnosticMutation struct {
 	config
@@ -10374,6 +13617,1354 @@ func (m *PlaneDiagnosticMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *PlaneDiagnosticMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown PlaneDiagnostic edge %s", name)
+}
+
+// PlaneInstallationMutation represents an operation that mutates the PlaneInstallation nodes in the graph.
+type PlaneInstallationMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	workspace_id        *string
+	plane_workspace_id  *string
+	app_installation_id *string
+	spec                *jsontext.Value
+	appendspec          jsontext.Value
+	installed_at        *time.Time
+	updated_at          *time.Time
+	access_token        *string
+	access_token_key_id *string
+	expires_at          *time.Time
+	token_revision      *int64
+	addtoken_revision   *int64
+	clearedFields       map[string]struct{}
+	app                 *string
+	clearedapp          bool
+	done                bool
+	oldValue            func(context.Context) (*PlaneInstallation, error)
+	predicates          []predicate.PlaneInstallation
+}
+
+var _ ent.Mutation = (*PlaneInstallationMutation)(nil)
+
+// planeinstallationOption allows management of the mutation configuration using functional options.
+type planeinstallationOption func(*PlaneInstallationMutation)
+
+// newPlaneInstallationMutation creates new mutation for the PlaneInstallation entity.
+func newPlaneInstallationMutation(c config, op Op, opts ...planeinstallationOption) *PlaneInstallationMutation {
+	m := &PlaneInstallationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePlaneInstallation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPlaneInstallationID sets the ID field of the mutation.
+func withPlaneInstallationID(id string) planeinstallationOption {
+	return func(m *PlaneInstallationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PlaneInstallation
+		)
+		m.oldValue = func(ctx context.Context) (*PlaneInstallation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PlaneInstallation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPlaneInstallation sets the old PlaneInstallation of the mutation.
+func withPlaneInstallation(node *PlaneInstallation) planeinstallationOption {
+	return func(m *PlaneInstallationMutation) {
+		m.oldValue = func(context.Context) (*PlaneInstallation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PlaneInstallationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PlaneInstallationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PlaneInstallation entities.
+func (m *PlaneInstallationMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PlaneInstallationMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PlaneInstallationMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PlaneInstallation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *PlaneInstallationMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *PlaneInstallationMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *PlaneInstallationMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetAppID sets the "app_id" field.
+func (m *PlaneInstallationMutation) SetAppID(s string) {
+	m.app = &s
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *PlaneInstallationMutation) AppID() (r string, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldAppID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *PlaneInstallationMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetPlaneWorkspaceID sets the "plane_workspace_id" field.
+func (m *PlaneInstallationMutation) SetPlaneWorkspaceID(s string) {
+	m.plane_workspace_id = &s
+}
+
+// PlaneWorkspaceID returns the value of the "plane_workspace_id" field in the mutation.
+func (m *PlaneInstallationMutation) PlaneWorkspaceID() (r string, exists bool) {
+	v := m.plane_workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPlaneWorkspaceID returns the old "plane_workspace_id" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldPlaneWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPlaneWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPlaneWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPlaneWorkspaceID: %w", err)
+	}
+	return oldValue.PlaneWorkspaceID, nil
+}
+
+// ResetPlaneWorkspaceID resets all changes to the "plane_workspace_id" field.
+func (m *PlaneInstallationMutation) ResetPlaneWorkspaceID() {
+	m.plane_workspace_id = nil
+}
+
+// SetAppInstallationID sets the "app_installation_id" field.
+func (m *PlaneInstallationMutation) SetAppInstallationID(s string) {
+	m.app_installation_id = &s
+}
+
+// AppInstallationID returns the value of the "app_installation_id" field in the mutation.
+func (m *PlaneInstallationMutation) AppInstallationID() (r string, exists bool) {
+	v := m.app_installation_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppInstallationID returns the old "app_installation_id" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldAppInstallationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppInstallationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppInstallationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppInstallationID: %w", err)
+	}
+	return oldValue.AppInstallationID, nil
+}
+
+// ResetAppInstallationID resets all changes to the "app_installation_id" field.
+func (m *PlaneInstallationMutation) ResetAppInstallationID() {
+	m.app_installation_id = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *PlaneInstallationMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *PlaneInstallationMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *PlaneInstallationMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *PlaneInstallationMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *PlaneInstallationMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetInstalledAt sets the "installed_at" field.
+func (m *PlaneInstallationMutation) SetInstalledAt(t time.Time) {
+	m.installed_at = &t
+}
+
+// InstalledAt returns the value of the "installed_at" field in the mutation.
+func (m *PlaneInstallationMutation) InstalledAt() (r time.Time, exists bool) {
+	v := m.installed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInstalledAt returns the old "installed_at" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldInstalledAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInstalledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInstalledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInstalledAt: %w", err)
+	}
+	return oldValue.InstalledAt, nil
+}
+
+// ResetInstalledAt resets all changes to the "installed_at" field.
+func (m *PlaneInstallationMutation) ResetInstalledAt() {
+	m.installed_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *PlaneInstallationMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *PlaneInstallationMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *PlaneInstallationMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetAccessToken sets the "access_token" field.
+func (m *PlaneInstallationMutation) SetAccessToken(s string) {
+	m.access_token = &s
+}
+
+// AccessToken returns the value of the "access_token" field in the mutation.
+func (m *PlaneInstallationMutation) AccessToken() (r string, exists bool) {
+	v := m.access_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccessToken returns the old "access_token" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldAccessToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccessToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccessToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccessToken: %w", err)
+	}
+	return oldValue.AccessToken, nil
+}
+
+// ResetAccessToken resets all changes to the "access_token" field.
+func (m *PlaneInstallationMutation) ResetAccessToken() {
+	m.access_token = nil
+}
+
+// SetAccessTokenKeyID sets the "access_token_key_id" field.
+func (m *PlaneInstallationMutation) SetAccessTokenKeyID(s string) {
+	m.access_token_key_id = &s
+}
+
+// AccessTokenKeyID returns the value of the "access_token_key_id" field in the mutation.
+func (m *PlaneInstallationMutation) AccessTokenKeyID() (r string, exists bool) {
+	v := m.access_token_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccessTokenKeyID returns the old "access_token_key_id" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldAccessTokenKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccessTokenKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccessTokenKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccessTokenKeyID: %w", err)
+	}
+	return oldValue.AccessTokenKeyID, nil
+}
+
+// ResetAccessTokenKeyID resets all changes to the "access_token_key_id" field.
+func (m *PlaneInstallationMutation) ResetAccessTokenKeyID() {
+	m.access_token_key_id = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *PlaneInstallationMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *PlaneInstallationMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (m *PlaneInstallationMutation) ClearExpiresAt() {
+	m.expires_at = nil
+	m.clearedFields[planeinstallation.FieldExpiresAt] = struct{}{}
+}
+
+// ExpiresAtCleared returns if the "expires_at" field was cleared in this mutation.
+func (m *PlaneInstallationMutation) ExpiresAtCleared() bool {
+	_, ok := m.clearedFields[planeinstallation.FieldExpiresAt]
+	return ok
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *PlaneInstallationMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	delete(m.clearedFields, planeinstallation.FieldExpiresAt)
+}
+
+// SetTokenRevision sets the "token_revision" field.
+func (m *PlaneInstallationMutation) SetTokenRevision(i int64) {
+	m.token_revision = &i
+	m.addtoken_revision = nil
+}
+
+// TokenRevision returns the value of the "token_revision" field in the mutation.
+func (m *PlaneInstallationMutation) TokenRevision() (r int64, exists bool) {
+	v := m.token_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTokenRevision returns the old "token_revision" field's value of the PlaneInstallation entity.
+// If the PlaneInstallation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneInstallationMutation) OldTokenRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTokenRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTokenRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTokenRevision: %w", err)
+	}
+	return oldValue.TokenRevision, nil
+}
+
+// AddTokenRevision adds i to the "token_revision" field.
+func (m *PlaneInstallationMutation) AddTokenRevision(i int64) {
+	if m.addtoken_revision != nil {
+		*m.addtoken_revision += i
+	} else {
+		m.addtoken_revision = &i
+	}
+}
+
+// AddedTokenRevision returns the value that was added to the "token_revision" field in this mutation.
+func (m *PlaneInstallationMutation) AddedTokenRevision() (r int64, exists bool) {
+	v := m.addtoken_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTokenRevision resets all changes to the "token_revision" field.
+func (m *PlaneInstallationMutation) ResetTokenRevision() {
+	m.token_revision = nil
+	m.addtoken_revision = nil
+}
+
+// ClearApp clears the "app" edge to the PlaneApp entity.
+func (m *PlaneInstallationMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[planeinstallation.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the PlaneApp entity was cleared.
+func (m *PlaneInstallationMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *PlaneInstallationMutation) AppIDs() (ids []string) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *PlaneInstallationMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// Where appends a list predicates to the PlaneInstallationMutation builder.
+func (m *PlaneInstallationMutation) Where(ps ...predicate.PlaneInstallation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PlaneInstallationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PlaneInstallationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PlaneInstallation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PlaneInstallationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PlaneInstallationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PlaneInstallation).
+func (m *PlaneInstallationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PlaneInstallationMutation) Fields() []string {
+	fields := make([]string, 0, 11)
+	if m.workspace_id != nil {
+		fields = append(fields, planeinstallation.FieldWorkspaceID)
+	}
+	if m.app != nil {
+		fields = append(fields, planeinstallation.FieldAppID)
+	}
+	if m.plane_workspace_id != nil {
+		fields = append(fields, planeinstallation.FieldPlaneWorkspaceID)
+	}
+	if m.app_installation_id != nil {
+		fields = append(fields, planeinstallation.FieldAppInstallationID)
+	}
+	if m.spec != nil {
+		fields = append(fields, planeinstallation.FieldSpec)
+	}
+	if m.installed_at != nil {
+		fields = append(fields, planeinstallation.FieldInstalledAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, planeinstallation.FieldUpdatedAt)
+	}
+	if m.access_token != nil {
+		fields = append(fields, planeinstallation.FieldAccessToken)
+	}
+	if m.access_token_key_id != nil {
+		fields = append(fields, planeinstallation.FieldAccessTokenKeyID)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, planeinstallation.FieldExpiresAt)
+	}
+	if m.token_revision != nil {
+		fields = append(fields, planeinstallation.FieldTokenRevision)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PlaneInstallationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case planeinstallation.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case planeinstallation.FieldAppID:
+		return m.AppID()
+	case planeinstallation.FieldPlaneWorkspaceID:
+		return m.PlaneWorkspaceID()
+	case planeinstallation.FieldAppInstallationID:
+		return m.AppInstallationID()
+	case planeinstallation.FieldSpec:
+		return m.Spec()
+	case planeinstallation.FieldInstalledAt:
+		return m.InstalledAt()
+	case planeinstallation.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case planeinstallation.FieldAccessToken:
+		return m.AccessToken()
+	case planeinstallation.FieldAccessTokenKeyID:
+		return m.AccessTokenKeyID()
+	case planeinstallation.FieldExpiresAt:
+		return m.ExpiresAt()
+	case planeinstallation.FieldTokenRevision:
+		return m.TokenRevision()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PlaneInstallationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case planeinstallation.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case planeinstallation.FieldAppID:
+		return m.OldAppID(ctx)
+	case planeinstallation.FieldPlaneWorkspaceID:
+		return m.OldPlaneWorkspaceID(ctx)
+	case planeinstallation.FieldAppInstallationID:
+		return m.OldAppInstallationID(ctx)
+	case planeinstallation.FieldSpec:
+		return m.OldSpec(ctx)
+	case planeinstallation.FieldInstalledAt:
+		return m.OldInstalledAt(ctx)
+	case planeinstallation.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case planeinstallation.FieldAccessToken:
+		return m.OldAccessToken(ctx)
+	case planeinstallation.FieldAccessTokenKeyID:
+		return m.OldAccessTokenKeyID(ctx)
+	case planeinstallation.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case planeinstallation.FieldTokenRevision:
+		return m.OldTokenRevision(ctx)
+	}
+	return nil, fmt.Errorf("unknown PlaneInstallation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PlaneInstallationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case planeinstallation.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case planeinstallation.FieldAppID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case planeinstallation.FieldPlaneWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPlaneWorkspaceID(v)
+		return nil
+	case planeinstallation.FieldAppInstallationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppInstallationID(v)
+		return nil
+	case planeinstallation.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case planeinstallation.FieldInstalledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInstalledAt(v)
+		return nil
+	case planeinstallation.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case planeinstallation.FieldAccessToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccessToken(v)
+		return nil
+	case planeinstallation.FieldAccessTokenKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccessTokenKeyID(v)
+		return nil
+	case planeinstallation.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case planeinstallation.FieldTokenRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTokenRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneInstallation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PlaneInstallationMutation) AddedFields() []string {
+	var fields []string
+	if m.addtoken_revision != nil {
+		fields = append(fields, planeinstallation.FieldTokenRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PlaneInstallationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case planeinstallation.FieldTokenRevision:
+		return m.AddedTokenRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PlaneInstallationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case planeinstallation.FieldTokenRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTokenRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneInstallation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PlaneInstallationMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(planeinstallation.FieldExpiresAt) {
+		fields = append(fields, planeinstallation.FieldExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PlaneInstallationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PlaneInstallationMutation) ClearField(name string) error {
+	switch name {
+	case planeinstallation.FieldExpiresAt:
+		m.ClearExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneInstallation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PlaneInstallationMutation) ResetField(name string) error {
+	switch name {
+	case planeinstallation.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case planeinstallation.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case planeinstallation.FieldPlaneWorkspaceID:
+		m.ResetPlaneWorkspaceID()
+		return nil
+	case planeinstallation.FieldAppInstallationID:
+		m.ResetAppInstallationID()
+		return nil
+	case planeinstallation.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case planeinstallation.FieldInstalledAt:
+		m.ResetInstalledAt()
+		return nil
+	case planeinstallation.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case planeinstallation.FieldAccessToken:
+		m.ResetAccessToken()
+		return nil
+	case planeinstallation.FieldAccessTokenKeyID:
+		m.ResetAccessTokenKeyID()
+		return nil
+	case planeinstallation.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case planeinstallation.FieldTokenRevision:
+		m.ResetTokenRevision()
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneInstallation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PlaneInstallationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.app != nil {
+		edges = append(edges, planeinstallation.EdgeApp)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PlaneInstallationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case planeinstallation.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PlaneInstallationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PlaneInstallationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PlaneInstallationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedapp {
+		edges = append(edges, planeinstallation.EdgeApp)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PlaneInstallationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case planeinstallation.EdgeApp:
+		return m.clearedapp
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PlaneInstallationMutation) ClearEdge(name string) error {
+	switch name {
+	case planeinstallation.EdgeApp:
+		m.ClearApp()
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneInstallation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PlaneInstallationMutation) ResetEdge(name string) error {
+	switch name {
+	case planeinstallation.EdgeApp:
+		m.ResetApp()
+		return nil
+	}
+	return fmt.Errorf("unknown PlaneInstallation edge %s", name)
+}
+
+// PlatformSettingMutation represents an operation that mutates the PlatformSetting nodes in the graph.
+type PlatformSettingMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	spec          *jsontext.Value
+	appendspec    jsontext.Value
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PlatformSetting, error)
+	predicates    []predicate.PlatformSetting
+}
+
+var _ ent.Mutation = (*PlatformSettingMutation)(nil)
+
+// platformsettingOption allows management of the mutation configuration using functional options.
+type platformsettingOption func(*PlatformSettingMutation)
+
+// newPlatformSettingMutation creates new mutation for the PlatformSetting entity.
+func newPlatformSettingMutation(c config, op Op, opts ...platformsettingOption) *PlatformSettingMutation {
+	m := &PlatformSettingMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePlatformSetting,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPlatformSettingID sets the ID field of the mutation.
+func withPlatformSettingID(id string) platformsettingOption {
+	return func(m *PlatformSettingMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PlatformSetting
+		)
+		m.oldValue = func(ctx context.Context) (*PlatformSetting, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PlatformSetting.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPlatformSetting sets the old PlatformSetting of the mutation.
+func withPlatformSetting(node *PlatformSetting) platformsettingOption {
+	return func(m *PlatformSettingMutation) {
+		m.oldValue = func(context.Context) (*PlatformSetting, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PlatformSettingMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PlatformSettingMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PlatformSetting entities.
+func (m *PlatformSettingMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PlatformSettingMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PlatformSettingMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PlatformSetting.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSpec sets the "spec" field.
+func (m *PlatformSettingMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *PlatformSettingMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the PlatformSetting entity.
+// If the PlatformSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlatformSettingMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *PlatformSettingMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *PlatformSettingMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *PlatformSettingMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// Where appends a list predicates to the PlatformSettingMutation builder.
+func (m *PlatformSettingMutation) Where(ps ...predicate.PlatformSetting) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PlatformSettingMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PlatformSettingMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PlatformSetting, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PlatformSettingMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PlatformSettingMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PlatformSetting).
+func (m *PlatformSettingMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PlatformSettingMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.spec != nil {
+		fields = append(fields, platformsetting.FieldSpec)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PlatformSettingMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case platformsetting.FieldSpec:
+		return m.Spec()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PlatformSettingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case platformsetting.FieldSpec:
+		return m.OldSpec(ctx)
+	}
+	return nil, fmt.Errorf("unknown PlatformSetting field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PlatformSettingMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case platformsetting.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PlatformSetting field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PlatformSettingMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PlatformSettingMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PlatformSettingMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PlatformSetting numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PlatformSettingMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PlatformSettingMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PlatformSettingMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PlatformSetting nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PlatformSettingMutation) ResetField(name string) error {
+	switch name {
+	case platformsetting.FieldSpec:
+		m.ResetSpec()
+		return nil
+	}
+	return fmt.Errorf("unknown PlatformSetting field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PlatformSettingMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PlatformSettingMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PlatformSettingMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PlatformSettingMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PlatformSettingMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PlatformSettingMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PlatformSettingMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PlatformSetting unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PlatformSettingMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PlatformSetting edge %s", name)
 }
 
 // RepoCacheFileMutation represents an operation that mutates the RepoCacheFile nodes in the graph.
@@ -14859,6 +19450,1861 @@ func (m *SkillResourceMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown SkillResource edge %s", name)
+}
+
+// TelegramChannelMutation represents an operation that mutates the TelegramChannel nodes in the graph.
+type TelegramChannelMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *string
+	workspace_id          *string
+	key                   *string
+	bot_id                *string
+	revision              *int64
+	addrevision           *int64
+	spec                  *jsontext.Value
+	appendspec            jsontext.Value
+	created_at            *time.Time
+	credential            *string
+	credential_key_id     *string
+	credential_updated_at *time.Time
+	webhook_secret        *string
+	webhook_secret_key_id *string
+	clearedFields         map[string]struct{}
+	destinations          map[string]struct{}
+	removeddestinations   map[string]struct{}
+	cleareddestinations   bool
+	done                  bool
+	oldValue              func(context.Context) (*TelegramChannel, error)
+	predicates            []predicate.TelegramChannel
+}
+
+var _ ent.Mutation = (*TelegramChannelMutation)(nil)
+
+// telegramchannelOption allows management of the mutation configuration using functional options.
+type telegramchannelOption func(*TelegramChannelMutation)
+
+// newTelegramChannelMutation creates new mutation for the TelegramChannel entity.
+func newTelegramChannelMutation(c config, op Op, opts ...telegramchannelOption) *TelegramChannelMutation {
+	m := &TelegramChannelMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTelegramChannel,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTelegramChannelID sets the ID field of the mutation.
+func withTelegramChannelID(id string) telegramchannelOption {
+	return func(m *TelegramChannelMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TelegramChannel
+		)
+		m.oldValue = func(ctx context.Context) (*TelegramChannel, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TelegramChannel.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTelegramChannel sets the old TelegramChannel of the mutation.
+func withTelegramChannel(node *TelegramChannel) telegramchannelOption {
+	return func(m *TelegramChannelMutation) {
+		m.oldValue = func(context.Context) (*TelegramChannel, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TelegramChannelMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TelegramChannelMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TelegramChannel entities.
+func (m *TelegramChannelMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TelegramChannelMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TelegramChannelMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TelegramChannel.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *TelegramChannelMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *TelegramChannelMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *TelegramChannelMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetKey sets the "key" field.
+func (m *TelegramChannelMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *TelegramChannelMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *TelegramChannelMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetBotID sets the "bot_id" field.
+func (m *TelegramChannelMutation) SetBotID(s string) {
+	m.bot_id = &s
+}
+
+// BotID returns the value of the "bot_id" field in the mutation.
+func (m *TelegramChannelMutation) BotID() (r string, exists bool) {
+	v := m.bot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBotID returns the old "bot_id" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldBotID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBotID: %w", err)
+	}
+	return oldValue.BotID, nil
+}
+
+// ResetBotID resets all changes to the "bot_id" field.
+func (m *TelegramChannelMutation) ResetBotID() {
+	m.bot_id = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *TelegramChannelMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *TelegramChannelMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *TelegramChannelMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *TelegramChannelMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *TelegramChannelMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *TelegramChannelMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *TelegramChannelMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *TelegramChannelMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *TelegramChannelMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *TelegramChannelMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TelegramChannelMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TelegramChannelMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TelegramChannelMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetCredential sets the "credential" field.
+func (m *TelegramChannelMutation) SetCredential(s string) {
+	m.credential = &s
+}
+
+// Credential returns the value of the "credential" field in the mutation.
+func (m *TelegramChannelMutation) Credential() (r string, exists bool) {
+	v := m.credential
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredential returns the old "credential" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldCredential(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredential is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredential requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredential: %w", err)
+	}
+	return oldValue.Credential, nil
+}
+
+// ResetCredential resets all changes to the "credential" field.
+func (m *TelegramChannelMutation) ResetCredential() {
+	m.credential = nil
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (m *TelegramChannelMutation) SetCredentialKeyID(s string) {
+	m.credential_key_id = &s
+}
+
+// CredentialKeyID returns the value of the "credential_key_id" field in the mutation.
+func (m *TelegramChannelMutation) CredentialKeyID() (r string, exists bool) {
+	v := m.credential_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialKeyID returns the old "credential_key_id" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldCredentialKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialKeyID: %w", err)
+	}
+	return oldValue.CredentialKeyID, nil
+}
+
+// ResetCredentialKeyID resets all changes to the "credential_key_id" field.
+func (m *TelegramChannelMutation) ResetCredentialKeyID() {
+	m.credential_key_id = nil
+}
+
+// SetCredentialUpdatedAt sets the "credential_updated_at" field.
+func (m *TelegramChannelMutation) SetCredentialUpdatedAt(t time.Time) {
+	m.credential_updated_at = &t
+}
+
+// CredentialUpdatedAt returns the value of the "credential_updated_at" field in the mutation.
+func (m *TelegramChannelMutation) CredentialUpdatedAt() (r time.Time, exists bool) {
+	v := m.credential_updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialUpdatedAt returns the old "credential_updated_at" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldCredentialUpdatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialUpdatedAt: %w", err)
+	}
+	return oldValue.CredentialUpdatedAt, nil
+}
+
+// ClearCredentialUpdatedAt clears the value of the "credential_updated_at" field.
+func (m *TelegramChannelMutation) ClearCredentialUpdatedAt() {
+	m.credential_updated_at = nil
+	m.clearedFields[telegramchannel.FieldCredentialUpdatedAt] = struct{}{}
+}
+
+// CredentialUpdatedAtCleared returns if the "credential_updated_at" field was cleared in this mutation.
+func (m *TelegramChannelMutation) CredentialUpdatedAtCleared() bool {
+	_, ok := m.clearedFields[telegramchannel.FieldCredentialUpdatedAt]
+	return ok
+}
+
+// ResetCredentialUpdatedAt resets all changes to the "credential_updated_at" field.
+func (m *TelegramChannelMutation) ResetCredentialUpdatedAt() {
+	m.credential_updated_at = nil
+	delete(m.clearedFields, telegramchannel.FieldCredentialUpdatedAt)
+}
+
+// SetWebhookSecret sets the "webhook_secret" field.
+func (m *TelegramChannelMutation) SetWebhookSecret(s string) {
+	m.webhook_secret = &s
+}
+
+// WebhookSecret returns the value of the "webhook_secret" field in the mutation.
+func (m *TelegramChannelMutation) WebhookSecret() (r string, exists bool) {
+	v := m.webhook_secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebhookSecret returns the old "webhook_secret" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldWebhookSecret(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebhookSecret is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebhookSecret requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebhookSecret: %w", err)
+	}
+	return oldValue.WebhookSecret, nil
+}
+
+// ResetWebhookSecret resets all changes to the "webhook_secret" field.
+func (m *TelegramChannelMutation) ResetWebhookSecret() {
+	m.webhook_secret = nil
+}
+
+// SetWebhookSecretKeyID sets the "webhook_secret_key_id" field.
+func (m *TelegramChannelMutation) SetWebhookSecretKeyID(s string) {
+	m.webhook_secret_key_id = &s
+}
+
+// WebhookSecretKeyID returns the value of the "webhook_secret_key_id" field in the mutation.
+func (m *TelegramChannelMutation) WebhookSecretKeyID() (r string, exists bool) {
+	v := m.webhook_secret_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebhookSecretKeyID returns the old "webhook_secret_key_id" field's value of the TelegramChannel entity.
+// If the TelegramChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramChannelMutation) OldWebhookSecretKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebhookSecretKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebhookSecretKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebhookSecretKeyID: %w", err)
+	}
+	return oldValue.WebhookSecretKeyID, nil
+}
+
+// ResetWebhookSecretKeyID resets all changes to the "webhook_secret_key_id" field.
+func (m *TelegramChannelMutation) ResetWebhookSecretKeyID() {
+	m.webhook_secret_key_id = nil
+}
+
+// AddDestinationIDs adds the "destinations" edge to the TelegramDestination entity by ids.
+func (m *TelegramChannelMutation) AddDestinationIDs(ids ...string) {
+	if m.destinations == nil {
+		m.destinations = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.destinations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDestinations clears the "destinations" edge to the TelegramDestination entity.
+func (m *TelegramChannelMutation) ClearDestinations() {
+	m.cleareddestinations = true
+}
+
+// DestinationsCleared reports if the "destinations" edge to the TelegramDestination entity was cleared.
+func (m *TelegramChannelMutation) DestinationsCleared() bool {
+	return m.cleareddestinations
+}
+
+// RemoveDestinationIDs removes the "destinations" edge to the TelegramDestination entity by IDs.
+func (m *TelegramChannelMutation) RemoveDestinationIDs(ids ...string) {
+	if m.removeddestinations == nil {
+		m.removeddestinations = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.destinations, ids[i])
+		m.removeddestinations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDestinations returns the removed IDs of the "destinations" edge to the TelegramDestination entity.
+func (m *TelegramChannelMutation) RemovedDestinationsIDs() (ids []string) {
+	for id := range m.removeddestinations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DestinationsIDs returns the "destinations" edge IDs in the mutation.
+func (m *TelegramChannelMutation) DestinationsIDs() (ids []string) {
+	for id := range m.destinations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDestinations resets all changes to the "destinations" edge.
+func (m *TelegramChannelMutation) ResetDestinations() {
+	m.destinations = nil
+	m.cleareddestinations = false
+	m.removeddestinations = nil
+}
+
+// Where appends a list predicates to the TelegramChannelMutation builder.
+func (m *TelegramChannelMutation) Where(ps ...predicate.TelegramChannel) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TelegramChannelMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TelegramChannelMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TelegramChannel, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TelegramChannelMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TelegramChannelMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TelegramChannel).
+func (m *TelegramChannelMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TelegramChannelMutation) Fields() []string {
+	fields := make([]string, 0, 11)
+	if m.workspace_id != nil {
+		fields = append(fields, telegramchannel.FieldWorkspaceID)
+	}
+	if m.key != nil {
+		fields = append(fields, telegramchannel.FieldKey)
+	}
+	if m.bot_id != nil {
+		fields = append(fields, telegramchannel.FieldBotID)
+	}
+	if m.revision != nil {
+		fields = append(fields, telegramchannel.FieldRevision)
+	}
+	if m.spec != nil {
+		fields = append(fields, telegramchannel.FieldSpec)
+	}
+	if m.created_at != nil {
+		fields = append(fields, telegramchannel.FieldCreatedAt)
+	}
+	if m.credential != nil {
+		fields = append(fields, telegramchannel.FieldCredential)
+	}
+	if m.credential_key_id != nil {
+		fields = append(fields, telegramchannel.FieldCredentialKeyID)
+	}
+	if m.credential_updated_at != nil {
+		fields = append(fields, telegramchannel.FieldCredentialUpdatedAt)
+	}
+	if m.webhook_secret != nil {
+		fields = append(fields, telegramchannel.FieldWebhookSecret)
+	}
+	if m.webhook_secret_key_id != nil {
+		fields = append(fields, telegramchannel.FieldWebhookSecretKeyID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TelegramChannelMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case telegramchannel.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case telegramchannel.FieldKey:
+		return m.Key()
+	case telegramchannel.FieldBotID:
+		return m.BotID()
+	case telegramchannel.FieldRevision:
+		return m.Revision()
+	case telegramchannel.FieldSpec:
+		return m.Spec()
+	case telegramchannel.FieldCreatedAt:
+		return m.CreatedAt()
+	case telegramchannel.FieldCredential:
+		return m.Credential()
+	case telegramchannel.FieldCredentialKeyID:
+		return m.CredentialKeyID()
+	case telegramchannel.FieldCredentialUpdatedAt:
+		return m.CredentialUpdatedAt()
+	case telegramchannel.FieldWebhookSecret:
+		return m.WebhookSecret()
+	case telegramchannel.FieldWebhookSecretKeyID:
+		return m.WebhookSecretKeyID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TelegramChannelMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case telegramchannel.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case telegramchannel.FieldKey:
+		return m.OldKey(ctx)
+	case telegramchannel.FieldBotID:
+		return m.OldBotID(ctx)
+	case telegramchannel.FieldRevision:
+		return m.OldRevision(ctx)
+	case telegramchannel.FieldSpec:
+		return m.OldSpec(ctx)
+	case telegramchannel.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case telegramchannel.FieldCredential:
+		return m.OldCredential(ctx)
+	case telegramchannel.FieldCredentialKeyID:
+		return m.OldCredentialKeyID(ctx)
+	case telegramchannel.FieldCredentialUpdatedAt:
+		return m.OldCredentialUpdatedAt(ctx)
+	case telegramchannel.FieldWebhookSecret:
+		return m.OldWebhookSecret(ctx)
+	case telegramchannel.FieldWebhookSecretKeyID:
+		return m.OldWebhookSecretKeyID(ctx)
+	}
+	return nil, fmt.Errorf("unknown TelegramChannel field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TelegramChannelMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case telegramchannel.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case telegramchannel.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case telegramchannel.FieldBotID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBotID(v)
+		return nil
+	case telegramchannel.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case telegramchannel.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case telegramchannel.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case telegramchannel.FieldCredential:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredential(v)
+		return nil
+	case telegramchannel.FieldCredentialKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialKeyID(v)
+		return nil
+	case telegramchannel.FieldCredentialUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialUpdatedAt(v)
+		return nil
+	case telegramchannel.FieldWebhookSecret:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebhookSecret(v)
+		return nil
+	case telegramchannel.FieldWebhookSecretKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebhookSecretKeyID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramChannel field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TelegramChannelMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, telegramchannel.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TelegramChannelMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case telegramchannel.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TelegramChannelMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case telegramchannel.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramChannel numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TelegramChannelMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(telegramchannel.FieldCredentialUpdatedAt) {
+		fields = append(fields, telegramchannel.FieldCredentialUpdatedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TelegramChannelMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TelegramChannelMutation) ClearField(name string) error {
+	switch name {
+	case telegramchannel.FieldCredentialUpdatedAt:
+		m.ClearCredentialUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramChannel nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TelegramChannelMutation) ResetField(name string) error {
+	switch name {
+	case telegramchannel.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case telegramchannel.FieldKey:
+		m.ResetKey()
+		return nil
+	case telegramchannel.FieldBotID:
+		m.ResetBotID()
+		return nil
+	case telegramchannel.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case telegramchannel.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case telegramchannel.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case telegramchannel.FieldCredential:
+		m.ResetCredential()
+		return nil
+	case telegramchannel.FieldCredentialKeyID:
+		m.ResetCredentialKeyID()
+		return nil
+	case telegramchannel.FieldCredentialUpdatedAt:
+		m.ResetCredentialUpdatedAt()
+		return nil
+	case telegramchannel.FieldWebhookSecret:
+		m.ResetWebhookSecret()
+		return nil
+	case telegramchannel.FieldWebhookSecretKeyID:
+		m.ResetWebhookSecretKeyID()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramChannel field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TelegramChannelMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.destinations != nil {
+		edges = append(edges, telegramchannel.EdgeDestinations)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TelegramChannelMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case telegramchannel.EdgeDestinations:
+		ids := make([]ent.Value, 0, len(m.destinations))
+		for id := range m.destinations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TelegramChannelMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removeddestinations != nil {
+		edges = append(edges, telegramchannel.EdgeDestinations)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TelegramChannelMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case telegramchannel.EdgeDestinations:
+		ids := make([]ent.Value, 0, len(m.removeddestinations))
+		for id := range m.removeddestinations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TelegramChannelMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddestinations {
+		edges = append(edges, telegramchannel.EdgeDestinations)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TelegramChannelMutation) EdgeCleared(name string) bool {
+	switch name {
+	case telegramchannel.EdgeDestinations:
+		return m.cleareddestinations
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TelegramChannelMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown TelegramChannel unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TelegramChannelMutation) ResetEdge(name string) error {
+	switch name {
+	case telegramchannel.EdgeDestinations:
+		m.ResetDestinations()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramChannel edge %s", name)
+}
+
+// TelegramDestinationMutation represents an operation that mutates the TelegramDestination nodes in the graph.
+type TelegramDestinationMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	workspace_id      *string
+	key               *string
+	chat_id           *string
+	message_thread_id *string
+	revision          *int64
+	addrevision       *int64
+	spec              *jsontext.Value
+	appendspec        jsontext.Value
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	channel           *string
+	clearedchannel    bool
+	done              bool
+	oldValue          func(context.Context) (*TelegramDestination, error)
+	predicates        []predicate.TelegramDestination
+}
+
+var _ ent.Mutation = (*TelegramDestinationMutation)(nil)
+
+// telegramdestinationOption allows management of the mutation configuration using functional options.
+type telegramdestinationOption func(*TelegramDestinationMutation)
+
+// newTelegramDestinationMutation creates new mutation for the TelegramDestination entity.
+func newTelegramDestinationMutation(c config, op Op, opts ...telegramdestinationOption) *TelegramDestinationMutation {
+	m := &TelegramDestinationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTelegramDestination,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTelegramDestinationID sets the ID field of the mutation.
+func withTelegramDestinationID(id string) telegramdestinationOption {
+	return func(m *TelegramDestinationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TelegramDestination
+		)
+		m.oldValue = func(ctx context.Context) (*TelegramDestination, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TelegramDestination.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTelegramDestination sets the old TelegramDestination of the mutation.
+func withTelegramDestination(node *TelegramDestination) telegramdestinationOption {
+	return func(m *TelegramDestinationMutation) {
+		m.oldValue = func(context.Context) (*TelegramDestination, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TelegramDestinationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TelegramDestinationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TelegramDestination entities.
+func (m *TelegramDestinationMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TelegramDestinationMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TelegramDestinationMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TelegramDestination.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *TelegramDestinationMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *TelegramDestinationMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *TelegramDestinationMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetKey sets the "key" field.
+func (m *TelegramDestinationMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *TelegramDestinationMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *TelegramDestinationMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetChannelID sets the "channel_id" field.
+func (m *TelegramDestinationMutation) SetChannelID(s string) {
+	m.channel = &s
+}
+
+// ChannelID returns the value of the "channel_id" field in the mutation.
+func (m *TelegramDestinationMutation) ChannelID() (r string, exists bool) {
+	v := m.channel
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChannelID returns the old "channel_id" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldChannelID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChannelID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChannelID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChannelID: %w", err)
+	}
+	return oldValue.ChannelID, nil
+}
+
+// ResetChannelID resets all changes to the "channel_id" field.
+func (m *TelegramDestinationMutation) ResetChannelID() {
+	m.channel = nil
+}
+
+// SetChatID sets the "chat_id" field.
+func (m *TelegramDestinationMutation) SetChatID(s string) {
+	m.chat_id = &s
+}
+
+// ChatID returns the value of the "chat_id" field in the mutation.
+func (m *TelegramDestinationMutation) ChatID() (r string, exists bool) {
+	v := m.chat_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChatID returns the old "chat_id" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldChatID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChatID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChatID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChatID: %w", err)
+	}
+	return oldValue.ChatID, nil
+}
+
+// ResetChatID resets all changes to the "chat_id" field.
+func (m *TelegramDestinationMutation) ResetChatID() {
+	m.chat_id = nil
+}
+
+// SetMessageThreadID sets the "message_thread_id" field.
+func (m *TelegramDestinationMutation) SetMessageThreadID(s string) {
+	m.message_thread_id = &s
+}
+
+// MessageThreadID returns the value of the "message_thread_id" field in the mutation.
+func (m *TelegramDestinationMutation) MessageThreadID() (r string, exists bool) {
+	v := m.message_thread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessageThreadID returns the old "message_thread_id" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldMessageThreadID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessageThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessageThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessageThreadID: %w", err)
+	}
+	return oldValue.MessageThreadID, nil
+}
+
+// ResetMessageThreadID resets all changes to the "message_thread_id" field.
+func (m *TelegramDestinationMutation) ResetMessageThreadID() {
+	m.message_thread_id = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *TelegramDestinationMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *TelegramDestinationMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *TelegramDestinationMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *TelegramDestinationMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *TelegramDestinationMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *TelegramDestinationMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *TelegramDestinationMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *TelegramDestinationMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *TelegramDestinationMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *TelegramDestinationMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TelegramDestinationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TelegramDestinationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TelegramDestination entity.
+// If the TelegramDestination object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramDestinationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TelegramDestinationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearChannel clears the "channel" edge to the TelegramChannel entity.
+func (m *TelegramDestinationMutation) ClearChannel() {
+	m.clearedchannel = true
+	m.clearedFields[telegramdestination.FieldChannelID] = struct{}{}
+}
+
+// ChannelCleared reports if the "channel" edge to the TelegramChannel entity was cleared.
+func (m *TelegramDestinationMutation) ChannelCleared() bool {
+	return m.clearedchannel
+}
+
+// ChannelIDs returns the "channel" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ChannelID instead. It exists only for internal usage by the builders.
+func (m *TelegramDestinationMutation) ChannelIDs() (ids []string) {
+	if id := m.channel; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetChannel resets all changes to the "channel" edge.
+func (m *TelegramDestinationMutation) ResetChannel() {
+	m.channel = nil
+	m.clearedchannel = false
+}
+
+// Where appends a list predicates to the TelegramDestinationMutation builder.
+func (m *TelegramDestinationMutation) Where(ps ...predicate.TelegramDestination) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TelegramDestinationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TelegramDestinationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TelegramDestination, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TelegramDestinationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TelegramDestinationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TelegramDestination).
+func (m *TelegramDestinationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TelegramDestinationMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.workspace_id != nil {
+		fields = append(fields, telegramdestination.FieldWorkspaceID)
+	}
+	if m.key != nil {
+		fields = append(fields, telegramdestination.FieldKey)
+	}
+	if m.channel != nil {
+		fields = append(fields, telegramdestination.FieldChannelID)
+	}
+	if m.chat_id != nil {
+		fields = append(fields, telegramdestination.FieldChatID)
+	}
+	if m.message_thread_id != nil {
+		fields = append(fields, telegramdestination.FieldMessageThreadID)
+	}
+	if m.revision != nil {
+		fields = append(fields, telegramdestination.FieldRevision)
+	}
+	if m.spec != nil {
+		fields = append(fields, telegramdestination.FieldSpec)
+	}
+	if m.created_at != nil {
+		fields = append(fields, telegramdestination.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TelegramDestinationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case telegramdestination.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case telegramdestination.FieldKey:
+		return m.Key()
+	case telegramdestination.FieldChannelID:
+		return m.ChannelID()
+	case telegramdestination.FieldChatID:
+		return m.ChatID()
+	case telegramdestination.FieldMessageThreadID:
+		return m.MessageThreadID()
+	case telegramdestination.FieldRevision:
+		return m.Revision()
+	case telegramdestination.FieldSpec:
+		return m.Spec()
+	case telegramdestination.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TelegramDestinationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case telegramdestination.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case telegramdestination.FieldKey:
+		return m.OldKey(ctx)
+	case telegramdestination.FieldChannelID:
+		return m.OldChannelID(ctx)
+	case telegramdestination.FieldChatID:
+		return m.OldChatID(ctx)
+	case telegramdestination.FieldMessageThreadID:
+		return m.OldMessageThreadID(ctx)
+	case telegramdestination.FieldRevision:
+		return m.OldRevision(ctx)
+	case telegramdestination.FieldSpec:
+		return m.OldSpec(ctx)
+	case telegramdestination.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown TelegramDestination field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TelegramDestinationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case telegramdestination.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case telegramdestination.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case telegramdestination.FieldChannelID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChannelID(v)
+		return nil
+	case telegramdestination.FieldChatID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChatID(v)
+		return nil
+	case telegramdestination.FieldMessageThreadID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessageThreadID(v)
+		return nil
+	case telegramdestination.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case telegramdestination.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case telegramdestination.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramDestination field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TelegramDestinationMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, telegramdestination.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TelegramDestinationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case telegramdestination.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TelegramDestinationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case telegramdestination.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramDestination numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TelegramDestinationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TelegramDestinationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TelegramDestinationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown TelegramDestination nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TelegramDestinationMutation) ResetField(name string) error {
+	switch name {
+	case telegramdestination.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case telegramdestination.FieldKey:
+		m.ResetKey()
+		return nil
+	case telegramdestination.FieldChannelID:
+		m.ResetChannelID()
+		return nil
+	case telegramdestination.FieldChatID:
+		m.ResetChatID()
+		return nil
+	case telegramdestination.FieldMessageThreadID:
+		m.ResetMessageThreadID()
+		return nil
+	case telegramdestination.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case telegramdestination.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case telegramdestination.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramDestination field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TelegramDestinationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.channel != nil {
+		edges = append(edges, telegramdestination.EdgeChannel)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TelegramDestinationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case telegramdestination.EdgeChannel:
+		if id := m.channel; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TelegramDestinationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TelegramDestinationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TelegramDestinationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedchannel {
+		edges = append(edges, telegramdestination.EdgeChannel)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TelegramDestinationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case telegramdestination.EdgeChannel:
+		return m.clearedchannel
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TelegramDestinationMutation) ClearEdge(name string) error {
+	switch name {
+	case telegramdestination.EdgeChannel:
+		m.ClearChannel()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramDestination unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TelegramDestinationMutation) ResetEdge(name string) error {
+	switch name {
+	case telegramdestination.EdgeChannel:
+		m.ResetChannel()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramDestination edge %s", name)
 }
 
 // UserMutation represents an operation that mutates the User nodes in the graph.

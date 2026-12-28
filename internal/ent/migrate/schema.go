@@ -344,6 +344,73 @@ var (
 			},
 		},
 	}
+	// LinearAppsColumns holds the columns for the "linear_apps" table.
+	LinearAppsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "client_id", Type: field.TypeString, Unique: true},
+		{Name: "display_name", Type: field.TypeString, Collation: "C"},
+		{Name: "revision", Type: field.TypeInt64},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "client_secret", Type: field.TypeString, Default: ""},
+		{Name: "client_secret_key_id", Type: field.TypeString, Default: ""},
+		{Name: "webhook_secret", Type: field.TypeString, Default: ""},
+		{Name: "webhook_secret_key_id", Type: field.TypeString, Default: ""},
+	}
+	// LinearAppsTable holds the schema information for the "linear_apps" table.
+	LinearAppsTable = &schema.Table{
+		Name:       "linear_apps",
+		Columns:    LinearAppsColumns,
+		PrimaryKey: []*schema.Column{LinearAppsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "linearapp_workspace_id_display_name",
+				Unique:  false,
+				Columns: []*schema.Column{LinearAppsColumns[1], LinearAppsColumns[3]},
+			},
+		},
+	}
+	// LinearInstallationsColumns holds the columns for the "linear_installations" table.
+	LinearInstallationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "organization_name", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "credential_state", Type: field.TypeInt32},
+		{Name: "last_credential_error", Type: field.TypeString},
+		{Name: "installed_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "access_token", Type: field.TypeString, Default: ""},
+		{Name: "access_token_key_id", Type: field.TypeString, Default: ""},
+		{Name: "refresh_token", Type: field.TypeString, Default: ""},
+		{Name: "refresh_token_key_id", Type: field.TypeString, Default: ""},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "token_revision", Type: field.TypeInt64},
+		{Name: "app_id", Type: field.TypeString},
+	}
+	// LinearInstallationsTable holds the schema information for the "linear_installations" table.
+	LinearInstallationsTable = &schema.Table{
+		Name:       "linear_installations",
+		Columns:    LinearInstallationsColumns,
+		PrimaryKey: []*schema.Column{LinearInstallationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "linear_installations_linear_apps_installations",
+				Columns:    []*schema.Column{LinearInstallationsColumns[15]},
+				RefColumns: []*schema.Column{LinearAppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "linearinstallation_app_id_organization_id",
+				Unique:  true,
+				Columns: []*schema.Column{LinearInstallationsColumns[15], LinearInstallationsColumns[2]},
+			},
+		},
+	}
 	// McpOauthConnectionsColumns holds the columns for the "mcp_oauth_connections" table.
 	McpOauthConnectionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -376,6 +443,39 @@ var (
 				Name:    "mcpoauthconnection_workspace_id_server_id",
 				Unique:  true,
 				Columns: []*schema.Column{McpOauthConnectionsColumns[1], McpOauthConnectionsColumns[2]},
+			},
+		},
+	}
+	// PlaneAppsColumns holds the columns for the "plane_apps" table.
+	PlaneAppsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "provider_profile", Type: field.TypeString},
+		{Name: "client_id", Type: field.TypeString},
+		{Name: "display_name", Type: field.TypeString, Collation: "C"},
+		{Name: "revision", Type: field.TypeInt64},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "client_secret", Type: field.TypeString, Default: ""},
+		{Name: "client_secret_key_id", Type: field.TypeString, Default: ""},
+		{Name: "webhook_secret", Type: field.TypeString, Default: ""},
+		{Name: "webhook_secret_key_id", Type: field.TypeString, Default: ""},
+	}
+	// PlaneAppsTable holds the schema information for the "plane_apps" table.
+	PlaneAppsTable = &schema.Table{
+		Name:       "plane_apps",
+		Columns:    PlaneAppsColumns,
+		PrimaryKey: []*schema.Column{PlaneAppsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planeapp_provider_profile_client_id",
+				Unique:  true,
+				Columns: []*schema.Column{PlaneAppsColumns[2], PlaneAppsColumns[3]},
+			},
+			{
+				Name:    "planeapp_workspace_id_display_name",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneAppsColumns[1], PlaneAppsColumns[4]},
 			},
 		},
 	}
@@ -420,6 +520,53 @@ var (
 				},
 			},
 		},
+	}
+	// PlaneInstallationsColumns holds the columns for the "plane_installations" table.
+	PlaneInstallationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "plane_workspace_id", Type: field.TypeString},
+		{Name: "app_installation_id", Type: field.TypeString, Unique: true},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "installed_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "access_token", Type: field.TypeString, Default: ""},
+		{Name: "access_token_key_id", Type: field.TypeString, Default: ""},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "token_revision", Type: field.TypeInt64},
+		{Name: "app_id", Type: field.TypeString},
+	}
+	// PlaneInstallationsTable holds the schema information for the "plane_installations" table.
+	PlaneInstallationsTable = &schema.Table{
+		Name:       "plane_installations",
+		Columns:    PlaneInstallationsColumns,
+		PrimaryKey: []*schema.Column{PlaneInstallationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "plane_installations_plane_apps_installations",
+				Columns:    []*schema.Column{PlaneInstallationsColumns[11]},
+				RefColumns: []*schema.Column{PlaneAppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planeinstallation_app_id_plane_workspace_id",
+				Unique:  true,
+				Columns: []*schema.Column{PlaneInstallationsColumns[11], PlaneInstallationsColumns[2]},
+			},
+		},
+	}
+	// PlatformSettingsColumns holds the columns for the "platform_settings" table.
+	PlatformSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// PlatformSettingsTable holds the schema information for the "platform_settings" table.
+	PlatformSettingsTable = &schema.Table{
+		Name:       "platform_settings",
+		Columns:    PlatformSettingsColumns,
+		PrimaryKey: []*schema.Column{PlatformSettingsColumns[0]},
 	}
 	// RepoCacheFilesColumns holds the columns for the "repo_cache_files" table.
 	RepoCacheFilesColumns = []*schema.Column{
@@ -622,6 +769,72 @@ var (
 			},
 		},
 	}
+	// TelegramChannelsColumns holds the columns for the "telegram_channels" table.
+	TelegramChannelsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString, Collation: "C"},
+		{Name: "bot_id", Type: field.TypeString, Unique: true},
+		{Name: "revision", Type: field.TypeInt64},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_key_id", Type: field.TypeString, Default: ""},
+		{Name: "credential_updated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "webhook_secret", Type: field.TypeString, Default: ""},
+		{Name: "webhook_secret_key_id", Type: field.TypeString, Default: ""},
+	}
+	// TelegramChannelsTable holds the schema information for the "telegram_channels" table.
+	TelegramChannelsTable = &schema.Table{
+		Name:       "telegram_channels",
+		Columns:    TelegramChannelsColumns,
+		PrimaryKey: []*schema.Column{TelegramChannelsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "telegramchannel_workspace_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{TelegramChannelsColumns[1], TelegramChannelsColumns[2]},
+			},
+		},
+	}
+	// TelegramDestinationsColumns holds the columns for the "telegram_destinations" table.
+	TelegramDestinationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString, Collation: "C"},
+		{Name: "chat_id", Type: field.TypeString},
+		{Name: "message_thread_id", Type: field.TypeString},
+		{Name: "revision", Type: field.TypeInt64},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "channel_id", Type: field.TypeString},
+	}
+	// TelegramDestinationsTable holds the schema information for the "telegram_destinations" table.
+	TelegramDestinationsTable = &schema.Table{
+		Name:       "telegram_destinations",
+		Columns:    TelegramDestinationsColumns,
+		PrimaryKey: []*schema.Column{TelegramDestinationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "telegram_destinations_telegram_channels_destinations",
+				Columns:    []*schema.Column{TelegramDestinationsColumns[8]},
+				RefColumns: []*schema.Column{TelegramChannelsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "telegramdestination_workspace_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{TelegramDestinationsColumns[1], TelegramDestinationsColumns[2]},
+			},
+			{
+				Name:    "telegramdestination_channel_id_chat_id_message_thread_id",
+				Unique:  true,
+				Columns: []*schema.Column{TelegramDestinationsColumns[8], TelegramDestinationsColumns[3], TelegramDestinationsColumns[4]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -748,8 +961,13 @@ var (
 		CryptoMasterKeysTable,
 		GitHostsTable,
 		InvocationsTable,
+		LinearAppsTable,
+		LinearInstallationsTable,
 		McpOauthConnectionsTable,
+		PlaneAppsTable,
 		PlaneDiagnosticsTable,
+		PlaneInstallationsTable,
+		PlatformSettingsTable,
 		RepoCacheFilesTable,
 		RepoCacheSnapshotsTable,
 		AdkSessionsTable,
@@ -757,6 +975,8 @@ var (
 		AdkEventsTable,
 		SkillsTable,
 		SkillResourcesTable,
+		TelegramChannelsTable,
+		TelegramDestinationsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
@@ -804,11 +1024,28 @@ func init() {
 	InvocationsTable.Annotation = &entsql.Annotation{
 		Table: "invocations",
 	}
+	LinearAppsTable.Annotation = &entsql.Annotation{
+		Table: "linear_apps",
+	}
+	LinearInstallationsTable.ForeignKeys[0].RefTable = LinearAppsTable
+	LinearInstallationsTable.Annotation = &entsql.Annotation{
+		Table: "linear_installations",
+	}
 	McpOauthConnectionsTable.Annotation = &entsql.Annotation{
 		Table: "mcp_oauth_connections",
 	}
+	PlaneAppsTable.Annotation = &entsql.Annotation{
+		Table: "plane_apps",
+	}
 	PlaneDiagnosticsTable.Annotation = &entsql.Annotation{
 		Table: "plane_diagnostics",
+	}
+	PlaneInstallationsTable.ForeignKeys[0].RefTable = PlaneAppsTable
+	PlaneInstallationsTable.Annotation = &entsql.Annotation{
+		Table: "plane_installations",
+	}
+	PlatformSettingsTable.Annotation = &entsql.Annotation{
+		Table: "platform_settings",
 	}
 	RepoCacheFilesTable.ForeignKeys[0].RefTable = RepoCacheSnapshotsTable
 	RepoCacheFilesTable.Annotation = &entsql.Annotation{
@@ -832,6 +1069,13 @@ func init() {
 	SkillResourcesTable.ForeignKeys[0].RefTable = SkillsTable
 	SkillResourcesTable.Annotation = &entsql.Annotation{
 		Table: "skill_resources",
+	}
+	TelegramChannelsTable.Annotation = &entsql.Annotation{
+		Table: "telegram_channels",
+	}
+	TelegramDestinationsTable.ForeignKeys[0].RefTable = TelegramChannelsTable
+	TelegramDestinationsTable.Annotation = &entsql.Annotation{
+		Table: "telegram_destinations",
 	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",

@@ -4,8 +4,12 @@ package repotest
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
+
+	"google.golang.org/protobuf/proto"
 
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -24,6 +28,114 @@ func cred(v string) linearrepo.Credential {
 
 // Run exercises the conformance suite against the factory's repository.
 func Run(t *testing.T, factory Factory) {
+	t.Run("AppsRoundTripAndAreListedByName", func(t *testing.T) {
+		repo := factory(t)
+		ctx := t.Context()
+		in := app("app-1", "client-1", "b")
+		in.InboundEnabled, in.AllowedUserIds, in.MaxRunSeconds = true, []string{"u-1", "u-2"}, proto.Int32(0)
+		created, err := repo.CreateApp(ctx, "ws-a", in, linearrepo.AppCredentials{ClientSecret: cred("client"), WebhookSecret: cred("webhook")})
+		if err != nil {
+			t.Fatalf("CreateApp: %v", err)
+		}
+		want := proto.Clone(in).(*agentsv1.LinearApp)
+		want.WorkspaceId, want.Revision, want.CreatedAt, want.UpdatedAt = "ws-a", 1, created.GetCreatedAt(), created.GetUpdatedAt()
+		linearrepo.StampCredentialState(want, linearrepo.AppCredentials{ClientSecret: cred("client"), WebhookSecret: cred("webhook")})
+		if !proto.Equal(created, want) {
+			t.Errorf("CreateApp = %v, want %v", created, want)
+		}
+		change := app("app-1", "", "b2")
+		change.WorkspaceId, change.ClientSecretSet, change.CallbackUrl = "forged", false, "https://forged"
+		updated, err := repo.UpdateApp(ctx, "ws-a", change, 1)
+		if err != nil {
+			t.Fatalf("UpdateApp: %v", err)
+		}
+		want.DisplayName, want.InboundEnabled, want.AllowedUserIds, want.MaxRunSeconds = "b2", false, nil, nil
+		want.Revision, want.CreatedAt, want.UpdatedAt = 2, updated.GetCreatedAt(), updated.GetUpdatedAt()
+		if !proto.Equal(updated, want) {
+			t.Errorf("UpdateApp = %v, want %v", updated, want)
+		}
+		same, err := repo.SetAppCredentials(ctx, "ws-a", "app-1", linearrepo.CredentialChange{})
+		if err != nil || !proto.Equal(same, updated) {
+			t.Errorf("SetAppCredentials without a change = %v, %v, want %v", same, err, updated)
+		}
+		if _, err := repo.SetAppCredentials(ctx, "ws-a", "none", linearrepo.CredentialChange{}); !errors.Is(err, linearrepo.ErrNotFound) {
+			t.Errorf("SetAppCredentials of a missing app: %v, want ErrNotFound", err)
+		}
+		for i, name := range []string{"a", "B", "a"} {
+			id := fmt.Sprintf("app-%d", 9-i)
+			if _, err := repo.CreateApp(ctx, "ws-a", app(id, id, name), linearrepo.AppCredentials{}); err != nil {
+				t.Fatalf("CreateApp: %v", err)
+			}
+		}
+		list, err := repo.ListApps(ctx, "ws-a")
+		if err != nil {
+			t.Fatalf("ListApps: %v", err)
+		}
+		var ids []string
+		for _, a := range list {
+			ids = append(ids, a.GetId())
+		}
+		if !slices.Equal(ids, []string{"app-8", "app-7", "app-9", "app-1"}) {
+			t.Errorf("ListApps = %q", ids)
+		}
+	})
+
+	t.Run("InstallationsRoundTripAndAreListedByOrganization", func(t *testing.T) {
+		repo := factory(t)
+		ctx := t.Context()
+		if _, err := repo.CreateApp(ctx, "ws-a", app("app-1", "client-1", "Support"), linearrepo.AppCredentials{}); err != nil {
+			t.Fatalf("CreateApp: %v", err)
+		}
+		for i, name := range []string{"b", "a", "B"} {
+			in := installation(fmt.Sprintf("inst-%d", i), "app-1", name, name)
+			created, err := repo.UpsertInstallation(ctx, "ws-a", in, linearrepo.InstallationTokens{AccessToken: cred(name)})
+			if err != nil {
+				t.Fatalf("UpsertInstallation: %v", err)
+			}
+			want := proto.Clone(in).(*agentsv1.LinearInstallation)
+			want.WorkspaceId, want.InstalledAt, want.UpdatedAt = "ws-a", created.GetInstalledAt(), created.GetUpdatedAt()
+			want.CredentialState = agentsv1.LinearInstallationCredentialState_LINEAR_INSTALLATION_CREDENTIAL_STATE_VALID
+			if created.GetInstalledAt() == nil || created.GetUpdatedAt() == nil || !proto.Equal(created, want) {
+				t.Errorf("UpsertInstallation = %v, want %v", created, want)
+			}
+			if tokens, err := repo.GetInstallationTokens(ctx, "ws-a", in.GetId()); err != nil || !tokens.ExpiresAt.IsZero() || tokens.Revision != 1 {
+				t.Errorf("GetInstallationTokens = %+v, %v, want no expiry", tokens, err)
+			}
+		}
+		list, err := repo.ListInstallations(ctx, "ws-a", "app-1")
+		if err != nil || len(list) != 3 || list[0].GetId() != "inst-2" || list[1].GetId() != "inst-1" || list[2].GetId() != "inst-0" {
+			t.Errorf("ListInstallations = %v, %v", list, err)
+		}
+		if list, err := repo.ListInstallations(ctx, "ws-b", "app-1"); err != nil || len(list) != 0 {
+			t.Errorf("ListInstallations from another workspace = %v, %v", list, err)
+		}
+		expiry := time.Now().Add(time.Hour).UTC().Truncate(time.Millisecond)
+		for _, at := range []time.Time{expiry, {}} {
+			tokens, err := repo.GetInstallationTokens(ctx, "ws-a", "inst-1")
+			if err != nil {
+				t.Fatalf("GetInstallationTokens: %v", err)
+			}
+			if _, err := repo.ReplaceInstallationTokens(ctx, "ws-a", "inst-1", tokens.Revision, linearrepo.InstallationTokens{AccessToken: cred("x"), ExpiresAt: at}); err != nil {
+				t.Fatalf("ReplaceInstallationTokens: %v", err)
+			}
+			if tokens, err := repo.GetInstallationTokens(ctx, "ws-a", "inst-1"); err != nil || !tokens.ExpiresAt.Equal(at) {
+				t.Errorf("the expiry %v became %v, %v", at, tokens.ExpiresAt, err)
+			}
+		}
+		for name, err := range map[string]error{
+			"MarkInstallationNeedsReinstall": repo.MarkInstallationNeedsReinstall(ctx, "ws-b", "inst-1", "x"),
+			"DeleteInstallation":             repo.DeleteInstallation(ctx, "ws-b", "inst-1"),
+			"ReplaceInstallationTokens": func() error {
+				_, err := repo.ReplaceInstallationTokens(ctx, "ws-b", "inst-1", 3, linearrepo.InstallationTokens{})
+				return err
+			}(),
+		} {
+			if !errors.Is(err, linearrepo.ErrNotFound) {
+				t.Errorf("%s from another workspace: %v, want ErrNotFound", name, err)
+			}
+		}
+	})
+
 	t.Run("AppCRUDAndWorkspaceIsolation", func(t *testing.T) {
 		repo := factory(t)
 		ctx := t.Context()
@@ -188,6 +300,9 @@ func Run(t *testing.T, factory Factory) {
 		newTokens, err := repo.GetInstallationTokens(ctx, "ws-a", "inst-1")
 		if err != nil {
 			t.Fatalf("GetInstallationTokens: %v", err)
+		}
+		if !newTokens.ExpiresAt.IsZero() {
+			t.Errorf("the old expiry was kept: %v", newTokens.ExpiresAt)
 		}
 		if newTokens.AccessToken != cred("access-2") || newTokens.Revision <= tokens.Revision {
 			t.Fatalf("tokens after reinstall = %+v; want the new token and a higher revision than %d", newTokens, tokens.Revision)

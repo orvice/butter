@@ -3,7 +3,6 @@ package memory
 import (
 	"context"
 	"sort"
-	"strings"
 	"sync"
 
 	"google.golang.org/protobuf/proto"
@@ -76,7 +75,7 @@ func (s *Store) GetApp(_ context.Context, workspaceID, id string) (*agentsv1.Pla
 func (s *Store) CreateApp(_ context.Context, workspaceID string, app *agentsv1.PlaneApp, creds planerepo.AppCredentials) (*agentsv1.PlaneApp, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := clientKey{profile: app.GetProviderProfile(), clientID: strings.TrimSpace(app.GetClientId())}
+	key := clientKey{profile: app.GetProviderProfile(), clientID: app.GetClientId()}
 	if _, ok := s.clients[key]; ok {
 		return nil, planerepo.ErrClientIDExists
 	}
@@ -122,7 +121,6 @@ func (s *Store) SetAppCredentials(_ context.Context, workspaceID, id string, cha
 		return nil, planerepo.ErrNotFound
 	}
 	applyCredentials(&rec.creds, change)
-	rec.app.UpdatedAt = timestamppb.Now()
 	return materialize(rec), nil
 }
 

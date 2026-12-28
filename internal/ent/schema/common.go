@@ -12,6 +12,7 @@
 //   - A foreign key, with ON DELETE CASCADE, only from rows that mean nothing
 //     without their parent, such as a workspace's members. Resources that refer
 //     to each other are guarded in the services, which name what still refers.
+//     Where a parent must not go before its rows, leave the cascade out.
 //   - Query child rows by their foreign key, not through the parent's edge. For
 //     an edge ent selects DISTINCT, which a json column does not support.
 package schema

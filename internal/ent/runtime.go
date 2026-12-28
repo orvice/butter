@@ -8,8 +8,13 @@ import (
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/linearapp"
+	"go.orx.me/apps/butter/internal/ent/linearinstallation"
+	"go.orx.me/apps/butter/internal/ent/planeapp"
+	"go.orx.me/apps/butter/internal/ent/planeinstallation"
 	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/session"
+	"go.orx.me/apps/butter/internal/ent/telegramchannel"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 )
@@ -60,12 +65,94 @@ func init() {
 	invocationDescPlaneRecovered := invocationFields[11].Descriptor()
 	// invocation.DefaultPlaneRecovered holds the default value on creation for the plane_recovered field.
 	invocation.DefaultPlaneRecovered = invocationDescPlaneRecovered.Default.(bool)
+	linearappFields := schema.LinearApp{}.Fields()
+	_ = linearappFields
+	// linearappDescClientSecret is the schema descriptor for client_secret field.
+	linearappDescClientSecret := linearappFields[7].Descriptor()
+	// linearapp.DefaultClientSecret holds the default value on creation for the client_secret field.
+	linearapp.DefaultClientSecret = linearappDescClientSecret.Default.(string)
+	// linearappDescClientSecretKeyID is the schema descriptor for client_secret_key_id field.
+	linearappDescClientSecretKeyID := linearappFields[8].Descriptor()
+	// linearapp.DefaultClientSecretKeyID holds the default value on creation for the client_secret_key_id field.
+	linearapp.DefaultClientSecretKeyID = linearappDescClientSecretKeyID.Default.(string)
+	// linearappDescWebhookSecret is the schema descriptor for webhook_secret field.
+	linearappDescWebhookSecret := linearappFields[9].Descriptor()
+	// linearapp.DefaultWebhookSecret holds the default value on creation for the webhook_secret field.
+	linearapp.DefaultWebhookSecret = linearappDescWebhookSecret.Default.(string)
+	// linearappDescWebhookSecretKeyID is the schema descriptor for webhook_secret_key_id field.
+	linearappDescWebhookSecretKeyID := linearappFields[10].Descriptor()
+	// linearapp.DefaultWebhookSecretKeyID holds the default value on creation for the webhook_secret_key_id field.
+	linearapp.DefaultWebhookSecretKeyID = linearappDescWebhookSecretKeyID.Default.(string)
+	linearinstallationFields := schema.LinearInstallation{}.Fields()
+	_ = linearinstallationFields
+	// linearinstallationDescAccessToken is the schema descriptor for access_token field.
+	linearinstallationDescAccessToken := linearinstallationFields[10].Descriptor()
+	// linearinstallation.DefaultAccessToken holds the default value on creation for the access_token field.
+	linearinstallation.DefaultAccessToken = linearinstallationDescAccessToken.Default.(string)
+	// linearinstallationDescAccessTokenKeyID is the schema descriptor for access_token_key_id field.
+	linearinstallationDescAccessTokenKeyID := linearinstallationFields[11].Descriptor()
+	// linearinstallation.DefaultAccessTokenKeyID holds the default value on creation for the access_token_key_id field.
+	linearinstallation.DefaultAccessTokenKeyID = linearinstallationDescAccessTokenKeyID.Default.(string)
+	// linearinstallationDescRefreshToken is the schema descriptor for refresh_token field.
+	linearinstallationDescRefreshToken := linearinstallationFields[12].Descriptor()
+	// linearinstallation.DefaultRefreshToken holds the default value on creation for the refresh_token field.
+	linearinstallation.DefaultRefreshToken = linearinstallationDescRefreshToken.Default.(string)
+	// linearinstallationDescRefreshTokenKeyID is the schema descriptor for refresh_token_key_id field.
+	linearinstallationDescRefreshTokenKeyID := linearinstallationFields[13].Descriptor()
+	// linearinstallation.DefaultRefreshTokenKeyID holds the default value on creation for the refresh_token_key_id field.
+	linearinstallation.DefaultRefreshTokenKeyID = linearinstallationDescRefreshTokenKeyID.Default.(string)
+	planeappFields := schema.PlaneApp{}.Fields()
+	_ = planeappFields
+	// planeappDescClientSecret is the schema descriptor for client_secret field.
+	planeappDescClientSecret := planeappFields[8].Descriptor()
+	// planeapp.DefaultClientSecret holds the default value on creation for the client_secret field.
+	planeapp.DefaultClientSecret = planeappDescClientSecret.Default.(string)
+	// planeappDescClientSecretKeyID is the schema descriptor for client_secret_key_id field.
+	planeappDescClientSecretKeyID := planeappFields[9].Descriptor()
+	// planeapp.DefaultClientSecretKeyID holds the default value on creation for the client_secret_key_id field.
+	planeapp.DefaultClientSecretKeyID = planeappDescClientSecretKeyID.Default.(string)
+	// planeappDescWebhookSecret is the schema descriptor for webhook_secret field.
+	planeappDescWebhookSecret := planeappFields[10].Descriptor()
+	// planeapp.DefaultWebhookSecret holds the default value on creation for the webhook_secret field.
+	planeapp.DefaultWebhookSecret = planeappDescWebhookSecret.Default.(string)
+	// planeappDescWebhookSecretKeyID is the schema descriptor for webhook_secret_key_id field.
+	planeappDescWebhookSecretKeyID := planeappFields[11].Descriptor()
+	// planeapp.DefaultWebhookSecretKeyID holds the default value on creation for the webhook_secret_key_id field.
+	planeapp.DefaultWebhookSecretKeyID = planeappDescWebhookSecretKeyID.Default.(string)
+	planeinstallationFields := schema.PlaneInstallation{}.Fields()
+	_ = planeinstallationFields
+	// planeinstallationDescAccessToken is the schema descriptor for access_token field.
+	planeinstallationDescAccessToken := planeinstallationFields[8].Descriptor()
+	// planeinstallation.DefaultAccessToken holds the default value on creation for the access_token field.
+	planeinstallation.DefaultAccessToken = planeinstallationDescAccessToken.Default.(string)
+	// planeinstallationDescAccessTokenKeyID is the schema descriptor for access_token_key_id field.
+	planeinstallationDescAccessTokenKeyID := planeinstallationFields[9].Descriptor()
+	// planeinstallation.DefaultAccessTokenKeyID holds the default value on creation for the access_token_key_id field.
+	planeinstallation.DefaultAccessTokenKeyID = planeinstallationDescAccessTokenKeyID.Default.(string)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescTitle is the schema descriptor for title field.
 	sessionDescTitle := sessionFields[4].Descriptor()
 	// session.DefaultTitle holds the default value on creation for the title field.
 	session.DefaultTitle = sessionDescTitle.Default.(string)
+	telegramchannelFields := schema.TelegramChannel{}.Fields()
+	_ = telegramchannelFields
+	// telegramchannelDescCredential is the schema descriptor for credential field.
+	telegramchannelDescCredential := telegramchannelFields[7].Descriptor()
+	// telegramchannel.DefaultCredential holds the default value on creation for the credential field.
+	telegramchannel.DefaultCredential = telegramchannelDescCredential.Default.(string)
+	// telegramchannelDescCredentialKeyID is the schema descriptor for credential_key_id field.
+	telegramchannelDescCredentialKeyID := telegramchannelFields[8].Descriptor()
+	// telegramchannel.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
+	telegramchannel.DefaultCredentialKeyID = telegramchannelDescCredentialKeyID.Default.(string)
+	// telegramchannelDescWebhookSecret is the schema descriptor for webhook_secret field.
+	telegramchannelDescWebhookSecret := telegramchannelFields[10].Descriptor()
+	// telegramchannel.DefaultWebhookSecret holds the default value on creation for the webhook_secret field.
+	telegramchannel.DefaultWebhookSecret = telegramchannelDescWebhookSecret.Default.(string)
+	// telegramchannelDescWebhookSecretKeyID is the schema descriptor for webhook_secret_key_id field.
+	telegramchannelDescWebhookSecretKeyID := telegramchannelFields[11].Descriptor()
+	// telegramchannel.DefaultWebhookSecretKeyID holds the default value on creation for the webhook_secret_key_id field.
+	telegramchannel.DefaultWebhookSecretKeyID = telegramchannelDescWebhookSecretKeyID.Default.(string)
 	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
 	_ = workspacememoryconfigFields
 	// workspacememoryconfigDescCredential is the schema descriptor for credential field.

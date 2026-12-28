@@ -76,7 +76,8 @@ type Repository interface {
 	// GetAppCredentials returns the stored secrets' ciphertext; unset
 	// fields are simply not Set().
 	GetAppCredentials(ctx context.Context, workspaceID, id string) (AppCredentials, error)
-	// DeleteApp removes an App.
+	// DeleteApp removes an App together with its installations, which another
+	// App could otherwise never take over. The memory store does not know them.
 	DeleteApp(ctx context.Context, workspaceID, id string) error
 }
 
