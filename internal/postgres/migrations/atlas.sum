@@ -1,6 +1,7 @@
-h1:OmXvguU4C3b1BA+U99iNGcbjtxGsxrOBezJO2h/p0hY=
+h1:s1YbcR/Tnx6pmRWSW//leDAtkK9zBbbaXFZ8H3wE5YA=
 20261227125108_init.sql h1:y1XgOl0xiT8P+axNI0ofApEdvouIZPvNGZUfWweC038=
 20261227162606_accounts.sql h1:9Jwxfl87Wp3C5f4+DekRAIQuWocyip0PqEBW9Pcl7dY=
 20261227163931_runtime_config.sql h1:+N7Azj02Jy7Z3nVxcCEgecFyfCna2NzwedRh7A4weZc=
 20261227165652_sessions.sql h1:bOOewI1ZvMF/iGsSN9tJvxRxOqBpo7Zbw/FjWVScTaQ=
 20261227172203_session_blobs.sql h1:10AbDk76CUURFjiMS6j3DglrswtPOMJH1pE4h6hC8yM=
+20261228010642_invocations.sql h1:s/CZfMxpXu3WYSnxF3l/b3VYSyjCyYEAKFkQSZFiT/0=

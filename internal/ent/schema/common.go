@@ -6,6 +6,9 @@
 //   - Every field a query filters, sorts or enforces uniqueness on is its own
 //     column. The rest of the message is kept in a payload column.
 //   - Strings that queries sort by are annotated byteOrder, to match Go's order.
+//   - In an index predicate, write OR rather than IN. PostgreSQL rewrites IN
+//     differently each time it reads its own output back, so the migration
+//     would never match the schema.
 //   - A foreign key, with ON DELETE CASCADE, only from rows that mean nothing
 //     without their parent, such as a workspace's members. Resources that refer
 //     to each other are guarded in the services, which name what still refers.

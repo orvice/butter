@@ -19,6 +19,10 @@ import (
 	"go.orx.me/apps/butter/internal/ent/configresource"
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
+	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/planediagnostic"
+	"go.orx.me/apps/butter/internal/ent/repocachefile"
+	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
@@ -93,6 +97,10 @@ func checkColumn(t, c string) error {
 			configresource.Table:        configresource.ValidColumn,
 			cryptomasterkey.Table:       cryptomasterkey.ValidColumn,
 			githost.Table:               githost.ValidColumn,
+			invocation.Table:            invocation.ValidColumn,
+			planediagnostic.Table:       planediagnostic.ValidColumn,
+			repocachefile.Table:         repocachefile.ValidColumn,
+			repocachesnapshot.Table:     repocachesnapshot.ValidColumn,
 			session.Table:               session.ValidColumn,
 			sessionblob.Table:           sessionblob.ValidColumn,
 			sessionevent.Table:          sessionevent.ValidColumn,

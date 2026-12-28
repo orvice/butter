@@ -166,6 +166,170 @@ var (
 		Columns:    GitHostsColumns,
 		PrimaryKey: []*schema.Column{GitHostsColumns[0]},
 	}
+	// InvocationsColumns holds the columns for the "invocations" table.
+	InvocationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "agent_name", Type: field.TypeString},
+		{Name: "agent_id", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "app_name", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString},
+		{Name: "request_id", Type: field.TypeString},
+		{Name: "started_at", Type: field.TypeTime},
+		{Name: "owner", Type: field.TypeString, Collation: "C"},
+		{Name: "plane_recovered", Type: field.TypeBool, Default: false},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// InvocationsTable holds the schema information for the "invocations" table.
+	InvocationsTable = &schema.Table{
+		Name:       "invocations",
+		Columns:    InvocationsColumns,
+		PrimaryKey: []*schema.Column{InvocationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "invocation_workspace_id_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[1], InvocationsColumns[9]},
+			},
+			{
+				Name:    "invocation_workspace_id_agent_name_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[1], InvocationsColumns[2], InvocationsColumns[9]},
+			},
+			{
+				Name:    "invocation_workspace_id_agent_id_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[1], InvocationsColumns[3], InvocationsColumns[9]},
+			},
+			{
+				Name:    "invocation_workspace_id_session_id_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[1], InvocationsColumns[4], InvocationsColumns[9]},
+			},
+			{
+				Name:    "invocation_workspace_id_user_id_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[1], InvocationsColumns[5], InvocationsColumns[9]},
+			},
+			{
+				Name:    "invocation_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[9]},
+			},
+			{
+				Name:    "invocation_workspace_id_request_id",
+				Unique:  true,
+				Columns: []*schema.Column{InvocationsColumns[1], InvocationsColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "request_id <> ''",
+				},
+			},
+			{
+				Name:    "invocation_owner",
+				Unique:  false,
+				Columns: []*schema.Column{InvocationsColumns[10]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'INVOCATION_STATUS_QUEUED' OR status = 'INVOCATION_STATUS_RUNNING'",
+				},
+			},
+		},
+	}
+	// PlaneDiagnosticsColumns holds the columns for the "plane_diagnostics" table.
+	PlaneDiagnosticsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString, Collation: "C"},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "installation_id", Type: field.TypeString},
+		{Name: "run_id", Type: field.TypeString},
+		{Name: "activity_id", Type: field.TypeString},
+		{Name: "workflow_id", Type: field.TypeString},
+		{Name: "class", Type: field.TypeString},
+		{Name: "summary", Type: field.TypeString},
+		{Name: "recoverable", Type: field.TypeBool},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// PlaneDiagnosticsTable holds the schema information for the "plane_diagnostics" table.
+	PlaneDiagnosticsTable = &schema.Table{
+		Name:       "plane_diagnostics",
+		Columns:    PlaneDiagnosticsColumns,
+		PrimaryKey: []*schema.Column{PlaneDiagnosticsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planediagnostic_workspace_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{PlaneDiagnosticsColumns[1], PlaneDiagnosticsColumns[2]},
+			},
+			{
+				Name:    "planediagnostic_workspace_id_app_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneDiagnosticsColumns[1], PlaneDiagnosticsColumns[3], PlaneDiagnosticsColumns[11]},
+			},
+			{
+				Name:    "planediagnostic_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneDiagnosticsColumns[12]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "expires_at IS NOT NULL",
+				},
+			},
+		},
+	}
+	// RepoCacheFilesColumns holds the columns for the "repo_cache_files" table.
+	RepoCacheFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "path", Type: field.TypeString, Collation: "C"},
+		{Name: "parent_path", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeInt32},
+		{Name: "size", Type: field.TypeInt64},
+		{Name: "content_hash", Type: field.TypeString},
+		{Name: "claimed", Type: field.TypeBool},
+		{Name: "content", Type: field.TypeBytes, Nullable: true},
+		{Name: "snapshot_id", Type: field.TypeString},
+	}
+	// RepoCacheFilesTable holds the schema information for the "repo_cache_files" table.
+	RepoCacheFilesTable = &schema.Table{
+		Name:       "repo_cache_files",
+		Columns:    RepoCacheFilesColumns,
+		PrimaryKey: []*schema.Column{RepoCacheFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "repo_cache_files_repo_cache_snapshots_files",
+				Columns:    []*schema.Column{RepoCacheFilesColumns[8]},
+				RefColumns: []*schema.Column{RepoCacheSnapshotsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "repocachefile_snapshot_id_path",
+				Unique:  true,
+				Columns: []*schema.Column{RepoCacheFilesColumns[8], RepoCacheFilesColumns[1]},
+			},
+			{
+				Name:    "repocachefile_snapshot_id_parent_path",
+				Unique:  false,
+				Columns: []*schema.Column{RepoCacheFilesColumns[8], RepoCacheFilesColumns[2]},
+			},
+		},
+	}
+	// RepoCacheSnapshotsColumns holds the columns for the "repo_cache_snapshots" table.
+	RepoCacheSnapshotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString, Unique: true},
+		{Name: "binding_key", Type: field.TypeString},
+		{Name: "commit_sha", Type: field.TypeString},
+	}
+	// RepoCacheSnapshotsTable holds the schema information for the "repo_cache_snapshots" table.
+	RepoCacheSnapshotsTable = &schema.Table{
+		Name:       "repo_cache_snapshots",
+		Columns:    RepoCacheSnapshotsColumns,
+		PrimaryKey: []*schema.Column{RepoCacheSnapshotsColumns[0]},
+	}
 	// AdkSessionsColumns holds the columns for the "adk_sessions" table.
 	AdkSessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -372,6 +536,10 @@ var (
 		ConfigResourcesTable,
 		CryptoMasterKeysTable,
 		GitHostsTable,
+		InvocationsTable,
+		PlaneDiagnosticsTable,
+		RepoCacheFilesTable,
+		RepoCacheSnapshotsTable,
 		AdkSessionsTable,
 		AdkBlobsTable,
 		AdkEventsTable,
@@ -403,6 +571,19 @@ func init() {
 	}
 	GitHostsTable.Annotation = &entsql.Annotation{
 		Table: "git_hosts",
+	}
+	InvocationsTable.Annotation = &entsql.Annotation{
+		Table: "invocations",
+	}
+	PlaneDiagnosticsTable.Annotation = &entsql.Annotation{
+		Table: "plane_diagnostics",
+	}
+	RepoCacheFilesTable.ForeignKeys[0].RefTable = RepoCacheSnapshotsTable
+	RepoCacheFilesTable.Annotation = &entsql.Annotation{
+		Table: "repo_cache_files",
+	}
+	RepoCacheSnapshotsTable.Annotation = &entsql.Annotation{
+		Table: "repo_cache_snapshots",
 	}
 	AdkSessionsTable.Annotation = &entsql.Annotation{
 		Table: "adk_sessions",

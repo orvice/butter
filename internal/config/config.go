@@ -49,6 +49,7 @@ type AppConfig struct {
 	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default), "memory", or "postgres" (in progress)
 	Postgres       PostgresConfig    `yaml:"postgres"`
 	Sessions       SessionsConfig    `yaml:"sessions"`
+	Invocations    InvocationsConfig `yaml:"invocations"`
 	WorkStation    WorkStationConfig `yaml:"work_station"`
 	Plane          PlaneConfig       `yaml:"plane"`
 }
@@ -116,8 +117,21 @@ type SessionsConfig struct {
 
 // EffectiveRetention returns how long an unused session is kept, or zero to
 // keep it forever.
-func (c SessionsConfig) EffectiveRetention() time.Duration {
-	days := c.RetentionDays
+func (c SessionsConfig) EffectiveRetention() time.Duration { return retention(c.RetentionDays) }
+
+// InvocationsConfig applies to the records of agent runs when storage_backend
+// is postgres.
+type InvocationsConfig struct {
+	// RetentionDays is how long the record of a run that ended is kept. Zero
+	// means 90; a negative value keeps records forever.
+	RetentionDays int `yaml:"retention_days"`
+}
+
+// EffectiveRetention returns how long a record is kept, or zero to keep it
+// forever.
+func (c InvocationsConfig) EffectiveRetention() time.Duration { return retention(c.RetentionDays) }
+
+func retention(days int) time.Duration {
 	if days == 0 {
 		days = 90
 	}
