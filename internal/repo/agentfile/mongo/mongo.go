@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"butterfly.orx.me/core/log"
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -218,7 +219,8 @@ func (s *Store) DeleteSpace(ctx context.Context, workspaceID, id string) error {
 	if res.DeletedCount == 0 {
 		return mapError("agent file space", workspaceID, id, mongo.ErrNoDocuments)
 	}
-	return s.content.Delete(ctx, keys)
+	s.deleteContent(ctx, keys)
+	return nil
 }
 
 func (s *Store) ListFiles(ctx context.Context, workspaceID, spaceID, pathPrefix string) ([]*agentsv1.AgentFile, error) {
@@ -299,6 +301,10 @@ func (s *Store) ReadFile(ctx context.Context, workspaceID, spaceID, p string, ve
 	return out, content, nil
 }
 
+// writeAttempts is how often WriteFile starts over because the file changed
+// meanwhile.
+const writeAttempts = 10
+
 func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content, contentType string, metadata map[string]string) (*agentsv1.AgentFile, error) {
 	clean, err := agentfile.NormalizePath(p)
 	if err != nil {
@@ -310,72 +316,82 @@ func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content,
 	if contentType == "" {
 		contentType = "text/plain; charset=utf-8"
 	}
-	now := timestamppb.New(time.Now().UTC())
-	file, err := s.GetFile(ctx, workspaceID, spaceID, clean)
-	version := int64(1)
-	if err != nil {
-		if !errors.Is(err, agentfile.ErrNotFound) {
-			return nil, err
-		}
-		file = &agentsv1.AgentFile{
-			Id:          uuid.NewString(),
-			WorkspaceId: workspaceID,
-			SpaceId:     spaceID,
-			Path:        clean,
-			CreatedAt:   now,
-		}
-	} else {
-		version = file.GetVersion() + 1
-	}
-	contentKey := fmt.Sprintf("agent-files/%s/%s/%s/%d", workspaceID, spaceID, file.GetId(), version)
+	// No other version has this key, so a write that loses to another one
+	// cannot replace its content.
+	contentKey := fmt.Sprintf("agent-files/%s/%s/%s", workspaceID, spaceID, uuid.NewString())
 	if err := s.content.Put(ctx, contentKey, content, contentType); err != nil {
 		return nil, err
 	}
-	file.ContentType = contentType
-	file.SizeBytes = int64(len([]byte(content)))
-	file.Version = version
-	file.Metadata = metadata
+	for range writeAttempts {
+		file, stored, err := s.advanceFile(ctx, workspaceID, spaceID, clean, func(file *agentsv1.AgentFile) {
+			file.ContentType = contentType
+			file.SizeBytes = int64(len(content))
+			file.Metadata = metadata
+		})
+		if err != nil {
+			return nil, err
+		}
+		if !stored {
+			continue
+		}
+		v := versionDoc{
+			ID:          compositeID(workspaceID, spaceID, clean, fmt.Sprintf("%d", file.GetVersion())),
+			WorkspaceID: workspaceID,
+			SpaceID:     spaceID,
+			FileID:      file.GetId(),
+			Path:        clean,
+			Version:     file.GetVersion(),
+			ContentKey:  contentKey,
+			ContentType: contentType,
+			SizeBytes:   int64(len(content)),
+			CreatedAt:   file.GetUpdatedAt().AsTime().Unix(),
+		}
+		if _, err := s.version.InsertOne(ctx, v); err != nil {
+			return nil, mapError("agent file version", workspaceID, v.ID, err)
+		}
+		return file, nil
+	}
+	return nil, fmt.Errorf("agent file %q (workspace %q): other writes kept changing it", spaceID+":"+clean, workspaceID)
+}
+
+// advanceFile takes the file to its next version, or creates it. It reports
+// false if another write did so first.
+func (s *Store) advanceFile(ctx context.Context, workspaceID, spaceID, clean string, change func(*agentsv1.AgentFile)) (*agentsv1.AgentFile, bool, error) {
+	id := compositeID(workspaceID, spaceID, clean)
+	now := timestamppb.New(time.Now().UTC())
+	file := &agentsv1.AgentFile{Id: uuid.NewString(), WorkspaceId: workspaceID, SpaceId: spaceID, Path: clean, CreatedAt: now}
+	var prev specDoc
+	err := s.files.FindOne(ctx, bson.M{"_id": id}).Decode(&prev)
+	exists := err == nil
+	if exists {
+		file = &agentsv1.AgentFile{}
+		if err := unmarshal(prev.Spec, file); err != nil {
+			return nil, false, fmt.Errorf("unmarshal agent file %q: %w", id, err)
+		}
+	} else if !errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, false, mapError("agent file", workspaceID, spaceID+":"+clean, err)
+	}
+	change(file)
+	file.Version++
 	file.UpdatedAt = now
 	spec, err := marshal(file)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	doc := specDoc{
-		ID:          compositeID(workspaceID, spaceID, clean),
-		WorkspaceID: workspaceID,
-		SpaceID:     spaceID,
-		Path:        clean,
-		Spec:        spec,
-	}
-	if version == 1 {
-		if _, err := s.files.InsertOne(ctx, doc); err != nil {
-			return nil, mapError("agent file", workspaceID, spaceID+":"+clean, err)
+	doc := specDoc{ID: id, WorkspaceID: workspaceID, SpaceID: spaceID, Path: clean, Spec: spec}
+	if !exists {
+		_, err := s.files.InsertOne(ctx, doc)
+		if mongo.IsDuplicateKeyError(err) {
+			return nil, false, nil
 		}
-	} else {
-		res, err := s.files.ReplaceOne(ctx, bson.M{"_id": doc.ID}, doc)
-		if err != nil {
-			return nil, mapError("agent file", workspaceID, spaceID+":"+clean, err)
-		}
-		if res.MatchedCount == 0 {
-			return nil, mapError("agent file", workspaceID, spaceID+":"+clean, mongo.ErrNoDocuments)
-		}
+		return file, err == nil, mapError("agent file", workspaceID, spaceID+":"+clean, err)
 	}
-	v := versionDoc{
-		ID:          compositeID(workspaceID, spaceID, clean, fmt.Sprintf("%d", version)),
-		WorkspaceID: workspaceID,
-		SpaceID:     spaceID,
-		FileID:      file.GetId(),
-		Path:        clean,
-		Version:     version,
-		ContentKey:  contentKey,
-		ContentType: contentType,
-		SizeBytes:   int64(len([]byte(content))),
-		CreatedAt:   now.AsTime().Unix(),
+	// The spec holds the version, so it only matches while nobody else wrote.
+	res, err := s.files.ReplaceOne(ctx, bson.M{"_id": id, "spec": prev.Spec}, doc)
+	if err != nil {
+		return nil, false, mapError("agent file", workspaceID, spaceID+":"+clean, err)
 	}
-	if _, err := s.version.InsertOne(ctx, v); err != nil {
-		return nil, mapError("agent file version", workspaceID, v.ID, err)
-	}
-	return cloneFile(file), nil
+	return file, res.MatchedCount > 0, nil
 }
 
 func (s *Store) DeleteFile(ctx context.Context, workspaceID, spaceID, p string) error {
@@ -400,7 +416,8 @@ func (s *Store) DeleteFile(ctx context.Context, workspaceID, spaceID, p string) 
 	if res.DeletedCount == 0 {
 		return mapError("agent file", workspaceID, spaceID+":"+clean, mongo.ErrNoDocuments)
 	}
-	return s.content.Delete(ctx, keys)
+	s.deleteContent(ctx, keys)
+	return nil
 }
 
 func (s *Store) SearchFiles(ctx context.Context, workspaceID, spaceID, query string, limit int) ([]*agentsv1.AgentFileSearchResult, error) {
@@ -421,19 +438,24 @@ func (s *Store) SearchFiles(ctx context.Context, workspaceID, spaceID, query str
 		if err != nil {
 			return nil, err
 		}
-		idx := strings.Index(strings.ToLower(content), query)
-		if idx < 0 {
+		snippet, ok := agentfile.Match(content, query)
+		if !ok {
 			continue
 		}
-		out = append(out, &agentsv1.AgentFileSearchResult{
-			File:     file,
-			Snippets: []string{snippet(content, idx, len(query))},
-		})
+		out = append(out, &agentsv1.AgentFileSearchResult{File: file, Snippets: []string{snippet}})
 		if len(out) >= limit {
 			break
 		}
 	}
 	return out, nil
+}
+
+// deleteContent deletes the text of files that are already gone. Failing the
+// deletion for it would not help: trying again finds no file.
+func (s *Store) deleteContent(ctx context.Context, keys []string) {
+	if err := s.content.Delete(ctx, keys); err != nil {
+		log.FromContext(ctx).Warn("agent files deleted, but their text stays in the object store", "content_keys", keys, "err", err)
+	}
 }
 
 func (s *Store) contentKeys(ctx context.Context, workspaceID, spaceID, p string) ([]string, error) {
@@ -455,18 +477,6 @@ func (s *Store) contentKeys(ctx context.Context, workspaceID, spaceID, p string)
 		keys = append(keys, v.ContentKey)
 	}
 	return keys, nil
-}
-
-func snippet(content string, idx, queryLen int) string {
-	start := idx - 80
-	if start < 0 {
-		start = 0
-	}
-	end := idx + queryLen + 80
-	if end > len(content) {
-		end = len(content)
-	}
-	return content[start:end]
 }
 
 var _ agentfile.Repository = (*Store)(nil)

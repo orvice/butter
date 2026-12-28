@@ -12,6 +12,18 @@ type APIToken func(*sql.Selector)
 // Agent is the predicate function for agent builders.
 type Agent func(*sql.Selector)
 
+// AgentContentSnapshot is the predicate function for agentcontentsnapshot builders.
+type AgentContentSnapshot func(*sql.Selector)
+
+// AgentFile is the predicate function for agentfile builders.
+type AgentFile func(*sql.Selector)
+
+// AgentFileSpace is the predicate function for agentfilespace builders.
+type AgentFileSpace func(*sql.Selector)
+
+// AgentFileVersion is the predicate function for agentfileversion builders.
+type AgentFileVersion func(*sql.Selector)
+
 // BarkDestination is the predicate function for barkdestination builders.
 type BarkDestination func(*sql.Selector)
 
@@ -29,6 +41,9 @@ type GitHost func(*sql.Selector)
 
 // Invocation is the predicate function for invocation builders.
 type Invocation func(*sql.Selector)
+
+// MCPOAuthConnection is the predicate function for mcpoauthconnection builders.
+type MCPOAuthConnection func(*sql.Selector)
 
 // PlaneDiagnostic is the predicate function for planediagnostic builders.
 type PlaneDiagnostic func(*sql.Selector)
@@ -48,6 +63,12 @@ type SessionBlob func(*sql.Selector)
 // SessionEvent is the predicate function for sessionevent builders.
 type SessionEvent func(*sql.Selector)
 
+// Skill is the predicate function for skill builders.
+type Skill func(*sql.Selector)
+
+// SkillResource is the predicate function for skillresource builders.
+type SkillResource func(*sql.Selector)
+
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
 
@@ -59,3 +80,6 @@ type WorkspaceMember func(*sql.Selector)
 
 // WorkspaceMemoryConfig is the predicate function for workspacememoryconfig builders.
 type WorkspaceMemoryConfig func(*sql.Selector)
+
+// WorkspaceRepoBinding is the predicate function for workspacerepobinding builders.
+type WorkspaceRepoBinding func(*sql.Selector)

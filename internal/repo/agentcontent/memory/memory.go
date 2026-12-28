@@ -4,6 +4,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"go.orx.me/apps/butter/internal/agentcontent"
@@ -24,6 +25,9 @@ func New() *Store {
 func (s *Store) EnsureIndexes(context.Context) error { return nil }
 
 func (s *Store) PutSnapshot(_ context.Context, workspaceID string, snapshot agentcontent.Snapshot) error {
+	if workspaceID == "" || snapshot.CommitSHA == "" {
+		return errors.New("workspace ID and commit SHA are required")
+	}
 	cp := agentcontent.Snapshot{
 		CommitSHA: snapshot.CommitSHA,
 		Entries:   make(map[string]agentcontent.AgentContent, len(snapshot.Entries)),

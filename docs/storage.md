@@ -125,6 +125,11 @@ Metadata for file spaces and files is stored in MongoDB when
 `storage_backend: mongo`; file contents are versioned in S3. In memory mode,
 both metadata and contents are process-local.
 
+The S3 credentials must be allowed to delete objects. If S3 refuses, the MongoDB
+backend deletes the file, logs a warning and leaves its text in the bucket; the
+PostgreSQL backend fails the deletion and keeps the file. The same goes for the
+files of skills.
+
 Agent mount example (the runtime Agent configuration is persisted through
 `AgentService`; the top-level YAML `agents` block is not a configuration input):
 
@@ -162,6 +167,10 @@ sessions:
   key_prefix: "sessions"      # optional; used by nothing else in the bucket
   retention_days: 90          # default; a negative value keeps sessions forever
 ```
+
+It also requires `skills.s3_bucket` and `agent_files.s3_bucket`, since content in
+memory would be gone after a restart. All three may name the same
+`store.s3.<key>` if their `key_prefix` differs.
 
 A session is deleted once it has had no message for `retention_days`. Members
 of a Telegram group share their messages, which are deleted with the last

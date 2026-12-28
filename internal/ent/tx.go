@@ -18,6 +18,14 @@ type Tx struct {
 	APIToken *APITokenClient
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
+	// AgentContentSnapshot is the client for interacting with the AgentContentSnapshot builders.
+	AgentContentSnapshot *AgentContentSnapshotClient
+	// AgentFile is the client for interacting with the AgentFile builders.
+	AgentFile *AgentFileClient
+	// AgentFileSpace is the client for interacting with the AgentFileSpace builders.
+	AgentFileSpace *AgentFileSpaceClient
+	// AgentFileVersion is the client for interacting with the AgentFileVersion builders.
+	AgentFileVersion *AgentFileVersionClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -30,6 +38,8 @@ type Tx struct {
 	GitHost *GitHostClient
 	// Invocation is the client for interacting with the Invocation builders.
 	Invocation *InvocationClient
+	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
+	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
@@ -42,6 +52,10 @@ type Tx struct {
 	SessionBlob *SessionBlobClient
 	// SessionEvent is the client for interacting with the SessionEvent builders.
 	SessionEvent *SessionEventClient
+	// Skill is the client for interacting with the Skill builders.
+	Skill *SkillClient
+	// SkillResource is the client for interacting with the SkillResource builders.
+	SkillResource *SkillResourceClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -50,6 +64,8 @@ type Tx struct {
 	WorkspaceMember *WorkspaceMemberClient
 	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
 	WorkspaceMemoryConfig *WorkspaceMemoryConfigClient
+	// WorkspaceRepoBinding is the client for interacting with the WorkspaceRepoBinding builders.
+	WorkspaceRepoBinding *WorkspaceRepoBindingClient
 
 	// lazily loaded.
 	client     *Client
@@ -183,22 +199,30 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.Agent = NewAgentClient(tx.config)
+	tx.AgentContentSnapshot = NewAgentContentSnapshotClient(tx.config)
+	tx.AgentFile = NewAgentFileClient(tx.config)
+	tx.AgentFileSpace = NewAgentFileSpaceClient(tx.config)
+	tx.AgentFileVersion = NewAgentFileVersionClient(tx.config)
 	tx.BarkDestination = NewBarkDestinationClient(tx.config)
 	tx.ButterBox = NewButterBoxClient(tx.config)
 	tx.ConfigResource = NewConfigResourceClient(tx.config)
 	tx.CryptoMasterKey = NewCryptoMasterKeyClient(tx.config)
 	tx.GitHost = NewGitHostClient(tx.config)
 	tx.Invocation = NewInvocationClient(tx.config)
+	tx.MCPOAuthConnection = NewMCPOAuthConnectionClient(tx.config)
 	tx.PlaneDiagnostic = NewPlaneDiagnosticClient(tx.config)
 	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
 	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SessionBlob = NewSessionBlobClient(tx.config)
 	tx.SessionEvent = NewSessionEventClient(tx.config)
+	tx.Skill = NewSkillClient(tx.config)
+	tx.SkillResource = NewSkillResourceClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)
 	tx.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(tx.config)
+	tx.WorkspaceRepoBinding = NewWorkspaceRepoBindingClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

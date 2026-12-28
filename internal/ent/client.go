@@ -16,6 +16,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"go.orx.me/apps/butter/internal/ent/agent"
+	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
+	"go.orx.me/apps/butter/internal/ent/agentfile"
+	"go.orx.me/apps/butter/internal/ent/agentfilespace"
+	"go.orx.me/apps/butter/internal/ent/agentfileversion"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
@@ -23,16 +27,20 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
+	"go.orx.me/apps/butter/internal/ent/skill"
+	"go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
+	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 
 	stdsql "database/sql"
 )
@@ -46,6 +54,14 @@ type Client struct {
 	APIToken *APITokenClient
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
+	// AgentContentSnapshot is the client for interacting with the AgentContentSnapshot builders.
+	AgentContentSnapshot *AgentContentSnapshotClient
+	// AgentFile is the client for interacting with the AgentFile builders.
+	AgentFile *AgentFileClient
+	// AgentFileSpace is the client for interacting with the AgentFileSpace builders.
+	AgentFileSpace *AgentFileSpaceClient
+	// AgentFileVersion is the client for interacting with the AgentFileVersion builders.
+	AgentFileVersion *AgentFileVersionClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -58,6 +74,8 @@ type Client struct {
 	GitHost *GitHostClient
 	// Invocation is the client for interacting with the Invocation builders.
 	Invocation *InvocationClient
+	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
+	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
@@ -70,6 +88,10 @@ type Client struct {
 	SessionBlob *SessionBlobClient
 	// SessionEvent is the client for interacting with the SessionEvent builders.
 	SessionEvent *SessionEventClient
+	// Skill is the client for interacting with the Skill builders.
+	Skill *SkillClient
+	// SkillResource is the client for interacting with the SkillResource builders.
+	SkillResource *SkillResourceClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -78,6 +100,8 @@ type Client struct {
 	WorkspaceMember *WorkspaceMemberClient
 	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
 	WorkspaceMemoryConfig *WorkspaceMemoryConfigClient
+	// WorkspaceRepoBinding is the client for interacting with the WorkspaceRepoBinding builders.
+	WorkspaceRepoBinding *WorkspaceRepoBindingClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -91,22 +115,30 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIToken = NewAPITokenClient(c.config)
 	c.Agent = NewAgentClient(c.config)
+	c.AgentContentSnapshot = NewAgentContentSnapshotClient(c.config)
+	c.AgentFile = NewAgentFileClient(c.config)
+	c.AgentFileSpace = NewAgentFileSpaceClient(c.config)
+	c.AgentFileVersion = NewAgentFileVersionClient(c.config)
 	c.BarkDestination = NewBarkDestinationClient(c.config)
 	c.ButterBox = NewButterBoxClient(c.config)
 	c.ConfigResource = NewConfigResourceClient(c.config)
 	c.CryptoMasterKey = NewCryptoMasterKeyClient(c.config)
 	c.GitHost = NewGitHostClient(c.config)
 	c.Invocation = NewInvocationClient(c.config)
+	c.MCPOAuthConnection = NewMCPOAuthConnectionClient(c.config)
 	c.PlaneDiagnostic = NewPlaneDiagnosticClient(c.config)
 	c.RepoCacheFile = NewRepoCacheFileClient(c.config)
 	c.RepoCacheSnapshot = NewRepoCacheSnapshotClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.SessionBlob = NewSessionBlobClient(c.config)
 	c.SessionEvent = NewSessionEventClient(c.config)
+	c.Skill = NewSkillClient(c.config)
+	c.SkillResource = NewSkillResourceClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
 	c.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(c.config)
+	c.WorkspaceRepoBinding = NewWorkspaceRepoBindingClient(c.config)
 }
 
 type (
@@ -201,22 +233,30 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:                cfg,
 		APIToken:              NewAPITokenClient(cfg),
 		Agent:                 NewAgentClient(cfg),
+		AgentContentSnapshot:  NewAgentContentSnapshotClient(cfg),
+		AgentFile:             NewAgentFileClient(cfg),
+		AgentFileSpace:        NewAgentFileSpaceClient(cfg),
+		AgentFileVersion:      NewAgentFileVersionClient(cfg),
 		BarkDestination:       NewBarkDestinationClient(cfg),
 		ButterBox:             NewButterBoxClient(cfg),
 		ConfigResource:        NewConfigResourceClient(cfg),
 		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
 		GitHost:               NewGitHostClient(cfg),
 		Invocation:            NewInvocationClient(cfg),
+		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
 		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
 		RepoCacheFile:         NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
 		Session:               NewSessionClient(cfg),
 		SessionBlob:           NewSessionBlobClient(cfg),
 		SessionEvent:          NewSessionEventClient(cfg),
+		Skill:                 NewSkillClient(cfg),
+		SkillResource:         NewSkillResourceClient(cfg),
 		User:                  NewUserClient(cfg),
 		Workspace:             NewWorkspaceClient(cfg),
 		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig: NewWorkspaceMemoryConfigClient(cfg),
+		WorkspaceRepoBinding:  NewWorkspaceRepoBindingClient(cfg),
 	}, nil
 }
 
@@ -238,22 +278,30 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:                cfg,
 		APIToken:              NewAPITokenClient(cfg),
 		Agent:                 NewAgentClient(cfg),
+		AgentContentSnapshot:  NewAgentContentSnapshotClient(cfg),
+		AgentFile:             NewAgentFileClient(cfg),
+		AgentFileSpace:        NewAgentFileSpaceClient(cfg),
+		AgentFileVersion:      NewAgentFileVersionClient(cfg),
 		BarkDestination:       NewBarkDestinationClient(cfg),
 		ButterBox:             NewButterBoxClient(cfg),
 		ConfigResource:        NewConfigResourceClient(cfg),
 		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
 		GitHost:               NewGitHostClient(cfg),
 		Invocation:            NewInvocationClient(cfg),
+		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
 		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
 		RepoCacheFile:         NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
 		Session:               NewSessionClient(cfg),
 		SessionBlob:           NewSessionBlobClient(cfg),
 		SessionEvent:          NewSessionEventClient(cfg),
+		Skill:                 NewSkillClient(cfg),
+		SkillResource:         NewSkillResourceClient(cfg),
 		User:                  NewUserClient(cfg),
 		Workspace:             NewWorkspaceClient(cfg),
 		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig: NewWorkspaceMemoryConfigClient(cfg),
+		WorkspaceRepoBinding:  NewWorkspaceRepoBindingClient(cfg),
 	}, nil
 }
 
@@ -283,10 +331,12 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIToken, c.Agent, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.PlaneDiagnostic, c.RepoCacheFile,
-		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.User,
-		c.Workspace, c.WorkspaceMember, c.WorkspaceMemoryConfig,
+		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
+		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
+		c.CryptoMasterKey, c.GitHost, c.Invocation, c.MCPOAuthConnection,
+		c.PlaneDiagnostic, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.User, c.Workspace,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
 	}
@@ -296,10 +346,12 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIToken, c.Agent, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.PlaneDiagnostic, c.RepoCacheFile,
-		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.User,
-		c.Workspace, c.WorkspaceMember, c.WorkspaceMemoryConfig,
+		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
+		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
+		c.CryptoMasterKey, c.GitHost, c.Invocation, c.MCPOAuthConnection,
+		c.PlaneDiagnostic, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.User, c.Workspace,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -312,6 +364,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.APIToken.mutate(ctx, m)
 	case *AgentMutation:
 		return c.Agent.mutate(ctx, m)
+	case *AgentContentSnapshotMutation:
+		return c.AgentContentSnapshot.mutate(ctx, m)
+	case *AgentFileMutation:
+		return c.AgentFile.mutate(ctx, m)
+	case *AgentFileSpaceMutation:
+		return c.AgentFileSpace.mutate(ctx, m)
+	case *AgentFileVersionMutation:
+		return c.AgentFileVersion.mutate(ctx, m)
 	case *BarkDestinationMutation:
 		return c.BarkDestination.mutate(ctx, m)
 	case *ButterBoxMutation:
@@ -324,6 +384,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GitHost.mutate(ctx, m)
 	case *InvocationMutation:
 		return c.Invocation.mutate(ctx, m)
+	case *MCPOAuthConnectionMutation:
+		return c.MCPOAuthConnection.mutate(ctx, m)
 	case *PlaneDiagnosticMutation:
 		return c.PlaneDiagnostic.mutate(ctx, m)
 	case *RepoCacheFileMutation:
@@ -336,6 +398,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SessionBlob.mutate(ctx, m)
 	case *SessionEventMutation:
 		return c.SessionEvent.mutate(ctx, m)
+	case *SkillMutation:
+		return c.Skill.mutate(ctx, m)
+	case *SkillResourceMutation:
+		return c.SkillResource.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	case *WorkspaceMutation:
@@ -344,6 +410,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WorkspaceMember.mutate(ctx, m)
 	case *WorkspaceMemoryConfigMutation:
 		return c.WorkspaceMemoryConfig.mutate(ctx, m)
+	case *WorkspaceRepoBindingMutation:
+		return c.WorkspaceRepoBinding.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -612,6 +680,602 @@ func (c *AgentClient) mutate(ctx context.Context, m *AgentMutation) (Value, erro
 		return (&AgentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Agent mutation op: %q", m.Op())
+	}
+}
+
+// AgentContentSnapshotClient is a client for the AgentContentSnapshot schema.
+type AgentContentSnapshotClient struct {
+	config
+}
+
+// NewAgentContentSnapshotClient returns a client for the AgentContentSnapshot from the given config.
+func NewAgentContentSnapshotClient(c config) *AgentContentSnapshotClient {
+	return &AgentContentSnapshotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentcontentsnapshot.Hooks(f(g(h())))`.
+func (c *AgentContentSnapshotClient) Use(hooks ...Hook) {
+	c.hooks.AgentContentSnapshot = append(c.hooks.AgentContentSnapshot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentcontentsnapshot.Intercept(f(g(h())))`.
+func (c *AgentContentSnapshotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentContentSnapshot = append(c.inters.AgentContentSnapshot, interceptors...)
+}
+
+// Create returns a builder for creating a AgentContentSnapshot entity.
+func (c *AgentContentSnapshotClient) Create() *AgentContentSnapshotCreate {
+	mutation := newAgentContentSnapshotMutation(c.config, OpCreate)
+	return &AgentContentSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentContentSnapshot entities.
+func (c *AgentContentSnapshotClient) CreateBulk(builders ...*AgentContentSnapshotCreate) *AgentContentSnapshotCreateBulk {
+	return &AgentContentSnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentContentSnapshotClient) MapCreateBulk(slice any, setFunc func(*AgentContentSnapshotCreate, int)) *AgentContentSnapshotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentContentSnapshotCreateBulk{err: fmt.Errorf("calling to AgentContentSnapshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentContentSnapshotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentContentSnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentContentSnapshot.
+func (c *AgentContentSnapshotClient) Update() *AgentContentSnapshotUpdate {
+	mutation := newAgentContentSnapshotMutation(c.config, OpUpdate)
+	return &AgentContentSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentContentSnapshotClient) UpdateOne(_m *AgentContentSnapshot) *AgentContentSnapshotUpdateOne {
+	mutation := newAgentContentSnapshotMutation(c.config, OpUpdateOne, withAgentContentSnapshot(_m))
+	return &AgentContentSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentContentSnapshotClient) UpdateOneID(id int) *AgentContentSnapshotUpdateOne {
+	mutation := newAgentContentSnapshotMutation(c.config, OpUpdateOne, withAgentContentSnapshotID(id))
+	return &AgentContentSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentContentSnapshot.
+func (c *AgentContentSnapshotClient) Delete() *AgentContentSnapshotDelete {
+	mutation := newAgentContentSnapshotMutation(c.config, OpDelete)
+	return &AgentContentSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentContentSnapshotClient) DeleteOne(_m *AgentContentSnapshot) *AgentContentSnapshotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentContentSnapshotClient) DeleteOneID(id int) *AgentContentSnapshotDeleteOne {
+	builder := c.Delete().Where(agentcontentsnapshot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentContentSnapshotDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentContentSnapshot.
+func (c *AgentContentSnapshotClient) Query() *AgentContentSnapshotQuery {
+	return &AgentContentSnapshotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentContentSnapshot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentContentSnapshot entity by its id.
+func (c *AgentContentSnapshotClient) Get(ctx context.Context, id int) (*AgentContentSnapshot, error) {
+	return c.Query().Where(agentcontentsnapshot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentContentSnapshotClient) GetX(ctx context.Context, id int) *AgentContentSnapshot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AgentContentSnapshotClient) Hooks() []Hook {
+	return c.hooks.AgentContentSnapshot
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentContentSnapshotClient) Interceptors() []Interceptor {
+	return c.inters.AgentContentSnapshot
+}
+
+func (c *AgentContentSnapshotClient) mutate(ctx context.Context, m *AgentContentSnapshotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentContentSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentContentSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentContentSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentContentSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentContentSnapshot mutation op: %q", m.Op())
+	}
+}
+
+// AgentFileClient is a client for the AgentFile schema.
+type AgentFileClient struct {
+	config
+}
+
+// NewAgentFileClient returns a client for the AgentFile from the given config.
+func NewAgentFileClient(c config) *AgentFileClient {
+	return &AgentFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentfile.Hooks(f(g(h())))`.
+func (c *AgentFileClient) Use(hooks ...Hook) {
+	c.hooks.AgentFile = append(c.hooks.AgentFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentfile.Intercept(f(g(h())))`.
+func (c *AgentFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentFile = append(c.inters.AgentFile, interceptors...)
+}
+
+// Create returns a builder for creating a AgentFile entity.
+func (c *AgentFileClient) Create() *AgentFileCreate {
+	mutation := newAgentFileMutation(c.config, OpCreate)
+	return &AgentFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentFile entities.
+func (c *AgentFileClient) CreateBulk(builders ...*AgentFileCreate) *AgentFileCreateBulk {
+	return &AgentFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentFileClient) MapCreateBulk(slice any, setFunc func(*AgentFileCreate, int)) *AgentFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentFileCreateBulk{err: fmt.Errorf("calling to AgentFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentFile.
+func (c *AgentFileClient) Update() *AgentFileUpdate {
+	mutation := newAgentFileMutation(c.config, OpUpdate)
+	return &AgentFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentFileClient) UpdateOne(_m *AgentFile) *AgentFileUpdateOne {
+	mutation := newAgentFileMutation(c.config, OpUpdateOne, withAgentFile(_m))
+	return &AgentFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentFileClient) UpdateOneID(id string) *AgentFileUpdateOne {
+	mutation := newAgentFileMutation(c.config, OpUpdateOne, withAgentFileID(id))
+	return &AgentFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentFile.
+func (c *AgentFileClient) Delete() *AgentFileDelete {
+	mutation := newAgentFileMutation(c.config, OpDelete)
+	return &AgentFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentFileClient) DeleteOne(_m *AgentFile) *AgentFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentFileClient) DeleteOneID(id string) *AgentFileDeleteOne {
+	builder := c.Delete().Where(agentfile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentFileDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentFile.
+func (c *AgentFileClient) Query() *AgentFileQuery {
+	return &AgentFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentFile entity by its id.
+func (c *AgentFileClient) Get(ctx context.Context, id string) (*AgentFile, error) {
+	return c.Query().Where(agentfile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentFileClient) GetX(ctx context.Context, id string) *AgentFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySpace queries the space edge of a AgentFile.
+func (c *AgentFileClient) QuerySpace(_m *AgentFile) *AgentFileSpaceQuery {
+	query := (&AgentFileSpaceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agentfile.Table, agentfile.FieldID, id),
+			sqlgraph.To(agentfilespace.Table, agentfilespace.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, agentfile.SpaceTable, agentfile.SpaceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryVersions queries the versions edge of a AgentFile.
+func (c *AgentFileClient) QueryVersions(_m *AgentFile) *AgentFileVersionQuery {
+	query := (&AgentFileVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agentfile.Table, agentfile.FieldID, id),
+			sqlgraph.To(agentfileversion.Table, agentfileversion.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, agentfile.VersionsTable, agentfile.VersionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentFileClient) Hooks() []Hook {
+	return c.hooks.AgentFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentFileClient) Interceptors() []Interceptor {
+	return c.inters.AgentFile
+}
+
+func (c *AgentFileClient) mutate(ctx context.Context, m *AgentFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentFile mutation op: %q", m.Op())
+	}
+}
+
+// AgentFileSpaceClient is a client for the AgentFileSpace schema.
+type AgentFileSpaceClient struct {
+	config
+}
+
+// NewAgentFileSpaceClient returns a client for the AgentFileSpace from the given config.
+func NewAgentFileSpaceClient(c config) *AgentFileSpaceClient {
+	return &AgentFileSpaceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentfilespace.Hooks(f(g(h())))`.
+func (c *AgentFileSpaceClient) Use(hooks ...Hook) {
+	c.hooks.AgentFileSpace = append(c.hooks.AgentFileSpace, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentfilespace.Intercept(f(g(h())))`.
+func (c *AgentFileSpaceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentFileSpace = append(c.inters.AgentFileSpace, interceptors...)
+}
+
+// Create returns a builder for creating a AgentFileSpace entity.
+func (c *AgentFileSpaceClient) Create() *AgentFileSpaceCreate {
+	mutation := newAgentFileSpaceMutation(c.config, OpCreate)
+	return &AgentFileSpaceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentFileSpace entities.
+func (c *AgentFileSpaceClient) CreateBulk(builders ...*AgentFileSpaceCreate) *AgentFileSpaceCreateBulk {
+	return &AgentFileSpaceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentFileSpaceClient) MapCreateBulk(slice any, setFunc func(*AgentFileSpaceCreate, int)) *AgentFileSpaceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentFileSpaceCreateBulk{err: fmt.Errorf("calling to AgentFileSpaceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentFileSpaceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentFileSpaceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentFileSpace.
+func (c *AgentFileSpaceClient) Update() *AgentFileSpaceUpdate {
+	mutation := newAgentFileSpaceMutation(c.config, OpUpdate)
+	return &AgentFileSpaceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentFileSpaceClient) UpdateOne(_m *AgentFileSpace) *AgentFileSpaceUpdateOne {
+	mutation := newAgentFileSpaceMutation(c.config, OpUpdateOne, withAgentFileSpace(_m))
+	return &AgentFileSpaceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentFileSpaceClient) UpdateOneID(id int) *AgentFileSpaceUpdateOne {
+	mutation := newAgentFileSpaceMutation(c.config, OpUpdateOne, withAgentFileSpaceID(id))
+	return &AgentFileSpaceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentFileSpace.
+func (c *AgentFileSpaceClient) Delete() *AgentFileSpaceDelete {
+	mutation := newAgentFileSpaceMutation(c.config, OpDelete)
+	return &AgentFileSpaceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentFileSpaceClient) DeleteOne(_m *AgentFileSpace) *AgentFileSpaceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentFileSpaceClient) DeleteOneID(id int) *AgentFileSpaceDeleteOne {
+	builder := c.Delete().Where(agentfilespace.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentFileSpaceDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentFileSpace.
+func (c *AgentFileSpaceClient) Query() *AgentFileSpaceQuery {
+	return &AgentFileSpaceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentFileSpace},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentFileSpace entity by its id.
+func (c *AgentFileSpaceClient) Get(ctx context.Context, id int) (*AgentFileSpace, error) {
+	return c.Query().Where(agentfilespace.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentFileSpaceClient) GetX(ctx context.Context, id int) *AgentFileSpace {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryFiles queries the files edge of a AgentFileSpace.
+func (c *AgentFileSpaceClient) QueryFiles(_m *AgentFileSpace) *AgentFileQuery {
+	query := (&AgentFileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agentfilespace.Table, agentfilespace.FieldID, id),
+			sqlgraph.To(agentfile.Table, agentfile.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, agentfilespace.FilesTable, agentfilespace.FilesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentFileSpaceClient) Hooks() []Hook {
+	return c.hooks.AgentFileSpace
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentFileSpaceClient) Interceptors() []Interceptor {
+	return c.inters.AgentFileSpace
+}
+
+func (c *AgentFileSpaceClient) mutate(ctx context.Context, m *AgentFileSpaceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentFileSpaceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentFileSpaceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentFileSpaceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentFileSpaceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentFileSpace mutation op: %q", m.Op())
+	}
+}
+
+// AgentFileVersionClient is a client for the AgentFileVersion schema.
+type AgentFileVersionClient struct {
+	config
+}
+
+// NewAgentFileVersionClient returns a client for the AgentFileVersion from the given config.
+func NewAgentFileVersionClient(c config) *AgentFileVersionClient {
+	return &AgentFileVersionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentfileversion.Hooks(f(g(h())))`.
+func (c *AgentFileVersionClient) Use(hooks ...Hook) {
+	c.hooks.AgentFileVersion = append(c.hooks.AgentFileVersion, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentfileversion.Intercept(f(g(h())))`.
+func (c *AgentFileVersionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentFileVersion = append(c.inters.AgentFileVersion, interceptors...)
+}
+
+// Create returns a builder for creating a AgentFileVersion entity.
+func (c *AgentFileVersionClient) Create() *AgentFileVersionCreate {
+	mutation := newAgentFileVersionMutation(c.config, OpCreate)
+	return &AgentFileVersionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentFileVersion entities.
+func (c *AgentFileVersionClient) CreateBulk(builders ...*AgentFileVersionCreate) *AgentFileVersionCreateBulk {
+	return &AgentFileVersionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentFileVersionClient) MapCreateBulk(slice any, setFunc func(*AgentFileVersionCreate, int)) *AgentFileVersionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentFileVersionCreateBulk{err: fmt.Errorf("calling to AgentFileVersionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentFileVersionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentFileVersionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentFileVersion.
+func (c *AgentFileVersionClient) Update() *AgentFileVersionUpdate {
+	mutation := newAgentFileVersionMutation(c.config, OpUpdate)
+	return &AgentFileVersionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentFileVersionClient) UpdateOne(_m *AgentFileVersion) *AgentFileVersionUpdateOne {
+	mutation := newAgentFileVersionMutation(c.config, OpUpdateOne, withAgentFileVersion(_m))
+	return &AgentFileVersionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentFileVersionClient) UpdateOneID(id int) *AgentFileVersionUpdateOne {
+	mutation := newAgentFileVersionMutation(c.config, OpUpdateOne, withAgentFileVersionID(id))
+	return &AgentFileVersionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentFileVersion.
+func (c *AgentFileVersionClient) Delete() *AgentFileVersionDelete {
+	mutation := newAgentFileVersionMutation(c.config, OpDelete)
+	return &AgentFileVersionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentFileVersionClient) DeleteOne(_m *AgentFileVersion) *AgentFileVersionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentFileVersionClient) DeleteOneID(id int) *AgentFileVersionDeleteOne {
+	builder := c.Delete().Where(agentfileversion.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentFileVersionDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentFileVersion.
+func (c *AgentFileVersionClient) Query() *AgentFileVersionQuery {
+	return &AgentFileVersionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentFileVersion},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentFileVersion entity by its id.
+func (c *AgentFileVersionClient) Get(ctx context.Context, id int) (*AgentFileVersion, error) {
+	return c.Query().Where(agentfileversion.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentFileVersionClient) GetX(ctx context.Context, id int) *AgentFileVersion {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryFile queries the file edge of a AgentFileVersion.
+func (c *AgentFileVersionClient) QueryFile(_m *AgentFileVersion) *AgentFileQuery {
+	query := (&AgentFileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agentfileversion.Table, agentfileversion.FieldID, id),
+			sqlgraph.To(agentfile.Table, agentfile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, agentfileversion.FileTable, agentfileversion.FileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentFileVersionClient) Hooks() []Hook {
+	return c.hooks.AgentFileVersion
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentFileVersionClient) Interceptors() []Interceptor {
+	return c.inters.AgentFileVersion
+}
+
+func (c *AgentFileVersionClient) mutate(ctx context.Context, m *AgentFileVersionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentFileVersionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentFileVersionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentFileVersionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentFileVersionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentFileVersion mutation op: %q", m.Op())
 	}
 }
 
@@ -1410,6 +2074,139 @@ func (c *InvocationClient) mutate(ctx context.Context, m *InvocationMutation) (V
 		return (&InvocationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Invocation mutation op: %q", m.Op())
+	}
+}
+
+// MCPOAuthConnectionClient is a client for the MCPOAuthConnection schema.
+type MCPOAuthConnectionClient struct {
+	config
+}
+
+// NewMCPOAuthConnectionClient returns a client for the MCPOAuthConnection from the given config.
+func NewMCPOAuthConnectionClient(c config) *MCPOAuthConnectionClient {
+	return &MCPOAuthConnectionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mcpoauthconnection.Hooks(f(g(h())))`.
+func (c *MCPOAuthConnectionClient) Use(hooks ...Hook) {
+	c.hooks.MCPOAuthConnection = append(c.hooks.MCPOAuthConnection, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mcpoauthconnection.Intercept(f(g(h())))`.
+func (c *MCPOAuthConnectionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MCPOAuthConnection = append(c.inters.MCPOAuthConnection, interceptors...)
+}
+
+// Create returns a builder for creating a MCPOAuthConnection entity.
+func (c *MCPOAuthConnectionClient) Create() *MCPOAuthConnectionCreate {
+	mutation := newMCPOAuthConnectionMutation(c.config, OpCreate)
+	return &MCPOAuthConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MCPOAuthConnection entities.
+func (c *MCPOAuthConnectionClient) CreateBulk(builders ...*MCPOAuthConnectionCreate) *MCPOAuthConnectionCreateBulk {
+	return &MCPOAuthConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MCPOAuthConnectionClient) MapCreateBulk(slice any, setFunc func(*MCPOAuthConnectionCreate, int)) *MCPOAuthConnectionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MCPOAuthConnectionCreateBulk{err: fmt.Errorf("calling to MCPOAuthConnectionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MCPOAuthConnectionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MCPOAuthConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MCPOAuthConnection.
+func (c *MCPOAuthConnectionClient) Update() *MCPOAuthConnectionUpdate {
+	mutation := newMCPOAuthConnectionMutation(c.config, OpUpdate)
+	return &MCPOAuthConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MCPOAuthConnectionClient) UpdateOne(_m *MCPOAuthConnection) *MCPOAuthConnectionUpdateOne {
+	mutation := newMCPOAuthConnectionMutation(c.config, OpUpdateOne, withMCPOAuthConnection(_m))
+	return &MCPOAuthConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MCPOAuthConnectionClient) UpdateOneID(id int) *MCPOAuthConnectionUpdateOne {
+	mutation := newMCPOAuthConnectionMutation(c.config, OpUpdateOne, withMCPOAuthConnectionID(id))
+	return &MCPOAuthConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MCPOAuthConnection.
+func (c *MCPOAuthConnectionClient) Delete() *MCPOAuthConnectionDelete {
+	mutation := newMCPOAuthConnectionMutation(c.config, OpDelete)
+	return &MCPOAuthConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MCPOAuthConnectionClient) DeleteOne(_m *MCPOAuthConnection) *MCPOAuthConnectionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MCPOAuthConnectionClient) DeleteOneID(id int) *MCPOAuthConnectionDeleteOne {
+	builder := c.Delete().Where(mcpoauthconnection.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MCPOAuthConnectionDeleteOne{builder}
+}
+
+// Query returns a query builder for MCPOAuthConnection.
+func (c *MCPOAuthConnectionClient) Query() *MCPOAuthConnectionQuery {
+	return &MCPOAuthConnectionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMCPOAuthConnection},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MCPOAuthConnection entity by its id.
+func (c *MCPOAuthConnectionClient) Get(ctx context.Context, id int) (*MCPOAuthConnection, error) {
+	return c.Query().Where(mcpoauthconnection.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MCPOAuthConnectionClient) GetX(ctx context.Context, id int) *MCPOAuthConnection {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MCPOAuthConnectionClient) Hooks() []Hook {
+	return c.hooks.MCPOAuthConnection
+}
+
+// Interceptors returns the client interceptors.
+func (c *MCPOAuthConnectionClient) Interceptors() []Interceptor {
+	return c.inters.MCPOAuthConnection
+}
+
+func (c *MCPOAuthConnectionClient) mutate(ctx context.Context, m *MCPOAuthConnectionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MCPOAuthConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MCPOAuthConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MCPOAuthConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MCPOAuthConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MCPOAuthConnection mutation op: %q", m.Op())
 	}
 }
 
@@ -2243,6 +3040,304 @@ func (c *SessionEventClient) mutate(ctx context.Context, m *SessionEventMutation
 	}
 }
 
+// SkillClient is a client for the Skill schema.
+type SkillClient struct {
+	config
+}
+
+// NewSkillClient returns a client for the Skill from the given config.
+func NewSkillClient(c config) *SkillClient {
+	return &SkillClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `skill.Hooks(f(g(h())))`.
+func (c *SkillClient) Use(hooks ...Hook) {
+	c.hooks.Skill = append(c.hooks.Skill, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `skill.Intercept(f(g(h())))`.
+func (c *SkillClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Skill = append(c.inters.Skill, interceptors...)
+}
+
+// Create returns a builder for creating a Skill entity.
+func (c *SkillClient) Create() *SkillCreate {
+	mutation := newSkillMutation(c.config, OpCreate)
+	return &SkillCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Skill entities.
+func (c *SkillClient) CreateBulk(builders ...*SkillCreate) *SkillCreateBulk {
+	return &SkillCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SkillClient) MapCreateBulk(slice any, setFunc func(*SkillCreate, int)) *SkillCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SkillCreateBulk{err: fmt.Errorf("calling to SkillClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SkillCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SkillCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Skill.
+func (c *SkillClient) Update() *SkillUpdate {
+	mutation := newSkillMutation(c.config, OpUpdate)
+	return &SkillUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SkillClient) UpdateOne(_m *Skill) *SkillUpdateOne {
+	mutation := newSkillMutation(c.config, OpUpdateOne, withSkill(_m))
+	return &SkillUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SkillClient) UpdateOneID(id int) *SkillUpdateOne {
+	mutation := newSkillMutation(c.config, OpUpdateOne, withSkillID(id))
+	return &SkillUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Skill.
+func (c *SkillClient) Delete() *SkillDelete {
+	mutation := newSkillMutation(c.config, OpDelete)
+	return &SkillDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SkillClient) DeleteOne(_m *Skill) *SkillDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SkillClient) DeleteOneID(id int) *SkillDeleteOne {
+	builder := c.Delete().Where(skill.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SkillDeleteOne{builder}
+}
+
+// Query returns a query builder for Skill.
+func (c *SkillClient) Query() *SkillQuery {
+	return &SkillQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSkill},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Skill entity by its id.
+func (c *SkillClient) Get(ctx context.Context, id int) (*Skill, error) {
+	return c.Query().Where(skill.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SkillClient) GetX(ctx context.Context, id int) *Skill {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryResources queries the resources edge of a Skill.
+func (c *SkillClient) QueryResources(_m *Skill) *SkillResourceQuery {
+	query := (&SkillResourceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(skill.Table, skill.FieldID, id),
+			sqlgraph.To(skillresource.Table, skillresource.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, skill.ResourcesTable, skill.ResourcesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SkillClient) Hooks() []Hook {
+	return c.hooks.Skill
+}
+
+// Interceptors returns the client interceptors.
+func (c *SkillClient) Interceptors() []Interceptor {
+	return c.inters.Skill
+}
+
+func (c *SkillClient) mutate(ctx context.Context, m *SkillMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SkillCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SkillUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SkillUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SkillDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Skill mutation op: %q", m.Op())
+	}
+}
+
+// SkillResourceClient is a client for the SkillResource schema.
+type SkillResourceClient struct {
+	config
+}
+
+// NewSkillResourceClient returns a client for the SkillResource from the given config.
+func NewSkillResourceClient(c config) *SkillResourceClient {
+	return &SkillResourceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `skillresource.Hooks(f(g(h())))`.
+func (c *SkillResourceClient) Use(hooks ...Hook) {
+	c.hooks.SkillResource = append(c.hooks.SkillResource, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `skillresource.Intercept(f(g(h())))`.
+func (c *SkillResourceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SkillResource = append(c.inters.SkillResource, interceptors...)
+}
+
+// Create returns a builder for creating a SkillResource entity.
+func (c *SkillResourceClient) Create() *SkillResourceCreate {
+	mutation := newSkillResourceMutation(c.config, OpCreate)
+	return &SkillResourceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SkillResource entities.
+func (c *SkillResourceClient) CreateBulk(builders ...*SkillResourceCreate) *SkillResourceCreateBulk {
+	return &SkillResourceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SkillResourceClient) MapCreateBulk(slice any, setFunc func(*SkillResourceCreate, int)) *SkillResourceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SkillResourceCreateBulk{err: fmt.Errorf("calling to SkillResourceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SkillResourceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SkillResourceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SkillResource.
+func (c *SkillResourceClient) Update() *SkillResourceUpdate {
+	mutation := newSkillResourceMutation(c.config, OpUpdate)
+	return &SkillResourceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SkillResourceClient) UpdateOne(_m *SkillResource) *SkillResourceUpdateOne {
+	mutation := newSkillResourceMutation(c.config, OpUpdateOne, withSkillResource(_m))
+	return &SkillResourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SkillResourceClient) UpdateOneID(id int) *SkillResourceUpdateOne {
+	mutation := newSkillResourceMutation(c.config, OpUpdateOne, withSkillResourceID(id))
+	return &SkillResourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SkillResource.
+func (c *SkillResourceClient) Delete() *SkillResourceDelete {
+	mutation := newSkillResourceMutation(c.config, OpDelete)
+	return &SkillResourceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SkillResourceClient) DeleteOne(_m *SkillResource) *SkillResourceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SkillResourceClient) DeleteOneID(id int) *SkillResourceDeleteOne {
+	builder := c.Delete().Where(skillresource.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SkillResourceDeleteOne{builder}
+}
+
+// Query returns a query builder for SkillResource.
+func (c *SkillResourceClient) Query() *SkillResourceQuery {
+	return &SkillResourceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSkillResource},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SkillResource entity by its id.
+func (c *SkillResourceClient) Get(ctx context.Context, id int) (*SkillResource, error) {
+	return c.Query().Where(skillresource.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SkillResourceClient) GetX(ctx context.Context, id int) *SkillResource {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySkill queries the skill edge of a SkillResource.
+func (c *SkillResourceClient) QuerySkill(_m *SkillResource) *SkillQuery {
+	query := (&SkillClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(skillresource.Table, skillresource.FieldID, id),
+			sqlgraph.To(skill.Table, skill.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, skillresource.SkillTable, skillresource.SkillColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SkillResourceClient) Hooks() []Hook {
+	return c.hooks.SkillResource
+}
+
+// Interceptors returns the client interceptors.
+func (c *SkillResourceClient) Interceptors() []Interceptor {
+	return c.inters.SkillResource
+}
+
+func (c *SkillResourceClient) mutate(ctx context.Context, m *SkillResourceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SkillResourceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SkillResourceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SkillResourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SkillResourceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SkillResource mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -2807,19 +3902,156 @@ func (c *WorkspaceMemoryConfigClient) mutate(ctx context.Context, m *WorkspaceMe
 	}
 }
 
+// WorkspaceRepoBindingClient is a client for the WorkspaceRepoBinding schema.
+type WorkspaceRepoBindingClient struct {
+	config
+}
+
+// NewWorkspaceRepoBindingClient returns a client for the WorkspaceRepoBinding from the given config.
+func NewWorkspaceRepoBindingClient(c config) *WorkspaceRepoBindingClient {
+	return &WorkspaceRepoBindingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workspacerepobinding.Hooks(f(g(h())))`.
+func (c *WorkspaceRepoBindingClient) Use(hooks ...Hook) {
+	c.hooks.WorkspaceRepoBinding = append(c.hooks.WorkspaceRepoBinding, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workspacerepobinding.Intercept(f(g(h())))`.
+func (c *WorkspaceRepoBindingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkspaceRepoBinding = append(c.inters.WorkspaceRepoBinding, interceptors...)
+}
+
+// Create returns a builder for creating a WorkspaceRepoBinding entity.
+func (c *WorkspaceRepoBindingClient) Create() *WorkspaceRepoBindingCreate {
+	mutation := newWorkspaceRepoBindingMutation(c.config, OpCreate)
+	return &WorkspaceRepoBindingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkspaceRepoBinding entities.
+func (c *WorkspaceRepoBindingClient) CreateBulk(builders ...*WorkspaceRepoBindingCreate) *WorkspaceRepoBindingCreateBulk {
+	return &WorkspaceRepoBindingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkspaceRepoBindingClient) MapCreateBulk(slice any, setFunc func(*WorkspaceRepoBindingCreate, int)) *WorkspaceRepoBindingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkspaceRepoBindingCreateBulk{err: fmt.Errorf("calling to WorkspaceRepoBindingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkspaceRepoBindingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkspaceRepoBindingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkspaceRepoBinding.
+func (c *WorkspaceRepoBindingClient) Update() *WorkspaceRepoBindingUpdate {
+	mutation := newWorkspaceRepoBindingMutation(c.config, OpUpdate)
+	return &WorkspaceRepoBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkspaceRepoBindingClient) UpdateOne(_m *WorkspaceRepoBinding) *WorkspaceRepoBindingUpdateOne {
+	mutation := newWorkspaceRepoBindingMutation(c.config, OpUpdateOne, withWorkspaceRepoBinding(_m))
+	return &WorkspaceRepoBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkspaceRepoBindingClient) UpdateOneID(id string) *WorkspaceRepoBindingUpdateOne {
+	mutation := newWorkspaceRepoBindingMutation(c.config, OpUpdateOne, withWorkspaceRepoBindingID(id))
+	return &WorkspaceRepoBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkspaceRepoBinding.
+func (c *WorkspaceRepoBindingClient) Delete() *WorkspaceRepoBindingDelete {
+	mutation := newWorkspaceRepoBindingMutation(c.config, OpDelete)
+	return &WorkspaceRepoBindingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkspaceRepoBindingClient) DeleteOne(_m *WorkspaceRepoBinding) *WorkspaceRepoBindingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkspaceRepoBindingClient) DeleteOneID(id string) *WorkspaceRepoBindingDeleteOne {
+	builder := c.Delete().Where(workspacerepobinding.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkspaceRepoBindingDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkspaceRepoBinding.
+func (c *WorkspaceRepoBindingClient) Query() *WorkspaceRepoBindingQuery {
+	return &WorkspaceRepoBindingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkspaceRepoBinding},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkspaceRepoBinding entity by its id.
+func (c *WorkspaceRepoBindingClient) Get(ctx context.Context, id string) (*WorkspaceRepoBinding, error) {
+	return c.Query().Where(workspacerepobinding.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkspaceRepoBindingClient) GetX(ctx context.Context, id string) *WorkspaceRepoBinding {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WorkspaceRepoBindingClient) Hooks() []Hook {
+	return c.hooks.WorkspaceRepoBinding
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkspaceRepoBindingClient) Interceptors() []Interceptor {
+	return c.inters.WorkspaceRepoBinding
+}
+
+func (c *WorkspaceRepoBindingClient) mutate(ctx context.Context, m *WorkspaceRepoBindingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkspaceRepoBindingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkspaceRepoBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkspaceRepoBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkspaceRepoBindingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkspaceRepoBinding mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIToken, Agent, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Invocation, PlaneDiagnostic, RepoCacheFile, RepoCacheSnapshot,
-		Session, SessionBlob, SessionEvent, User, Workspace, WorkspaceMember,
-		WorkspaceMemoryConfig []ent.Hook
+		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
+		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
+		GitHost, Invocation, MCPOAuthConnection, PlaneDiagnostic, RepoCacheFile,
+		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
+		User, Workspace, WorkspaceMember, WorkspaceMemoryConfig,
+		WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
-		APIToken, Agent, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Invocation, PlaneDiagnostic, RepoCacheFile, RepoCacheSnapshot,
-		Session, SessionBlob, SessionEvent, User, Workspace, WorkspaceMember,
-		WorkspaceMemoryConfig []ent.Interceptor
+		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
+		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
+		GitHost, Invocation, MCPOAuthConnection, PlaneDiagnostic, RepoCacheFile,
+		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
+		User, Workspace, WorkspaceMember, WorkspaceMemoryConfig,
+		WorkspaceRepoBinding []ent.Interceptor
 	}
 )
 

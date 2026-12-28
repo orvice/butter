@@ -1,0 +1,138 @@
+// Package postgres implements mcpoauth.Repository backed by PostgreSQL.
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"go.orx.me/apps/butter/internal/ent"
+	entconn "go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
+	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
+)
+
+// Store implements mcpoauth.Repository backed by PostgreSQL.
+type Store struct {
+	client *ent.Client
+}
+
+var _ repo.Repository = (*Store)(nil)
+
+func New(client *ent.Client) *Store { return &Store{client: client} }
+
+// EnsureIndexes is a no-op: migrations create the schema.
+func (s *Store) EnsureIndexes(context.Context) error { return nil }
+
+// optional and value translate between a zero time and NULL.
+func optional(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+func value(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
+}
+
+func (s *Store) Get(ctx context.Context, workspaceID, serverID string) (*repo.Connection, error) {
+	row, err := s.client.MCPOAuthConnection.Query().Where(entconn.WorkspaceID(workspaceID), entconn.ServerID(serverID)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, repo.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get mcp oauth connection: %w", err)
+	}
+	return &repo.Connection{
+		WorkspaceID:             row.WorkspaceID,
+		ServerID:                row.ServerID,
+		UserID:                  row.UserID,
+		State:                   agentsv1.MCPOAuthConnectionState(row.State),
+		ClientID:                row.ClientID,
+		EncryptedClientSecret:   row.EncryptedClientSecret,
+		AuthorizationURL:        row.AuthorizationURL,
+		TokenURL:                row.TokenURL,
+		Resource:                row.Resource,
+		Scopes:                  row.Scopes,
+		EncryptedToken:          row.EncryptedToken,
+		ConnectedAt:             value(row.ConnectedAt),
+		ExpiresAt:               value(row.ExpiresAt),
+		LastCheckedAt:           value(row.LastCheckedAt),
+		LastError:               row.LastError,
+		ReauthorizationRequired: row.ReauthorizationRequired,
+		CreatedAt:               row.CreatedAt,
+		UpdatedAt:               row.UpdatedAt,
+	}, nil
+}
+
+func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
+	now := time.Now().UTC()
+	created, updated := conn.CreatedAt, conn.UpdatedAt
+	if created.IsZero() {
+		created = now
+	}
+	if updated.IsZero() {
+		updated = now
+	}
+	err := s.client.MCPOAuthConnection.Create().
+		SetWorkspaceID(conn.WorkspaceID).
+		SetServerID(conn.ServerID).
+		SetUserID(conn.UserID).
+		SetState(int32(conn.State)).
+		SetClientID(conn.ClientID).
+		SetEncryptedClientSecret(conn.EncryptedClientSecret).
+		SetAuthorizationURL(conn.AuthorizationURL).
+		SetTokenURL(conn.TokenURL).
+		SetResource(conn.Resource).
+		SetScopes(conn.Scopes).
+		SetEncryptedToken(conn.EncryptedToken).
+		SetNillableConnectedAt(optional(conn.ConnectedAt)).
+		SetNillableExpiresAt(optional(conn.ExpiresAt)).
+		SetNillableLastCheckedAt(optional(conn.LastCheckedAt)).
+		SetLastError(conn.LastError).
+		SetReauthorizationRequired(conn.ReauthorizationRequired).
+		SetCreatedAt(created).
+		SetUpdatedAt(updated).
+		OnConflictColumns(entconn.FieldWorkspaceID, entconn.FieldServerID).
+		Update(func(u *ent.MCPOAuthConnectionUpsert) {
+			// Everything but created_at. A time left out above is set to NULL.
+			u.UpdateUserID().UpdateState().UpdateClientID().UpdateEncryptedClientSecret().
+				UpdateAuthorizationURL().UpdateTokenURL().UpdateResource().UpdateScopes().UpdateEncryptedToken().
+				UpdateConnectedAt().UpdateExpiresAt().UpdateLastCheckedAt().UpdateLastError().
+				UpdateReauthorizationRequired().UpdateUpdatedAt()
+		}).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("save mcp oauth connection: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) Delete(ctx context.Context, workspaceID, serverID string) error {
+	if _, err := s.client.MCPOAuthConnection.Delete().Where(entconn.WorkspaceID(workspaceID), entconn.ServerID(serverID)).Exec(ctx); err != nil {
+		return fmt.Errorf("delete mcp oauth connection: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) MarkState(ctx context.Context, workspaceID, serverID string, state agentsv1.MCPOAuthConnectionState, detail string, at time.Time) error {
+	n, err := s.client.MCPOAuthConnection.Update().
+		Where(entconn.WorkspaceID(workspaceID), entconn.ServerID(serverID)).
+		SetState(int32(state)).
+		SetLastError(detail).
+		SetLastCheckedAt(at).
+		SetUpdatedAt(at).
+		SetReauthorizationRequired(state == agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED).
+		Save(ctx)
+	if err != nil {
+		return fmt.Errorf("mark mcp oauth state: %w", err)
+	}
+	if n == 0 {
+		return repo.ErrNotFound
+	}
+	return nil
+}
