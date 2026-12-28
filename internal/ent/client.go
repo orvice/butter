@@ -23,6 +23,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/session"
+	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
@@ -53,6 +54,8 @@ type Client struct {
 	GitHost *GitHostClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// SessionBlob is the client for interacting with the SessionBlob builders.
+	SessionBlob *SessionBlobClient
 	// SessionEvent is the client for interacting with the SessionEvent builders.
 	SessionEvent *SessionEventClient
 	// User is the client for interacting with the User builders.
@@ -82,6 +85,7 @@ func (c *Client) init() {
 	c.CryptoMasterKey = NewCryptoMasterKeyClient(c.config)
 	c.GitHost = NewGitHostClient(c.config)
 	c.Session = NewSessionClient(c.config)
+	c.SessionBlob = NewSessionBlobClient(c.config)
 	c.SessionEvent = NewSessionEventClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
@@ -187,6 +191,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
 		GitHost:               NewGitHostClient(cfg),
 		Session:               NewSessionClient(cfg),
+		SessionBlob:           NewSessionBlobClient(cfg),
 		SessionEvent:          NewSessionEventClient(cfg),
 		User:                  NewUserClient(cfg),
 		Workspace:             NewWorkspaceClient(cfg),
@@ -219,6 +224,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
 		GitHost:               NewGitHostClient(cfg),
 		Session:               NewSessionClient(cfg),
+		SessionBlob:           NewSessionBlobClient(cfg),
 		SessionEvent:          NewSessionEventClient(cfg),
 		User:                  NewUserClient(cfg),
 		Workspace:             NewWorkspaceClient(cfg),
@@ -254,8 +260,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIToken, c.Agent, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Session, c.SessionEvent, c.User, c.Workspace,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig,
+		c.CryptoMasterKey, c.GitHost, c.Session, c.SessionBlob, c.SessionEvent, c.User,
+		c.Workspace, c.WorkspaceMember, c.WorkspaceMemoryConfig,
 	} {
 		n.Use(hooks...)
 	}
@@ -266,8 +272,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIToken, c.Agent, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Session, c.SessionEvent, c.User, c.Workspace,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig,
+		c.CryptoMasterKey, c.GitHost, c.Session, c.SessionBlob, c.SessionEvent, c.User,
+		c.Workspace, c.WorkspaceMember, c.WorkspaceMemoryConfig,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -292,6 +298,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GitHost.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
+	case *SessionBlobMutation:
+		return c.SessionBlob.mutate(ctx, m)
 	case *SessionEventMutation:
 		return c.SessionEvent.mutate(ctx, m)
 	case *UserMutation:
@@ -1371,6 +1379,139 @@ func (c *SessionClient) mutate(ctx context.Context, m *SessionMutation) (Value, 
 	}
 }
 
+// SessionBlobClient is a client for the SessionBlob schema.
+type SessionBlobClient struct {
+	config
+}
+
+// NewSessionBlobClient returns a client for the SessionBlob from the given config.
+func NewSessionBlobClient(c config) *SessionBlobClient {
+	return &SessionBlobClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sessionblob.Hooks(f(g(h())))`.
+func (c *SessionBlobClient) Use(hooks ...Hook) {
+	c.hooks.SessionBlob = append(c.hooks.SessionBlob, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sessionblob.Intercept(f(g(h())))`.
+func (c *SessionBlobClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SessionBlob = append(c.inters.SessionBlob, interceptors...)
+}
+
+// Create returns a builder for creating a SessionBlob entity.
+func (c *SessionBlobClient) Create() *SessionBlobCreate {
+	mutation := newSessionBlobMutation(c.config, OpCreate)
+	return &SessionBlobCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SessionBlob entities.
+func (c *SessionBlobClient) CreateBulk(builders ...*SessionBlobCreate) *SessionBlobCreateBulk {
+	return &SessionBlobCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SessionBlobClient) MapCreateBulk(slice any, setFunc func(*SessionBlobCreate, int)) *SessionBlobCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SessionBlobCreateBulk{err: fmt.Errorf("calling to SessionBlobClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SessionBlobCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SessionBlobCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SessionBlob.
+func (c *SessionBlobClient) Update() *SessionBlobUpdate {
+	mutation := newSessionBlobMutation(c.config, OpUpdate)
+	return &SessionBlobUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SessionBlobClient) UpdateOne(_m *SessionBlob) *SessionBlobUpdateOne {
+	mutation := newSessionBlobMutation(c.config, OpUpdateOne, withSessionBlob(_m))
+	return &SessionBlobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SessionBlobClient) UpdateOneID(id string) *SessionBlobUpdateOne {
+	mutation := newSessionBlobMutation(c.config, OpUpdateOne, withSessionBlobID(id))
+	return &SessionBlobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SessionBlob.
+func (c *SessionBlobClient) Delete() *SessionBlobDelete {
+	mutation := newSessionBlobMutation(c.config, OpDelete)
+	return &SessionBlobDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SessionBlobClient) DeleteOne(_m *SessionBlob) *SessionBlobDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SessionBlobClient) DeleteOneID(id string) *SessionBlobDeleteOne {
+	builder := c.Delete().Where(sessionblob.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SessionBlobDeleteOne{builder}
+}
+
+// Query returns a query builder for SessionBlob.
+func (c *SessionBlobClient) Query() *SessionBlobQuery {
+	return &SessionBlobQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSessionBlob},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SessionBlob entity by its id.
+func (c *SessionBlobClient) Get(ctx context.Context, id string) (*SessionBlob, error) {
+	return c.Query().Where(sessionblob.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SessionBlobClient) GetX(ctx context.Context, id string) *SessionBlob {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SessionBlobClient) Hooks() []Hook {
+	return c.hooks.SessionBlob
+}
+
+// Interceptors returns the client interceptors.
+func (c *SessionBlobClient) Interceptors() []Interceptor {
+	return c.inters.SessionBlob
+}
+
+func (c *SessionBlobClient) mutate(ctx context.Context, m *SessionBlobMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SessionBlobCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SessionBlobUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SessionBlobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SessionBlobDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SessionBlob mutation op: %q", m.Op())
+	}
+}
+
 // SessionEventClient is a client for the SessionEvent schema.
 type SessionEventClient struct {
 	config
@@ -2072,12 +2213,12 @@ func (c *WorkspaceMemoryConfigClient) mutate(ctx context.Context, m *WorkspaceMe
 type (
 	hooks struct {
 		APIToken, Agent, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Session, SessionEvent, User, Workspace, WorkspaceMember,
+		GitHost, Session, SessionBlob, SessionEvent, User, Workspace, WorkspaceMember,
 		WorkspaceMemoryConfig []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Session, SessionEvent, User, Workspace, WorkspaceMember,
+		GitHost, Session, SessionBlob, SessionEvent, User, Workspace, WorkspaceMember,
 		WorkspaceMemoryConfig []ent.Interceptor
 	}
 )

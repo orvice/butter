@@ -11,6 +11,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 )
 
@@ -26,7 +27,9 @@ type SessionEvent struct {
 	// Timestamp holds the value of the "timestamp" field.
 	Timestamp time.Time `json:"timestamp,omitempty"`
 	// Event holds the value of the "event" field.
-	Event        jsontext.Value `json:"event,omitempty"`
+	Event jsontext.Value `json:"event,omitempty"`
+	// Blobs holds the value of the "blobs" field.
+	Blobs        []schema.BlobRef `json:"blobs,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -35,7 +38,7 @@ func (*SessionEvent) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case sessionevent.FieldEvent:
+		case sessionevent.FieldEvent, sessionevent.FieldBlobs:
 			values[i] = new([]byte)
 		case sessionevent.FieldID:
 			values[i] = new(sql.NullInt64)
@@ -90,6 +93,14 @@ func (_m *SessionEvent) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field event: %w", err)
 				}
 			}
+		case sessionevent.FieldBlobs:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field blobs", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Blobs); err != nil {
+					return fmt.Errorf("unmarshal field blobs: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -137,6 +148,9 @@ func (_m *SessionEvent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("event=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Event))
+	builder.WriteString(", ")
+	builder.WriteString("blobs=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Blobs))
 	builder.WriteByte(')')
 	return builder.String()
 }

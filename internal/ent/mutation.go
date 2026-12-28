@@ -20,7 +20,9 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/predicate"
+	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/session"
+	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
@@ -45,6 +47,7 @@ const (
 	TypeCryptoMasterKey       = "CryptoMasterKey"
 	TypeGitHost               = "GitHost"
 	TypeSession               = "Session"
+	TypeSessionBlob           = "SessionBlob"
 	TypeSessionEvent          = "SessionEvent"
 	TypeUser                  = "User"
 	TypeWorkspace             = "Workspace"
@@ -5033,6 +5036,558 @@ func (m *SessionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Session edge %s", name)
 }
 
+// SessionBlobMutation represents an operation that mutates the SessionBlob nodes in the graph.
+type SessionBlobMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	app_name      *string
+	session_id    *string
+	size          *int
+	addsize       *int
+	delete_after  *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*SessionBlob, error)
+	predicates    []predicate.SessionBlob
+}
+
+var _ ent.Mutation = (*SessionBlobMutation)(nil)
+
+// sessionblobOption allows management of the mutation configuration using functional options.
+type sessionblobOption func(*SessionBlobMutation)
+
+// newSessionBlobMutation creates new mutation for the SessionBlob entity.
+func newSessionBlobMutation(c config, op Op, opts ...sessionblobOption) *SessionBlobMutation {
+	m := &SessionBlobMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSessionBlob,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSessionBlobID sets the ID field of the mutation.
+func withSessionBlobID(id string) sessionblobOption {
+	return func(m *SessionBlobMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SessionBlob
+		)
+		m.oldValue = func(ctx context.Context) (*SessionBlob, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SessionBlob.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSessionBlob sets the old SessionBlob of the mutation.
+func withSessionBlob(node *SessionBlob) sessionblobOption {
+	return func(m *SessionBlobMutation) {
+		m.oldValue = func(context.Context) (*SessionBlob, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SessionBlobMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SessionBlobMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SessionBlob entities.
+func (m *SessionBlobMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SessionBlobMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SessionBlobMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SessionBlob.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAppName sets the "app_name" field.
+func (m *SessionBlobMutation) SetAppName(s string) {
+	m.app_name = &s
+}
+
+// AppName returns the value of the "app_name" field in the mutation.
+func (m *SessionBlobMutation) AppName() (r string, exists bool) {
+	v := m.app_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppName returns the old "app_name" field's value of the SessionBlob entity.
+// If the SessionBlob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionBlobMutation) OldAppName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppName: %w", err)
+	}
+	return oldValue.AppName, nil
+}
+
+// ResetAppName resets all changes to the "app_name" field.
+func (m *SessionBlobMutation) ResetAppName() {
+	m.app_name = nil
+}
+
+// SetSessionID sets the "session_id" field.
+func (m *SessionBlobMutation) SetSessionID(s string) {
+	m.session_id = &s
+}
+
+// SessionID returns the value of the "session_id" field in the mutation.
+func (m *SessionBlobMutation) SessionID() (r string, exists bool) {
+	v := m.session_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSessionID returns the old "session_id" field's value of the SessionBlob entity.
+// If the SessionBlob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionBlobMutation) OldSessionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSessionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSessionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSessionID: %w", err)
+	}
+	return oldValue.SessionID, nil
+}
+
+// ResetSessionID resets all changes to the "session_id" field.
+func (m *SessionBlobMutation) ResetSessionID() {
+	m.session_id = nil
+}
+
+// SetSize sets the "size" field.
+func (m *SessionBlobMutation) SetSize(i int) {
+	m.size = &i
+	m.addsize = nil
+}
+
+// Size returns the value of the "size" field in the mutation.
+func (m *SessionBlobMutation) Size() (r int, exists bool) {
+	v := m.size
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSize returns the old "size" field's value of the SessionBlob entity.
+// If the SessionBlob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionBlobMutation) OldSize(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSize is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSize requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSize: %w", err)
+	}
+	return oldValue.Size, nil
+}
+
+// AddSize adds i to the "size" field.
+func (m *SessionBlobMutation) AddSize(i int) {
+	if m.addsize != nil {
+		*m.addsize += i
+	} else {
+		m.addsize = &i
+	}
+}
+
+// AddedSize returns the value that was added to the "size" field in this mutation.
+func (m *SessionBlobMutation) AddedSize() (r int, exists bool) {
+	v := m.addsize
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSize resets all changes to the "size" field.
+func (m *SessionBlobMutation) ResetSize() {
+	m.size = nil
+	m.addsize = nil
+}
+
+// SetDeleteAfter sets the "delete_after" field.
+func (m *SessionBlobMutation) SetDeleteAfter(t time.Time) {
+	m.delete_after = &t
+}
+
+// DeleteAfter returns the value of the "delete_after" field in the mutation.
+func (m *SessionBlobMutation) DeleteAfter() (r time.Time, exists bool) {
+	v := m.delete_after
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeleteAfter returns the old "delete_after" field's value of the SessionBlob entity.
+// If the SessionBlob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionBlobMutation) OldDeleteAfter(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeleteAfter is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeleteAfter requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeleteAfter: %w", err)
+	}
+	return oldValue.DeleteAfter, nil
+}
+
+// ClearDeleteAfter clears the value of the "delete_after" field.
+func (m *SessionBlobMutation) ClearDeleteAfter() {
+	m.delete_after = nil
+	m.clearedFields[sessionblob.FieldDeleteAfter] = struct{}{}
+}
+
+// DeleteAfterCleared returns if the "delete_after" field was cleared in this mutation.
+func (m *SessionBlobMutation) DeleteAfterCleared() bool {
+	_, ok := m.clearedFields[sessionblob.FieldDeleteAfter]
+	return ok
+}
+
+// ResetDeleteAfter resets all changes to the "delete_after" field.
+func (m *SessionBlobMutation) ResetDeleteAfter() {
+	m.delete_after = nil
+	delete(m.clearedFields, sessionblob.FieldDeleteAfter)
+}
+
+// Where appends a list predicates to the SessionBlobMutation builder.
+func (m *SessionBlobMutation) Where(ps ...predicate.SessionBlob) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SessionBlobMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SessionBlobMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SessionBlob, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SessionBlobMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SessionBlobMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SessionBlob).
+func (m *SessionBlobMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SessionBlobMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.app_name != nil {
+		fields = append(fields, sessionblob.FieldAppName)
+	}
+	if m.session_id != nil {
+		fields = append(fields, sessionblob.FieldSessionID)
+	}
+	if m.size != nil {
+		fields = append(fields, sessionblob.FieldSize)
+	}
+	if m.delete_after != nil {
+		fields = append(fields, sessionblob.FieldDeleteAfter)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SessionBlobMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case sessionblob.FieldAppName:
+		return m.AppName()
+	case sessionblob.FieldSessionID:
+		return m.SessionID()
+	case sessionblob.FieldSize:
+		return m.Size()
+	case sessionblob.FieldDeleteAfter:
+		return m.DeleteAfter()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SessionBlobMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case sessionblob.FieldAppName:
+		return m.OldAppName(ctx)
+	case sessionblob.FieldSessionID:
+		return m.OldSessionID(ctx)
+	case sessionblob.FieldSize:
+		return m.OldSize(ctx)
+	case sessionblob.FieldDeleteAfter:
+		return m.OldDeleteAfter(ctx)
+	}
+	return nil, fmt.Errorf("unknown SessionBlob field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SessionBlobMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case sessionblob.FieldAppName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppName(v)
+		return nil
+	case sessionblob.FieldSessionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSessionID(v)
+		return nil
+	case sessionblob.FieldSize:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSize(v)
+		return nil
+	case sessionblob.FieldDeleteAfter:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeleteAfter(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SessionBlob field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SessionBlobMutation) AddedFields() []string {
+	var fields []string
+	if m.addsize != nil {
+		fields = append(fields, sessionblob.FieldSize)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SessionBlobMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case sessionblob.FieldSize:
+		return m.AddedSize()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SessionBlobMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case sessionblob.FieldSize:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSize(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SessionBlob numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SessionBlobMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(sessionblob.FieldDeleteAfter) {
+		fields = append(fields, sessionblob.FieldDeleteAfter)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SessionBlobMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SessionBlobMutation) ClearField(name string) error {
+	switch name {
+	case sessionblob.FieldDeleteAfter:
+		m.ClearDeleteAfter()
+		return nil
+	}
+	return fmt.Errorf("unknown SessionBlob nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SessionBlobMutation) ResetField(name string) error {
+	switch name {
+	case sessionblob.FieldAppName:
+		m.ResetAppName()
+		return nil
+	case sessionblob.FieldSessionID:
+		m.ResetSessionID()
+		return nil
+	case sessionblob.FieldSize:
+		m.ResetSize()
+		return nil
+	case sessionblob.FieldDeleteAfter:
+		m.ResetDeleteAfter()
+		return nil
+	}
+	return fmt.Errorf("unknown SessionBlob field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SessionBlobMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SessionBlobMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SessionBlobMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SessionBlobMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SessionBlobMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SessionBlobMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SessionBlobMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SessionBlob unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SessionBlobMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SessionBlob edge %s", name)
+}
+
 // SessionEventMutation represents an operation that mutates the SessionEvent nodes in the graph.
 type SessionEventMutation struct {
 	config
@@ -5044,6 +5599,8 @@ type SessionEventMutation struct {
 	timestamp     *time.Time
 	event         *jsontext.Value
 	appendevent   jsontext.Value
+	blobs         *[]schema.BlobRef
+	appendblobs   []schema.BlobRef
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*SessionEvent, error)
@@ -5307,6 +5864,71 @@ func (m *SessionEventMutation) ResetEvent() {
 	m.appendevent = nil
 }
 
+// SetBlobs sets the "blobs" field.
+func (m *SessionEventMutation) SetBlobs(sr []schema.BlobRef) {
+	m.blobs = &sr
+	m.appendblobs = nil
+}
+
+// Blobs returns the value of the "blobs" field in the mutation.
+func (m *SessionEventMutation) Blobs() (r []schema.BlobRef, exists bool) {
+	v := m.blobs
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBlobs returns the old "blobs" field's value of the SessionEvent entity.
+// If the SessionEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionEventMutation) OldBlobs(ctx context.Context) (v []schema.BlobRef, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBlobs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBlobs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBlobs: %w", err)
+	}
+	return oldValue.Blobs, nil
+}
+
+// AppendBlobs adds sr to the "blobs" field.
+func (m *SessionEventMutation) AppendBlobs(sr []schema.BlobRef) {
+	m.appendblobs = append(m.appendblobs, sr...)
+}
+
+// AppendedBlobs returns the list of values that were appended to the "blobs" field in this mutation.
+func (m *SessionEventMutation) AppendedBlobs() ([]schema.BlobRef, bool) {
+	if len(m.appendblobs) == 0 {
+		return nil, false
+	}
+	return m.appendblobs, true
+}
+
+// ClearBlobs clears the value of the "blobs" field.
+func (m *SessionEventMutation) ClearBlobs() {
+	m.blobs = nil
+	m.appendblobs = nil
+	m.clearedFields[sessionevent.FieldBlobs] = struct{}{}
+}
+
+// BlobsCleared returns if the "blobs" field was cleared in this mutation.
+func (m *SessionEventMutation) BlobsCleared() bool {
+	_, ok := m.clearedFields[sessionevent.FieldBlobs]
+	return ok
+}
+
+// ResetBlobs resets all changes to the "blobs" field.
+func (m *SessionEventMutation) ResetBlobs() {
+	m.blobs = nil
+	m.appendblobs = nil
+	delete(m.clearedFields, sessionevent.FieldBlobs)
+}
+
 // Where appends a list predicates to the SessionEventMutation builder.
 func (m *SessionEventMutation) Where(ps ...predicate.SessionEvent) {
 	m.predicates = append(m.predicates, ps...)
@@ -5341,7 +5963,7 @@ func (m *SessionEventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionEventMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.app_name != nil {
 		fields = append(fields, sessionevent.FieldAppName)
 	}
@@ -5353,6 +5975,9 @@ func (m *SessionEventMutation) Fields() []string {
 	}
 	if m.event != nil {
 		fields = append(fields, sessionevent.FieldEvent)
+	}
+	if m.blobs != nil {
+		fields = append(fields, sessionevent.FieldBlobs)
 	}
 	return fields
 }
@@ -5370,6 +5995,8 @@ func (m *SessionEventMutation) Field(name string) (ent.Value, bool) {
 		return m.Timestamp()
 	case sessionevent.FieldEvent:
 		return m.Event()
+	case sessionevent.FieldBlobs:
+		return m.Blobs()
 	}
 	return nil, false
 }
@@ -5387,6 +6014,8 @@ func (m *SessionEventMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldTimestamp(ctx)
 	case sessionevent.FieldEvent:
 		return m.OldEvent(ctx)
+	case sessionevent.FieldBlobs:
+		return m.OldBlobs(ctx)
 	}
 	return nil, fmt.Errorf("unknown SessionEvent field %s", name)
 }
@@ -5424,6 +6053,13 @@ func (m *SessionEventMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetEvent(v)
 		return nil
+	case sessionevent.FieldBlobs:
+		v, ok := value.([]schema.BlobRef)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBlobs(v)
+		return nil
 	}
 	return fmt.Errorf("unknown SessionEvent field %s", name)
 }
@@ -5453,7 +6089,11 @@ func (m *SessionEventMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *SessionEventMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(sessionevent.FieldBlobs) {
+		fields = append(fields, sessionevent.FieldBlobs)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -5466,6 +6106,11 @@ func (m *SessionEventMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *SessionEventMutation) ClearField(name string) error {
+	switch name {
+	case sessionevent.FieldBlobs:
+		m.ClearBlobs()
+		return nil
+	}
 	return fmt.Errorf("unknown SessionEvent nullable field %s", name)
 }
 
@@ -5484,6 +6129,9 @@ func (m *SessionEventMutation) ResetField(name string) error {
 		return nil
 	case sessionevent.FieldEvent:
 		m.ResetEvent()
+		return nil
+	case sessionevent.FieldBlobs:
+		m.ResetBlobs()
 		return nil
 	}
 	return fmt.Errorf("unknown SessionEvent field %s", name)

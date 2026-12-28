@@ -67,6 +67,12 @@ postgres:
   max_idle_conns: 10
   conn_max_lifetime: 30m
 
+# Conversations with storage_backend "postgres" (not used by the others).
+sessions:
+  s3_bucket: ""            # required: key under store.s3 for images in messages
+  key_prefix: "sessions"   # used by nothing else in the bucket
+  retention_days: 90       # after the last message; negative keeps forever
+
 # Redis for dashboard auth sessions and agent selection persistence
 redis_addr: "localhost:6379"
 redis_password: ""

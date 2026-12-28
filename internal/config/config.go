@@ -48,6 +48,7 @@ type AppConfig struct {
 	AGUI           AGUIConfig        `yaml:"agui"`
 	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default), "memory", or "postgres" (in progress)
 	Postgres       PostgresConfig    `yaml:"postgres"`
+	Sessions       SessionsConfig    `yaml:"sessions"`
 	WorkStation    WorkStationConfig `yaml:"work_station"`
 	Plane          PlaneConfig       `yaml:"plane"`
 }
@@ -97,6 +98,30 @@ func (c PostgresConfig) EffectiveConnMaxLifetime() time.Duration {
 		return 30 * time.Minute
 	}
 	return c.ConnMaxLifetime
+}
+
+// SessionsConfig applies to conversations when storage_backend is postgres.
+type SessionsConfig struct {
+	// S3Bucket is the key under `store.s3` for the images and other binary
+	// parts of messages. Required: they are not kept in the database.
+	S3Bucket string `yaml:"s3_bucket"`
+
+	// KeyPrefix is prepended to every object key. Nothing else may use it.
+	KeyPrefix string `yaml:"key_prefix"`
+
+	// RetentionDays is how long a session is kept after its last message. Zero
+	// means 90; a negative value keeps sessions forever.
+	RetentionDays int `yaml:"retention_days"`
+}
+
+// EffectiveRetention returns how long an unused session is kept, or zero to
+// keep it forever.
+func (c SessionsConfig) EffectiveRetention() time.Duration {
+	days := c.RetentionDays
+	if days == 0 {
+		days = 90
+	}
+	return time.Duration(max(days, 0)) * 24 * time.Hour
 }
 
 // PlaneConfig fixes the one Plane provider profile this deployment registers

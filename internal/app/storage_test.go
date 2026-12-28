@@ -40,3 +40,11 @@ func TestOpenStorageRefusesUnfinishedAndUnknownBackends(t *testing.T) {
 		t.Error("an unknown backend was accepted")
 	}
 }
+
+func TestPostgresNeedsABucketForConversations(t *testing.T) {
+	for name, bucket := range map[string]string{"none": "", "not configured": "nope"} {
+		if _, err := setupSessionObjects(&config.AppConfig{Sessions: config.SessionsConfig{S3Bucket: bucket}}); err == nil {
+			t.Errorf("%s: the backend would start without a place for images", name)
+		}
+	}
+}

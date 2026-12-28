@@ -20,6 +20,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/session"
+	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
@@ -93,6 +94,7 @@ func checkColumn(t, c string) error {
 			cryptomasterkey.Table:       cryptomasterkey.ValidColumn,
 			githost.Table:               githost.ValidColumn,
 			session.Table:               session.ValidColumn,
+			sessionblob.Table:           sessionblob.ValidColumn,
 			sessionevent.Table:          sessionevent.ValidColumn,
 			user.Table:                  user.ValidColumn,
 			workspace.Table:             workspace.ValidColumn,

@@ -30,6 +30,9 @@ type GitHost func(*sql.Selector)
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 
+// SessionBlob is the predicate function for sessionblob builders.
+type SessionBlob func(*sql.Selector)
+
 // SessionEvent is the predicate function for sessionevent builders.
 type SessionEvent func(*sql.Selector)
 

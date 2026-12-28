@@ -150,7 +150,28 @@ Agent mount example (the runtime Agent configuration is persisted through
 }
 ```
 
-## 5. Upload endpoints
+## 5. Conversation images (`storage_backend: postgres`)
+
+The PostgreSQL backend is not finished: it still refuses to start. It keeps
+images and other binary parts of messages over 16 KiB in S3, not in the
+database, so it needs a private bucket and does not start without one:
+
+```yaml
+sessions:
+  s3_bucket: "sessions"       # required; must match a store.s3.<key>
+  key_prefix: "sessions"      # optional; used by nothing else in the bucket
+  retention_days: 90          # default; a negative value keeps sessions forever
+```
+
+A session is deleted once it has had no message for `retention_days`. Members
+of a Telegram group share their messages, which are deleted with the last
+member's session. The images of a deleted conversation are removed from S3
+within minutes. An upload that fails halfway is removed after about an hour.
+
+Do not set a lifecycle rule that expires these objects: a conversation in use
+can be older than any fixed age.
+
+## 6. Upload endpoints
 
 Uploads are **REST multipart** handlers under `/api/uploads/*`, not ConnectRPC.
 This keeps browser `FormData` uploads simple; persist the returned `url` via
@@ -206,7 +227,7 @@ General-purpose static asset upload. Multipart form:
 Returns the same shape as `/avatar`. Asset is placed at
 `<key_prefix>/static/<name>`.
 
-## 6. Storing avatar URLs
+## 7. Storing avatar URLs
 
 - **User avatars** are persisted on `User.avatar_url`. After a successful
   `POST /api/uploads/avatar` the dashboard automatically calls
@@ -220,7 +241,7 @@ Returns the same shape as `/avatar`. Asset is placed at
 Keys include a timestamp + random suffix, so each upload produces a new
 cacheable URL — overwriting an old avatar is safe.
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Likely cause |
 |---------|--------------|

@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
 )
 
@@ -44,6 +45,12 @@ func (_c *SessionEventCreate) SetTimestamp(v time.Time) *SessionEventCreate {
 // SetEvent sets the "event" field.
 func (_c *SessionEventCreate) SetEvent(v jsontext.Value) *SessionEventCreate {
 	_c.mutation.SetEvent(v)
+	return _c
+}
+
+// SetBlobs sets the "blobs" field.
+func (_c *SessionEventCreate) SetBlobs(v []schema.BlobRef) *SessionEventCreate {
+	_c.mutation.SetBlobs(v)
 	return _c
 }
 
@@ -136,6 +143,10 @@ func (_c *SessionEventCreate) createSpec() (*SessionEvent, *sqlgraph.CreateSpec)
 		_spec.SetField(sessionevent.FieldEvent, field.TypeJSON, value)
 		_node.Event = value
 	}
+	if value, ok := _c.mutation.Blobs(); ok {
+		_spec.SetField(sessionevent.FieldBlobs, field.TypeJSON, value)
+		_node.Blobs = value
+	}
 	return _node, _spec
 }
 
@@ -197,6 +208,24 @@ func (u *SessionEventUpsert) SetEvent(v jsontext.Value) *SessionEventUpsert {
 // UpdateEvent sets the "event" field to the value that was provided on create.
 func (u *SessionEventUpsert) UpdateEvent() *SessionEventUpsert {
 	u.SetExcluded(sessionevent.FieldEvent)
+	return u
+}
+
+// SetBlobs sets the "blobs" field.
+func (u *SessionEventUpsert) SetBlobs(v []schema.BlobRef) *SessionEventUpsert {
+	u.Set(sessionevent.FieldBlobs, v)
+	return u
+}
+
+// UpdateBlobs sets the "blobs" field to the value that was provided on create.
+func (u *SessionEventUpsert) UpdateBlobs() *SessionEventUpsert {
+	u.SetExcluded(sessionevent.FieldBlobs)
+	return u
+}
+
+// ClearBlobs clears the value of the "blobs" field.
+func (u *SessionEventUpsert) ClearBlobs() *SessionEventUpsert {
+	u.SetNull(sessionevent.FieldBlobs)
 	return u
 }
 
@@ -262,6 +291,27 @@ func (u *SessionEventUpsertOne) SetEvent(v jsontext.Value) *SessionEventUpsertOn
 func (u *SessionEventUpsertOne) UpdateEvent() *SessionEventUpsertOne {
 	return u.Update(func(s *SessionEventUpsert) {
 		s.UpdateEvent()
+	})
+}
+
+// SetBlobs sets the "blobs" field.
+func (u *SessionEventUpsertOne) SetBlobs(v []schema.BlobRef) *SessionEventUpsertOne {
+	return u.Update(func(s *SessionEventUpsert) {
+		s.SetBlobs(v)
+	})
+}
+
+// UpdateBlobs sets the "blobs" field to the value that was provided on create.
+func (u *SessionEventUpsertOne) UpdateBlobs() *SessionEventUpsertOne {
+	return u.Update(func(s *SessionEventUpsert) {
+		s.UpdateBlobs()
+	})
+}
+
+// ClearBlobs clears the value of the "blobs" field.
+func (u *SessionEventUpsertOne) ClearBlobs() *SessionEventUpsertOne {
+	return u.Update(func(s *SessionEventUpsert) {
+		s.ClearBlobs()
 	})
 }
 
@@ -492,6 +542,27 @@ func (u *SessionEventUpsertBulk) SetEvent(v jsontext.Value) *SessionEventUpsertB
 func (u *SessionEventUpsertBulk) UpdateEvent() *SessionEventUpsertBulk {
 	return u.Update(func(s *SessionEventUpsert) {
 		s.UpdateEvent()
+	})
+}
+
+// SetBlobs sets the "blobs" field.
+func (u *SessionEventUpsertBulk) SetBlobs(v []schema.BlobRef) *SessionEventUpsertBulk {
+	return u.Update(func(s *SessionEventUpsert) {
+		s.SetBlobs(v)
+	})
+}
+
+// UpdateBlobs sets the "blobs" field to the value that was provided on create.
+func (u *SessionEventUpsertBulk) UpdateBlobs() *SessionEventUpsertBulk {
+	return u.Update(func(s *SessionEventUpsert) {
+		s.UpdateBlobs()
+	})
+}
+
+// ClearBlobs clears the value of the "blobs" field.
+func (u *SessionEventUpsertBulk) ClearBlobs() *SessionEventUpsertBulk {
+	return u.Update(func(s *SessionEventUpsert) {
+		s.ClearBlobs()
 	})
 }
 

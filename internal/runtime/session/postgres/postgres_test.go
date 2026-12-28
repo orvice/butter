@@ -12,6 +12,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
+	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/runtime/session/postgres"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
@@ -21,7 +22,7 @@ import (
 
 func newStore(t *testing.T) *postgres.Store {
 	client, _ := pgtest.New(t)
-	return postgres.New(client)
+	return postgres.New(client, objectstore.NewMemory())
 }
 
 func TestStoreConformance(t *testing.T) {

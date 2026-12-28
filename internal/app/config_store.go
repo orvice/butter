@@ -84,6 +84,9 @@ func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (co
 		if _, _, err := postgres.Open(ctx, cfg.Postgres); err != nil {
 			return nil, err
 		}
+		if _, err := setupSessionObjects(cfg); err != nil {
+			return nil, err
+		}
 		return nil, errPostgresIncomplete
 	default:
 		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)

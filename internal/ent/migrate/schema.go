@@ -208,6 +208,40 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{AdkSessionsColumns[4], AdkSessionsColumns[9]},
 			},
+			{
+				Name:    "session_last_update_time",
+				Unique:  false,
+				Columns: []*schema.Column{AdkSessionsColumns[9]},
+			},
+		},
+	}
+	// AdkBlobsColumns holds the columns for the "adk_blobs" table.
+	AdkBlobsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "app_name", Type: field.TypeString},
+		{Name: "session_id", Type: field.TypeString},
+		{Name: "size", Type: field.TypeInt},
+		{Name: "delete_after", Type: field.TypeTime, Nullable: true},
+	}
+	// AdkBlobsTable holds the schema information for the "adk_blobs" table.
+	AdkBlobsTable = &schema.Table{
+		Name:       "adk_blobs",
+		Columns:    AdkBlobsColumns,
+		PrimaryKey: []*schema.Column{AdkBlobsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sessionblob_app_name_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{AdkBlobsColumns[1], AdkBlobsColumns[2]},
+			},
+			{
+				Name:    "sessionblob_delete_after",
+				Unique:  false,
+				Columns: []*schema.Column{AdkBlobsColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "delete_after IS NOT NULL",
+				},
+			},
 		},
 	}
 	// AdkEventsColumns holds the columns for the "adk_events" table.
@@ -217,6 +251,7 @@ var (
 		{Name: "session_id", Type: field.TypeString},
 		{Name: "timestamp", Type: field.TypeTime},
 		{Name: "event", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "blobs", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "json"}},
 	}
 	// AdkEventsTable holds the schema information for the "adk_events" table.
 	AdkEventsTable = &schema.Table{
@@ -338,6 +373,7 @@ var (
 		CryptoMasterKeysTable,
 		GitHostsTable,
 		AdkSessionsTable,
+		AdkBlobsTable,
 		AdkEventsTable,
 		UsersTable,
 		WorkspacesTable,
@@ -370,6 +406,9 @@ func init() {
 	}
 	AdkSessionsTable.Annotation = &entsql.Annotation{
 		Table: "adk_sessions",
+	}
+	AdkBlobsTable.Annotation = &entsql.Annotation{
+		Table: "adk_blobs",
 	}
 	AdkEventsTable.Annotation = &entsql.Annotation{
 		Table: "adk_events",
