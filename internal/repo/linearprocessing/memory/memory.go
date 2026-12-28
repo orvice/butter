@@ -2,9 +2,10 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -111,10 +112,7 @@ func (s *Store) UpdateClaimed(_ context.Context, record *agentsv1.LinearProcessi
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	existing, ok := s.records[record.GetId()]
-	if !ok {
-		return nil, fmt.Errorf("linear processing record %q: %w", record.GetId(), linearprocessing.ErrNotFound)
-	}
-	if existing.leaseToken != leaseToken {
+	if !ok || leaseToken == "" || existing.leaseToken != leaseToken {
 		return nil, linearprocessing.ErrLeaseLost
 	}
 	return s.replace(existing, record), nil
@@ -132,10 +130,7 @@ func (s *Store) Update(_ context.Context, record *agentsv1.LinearProcessingRecor
 
 func (s *Store) lease(workspaceID, id, leaseToken string) (*entry, error) {
 	stored, ok := s.records[id]
-	if !ok || stored.record.GetWorkspaceId() != workspaceID {
-		return nil, linearprocessing.ErrNotFound
-	}
-	if stored.leaseToken != leaseToken {
+	if !ok || stored.record.GetWorkspaceId() != workspaceID || leaseToken == "" || stored.leaseToken != leaseToken {
 		return nil, linearprocessing.ErrLeaseLost
 	}
 	return stored, nil
@@ -194,8 +189,8 @@ func (s *Store) List(_ context.Context, filter linearprocessing.Filter) ([]*agen
 		}
 		out = append(out, clone(r))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].GetCreatedAt().AsTime().After(out[j].GetCreatedAt().AsTime())
+	slices.SortFunc(out, func(a, b *agentsv1.LinearProcessingRecord) int {
+		return cmp.Or(b.GetCreatedAt().AsTime().Compare(a.GetCreatedAt().AsTime()), cmp.Compare(b.GetId(), a.GetId()))
 	})
 	if filter.Limit > 0 && len(out) > filter.Limit {
 		out = out[:filter.Limit]

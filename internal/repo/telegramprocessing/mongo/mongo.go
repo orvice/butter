@@ -309,7 +309,7 @@ func (s *Store) List(ctx context.Context, filter telegramprocessing.Filter) ([]*
 	if filter.Status != agentsv1.TelegramProcessingStatus_TELEGRAM_PROCESSING_STATUS_UNSPECIFIED {
 		query["status"] = int32(filter.Status)
 	}
-	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}, {Key: "_id", Value: -1}})
 	if filter.Limit > 0 {
 		opts.SetLimit(int64(filter.Limit))
 	}

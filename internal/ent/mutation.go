@@ -17,6 +17,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/agentfile"
 	"go.orx.me/apps/butter/internal/ent/agentfilespace"
 	"go.orx.me/apps/butter/internal/ent/agentfileversion"
+	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
@@ -26,6 +27,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/invocation"
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
+	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planedelivery"
@@ -46,6 +48,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/ent/telegramchannel"
 	"go.orx.me/apps/butter/internal/ent/telegramdestination"
+	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -62,43 +65,46 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeAPIToken              = "APIToken"
-	TypeAgent                 = "Agent"
-	TypeAgentContentSnapshot  = "AgentContentSnapshot"
-	TypeAgentFile             = "AgentFile"
-	TypeAgentFileSpace        = "AgentFileSpace"
-	TypeAgentFileVersion      = "AgentFileVersion"
-	TypeBarkDestination       = "BarkDestination"
-	TypeButterBox             = "ButterBox"
-	TypeConfigResource        = "ConfigResource"
-	TypeCryptoMasterKey       = "CryptoMasterKey"
-	TypeGitHost               = "GitHost"
-	TypeInvocation            = "Invocation"
-	TypeLinearApp             = "LinearApp"
-	TypeLinearInstallation    = "LinearInstallation"
-	TypeMCPOAuthConnection    = "MCPOAuthConnection"
-	TypePlaneApp              = "PlaneApp"
-	TypePlaneDelivery         = "PlaneDelivery"
-	TypePlaneDiagnostic       = "PlaneDiagnostic"
-	TypePlaneInstallation     = "PlaneInstallation"
-	TypePlaneProcessingRecord = "PlaneProcessingRecord"
-	TypePlaneProgress         = "PlaneProgress"
-	TypePlaneRunClaim         = "PlaneRunClaim"
-	TypePlatformSetting       = "PlatformSetting"
-	TypeRepoCacheFile         = "RepoCacheFile"
-	TypeRepoCacheSnapshot     = "RepoCacheSnapshot"
-	TypeSession               = "Session"
-	TypeSessionBlob           = "SessionBlob"
-	TypeSessionEvent          = "SessionEvent"
-	TypeSkill                 = "Skill"
-	TypeSkillResource         = "SkillResource"
-	TypeTelegramChannel       = "TelegramChannel"
-	TypeTelegramDestination   = "TelegramDestination"
-	TypeUser                  = "User"
-	TypeWorkspace             = "Workspace"
-	TypeWorkspaceMember       = "WorkspaceMember"
-	TypeWorkspaceMemoryConfig = "WorkspaceMemoryConfig"
-	TypeWorkspaceRepoBinding  = "WorkspaceRepoBinding"
+	TypeAPIToken                 = "APIToken"
+	TypeAgent                    = "Agent"
+	TypeAgentContentSnapshot     = "AgentContentSnapshot"
+	TypeAgentFile                = "AgentFile"
+	TypeAgentFileSpace           = "AgentFileSpace"
+	TypeAgentFileVersion         = "AgentFileVersion"
+	TypeAgentOperation           = "AgentOperation"
+	TypeBarkDestination          = "BarkDestination"
+	TypeButterBox                = "ButterBox"
+	TypeConfigResource           = "ConfigResource"
+	TypeCryptoMasterKey          = "CryptoMasterKey"
+	TypeGitHost                  = "GitHost"
+	TypeInvocation               = "Invocation"
+	TypeLinearApp                = "LinearApp"
+	TypeLinearInstallation       = "LinearInstallation"
+	TypeLinearProcessingRecord   = "LinearProcessingRecord"
+	TypeMCPOAuthConnection       = "MCPOAuthConnection"
+	TypePlaneApp                 = "PlaneApp"
+	TypePlaneDelivery            = "PlaneDelivery"
+	TypePlaneDiagnostic          = "PlaneDiagnostic"
+	TypePlaneInstallation        = "PlaneInstallation"
+	TypePlaneProcessingRecord    = "PlaneProcessingRecord"
+	TypePlaneProgress            = "PlaneProgress"
+	TypePlaneRunClaim            = "PlaneRunClaim"
+	TypePlatformSetting          = "PlatformSetting"
+	TypeRepoCacheFile            = "RepoCacheFile"
+	TypeRepoCacheSnapshot        = "RepoCacheSnapshot"
+	TypeSession                  = "Session"
+	TypeSessionBlob              = "SessionBlob"
+	TypeSessionEvent             = "SessionEvent"
+	TypeSkill                    = "Skill"
+	TypeSkillResource            = "SkillResource"
+	TypeTelegramChannel          = "TelegramChannel"
+	TypeTelegramDestination      = "TelegramDestination"
+	TypeTelegramProcessingRecord = "TelegramProcessingRecord"
+	TypeUser                     = "User"
+	TypeWorkspace                = "Workspace"
+	TypeWorkspaceMember          = "WorkspaceMember"
+	TypeWorkspaceMemoryConfig    = "WorkspaceMemoryConfig"
+	TypeWorkspaceRepoBinding     = "WorkspaceRepoBinding"
 )
 
 // APITokenMutation represents an operation that mutates the APIToken nodes in the graph.
@@ -4456,6 +4462,730 @@ func (m *AgentFileVersionMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AgentFileVersion edge %s", name)
+}
+
+// AgentOperationMutation represents an operation that mutates the AgentOperation nodes in the graph.
+type AgentOperationMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	workspace_id     *string
+	operation_id     *string
+	status           *int32
+	addstatus        *int32
+	created_at       *time.Time
+	spec             *jsontext.Value
+	appendspec       jsontext.Value
+	lease_token      *string
+	lease_expires_at *time.Time
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*AgentOperation, error)
+	predicates       []predicate.AgentOperation
+}
+
+var _ ent.Mutation = (*AgentOperationMutation)(nil)
+
+// agentoperationOption allows management of the mutation configuration using functional options.
+type agentoperationOption func(*AgentOperationMutation)
+
+// newAgentOperationMutation creates new mutation for the AgentOperation entity.
+func newAgentOperationMutation(c config, op Op, opts ...agentoperationOption) *AgentOperationMutation {
+	m := &AgentOperationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAgentOperation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAgentOperationID sets the ID field of the mutation.
+func withAgentOperationID(id int) agentoperationOption {
+	return func(m *AgentOperationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AgentOperation
+		)
+		m.oldValue = func(ctx context.Context) (*AgentOperation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AgentOperation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAgentOperation sets the old AgentOperation of the mutation.
+func withAgentOperation(node *AgentOperation) agentoperationOption {
+	return func(m *AgentOperationMutation) {
+		m.oldValue = func(context.Context) (*AgentOperation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AgentOperationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AgentOperationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AgentOperationMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AgentOperationMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AgentOperation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *AgentOperationMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *AgentOperationMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *AgentOperationMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetOperationID sets the "operation_id" field.
+func (m *AgentOperationMutation) SetOperationID(s string) {
+	m.operation_id = &s
+}
+
+// OperationID returns the value of the "operation_id" field in the mutation.
+func (m *AgentOperationMutation) OperationID() (r string, exists bool) {
+	v := m.operation_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperationID returns the old "operation_id" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldOperationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperationID: %w", err)
+	}
+	return oldValue.OperationID, nil
+}
+
+// ResetOperationID resets all changes to the "operation_id" field.
+func (m *AgentOperationMutation) ResetOperationID() {
+	m.operation_id = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *AgentOperationMutation) SetStatus(i int32) {
+	m.status = &i
+	m.addstatus = nil
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *AgentOperationMutation) Status() (r int32, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldStatus(ctx context.Context) (v int32, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// AddStatus adds i to the "status" field.
+func (m *AgentOperationMutation) AddStatus(i int32) {
+	if m.addstatus != nil {
+		*m.addstatus += i
+	} else {
+		m.addstatus = &i
+	}
+}
+
+// AddedStatus returns the value that was added to the "status" field in this mutation.
+func (m *AgentOperationMutation) AddedStatus() (r int32, exists bool) {
+	v := m.addstatus
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *AgentOperationMutation) ResetStatus() {
+	m.status = nil
+	m.addstatus = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AgentOperationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AgentOperationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AgentOperationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *AgentOperationMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *AgentOperationMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *AgentOperationMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *AgentOperationMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *AgentOperationMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetLeaseToken sets the "lease_token" field.
+func (m *AgentOperationMutation) SetLeaseToken(s string) {
+	m.lease_token = &s
+}
+
+// LeaseToken returns the value of the "lease_token" field in the mutation.
+func (m *AgentOperationMutation) LeaseToken() (r string, exists bool) {
+	v := m.lease_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseToken returns the old "lease_token" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldLeaseToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseToken: %w", err)
+	}
+	return oldValue.LeaseToken, nil
+}
+
+// ResetLeaseToken resets all changes to the "lease_token" field.
+func (m *AgentOperationMutation) ResetLeaseToken() {
+	m.lease_token = nil
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (m *AgentOperationMutation) SetLeaseExpiresAt(t time.Time) {
+	m.lease_expires_at = &t
+}
+
+// LeaseExpiresAt returns the value of the "lease_expires_at" field in the mutation.
+func (m *AgentOperationMutation) LeaseExpiresAt() (r time.Time, exists bool) {
+	v := m.lease_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseExpiresAt returns the old "lease_expires_at" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldLeaseExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseExpiresAt: %w", err)
+	}
+	return oldValue.LeaseExpiresAt, nil
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (m *AgentOperationMutation) ClearLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	m.clearedFields[agentoperation.FieldLeaseExpiresAt] = struct{}{}
+}
+
+// LeaseExpiresAtCleared returns if the "lease_expires_at" field was cleared in this mutation.
+func (m *AgentOperationMutation) LeaseExpiresAtCleared() bool {
+	_, ok := m.clearedFields[agentoperation.FieldLeaseExpiresAt]
+	return ok
+}
+
+// ResetLeaseExpiresAt resets all changes to the "lease_expires_at" field.
+func (m *AgentOperationMutation) ResetLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	delete(m.clearedFields, agentoperation.FieldLeaseExpiresAt)
+}
+
+// Where appends a list predicates to the AgentOperationMutation builder.
+func (m *AgentOperationMutation) Where(ps ...predicate.AgentOperation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AgentOperationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AgentOperationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AgentOperation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AgentOperationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AgentOperationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AgentOperation).
+func (m *AgentOperationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AgentOperationMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.workspace_id != nil {
+		fields = append(fields, agentoperation.FieldWorkspaceID)
+	}
+	if m.operation_id != nil {
+		fields = append(fields, agentoperation.FieldOperationID)
+	}
+	if m.status != nil {
+		fields = append(fields, agentoperation.FieldStatus)
+	}
+	if m.created_at != nil {
+		fields = append(fields, agentoperation.FieldCreatedAt)
+	}
+	if m.spec != nil {
+		fields = append(fields, agentoperation.FieldSpec)
+	}
+	if m.lease_token != nil {
+		fields = append(fields, agentoperation.FieldLeaseToken)
+	}
+	if m.lease_expires_at != nil {
+		fields = append(fields, agentoperation.FieldLeaseExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AgentOperationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case agentoperation.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case agentoperation.FieldOperationID:
+		return m.OperationID()
+	case agentoperation.FieldStatus:
+		return m.Status()
+	case agentoperation.FieldCreatedAt:
+		return m.CreatedAt()
+	case agentoperation.FieldSpec:
+		return m.Spec()
+	case agentoperation.FieldLeaseToken:
+		return m.LeaseToken()
+	case agentoperation.FieldLeaseExpiresAt:
+		return m.LeaseExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AgentOperationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case agentoperation.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case agentoperation.FieldOperationID:
+		return m.OldOperationID(ctx)
+	case agentoperation.FieldStatus:
+		return m.OldStatus(ctx)
+	case agentoperation.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case agentoperation.FieldSpec:
+		return m.OldSpec(ctx)
+	case agentoperation.FieldLeaseToken:
+		return m.OldLeaseToken(ctx)
+	case agentoperation.FieldLeaseExpiresAt:
+		return m.OldLeaseExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AgentOperation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentOperationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case agentoperation.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case agentoperation.FieldOperationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperationID(v)
+		return nil
+	case agentoperation.FieldStatus:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case agentoperation.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case agentoperation.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case agentoperation.FieldLeaseToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseToken(v)
+		return nil
+	case agentoperation.FieldLeaseExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentOperation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AgentOperationMutation) AddedFields() []string {
+	var fields []string
+	if m.addstatus != nil {
+		fields = append(fields, agentoperation.FieldStatus)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AgentOperationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case agentoperation.FieldStatus:
+		return m.AddedStatus()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentOperationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case agentoperation.FieldStatus:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatus(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentOperation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AgentOperationMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(agentoperation.FieldLeaseExpiresAt) {
+		fields = append(fields, agentoperation.FieldLeaseExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AgentOperationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AgentOperationMutation) ClearField(name string) error {
+	switch name {
+	case agentoperation.FieldLeaseExpiresAt:
+		m.ClearLeaseExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentOperation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AgentOperationMutation) ResetField(name string) error {
+	switch name {
+	case agentoperation.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case agentoperation.FieldOperationID:
+		m.ResetOperationID()
+		return nil
+	case agentoperation.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case agentoperation.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case agentoperation.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case agentoperation.FieldLeaseToken:
+		m.ResetLeaseToken()
+		return nil
+	case agentoperation.FieldLeaseExpiresAt:
+		m.ResetLeaseExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentOperation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AgentOperationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AgentOperationMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AgentOperationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AgentOperationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AgentOperationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AgentOperationMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AgentOperationMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown AgentOperation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AgentOperationMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown AgentOperation edge %s", name)
 }
 
 // BarkDestinationMutation represents an operation that mutates the BarkDestination nodes in the graph.
@@ -10290,6 +11020,898 @@ func (m *LinearInstallationMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown LinearInstallation edge %s", name)
+}
+
+// LinearProcessingRecordMutation represents an operation that mutates the LinearProcessingRecord nodes in the graph.
+type LinearProcessingRecordMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *string
+	workspace_id     *string
+	app_id           *string
+	delivery_id      *string
+	agent_session_id *string
+	status           *int32
+	addstatus        *int32
+	created_at       *time.Time
+	expires_at       *time.Time
+	spec             *jsontext.Value
+	appendspec       jsontext.Value
+	lease_token      *string
+	lease_expires_at *time.Time
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*LinearProcessingRecord, error)
+	predicates       []predicate.LinearProcessingRecord
+}
+
+var _ ent.Mutation = (*LinearProcessingRecordMutation)(nil)
+
+// linearprocessingrecordOption allows management of the mutation configuration using functional options.
+type linearprocessingrecordOption func(*LinearProcessingRecordMutation)
+
+// newLinearProcessingRecordMutation creates new mutation for the LinearProcessingRecord entity.
+func newLinearProcessingRecordMutation(c config, op Op, opts ...linearprocessingrecordOption) *LinearProcessingRecordMutation {
+	m := &LinearProcessingRecordMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLinearProcessingRecord,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLinearProcessingRecordID sets the ID field of the mutation.
+func withLinearProcessingRecordID(id string) linearprocessingrecordOption {
+	return func(m *LinearProcessingRecordMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LinearProcessingRecord
+		)
+		m.oldValue = func(ctx context.Context) (*LinearProcessingRecord, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LinearProcessingRecord.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLinearProcessingRecord sets the old LinearProcessingRecord of the mutation.
+func withLinearProcessingRecord(node *LinearProcessingRecord) linearprocessingrecordOption {
+	return func(m *LinearProcessingRecordMutation) {
+		m.oldValue = func(context.Context) (*LinearProcessingRecord, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LinearProcessingRecordMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LinearProcessingRecordMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LinearProcessingRecord entities.
+func (m *LinearProcessingRecordMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LinearProcessingRecordMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LinearProcessingRecordMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LinearProcessingRecord.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *LinearProcessingRecordMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *LinearProcessingRecordMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *LinearProcessingRecordMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetAppID sets the "app_id" field.
+func (m *LinearProcessingRecordMutation) SetAppID(s string) {
+	m.app_id = &s
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *LinearProcessingRecordMutation) AppID() (r string, exists bool) {
+	v := m.app_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldAppID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *LinearProcessingRecordMutation) ResetAppID() {
+	m.app_id = nil
+}
+
+// SetDeliveryID sets the "delivery_id" field.
+func (m *LinearProcessingRecordMutation) SetDeliveryID(s string) {
+	m.delivery_id = &s
+}
+
+// DeliveryID returns the value of the "delivery_id" field in the mutation.
+func (m *LinearProcessingRecordMutation) DeliveryID() (r string, exists bool) {
+	v := m.delivery_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeliveryID returns the old "delivery_id" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldDeliveryID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeliveryID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeliveryID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeliveryID: %w", err)
+	}
+	return oldValue.DeliveryID, nil
+}
+
+// ResetDeliveryID resets all changes to the "delivery_id" field.
+func (m *LinearProcessingRecordMutation) ResetDeliveryID() {
+	m.delivery_id = nil
+}
+
+// SetAgentSessionID sets the "agent_session_id" field.
+func (m *LinearProcessingRecordMutation) SetAgentSessionID(s string) {
+	m.agent_session_id = &s
+}
+
+// AgentSessionID returns the value of the "agent_session_id" field in the mutation.
+func (m *LinearProcessingRecordMutation) AgentSessionID() (r string, exists bool) {
+	v := m.agent_session_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentSessionID returns the old "agent_session_id" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldAgentSessionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentSessionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentSessionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentSessionID: %w", err)
+	}
+	return oldValue.AgentSessionID, nil
+}
+
+// ResetAgentSessionID resets all changes to the "agent_session_id" field.
+func (m *LinearProcessingRecordMutation) ResetAgentSessionID() {
+	m.agent_session_id = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *LinearProcessingRecordMutation) SetStatus(i int32) {
+	m.status = &i
+	m.addstatus = nil
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *LinearProcessingRecordMutation) Status() (r int32, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldStatus(ctx context.Context) (v int32, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// AddStatus adds i to the "status" field.
+func (m *LinearProcessingRecordMutation) AddStatus(i int32) {
+	if m.addstatus != nil {
+		*m.addstatus += i
+	} else {
+		m.addstatus = &i
+	}
+}
+
+// AddedStatus returns the value that was added to the "status" field in this mutation.
+func (m *LinearProcessingRecordMutation) AddedStatus() (r int32, exists bool) {
+	v := m.addstatus
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *LinearProcessingRecordMutation) ResetStatus() {
+	m.status = nil
+	m.addstatus = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *LinearProcessingRecordMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *LinearProcessingRecordMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *LinearProcessingRecordMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *LinearProcessingRecordMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *LinearProcessingRecordMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *LinearProcessingRecordMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *LinearProcessingRecordMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *LinearProcessingRecordMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *LinearProcessingRecordMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *LinearProcessingRecordMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *LinearProcessingRecordMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetLeaseToken sets the "lease_token" field.
+func (m *LinearProcessingRecordMutation) SetLeaseToken(s string) {
+	m.lease_token = &s
+}
+
+// LeaseToken returns the value of the "lease_token" field in the mutation.
+func (m *LinearProcessingRecordMutation) LeaseToken() (r string, exists bool) {
+	v := m.lease_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseToken returns the old "lease_token" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldLeaseToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseToken: %w", err)
+	}
+	return oldValue.LeaseToken, nil
+}
+
+// ResetLeaseToken resets all changes to the "lease_token" field.
+func (m *LinearProcessingRecordMutation) ResetLeaseToken() {
+	m.lease_token = nil
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (m *LinearProcessingRecordMutation) SetLeaseExpiresAt(t time.Time) {
+	m.lease_expires_at = &t
+}
+
+// LeaseExpiresAt returns the value of the "lease_expires_at" field in the mutation.
+func (m *LinearProcessingRecordMutation) LeaseExpiresAt() (r time.Time, exists bool) {
+	v := m.lease_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseExpiresAt returns the old "lease_expires_at" field's value of the LinearProcessingRecord entity.
+// If the LinearProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinearProcessingRecordMutation) OldLeaseExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseExpiresAt: %w", err)
+	}
+	return oldValue.LeaseExpiresAt, nil
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (m *LinearProcessingRecordMutation) ClearLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	m.clearedFields[linearprocessingrecord.FieldLeaseExpiresAt] = struct{}{}
+}
+
+// LeaseExpiresAtCleared returns if the "lease_expires_at" field was cleared in this mutation.
+func (m *LinearProcessingRecordMutation) LeaseExpiresAtCleared() bool {
+	_, ok := m.clearedFields[linearprocessingrecord.FieldLeaseExpiresAt]
+	return ok
+}
+
+// ResetLeaseExpiresAt resets all changes to the "lease_expires_at" field.
+func (m *LinearProcessingRecordMutation) ResetLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	delete(m.clearedFields, linearprocessingrecord.FieldLeaseExpiresAt)
+}
+
+// Where appends a list predicates to the LinearProcessingRecordMutation builder.
+func (m *LinearProcessingRecordMutation) Where(ps ...predicate.LinearProcessingRecord) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LinearProcessingRecordMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LinearProcessingRecordMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LinearProcessingRecord, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LinearProcessingRecordMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LinearProcessingRecordMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LinearProcessingRecord).
+func (m *LinearProcessingRecordMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LinearProcessingRecordMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.workspace_id != nil {
+		fields = append(fields, linearprocessingrecord.FieldWorkspaceID)
+	}
+	if m.app_id != nil {
+		fields = append(fields, linearprocessingrecord.FieldAppID)
+	}
+	if m.delivery_id != nil {
+		fields = append(fields, linearprocessingrecord.FieldDeliveryID)
+	}
+	if m.agent_session_id != nil {
+		fields = append(fields, linearprocessingrecord.FieldAgentSessionID)
+	}
+	if m.status != nil {
+		fields = append(fields, linearprocessingrecord.FieldStatus)
+	}
+	if m.created_at != nil {
+		fields = append(fields, linearprocessingrecord.FieldCreatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, linearprocessingrecord.FieldExpiresAt)
+	}
+	if m.spec != nil {
+		fields = append(fields, linearprocessingrecord.FieldSpec)
+	}
+	if m.lease_token != nil {
+		fields = append(fields, linearprocessingrecord.FieldLeaseToken)
+	}
+	if m.lease_expires_at != nil {
+		fields = append(fields, linearprocessingrecord.FieldLeaseExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LinearProcessingRecordMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case linearprocessingrecord.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case linearprocessingrecord.FieldAppID:
+		return m.AppID()
+	case linearprocessingrecord.FieldDeliveryID:
+		return m.DeliveryID()
+	case linearprocessingrecord.FieldAgentSessionID:
+		return m.AgentSessionID()
+	case linearprocessingrecord.FieldStatus:
+		return m.Status()
+	case linearprocessingrecord.FieldCreatedAt:
+		return m.CreatedAt()
+	case linearprocessingrecord.FieldExpiresAt:
+		return m.ExpiresAt()
+	case linearprocessingrecord.FieldSpec:
+		return m.Spec()
+	case linearprocessingrecord.FieldLeaseToken:
+		return m.LeaseToken()
+	case linearprocessingrecord.FieldLeaseExpiresAt:
+		return m.LeaseExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LinearProcessingRecordMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case linearprocessingrecord.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case linearprocessingrecord.FieldAppID:
+		return m.OldAppID(ctx)
+	case linearprocessingrecord.FieldDeliveryID:
+		return m.OldDeliveryID(ctx)
+	case linearprocessingrecord.FieldAgentSessionID:
+		return m.OldAgentSessionID(ctx)
+	case linearprocessingrecord.FieldStatus:
+		return m.OldStatus(ctx)
+	case linearprocessingrecord.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case linearprocessingrecord.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case linearprocessingrecord.FieldSpec:
+		return m.OldSpec(ctx)
+	case linearprocessingrecord.FieldLeaseToken:
+		return m.OldLeaseToken(ctx)
+	case linearprocessingrecord.FieldLeaseExpiresAt:
+		return m.OldLeaseExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown LinearProcessingRecord field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LinearProcessingRecordMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case linearprocessingrecord.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case linearprocessingrecord.FieldAppID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case linearprocessingrecord.FieldDeliveryID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeliveryID(v)
+		return nil
+	case linearprocessingrecord.FieldAgentSessionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentSessionID(v)
+		return nil
+	case linearprocessingrecord.FieldStatus:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case linearprocessingrecord.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case linearprocessingrecord.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case linearprocessingrecord.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case linearprocessingrecord.FieldLeaseToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseToken(v)
+		return nil
+	case linearprocessingrecord.FieldLeaseExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LinearProcessingRecord field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LinearProcessingRecordMutation) AddedFields() []string {
+	var fields []string
+	if m.addstatus != nil {
+		fields = append(fields, linearprocessingrecord.FieldStatus)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LinearProcessingRecordMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case linearprocessingrecord.FieldStatus:
+		return m.AddedStatus()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LinearProcessingRecordMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case linearprocessingrecord.FieldStatus:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatus(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LinearProcessingRecord numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LinearProcessingRecordMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(linearprocessingrecord.FieldLeaseExpiresAt) {
+		fields = append(fields, linearprocessingrecord.FieldLeaseExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LinearProcessingRecordMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LinearProcessingRecordMutation) ClearField(name string) error {
+	switch name {
+	case linearprocessingrecord.FieldLeaseExpiresAt:
+		m.ClearLeaseExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearProcessingRecord nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LinearProcessingRecordMutation) ResetField(name string) error {
+	switch name {
+	case linearprocessingrecord.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case linearprocessingrecord.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case linearprocessingrecord.FieldDeliveryID:
+		m.ResetDeliveryID()
+		return nil
+	case linearprocessingrecord.FieldAgentSessionID:
+		m.ResetAgentSessionID()
+		return nil
+	case linearprocessingrecord.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case linearprocessingrecord.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case linearprocessingrecord.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case linearprocessingrecord.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case linearprocessingrecord.FieldLeaseToken:
+		m.ResetLeaseToken()
+		return nil
+	case linearprocessingrecord.FieldLeaseExpiresAt:
+		m.ResetLeaseExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown LinearProcessingRecord field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LinearProcessingRecordMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LinearProcessingRecordMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LinearProcessingRecordMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LinearProcessingRecordMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LinearProcessingRecordMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LinearProcessingRecordMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LinearProcessingRecordMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown LinearProcessingRecord unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LinearProcessingRecordMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown LinearProcessingRecord edge %s", name)
 }
 
 // MCPOAuthConnectionMutation represents an operation that mutates the MCPOAuthConnection nodes in the graph.
@@ -23985,6 +25607,931 @@ func (m *TelegramDestinationMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown TelegramDestination edge %s", name)
+}
+
+// TelegramProcessingRecordMutation represents an operation that mutates the TelegramProcessingRecord nodes in the graph.
+type TelegramProcessingRecordMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *string
+	workspace_id     *string
+	channel_id       *string
+	update_id        *int64
+	addupdate_id     *int64
+	destination_id   *string
+	status           *int32
+	addstatus        *int32
+	created_at       *time.Time
+	expires_at       *time.Time
+	spec             *jsontext.Value
+	appendspec       jsontext.Value
+	lease_token      *string
+	lease_expires_at *time.Time
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*TelegramProcessingRecord, error)
+	predicates       []predicate.TelegramProcessingRecord
+}
+
+var _ ent.Mutation = (*TelegramProcessingRecordMutation)(nil)
+
+// telegramprocessingrecordOption allows management of the mutation configuration using functional options.
+type telegramprocessingrecordOption func(*TelegramProcessingRecordMutation)
+
+// newTelegramProcessingRecordMutation creates new mutation for the TelegramProcessingRecord entity.
+func newTelegramProcessingRecordMutation(c config, op Op, opts ...telegramprocessingrecordOption) *TelegramProcessingRecordMutation {
+	m := &TelegramProcessingRecordMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTelegramProcessingRecord,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTelegramProcessingRecordID sets the ID field of the mutation.
+func withTelegramProcessingRecordID(id string) telegramprocessingrecordOption {
+	return func(m *TelegramProcessingRecordMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TelegramProcessingRecord
+		)
+		m.oldValue = func(ctx context.Context) (*TelegramProcessingRecord, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TelegramProcessingRecord.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTelegramProcessingRecord sets the old TelegramProcessingRecord of the mutation.
+func withTelegramProcessingRecord(node *TelegramProcessingRecord) telegramprocessingrecordOption {
+	return func(m *TelegramProcessingRecordMutation) {
+		m.oldValue = func(context.Context) (*TelegramProcessingRecord, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TelegramProcessingRecordMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TelegramProcessingRecordMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TelegramProcessingRecord entities.
+func (m *TelegramProcessingRecordMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TelegramProcessingRecordMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TelegramProcessingRecordMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TelegramProcessingRecord.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *TelegramProcessingRecordMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *TelegramProcessingRecordMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *TelegramProcessingRecordMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetChannelID sets the "channel_id" field.
+func (m *TelegramProcessingRecordMutation) SetChannelID(s string) {
+	m.channel_id = &s
+}
+
+// ChannelID returns the value of the "channel_id" field in the mutation.
+func (m *TelegramProcessingRecordMutation) ChannelID() (r string, exists bool) {
+	v := m.channel_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChannelID returns the old "channel_id" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldChannelID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChannelID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChannelID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChannelID: %w", err)
+	}
+	return oldValue.ChannelID, nil
+}
+
+// ResetChannelID resets all changes to the "channel_id" field.
+func (m *TelegramProcessingRecordMutation) ResetChannelID() {
+	m.channel_id = nil
+}
+
+// SetUpdateID sets the "update_id" field.
+func (m *TelegramProcessingRecordMutation) SetUpdateID(i int64) {
+	m.update_id = &i
+	m.addupdate_id = nil
+}
+
+// UpdateID returns the value of the "update_id" field in the mutation.
+func (m *TelegramProcessingRecordMutation) UpdateID() (r int64, exists bool) {
+	v := m.update_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdateID returns the old "update_id" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldUpdateID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdateID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdateID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdateID: %w", err)
+	}
+	return oldValue.UpdateID, nil
+}
+
+// AddUpdateID adds i to the "update_id" field.
+func (m *TelegramProcessingRecordMutation) AddUpdateID(i int64) {
+	if m.addupdate_id != nil {
+		*m.addupdate_id += i
+	} else {
+		m.addupdate_id = &i
+	}
+}
+
+// AddedUpdateID returns the value that was added to the "update_id" field in this mutation.
+func (m *TelegramProcessingRecordMutation) AddedUpdateID() (r int64, exists bool) {
+	v := m.addupdate_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpdateID resets all changes to the "update_id" field.
+func (m *TelegramProcessingRecordMutation) ResetUpdateID() {
+	m.update_id = nil
+	m.addupdate_id = nil
+}
+
+// SetDestinationID sets the "destination_id" field.
+func (m *TelegramProcessingRecordMutation) SetDestinationID(s string) {
+	m.destination_id = &s
+}
+
+// DestinationID returns the value of the "destination_id" field in the mutation.
+func (m *TelegramProcessingRecordMutation) DestinationID() (r string, exists bool) {
+	v := m.destination_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDestinationID returns the old "destination_id" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldDestinationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDestinationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDestinationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDestinationID: %w", err)
+	}
+	return oldValue.DestinationID, nil
+}
+
+// ResetDestinationID resets all changes to the "destination_id" field.
+func (m *TelegramProcessingRecordMutation) ResetDestinationID() {
+	m.destination_id = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *TelegramProcessingRecordMutation) SetStatus(i int32) {
+	m.status = &i
+	m.addstatus = nil
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *TelegramProcessingRecordMutation) Status() (r int32, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldStatus(ctx context.Context) (v int32, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// AddStatus adds i to the "status" field.
+func (m *TelegramProcessingRecordMutation) AddStatus(i int32) {
+	if m.addstatus != nil {
+		*m.addstatus += i
+	} else {
+		m.addstatus = &i
+	}
+}
+
+// AddedStatus returns the value that was added to the "status" field in this mutation.
+func (m *TelegramProcessingRecordMutation) AddedStatus() (r int32, exists bool) {
+	v := m.addstatus
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *TelegramProcessingRecordMutation) ResetStatus() {
+	m.status = nil
+	m.addstatus = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TelegramProcessingRecordMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TelegramProcessingRecordMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TelegramProcessingRecordMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *TelegramProcessingRecordMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *TelegramProcessingRecordMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *TelegramProcessingRecordMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *TelegramProcessingRecordMutation) SetSpec(j jsontext.Value) {
+	m.spec = &j
+	m.appendspec = nil
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *TelegramProcessingRecordMutation) Spec() (r jsontext.Value, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldSpec(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// AppendSpec adds j to the "spec" field.
+func (m *TelegramProcessingRecordMutation) AppendSpec(j jsontext.Value) {
+	m.appendspec = append(m.appendspec, j...)
+}
+
+// AppendedSpec returns the list of values that were appended to the "spec" field in this mutation.
+func (m *TelegramProcessingRecordMutation) AppendedSpec() (jsontext.Value, bool) {
+	if len(m.appendspec) == 0 {
+		return nil, false
+	}
+	return m.appendspec, true
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *TelegramProcessingRecordMutation) ResetSpec() {
+	m.spec = nil
+	m.appendspec = nil
+}
+
+// SetLeaseToken sets the "lease_token" field.
+func (m *TelegramProcessingRecordMutation) SetLeaseToken(s string) {
+	m.lease_token = &s
+}
+
+// LeaseToken returns the value of the "lease_token" field in the mutation.
+func (m *TelegramProcessingRecordMutation) LeaseToken() (r string, exists bool) {
+	v := m.lease_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseToken returns the old "lease_token" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldLeaseToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseToken: %w", err)
+	}
+	return oldValue.LeaseToken, nil
+}
+
+// ResetLeaseToken resets all changes to the "lease_token" field.
+func (m *TelegramProcessingRecordMutation) ResetLeaseToken() {
+	m.lease_token = nil
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (m *TelegramProcessingRecordMutation) SetLeaseExpiresAt(t time.Time) {
+	m.lease_expires_at = &t
+}
+
+// LeaseExpiresAt returns the value of the "lease_expires_at" field in the mutation.
+func (m *TelegramProcessingRecordMutation) LeaseExpiresAt() (r time.Time, exists bool) {
+	v := m.lease_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeaseExpiresAt returns the old "lease_expires_at" field's value of the TelegramProcessingRecord entity.
+// If the TelegramProcessingRecord object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TelegramProcessingRecordMutation) OldLeaseExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeaseExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeaseExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeaseExpiresAt: %w", err)
+	}
+	return oldValue.LeaseExpiresAt, nil
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (m *TelegramProcessingRecordMutation) ClearLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	m.clearedFields[telegramprocessingrecord.FieldLeaseExpiresAt] = struct{}{}
+}
+
+// LeaseExpiresAtCleared returns if the "lease_expires_at" field was cleared in this mutation.
+func (m *TelegramProcessingRecordMutation) LeaseExpiresAtCleared() bool {
+	_, ok := m.clearedFields[telegramprocessingrecord.FieldLeaseExpiresAt]
+	return ok
+}
+
+// ResetLeaseExpiresAt resets all changes to the "lease_expires_at" field.
+func (m *TelegramProcessingRecordMutation) ResetLeaseExpiresAt() {
+	m.lease_expires_at = nil
+	delete(m.clearedFields, telegramprocessingrecord.FieldLeaseExpiresAt)
+}
+
+// Where appends a list predicates to the TelegramProcessingRecordMutation builder.
+func (m *TelegramProcessingRecordMutation) Where(ps ...predicate.TelegramProcessingRecord) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TelegramProcessingRecordMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TelegramProcessingRecordMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TelegramProcessingRecord, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TelegramProcessingRecordMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TelegramProcessingRecordMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TelegramProcessingRecord).
+func (m *TelegramProcessingRecordMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TelegramProcessingRecordMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.workspace_id != nil {
+		fields = append(fields, telegramprocessingrecord.FieldWorkspaceID)
+	}
+	if m.channel_id != nil {
+		fields = append(fields, telegramprocessingrecord.FieldChannelID)
+	}
+	if m.update_id != nil {
+		fields = append(fields, telegramprocessingrecord.FieldUpdateID)
+	}
+	if m.destination_id != nil {
+		fields = append(fields, telegramprocessingrecord.FieldDestinationID)
+	}
+	if m.status != nil {
+		fields = append(fields, telegramprocessingrecord.FieldStatus)
+	}
+	if m.created_at != nil {
+		fields = append(fields, telegramprocessingrecord.FieldCreatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, telegramprocessingrecord.FieldExpiresAt)
+	}
+	if m.spec != nil {
+		fields = append(fields, telegramprocessingrecord.FieldSpec)
+	}
+	if m.lease_token != nil {
+		fields = append(fields, telegramprocessingrecord.FieldLeaseToken)
+	}
+	if m.lease_expires_at != nil {
+		fields = append(fields, telegramprocessingrecord.FieldLeaseExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TelegramProcessingRecordMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case telegramprocessingrecord.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case telegramprocessingrecord.FieldChannelID:
+		return m.ChannelID()
+	case telegramprocessingrecord.FieldUpdateID:
+		return m.UpdateID()
+	case telegramprocessingrecord.FieldDestinationID:
+		return m.DestinationID()
+	case telegramprocessingrecord.FieldStatus:
+		return m.Status()
+	case telegramprocessingrecord.FieldCreatedAt:
+		return m.CreatedAt()
+	case telegramprocessingrecord.FieldExpiresAt:
+		return m.ExpiresAt()
+	case telegramprocessingrecord.FieldSpec:
+		return m.Spec()
+	case telegramprocessingrecord.FieldLeaseToken:
+		return m.LeaseToken()
+	case telegramprocessingrecord.FieldLeaseExpiresAt:
+		return m.LeaseExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TelegramProcessingRecordMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case telegramprocessingrecord.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case telegramprocessingrecord.FieldChannelID:
+		return m.OldChannelID(ctx)
+	case telegramprocessingrecord.FieldUpdateID:
+		return m.OldUpdateID(ctx)
+	case telegramprocessingrecord.FieldDestinationID:
+		return m.OldDestinationID(ctx)
+	case telegramprocessingrecord.FieldStatus:
+		return m.OldStatus(ctx)
+	case telegramprocessingrecord.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case telegramprocessingrecord.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case telegramprocessingrecord.FieldSpec:
+		return m.OldSpec(ctx)
+	case telegramprocessingrecord.FieldLeaseToken:
+		return m.OldLeaseToken(ctx)
+	case telegramprocessingrecord.FieldLeaseExpiresAt:
+		return m.OldLeaseExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown TelegramProcessingRecord field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TelegramProcessingRecordMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case telegramprocessingrecord.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case telegramprocessingrecord.FieldChannelID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChannelID(v)
+		return nil
+	case telegramprocessingrecord.FieldUpdateID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdateID(v)
+		return nil
+	case telegramprocessingrecord.FieldDestinationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDestinationID(v)
+		return nil
+	case telegramprocessingrecord.FieldStatus:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case telegramprocessingrecord.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case telegramprocessingrecord.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case telegramprocessingrecord.FieldSpec:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case telegramprocessingrecord.FieldLeaseToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseToken(v)
+		return nil
+	case telegramprocessingrecord.FieldLeaseExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeaseExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramProcessingRecord field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TelegramProcessingRecordMutation) AddedFields() []string {
+	var fields []string
+	if m.addupdate_id != nil {
+		fields = append(fields, telegramprocessingrecord.FieldUpdateID)
+	}
+	if m.addstatus != nil {
+		fields = append(fields, telegramprocessingrecord.FieldStatus)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TelegramProcessingRecordMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case telegramprocessingrecord.FieldUpdateID:
+		return m.AddedUpdateID()
+	case telegramprocessingrecord.FieldStatus:
+		return m.AddedStatus()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TelegramProcessingRecordMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case telegramprocessingrecord.FieldUpdateID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpdateID(v)
+		return nil
+	case telegramprocessingrecord.FieldStatus:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatus(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramProcessingRecord numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TelegramProcessingRecordMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(telegramprocessingrecord.FieldLeaseExpiresAt) {
+		fields = append(fields, telegramprocessingrecord.FieldLeaseExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TelegramProcessingRecordMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TelegramProcessingRecordMutation) ClearField(name string) error {
+	switch name {
+	case telegramprocessingrecord.FieldLeaseExpiresAt:
+		m.ClearLeaseExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramProcessingRecord nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TelegramProcessingRecordMutation) ResetField(name string) error {
+	switch name {
+	case telegramprocessingrecord.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case telegramprocessingrecord.FieldChannelID:
+		m.ResetChannelID()
+		return nil
+	case telegramprocessingrecord.FieldUpdateID:
+		m.ResetUpdateID()
+		return nil
+	case telegramprocessingrecord.FieldDestinationID:
+		m.ResetDestinationID()
+		return nil
+	case telegramprocessingrecord.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case telegramprocessingrecord.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case telegramprocessingrecord.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case telegramprocessingrecord.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case telegramprocessingrecord.FieldLeaseToken:
+		m.ResetLeaseToken()
+		return nil
+	case telegramprocessingrecord.FieldLeaseExpiresAt:
+		m.ResetLeaseExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown TelegramProcessingRecord field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TelegramProcessingRecordMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TelegramProcessingRecordMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TelegramProcessingRecordMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TelegramProcessingRecordMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TelegramProcessingRecordMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TelegramProcessingRecordMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TelegramProcessingRecordMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown TelegramProcessingRecord unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TelegramProcessingRecordMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown TelegramProcessingRecord edge %s", name)
 }
 
 // UserMutation represents an operation that mutates the User nodes in the graph.

@@ -20,6 +20,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/agentfile"
 	"go.orx.me/apps/butter/internal/ent/agentfilespace"
 	"go.orx.me/apps/butter/internal/ent/agentfileversion"
+	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
@@ -29,6 +30,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/invocation"
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
+	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planedelivery"
@@ -47,6 +49,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/ent/telegramchannel"
 	"go.orx.me/apps/butter/internal/ent/telegramdestination"
+	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -73,6 +76,8 @@ type Client struct {
 	AgentFileSpace *AgentFileSpaceClient
 	// AgentFileVersion is the client for interacting with the AgentFileVersion builders.
 	AgentFileVersion *AgentFileVersionClient
+	// AgentOperation is the client for interacting with the AgentOperation builders.
+	AgentOperation *AgentOperationClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -89,6 +94,8 @@ type Client struct {
 	LinearApp *LinearAppClient
 	// LinearInstallation is the client for interacting with the LinearInstallation builders.
 	LinearInstallation *LinearInstallationClient
+	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
+	LinearProcessingRecord *LinearProcessingRecordClient
 	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
 	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneApp is the client for interacting with the PlaneApp builders.
@@ -125,6 +132,8 @@ type Client struct {
 	TelegramChannel *TelegramChannelClient
 	// TelegramDestination is the client for interacting with the TelegramDestination builders.
 	TelegramDestination *TelegramDestinationClient
+	// TelegramProcessingRecord is the client for interacting with the TelegramProcessingRecord builders.
+	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -152,6 +161,7 @@ func (c *Client) init() {
 	c.AgentFile = NewAgentFileClient(c.config)
 	c.AgentFileSpace = NewAgentFileSpaceClient(c.config)
 	c.AgentFileVersion = NewAgentFileVersionClient(c.config)
+	c.AgentOperation = NewAgentOperationClient(c.config)
 	c.BarkDestination = NewBarkDestinationClient(c.config)
 	c.ButterBox = NewButterBoxClient(c.config)
 	c.ConfigResource = NewConfigResourceClient(c.config)
@@ -160,6 +170,7 @@ func (c *Client) init() {
 	c.Invocation = NewInvocationClient(c.config)
 	c.LinearApp = NewLinearAppClient(c.config)
 	c.LinearInstallation = NewLinearInstallationClient(c.config)
+	c.LinearProcessingRecord = NewLinearProcessingRecordClient(c.config)
 	c.MCPOAuthConnection = NewMCPOAuthConnectionClient(c.config)
 	c.PlaneApp = NewPlaneAppClient(c.config)
 	c.PlaneDelivery = NewPlaneDeliveryClient(c.config)
@@ -178,6 +189,7 @@ func (c *Client) init() {
 	c.SkillResource = NewSkillResourceClient(c.config)
 	c.TelegramChannel = NewTelegramChannelClient(c.config)
 	c.TelegramDestination = NewTelegramDestinationClient(c.config)
+	c.TelegramProcessingRecord = NewTelegramProcessingRecordClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
@@ -273,45 +285,48 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:                   ctx,
-		config:                cfg,
-		APIToken:              NewAPITokenClient(cfg),
-		Agent:                 NewAgentClient(cfg),
-		AgentContentSnapshot:  NewAgentContentSnapshotClient(cfg),
-		AgentFile:             NewAgentFileClient(cfg),
-		AgentFileSpace:        NewAgentFileSpaceClient(cfg),
-		AgentFileVersion:      NewAgentFileVersionClient(cfg),
-		BarkDestination:       NewBarkDestinationClient(cfg),
-		ButterBox:             NewButterBoxClient(cfg),
-		ConfigResource:        NewConfigResourceClient(cfg),
-		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
-		GitHost:               NewGitHostClient(cfg),
-		Invocation:            NewInvocationClient(cfg),
-		LinearApp:             NewLinearAppClient(cfg),
-		LinearInstallation:    NewLinearInstallationClient(cfg),
-		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
-		PlaneApp:              NewPlaneAppClient(cfg),
-		PlaneDelivery:         NewPlaneDeliveryClient(cfg),
-		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
-		PlaneInstallation:     NewPlaneInstallationClient(cfg),
-		PlaneProcessingRecord: NewPlaneProcessingRecordClient(cfg),
-		PlaneProgress:         NewPlaneProgressClient(cfg),
-		PlaneRunClaim:         NewPlaneRunClaimClient(cfg),
-		PlatformSetting:       NewPlatformSettingClient(cfg),
-		RepoCacheFile:         NewRepoCacheFileClient(cfg),
-		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
-		Session:               NewSessionClient(cfg),
-		SessionBlob:           NewSessionBlobClient(cfg),
-		SessionEvent:          NewSessionEventClient(cfg),
-		Skill:                 NewSkillClient(cfg),
-		SkillResource:         NewSkillResourceClient(cfg),
-		TelegramChannel:       NewTelegramChannelClient(cfg),
-		TelegramDestination:   NewTelegramDestinationClient(cfg),
-		User:                  NewUserClient(cfg),
-		Workspace:             NewWorkspaceClient(cfg),
-		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
-		WorkspaceMemoryConfig: NewWorkspaceMemoryConfigClient(cfg),
-		WorkspaceRepoBinding:  NewWorkspaceRepoBindingClient(cfg),
+		ctx:                      ctx,
+		config:                   cfg,
+		APIToken:                 NewAPITokenClient(cfg),
+		Agent:                    NewAgentClient(cfg),
+		AgentContentSnapshot:     NewAgentContentSnapshotClient(cfg),
+		AgentFile:                NewAgentFileClient(cfg),
+		AgentFileSpace:           NewAgentFileSpaceClient(cfg),
+		AgentFileVersion:         NewAgentFileVersionClient(cfg),
+		AgentOperation:           NewAgentOperationClient(cfg),
+		BarkDestination:          NewBarkDestinationClient(cfg),
+		ButterBox:                NewButterBoxClient(cfg),
+		ConfigResource:           NewConfigResourceClient(cfg),
+		CryptoMasterKey:          NewCryptoMasterKeyClient(cfg),
+		GitHost:                  NewGitHostClient(cfg),
+		Invocation:               NewInvocationClient(cfg),
+		LinearApp:                NewLinearAppClient(cfg),
+		LinearInstallation:       NewLinearInstallationClient(cfg),
+		LinearProcessingRecord:   NewLinearProcessingRecordClient(cfg),
+		MCPOAuthConnection:       NewMCPOAuthConnectionClient(cfg),
+		PlaneApp:                 NewPlaneAppClient(cfg),
+		PlaneDelivery:            NewPlaneDeliveryClient(cfg),
+		PlaneDiagnostic:          NewPlaneDiagnosticClient(cfg),
+		PlaneInstallation:        NewPlaneInstallationClient(cfg),
+		PlaneProcessingRecord:    NewPlaneProcessingRecordClient(cfg),
+		PlaneProgress:            NewPlaneProgressClient(cfg),
+		PlaneRunClaim:            NewPlaneRunClaimClient(cfg),
+		PlatformSetting:          NewPlatformSettingClient(cfg),
+		RepoCacheFile:            NewRepoCacheFileClient(cfg),
+		RepoCacheSnapshot:        NewRepoCacheSnapshotClient(cfg),
+		Session:                  NewSessionClient(cfg),
+		SessionBlob:              NewSessionBlobClient(cfg),
+		SessionEvent:             NewSessionEventClient(cfg),
+		Skill:                    NewSkillClient(cfg),
+		SkillResource:            NewSkillResourceClient(cfg),
+		TelegramChannel:          NewTelegramChannelClient(cfg),
+		TelegramDestination:      NewTelegramDestinationClient(cfg),
+		TelegramProcessingRecord: NewTelegramProcessingRecordClient(cfg),
+		User:                     NewUserClient(cfg),
+		Workspace:                NewWorkspaceClient(cfg),
+		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
+		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
+		WorkspaceRepoBinding:     NewWorkspaceRepoBindingClient(cfg),
 	}, nil
 }
 
@@ -329,45 +344,48 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:                   ctx,
-		config:                cfg,
-		APIToken:              NewAPITokenClient(cfg),
-		Agent:                 NewAgentClient(cfg),
-		AgentContentSnapshot:  NewAgentContentSnapshotClient(cfg),
-		AgentFile:             NewAgentFileClient(cfg),
-		AgentFileSpace:        NewAgentFileSpaceClient(cfg),
-		AgentFileVersion:      NewAgentFileVersionClient(cfg),
-		BarkDestination:       NewBarkDestinationClient(cfg),
-		ButterBox:             NewButterBoxClient(cfg),
-		ConfigResource:        NewConfigResourceClient(cfg),
-		CryptoMasterKey:       NewCryptoMasterKeyClient(cfg),
-		GitHost:               NewGitHostClient(cfg),
-		Invocation:            NewInvocationClient(cfg),
-		LinearApp:             NewLinearAppClient(cfg),
-		LinearInstallation:    NewLinearInstallationClient(cfg),
-		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
-		PlaneApp:              NewPlaneAppClient(cfg),
-		PlaneDelivery:         NewPlaneDeliveryClient(cfg),
-		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
-		PlaneInstallation:     NewPlaneInstallationClient(cfg),
-		PlaneProcessingRecord: NewPlaneProcessingRecordClient(cfg),
-		PlaneProgress:         NewPlaneProgressClient(cfg),
-		PlaneRunClaim:         NewPlaneRunClaimClient(cfg),
-		PlatformSetting:       NewPlatformSettingClient(cfg),
-		RepoCacheFile:         NewRepoCacheFileClient(cfg),
-		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
-		Session:               NewSessionClient(cfg),
-		SessionBlob:           NewSessionBlobClient(cfg),
-		SessionEvent:          NewSessionEventClient(cfg),
-		Skill:                 NewSkillClient(cfg),
-		SkillResource:         NewSkillResourceClient(cfg),
-		TelegramChannel:       NewTelegramChannelClient(cfg),
-		TelegramDestination:   NewTelegramDestinationClient(cfg),
-		User:                  NewUserClient(cfg),
-		Workspace:             NewWorkspaceClient(cfg),
-		WorkspaceMember:       NewWorkspaceMemberClient(cfg),
-		WorkspaceMemoryConfig: NewWorkspaceMemoryConfigClient(cfg),
-		WorkspaceRepoBinding:  NewWorkspaceRepoBindingClient(cfg),
+		ctx:                      ctx,
+		config:                   cfg,
+		APIToken:                 NewAPITokenClient(cfg),
+		Agent:                    NewAgentClient(cfg),
+		AgentContentSnapshot:     NewAgentContentSnapshotClient(cfg),
+		AgentFile:                NewAgentFileClient(cfg),
+		AgentFileSpace:           NewAgentFileSpaceClient(cfg),
+		AgentFileVersion:         NewAgentFileVersionClient(cfg),
+		AgentOperation:           NewAgentOperationClient(cfg),
+		BarkDestination:          NewBarkDestinationClient(cfg),
+		ButterBox:                NewButterBoxClient(cfg),
+		ConfigResource:           NewConfigResourceClient(cfg),
+		CryptoMasterKey:          NewCryptoMasterKeyClient(cfg),
+		GitHost:                  NewGitHostClient(cfg),
+		Invocation:               NewInvocationClient(cfg),
+		LinearApp:                NewLinearAppClient(cfg),
+		LinearInstallation:       NewLinearInstallationClient(cfg),
+		LinearProcessingRecord:   NewLinearProcessingRecordClient(cfg),
+		MCPOAuthConnection:       NewMCPOAuthConnectionClient(cfg),
+		PlaneApp:                 NewPlaneAppClient(cfg),
+		PlaneDelivery:            NewPlaneDeliveryClient(cfg),
+		PlaneDiagnostic:          NewPlaneDiagnosticClient(cfg),
+		PlaneInstallation:        NewPlaneInstallationClient(cfg),
+		PlaneProcessingRecord:    NewPlaneProcessingRecordClient(cfg),
+		PlaneProgress:            NewPlaneProgressClient(cfg),
+		PlaneRunClaim:            NewPlaneRunClaimClient(cfg),
+		PlatformSetting:          NewPlatformSettingClient(cfg),
+		RepoCacheFile:            NewRepoCacheFileClient(cfg),
+		RepoCacheSnapshot:        NewRepoCacheSnapshotClient(cfg),
+		Session:                  NewSessionClient(cfg),
+		SessionBlob:              NewSessionBlobClient(cfg),
+		SessionEvent:             NewSessionEventClient(cfg),
+		Skill:                    NewSkillClient(cfg),
+		SkillResource:            NewSkillResourceClient(cfg),
+		TelegramChannel:          NewTelegramChannelClient(cfg),
+		TelegramDestination:      NewTelegramDestinationClient(cfg),
+		TelegramProcessingRecord: NewTelegramProcessingRecordClient(cfg),
+		User:                     NewUserClient(cfg),
+		Workspace:                NewWorkspaceClient(cfg),
+		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
+		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
+		WorkspaceRepoBinding:     NewWorkspaceRepoBindingClient(cfg),
 	}, nil
 }
 
@@ -398,13 +416,14 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
-		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
-		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
-		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.User, c.Workspace, c.WorkspaceMember,
+		c.AgentFileVersion, c.AgentOperation, c.BarkDestination, c.ButterBox,
+		c.ConfigResource, c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp,
+		c.LinearInstallation, c.LinearProcessingRecord, c.MCPOAuthConnection,
+		c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting,
+		c.RepoCacheFile, c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent,
+		c.Skill, c.SkillResource, c.TelegramChannel, c.TelegramDestination,
+		c.TelegramProcessingRecord, c.User, c.Workspace, c.WorkspaceMember,
 		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
@@ -416,13 +435,14 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
-		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
-		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
-		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.User, c.Workspace, c.WorkspaceMember,
+		c.AgentFileVersion, c.AgentOperation, c.BarkDestination, c.ButterBox,
+		c.ConfigResource, c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp,
+		c.LinearInstallation, c.LinearProcessingRecord, c.MCPOAuthConnection,
+		c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting,
+		c.RepoCacheFile, c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent,
+		c.Skill, c.SkillResource, c.TelegramChannel, c.TelegramDestination,
+		c.TelegramProcessingRecord, c.User, c.Workspace, c.WorkspaceMember,
 		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
@@ -444,6 +464,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AgentFileSpace.mutate(ctx, m)
 	case *AgentFileVersionMutation:
 		return c.AgentFileVersion.mutate(ctx, m)
+	case *AgentOperationMutation:
+		return c.AgentOperation.mutate(ctx, m)
 	case *BarkDestinationMutation:
 		return c.BarkDestination.mutate(ctx, m)
 	case *ButterBoxMutation:
@@ -460,6 +482,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LinearApp.mutate(ctx, m)
 	case *LinearInstallationMutation:
 		return c.LinearInstallation.mutate(ctx, m)
+	case *LinearProcessingRecordMutation:
+		return c.LinearProcessingRecord.mutate(ctx, m)
 	case *MCPOAuthConnectionMutation:
 		return c.MCPOAuthConnection.mutate(ctx, m)
 	case *PlaneAppMutation:
@@ -496,6 +520,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TelegramChannel.mutate(ctx, m)
 	case *TelegramDestinationMutation:
 		return c.TelegramDestination.mutate(ctx, m)
+	case *TelegramProcessingRecordMutation:
+		return c.TelegramProcessingRecord.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	case *WorkspaceMutation:
@@ -1370,6 +1396,139 @@ func (c *AgentFileVersionClient) mutate(ctx context.Context, m *AgentFileVersion
 		return (&AgentFileVersionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AgentFileVersion mutation op: %q", m.Op())
+	}
+}
+
+// AgentOperationClient is a client for the AgentOperation schema.
+type AgentOperationClient struct {
+	config
+}
+
+// NewAgentOperationClient returns a client for the AgentOperation from the given config.
+func NewAgentOperationClient(c config) *AgentOperationClient {
+	return &AgentOperationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentoperation.Hooks(f(g(h())))`.
+func (c *AgentOperationClient) Use(hooks ...Hook) {
+	c.hooks.AgentOperation = append(c.hooks.AgentOperation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentoperation.Intercept(f(g(h())))`.
+func (c *AgentOperationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentOperation = append(c.inters.AgentOperation, interceptors...)
+}
+
+// Create returns a builder for creating a AgentOperation entity.
+func (c *AgentOperationClient) Create() *AgentOperationCreate {
+	mutation := newAgentOperationMutation(c.config, OpCreate)
+	return &AgentOperationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentOperation entities.
+func (c *AgentOperationClient) CreateBulk(builders ...*AgentOperationCreate) *AgentOperationCreateBulk {
+	return &AgentOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentOperationClient) MapCreateBulk(slice any, setFunc func(*AgentOperationCreate, int)) *AgentOperationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentOperationCreateBulk{err: fmt.Errorf("calling to AgentOperationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentOperationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentOperationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentOperation.
+func (c *AgentOperationClient) Update() *AgentOperationUpdate {
+	mutation := newAgentOperationMutation(c.config, OpUpdate)
+	return &AgentOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentOperationClient) UpdateOne(_m *AgentOperation) *AgentOperationUpdateOne {
+	mutation := newAgentOperationMutation(c.config, OpUpdateOne, withAgentOperation(_m))
+	return &AgentOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentOperationClient) UpdateOneID(id int) *AgentOperationUpdateOne {
+	mutation := newAgentOperationMutation(c.config, OpUpdateOne, withAgentOperationID(id))
+	return &AgentOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentOperation.
+func (c *AgentOperationClient) Delete() *AgentOperationDelete {
+	mutation := newAgentOperationMutation(c.config, OpDelete)
+	return &AgentOperationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentOperationClient) DeleteOne(_m *AgentOperation) *AgentOperationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentOperationClient) DeleteOneID(id int) *AgentOperationDeleteOne {
+	builder := c.Delete().Where(agentoperation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentOperationDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentOperation.
+func (c *AgentOperationClient) Query() *AgentOperationQuery {
+	return &AgentOperationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentOperation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentOperation entity by its id.
+func (c *AgentOperationClient) Get(ctx context.Context, id int) (*AgentOperation, error) {
+	return c.Query().Where(agentoperation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentOperationClient) GetX(ctx context.Context, id int) *AgentOperation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AgentOperationClient) Hooks() []Hook {
+	return c.hooks.AgentOperation
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentOperationClient) Interceptors() []Interceptor {
+	return c.inters.AgentOperation
+}
+
+func (c *AgentOperationClient) mutate(ctx context.Context, m *AgentOperationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentOperationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentOperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentOperation mutation op: %q", m.Op())
 	}
 }
 
@@ -2466,6 +2625,139 @@ func (c *LinearInstallationClient) mutate(ctx context.Context, m *LinearInstalla
 		return (&LinearInstallationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LinearInstallation mutation op: %q", m.Op())
+	}
+}
+
+// LinearProcessingRecordClient is a client for the LinearProcessingRecord schema.
+type LinearProcessingRecordClient struct {
+	config
+}
+
+// NewLinearProcessingRecordClient returns a client for the LinearProcessingRecord from the given config.
+func NewLinearProcessingRecordClient(c config) *LinearProcessingRecordClient {
+	return &LinearProcessingRecordClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `linearprocessingrecord.Hooks(f(g(h())))`.
+func (c *LinearProcessingRecordClient) Use(hooks ...Hook) {
+	c.hooks.LinearProcessingRecord = append(c.hooks.LinearProcessingRecord, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `linearprocessingrecord.Intercept(f(g(h())))`.
+func (c *LinearProcessingRecordClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LinearProcessingRecord = append(c.inters.LinearProcessingRecord, interceptors...)
+}
+
+// Create returns a builder for creating a LinearProcessingRecord entity.
+func (c *LinearProcessingRecordClient) Create() *LinearProcessingRecordCreate {
+	mutation := newLinearProcessingRecordMutation(c.config, OpCreate)
+	return &LinearProcessingRecordCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LinearProcessingRecord entities.
+func (c *LinearProcessingRecordClient) CreateBulk(builders ...*LinearProcessingRecordCreate) *LinearProcessingRecordCreateBulk {
+	return &LinearProcessingRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LinearProcessingRecordClient) MapCreateBulk(slice any, setFunc func(*LinearProcessingRecordCreate, int)) *LinearProcessingRecordCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LinearProcessingRecordCreateBulk{err: fmt.Errorf("calling to LinearProcessingRecordClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LinearProcessingRecordCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LinearProcessingRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LinearProcessingRecord.
+func (c *LinearProcessingRecordClient) Update() *LinearProcessingRecordUpdate {
+	mutation := newLinearProcessingRecordMutation(c.config, OpUpdate)
+	return &LinearProcessingRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LinearProcessingRecordClient) UpdateOne(_m *LinearProcessingRecord) *LinearProcessingRecordUpdateOne {
+	mutation := newLinearProcessingRecordMutation(c.config, OpUpdateOne, withLinearProcessingRecord(_m))
+	return &LinearProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LinearProcessingRecordClient) UpdateOneID(id string) *LinearProcessingRecordUpdateOne {
+	mutation := newLinearProcessingRecordMutation(c.config, OpUpdateOne, withLinearProcessingRecordID(id))
+	return &LinearProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LinearProcessingRecord.
+func (c *LinearProcessingRecordClient) Delete() *LinearProcessingRecordDelete {
+	mutation := newLinearProcessingRecordMutation(c.config, OpDelete)
+	return &LinearProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LinearProcessingRecordClient) DeleteOne(_m *LinearProcessingRecord) *LinearProcessingRecordDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LinearProcessingRecordClient) DeleteOneID(id string) *LinearProcessingRecordDeleteOne {
+	builder := c.Delete().Where(linearprocessingrecord.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LinearProcessingRecordDeleteOne{builder}
+}
+
+// Query returns a query builder for LinearProcessingRecord.
+func (c *LinearProcessingRecordClient) Query() *LinearProcessingRecordQuery {
+	return &LinearProcessingRecordQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLinearProcessingRecord},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LinearProcessingRecord entity by its id.
+func (c *LinearProcessingRecordClient) Get(ctx context.Context, id string) (*LinearProcessingRecord, error) {
+	return c.Query().Where(linearprocessingrecord.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LinearProcessingRecordClient) GetX(ctx context.Context, id string) *LinearProcessingRecord {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LinearProcessingRecordClient) Hooks() []Hook {
+	return c.hooks.LinearProcessingRecord
+}
+
+// Interceptors returns the client interceptors.
+func (c *LinearProcessingRecordClient) Interceptors() []Interceptor {
+	return c.inters.LinearProcessingRecord
+}
+
+func (c *LinearProcessingRecordClient) mutate(ctx context.Context, m *LinearProcessingRecordMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LinearProcessingRecordCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LinearProcessingRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LinearProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LinearProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LinearProcessingRecord mutation op: %q", m.Op())
 	}
 }
 
@@ -4991,6 +5283,139 @@ func (c *TelegramDestinationClient) mutate(ctx context.Context, m *TelegramDesti
 	}
 }
 
+// TelegramProcessingRecordClient is a client for the TelegramProcessingRecord schema.
+type TelegramProcessingRecordClient struct {
+	config
+}
+
+// NewTelegramProcessingRecordClient returns a client for the TelegramProcessingRecord from the given config.
+func NewTelegramProcessingRecordClient(c config) *TelegramProcessingRecordClient {
+	return &TelegramProcessingRecordClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `telegramprocessingrecord.Hooks(f(g(h())))`.
+func (c *TelegramProcessingRecordClient) Use(hooks ...Hook) {
+	c.hooks.TelegramProcessingRecord = append(c.hooks.TelegramProcessingRecord, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `telegramprocessingrecord.Intercept(f(g(h())))`.
+func (c *TelegramProcessingRecordClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TelegramProcessingRecord = append(c.inters.TelegramProcessingRecord, interceptors...)
+}
+
+// Create returns a builder for creating a TelegramProcessingRecord entity.
+func (c *TelegramProcessingRecordClient) Create() *TelegramProcessingRecordCreate {
+	mutation := newTelegramProcessingRecordMutation(c.config, OpCreate)
+	return &TelegramProcessingRecordCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TelegramProcessingRecord entities.
+func (c *TelegramProcessingRecordClient) CreateBulk(builders ...*TelegramProcessingRecordCreate) *TelegramProcessingRecordCreateBulk {
+	return &TelegramProcessingRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TelegramProcessingRecordClient) MapCreateBulk(slice any, setFunc func(*TelegramProcessingRecordCreate, int)) *TelegramProcessingRecordCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TelegramProcessingRecordCreateBulk{err: fmt.Errorf("calling to TelegramProcessingRecordClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TelegramProcessingRecordCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TelegramProcessingRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TelegramProcessingRecord.
+func (c *TelegramProcessingRecordClient) Update() *TelegramProcessingRecordUpdate {
+	mutation := newTelegramProcessingRecordMutation(c.config, OpUpdate)
+	return &TelegramProcessingRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TelegramProcessingRecordClient) UpdateOne(_m *TelegramProcessingRecord) *TelegramProcessingRecordUpdateOne {
+	mutation := newTelegramProcessingRecordMutation(c.config, OpUpdateOne, withTelegramProcessingRecord(_m))
+	return &TelegramProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TelegramProcessingRecordClient) UpdateOneID(id string) *TelegramProcessingRecordUpdateOne {
+	mutation := newTelegramProcessingRecordMutation(c.config, OpUpdateOne, withTelegramProcessingRecordID(id))
+	return &TelegramProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TelegramProcessingRecord.
+func (c *TelegramProcessingRecordClient) Delete() *TelegramProcessingRecordDelete {
+	mutation := newTelegramProcessingRecordMutation(c.config, OpDelete)
+	return &TelegramProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TelegramProcessingRecordClient) DeleteOne(_m *TelegramProcessingRecord) *TelegramProcessingRecordDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TelegramProcessingRecordClient) DeleteOneID(id string) *TelegramProcessingRecordDeleteOne {
+	builder := c.Delete().Where(telegramprocessingrecord.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TelegramProcessingRecordDeleteOne{builder}
+}
+
+// Query returns a query builder for TelegramProcessingRecord.
+func (c *TelegramProcessingRecordClient) Query() *TelegramProcessingRecordQuery {
+	return &TelegramProcessingRecordQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTelegramProcessingRecord},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TelegramProcessingRecord entity by its id.
+func (c *TelegramProcessingRecordClient) Get(ctx context.Context, id string) (*TelegramProcessingRecord, error) {
+	return c.Query().Where(telegramprocessingrecord.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TelegramProcessingRecordClient) GetX(ctx context.Context, id string) *TelegramProcessingRecord {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *TelegramProcessingRecordClient) Hooks() []Hook {
+	return c.hooks.TelegramProcessingRecord
+}
+
+// Interceptors returns the client interceptors.
+func (c *TelegramProcessingRecordClient) Interceptors() []Interceptor {
+	return c.inters.TelegramProcessingRecord
+}
+
+func (c *TelegramProcessingRecordClient) mutate(ctx context.Context, m *TelegramProcessingRecordMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TelegramProcessingRecordCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TelegramProcessingRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TelegramProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TelegramProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TelegramProcessingRecord mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -5692,22 +6117,24 @@ func (c *WorkspaceRepoBindingClient) mutate(ctx context.Context, m *WorkspaceRep
 type (
 	hooks struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
-		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Invocation, LinearApp, LinearInstallation, MCPOAuthConnection,
-		PlaneApp, PlaneDelivery, PlaneDiagnostic, PlaneInstallation,
-		PlaneProcessingRecord, PlaneProgress, PlaneRunClaim, PlatformSetting,
-		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
-		SkillResource, TelegramChannel, TelegramDestination, User, Workspace,
+		AgentFileVersion, AgentOperation, BarkDestination, ButterBox, ConfigResource,
+		CryptoMasterKey, GitHost, Invocation, LinearApp, LinearInstallation,
+		LinearProcessingRecord, MCPOAuthConnection, PlaneApp, PlaneDelivery,
+		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
+		PlaneRunClaim, PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session,
+		SessionBlob, SessionEvent, Skill, SkillResource, TelegramChannel,
+		TelegramDestination, TelegramProcessingRecord, User, Workspace,
 		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
-		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
-		GitHost, Invocation, LinearApp, LinearInstallation, MCPOAuthConnection,
-		PlaneApp, PlaneDelivery, PlaneDiagnostic, PlaneInstallation,
-		PlaneProcessingRecord, PlaneProgress, PlaneRunClaim, PlatformSetting,
-		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
-		SkillResource, TelegramChannel, TelegramDestination, User, Workspace,
+		AgentFileVersion, AgentOperation, BarkDestination, ButterBox, ConfigResource,
+		CryptoMasterKey, GitHost, Invocation, LinearApp, LinearInstallation,
+		LinearProcessingRecord, MCPOAuthConnection, PlaneApp, PlaneDelivery,
+		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
+		PlaneRunClaim, PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session,
+		SessionBlob, SessionEvent, Skill, SkillResource, TelegramChannel,
+		TelegramDestination, TelegramProcessingRecord, User, Workspace,
 		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
 	}
 )

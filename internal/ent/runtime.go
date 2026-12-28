@@ -4,17 +4,20 @@ package ent
 
 import (
 	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
+	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/invocation"
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
+	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
 	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/telegramchannel"
+	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 )
@@ -39,6 +42,12 @@ func init() {
 	agentcontentsnapshotDescCommitSha := agentcontentsnapshotFields[1].Descriptor()
 	// agentcontentsnapshot.CommitShaValidator is a validator for the "commit_sha" field. It is called by the builders before save.
 	agentcontentsnapshot.CommitShaValidator = agentcontentsnapshotDescCommitSha.Validators[0].(func(string) error)
+	agentoperationFields := schema.AgentOperation{}.Fields()
+	_ = agentoperationFields
+	// agentoperationDescLeaseToken is the schema descriptor for lease_token field.
+	agentoperationDescLeaseToken := agentoperationFields[5].Descriptor()
+	// agentoperation.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	agentoperation.DefaultLeaseToken = agentoperationDescLeaseToken.Default.(string)
 	barkdestinationFields := schema.BarkDestination{}.Fields()
 	_ = barkdestinationFields
 	// barkdestinationDescCredential is the schema descriptor for credential field.
@@ -101,6 +110,12 @@ func init() {
 	linearinstallationDescRefreshTokenKeyID := linearinstallationFields[13].Descriptor()
 	// linearinstallation.DefaultRefreshTokenKeyID holds the default value on creation for the refresh_token_key_id field.
 	linearinstallation.DefaultRefreshTokenKeyID = linearinstallationDescRefreshTokenKeyID.Default.(string)
+	linearprocessingrecordFields := schema.LinearProcessingRecord{}.Fields()
+	_ = linearprocessingrecordFields
+	// linearprocessingrecordDescLeaseToken is the schema descriptor for lease_token field.
+	linearprocessingrecordDescLeaseToken := linearprocessingrecordFields[9].Descriptor()
+	// linearprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	linearprocessingrecord.DefaultLeaseToken = linearprocessingrecordDescLeaseToken.Default.(string)
 	planeappFields := schema.PlaneApp{}.Fields()
 	_ = planeappFields
 	// planeappDescClientSecret is the schema descriptor for client_secret field.
@@ -153,6 +168,12 @@ func init() {
 	telegramchannelDescWebhookSecretKeyID := telegramchannelFields[11].Descriptor()
 	// telegramchannel.DefaultWebhookSecretKeyID holds the default value on creation for the webhook_secret_key_id field.
 	telegramchannel.DefaultWebhookSecretKeyID = telegramchannelDescWebhookSecretKeyID.Default.(string)
+	telegramprocessingrecordFields := schema.TelegramProcessingRecord{}.Fields()
+	_ = telegramprocessingrecordFields
+	// telegramprocessingrecordDescLeaseToken is the schema descriptor for lease_token field.
+	telegramprocessingrecordDescLeaseToken := telegramprocessingrecordFields[9].Descriptor()
+	// telegramprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	telegramprocessingrecord.DefaultLeaseToken = telegramprocessingrecordDescLeaseToken.Default.(string)
 	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
 	_ = workspacememoryconfigFields
 	// workspacememoryconfigDescCredential is the schema descriptor for credential field.
