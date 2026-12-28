@@ -68,6 +68,9 @@ const WorkspaceMember$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createdAt'
     },
+    {'1': 'username', '3': 5, '4': 1, '5': 9, '10': 'username'},
+    {'1': 'display_name', '3': 6, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'avatar_url', '3': 7, '4': 1, '5': 9, '10': 'avatarUrl'},
   ],
 };
 
@@ -75,7 +78,9 @@ const WorkspaceMember$json = {
 final $typed_data.Uint8List workspaceMemberDescriptor = $convert.base64Decode(
     'Cg9Xb3Jrc3BhY2VNZW1iZXISIQoMd29ya3NwYWNlX2lkGAEgASgJUgt3b3Jrc3BhY2VJZBIXCg'
     'd1c2VyX2lkGAIgASgJUgZ1c2VySWQSEgoEcm9sZRgDIAEoCVIEcm9sZRI5CgpjcmVhdGVkX2F0'
-    'GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0');
+    'GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0EhoKCHVzZXJuYW'
+    '1lGAUgASgJUgh1c2VybmFtZRIhCgxkaXNwbGF5X25hbWUYBiABKAlSC2Rpc3BsYXlOYW1lEh0K'
+    'CmF2YXRhcl91cmwYByABKAlSCWF2YXRhclVybA==');
 
 @$core.Deprecated('Use listWorkspacesRequestDescriptor instead')
 const ListWorkspacesRequest$json = {
@@ -286,16 +291,17 @@ const AddWorkspaceMemberRequest$json = {
   '1': 'AddWorkspaceMemberRequest',
   '2': [
     {'1': 'workspace_id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'workspaceId'},
-    {'1': 'user_id', '3': 2, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {'1': 'user_id', '3': 2, '4': 1, '5': 9, '10': 'userId'},
     {'1': 'role', '3': 3, '4': 1, '5': 9, '10': 'role'},
+    {'1': 'username', '3': 4, '4': 1, '5': 9, '10': 'username'},
   ],
 };
 
 /// Descriptor for `AddWorkspaceMemberRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List addWorkspaceMemberRequestDescriptor = $convert.base64Decode(
     'ChlBZGRXb3Jrc3BhY2VNZW1iZXJSZXF1ZXN0EioKDHdvcmtzcGFjZV9pZBgBIAEoCUIH+kIEcg'
-    'IQAVILd29ya3NwYWNlSWQSIAoHdXNlcl9pZBgCIAEoCUIH+kIEcgIQAVIGdXNlcklkEhIKBHJv'
-    'bGUYAyABKAlSBHJvbGU=');
+    'IQAVILd29ya3NwYWNlSWQSFwoHdXNlcl9pZBgCIAEoCVIGdXNlcklkEhIKBHJvbGUYAyABKAlS'
+    'BHJvbGUSGgoIdXNlcm5hbWUYBCABKAlSCHVzZXJuYW1l');
 
 @$core.Deprecated('Use addWorkspaceMemberResponseDescriptor instead')
 const AddWorkspaceMemberResponse$json = {

@@ -1959,6 +1959,14 @@ Public endpoint. Exchanges the provider authorization code for a session, mirror
 For a state begun with `native`, the response carries **no session**: `token`
 is empty and `native_handoff.return_url` is set instead (next section).
 
+The first sign-in creates the account, if `auth.oauth_signup_emails` lets it.
+The list holds addresses (`ann@example.com`), domains (`@example.com`, without
+subdomains) or `*` for anyone, and is matched, ignoring case, against the
+addresses the provider has verified. GitHub lists those only for a token with
+the scope `user:email`. Anyone else gets `permission_denied`; with the default,
+an empty list, that is everyone. Existing accounts sign in whatever the list
+says: disable them with `SetUserDisabled`.
+
 #### Native App sign-in
 
 A native App cannot be the provider's callback (the provider returns to one
@@ -4951,9 +4959,12 @@ Permanently deletes a workspace and removes every `workspace_members` row for th
 POST /api/agents.v1.WorkspaceService/ListWorkspaceMembers
 ```
 
+Any member may call it.
+
 **Request:** `{ "workspace_id": "<workspace-id>" }`
 
-**Response:** `{ "members": WorkspaceMember[] }`
+**Response:** `{ "members": WorkspaceMember[] }`, with `username`,
+`display_name` and `avatar_url` filled in.
 
 #### AddWorkspaceMember / UpdateWorkspaceMember / RemoveWorkspaceMember
 
@@ -4963,13 +4974,19 @@ POST /api/agents.v1.WorkspaceService/UpdateWorkspaceMember
 POST /api/agents.v1.WorkspaceService/RemoveWorkspaceMember
 ```
 
+Only an `owner` of the workspace or a global admin may call these.
+
 **Add / Update request:**
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `workspace_id` | string | Required |
-| `user_id` | string | Required |
+| `user_id` | string | Required; Add takes `username` instead |
+| `username` | string | Add only: the exact username, for an owner, who cannot call `ListUsers`. Not together with `user_id` |
 | `role` | string | `owner` / `admin` / `member`; Add defaults to `member`, Update requires non-empty |
+
+Add answers `not_found` for an unknown `username` and `already_exists` for
+someone who is a member already.
 
 **Remove request:** `{ "workspace_id": "...", "user_id": "..." }`
 
@@ -4994,6 +5011,9 @@ POST /api/agents.v1.WorkspaceService/RemoveWorkspaceMember
 | `user_id` | string |  |
 | `role` | string | `owner` / `admin` / `member` |
 | `created_at` | timestamp |  |
+| `username` | string | Output only, set by `ListWorkspaceMembers`; empty when the account no longer exists |
+| `display_name` | string | As `username` |
+| `avatar_url` | string | As `username` |
 
 ---
 

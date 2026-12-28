@@ -53,6 +53,9 @@ type UserRepository interface {
 	// (provider, externalID). Returns ErrUserNotFound when the pair is unknown.
 	FindUserByExternalID(ctx context.Context, provider, externalID string) (*agentsv1.User, error)
 	GetUser(ctx context.Context, id string) (*agentsv1.User, error)
+	// GetUsers returns the users with these IDs, in any order. An unknown ID is
+	// left out.
+	GetUsers(ctx context.Context, ids []string) ([]*agentsv1.User, error)
 }
 
 // SessionRepository stores dashboard sign-in sessions.

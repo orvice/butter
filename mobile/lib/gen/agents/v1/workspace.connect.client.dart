@@ -121,7 +121,8 @@ extension type WorkspaceServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// AddWorkspaceMember adds a user to a workspace with a given role.
+  /// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+  /// be an owner.
   Future<agentsv1workspace.AddWorkspaceMemberResponse> addWorkspaceMember(
     agentsv1workspace.AddWorkspaceMemberRequest input, {
     connect.Headers? headers,

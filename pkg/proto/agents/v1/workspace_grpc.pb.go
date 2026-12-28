@@ -52,7 +52,8 @@ type WorkspaceServiceClient interface {
 	DeleteWorkspace(ctx context.Context, in *DeleteWorkspaceRequest, opts ...grpc.CallOption) (*DeleteWorkspaceResponse, error)
 	// ListWorkspaceMembers returns the membership list of a workspace.
 	ListWorkspaceMembers(ctx context.Context, in *ListWorkspaceMembersRequest, opts ...grpc.CallOption) (*ListWorkspaceMembersResponse, error)
-	// AddWorkspaceMember adds a user to a workspace with a given role.
+	// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+	// be an owner.
 	AddWorkspaceMember(ctx context.Context, in *AddWorkspaceMemberRequest, opts ...grpc.CallOption) (*AddWorkspaceMemberResponse, error)
 	// UpdateWorkspaceMember changes a member's role.
 	UpdateWorkspaceMember(ctx context.Context, in *UpdateWorkspaceMemberRequest, opts ...grpc.CallOption) (*UpdateWorkspaceMemberResponse, error)
@@ -180,7 +181,8 @@ type WorkspaceServiceServer interface {
 	DeleteWorkspace(context.Context, *DeleteWorkspaceRequest) (*DeleteWorkspaceResponse, error)
 	// ListWorkspaceMembers returns the membership list of a workspace.
 	ListWorkspaceMembers(context.Context, *ListWorkspaceMembersRequest) (*ListWorkspaceMembersResponse, error)
-	// AddWorkspaceMember adds a user to a workspace with a given role.
+	// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+	// be an owner.
 	AddWorkspaceMember(context.Context, *AddWorkspaceMemberRequest) (*AddWorkspaceMemberResponse, error)
 	// UpdateWorkspaceMember changes a member's role.
 	UpdateWorkspaceMember(context.Context, *UpdateWorkspaceMemberRequest) (*UpdateWorkspaceMemberResponse, error)

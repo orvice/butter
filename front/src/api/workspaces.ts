@@ -19,7 +19,7 @@ export interface UpdateWorkspaceInput {
 
 export interface AddWorkspaceMemberInput {
   workspace_id: string;
-  user_id: string;
+  username: string;
   role: string;
 }
 
@@ -67,7 +67,7 @@ async function listWorkspaceMembersRequest(workspaceId: string): Promise<{ membe
 async function addWorkspaceMemberRequest(input: AddWorkspaceMemberInput): Promise<{ member?: WorkspaceMember }> {
   const res = await client.addWorkspaceMember({
     workspaceId: input.workspace_id,
-    userId: input.user_id,
+    username: input.username,
     role: input.role,
   });
   return { member: res.member };
@@ -128,6 +128,7 @@ export function useAddWorkspaceMember() {
     onSuccess: (_, variables) => {
       void qc.invalidateQueries({ queryKey: ["workspace-members", variables.workspace_id] });
     },
+    onError: () => undefined, // the form reports it
   });
 }
 

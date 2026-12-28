@@ -27,6 +27,7 @@ export async function fulfillProto<T extends DescMessage>(
 // by the fixtures).
 const CONNECT_ERROR_STATUS: Record<string, number> = {
   not_found: 404,
+  already_exists: 409,
   failed_precondition: 412,
   permission_denied: 403,
   unauthenticated: 401,

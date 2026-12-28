@@ -7,6 +7,7 @@ Butter 是基于 Butterfly 框架的 Agent 服务，核心使命是把多种入�
 ## 0. Workspace 多租户
 
 - **Workspace 实体**：所有 Agent / Channel / MCP Server / Remote Agent / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run / Workspace Memory Config 必须归属一个 workspace。`WorkspaceService` 暴露 workspace 与成员（`owner` / `admin` / `member`）的 CRUD。
+- **加入 workspace**：任何登录用户都可以创建 workspace（没有 workspace 时的引导页，或侧边栏切换菜单里的 New workspace），创建者为 `owner`。`owner` 按准确的用户名添加成员，对方的用户名显示在其 Profile 页；用户列表仍只对全局管理员开放。
 - **请求级别 workspace 选择**：客户端通过 `X-Workspace-ID` HTTP 头选择活跃 workspace；`AuthMiddleware` 校验该用户是 workspace 成员（全局 `admin` 角色旁路）。workspace-scoped RPC 缺失 header 时返回 `failed_precondition`；`AuthService` / `WorkspaceService` / `DashboardService` 不需要该 header，`DaemonService` 的配置、credential 签发、在线 daemon / task 查询需要 workspace，daemon 原生 gRPC `Connect` 由 daemon credential 自带 workspace。`SessionService.ReplySession` 建议带 header 以便 runner 在正确 workspace 解析 agent。
 - **登录返回 workspace 列表**：`AuthService.Login` 在响应中带 `workspaces`，dashboard 登录后弹 workspace 选择器，把选中的 workspace 写入后续请求头。
 - **API token 自带 workspace**：`CreateAPIToken` 时记录创建上下文的 workspace；用 API token 鉴权时直接绑定到 token 的 workspace，忽略 header。
@@ -212,7 +213,7 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 - `APITokenService`：`ListAPITokens` / `CreateAPIToken` / `RevokeAPIToken`。
 - `GlobalMCPServerService`：workspace-agnostic MCP server 预设 CRUD（创建/更新/删除限 admin）+ `InstallGlobalMCPServer`（克隆到 workspace；admin 可跨 workspace 安装）。
 - `WorkspaceService`：workspace 与成员 CRUD。
-- `AuthService`：登录、OAuth 登录（网页直接登录；原生 App 经 PKCE 绑定的一次性 handoff：`BeginOAuthFlow(native)` → 系统浏览器 → `CompleteOAuthFlow` 返回 `native_handoff.return_url` → App 调 `RedeemOAuthHandoff`，会话令牌从不出现在 URL；回跳地址须精确匹配 `auth.native_return_uris`，默认空即关闭）、当前用户、用户管理、资料更新与 `ChangePassword`。
+- `AuthService`：登录、OAuth 登录（网页直接登录；原生 App 经 PKCE 绑定的一次性 handoff：`BeginOAuthFlow(native)` → 系统浏览器 → `CompleteOAuthFlow` 返回 `native_handoff.return_url` → App 调 `RedeemOAuthHandoff`，会话令牌从不出现在 URL；回跳地址须精确匹配 `auth.native_return_uris`，默认空即关闭；首次登录会新建账号，仅限已验证邮箱在 `auth.oauth_signup_emails` 中的人，默认空即不允许新建，已有账号不受影响）、当前用户、用户管理、资料更新与 `ChangePassword`。
 
 除 `/ping`、`OPTIONS` 预检、MCP OAuth 回调以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 外，所有 HTTP/RPC 请求统一经过 `AuthMiddleware`：先查 Redis auth session（key `butter:auth:session:<sha256(token)>`），再 root token（`cfg.apiToken`，constant-time），再 `api_tokens` 集合中的 sha256 哈希；命中均会异步更新 `last_used_at`。鉴权通过后再解析 `X-Workspace-ID`：user session 走成员校验，API token 用其绑定的 workspace，root token 接受 header 原值。
 

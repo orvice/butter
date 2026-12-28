@@ -80,7 +80,8 @@ type WorkspaceServiceClient interface {
 	DeleteWorkspace(context.Context, *connect.Request[v1.DeleteWorkspaceRequest]) (*connect.Response[v1.DeleteWorkspaceResponse], error)
 	// ListWorkspaceMembers returns the membership list of a workspace.
 	ListWorkspaceMembers(context.Context, *connect.Request[v1.ListWorkspaceMembersRequest]) (*connect.Response[v1.ListWorkspaceMembersResponse], error)
-	// AddWorkspaceMember adds a user to a workspace with a given role.
+	// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+	// be an owner.
 	AddWorkspaceMember(context.Context, *connect.Request[v1.AddWorkspaceMemberRequest]) (*connect.Response[v1.AddWorkspaceMemberResponse], error)
 	// UpdateWorkspaceMember changes a member's role.
 	UpdateWorkspaceMember(context.Context, *connect.Request[v1.UpdateWorkspaceMemberRequest]) (*connect.Response[v1.UpdateWorkspaceMemberResponse], error)
@@ -232,7 +233,8 @@ type WorkspaceServiceHandler interface {
 	DeleteWorkspace(context.Context, *connect.Request[v1.DeleteWorkspaceRequest]) (*connect.Response[v1.DeleteWorkspaceResponse], error)
 	// ListWorkspaceMembers returns the membership list of a workspace.
 	ListWorkspaceMembers(context.Context, *connect.Request[v1.ListWorkspaceMembersRequest]) (*connect.Response[v1.ListWorkspaceMembersResponse], error)
-	// AddWorkspaceMember adds a user to a workspace with a given role.
+	// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+	// be an owner.
 	AddWorkspaceMember(context.Context, *connect.Request[v1.AddWorkspaceMemberRequest]) (*connect.Response[v1.AddWorkspaceMemberResponse], error)
 	// UpdateWorkspaceMember changes a member's role.
 	UpdateWorkspaceMember(context.Context, *connect.Request[v1.UpdateWorkspaceMemberRequest]) (*connect.Response[v1.UpdateWorkspaceMemberResponse], error)

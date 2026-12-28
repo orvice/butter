@@ -62,7 +62,15 @@ func (s *Store) CountUsers(ctx context.Context) (int64, error) {
 }
 
 func (s *Store) ListUsers(ctx context.Context) ([]*agentsv1.User, error) {
-	rows, err := s.client.User.Query().Order(entuser.ByCreatedAt(), entuser.ByID()).All(ctx)
+	return list(ctx, s.client.User.Query())
+}
+
+func (s *Store) GetUsers(ctx context.Context, ids []string) ([]*agentsv1.User, error) {
+	return list(ctx, s.client.User.Query().Where(entuser.IDIn(ids...)))
+}
+
+func list(ctx context.Context, query *ent.UserQuery) ([]*agentsv1.User, error) {
+	rows, err := query.Order(entuser.ByCreatedAt(), entuser.ByID()).All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}

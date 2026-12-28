@@ -39,6 +39,8 @@ type AuthServiceServer struct {
 	// Without both, a native flow is refused and web OAuth is unaffected.
 	handoffRepo      oauthhandoff.Repository
 	nativeReturnURIs []string
+	// signupEmails is who may create an account through OAuth, in lower case.
+	signupEmails []string
 	// now is the clock of the OAuth flows; tests replace it.
 	now func() time.Time
 }
@@ -48,6 +50,13 @@ func NewAuthServiceServer(repo auth.Repository, sessionTTL time.Duration) *AuthS
 		sessionTTL = 7 * 24 * time.Hour
 	}
 	return &AuthServiceServer{repo: repo, sessionTTL: sessionTTL, now: time.Now}
+}
+
+// Configure applies the auth section of the configuration.
+func (s *AuthServiceServer) Configure(cfg config.AuthConfig) {
+	s.sessionTTL = cfg.EffectiveSessionTTL()
+	s.SetNativeReturnURIs(cfg.NativeReturnURIs)
+	s.SetOAuthSignupEmails(cfg.OAuthSignupEmails)
 }
 
 func (s *AuthServiceServer) SetRepo(repo auth.Repository) {

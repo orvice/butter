@@ -158,12 +158,18 @@ class WorkspaceMember extends $pb.GeneratedMessage {
     $core.String? userId,
     $core.String? role,
     $0.Timestamp? createdAt,
+    $core.String? username,
+    $core.String? displayName,
+    $core.String? avatarUrl,
   }) {
     final result = WorkspaceMember._();
     if (workspaceId != null) result.workspaceId = workspaceId;
     if (userId != null) result.userId = userId;
     if (role != null) result.role = role;
     if (createdAt != null) result.createdAt = createdAt;
+    if (username != null) result.username = username;
+    if (displayName != null) result.displayName = displayName;
+    if (avatarUrl != null) result.avatarUrl = avatarUrl;
     return result;
   }
 
@@ -185,6 +191,9 @@ class WorkspaceMember extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'role')
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'username')
+    ..aOS(6, _omitFieldNames ? '' : 'displayName')
+    ..aOS(7, _omitFieldNames ? '' : 'avatarUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -251,6 +260,38 @@ class WorkspaceMember extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(4);
   @$pb.TagNumber(4)
   $0.Timestamp ensureCreatedAt() => $_ensure(3);
+
+  /// Who the user is. Output only: ListWorkspaceMembers fills these in, they are
+  /// not stored with the membership. Empty when the account no longer exists.
+  /// @gotags: json:"username,omitempty" yaml:"username,omitempty" bson:"username,omitempty"
+  @$pb.TagNumber(5)
+  $core.String get username => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set username($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUsername() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUsername() => $_clearField(5);
+
+  /// @gotags: json:"display_name,omitempty" yaml:"display_name,omitempty" bson:"display_name,omitempty"
+  @$pb.TagNumber(6)
+  $core.String get displayName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set displayName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDisplayName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDisplayName() => $_clearField(6);
+
+  /// @gotags: json:"avatar_url,omitempty" yaml:"avatar_url,omitempty" bson:"avatar_url,omitempty"
+  @$pb.TagNumber(7)
+  $core.String get avatarUrl => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set avatarUrl($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAvatarUrl() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAvatarUrl() => $_clearField(7);
 }
 
 class ListWorkspacesRequest extends $pb.GeneratedMessage {
@@ -945,11 +986,13 @@ class AddWorkspaceMemberRequest extends $pb.GeneratedMessage {
     $core.String? workspaceId,
     $core.String? userId,
     $core.String? role,
+    $core.String? username,
   }) {
     final result = AddWorkspaceMemberRequest._();
     if (workspaceId != null) result.workspaceId = workspaceId;
     if (userId != null) result.userId = userId;
     if (role != null) result.role = role;
+    if (username != null) result.username = username;
     return result;
   }
 
@@ -969,6 +1012,7 @@ class AddWorkspaceMemberRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'workspaceId')
     ..aOS(2, _omitFieldNames ? '' : 'userId')
     ..aOS(3, _omitFieldNames ? '' : 'role')
+    ..aOS(4, _omitFieldNames ? '' : 'username')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1006,6 +1050,7 @@ class AddWorkspaceMemberRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearWorkspaceId() => $_clearField(1);
 
+  /// The user to add: either user_id or username.
   @$pb.TagNumber(2)
   $core.String get userId => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -1023,6 +1068,16 @@ class AddWorkspaceMemberRequest extends $pb.GeneratedMessage {
   $core.bool hasRole() => $_has(2);
   @$pb.TagNumber(3)
   void clearRole() => $_clearField(3);
+
+  /// The exact username, for an owner who cannot list users.
+  @$pb.TagNumber(4)
+  $core.String get username => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set username($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUsername() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUsername() => $_clearField(4);
 }
 
 class AddWorkspaceMemberResponse extends $pb.GeneratedMessage {
@@ -1411,7 +1466,8 @@ class WorkspaceServiceApi {
       _client.invoke<ListWorkspaceMembersResponse>(ctx, 'WorkspaceService',
           'ListWorkspaceMembers', request, ListWorkspaceMembersResponse());
 
-  /// AddWorkspaceMember adds a user to a workspace with a given role.
+  /// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+  /// be an owner.
   $async.Future<AddWorkspaceMemberResponse> addWorkspaceMember(
           $pb.ClientContext? ctx, AddWorkspaceMemberRequest request) =>
       _client.invoke<AddWorkspaceMemberResponse>(ctx, 'WorkspaceService',

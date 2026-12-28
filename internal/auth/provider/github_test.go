@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -53,7 +54,7 @@ func TestGitHubProvider_Exchange(t *testing.T) {
 	})
 	mux.HandleFunc("/user/emails", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"email":"alice@example.com","primary":true,"verified":true}]`))
+		_, _ = w.Write([]byte(`[{"email":"old@example.com","verified":true},{"email":"new@example.com","verified":false},{"email":"alice@example.com","primary":true,"verified":true}]`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -80,6 +81,9 @@ func TestGitHubProvider_Exchange(t *testing.T) {
 	if claims.Email != "alice@example.com" {
 		t.Errorf("Email = %q, want alice@example.com (fallback to /user/emails)", claims.Email)
 	}
+	if want := []string{"alice@example.com", "old@example.com"}; !slices.Equal(claims.VerifiedEmails, want) {
+		t.Errorf("VerifiedEmails = %q, want %q", claims.VerifiedEmails, want)
+	}
 	if claims.Provider != "github" {
 		t.Errorf("Provider = %q, want github", claims.Provider)
 	}
@@ -91,5 +95,29 @@ func TestGitHubProvider_NewGitHub_NilWithoutCreds(t *testing.T) {
 	}
 	if NewGitHub(GitHubConfig{ClientID: "x"}) != nil {
 		t.Error("expected nil provider when secret is missing")
+	}
+}
+
+// The address on a GitHub profile is not one GitHub lists as verified here, so
+// it is shown and decides nothing.
+func TestGitHubProvider_TheProfileEmailIsOnlyForDisplay(t *testing.T) {
+	mux := http.NewServeMux()
+	reply := func(path string, status int, body string) {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		})
+	}
+	reply("/token", http.StatusOK, `{"access_token":"tok"}`)
+	reply("/user", http.StatusOK, `{"id":1,"login":"alice","email":"alice@example.com"}`)
+	reply("/emails", http.StatusNotFound, `{"message":"Not Found"}`) // no scope user:email
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	claims, err := NewGitHub(GitHubConfig{
+		ClientID: "cid", ClientSecret: "secret", TokenURL: srv.URL + "/token", UserURL: srv.URL + "/user", EmailsURL: srv.URL + "/emails",
+	}).Exchange(t.Context(), "abc")
+	if err != nil || claims.Email != "alice@example.com" || len(claims.VerifiedEmails) != 0 {
+		t.Errorf("claims = %+v, %v", claims, err)
 	}
 }

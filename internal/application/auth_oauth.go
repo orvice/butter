@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,6 +80,33 @@ func (s *AuthServiceServer) SetNativeReturnURIs(uris []string) {
 		}
 		s.nativeReturnURIs = append(s.nativeReturnURIs, uri)
 	}
+}
+
+// SetOAuthSignupEmails sets who may create an account through OAuth
+// (auth.oauth_signup_emails). An entry that cannot match is dropped with a
+// warning.
+func (s *AuthServiceServer) SetOAuthSignupEmails(entries []string) {
+	s.signupEmails = nil
+	for _, entry := range entries {
+		if !config.ValidOAuthSignupEmail(entry) {
+			log.FromContext(context.Background()).Warn("ignoring invalid auth.oauth_signup_emails entry", "entry", entry)
+			continue
+		}
+		s.signupEmails = append(s.signupEmails, strings.ToLower(entry))
+	}
+}
+
+// maySignUp reports whether the owner of the verified addresses may create an
+// account.
+func (s *AuthServiceServer) maySignUp(verified []string) bool {
+	if slices.Contains(s.signupEmails, "*") {
+		return true
+	}
+	return slices.ContainsFunc(verified, func(email string) bool {
+		email = strings.ToLower(email)
+		at := strings.LastIndexByte(email, '@')
+		return at > 0 && (slices.Contains(s.signupEmails, email) || slices.Contains(s.signupEmails, email[at:]))
+	})
 }
 
 // RedeemOAuthHandoff completes a native login. The handoff code arrived in the
@@ -425,7 +453,7 @@ func (s *AuthServiceServer) CompleteOAuthFlow(ctx context.Context, req *connect.
 }
 
 // upsertOAuthUser returns the existing user for (provider, externalID) or
-// creates a new one. Newly created users receive role "user", are enabled,
+// creates a new one if auth.oauth_signup_emails lets it. Newly created users receive role "user", are enabled,
 // and get a username derived from the provider login to avoid collisions
 // with existing password-based accounts.
 func (s *AuthServiceServer) upsertOAuthUser(ctx context.Context, providerName string, claims *provider.Claims) (*agentsv1.User, error) {
@@ -436,6 +464,13 @@ func (s *AuthServiceServer) upsertOAuthUser(ctx context.Context, providerName st
 	}
 	if !errors.Is(err, auth.ErrUserNotFound) {
 		return nil, connectx.InternalWith(err)
+	}
+
+	if !s.maySignUp(claims.VerifiedEmails) {
+		logger.Warn("oauth sign-up refused: no verified email is in auth.oauth_signup_emails",
+			"provider", providerName, "external_id", claims.ExternalID, "login", claims.Login, "verified_emails", len(claims.VerifiedEmails))
+		return nil, connect.NewError(connect.CodePermissionDenied,
+			errors.New("there is no account for you yet, and your email address may not create one; ask an administrator to allow it"))
 	}
 
 	username := oauthUsername(providerName, claims)

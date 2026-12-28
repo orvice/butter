@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { ConnectError } from "@connectrpc/connect";
 import { toast } from "sonner";
 import { Building2, Trash2, UserPlus } from "lucide-react";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
@@ -12,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useUsers, type AuthUser } from "@/api/auth";
+import { useUsers } from "@/api/auth";
 import {
   useAddWorkspaceMember,
   useDeleteWorkspace,
@@ -21,7 +22,9 @@ import {
   useUpdateWorkspaceMember,
   useWorkspaceMembers,
 } from "@/api/workspaces";
+import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
+import { useCanManageWorkspace } from "@/hooks/use-workspace-role";
 import type { WorkspaceMember } from "@/gen/agents/v1/workspace_pb";
 
 type WorkspaceMemberRecord = WorkspaceMember & {
@@ -40,9 +43,8 @@ function workspaceMemberCreatedAt(member: WorkspaceMemberRecord) {
   return member.createdAt || member.created_at;
 }
 
-function userLabel(user: AuthUser | undefined) {
-  if (!user) return "Unknown user";
-  return user.display_name || user.displayName || user.username;
+function memberLabel(member: WorkspaceMemberRecord) {
+  return member.displayName || member.username || "Unknown user";
 }
 
 function formatDate(value?: Timestamp) {
@@ -54,7 +56,10 @@ function formatDate(value?: Timestamp) {
 export function WorkspacePage() {
   const { workspaces, selectedWorkspace, selectedWorkspaceId, clearSelectedWorkspace } = useWorkspace();
   const { data: membersData, isLoading: membersLoading } = useWorkspaceMembers(selectedWorkspaceId);
-  const { data: usersData, isLoading: usersLoading } = useUsers();
+  const { isAdmin } = useAuth();
+  const { canOwn } = useCanManageWorkspace();
+  // Only global admins may list users. Everyone else types a username.
+  const { data: usersData } = useUsers({ enabled: isAdmin });
   const updateWorkspace = useUpdateWorkspace();
   const deleteWorkspace = useDeleteWorkspace();
   const addMember = useAddWorkspaceMember();
@@ -62,12 +67,13 @@ export function WorkspacePage() {
   const removeMember = useRemoveWorkspaceMember();
 
   const members = useMemo(() => membersData?.members ?? [], [membersData?.members]);
-  const users = useMemo(() => usersData?.users ?? [], [usersData?.users]);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
-  const [memberUserId, setMemberUserId] = useState("");
+  const usernameInput = useRef<HTMLInputElement>(null);
+  const [memberUsername, setMemberUsername] = useState("");
+  const [memberError, setMemberError] = useState("");
   const [memberRole, setMemberRole] = useState("member");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -80,8 +86,8 @@ export function WorkspacePage() {
   }, [selectedWorkspace?.description, selectedWorkspace?.id, selectedWorkspace?.name, selectedWorkspace?.slug]);
 
   const availableUsers = useMemo(
-    () => users.filter((user) => !members.some((member) => workspaceMemberUserId(member) === user.id)),
-    [members, users],
+    () => (usersData?.users ?? []).filter((user) => !members.some((member) => workspaceMemberUserId(member) === user.id)),
+    [members, usersData?.users],
   );
 
   function handleWorkspaceUpdate(e: React.FormEvent) {
@@ -110,26 +116,25 @@ export function WorkspacePage() {
     );
   }
 
-  function handleAddMember() {
+  function handleAddMember(e: React.FormEvent) {
+    e.preventDefault();
     if (!selectedWorkspaceId) return;
-    if (!memberUserId) {
-      toast.error("Select a user first");
-      return;
-    }
-
     addMember.mutate(
       {
         workspace_id: selectedWorkspaceId,
-        user_id: memberUserId,
+        username: memberUsername.trim(),
         role: memberRole,
       },
       {
         onSuccess: () => {
           toast.success("Member added");
-          setMemberUserId("");
+          setMemberUsername("");
           setMemberRole("member");
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) => {
+          setMemberError(error instanceof ConnectError ? error.rawMessage : error.message);
+          usernameInput.current?.focus();
+        },
       },
     );
   }
@@ -180,22 +185,24 @@ export function WorkspacePage() {
   const columns: Column<WorkspaceMemberRecord>[] = [
     {
       header: "Member",
-      cell: (member) => {
-        const userId = workspaceMemberUserId(member);
-        const user = users.find((entry) => entry.id === userId);
-        return (
-          <div>
-            <div className="font-medium">{userLabel(user)}</div>
-            <div className="text-xs text-muted-foreground">{user?.username ? `@${user.username}` : userId}</div>
+      cell: (member) => (
+        <div>
+          <div className="font-medium">{memberLabel(member)}</div>
+          <div className="text-xs text-muted-foreground">
+            {member.username ? `@${member.username}` : workspaceMemberUserId(member)}
           </div>
-        );
-      },
+        </div>
+      ),
     },
     {
       header: "Role",
       cell: (member) => (
-        <Select value={member.role || "member"} onValueChange={(value) => handleMemberRoleChange(member, value)}>
-          <SelectTrigger className="w-32">
+        <Select
+          value={member.role || "member"}
+          onValueChange={(value) => handleMemberRoleChange(member, value)}
+          disabled={!canOwn}
+        >
+          <SelectTrigger className="w-32" aria-label={`Role of ${memberLabel(member)}`}>
             <SelectValue placeholder="Role" />
           </SelectTrigger>
           <SelectContent>
@@ -215,7 +222,12 @@ export function WorkspacePage() {
     {
       header: "Actions",
       cell: (member) => (
-        <Button variant="ghost" size="sm" onClick={() => handleRemoveMember(member)} disabled={removeMember.isPending}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => handleRemoveMember(member)}
+          disabled={!canOwn || removeMember.isPending}
+        >
           Remove
         </Button>
       ),
@@ -290,51 +302,75 @@ export function WorkspacePage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-col items-start justify-between gap-4 xl:flex-row">
-          <div>
-            <CardTitle>Members</CardTitle>
-            <CardDescription>Add people to the active workspace and adjust their roles.</CardDescription>
-          </div>
-          <div className="grid w-full gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto] xl:w-auto xl:min-w-[34rem]">
-            <Select
-              value={memberUserId || undefined}
-              onValueChange={(value) => setMemberUserId(value ?? "")}
-              disabled={usersLoading || availableUsers.length === 0}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={usersLoading ? "Loading users" : "Select a user"} />
-              </SelectTrigger>
-              <SelectContent>
-                {availableUsers.map((user) => (
-                  <SelectItem key={user.id} value={user.id}>
-                    {userLabel(user)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={memberRole} onValueChange={(value) => setMemberRole(value ?? "member")}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Role" />
-              </SelectTrigger>
-              <SelectContent>
-                {MEMBER_ROLES.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {role}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button onClick={handleAddMember} disabled={!selectedWorkspaceId || !memberUserId || addMember.isPending}>
-              <UserPlus className="mr-2 h-4 w-4" />
-              {addMember.isPending ? "Adding..." : "Add member"}
-            </Button>
-          </div>
+        <CardHeader>
+          <CardTitle>Members</CardTitle>
+          <CardDescription>
+            {canOwn
+              ? "Add people to the active workspace and adjust their roles."
+              : "Only an owner can add people and change their roles."}
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <DataTable columns={columns} data={members} isLoading={membersLoading} emptyMessage="No workspace members found." />
-          {!usersLoading && users.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No dashboard users are available to add yet.</p>
+        <CardContent className="space-y-6">
+          {canOwn ? (
+            <form className="space-y-2" onSubmit={handleAddMember}>
+              <Label htmlFor="member-username">Username</Label>
+              <div className="grid max-w-2xl gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
+                <Input
+                  ref={usernameInput}
+                  id="member-username"
+                  list="member-usernames"
+                  value={memberUsername}
+                  onChange={(e) => {
+                    setMemberUsername(e.target.value);
+                    setMemberError("");
+                  }}
+                  pattern=".*\S.*"
+                  title="A username"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-invalid={memberError !== ""}
+                  aria-describedby={memberError ? "member-username-error" : "member-username-help"}
+                  readOnly={addMember.isPending}
+                  required
+                />
+                <datalist id="member-usernames">
+                  {availableUsers.map((user) => (
+                    <option key={user.id} value={user.username}>
+                      {user.displayName}
+                    </option>
+                  ))}
+                </datalist>
+                <Select value={memberRole} onValueChange={(value) => setMemberRole(value ?? "member")}>
+                  <SelectTrigger className="w-full" aria-label="Role of the new member">
+                    <SelectValue placeholder="Role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MEMBER_ROLES.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button type="submit" disabled={addMember.isPending}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  {addMember.isPending ? "Adding..." : "Add member"}
+                </Button>
+              </div>
+              {memberError ? (
+                <p id="member-username-error" className="text-sm text-destructive">
+                  {memberError}
+                </p>
+              ) : (
+                <p id="member-username-help" className="text-sm text-muted-foreground">
+                  The exact username of someone with an account. People see theirs on their profile page.
+                </p>
+              )}
+            </form>
           ) : null}
+          <DataTable columns={columns} data={members} isLoading={membersLoading} emptyMessage="No workspace members found." />
         </CardContent>
       </Card>
       </PageScroll>

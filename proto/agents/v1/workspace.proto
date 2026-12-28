@@ -53,6 +53,15 @@ message WorkspaceMember {
 
   // @gotags: json:"created_at,omitempty" yaml:"created_at,omitempty" bson:"created_at,omitempty"
   google.protobuf.Timestamp created_at = 4;
+
+  // Who the user is. Output only: ListWorkspaceMembers fills these in, they are
+  // not stored with the membership. Empty when the account no longer exists.
+  // @gotags: json:"username,omitempty" yaml:"username,omitempty" bson:"username,omitempty"
+  string username = 5;
+  // @gotags: json:"display_name,omitempty" yaml:"display_name,omitempty" bson:"display_name,omitempty"
+  string display_name = 6;
+  // @gotags: json:"avatar_url,omitempty" yaml:"avatar_url,omitempty" bson:"avatar_url,omitempty"
+  string avatar_url = 7;
 }
 
 // WorkspaceService manages workspaces and memberships.
@@ -79,7 +88,8 @@ service WorkspaceService {
   // ListWorkspaceMembers returns the membership list of a workspace.
   rpc ListWorkspaceMembers(ListWorkspaceMembersRequest) returns (ListWorkspaceMembersResponse);
 
-  // AddWorkspaceMember adds a user to a workspace with a given role.
+  // AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+  // be an owner.
   rpc AddWorkspaceMember(AddWorkspaceMemberRequest) returns (AddWorkspaceMemberResponse);
 
   // UpdateWorkspaceMember changes a member's role.
@@ -135,8 +145,11 @@ message ListWorkspaceMembersResponse {
 
 message AddWorkspaceMemberRequest {
   string workspace_id = 1 [(validate.rules).string.min_len = 1];
-  string user_id = 2 [(validate.rules).string.min_len = 1];
+  // The user to add: either user_id or username.
+  string user_id = 2;
   string role = 3;
+  // The exact username, for an owner who cannot list users.
+  string username = 4;
 }
 
 message AddWorkspaceMemberResponse {

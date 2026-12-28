@@ -84,6 +84,9 @@ func (r *sessionAuthRepo) GetUser(_ context.Context, id string) (*agentsv1.User,
 	}
 	return nil, authrepo.ErrUserNotFound
 }
+func (r *sessionAuthRepo) GetUsers(context.Context, []string) ([]*agentsv1.User, error) {
+	return nil, errors.New("not implemented")
+}
 func (r *sessionAuthRepo) CreateSession(context.Context, *authrepo.Session) error {
 	return errors.New("not implemented")
 }

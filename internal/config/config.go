@@ -413,12 +413,25 @@ type AuthConfig struct {
 	// silently exposing all data.
 	AllowUnauthenticated bool                           `yaml:"allow_unauthenticated"`
 	OAuthProviders       map[string]OAuthProviderConfig `yaml:"oauth_providers"`
+	// OAuthSignupEmails is who may create an account by signing in through an
+	// OAuth provider: an address ("ann@example.com"), a domain ("@example.com"),
+	// or "*" for anyone. It is matched against the addresses the provider has
+	// verified. Empty (the default) lets nobody in who has no account yet.
+	// Existing accounts are not affected; an admin disables those.
+	OAuthSignupEmails []string `yaml:"oauth_signup_emails"`
 	// NativeReturnURIs is the exact set of return URIs native (mobile) Apps
 	// may use to sign in through an OAuth provider, e.g.
 	// "ee.orz.butter:/oauth/callback". Empty (the default) disables native
 	// OAuth sign-in; web sign-in is unaffected. Entries must be absolute URIs
 	// without userinfo, query or fragment; invalid entries are ignored.
 	NativeReturnURIs []string `yaml:"native_return_uris"`
+}
+
+// ValidOAuthSignupEmail reports whether entry can be in
+// auth.oauth_signup_emails.
+func ValidOAuthSignupEmail(entry string) bool {
+	_, domain, found := strings.Cut(entry, "@")
+	return entry == "*" || found && domain != "" && !strings.ContainsAny(domain, "@*") && !strings.ContainsAny(entry, " \t")
 }
 
 // ValidNativeReturnURI reports why uri cannot be an allow-listed native
