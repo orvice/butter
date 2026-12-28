@@ -38,7 +38,7 @@ func TestAmbiguousActivityResponseStaysUnknownWithoutResend(t *testing.T) {
 					calls++
 					return &http.Response{StatusCode: tc.status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(tc.body))}, nil
 				}),
-			}, func(context.Context, string, string, string) (string, error) { return "fixture", nil })
+			}, func(context.Context, string, string, string) (string, error) { return "fixture", nil }, nil)
 			store := NewMemoryDeliveryStore()
 			p := NewDurablePublisher(ActivityReplyPublisher{Client: client}, store)
 			e := &Event{InstallationID: "i", AgentRunID: "r", ActivityID: "prompt"}
@@ -85,7 +85,7 @@ func TestReplyResolvesExternalInstallationAndCurrentWorkspaceSlug(t *testing.T) 
 			t.Fatalf("token looked up with local record ID: %s/%s/%s", ws, app, installation)
 		}
 		return "test-token", nil
-	})
+	}, nil)
 	publisher := ActivityReplyPublisher{Client: client, Installations: installations}
 	e := &Event{WorkspaceID: "ws", AppID: "app", InstallationID: inst.GetId(), PlaneInstallationID: "external-installation",
 		PlaneWorkspaceID: "workspace-uuid", BotUserID: "bot", AgentRunID: "run", ActivityType: ActivityThought}
@@ -101,7 +101,7 @@ func TestReplyResolvesExternalInstallationAndCurrentWorkspaceSlug(t *testing.T) 
 func TestActivityResponseWithIDIsDelivered(t *testing.T) {
 	c := NewActivityHTTPClient("https://plane.invalid", &http.Client{Transport: activityRoundTripFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 201, Body: io.NopCloser(strings.NewReader(`{"id":"activity-created"}`))}, nil
-	})}, func(context.Context, string, string, string) (string, error) { return "fixture", nil })
+	})}, func(context.Context, string, string, string) (string, error) { return "fixture", nil }, nil)
 	result, err := c.CreateActivity(t.Context(), ActivityRequest{})
 	if err != nil || result.ID != "activity-created" {
 		t.Fatalf("result=%+v err=%v", result, err)

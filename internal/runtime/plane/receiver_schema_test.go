@@ -192,7 +192,7 @@ func testOfficialPlanePromptReachesInvocationAndActivity(t *testing.T, enveloped
 			t.Errorf("wrong token scope: %s/%s/%s", ws, app, inst)
 		}
 		return "fixture-bot-token", nil
-	})
+	}, nil)
 	p.publisher = NewDurablePublisher(ActivityReplyPublisher{Client: client, Installations: f.installations}, NewMemoryDeliveryStore())
 	p.SetProcessingRepository(records)
 	prompt := officialPrompt(t)

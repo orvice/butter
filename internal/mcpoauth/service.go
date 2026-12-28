@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -81,6 +82,11 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 	if err != nil {
 		return nil, err
 	}
+	// Without a key the callback could not store a token either.
+	cipher, err := NewCipher(cfg.EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
 	endpoints, err := Discover(ctx, s.client, srv, cfg.AllowInsecureHTTP)
 	if err != nil {
 		return nil, err
@@ -128,7 +134,7 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 		CreatedAt:    createdAt,
 		ExpiresAt:    createdAt.Add(s.flowTTL),
 	}
-	if err := s.flows.Save(ctx, flow); err != nil {
+	if err := s.putFlow(ctx, cipher, flow); err != nil {
 		return nil, err
 	}
 
@@ -151,6 +157,53 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 	return &StartResult{AuthorizationURL: authURL, FlowID: flowID}, nil
 }
 
+var errInvalidState = errors.New("invalid or expired oauth state")
+
+// putFlow stores the flow encrypted: it holds the client secret and the PKCE
+// verifier.
+func (s *Service) putFlow(ctx context.Context, cipher *Cipher, flow *Flow) error {
+	data, err := json.Marshal(flow)
+	if err != nil {
+		return fmt.Errorf("encode oauth flow: %w", err)
+	}
+	sealed, err := cipher.Encrypt(data)
+	if err != nil {
+		return fmt.Errorf("encrypt oauth flow: %w", err)
+	}
+	if err := s.flows.Put(ctx, flow.State, sealed, flow.ExpiresAt); err != nil {
+		return fmt.Errorf("store oauth flow: %w", err)
+	}
+	return nil
+}
+
+// takeFlow returns the flow that state belongs to. A state is good for one
+// attempt, whatever becomes of it.
+func (s *Service) takeFlow(ctx context.Context, state string) (*Flow, error) {
+	sealed, ok, err := s.flows.Take(ctx, state)
+	if err != nil {
+		return nil, fmt.Errorf("read oauth flow: %w", err)
+	}
+	if !ok {
+		return nil, errInvalidState
+	}
+	cipher, err := NewCipher(s.currentConfig().EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
+	data, err := cipher.Decrypt(sealed)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt oauth flow: %w", err)
+	}
+	flow := &Flow{}
+	if err := json.Unmarshal(data, flow); err != nil {
+		return nil, fmt.Errorf("decode oauth flow: %w", err)
+	}
+	if flow.State != state || !s.now().Before(flow.ExpiresAt) {
+		return nil, errInvalidState
+	}
+	return flow, nil
+}
+
 func (s *Service) Complete(ctx context.Context, workspaceID, flowID, code, state string) (*repo.Connection, error) {
 	if s == nil || s.repo == nil || s.flows == nil {
 		return nil, fmt.Errorf("mcp oauth service is not configured")
@@ -161,9 +214,12 @@ func (s *Service) Complete(ctx context.Context, workspaceID, flowID, code, state
 	if strings.TrimSpace(code) == "" {
 		return nil, fmt.Errorf("authorization code is required")
 	}
-	flow, err := s.flows.Consume(ctx, flowID, state, workspaceID, s.now())
+	flow, err := s.takeFlow(ctx, state)
 	if err != nil {
-		return nil, fmt.Errorf("invalid or expired oauth state")
+		return nil, err
+	}
+	if flow.ID != flowID || flow.WorkspaceID != workspaceID {
+		return nil, errInvalidState
 	}
 	conn, err := s.exchangeAndSave(ctx, flow, code)
 	if err != nil {
@@ -179,9 +235,9 @@ func (s *Service) CompleteByState(ctx context.Context, state, code string) (*Cal
 	if strings.TrimSpace(code) == "" {
 		return nil, fmt.Errorf("authorization code is required")
 	}
-	flow, err := s.flows.ConsumeByState(ctx, state, s.now())
+	flow, err := s.takeFlow(ctx, state)
 	if err != nil {
-		return nil, fmt.Errorf("invalid or expired oauth state")
+		return nil, err
 	}
 	conn, err := s.exchangeAndSave(ctx, flow, code)
 	if err != nil {

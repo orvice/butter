@@ -2,13 +2,11 @@ package mcpoauth
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
 )
 
-var ErrFlowNotFound = errors.New("mcp oauth flow not found")
-
+// Flow is an authorization between its start and the server's callback.
 type Flow struct {
 	ID           string
 	State        string
@@ -28,64 +26,33 @@ type Flow struct {
 	ExpiresAt    time.Time
 }
 
-func (f *Flow) Clone() *Flow {
-	if f == nil {
-		return nil
-	}
-	out := *f
-	out.Scopes = append([]string(nil), f.Scopes...)
-	return &out
-}
-
+// FlowStore keeps flows, encrypted, by their state. The callback can reach any
+// Pod, so the Pods must share the store. redisonce.Store[string] is one.
 type FlowStore interface {
-	Save(ctx context.Context, flow *Flow) error
-	Consume(ctx context.Context, flowID, state, workspaceID string, now time.Time) (*Flow, error)
-	ConsumeByState(ctx context.Context, state string, now time.Time) (*Flow, error)
+	Put(ctx context.Context, state, sealed string, expiresAt time.Time) error
+	// Take returns the flow and deletes it. ok is false when there is none.
+	Take(ctx context.Context, state string) (sealed string, ok bool, err error)
 }
 
+// MemoryFlowStore is a FlowStore for a single process.
 type MemoryFlowStore struct {
-	mu     sync.Mutex
-	flows  map[string]*Flow
-	states map[string]string
+	mu    sync.Mutex
+	flows map[string]string
 }
 
-func NewMemoryFlowStore() *MemoryFlowStore {
-	return &MemoryFlowStore{
-		flows:  make(map[string]*Flow),
-		states: make(map[string]string),
-	}
-}
+func NewMemoryFlowStore() *MemoryFlowStore { return &MemoryFlowStore{flows: map[string]string{}} }
 
-func (s *MemoryFlowStore) Save(_ context.Context, flow *Flow) error {
+func (s *MemoryFlowStore) Put(_ context.Context, state, sealed string, _ time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	stored := flow.Clone()
-	s.flows[stored.ID] = stored
-	s.states[stored.State] = stored.ID
+	s.flows[state] = sealed
 	return nil
 }
 
-func (s *MemoryFlowStore) Consume(_ context.Context, flowID, state, workspaceID string, now time.Time) (*Flow, error) {
+func (s *MemoryFlowStore) Take(_ context.Context, state string) (string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	flow := s.flows[flowID]
-	if flow == nil || flow.State != state || flow.WorkspaceID != workspaceID || now.After(flow.ExpiresAt) {
-		return nil, ErrFlowNotFound
-	}
-	delete(s.flows, flowID)
-	delete(s.states, flow.State)
-	return flow.Clone(), nil
-}
-
-func (s *MemoryFlowStore) ConsumeByState(_ context.Context, state string, now time.Time) (*Flow, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	flowID := s.states[state]
-	flow := s.flows[flowID]
-	if flow == nil || now.After(flow.ExpiresAt) {
-		return nil, ErrFlowNotFound
-	}
-	delete(s.flows, flowID)
-	delete(s.states, flow.State)
-	return flow.Clone(), nil
+	sealed, ok := s.flows[state]
+	delete(s.flows, state)
+	return sealed, ok, nil
 }

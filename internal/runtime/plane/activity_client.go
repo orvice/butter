@@ -73,24 +73,28 @@ func (e *activityError) Error() string {
 func (e *activityError) Unwrap() error                  { return e.err }
 func (e *activityError) Retryable() bool                { return e.kind == DeliveryRetryable }
 func (e *activityError) DeliveryStatus() DeliveryStatus { return e.kind }
-func NewActivityHTTPClient(base string, h *http.Client, t ActivityTokenSource) *ActivityHTTPClient {
+
+// NewActivityHTTPClient returns a client that takes its tokens from t. When Plane
+// rejects one, it gets another from refresh and tries once more; with a nil
+// refresh it does not.
+func NewActivityHTTPClient(base string, h *http.Client, t ActivityTokenSource, refresh ForceRefreshTokenSource) *ActivityHTTPClient {
 	if h == nil {
 		h = http.DefaultClient
 	}
-	return &ActivityHTTPClient{BaseURL: strings.TrimRight(base, "/"), HTTPClient: h, Token: t}
+	return &ActivityHTTPClient{BaseURL: strings.TrimRight(base, "/"), HTTPClient: h, Token: t, ForceRefresh: refresh}
 }
 func (c *ActivityHTTPClient) CreateActivity(ctx context.Context, a ActivityRequest) (ActivityResult, error) {
-	result, err := c.createActivity(ctx, a, false)
+	result, err := c.createActivity(ctx, a)
 	var ae *activityError
 	if err != nil && c.ForceRefresh != nil && errors.As(err, &ae) && ae.status == http.StatusUnauthorized {
 		if _, refreshErr := c.ForceRefresh(ctx, a.WorkspaceID, a.AppID, a.InstallationID); refreshErr != nil {
-			return ActivityResult{}, refreshErr
+			return result, err // the rejection says more than "no token"
 		}
-		return c.createActivity(ctx, a, true)
+		return c.createActivity(ctx, a)
 	}
 	return result, err
 }
-func (c *ActivityHTTPClient) createActivity(ctx context.Context, a ActivityRequest, _ bool) (ActivityResult, error) {
+func (c *ActivityHTTPClient) createActivity(ctx context.Context, a ActivityRequest) (ActivityResult, error) {
 	if c == nil || c.Token == nil {
 		return ActivityResult{}, &activityError{kind: DeliveryPermanentFailure, err: ErrReplyUnavailable}
 	}

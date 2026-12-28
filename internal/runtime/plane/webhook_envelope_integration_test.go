@@ -97,7 +97,7 @@ func testRedisEnvelopeMentionReachesReplyAndDeduplicates(t *testing.T, global bo
 			t.Error("token scope did not use the verified installation")
 		}
 		return "fixture-bot-token", nil
-	})
+	}, nil)
 	publisher := NewDurablePublisher(ActivityReplyPublisher{Client: activityClient, Installations: f.installations}, NewMemoryDeliveryStore())
 	publisher.observe = p.deliveryProjection
 	p.publisher = publisher
