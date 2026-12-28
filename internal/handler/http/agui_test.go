@@ -727,6 +727,37 @@ func TestAGUIRun_UnknownToolResultRejected(t *testing.T) {
 	}
 }
 
+// A store that fails is not a new thread: the run is refused before anything
+// starts, and the client is told to retry instead of that its results are wrong.
+func TestAGUIRun_FailingSessionStoreIsRetryable(t *testing.T) {
+	for name, body := range map[string]map[string]any{
+		"message":      {"threadId": "t-1", "runId": "run-2", "messages": []map[string]any{{"id": "m1", "role": "user", "content": "hi"}}},
+		"tool results": toolResultBody("t-1", "call-1", "42"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			mock := &mockRunner{runResult: "should not run"}
+			gin.SetMode(gin.TestMode)
+			r := gin.New()
+			r.Use(func(c *gin.Context) {
+				c.Request = c.Request.WithContext(wsctx.WithID(c.Request.Context(), "test-workspace"))
+				c.Next()
+			})
+			h := NewAGUIHandler(aguiEnabledRepo())
+			h.SetRunnerService(mock)
+			h.SetSessionService(brokenSessions{Service: adksession.InMemoryService()})
+			h.Register(r)
+
+			w := postAGUI(t, r, "writer", body)
+			if w.Code != http.StatusServiceUnavailable {
+				t.Errorf("status = %d, body = %s; want a 503", w.Code, w.Body.String())
+			}
+			if mock.lastAgentName != "" {
+				t.Error("the runner was invoked")
+			}
+		})
+	}
+}
+
 // Without a session store there is no way to validate results, so they are
 // refused rather than half-trusted.
 func TestAGUIRun_ToolResultsNeedSessionService(t *testing.T) {

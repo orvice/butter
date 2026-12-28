@@ -1420,7 +1420,10 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 		AppName:   channelName,
 		UserID:    userID,
 		SessionID: sessionID,
-	}); err != nil {
+	}); err != nil && !errors.Is(err, session.ErrNotFound) {
+		// Its history is there, only out of reach: do not start over.
+		return turn, fmt.Errorf("loading session: %w", err)
+	} else if err != nil {
 		logger.Info("session not found, creating new session", "err", err)
 		if _, err := s.sessionSvc.Create(ctx, &session.CreateRequest{
 			AppName:   channelName,

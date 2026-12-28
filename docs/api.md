@@ -1547,8 +1547,9 @@ found, and leaves out what the run has stored so far:
   attaching still finds the run; the reads never take it for a run in flight.
 - **A server that dies mid-run:** its run reads as running until its run
   state lapses with its lease, at most 5 minutes later.
-- **Errors:** `503` when the run state cannot be read, or when runs kept
-  starting and ending through every attempt of one read. Retry.
+- **Errors:** `503` when the run state or the session cannot be read, or when
+  runs kept starting and ending through every attempt of one read. Retry. An
+  empty thread is only ever one without messages.
 
 The history and the snapshot are separate reads. A client that loads both
 together, as the dashboard's Chat does, can compare their `running` to tell
