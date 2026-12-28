@@ -27,6 +27,15 @@ type AgentFileVersion func(*sql.Selector)
 // AgentOperation is the predicate function for agentoperation builders.
 type AgentOperation func(*sql.Selector)
 
+// Automation is the predicate function for automation builders.
+type Automation func(*sql.Selector)
+
+// AutomationRun is the predicate function for automationrun builders.
+type AutomationRun func(*sql.Selector)
+
+// AutomationStepRun is the predicate function for automationsteprun builders.
+type AutomationStepRun func(*sql.Selector)
+
 // BarkDestination is the predicate function for barkdestination builders.
 type BarkDestination func(*sql.Selector)
 

@@ -24,12 +24,6 @@ const (
 	stepRunsCollection    = "automation_step_runs"
 )
 
-// runRetention is how long finished run and step-run records are kept, via a
-// TTL index on finished_at (30 days, matching the Telegram processing-record
-// retention, ADR-0009). Unfinished runs — RUNNING and WAITING_INPUT — omit
-// finished_at entirely, so TTL never touches them.
-const runRetention = 30 * 24 * time.Hour
-
 type definitionDoc struct {
 	ID          string    `bson:"_id"`
 	WorkspaceID string    `bson:"workspace_id"`
@@ -246,6 +240,9 @@ func (r *MongoDefinitionRepo) update(ctx context.Context, automation *agentsv1.A
 	}
 	if res.MatchedCount == 0 {
 		if expectedVersion != "" {
+			if _, err := r.Get(ctx, automation.GetWorkspaceId(), automation.GetName()); err != nil {
+				return "", err
+			}
 			return "", ErrAutomationVersionConflict
 		}
 		return "", ErrAutomationNotFound
@@ -281,10 +278,11 @@ func (r *MongoRunRepo) EnsureIndexes(ctx context.Context) error {
 		// Stale-run reconciliation lists RUNNING runs across workspaces.
 		{Keys: bson.D{{Key: "status", Value: 1}, {Key: "started_at", Value: 1}}},
 		{Keys: bson.D{{Key: "session_app_name", Value: 1}, {Key: "session_user_id", Value: 1}, {Key: "session_id", Value: 1}, {Key: "status", Value: 1}}},
-		// Retention: finished runs expire; unfinished runs omit finished_at.
+		// Retention: finished runs expire; unfinished runs omit finished_at,
+		// so the TTL never touches them.
 		{
 			Keys:    bson.D{{Key: "finished_at", Value: 1}},
-			Options: options.Index().SetExpireAfterSeconds(int32(runRetention.Seconds())),
+			Options: options.Index().SetExpireAfterSeconds(int32(RunRetention.Seconds())),
 		},
 	})
 	if err != nil {
@@ -322,7 +320,7 @@ func (r *MongoRunRepo) List(ctx context.Context, workspaceID, automationName str
 	if automationName != "" {
 		q["automation_name"] = automationName
 	}
-	pageSize = clampRunPageSize(pageSize)
+	pageSize = ClampRunPageSize(pageSize)
 	if after, afterID, ok := DecodeRunPageToken(pageToken); ok {
 		q["$or"] = []bson.M{
 			{"started_at": bson.M{"$lt": after}},
@@ -400,7 +398,7 @@ func (r *MongoRunRepo) ListStaleRunning(ctx context.Context, before time.Time) (
 	cursor, err := r.coll.Find(ctx, bson.M{
 		"status":     agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_RUNNING.String(),
 		"started_at": bson.M{"$lt": before},
-	})
+	}, options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
 		return nil, fmt.Errorf("list stale automation runs: %w", err)
 	}
@@ -471,7 +469,7 @@ func (r *MongoStepRunRepo) EnsureIndexes(ctx context.Context) error {
 		// more than the render of their own finish times.
 		{
 			Keys:    bson.D{{Key: "finished_at", Value: 1}},
-			Options: options.Index().SetExpireAfterSeconds(int32(runRetention.Seconds())),
+			Options: options.Index().SetExpireAfterSeconds(int32(RunRetention.Seconds())),
 		},
 	})
 	if err != nil {

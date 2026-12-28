@@ -28,6 +28,12 @@ type Tx struct {
 	AgentFileVersion *AgentFileVersionClient
 	// AgentOperation is the client for interacting with the AgentOperation builders.
 	AgentOperation *AgentOperationClient
+	// Automation is the client for interacting with the Automation builders.
+	Automation *AutomationClient
+	// AutomationRun is the client for interacting with the AutomationRun builders.
+	AutomationRun *AutomationRunClient
+	// AutomationStepRun is the client for interacting with the AutomationStepRun builders.
+	AutomationStepRun *AutomationStepRunClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -232,6 +238,9 @@ func (tx *Tx) init() {
 	tx.AgentFileSpace = NewAgentFileSpaceClient(tx.config)
 	tx.AgentFileVersion = NewAgentFileVersionClient(tx.config)
 	tx.AgentOperation = NewAgentOperationClient(tx.config)
+	tx.Automation = NewAutomationClient(tx.config)
+	tx.AutomationRun = NewAutomationRunClient(tx.config)
+	tx.AutomationStepRun = NewAutomationStepRunClient(tx.config)
 	tx.BarkDestination = NewBarkDestinationClient(tx.config)
 	tx.ButterBox = NewButterBoxClient(tx.config)
 	tx.ConfigResource = NewConfigResourceClient(tx.config)

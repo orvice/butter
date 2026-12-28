@@ -1,32 +1,15 @@
 package automation
 
 import (
-	"context"
 	"errors"
-	"os"
 	"testing"
-	"time"
 
-	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
-
+	"go.orx.me/apps/butter/internal/mongotest"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 func TestMongoDefinitionVersionFencesConcurrentWriters(t *testing.T) {
-	uri := os.Getenv("BUTTER_TEST_MONGO_URI")
-	if uri == "" {
-		t.Skip("BUTTER_TEST_MONGO_URI not set")
-	}
-	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetTimeout(10 * time.Second))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
-	db := client.Database("butter_mcp_test_" + uuid.NewString())
-	t.Cleanup(func() { _ = db.Drop(context.Background()) })
-
+	db := mongotest.New(t)
 	ctx := t.Context()
 	repo := NewMongoDefinitionRepo(db)
 	a := &agentsv1.Automation{Name: "daily", WorkspaceId: "ws-a", Enabled: true}

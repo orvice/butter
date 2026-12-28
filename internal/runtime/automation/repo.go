@@ -20,6 +20,11 @@ var (
 	ErrStepRunNotFound           = errors.New("automation step run not found")
 )
 
+// RunRetention is how long finished runs and their steps are kept (30 days,
+// matching the Telegram processing-record retention, ADR-0009). Unfinished runs,
+// RUNNING and WAITING_INPUT, are never deleted.
+const RunRetention = 30 * 24 * time.Hour
+
 // DefinitionRepo persists workspace-scoped automation definitions.
 type DefinitionRepo interface {
 	EnsureIndexes(ctx context.Context) error
@@ -29,6 +34,9 @@ type DefinitionRepo interface {
 	GetVersioned(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, string, error)
 	Create(ctx context.Context, automation *agentsv1.Automation) error
 	Update(ctx context.Context, automation *agentsv1.Automation) error
+	// UpdateIfVersion updates the definition while it has the given version,
+	// and returns the new one. Otherwise it returns
+	// ErrAutomationVersionConflict, or ErrAutomationNotFound if there is none.
 	UpdateIfVersion(ctx context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error)
 	Delete(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error)
 }
@@ -89,8 +97,8 @@ func DecodeRunPageToken(token string) (startedAt time.Time, id string, ok bool) 
 	return time.UnixMilli(ms).UTC(), parts[2], true
 }
 
-// clampRunPageSize normalizes a requested page size into [1, 200].
-func clampRunPageSize(pageSize int32) int32 {
+// ClampRunPageSize normalizes a requested page size into [1, 200].
+func ClampRunPageSize(pageSize int32) int32 {
 	if pageSize <= 0 {
 		return 20
 	}
@@ -100,7 +108,7 @@ func clampRunPageSize(pageSize int32) int32 {
 	return pageSize
 }
 
-// StepRunRepo persists step-level run records.
+// StepRunRepo persists step-level run records. The run of a step is saved first.
 type StepRunRepo interface {
 	EnsureIndexes(ctx context.Context) error
 	Save(ctx context.Context, stepRun *agentsv1.AutomationStepRun) error

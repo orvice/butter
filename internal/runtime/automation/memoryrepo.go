@@ -1,7 +1,9 @@
 package automation
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -171,14 +173,7 @@ func (r *MemoryRunRepo) List(_ context.Context, workspaceID, automationName stri
 		}
 		out = append(out, proto.Clone(run).(*agentsv1.AutomationRun))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		ti := out[i].GetStartedAt().AsTime()
-		tj := out[j].GetStartedAt().AsTime()
-		if ti.Equal(tj) {
-			return out[i].GetId() > out[j].GetId()
-		}
-		return ti.After(tj)
-	})
+	slices.SortFunc(out, func(a, b *agentsv1.AutomationRun) int { return compareRuns(b, a) })
 	page, next := paginateRuns(out, pageSize, pageToken)
 	return page, next, nil
 }
@@ -200,13 +195,7 @@ func (r *MemoryRunRepo) ListByTimeRange(_ context.Context, workspaceID, automati
 		}
 		out = append(out, proto.Clone(run).(*agentsv1.AutomationRun))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		ti, tj := out[i].GetStartedAt().AsTime(), out[j].GetStartedAt().AsTime()
-		if ti.Equal(tj) {
-			return out[i].GetId() < out[j].GetId()
-		}
-		return ti.Before(tj)
-	})
+	slices.SortFunc(out, compareRuns)
 	return out, nil
 }
 
@@ -279,13 +268,16 @@ func (r *MemoryStepRunRepo) ListByRun(_ context.Context, workspaceID, runID stri
 			out = append(out, proto.Clone(stepRun).(*agentsv1.AutomationStepRun))
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].GetOrder() == out[j].GetOrder() {
-			return out[i].GetStartedAt().AsTime().Before(out[j].GetStartedAt().AsTime())
-		}
-		return out[i].GetOrder() < out[j].GetOrder()
+	slices.SortFunc(out, func(a, b *agentsv1.AutomationStepRun) int {
+		return cmp.Or(cmp.Compare(a.GetOrder(), b.GetOrder()), a.GetStartedAt().AsTime().Compare(b.GetStartedAt().AsTime()), cmp.Compare(a.GetId(), b.GetId()))
 	})
 	return out, nil
+}
+
+// compareRuns orders runs by start, oldest first, at the precision of the page
+// token.
+func compareRuns(a, b *agentsv1.AutomationRun) int {
+	return cmp.Or(cmp.Compare(a.GetStartedAt().AsTime().UnixMilli(), b.GetStartedAt().AsTime().UnixMilli()), cmp.Compare(a.GetId(), b.GetId()))
 }
 
 // paginateRuns applies the same (started_at, id) cursor as the Mongo repo to
@@ -293,7 +285,7 @@ func (r *MemoryStepRunRepo) ListByRun(_ context.Context, workspaceID, runID stri
 // production token semantics. started_at compares at millisecond precision,
 // matching what the token and BSON storage keep.
 func paginateRuns(items []*agentsv1.AutomationRun, pageSize int32, pageToken string) ([]*agentsv1.AutomationRun, string) {
-	pageSize = clampRunPageSize(pageSize)
+	pageSize = ClampRunPageSize(pageSize)
 	start := 0
 	if after, afterID, ok := DecodeRunPageToken(pageToken); ok {
 		afterMs := after.UnixMilli()

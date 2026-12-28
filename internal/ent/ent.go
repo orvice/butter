@@ -19,6 +19,9 @@ import (
 	"go.orx.me/apps/butter/internal/ent/agentfileversion"
 	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/automation"
+	"go.orx.me/apps/butter/internal/ent/automationrun"
+	"go.orx.me/apps/butter/internal/ent/automationsteprun"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/configresource"
@@ -119,6 +122,9 @@ func checkColumn(t, c string) error {
 			agentfilespace.Table:           agentfilespace.ValidColumn,
 			agentfileversion.Table:         agentfileversion.ValidColumn,
 			agentoperation.Table:           agentoperation.ValidColumn,
+			automation.Table:               automation.ValidColumn,
+			automationrun.Table:            automationrun.ValidColumn,
+			automationsteprun.Table:        automationsteprun.ValidColumn,
 			barkdestination.Table:          barkdestination.ValidColumn,
 			butterbox.Table:                butterbox.ValidColumn,
 			configresource.Table:           configresource.ValidColumn,

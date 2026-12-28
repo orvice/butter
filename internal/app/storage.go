@@ -120,7 +120,7 @@ import (
 )
 
 // errPostgresIncomplete is why storage_backend "postgres" does not start yet.
-var errPostgresIncomplete = errors.New(`storage backend "postgres" cannot be used yet: the database is reachable and migrated, but most repositories have no PostgreSQL implementation`)
+var errPostgresIncomplete = errors.New(`storage backend "postgres" cannot be used yet: the database is reachable and migrated, but the repositories are not connected to it`)
 
 // storage is everything the configured storage backend persists.
 type storage struct {
