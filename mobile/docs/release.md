@@ -17,7 +17,7 @@ flutter build apk --debug --no-pub
 flutter build ios --simulator --debug --no-codesign --no-pub
 ```
 
-CI: `.github/workflows/mobile.yml` runs `format`, `analyze`, `test`, `codegen`, `contract`, Android debug APK, and unsigned iOS simulator build on `macos-15`.
+CI: `.github/workflows/mobile.yml` runs `format`, `analyze`, `test`, `codegen`, `contract` and the Android debug APK. The unsigned iOS simulator build on `macos-15` is a separate workflow, `.github/workflows/mobile-ios.yml`, that only runs by hand: start it before a release and after changing `mobile/ios` or a native plugin.
 
 **Signing:** No release keystores, provisioning profiles, or App Store credentials belong in this repository. Android `.gitignore` excludes `*.jks` / `*.keystore`. Development builds use debug signing / `--no-codesign`.
 
@@ -63,7 +63,7 @@ Per Spec §10 / #470, confirm before store or internal production rollout:
 
 ### Automated in CI / `check.sh all` (this environment)
 
-- Dart format, analyzer, full unit/widget suite, Go-backed Connect contract tests, proto codegen drift, Android debug build; iOS simulator build on macOS workflow (not executed on Linux agent).
+- Dart format, analyzer, full unit/widget suite, Go-backed Connect contract tests, proto codegen drift, Android debug build; iOS simulator build in the manual macOS workflow (not executed on Linux agent).
 
 ### Not verified here (human / staging required)
 
