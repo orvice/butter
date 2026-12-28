@@ -54,11 +54,23 @@ type MCPOAuthConnection func(*sql.Selector)
 // PlaneApp is the predicate function for planeapp builders.
 type PlaneApp func(*sql.Selector)
 
+// PlaneDelivery is the predicate function for planedelivery builders.
+type PlaneDelivery func(*sql.Selector)
+
 // PlaneDiagnostic is the predicate function for planediagnostic builders.
 type PlaneDiagnostic func(*sql.Selector)
 
 // PlaneInstallation is the predicate function for planeinstallation builders.
 type PlaneInstallation func(*sql.Selector)
+
+// PlaneProcessingRecord is the predicate function for planeprocessingrecord builders.
+type PlaneProcessingRecord func(*sql.Selector)
+
+// PlaneProgress is the predicate function for planeprogress builders.
+type PlaneProgress func(*sql.Selector)
+
+// PlaneRunClaim is the predicate function for planerunclaim builders.
+type PlaneRunClaim func(*sql.Selector)
 
 // PlatformSetting is the predicate function for platformsetting builders.
 type PlatformSetting func(*sql.Selector)

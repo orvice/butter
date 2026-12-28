@@ -31,8 +31,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
+	"go.orx.me/apps/butter/internal/ent/planedelivery"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
+	"go.orx.me/apps/butter/internal/ent/planeprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/planeprogress"
+	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
@@ -89,10 +93,18 @@ type Client struct {
 	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneApp is the client for interacting with the PlaneApp builders.
 	PlaneApp *PlaneAppClient
+	// PlaneDelivery is the client for interacting with the PlaneDelivery builders.
+	PlaneDelivery *PlaneDeliveryClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
 	// PlaneInstallation is the client for interacting with the PlaneInstallation builders.
 	PlaneInstallation *PlaneInstallationClient
+	// PlaneProcessingRecord is the client for interacting with the PlaneProcessingRecord builders.
+	PlaneProcessingRecord *PlaneProcessingRecordClient
+	// PlaneProgress is the client for interacting with the PlaneProgress builders.
+	PlaneProgress *PlaneProgressClient
+	// PlaneRunClaim is the client for interacting with the PlaneRunClaim builders.
+	PlaneRunClaim *PlaneRunClaimClient
 	// PlatformSetting is the client for interacting with the PlatformSetting builders.
 	PlatformSetting *PlatformSettingClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
@@ -150,8 +162,12 @@ func (c *Client) init() {
 	c.LinearInstallation = NewLinearInstallationClient(c.config)
 	c.MCPOAuthConnection = NewMCPOAuthConnectionClient(c.config)
 	c.PlaneApp = NewPlaneAppClient(c.config)
+	c.PlaneDelivery = NewPlaneDeliveryClient(c.config)
 	c.PlaneDiagnostic = NewPlaneDiagnosticClient(c.config)
 	c.PlaneInstallation = NewPlaneInstallationClient(c.config)
+	c.PlaneProcessingRecord = NewPlaneProcessingRecordClient(c.config)
+	c.PlaneProgress = NewPlaneProgressClient(c.config)
+	c.PlaneRunClaim = NewPlaneRunClaimClient(c.config)
 	c.PlatformSetting = NewPlatformSettingClient(c.config)
 	c.RepoCacheFile = NewRepoCacheFileClient(c.config)
 	c.RepoCacheSnapshot = NewRepoCacheSnapshotClient(c.config)
@@ -275,8 +291,12 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LinearInstallation:    NewLinearInstallationClient(cfg),
 		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
 		PlaneApp:              NewPlaneAppClient(cfg),
+		PlaneDelivery:         NewPlaneDeliveryClient(cfg),
 		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
 		PlaneInstallation:     NewPlaneInstallationClient(cfg),
+		PlaneProcessingRecord: NewPlaneProcessingRecordClient(cfg),
+		PlaneProgress:         NewPlaneProgressClient(cfg),
+		PlaneRunClaim:         NewPlaneRunClaimClient(cfg),
 		PlatformSetting:       NewPlatformSettingClient(cfg),
 		RepoCacheFile:         NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
@@ -327,8 +347,12 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LinearInstallation:    NewLinearInstallationClient(cfg),
 		MCPOAuthConnection:    NewMCPOAuthConnectionClient(cfg),
 		PlaneApp:              NewPlaneAppClient(cfg),
+		PlaneDelivery:         NewPlaneDeliveryClient(cfg),
 		PlaneDiagnostic:       NewPlaneDiagnosticClient(cfg),
 		PlaneInstallation:     NewPlaneInstallationClient(cfg),
+		PlaneProcessingRecord: NewPlaneProcessingRecordClient(cfg),
+		PlaneProgress:         NewPlaneProgressClient(cfg),
+		PlaneRunClaim:         NewPlaneRunClaimClient(cfg),
 		PlatformSetting:       NewPlatformSettingClient(cfg),
 		RepoCacheFile:         NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:     NewRepoCacheSnapshotClient(cfg),
@@ -376,7 +400,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
 		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
 		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
+		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
 		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
 		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
 		c.TelegramDestination, c.User, c.Workspace, c.WorkspaceMember,
@@ -393,7 +418,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
 		c.AgentFileVersion, c.BarkDestination, c.ButterBox, c.ConfigResource,
 		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
+		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
 		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
 		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
 		c.TelegramDestination, c.User, c.Workspace, c.WorkspaceMember,
@@ -438,10 +464,18 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MCPOAuthConnection.mutate(ctx, m)
 	case *PlaneAppMutation:
 		return c.PlaneApp.mutate(ctx, m)
+	case *PlaneDeliveryMutation:
+		return c.PlaneDelivery.mutate(ctx, m)
 	case *PlaneDiagnosticMutation:
 		return c.PlaneDiagnostic.mutate(ctx, m)
 	case *PlaneInstallationMutation:
 		return c.PlaneInstallation.mutate(ctx, m)
+	case *PlaneProcessingRecordMutation:
+		return c.PlaneProcessingRecord.mutate(ctx, m)
+	case *PlaneProgressMutation:
+		return c.PlaneProgress.mutate(ctx, m)
+	case *PlaneRunClaimMutation:
+		return c.PlaneRunClaim.mutate(ctx, m)
 	case *PlatformSettingMutation:
 		return c.PlatformSetting.mutate(ctx, m)
 	case *RepoCacheFileMutation:
@@ -2717,6 +2751,139 @@ func (c *PlaneAppClient) mutate(ctx context.Context, m *PlaneAppMutation) (Value
 	}
 }
 
+// PlaneDeliveryClient is a client for the PlaneDelivery schema.
+type PlaneDeliveryClient struct {
+	config
+}
+
+// NewPlaneDeliveryClient returns a client for the PlaneDelivery from the given config.
+func NewPlaneDeliveryClient(c config) *PlaneDeliveryClient {
+	return &PlaneDeliveryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `planedelivery.Hooks(f(g(h())))`.
+func (c *PlaneDeliveryClient) Use(hooks ...Hook) {
+	c.hooks.PlaneDelivery = append(c.hooks.PlaneDelivery, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `planedelivery.Intercept(f(g(h())))`.
+func (c *PlaneDeliveryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlaneDelivery = append(c.inters.PlaneDelivery, interceptors...)
+}
+
+// Create returns a builder for creating a PlaneDelivery entity.
+func (c *PlaneDeliveryClient) Create() *PlaneDeliveryCreate {
+	mutation := newPlaneDeliveryMutation(c.config, OpCreate)
+	return &PlaneDeliveryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlaneDelivery entities.
+func (c *PlaneDeliveryClient) CreateBulk(builders ...*PlaneDeliveryCreate) *PlaneDeliveryCreateBulk {
+	return &PlaneDeliveryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlaneDeliveryClient) MapCreateBulk(slice any, setFunc func(*PlaneDeliveryCreate, int)) *PlaneDeliveryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlaneDeliveryCreateBulk{err: fmt.Errorf("calling to PlaneDeliveryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlaneDeliveryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlaneDeliveryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlaneDelivery.
+func (c *PlaneDeliveryClient) Update() *PlaneDeliveryUpdate {
+	mutation := newPlaneDeliveryMutation(c.config, OpUpdate)
+	return &PlaneDeliveryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlaneDeliveryClient) UpdateOne(_m *PlaneDelivery) *PlaneDeliveryUpdateOne {
+	mutation := newPlaneDeliveryMutation(c.config, OpUpdateOne, withPlaneDelivery(_m))
+	return &PlaneDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlaneDeliveryClient) UpdateOneID(id string) *PlaneDeliveryUpdateOne {
+	mutation := newPlaneDeliveryMutation(c.config, OpUpdateOne, withPlaneDeliveryID(id))
+	return &PlaneDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlaneDelivery.
+func (c *PlaneDeliveryClient) Delete() *PlaneDeliveryDelete {
+	mutation := newPlaneDeliveryMutation(c.config, OpDelete)
+	return &PlaneDeliveryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlaneDeliveryClient) DeleteOne(_m *PlaneDelivery) *PlaneDeliveryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlaneDeliveryClient) DeleteOneID(id string) *PlaneDeliveryDeleteOne {
+	builder := c.Delete().Where(planedelivery.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlaneDeliveryDeleteOne{builder}
+}
+
+// Query returns a query builder for PlaneDelivery.
+func (c *PlaneDeliveryClient) Query() *PlaneDeliveryQuery {
+	return &PlaneDeliveryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlaneDelivery},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlaneDelivery entity by its id.
+func (c *PlaneDeliveryClient) Get(ctx context.Context, id string) (*PlaneDelivery, error) {
+	return c.Query().Where(planedelivery.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlaneDeliveryClient) GetX(ctx context.Context, id string) *PlaneDelivery {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlaneDeliveryClient) Hooks() []Hook {
+	return c.hooks.PlaneDelivery
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlaneDeliveryClient) Interceptors() []Interceptor {
+	return c.inters.PlaneDelivery
+}
+
+func (c *PlaneDeliveryClient) mutate(ctx context.Context, m *PlaneDeliveryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlaneDeliveryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlaneDeliveryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlaneDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlaneDeliveryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlaneDelivery mutation op: %q", m.Op())
+	}
+}
+
 // PlaneDiagnosticClient is a client for the PlaneDiagnostic schema.
 type PlaneDiagnosticClient struct {
 	config
@@ -2996,6 +3163,405 @@ func (c *PlaneInstallationClient) mutate(ctx context.Context, m *PlaneInstallati
 		return (&PlaneInstallationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown PlaneInstallation mutation op: %q", m.Op())
+	}
+}
+
+// PlaneProcessingRecordClient is a client for the PlaneProcessingRecord schema.
+type PlaneProcessingRecordClient struct {
+	config
+}
+
+// NewPlaneProcessingRecordClient returns a client for the PlaneProcessingRecord from the given config.
+func NewPlaneProcessingRecordClient(c config) *PlaneProcessingRecordClient {
+	return &PlaneProcessingRecordClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `planeprocessingrecord.Hooks(f(g(h())))`.
+func (c *PlaneProcessingRecordClient) Use(hooks ...Hook) {
+	c.hooks.PlaneProcessingRecord = append(c.hooks.PlaneProcessingRecord, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `planeprocessingrecord.Intercept(f(g(h())))`.
+func (c *PlaneProcessingRecordClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlaneProcessingRecord = append(c.inters.PlaneProcessingRecord, interceptors...)
+}
+
+// Create returns a builder for creating a PlaneProcessingRecord entity.
+func (c *PlaneProcessingRecordClient) Create() *PlaneProcessingRecordCreate {
+	mutation := newPlaneProcessingRecordMutation(c.config, OpCreate)
+	return &PlaneProcessingRecordCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlaneProcessingRecord entities.
+func (c *PlaneProcessingRecordClient) CreateBulk(builders ...*PlaneProcessingRecordCreate) *PlaneProcessingRecordCreateBulk {
+	return &PlaneProcessingRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlaneProcessingRecordClient) MapCreateBulk(slice any, setFunc func(*PlaneProcessingRecordCreate, int)) *PlaneProcessingRecordCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlaneProcessingRecordCreateBulk{err: fmt.Errorf("calling to PlaneProcessingRecordClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlaneProcessingRecordCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlaneProcessingRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlaneProcessingRecord.
+func (c *PlaneProcessingRecordClient) Update() *PlaneProcessingRecordUpdate {
+	mutation := newPlaneProcessingRecordMutation(c.config, OpUpdate)
+	return &PlaneProcessingRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlaneProcessingRecordClient) UpdateOne(_m *PlaneProcessingRecord) *PlaneProcessingRecordUpdateOne {
+	mutation := newPlaneProcessingRecordMutation(c.config, OpUpdateOne, withPlaneProcessingRecord(_m))
+	return &PlaneProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlaneProcessingRecordClient) UpdateOneID(id string) *PlaneProcessingRecordUpdateOne {
+	mutation := newPlaneProcessingRecordMutation(c.config, OpUpdateOne, withPlaneProcessingRecordID(id))
+	return &PlaneProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlaneProcessingRecord.
+func (c *PlaneProcessingRecordClient) Delete() *PlaneProcessingRecordDelete {
+	mutation := newPlaneProcessingRecordMutation(c.config, OpDelete)
+	return &PlaneProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlaneProcessingRecordClient) DeleteOne(_m *PlaneProcessingRecord) *PlaneProcessingRecordDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlaneProcessingRecordClient) DeleteOneID(id string) *PlaneProcessingRecordDeleteOne {
+	builder := c.Delete().Where(planeprocessingrecord.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlaneProcessingRecordDeleteOne{builder}
+}
+
+// Query returns a query builder for PlaneProcessingRecord.
+func (c *PlaneProcessingRecordClient) Query() *PlaneProcessingRecordQuery {
+	return &PlaneProcessingRecordQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlaneProcessingRecord},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlaneProcessingRecord entity by its id.
+func (c *PlaneProcessingRecordClient) Get(ctx context.Context, id string) (*PlaneProcessingRecord, error) {
+	return c.Query().Where(planeprocessingrecord.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlaneProcessingRecordClient) GetX(ctx context.Context, id string) *PlaneProcessingRecord {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlaneProcessingRecordClient) Hooks() []Hook {
+	return c.hooks.PlaneProcessingRecord
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlaneProcessingRecordClient) Interceptors() []Interceptor {
+	return c.inters.PlaneProcessingRecord
+}
+
+func (c *PlaneProcessingRecordClient) mutate(ctx context.Context, m *PlaneProcessingRecordMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlaneProcessingRecordCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlaneProcessingRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlaneProcessingRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlaneProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlaneProcessingRecord mutation op: %q", m.Op())
+	}
+}
+
+// PlaneProgressClient is a client for the PlaneProgress schema.
+type PlaneProgressClient struct {
+	config
+}
+
+// NewPlaneProgressClient returns a client for the PlaneProgress from the given config.
+func NewPlaneProgressClient(c config) *PlaneProgressClient {
+	return &PlaneProgressClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `planeprogress.Hooks(f(g(h())))`.
+func (c *PlaneProgressClient) Use(hooks ...Hook) {
+	c.hooks.PlaneProgress = append(c.hooks.PlaneProgress, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `planeprogress.Intercept(f(g(h())))`.
+func (c *PlaneProgressClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlaneProgress = append(c.inters.PlaneProgress, interceptors...)
+}
+
+// Create returns a builder for creating a PlaneProgress entity.
+func (c *PlaneProgressClient) Create() *PlaneProgressCreate {
+	mutation := newPlaneProgressMutation(c.config, OpCreate)
+	return &PlaneProgressCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlaneProgress entities.
+func (c *PlaneProgressClient) CreateBulk(builders ...*PlaneProgressCreate) *PlaneProgressCreateBulk {
+	return &PlaneProgressCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlaneProgressClient) MapCreateBulk(slice any, setFunc func(*PlaneProgressCreate, int)) *PlaneProgressCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlaneProgressCreateBulk{err: fmt.Errorf("calling to PlaneProgressClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlaneProgressCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlaneProgressCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlaneProgress.
+func (c *PlaneProgressClient) Update() *PlaneProgressUpdate {
+	mutation := newPlaneProgressMutation(c.config, OpUpdate)
+	return &PlaneProgressUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlaneProgressClient) UpdateOne(_m *PlaneProgress) *PlaneProgressUpdateOne {
+	mutation := newPlaneProgressMutation(c.config, OpUpdateOne, withPlaneProgress(_m))
+	return &PlaneProgressUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlaneProgressClient) UpdateOneID(id int) *PlaneProgressUpdateOne {
+	mutation := newPlaneProgressMutation(c.config, OpUpdateOne, withPlaneProgressID(id))
+	return &PlaneProgressUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlaneProgress.
+func (c *PlaneProgressClient) Delete() *PlaneProgressDelete {
+	mutation := newPlaneProgressMutation(c.config, OpDelete)
+	return &PlaneProgressDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlaneProgressClient) DeleteOne(_m *PlaneProgress) *PlaneProgressDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlaneProgressClient) DeleteOneID(id int) *PlaneProgressDeleteOne {
+	builder := c.Delete().Where(planeprogress.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlaneProgressDeleteOne{builder}
+}
+
+// Query returns a query builder for PlaneProgress.
+func (c *PlaneProgressClient) Query() *PlaneProgressQuery {
+	return &PlaneProgressQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlaneProgress},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlaneProgress entity by its id.
+func (c *PlaneProgressClient) Get(ctx context.Context, id int) (*PlaneProgress, error) {
+	return c.Query().Where(planeprogress.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlaneProgressClient) GetX(ctx context.Context, id int) *PlaneProgress {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlaneProgressClient) Hooks() []Hook {
+	return c.hooks.PlaneProgress
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlaneProgressClient) Interceptors() []Interceptor {
+	return c.inters.PlaneProgress
+}
+
+func (c *PlaneProgressClient) mutate(ctx context.Context, m *PlaneProgressMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlaneProgressCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlaneProgressUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlaneProgressUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlaneProgressDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlaneProgress mutation op: %q", m.Op())
+	}
+}
+
+// PlaneRunClaimClient is a client for the PlaneRunClaim schema.
+type PlaneRunClaimClient struct {
+	config
+}
+
+// NewPlaneRunClaimClient returns a client for the PlaneRunClaim from the given config.
+func NewPlaneRunClaimClient(c config) *PlaneRunClaimClient {
+	return &PlaneRunClaimClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `planerunclaim.Hooks(f(g(h())))`.
+func (c *PlaneRunClaimClient) Use(hooks ...Hook) {
+	c.hooks.PlaneRunClaim = append(c.hooks.PlaneRunClaim, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `planerunclaim.Intercept(f(g(h())))`.
+func (c *PlaneRunClaimClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlaneRunClaim = append(c.inters.PlaneRunClaim, interceptors...)
+}
+
+// Create returns a builder for creating a PlaneRunClaim entity.
+func (c *PlaneRunClaimClient) Create() *PlaneRunClaimCreate {
+	mutation := newPlaneRunClaimMutation(c.config, OpCreate)
+	return &PlaneRunClaimCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlaneRunClaim entities.
+func (c *PlaneRunClaimClient) CreateBulk(builders ...*PlaneRunClaimCreate) *PlaneRunClaimCreateBulk {
+	return &PlaneRunClaimCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlaneRunClaimClient) MapCreateBulk(slice any, setFunc func(*PlaneRunClaimCreate, int)) *PlaneRunClaimCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlaneRunClaimCreateBulk{err: fmt.Errorf("calling to PlaneRunClaimClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlaneRunClaimCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlaneRunClaimCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlaneRunClaim.
+func (c *PlaneRunClaimClient) Update() *PlaneRunClaimUpdate {
+	mutation := newPlaneRunClaimMutation(c.config, OpUpdate)
+	return &PlaneRunClaimUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlaneRunClaimClient) UpdateOne(_m *PlaneRunClaim) *PlaneRunClaimUpdateOne {
+	mutation := newPlaneRunClaimMutation(c.config, OpUpdateOne, withPlaneRunClaim(_m))
+	return &PlaneRunClaimUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlaneRunClaimClient) UpdateOneID(id string) *PlaneRunClaimUpdateOne {
+	mutation := newPlaneRunClaimMutation(c.config, OpUpdateOne, withPlaneRunClaimID(id))
+	return &PlaneRunClaimUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlaneRunClaim.
+func (c *PlaneRunClaimClient) Delete() *PlaneRunClaimDelete {
+	mutation := newPlaneRunClaimMutation(c.config, OpDelete)
+	return &PlaneRunClaimDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlaneRunClaimClient) DeleteOne(_m *PlaneRunClaim) *PlaneRunClaimDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlaneRunClaimClient) DeleteOneID(id string) *PlaneRunClaimDeleteOne {
+	builder := c.Delete().Where(planerunclaim.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlaneRunClaimDeleteOne{builder}
+}
+
+// Query returns a query builder for PlaneRunClaim.
+func (c *PlaneRunClaimClient) Query() *PlaneRunClaimQuery {
+	return &PlaneRunClaimQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlaneRunClaim},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlaneRunClaim entity by its id.
+func (c *PlaneRunClaimClient) Get(ctx context.Context, id string) (*PlaneRunClaim, error) {
+	return c.Query().Where(planerunclaim.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlaneRunClaimClient) GetX(ctx context.Context, id string) *PlaneRunClaim {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlaneRunClaimClient) Hooks() []Hook {
+	return c.hooks.PlaneRunClaim
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlaneRunClaimClient) Interceptors() []Interceptor {
+	return c.inters.PlaneRunClaim
+}
+
+func (c *PlaneRunClaimClient) mutate(ctx context.Context, m *PlaneRunClaimMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlaneRunClaimCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlaneRunClaimUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlaneRunClaimUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlaneRunClaimDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlaneRunClaim mutation op: %q", m.Op())
 	}
 }
 
@@ -5128,19 +5694,21 @@ type (
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
 		GitHost, Invocation, LinearApp, LinearInstallation, MCPOAuthConnection,
-		PlaneApp, PlaneDiagnostic, PlaneInstallation, PlatformSetting, RepoCacheFile,
-		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		TelegramChannel, TelegramDestination, User, Workspace, WorkspaceMember,
-		WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
+		PlaneApp, PlaneDelivery, PlaneDiagnostic, PlaneInstallation,
+		PlaneProcessingRecord, PlaneProgress, PlaneRunClaim, PlatformSetting,
+		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
+		SkillResource, TelegramChannel, TelegramDestination, User, Workspace,
+		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey,
 		GitHost, Invocation, LinearApp, LinearInstallation, MCPOAuthConnection,
-		PlaneApp, PlaneDiagnostic, PlaneInstallation, PlatformSetting, RepoCacheFile,
-		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		TelegramChannel, TelegramDestination, User, Workspace, WorkspaceMember,
-		WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
+		PlaneApp, PlaneDelivery, PlaneDiagnostic, PlaneInstallation,
+		PlaneProcessingRecord, PlaneProgress, PlaneRunClaim, PlatformSetting,
+		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
+		SkillResource, TelegramChannel, TelegramDestination, User, Workspace,
+		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
 	}
 )
 

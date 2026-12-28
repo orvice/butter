@@ -135,5 +135,5 @@ func (p *Processor) Stop(ctx context.Context, e *Event) (StopAudit, error) {
 func planeRunKey(e *Event) string {
 	// A Stop has its own Activity ID; the shared Run identity locates the
 	// current Prompt. Keep the workspace/App/installation boundaries intact.
-	return e.WorkspaceID + ":" + e.AppID + ":" + e.InstallationID + ":" + e.AgentRunID
+	return planeprocessing.RunKey(e.WorkspaceID, e.AppID, e.InstallationID, e.AgentRunID)
 }

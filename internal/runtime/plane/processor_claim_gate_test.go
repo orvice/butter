@@ -23,10 +23,6 @@ func (completionConflictClaims) Renew(context.Context, string, planeprocessing.C
 func (completionConflictClaims) Complete(context.Context, string, planeprocessing.Claim) error {
 	return planeprocessing.ErrClaimExpired
 }
-func (completionConflictClaims) ReclaimExpired(context.Context, string, string, string, string, string, time.Time) (planeprocessing.Claim, error) {
-	return planeprocessing.Claim{}, planeprocessing.ErrClaimConflict
-}
-func (completionConflictClaims) RecoverExpired(context.Context, time.Time) error { return nil }
 
 type spyRunner struct{}
 
