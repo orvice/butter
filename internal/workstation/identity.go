@@ -10,9 +10,9 @@ import (
 // SourceIdentity is pinned from the provider probe, never a display name/Host
 // record ID or token principal. Tenant separates organizations on one instance.
 type SourceIdentity struct {
-	Provider string `bson:"provider"`
-	Origin   string `bson:"origin"`
-	TenantID string `bson:"tenant_id"`
+	Provider string `bson:"provider" json:"provider"`
+	Origin   string `bson:"origin" json:"origin"`
+	TenantID string `bson:"tenant_id" json:"tenant_id"`
 }
 
 func GitHubSource() SourceIdentity {

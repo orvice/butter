@@ -477,6 +477,78 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
 }
 
+// The WorkStationBudgetFunc type is an adapter to allow the use of ordinary
+// function as WorkStationBudget mutator.
+type WorkStationBudgetFunc func(context.Context, *ent.WorkStationBudgetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationBudgetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationBudgetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationBudgetMutation", m)
+}
+
+// The WorkStationConnectionFunc type is an adapter to allow the use of ordinary
+// function as WorkStationConnection mutator.
+type WorkStationConnectionFunc func(context.Context, *ent.WorkStationConnectionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationConnectionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationConnectionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationConnectionMutation", m)
+}
+
+// The WorkStationHostFunc type is an adapter to allow the use of ordinary
+// function as WorkStationHost mutator.
+type WorkStationHostFunc func(context.Context, *ent.WorkStationHostMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationHostFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationHostMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationHostMutation", m)
+}
+
+// The WorkStationObservationFunc type is an adapter to allow the use of ordinary
+// function as WorkStationObservation mutator.
+type WorkStationObservationFunc func(context.Context, *ent.WorkStationObservationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationObservationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationObservationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationObservationMutation", m)
+}
+
+// The WorkStationScopeFunc type is an adapter to allow the use of ordinary
+// function as WorkStationScope mutator.
+type WorkStationScopeFunc func(context.Context, *ent.WorkStationScopeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationScopeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationScopeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationScopeMutation", m)
+}
+
+// The WorkStationSnapshotFunc type is an adapter to allow the use of ordinary
+// function as WorkStationSnapshot mutator.
+type WorkStationSnapshotFunc func(context.Context, *ent.WorkStationSnapshotMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationSnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationSnapshotMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationSnapshotMutation", m)
+}
+
 // The WorkspaceFunc type is an adapter to allow the use of ordinary
 // function as Workspace mutator.
 type WorkspaceFunc func(context.Context, *ent.WorkspaceMutation) (ent.Value, error)

@@ -63,15 +63,11 @@ func (s *Service) FilterPage(ctx context.Context, w string, q Query, dimension, 
 	return options, next, nil
 }
 
-// ProjectOptions is the memory reference contract for the Mongo aggregation.
+// ProjectOptions is the reference for the filter options of every backend.
 func ProjectOptions(items []*v1.WorkStationItem, dimension, search, after string, limit int) []*v1.WorkStationFilterOption {
-	values := map[string]string{}
+	var options []*v1.WorkStationFilterOption
 	add := func(id, name string) {
-		if id != "" && id > after && (search == "" || strings.Contains(strings.ToLower(id+" "+name), strings.ToLower(search))) {
-			if old, ok := values[id]; !ok || name < old {
-				values[id] = name
-			}
-		}
+		options = append(options, &v1.WorkStationFilterOption{Id: id, Name: name})
 	}
 	for _, item := range items {
 		switch dimension {
@@ -87,6 +83,22 @@ func ProjectOptions(items []*v1.WorkStationItem, dimension, search, after string
 			for _, a := range item.Assignees {
 				add(a, a)
 			}
+		}
+	}
+	return SelectOptions(options, search, after, limit)
+}
+
+// SelectOptions returns the options after an ID that match search, one per ID,
+// in the order of their IDs. Of several names the first in order counts.
+func SelectOptions(options []*v1.WorkStationFilterOption, search, after string, limit int) []*v1.WorkStationFilterOption {
+	search = strings.ToLower(search)
+	values := map[string]string{}
+	for _, o := range options {
+		if o.Id == "" || o.Id <= after || !strings.Contains(strings.ToLower(o.Id+" "+o.Name), search) {
+			continue
+		}
+		if old, ok := values[o.Id]; !ok || o.Name < old {
+			values[o.Id] = o.Name
 		}
 	}
 	out := []*v1.WorkStationFilterOption{}

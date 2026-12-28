@@ -27,10 +27,13 @@ func (s *Store) GetHost(_ context.Context, id string) (ws.Host, error) {
 	return h, nil
 }
 func (s *Store) SaveHost(_ context.Context, h ws.Host, revision int64) error {
+	if h.ID == ws.PlaneCloudHost {
+		return ws.ErrInvalid
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, ok := s.hosts[h.ID]
-	if h.ID == ws.PlaneCloudHost || (ok && old.Revision != revision) || (!ok && revision != 0) {
+	if (ok && old.Revision != revision) || (!ok && revision != 0) {
 		return ws.ErrConflict
 	}
 	s.hosts[h.ID] = h

@@ -92,6 +92,18 @@ type Tx struct {
 	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// WorkStationBudget is the client for interacting with the WorkStationBudget builders.
+	WorkStationBudget *WorkStationBudgetClient
+	// WorkStationConnection is the client for interacting with the WorkStationConnection builders.
+	WorkStationConnection *WorkStationConnectionClient
+	// WorkStationHost is the client for interacting with the WorkStationHost builders.
+	WorkStationHost *WorkStationHostClient
+	// WorkStationObservation is the client for interacting with the WorkStationObservation builders.
+	WorkStationObservation *WorkStationObservationClient
+	// WorkStationScope is the client for interacting with the WorkStationScope builders.
+	WorkStationScope *WorkStationScopeClient
+	// WorkStationSnapshot is the client for interacting with the WorkStationSnapshot builders.
+	WorkStationSnapshot *WorkStationSnapshotClient
 	// Workspace is the client for interacting with the Workspace builders.
 	Workspace *WorkspaceClient
 	// WorkspaceMember is the client for interacting with the WorkspaceMember builders.
@@ -270,6 +282,12 @@ func (tx *Tx) init() {
 	tx.TelegramDestination = NewTelegramDestinationClient(tx.config)
 	tx.TelegramProcessingRecord = NewTelegramProcessingRecordClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.WorkStationBudget = NewWorkStationBudgetClient(tx.config)
+	tx.WorkStationConnection = NewWorkStationConnectionClient(tx.config)
+	tx.WorkStationHost = NewWorkStationHostClient(tx.config)
+	tx.WorkStationObservation = NewWorkStationObservationClient(tx.config)
+	tx.WorkStationScope = NewWorkStationScopeClient(tx.config)
+	tx.WorkStationSnapshot = NewWorkStationSnapshotClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)
 	tx.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(tx.config)

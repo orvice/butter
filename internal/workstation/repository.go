@@ -24,49 +24,49 @@ var (
 // Config and all scope pointers share a document, so revocation and publication
 // use the same CAS boundary. Item bodies are separate, immutable observations.
 type Record struct {
-	Source                SourceIdentity `bson:"source"`
-	WorkspaceID           string         `bson:"workspace_id"`
-	ID                    string         `bson:"id"`
-	Name                  string         `bson:"name"`
-	ExternalWorkspaceSlug string         `bson:"external_workspace_slug"`
-	WebBaseURL            string         `bson:"web_base_url"`
-	HostID                string         `bson:"host_id"`
-	PrincipalID           string         `bson:"principal_id"`
-	Revision              int64          `bson:"revision"`
-	Version               int64          `bson:"version"`
-	Epoch                 string         `bson:"epoch"`
-	Credential            Credential     `bson:"credential"`
-	Paused                bool           `bson:"paused"`
-	RetryAfter            time.Time      `bson:"retry_after"`
-	ManualAfter           time.Time      `bson:"manual_after"`
-	Scopes                []Scope        `bson:"scopes"`
+	Source                SourceIdentity `bson:"source" json:"source"`
+	WorkspaceID           string         `bson:"workspace_id" json:"workspace_id"`
+	ID                    string         `bson:"id" json:"id"`
+	Name                  string         `bson:"name" json:"name"`
+	ExternalWorkspaceSlug string         `bson:"external_workspace_slug" json:"external_workspace_slug"`
+	WebBaseURL            string         `bson:"web_base_url" json:"web_base_url"`
+	HostID                string         `bson:"host_id" json:"host_id"`
+	PrincipalID           string         `bson:"principal_id" json:"principal_id"`
+	Revision              int64          `bson:"revision" json:"revision"`
+	Version               int64          `bson:"version" json:"version"`
+	Epoch                 string         `bson:"epoch" json:"epoch"`
+	Credential            Credential     `bson:"credential" json:"-"`
+	Paused                bool           `bson:"paused" json:"paused"`
+	RetryAfter            time.Time      `bson:"retry_after" json:"retry_after"`
+	ManualAfter           time.Time      `bson:"manual_after" json:"manual_after"`
+	Scopes                []Scope        `bson:"scopes" json:"scopes"`
 }
 type Credential struct {
-	Ciphertext string `bson:"ciphertext"`
-	KeyID      string `bson:"key_id"`
+	Ciphertext string `bson:"ciphertext" json:"-"`
+	KeyID      string `bson:"key_id" json:"-"`
 }
 type Scope struct {
-	Scanned         uint32       `bson:"scanned_item_count"`
-	SyncPhase       string       `bson:"sync_phase"`
-	CheckpointLag   bool         `bson:"checkpoint_lag"`
-	CheckpointError string       `bson:"checkpoint_error"`
-	ID              string       `bson:"id"`
-	Name            string       `bson:"name"`
-	Generation      string       `bson:"generation"`
-	Snapshot        string       `bson:"snapshot"`
-	Health          string       `bson:"health"`
-	Coverage        string       `bson:"coverage"`
-	Unresolved      uint32       `bson:"unresolved"`
-	LastSuccess     time.Time    `bson:"last_success"`
-	Due             time.Time    `bson:"due"`
-	Claim           string       `bson:"claim"`
-	LeaseUntil      time.Time    `bson:"lease_until"`
-	Hidden          bool         `bson:"hidden"`
-	Checkpoint      time.Time    `bson:"checkpoint"`
-	ScanStarted     time.Time    `bson:"scan_started"`
-	LastFull        time.Time    `bson:"last_full"`
-	ScannedItems    uint32       `bson:"scanned_items"`
-	Pending         *PendingScan `bson:"pending,omitempty"`
+	Scanned         uint32       `bson:"scanned_item_count" json:"scanned_item_count"`
+	SyncPhase       string       `bson:"sync_phase" json:"sync_phase"`
+	CheckpointLag   bool         `bson:"checkpoint_lag" json:"checkpoint_lag"`
+	CheckpointError string       `bson:"checkpoint_error" json:"checkpoint_error"`
+	ID              string       `bson:"id" json:"id"`
+	Name            string       `bson:"name" json:"name"`
+	Generation      string       `bson:"generation" json:"generation"`
+	Snapshot        string       `bson:"snapshot" json:"snapshot"`
+	Health          string       `bson:"health" json:"health"`
+	Coverage        string       `bson:"coverage" json:"coverage"`
+	Unresolved      uint32       `bson:"unresolved" json:"unresolved"`
+	LastSuccess     time.Time    `bson:"last_success" json:"last_success"`
+	Due             time.Time    `bson:"due" json:"due"`
+	Claim           string       `bson:"claim" json:"claim"`
+	LeaseUntil      time.Time    `bson:"lease_until" json:"lease_until"`
+	Hidden          bool         `bson:"hidden" json:"hidden"`
+	Checkpoint      time.Time    `bson:"checkpoint" json:"checkpoint"`
+	ScanStarted     time.Time    `bson:"scan_started" json:"scan_started"`
+	LastFull        time.Time    `bson:"last_full" json:"last_full"`
+	ScannedItems    uint32       `bson:"scanned_items" json:"scanned_items"`
+	Pending         *PendingScan `bson:"pending,omitempty" json:"pending,omitempty"`
 }
 type Fence struct {
 	Token string
@@ -171,12 +171,12 @@ type IncrementalProvider interface {
 // PendingScan registers only completed immutable batches. A crashed/late
 // attempt's unregistered batch never participates in publication.
 type PendingScan struct {
-	Complete   bool      `bson:"complete"`
-	Started    time.Time `bson:"started"`
-	Cursor     string    `bson:"cursor"`
-	Batches    []string  `bson:"batches"`
-	Count      uint32    `bson:"count"`
-	Unresolved uint32    `bson:"unresolved"`
+	Complete   bool      `bson:"complete" json:"complete"`
+	Started    time.Time `bson:"started" json:"started"`
+	Cursor     string    `bson:"cursor" json:"cursor"`
+	Batches    []string  `bson:"batches" json:"batches"`
+	Count      uint32    `bson:"count" json:"count"`
+	Unresolved uint32    `bson:"unresolved" json:"unresolved"`
 }
 type ScanBatch struct {
 	Items      []*v1.WorkStationItem

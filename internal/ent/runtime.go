@@ -20,6 +20,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
+	"go.orx.me/apps/butter/internal/ent/workstationconnection"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -174,6 +175,16 @@ func init() {
 	telegramprocessingrecordDescLeaseToken := telegramprocessingrecordFields[9].Descriptor()
 	// telegramprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	telegramprocessingrecord.DefaultLeaseToken = telegramprocessingrecordDescLeaseToken.Default.(string)
+	workstationconnectionFields := schema.WorkStationConnection{}.Fields()
+	_ = workstationconnectionFields
+	// workstationconnectionDescCredential is the schema descriptor for credential field.
+	workstationconnectionDescCredential := workstationconnectionFields[6].Descriptor()
+	// workstationconnection.DefaultCredential holds the default value on creation for the credential field.
+	workstationconnection.DefaultCredential = workstationconnectionDescCredential.Default.(string)
+	// workstationconnectionDescCredentialKeyID is the schema descriptor for credential_key_id field.
+	workstationconnectionDescCredentialKeyID := workstationconnectionFields[7].Descriptor()
+	// workstationconnection.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
+	workstationconnection.DefaultCredentialKeyID = workstationconnectionDescCredentialKeyID.Default.(string)
 	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
 	_ = workspacememoryconfigFields
 	// workspacememoryconfigDescCredential is the schema descriptor for credential field.

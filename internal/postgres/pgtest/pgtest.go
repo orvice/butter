@@ -29,10 +29,6 @@ func NewDB(t *testing.T) *sql.DB {
 	if uri == "" {
 		t.Skip(EnvURI + " not set; skipping postgres integration test")
 	}
-	parsed, err := url.Parse(uri)
-	if err != nil {
-		t.Fatalf("%s is not a URL: %v", EnvURI, err)
-	}
 	admin := open(t, uri)
 	schema := "butter_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	if _, err := admin.ExecContext(context.Background(), "CREATE SCHEMA "+schema); err != nil {
@@ -43,6 +39,17 @@ func NewDB(t *testing.T) *sql.DB {
 			t.Errorf("drop test schema: %v", err)
 		}
 	})
+	return OpenSchema(t, schema)
+}
+
+// OpenSchema returns a pool whose connections use a schema that exists, such as
+// one that another process made with NewDB.
+func OpenSchema(t *testing.T, schema string) *sql.DB {
+	t.Helper()
+	parsed, err := url.Parse(os.Getenv(EnvURI))
+	if err != nil {
+		t.Fatalf("%s is not a URL: %v", EnvURI, err)
+	}
 	q := parsed.Query()
 	q.Set("search_path", schema)
 	parsed.RawQuery = q.Encode()

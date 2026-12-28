@@ -1,4 +1,4 @@
-package mongostore_test
+package repotest
 
 import (
 	"bufio"
@@ -15,12 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	ws "go.orx.me/apps/butter/internal/workstation"
-	"go.orx.me/apps/butter/internal/workstation/mongostore"
-	"go.orx.me/apps/butter/internal/workstation/repotest"
 	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -35,25 +30,25 @@ type processRequest struct {
 }
 type processResponse struct {
 	Code      string
-	MongoCode int
+	CauseType string
 	Attempt   ws.Attempt
 	Status    string
 	Due       time.Time
 	Wait      time.Duration
 }
 
-// This helper is a separate OS process using its own Mongo client and Service.
-// Its protocol only contains test fixture identities, never real credentials.
-func TestWorkStationMongoProcessHelper(t *testing.T) {
-	if os.Getenv("BUTTER_WS_PROCESS_HELPER") != "1" {
+const helperEnv = "BUTTER_WS_PROCESS_HELPER"
+
+// ProcessHelper is the body of a test named TestWorkStationProcessHelper, which
+// RunProcesses starts as separate OS processes. open connects to the storage that
+// the environment given to RunProcesses names. The protocol only contains test
+// fixture identities, never real credentials.
+func ProcessHelper(t *testing.T, open func(*testing.T) ws.Repository) {
+	if os.Getenv(helperEnv) != "1" {
 		t.Skip("subprocess helper")
 	}
-	client, err := mongo.Connect(options.Client().ApplyURI(os.Getenv("BUTTER_TEST_MONGO_URI")).SetTimeout(10 * time.Second))
-	if err != nil {
-		t.Fatal("subprocess Mongo connection failed")
-	}
-	defer client.Disconnect(context.Background())
-	repo := mongostore.New(client.Database(os.Getenv("BUTTER_WS_PROCESS_DB")))
+	var err error
+	repo := open(t)
 	service := &ws.Service{Repo: repo}
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 4096), 1<<20)
@@ -71,7 +66,7 @@ func TestWorkStationMongoProcessHelper(t *testing.T) {
 			var now time.Time
 			now, err = repo.Now(ctx)
 			if err == nil {
-				err = service.Publish(ctx, req.Attempt, ws.Scan{Coverage: "COMPLETE", Items: []*v1.WorkStationItem{repotest.Item("1", req.Title, now)}})
+				err = service.Publish(ctx, req.Attempt, ws.Scan{Coverage: "COMPLETE", Items: []*v1.WorkStationItem{Item("1", req.Title, now)}})
 			}
 		case "fail_auth":
 			err = service.Fail(ctx, req.Attempt, &ws.Failure{Category: "AUTH_INVALID"})
@@ -86,14 +81,7 @@ func TestWorkStationMongoProcessHelper(t *testing.T) {
 		}
 		cancel()
 		if err != nil {
-			var command mongo.CommandError
-			var write mongo.WriteException
-			if errors.As(err, &command) {
-				result.MongoCode = int(command.Code)
-			}
-			if errors.As(err, &write) && len(write.WriteErrors) > 0 {
-				result.MongoCode = write.WriteErrors[0].Code
-			}
+			result.CauseType = ws.CauseType(err)
 			switch {
 			case errors.Is(err, ws.ErrFenced):
 				result.Code = "FENCED"
@@ -113,7 +101,7 @@ func TestWorkStationMongoProcessHelper(t *testing.T) {
 	}
 }
 
-type mongoProcess struct {
+type storeProcess struct {
 	cmd     *exec.Cmd
 	input   io.WriteCloser
 	output  *bufio.Scanner
@@ -122,12 +110,12 @@ type mongoProcess struct {
 	stopped bool
 }
 
-func startMongoProcess(t *testing.T, database string) *mongoProcess {
+func startProcess(t *testing.T, env []string) *storeProcess {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	p := &mongoProcess{cancel: cancel}
-	p.cmd = exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWorkStationMongoProcessHelper$")
-	p.cmd.Env = append(os.Environ(), "BUTTER_WS_PROCESS_HELPER=1", "BUTTER_WS_PROCESS_DB="+database)
+	p := &storeProcess{cancel: cancel}
+	p.cmd = exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWorkStationProcessHelper$")
+	p.cmd.Env = append(append(os.Environ(), helperEnv+"=1"), env...)
 	p.cmd.Stderr = &p.stderr
 	var err error
 	p.input, err = p.cmd.StdinPipe()
@@ -149,7 +137,7 @@ func startMongoProcess(t *testing.T, database string) *mongoProcess {
 	t.Cleanup(func() { p.stop(t, false) })
 	return p
 }
-func (p *mongoProcess) call(req processRequest) (processResponse, error) {
+func (p *storeProcess) call(req processRequest) (processResponse, error) {
 	encoded, err := json.Marshal(req)
 	if err != nil {
 		return processResponse{}, err
@@ -168,9 +156,9 @@ func (p *mongoProcess) call(req processRequest) (processResponse, error) {
 		}
 		return result, nil
 	}
-	return processResponse{}, errors.New("Mongo subprocess ended without a response")
+	return processResponse{}, errors.New("subprocess ended without a response")
 }
-func (p *mongoProcess) mustCall(t *testing.T, req processRequest) processResponse {
+func (p *storeProcess) mustCall(t *testing.T, req processRequest) processResponse {
 	t.Helper()
 	result, err := p.call(req)
 	if err != nil {
@@ -178,7 +166,7 @@ func (p *mongoProcess) mustCall(t *testing.T, req processRequest) processRespons
 	}
 	return result
 }
-func (p *mongoProcess) stop(t *testing.T, crash bool) {
+func (p *storeProcess) stop(t *testing.T, crash bool) {
 	t.Helper()
 	if p.stopped {
 		return
@@ -191,28 +179,17 @@ func (p *mongoProcess) stop(t *testing.T, crash bool) {
 	err := p.cmd.Wait()
 	p.cancel()
 	if err != nil && !crash {
-		t.Errorf("Mongo subprocess failed (stderr omitted to avoid accidental connection details)")
+		t.Errorf("subprocess failed (stderr omitted to avoid accidental connection details)")
 	}
 }
 
-func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
-	uri := os.Getenv("BUTTER_TEST_MONGO_URI")
-	if uri == "" {
-		t.Skip("BUTTER_TEST_MONGO_URI not set; real Mongo multiprocess acceptance not run")
-	}
+// RunProcesses lets independent processes compete for one scope and for one
+// budget. The test package must contain the helper; see ProcessHelper. env tells
+// the helpers which storage repo uses, and expire moves the end of a scope's lease
+// in that storage.
+func RunProcesses(t *testing.T, repo ws.Repository, env []string, expire func(token string, until time.Time) error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetTimeout(10 * time.Second))
-	if err != nil {
-		t.Fatal("Mongo connection failed")
-	}
-	defer client.Disconnect(context.Background())
-	db := client.Database(fmt.Sprintf("butter_work_station_process_test_%d", time.Now().UnixNano()))
-	defer db.Drop(context.Background())
-	repo := mongostore.New(db)
-	if err := repo.EnsureIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
 	now, err := repo.Now(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +198,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 	if err := repo.Create(ctx, record); err != nil {
 		t.Fatal(err)
 	}
-	first, second := startMongoProcess(t, db.Name()), startMongoProcess(t, db.Name())
+	first, second := startProcess(t, env), startProcess(t, env)
 	if first.cmd.Process.Pid == second.cmd.Process.Pid {
 		t.Fatal("expected independent OS processes")
 	}
@@ -229,7 +206,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 	errorsByProcess := make([]error, 2)
 	start := make(chan struct{})
 	var wg sync.WaitGroup
-	for index, process := range []*mongoProcess{first, second} {
+	for index, process := range []*storeProcess{first, second} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -256,8 +233,8 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 
 	// Deterministically model lease expiry in the shared database, without
 	// sleeping through the production two-minute TTL or faking a process clock.
-	// Publication itself still uses the real Mongo $$NOW fence.
-	if _, err := db.Collection("work_station_connections").UpdateOne(ctx, bson.M{"workspace_id": record.WorkspaceID, "id": record.ID, "scopes.claim": claimed.Attempt.Token}, bson.M{"$set": bson.M{"scopes.0.lease_until": now.Add(-time.Second)}}); err != nil {
+	// Publication itself still uses the fence on database time.
+	if err := expire(claimed.Attempt.Token, now.Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	takeover := loser.mustCall(t, processRequest{Operation: "claim"})
@@ -293,7 +270,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 	// The process that accepted Refresh is killed before consuming the intent.
 	// A fresh OS process must observe and consume its persisted due state.
 	winner.stop(t, true)
-	restarted := startMongoProcess(t, db.Name())
+	restarted := startProcess(t, env)
 	recovered := restarted.mustCall(t, processRequest{Operation: "claim"})
 	if recovered.Code != "OK" {
 		t.Fatalf("restart lost pending intent=%s", recovered.Code)
@@ -317,7 +294,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 	forged.Paused = true
 	ok, err := repo.CAS(ctx, current, &forged, &ws.Fence{Token: current.Scopes[0].Claim, Until: now.Add(-time.Second)})
 	if err != nil || ok {
-		t.Fatal("expired Mongo database-time fence was accepted", err)
+		t.Fatal("expired database-time fence was accepted", err)
 	}
 
 	instanceKey, accountKey := ws.BudgetKeys(record)
@@ -326,7 +303,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 		responses := make([]processResponse, 2)
 		errs := make([]error, 2)
 		var wg sync.WaitGroup
-		for index, process := range []*mongoProcess{loser, restarted} {
+		for index, process := range []*storeProcess{loser, restarted} {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -339,7 +316,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 		admitted := 0
 		for i, result := range responses {
 			if errs[i] != nil || result.Code != "OK" {
-				t.Fatalf("shared reservation failed code=%s mongo_code=%d err=%v", result.Code, result.MongoCode, errs[i])
+				t.Fatalf("shared reservation failed code=%s cause=%s err=%v", result.Code, result.CauseType, errs[i])
 			}
 			if result.Wait == 0 {
 				admitted++
@@ -353,7 +330,7 @@ func TestMongoIndependentProcessesTakeoverRefreshAndRestart(t *testing.T) {
 		}
 	}
 	restarted.stop(t, true)
-	budgetRestart := startMongoProcess(t, db.Name())
+	budgetRestart := startProcess(t, env)
 	for _, key := range []string{instanceKey, accountKey} {
 		result := budgetRestart.mustCall(t, processRequest{Operation: "budget_reserve", BudgetKey: key, Duration: time.Millisecond})
 		if result.Code != "OK" || result.Wait < time.Minute {

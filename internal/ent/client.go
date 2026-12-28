@@ -58,6 +58,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
+	"go.orx.me/apps/butter/internal/ent/workstationbudget"
+	"go.orx.me/apps/butter/internal/ent/workstationconnection"
+	"go.orx.me/apps/butter/internal/ent/workstationhost"
+	"go.orx.me/apps/butter/internal/ent/workstationobservation"
+	"go.orx.me/apps/butter/internal/ent/workstationscope"
+	"go.orx.me/apps/butter/internal/ent/workstationsnapshot"
 
 	stdsql "database/sql"
 )
@@ -145,6 +151,18 @@ type Client struct {
 	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// WorkStationBudget is the client for interacting with the WorkStationBudget builders.
+	WorkStationBudget *WorkStationBudgetClient
+	// WorkStationConnection is the client for interacting with the WorkStationConnection builders.
+	WorkStationConnection *WorkStationConnectionClient
+	// WorkStationHost is the client for interacting with the WorkStationHost builders.
+	WorkStationHost *WorkStationHostClient
+	// WorkStationObservation is the client for interacting with the WorkStationObservation builders.
+	WorkStationObservation *WorkStationObservationClient
+	// WorkStationScope is the client for interacting with the WorkStationScope builders.
+	WorkStationScope *WorkStationScopeClient
+	// WorkStationSnapshot is the client for interacting with the WorkStationSnapshot builders.
+	WorkStationSnapshot *WorkStationSnapshotClient
 	// Workspace is the client for interacting with the Workspace builders.
 	Workspace *WorkspaceClient
 	// WorkspaceMember is the client for interacting with the WorkspaceMember builders.
@@ -203,6 +221,12 @@ func (c *Client) init() {
 	c.TelegramDestination = NewTelegramDestinationClient(c.config)
 	c.TelegramProcessingRecord = NewTelegramProcessingRecordClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.WorkStationBudget = NewWorkStationBudgetClient(c.config)
+	c.WorkStationConnection = NewWorkStationConnectionClient(c.config)
+	c.WorkStationHost = NewWorkStationHostClient(c.config)
+	c.WorkStationObservation = NewWorkStationObservationClient(c.config)
+	c.WorkStationScope = NewWorkStationScopeClient(c.config)
+	c.WorkStationSnapshot = NewWorkStationSnapshotClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
 	c.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(c.config)
@@ -338,6 +362,12 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TelegramDestination:      NewTelegramDestinationClient(cfg),
 		TelegramProcessingRecord: NewTelegramProcessingRecordClient(cfg),
 		User:                     NewUserClient(cfg),
+		WorkStationBudget:        NewWorkStationBudgetClient(cfg),
+		WorkStationConnection:    NewWorkStationConnectionClient(cfg),
+		WorkStationHost:          NewWorkStationHostClient(cfg),
+		WorkStationObservation:   NewWorkStationObservationClient(cfg),
+		WorkStationScope:         NewWorkStationScopeClient(cfg),
+		WorkStationSnapshot:      NewWorkStationSnapshotClient(cfg),
 		Workspace:                NewWorkspaceClient(cfg),
 		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
@@ -400,6 +430,12 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TelegramDestination:      NewTelegramDestinationClient(cfg),
 		TelegramProcessingRecord: NewTelegramProcessingRecordClient(cfg),
 		User:                     NewUserClient(cfg),
+		WorkStationBudget:        NewWorkStationBudgetClient(cfg),
+		WorkStationConnection:    NewWorkStationConnectionClient(cfg),
+		WorkStationHost:          NewWorkStationHostClient(cfg),
+		WorkStationObservation:   NewWorkStationObservationClient(cfg),
+		WorkStationScope:         NewWorkStationScopeClient(cfg),
+		WorkStationSnapshot:      NewWorkStationSnapshotClient(cfg),
 		Workspace:                NewWorkspaceClient(cfg),
 		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
@@ -442,7 +478,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting, c.RepoCacheFile,
 		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
 		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
-		c.TelegramProcessingRecord, c.User, c.Workspace, c.WorkspaceMember,
+		c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
+		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceMember,
 		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
@@ -462,7 +500,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting, c.RepoCacheFile,
 		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
 		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
-		c.TelegramProcessingRecord, c.User, c.Workspace, c.WorkspaceMember,
+		c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
+		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceMember,
 		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
@@ -550,6 +590,18 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TelegramProcessingRecord.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *WorkStationBudgetMutation:
+		return c.WorkStationBudget.mutate(ctx, m)
+	case *WorkStationConnectionMutation:
+		return c.WorkStationConnection.mutate(ctx, m)
+	case *WorkStationHostMutation:
+		return c.WorkStationHost.mutate(ctx, m)
+	case *WorkStationObservationMutation:
+		return c.WorkStationObservation.mutate(ctx, m)
+	case *WorkStationScopeMutation:
+		return c.WorkStationScope.mutate(ctx, m)
+	case *WorkStationSnapshotMutation:
+		return c.WorkStationSnapshot.mutate(ctx, m)
 	case *WorkspaceMutation:
 		return c.Workspace.mutate(ctx, m)
 	case *WorkspaceMemberMutation:
@@ -6006,6 +6058,868 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 	}
 }
 
+// WorkStationBudgetClient is a client for the WorkStationBudget schema.
+type WorkStationBudgetClient struct {
+	config
+}
+
+// NewWorkStationBudgetClient returns a client for the WorkStationBudget from the given config.
+func NewWorkStationBudgetClient(c config) *WorkStationBudgetClient {
+	return &WorkStationBudgetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationbudget.Hooks(f(g(h())))`.
+func (c *WorkStationBudgetClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationBudget = append(c.hooks.WorkStationBudget, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationbudget.Intercept(f(g(h())))`.
+func (c *WorkStationBudgetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationBudget = append(c.inters.WorkStationBudget, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationBudget entity.
+func (c *WorkStationBudgetClient) Create() *WorkStationBudgetCreate {
+	mutation := newWorkStationBudgetMutation(c.config, OpCreate)
+	return &WorkStationBudgetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationBudget entities.
+func (c *WorkStationBudgetClient) CreateBulk(builders ...*WorkStationBudgetCreate) *WorkStationBudgetCreateBulk {
+	return &WorkStationBudgetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationBudgetClient) MapCreateBulk(slice any, setFunc func(*WorkStationBudgetCreate, int)) *WorkStationBudgetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationBudgetCreateBulk{err: fmt.Errorf("calling to WorkStationBudgetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationBudgetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationBudgetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationBudget.
+func (c *WorkStationBudgetClient) Update() *WorkStationBudgetUpdate {
+	mutation := newWorkStationBudgetMutation(c.config, OpUpdate)
+	return &WorkStationBudgetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationBudgetClient) UpdateOne(_m *WorkStationBudget) *WorkStationBudgetUpdateOne {
+	mutation := newWorkStationBudgetMutation(c.config, OpUpdateOne, withWorkStationBudget(_m))
+	return &WorkStationBudgetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationBudgetClient) UpdateOneID(id string) *WorkStationBudgetUpdateOne {
+	mutation := newWorkStationBudgetMutation(c.config, OpUpdateOne, withWorkStationBudgetID(id))
+	return &WorkStationBudgetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationBudget.
+func (c *WorkStationBudgetClient) Delete() *WorkStationBudgetDelete {
+	mutation := newWorkStationBudgetMutation(c.config, OpDelete)
+	return &WorkStationBudgetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationBudgetClient) DeleteOne(_m *WorkStationBudget) *WorkStationBudgetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationBudgetClient) DeleteOneID(id string) *WorkStationBudgetDeleteOne {
+	builder := c.Delete().Where(workstationbudget.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationBudgetDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationBudget.
+func (c *WorkStationBudgetClient) Query() *WorkStationBudgetQuery {
+	return &WorkStationBudgetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationBudget},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationBudget entity by its id.
+func (c *WorkStationBudgetClient) Get(ctx context.Context, id string) (*WorkStationBudget, error) {
+	return c.Query().Where(workstationbudget.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationBudgetClient) GetX(ctx context.Context, id string) *WorkStationBudget {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationBudgetClient) Hooks() []Hook {
+	return c.hooks.WorkStationBudget
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationBudgetClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationBudget
+}
+
+func (c *WorkStationBudgetClient) mutate(ctx context.Context, m *WorkStationBudgetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationBudgetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationBudgetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationBudgetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationBudgetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationBudget mutation op: %q", m.Op())
+	}
+}
+
+// WorkStationConnectionClient is a client for the WorkStationConnection schema.
+type WorkStationConnectionClient struct {
+	config
+}
+
+// NewWorkStationConnectionClient returns a client for the WorkStationConnection from the given config.
+func NewWorkStationConnectionClient(c config) *WorkStationConnectionClient {
+	return &WorkStationConnectionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationconnection.Hooks(f(g(h())))`.
+func (c *WorkStationConnectionClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationConnection = append(c.hooks.WorkStationConnection, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationconnection.Intercept(f(g(h())))`.
+func (c *WorkStationConnectionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationConnection = append(c.inters.WorkStationConnection, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationConnection entity.
+func (c *WorkStationConnectionClient) Create() *WorkStationConnectionCreate {
+	mutation := newWorkStationConnectionMutation(c.config, OpCreate)
+	return &WorkStationConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationConnection entities.
+func (c *WorkStationConnectionClient) CreateBulk(builders ...*WorkStationConnectionCreate) *WorkStationConnectionCreateBulk {
+	return &WorkStationConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationConnectionClient) MapCreateBulk(slice any, setFunc func(*WorkStationConnectionCreate, int)) *WorkStationConnectionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationConnectionCreateBulk{err: fmt.Errorf("calling to WorkStationConnectionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationConnectionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationConnection.
+func (c *WorkStationConnectionClient) Update() *WorkStationConnectionUpdate {
+	mutation := newWorkStationConnectionMutation(c.config, OpUpdate)
+	return &WorkStationConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationConnectionClient) UpdateOne(_m *WorkStationConnection) *WorkStationConnectionUpdateOne {
+	mutation := newWorkStationConnectionMutation(c.config, OpUpdateOne, withWorkStationConnection(_m))
+	return &WorkStationConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationConnectionClient) UpdateOneID(id int) *WorkStationConnectionUpdateOne {
+	mutation := newWorkStationConnectionMutation(c.config, OpUpdateOne, withWorkStationConnectionID(id))
+	return &WorkStationConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationConnection.
+func (c *WorkStationConnectionClient) Delete() *WorkStationConnectionDelete {
+	mutation := newWorkStationConnectionMutation(c.config, OpDelete)
+	return &WorkStationConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationConnectionClient) DeleteOne(_m *WorkStationConnection) *WorkStationConnectionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationConnectionClient) DeleteOneID(id int) *WorkStationConnectionDeleteOne {
+	builder := c.Delete().Where(workstationconnection.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationConnectionDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationConnection.
+func (c *WorkStationConnectionClient) Query() *WorkStationConnectionQuery {
+	return &WorkStationConnectionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationConnection},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationConnection entity by its id.
+func (c *WorkStationConnectionClient) Get(ctx context.Context, id int) (*WorkStationConnection, error) {
+	return c.Query().Where(workstationconnection.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationConnectionClient) GetX(ctx context.Context, id int) *WorkStationConnection {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryScopes queries the scopes edge of a WorkStationConnection.
+func (c *WorkStationConnectionClient) QueryScopes(_m *WorkStationConnection) *WorkStationScopeQuery {
+	query := (&WorkStationScopeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workstationconnection.Table, workstationconnection.FieldID, id),
+			sqlgraph.To(workstationscope.Table, workstationscope.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workstationconnection.ScopesTable, workstationconnection.ScopesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationConnectionClient) Hooks() []Hook {
+	return c.hooks.WorkStationConnection
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationConnectionClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationConnection
+}
+
+func (c *WorkStationConnectionClient) mutate(ctx context.Context, m *WorkStationConnectionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationConnection mutation op: %q", m.Op())
+	}
+}
+
+// WorkStationHostClient is a client for the WorkStationHost schema.
+type WorkStationHostClient struct {
+	config
+}
+
+// NewWorkStationHostClient returns a client for the WorkStationHost from the given config.
+func NewWorkStationHostClient(c config) *WorkStationHostClient {
+	return &WorkStationHostClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationhost.Hooks(f(g(h())))`.
+func (c *WorkStationHostClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationHost = append(c.hooks.WorkStationHost, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationhost.Intercept(f(g(h())))`.
+func (c *WorkStationHostClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationHost = append(c.inters.WorkStationHost, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationHost entity.
+func (c *WorkStationHostClient) Create() *WorkStationHostCreate {
+	mutation := newWorkStationHostMutation(c.config, OpCreate)
+	return &WorkStationHostCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationHost entities.
+func (c *WorkStationHostClient) CreateBulk(builders ...*WorkStationHostCreate) *WorkStationHostCreateBulk {
+	return &WorkStationHostCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationHostClient) MapCreateBulk(slice any, setFunc func(*WorkStationHostCreate, int)) *WorkStationHostCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationHostCreateBulk{err: fmt.Errorf("calling to WorkStationHostClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationHostCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationHostCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationHost.
+func (c *WorkStationHostClient) Update() *WorkStationHostUpdate {
+	mutation := newWorkStationHostMutation(c.config, OpUpdate)
+	return &WorkStationHostUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationHostClient) UpdateOne(_m *WorkStationHost) *WorkStationHostUpdateOne {
+	mutation := newWorkStationHostMutation(c.config, OpUpdateOne, withWorkStationHost(_m))
+	return &WorkStationHostUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationHostClient) UpdateOneID(id string) *WorkStationHostUpdateOne {
+	mutation := newWorkStationHostMutation(c.config, OpUpdateOne, withWorkStationHostID(id))
+	return &WorkStationHostUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationHost.
+func (c *WorkStationHostClient) Delete() *WorkStationHostDelete {
+	mutation := newWorkStationHostMutation(c.config, OpDelete)
+	return &WorkStationHostDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationHostClient) DeleteOne(_m *WorkStationHost) *WorkStationHostDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationHostClient) DeleteOneID(id string) *WorkStationHostDeleteOne {
+	builder := c.Delete().Where(workstationhost.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationHostDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationHost.
+func (c *WorkStationHostClient) Query() *WorkStationHostQuery {
+	return &WorkStationHostQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationHost},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationHost entity by its id.
+func (c *WorkStationHostClient) Get(ctx context.Context, id string) (*WorkStationHost, error) {
+	return c.Query().Where(workstationhost.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationHostClient) GetX(ctx context.Context, id string) *WorkStationHost {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationHostClient) Hooks() []Hook {
+	return c.hooks.WorkStationHost
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationHostClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationHost
+}
+
+func (c *WorkStationHostClient) mutate(ctx context.Context, m *WorkStationHostMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationHostCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationHostUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationHostUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationHostDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationHost mutation op: %q", m.Op())
+	}
+}
+
+// WorkStationObservationClient is a client for the WorkStationObservation schema.
+type WorkStationObservationClient struct {
+	config
+}
+
+// NewWorkStationObservationClient returns a client for the WorkStationObservation from the given config.
+func NewWorkStationObservationClient(c config) *WorkStationObservationClient {
+	return &WorkStationObservationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationobservation.Hooks(f(g(h())))`.
+func (c *WorkStationObservationClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationObservation = append(c.hooks.WorkStationObservation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationobservation.Intercept(f(g(h())))`.
+func (c *WorkStationObservationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationObservation = append(c.inters.WorkStationObservation, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationObservation entity.
+func (c *WorkStationObservationClient) Create() *WorkStationObservationCreate {
+	mutation := newWorkStationObservationMutation(c.config, OpCreate)
+	return &WorkStationObservationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationObservation entities.
+func (c *WorkStationObservationClient) CreateBulk(builders ...*WorkStationObservationCreate) *WorkStationObservationCreateBulk {
+	return &WorkStationObservationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationObservationClient) MapCreateBulk(slice any, setFunc func(*WorkStationObservationCreate, int)) *WorkStationObservationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationObservationCreateBulk{err: fmt.Errorf("calling to WorkStationObservationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationObservationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationObservationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationObservation.
+func (c *WorkStationObservationClient) Update() *WorkStationObservationUpdate {
+	mutation := newWorkStationObservationMutation(c.config, OpUpdate)
+	return &WorkStationObservationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationObservationClient) UpdateOne(_m *WorkStationObservation) *WorkStationObservationUpdateOne {
+	mutation := newWorkStationObservationMutation(c.config, OpUpdateOne, withWorkStationObservation(_m))
+	return &WorkStationObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationObservationClient) UpdateOneID(id int) *WorkStationObservationUpdateOne {
+	mutation := newWorkStationObservationMutation(c.config, OpUpdateOne, withWorkStationObservationID(id))
+	return &WorkStationObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationObservation.
+func (c *WorkStationObservationClient) Delete() *WorkStationObservationDelete {
+	mutation := newWorkStationObservationMutation(c.config, OpDelete)
+	return &WorkStationObservationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationObservationClient) DeleteOne(_m *WorkStationObservation) *WorkStationObservationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationObservationClient) DeleteOneID(id int) *WorkStationObservationDeleteOne {
+	builder := c.Delete().Where(workstationobservation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationObservationDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationObservation.
+func (c *WorkStationObservationClient) Query() *WorkStationObservationQuery {
+	return &WorkStationObservationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationObservation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationObservation entity by its id.
+func (c *WorkStationObservationClient) Get(ctx context.Context, id int) (*WorkStationObservation, error) {
+	return c.Query().Where(workstationobservation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationObservationClient) GetX(ctx context.Context, id int) *WorkStationObservation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySnapshot queries the snapshot edge of a WorkStationObservation.
+func (c *WorkStationObservationClient) QuerySnapshot(_m *WorkStationObservation) *WorkStationSnapshotQuery {
+	query := (&WorkStationSnapshotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workstationobservation.Table, workstationobservation.FieldID, id),
+			sqlgraph.To(workstationsnapshot.Table, workstationsnapshot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, workstationobservation.SnapshotTable, workstationobservation.SnapshotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationObservationClient) Hooks() []Hook {
+	return c.hooks.WorkStationObservation
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationObservationClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationObservation
+}
+
+func (c *WorkStationObservationClient) mutate(ctx context.Context, m *WorkStationObservationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationObservationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationObservationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationObservationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationObservation mutation op: %q", m.Op())
+	}
+}
+
+// WorkStationScopeClient is a client for the WorkStationScope schema.
+type WorkStationScopeClient struct {
+	config
+}
+
+// NewWorkStationScopeClient returns a client for the WorkStationScope from the given config.
+func NewWorkStationScopeClient(c config) *WorkStationScopeClient {
+	return &WorkStationScopeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationscope.Hooks(f(g(h())))`.
+func (c *WorkStationScopeClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationScope = append(c.hooks.WorkStationScope, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationscope.Intercept(f(g(h())))`.
+func (c *WorkStationScopeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationScope = append(c.inters.WorkStationScope, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationScope entity.
+func (c *WorkStationScopeClient) Create() *WorkStationScopeCreate {
+	mutation := newWorkStationScopeMutation(c.config, OpCreate)
+	return &WorkStationScopeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationScope entities.
+func (c *WorkStationScopeClient) CreateBulk(builders ...*WorkStationScopeCreate) *WorkStationScopeCreateBulk {
+	return &WorkStationScopeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationScopeClient) MapCreateBulk(slice any, setFunc func(*WorkStationScopeCreate, int)) *WorkStationScopeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationScopeCreateBulk{err: fmt.Errorf("calling to WorkStationScopeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationScopeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationScopeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationScope.
+func (c *WorkStationScopeClient) Update() *WorkStationScopeUpdate {
+	mutation := newWorkStationScopeMutation(c.config, OpUpdate)
+	return &WorkStationScopeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationScopeClient) UpdateOne(_m *WorkStationScope) *WorkStationScopeUpdateOne {
+	mutation := newWorkStationScopeMutation(c.config, OpUpdateOne, withWorkStationScope(_m))
+	return &WorkStationScopeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationScopeClient) UpdateOneID(id int) *WorkStationScopeUpdateOne {
+	mutation := newWorkStationScopeMutation(c.config, OpUpdateOne, withWorkStationScopeID(id))
+	return &WorkStationScopeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationScope.
+func (c *WorkStationScopeClient) Delete() *WorkStationScopeDelete {
+	mutation := newWorkStationScopeMutation(c.config, OpDelete)
+	return &WorkStationScopeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationScopeClient) DeleteOne(_m *WorkStationScope) *WorkStationScopeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationScopeClient) DeleteOneID(id int) *WorkStationScopeDeleteOne {
+	builder := c.Delete().Where(workstationscope.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationScopeDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationScope.
+func (c *WorkStationScopeClient) Query() *WorkStationScopeQuery {
+	return &WorkStationScopeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationScope},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationScope entity by its id.
+func (c *WorkStationScopeClient) Get(ctx context.Context, id int) (*WorkStationScope, error) {
+	return c.Query().Where(workstationscope.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationScopeClient) GetX(ctx context.Context, id int) *WorkStationScope {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryConnection queries the connection edge of a WorkStationScope.
+func (c *WorkStationScopeClient) QueryConnection(_m *WorkStationScope) *WorkStationConnectionQuery {
+	query := (&WorkStationConnectionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workstationscope.Table, workstationscope.FieldID, id),
+			sqlgraph.To(workstationconnection.Table, workstationconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, workstationscope.ConnectionTable, workstationscope.ConnectionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationScopeClient) Hooks() []Hook {
+	return c.hooks.WorkStationScope
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationScopeClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationScope
+}
+
+func (c *WorkStationScopeClient) mutate(ctx context.Context, m *WorkStationScopeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationScopeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationScopeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationScopeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationScopeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationScope mutation op: %q", m.Op())
+	}
+}
+
+// WorkStationSnapshotClient is a client for the WorkStationSnapshot schema.
+type WorkStationSnapshotClient struct {
+	config
+}
+
+// NewWorkStationSnapshotClient returns a client for the WorkStationSnapshot from the given config.
+func NewWorkStationSnapshotClient(c config) *WorkStationSnapshotClient {
+	return &WorkStationSnapshotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationsnapshot.Hooks(f(g(h())))`.
+func (c *WorkStationSnapshotClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationSnapshot = append(c.hooks.WorkStationSnapshot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationsnapshot.Intercept(f(g(h())))`.
+func (c *WorkStationSnapshotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationSnapshot = append(c.inters.WorkStationSnapshot, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationSnapshot entity.
+func (c *WorkStationSnapshotClient) Create() *WorkStationSnapshotCreate {
+	mutation := newWorkStationSnapshotMutation(c.config, OpCreate)
+	return &WorkStationSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationSnapshot entities.
+func (c *WorkStationSnapshotClient) CreateBulk(builders ...*WorkStationSnapshotCreate) *WorkStationSnapshotCreateBulk {
+	return &WorkStationSnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationSnapshotClient) MapCreateBulk(slice any, setFunc func(*WorkStationSnapshotCreate, int)) *WorkStationSnapshotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationSnapshotCreateBulk{err: fmt.Errorf("calling to WorkStationSnapshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationSnapshotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationSnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationSnapshot.
+func (c *WorkStationSnapshotClient) Update() *WorkStationSnapshotUpdate {
+	mutation := newWorkStationSnapshotMutation(c.config, OpUpdate)
+	return &WorkStationSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationSnapshotClient) UpdateOne(_m *WorkStationSnapshot) *WorkStationSnapshotUpdateOne {
+	mutation := newWorkStationSnapshotMutation(c.config, OpUpdateOne, withWorkStationSnapshot(_m))
+	return &WorkStationSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationSnapshotClient) UpdateOneID(id int) *WorkStationSnapshotUpdateOne {
+	mutation := newWorkStationSnapshotMutation(c.config, OpUpdateOne, withWorkStationSnapshotID(id))
+	return &WorkStationSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationSnapshot.
+func (c *WorkStationSnapshotClient) Delete() *WorkStationSnapshotDelete {
+	mutation := newWorkStationSnapshotMutation(c.config, OpDelete)
+	return &WorkStationSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationSnapshotClient) DeleteOne(_m *WorkStationSnapshot) *WorkStationSnapshotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationSnapshotClient) DeleteOneID(id int) *WorkStationSnapshotDeleteOne {
+	builder := c.Delete().Where(workstationsnapshot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationSnapshotDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationSnapshot.
+func (c *WorkStationSnapshotClient) Query() *WorkStationSnapshotQuery {
+	return &WorkStationSnapshotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationSnapshot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationSnapshot entity by its id.
+func (c *WorkStationSnapshotClient) Get(ctx context.Context, id int) (*WorkStationSnapshot, error) {
+	return c.Query().Where(workstationsnapshot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationSnapshotClient) GetX(ctx context.Context, id int) *WorkStationSnapshot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryObservations queries the observations edge of a WorkStationSnapshot.
+func (c *WorkStationSnapshotClient) QueryObservations(_m *WorkStationSnapshot) *WorkStationObservationQuery {
+	query := (&WorkStationObservationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workstationsnapshot.Table, workstationsnapshot.FieldID, id),
+			sqlgraph.To(workstationobservation.Table, workstationobservation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workstationsnapshot.ObservationsTable, workstationsnapshot.ObservationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationSnapshotClient) Hooks() []Hook {
+	return c.hooks.WorkStationSnapshot
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationSnapshotClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationSnapshot
+}
+
+func (c *WorkStationSnapshotClient) mutate(ctx context.Context, m *WorkStationSnapshotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationSnapshot mutation op: %q", m.Op())
+	}
+}
+
 // WorkspaceClient is a client for the Workspace schema.
 type WorkspaceClient struct {
 	config
@@ -6581,8 +7495,10 @@ type (
 		PlaneInstallation, PlaneProcessingRecord, PlaneProgress, PlaneRunClaim,
 		PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob,
 		SessionEvent, Skill, SkillResource, TelegramChannel, TelegramDestination,
-		TelegramProcessingRecord, User, Workspace, WorkspaceMember,
-		WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
+		TelegramProcessingRecord, User, WorkStationBudget, WorkStationConnection,
+		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
+		Workspace, WorkspaceMember, WorkspaceMemoryConfig,
+		WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
@@ -6593,8 +7509,10 @@ type (
 		PlaneInstallation, PlaneProcessingRecord, PlaneProgress, PlaneRunClaim,
 		PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob,
 		SessionEvent, Skill, SkillResource, TelegramChannel, TelegramDestination,
-		TelegramProcessingRecord, User, Workspace, WorkspaceMember,
-		WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
+		TelegramProcessingRecord, User, WorkStationBudget, WorkStationConnection,
+		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
+		Workspace, WorkspaceMember, WorkspaceMemoryConfig,
+		WorkspaceRepoBinding []ent.Interceptor
 	}
 )
 
