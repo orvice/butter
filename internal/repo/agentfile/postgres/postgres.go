@@ -116,7 +116,7 @@ func (s *Store) GetSpace(ctx context.Context, workspaceID, id string) (*agentsv1
 }
 
 func (s *Store) CreateSpace(ctx context.Context, workspaceID string, space *agentsv1.AgentFileSpace) (*agentsv1.AgentFileSpace, error) {
-	now := time.Now().UTC()
+	now := postgres.Now()
 	id := space.GetId()
 	if id == "" {
 		id = uuid.NewString()
@@ -135,7 +135,7 @@ func (s *Store) CreateSpace(ctx context.Context, workspaceID string, space *agen
 }
 
 func (s *Store) UpdateSpace(ctx context.Context, workspaceID string, space *agentsv1.AgentFileSpace) (*agentsv1.AgentFileSpace, error) {
-	spec, err := encodeSpace(space, time.Now().UTC())
+	spec, err := encodeSpace(space, postgres.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,7 @@ func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content,
 	if err := s.content.Put(ctx, key, content, contentType); err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC()
+	now := postgres.Now()
 	size := int64(len(content))
 	var file *ent.AgentFile
 	recorded := false

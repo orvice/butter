@@ -4,7 +4,6 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -60,7 +59,7 @@ func (s *Store) Get(ctx context.Context, workspaceID string) (*agentsv1.Workspac
 }
 
 func (s *Store) Put(ctx context.Context, workspaceID string, binding *agentsv1.WorkspaceRepoBinding) (*agentsv1.WorkspaceRepoBinding, error) {
-	now := time.Now().UTC()
+	now := postgres.Now()
 	stored := proto.Clone(binding).(*agentsv1.WorkspaceRepoBinding)
 	stored.UpdatedAt = timestamppb.New(now)
 	// The columns are the only source of the derived fields.
@@ -95,7 +94,7 @@ func (s *Store) SetCredential(ctx context.Context, workspaceID, ciphertext strin
 	if ciphertext == "" {
 		update.ClearCredentialUpdatedAt()
 	} else {
-		update.SetCredentialUpdatedAt(time.Now().UTC())
+		update.SetCredentialUpdatedAt(postgres.Now())
 	}
 	if err := update.Exec(ctx); err != nil {
 		return mapError(workspaceID, err)

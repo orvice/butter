@@ -8,6 +8,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/ent"
 	entconn "go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
+	"go.orx.me/apps/butter/internal/postgres"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -70,7 +71,7 @@ func (s *Store) Get(ctx context.Context, workspaceID, serverID string) (*repo.Co
 }
 
 func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
-	now := time.Now().UTC()
+	now := postgres.Now()
 	created, updated := conn.CreatedAt, conn.UpdatedAt
 	if created.IsZero() {
 		created = now

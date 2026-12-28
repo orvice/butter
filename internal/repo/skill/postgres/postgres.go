@@ -116,7 +116,7 @@ func (s *Store) GetSkillMD(ctx context.Context, workspaceID, name string) (strin
 }
 
 func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
-	now := time.Now().UTC()
+	now := postgres.Now()
 	spec, err := encodeSkill(sk, now)
 	if err != nil {
 		return nil, err
@@ -135,7 +135,7 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 }
 
 func (s *Store) Update(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
-	spec, err := encodeSkill(sk, time.Now().UTC())
+	spec, err := encodeSkill(sk, postgres.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func (s *Store) GetResource(ctx context.Context, workspaceID, skillName, path st
 }
 
 func (s *Store) PutResource(ctx context.Context, workspaceID, skillName string, resource *agentsv1.SkillResource, content []byte) (*agentsv1.SkillResource, error) {
-	now := time.Now().UTC()
+	now := postgres.Now()
 	path := resource.GetPath()
 	stored := proto.Clone(resource).(*agentsv1.SkillResource)
 	stored.SizeBytes = int64(len(content))
