@@ -4,7 +4,9 @@ package repotest
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -84,19 +86,86 @@ func Run(t *testing.T, factory func(t *testing.T) repo.Repository) {
 		}
 	})
 
-	t.Run("MarkStateChangesOnlyTheState", func(t *testing.T) {
+	t.Run("ReplaceNeedsTheTokenItWasReadWith", func(t *testing.T) {
 		r := factory(t)
 		save(t, r, full())
-		at := now.Add(2 * time.Hour)
-		for _, state := range []agentsv1.MCPOAuthConnectionState{reauth, connected} {
-			if err := r.MarkState(t.Context(), "ws", "srv", state, "detail", at); err != nil {
-				t.Fatalf("MarkState: %v", err)
+		next := get(t, r, "ws", "srv")
+		next.UserID, next.State, next.ClientID, next.EncryptedClientSecret, next.AuthorizationURL = "user-2", reauth, "client-2", "sealed-2", "https://auth-2"
+		next.TokenURL, next.Resource, next.Scopes, next.EncryptedToken = "https://token-2", "https://mcp-2", []string{"all"}, "sealed-token-2"
+		next.LastError, next.ReauthorizationRequired, next.UpdatedAt = "", false, now.Add(time.Hour)
+		next.ConnectedAt, next.ExpiresAt, next.LastCheckedAt = time.Time{}, now.Add(2*time.Hour), time.Time{}
+		if err := r.Replace(t.Context(), next, "another token"); !errors.Is(err, repo.ErrChanged) {
+			t.Errorf("Replace with another token: %v, want ErrChanged", err)
+		}
+		if got := get(t, r, "ws", "srv"); !reflect.DeepEqual(got, full()) {
+			t.Errorf("a refused Replace changed it: %+v", got)
+		}
+		if err := r.Replace(t.Context(), next, "sealed-token"); err != nil {
+			t.Fatalf("Replace: %v", err)
+		}
+		if got := get(t, r, "ws", "srv"); !reflect.DeepEqual(got, next) {
+			t.Errorf("Get = %+v, want %+v", got, next)
+		}
+		if err := r.Replace(t.Context(), next, "sealed-token"); !errors.Is(err, repo.ErrChanged) {
+			t.Errorf("Replace with the token before: %v, want ErrChanged", err)
+		}
+		// Without a token, too.
+		next.EncryptedToken = ""
+		if err := r.Replace(t.Context(), next, "sealed-token-2"); err != nil {
+			t.Fatalf("Replace: %v", err)
+		}
+		if err := r.Replace(t.Context(), next, "sealed-token-2"); !errors.Is(err, repo.ErrChanged) {
+			t.Errorf("Replace after the token was removed: %v, want ErrChanged", err)
+		}
+		next.EncryptedToken = "sealed-token-3"
+		if err := r.Replace(t.Context(), next, ""); err != nil {
+			t.Errorf("Replace of a connection without a token: %v", err)
+		}
+	})
+
+	t.Run("ReplaceDoesNotBringAConnectionBack", func(t *testing.T) {
+		r := factory(t)
+		save(t, r, full())
+		if err := r.Delete(t.Context(), "ws", "srv"); err != nil {
+			t.Fatalf("Delete: %v", err)
+		}
+		for _, token := range []string{"sealed-token", ""} {
+			if err := r.Replace(t.Context(), full(), token); !errors.Is(err, repo.ErrChanged) {
+				t.Errorf("Replace of a deleted connection: %v, want ErrChanged", err)
 			}
-			want := full()
-			want.State, want.LastError, want.LastCheckedAt, want.UpdatedAt = state, "detail", at, at
-			want.ReauthorizationRequired = state == reauth
-			if got := get(t, r, "ws", "srv"); !reflect.DeepEqual(got, want) {
-				t.Errorf("Get = %+v, want %+v", got, want)
+		}
+		if _, err := r.Get(t.Context(), "ws", "srv"); !errors.Is(err, repo.ErrNotFound) {
+			t.Errorf("Get: %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("OneOfManyReplacesWins", func(t *testing.T) {
+		r := factory(t)
+		save(t, r, full())
+		token := full().EncryptedToken
+		for round := range 10 {
+			results := make([]error, 6)
+			var wg sync.WaitGroup
+			for i := range results {
+				wg.Go(func() {
+					next := full()
+					next.EncryptedToken = fmt.Sprint(round, "-", i)
+					results[i] = r.Replace(t.Context(), next, token)
+				})
+			}
+			wg.Wait()
+			winner := -1
+			for i, err := range results {
+				switch {
+				case err == nil && winner < 0:
+					winner = i
+				case !errors.Is(err, repo.ErrChanged):
+					t.Fatalf("round %d: %v", round, results)
+				}
+			}
+			token = get(t, r, "ws", "srv").EncryptedToken
+			if token != fmt.Sprint(round, "-", winner) {
+				t.Fatalf("round %d: stored %q, winner %d", round, token, winner)
 			}
 		}
 	})
@@ -107,8 +176,11 @@ func Run(t *testing.T, factory func(t *testing.T) repo.Repository) {
 		for _, k := range keys {
 			save(t, r, &repo.Connection{WorkspaceID: k[0], ServerID: k[1], ClientID: k[0] + k[1]})
 		}
-		if err := r.MarkState(t.Context(), "ws", "srv", reauth, "x", now); err != nil {
-			t.Fatalf("MarkState: %v", err)
+		if err := r.Replace(t.Context(), &repo.Connection{WorkspaceID: "ws", ServerID: "srv", ClientID: "wssrv", State: reauth}, ""); err != nil {
+			t.Fatalf("Replace: %v", err)
+		}
+		if got := get(t, r, "ws", "srv-2"); got.State == reauth || got.ClientID != "wssrv-2" {
+			t.Errorf("the other server's connection changed: %+v", got)
 		}
 		if err := r.Delete(t.Context(), "ws", "srv-2"); err != nil {
 			t.Fatalf("Delete: %v", err)
@@ -129,8 +201,8 @@ func Run(t *testing.T, factory func(t *testing.T) repo.Repository) {
 		if _, err := r.Get(t.Context(), "ws", "srv"); !errors.Is(err, repo.ErrNotFound) {
 			t.Errorf("Get: %v, want ErrNotFound", err)
 		}
-		if err := r.MarkState(t.Context(), "ws", "srv", reauth, "", now); !errors.Is(err, repo.ErrNotFound) {
-			t.Errorf("MarkState: %v, want ErrNotFound", err)
+		if err := r.Replace(t.Context(), full(), ""); !errors.Is(err, repo.ErrChanged) {
+			t.Errorf("Replace: %v, want ErrChanged", err)
 		}
 		if err := r.Delete(t.Context(), "ws", "srv"); err != nil {
 			t.Errorf("Delete: %v, want nil", err)

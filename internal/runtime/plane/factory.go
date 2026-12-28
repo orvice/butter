@@ -5,23 +5,9 @@ import (
 	"errors"
 	planeprocessing "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	"sync"
-	"time"
 )
 
 var ErrRuntimeDependency = errors.New("plane runtime production dependency is missing")
-
-type FencedTokenLease interface {
-	AcquireToken(context.Context, string, string, int64, time.Time) (uint64, error)
-	ReleaseToken(context.Context, string, string, uint64) error
-}
-type TokenLeaseAdapter struct{ Lease FencedTokenLease }
-
-func (a TokenLeaseAdapter) Acquire(ctx context.Context, key, owner string, revision int64, expiry time.Time) (uint64, error) {
-	if a.Lease == nil {
-		return 0, ErrRuntimeDependency
-	}
-	return a.Lease.AcquireToken(ctx, key, owner, revision, expiry)
-}
 
 type PlaneRuntimeDependencies struct {
 	Installations ActivityInstallationResolver
@@ -35,7 +21,6 @@ type PlaneRuntimeDependencies struct {
 	Processing    planeprocessing.RuntimeRepository
 	Progress      ProgressSink
 	Diagnostics   DiagnosticStore
-	TokenLease    FencedTokenLease
 	Consumer      string
 }
 type PlaneRuntime struct {
@@ -47,7 +32,7 @@ type PlaneRuntime struct {
 type PlaneRuntimeFactory struct{}
 
 func (PlaneRuntimeFactory) Build(d PlaneRuntimeDependencies) (*PlaneRuntime, error) {
-	if d.Invocations == nil || d.Installations == nil || d.Queue == nil || d.Resolver == nil || d.Runner == nil || d.Activity == nil || d.Token == nil || d.Delivery == nil || d.Processing == nil || d.Progress == nil || d.Diagnostics == nil || d.TokenLease == nil {
+	if d.Invocations == nil || d.Installations == nil || d.Queue == nil || d.Resolver == nil || d.Runner == nil || d.Activity == nil || d.Token == nil || d.Delivery == nil || d.Processing == nil || d.Progress == nil || d.Diagnostics == nil {
 		return nil, ErrRuntimeDependency
 	}
 	p := NewProcessor(d.Runner, NewDurablePublisher(ActivityReplyPublisher{Client: d.Activity, Installations: d.Installations}, d.Delivery))

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"butterfly.orx.me/core/log"
 	"github.com/google/uuid"
@@ -63,6 +64,7 @@ import (
 	planedeliveryrepo "go.orx.me/apps/butter/internal/runtime/plane"
 	planediagnosticrepo "go.orx.me/apps/butter/internal/runtime/plane"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	"go.orx.me/apps/butter/internal/runtime/sessionguard"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/workstation"
@@ -159,6 +161,10 @@ func (r *BootstrapResult) Close(ctx context.Context) error {
 	}
 	return closeErr
 }
+
+// tokenRefreshLeaseTTL bounds how long a crashed process blocks the refresh of an
+// OAuth token; the lease is renewed while the refresh runs.
+const tokenRefreshLeaseTTL = 30 * time.Second
 
 // StartChannels initializes the storage backend, Redis, runner service, channel manager,
 // and the automation scheduler. It returns the bootstrap result.
@@ -323,6 +329,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	}
 	oauthSvc := mcpoauth.NewService(st.oauthRepo, mcpoauth.NewMemoryFlowStore(), oauthConfigProvider)
 	mcpAuthResolver := mcpoauth.NewResolver(st.oauthRepo, oauthConfigProvider)
+	mcpAuthResolver.SetRefreshGuard(sessionguard.NewRedis(rdb, live.instanceID, "butter:mcp:lease:refresh:", tokenRefreshLeaseTTL))
 
 	// Setup Langfuse plugin if configured.
 	pluginConfig, err := setupLangfuse(ctx, cfg)
@@ -481,10 +488,9 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		_ = st.close(ctx)
 		return nil, fmt.Errorf("plane activity API credential is missing")
 	}
-	tokenSource := &planedeliveryrepo.InstallationTokenSource{Apps: st.planeRepo, Installations: st.planeInstallationRepo, Keyring: secretbox.NewKeyring(st.cryptoKeyRepo), Client: planeapi.NewClient(http.DefaultClient, profile), FencedLease: &planedeliveryrepo.RedisFencedTokenLease{Client: rdb, Prefix: "butter:"}, Owner: live.instanceID}
+	tokenSource := &planedeliveryrepo.InstallationTokenSource{Apps: st.planeRepo, Installations: st.planeInstallationRepo, Keyring: secretbox.NewKeyring(st.cryptoKeyRepo), Client: planeapi.NewClient(http.DefaultClient, profile), Guard: sessionguard.NewRedis(rdb, live.instanceID, "butter:plane:lease:refresh:", tokenRefreshLeaseTTL)}
 	activityClient := planedeliveryrepo.NewActivityHTTPClient(profile.APIBaseURL, http.DefaultClient, tokenSource.Token)
-	lease := &planedeliveryrepo.RedisFencedTokenLease{Client: rdb, Prefix: "butter:"}
-	runtime, err := (planedeliveryrepo.PlaneRuntimeFactory{}).Build(planedeliveryrepo.PlaneRuntimeDependencies{Installations: st.planeInstallationRepo, Invocations: st.invRepo, Queue: planedeliveryrepo.NewQueue(rdb), Resolver: scopedPlaneResolver{apps: st.planeRepo, installations: st.planeInstallationRepo}, Runner: runnerSvc, Activity: activityClient, Token: tokenSource.Token, Delivery: st.planeDeliveryStore, Processing: st.planeProcessingRepo, Progress: st.planeProgressStore, Diagnostics: st.planeDiagnosticStore, TokenLease: lease, Consumer: live.instanceID})
+	runtime, err := (planedeliveryrepo.PlaneRuntimeFactory{}).Build(planedeliveryrepo.PlaneRuntimeDependencies{Installations: st.planeInstallationRepo, Invocations: st.invRepo, Queue: planedeliveryrepo.NewQueue(rdb), Resolver: scopedPlaneResolver{apps: st.planeRepo, installations: st.planeInstallationRepo}, Runner: runnerSvc, Activity: activityClient, Token: tokenSource.Token, Delivery: st.planeDeliveryStore, Processing: st.planeProcessingRepo, Progress: st.planeProgressStore, Diagnostics: st.planeDiagnosticStore, Consumer: live.instanceID})
 	if err != nil {
 		_ = rdb.Close()
 		_ = st.close(ctx)

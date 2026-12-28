@@ -120,20 +120,40 @@ func (s *Store) Delete(ctx context.Context, workspaceID, serverID string) error 
 	return nil
 }
 
-func (s *Store) MarkState(ctx context.Context, workspaceID, serverID string, state agentsv1.MCPOAuthConnectionState, detail string, at time.Time) error {
-	n, err := s.client.MCPOAuthConnection.Update().
-		Where(entconn.WorkspaceID(workspaceID), entconn.ServerID(serverID)).
-		SetState(int32(state)).
-		SetLastError(detail).
-		SetLastCheckedAt(at).
-		SetUpdatedAt(at).
-		SetReauthorizationRequired(state == agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED).
-		Save(ctx)
+func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedToken string) error {
+	update := s.client.MCPOAuthConnection.Update().
+		Where(entconn.WorkspaceID(conn.WorkspaceID), entconn.ServerID(conn.ServerID), entconn.EncryptedToken(encryptedToken)).
+		SetUserID(conn.UserID).
+		SetState(int32(conn.State)).
+		SetClientID(conn.ClientID).
+		SetEncryptedClientSecret(conn.EncryptedClientSecret).
+		SetAuthorizationURL(conn.AuthorizationURL).
+		SetTokenURL(conn.TokenURL).
+		SetResource(conn.Resource).
+		SetScopes(conn.Scopes).
+		SetEncryptedToken(conn.EncryptedToken).
+		SetLastError(conn.LastError).
+		SetReauthorizationRequired(conn.ReauthorizationRequired).
+		SetUpdatedAt(conn.UpdatedAt).
+		SetNillableConnectedAt(optional(conn.ConnectedAt)).
+		SetNillableExpiresAt(optional(conn.ExpiresAt)).
+		SetNillableLastCheckedAt(optional(conn.LastCheckedAt))
+	// SetNillable leaves a column alone when there is no value.
+	if conn.ConnectedAt.IsZero() {
+		update.ClearConnectedAt()
+	}
+	if conn.ExpiresAt.IsZero() {
+		update.ClearExpiresAt()
+	}
+	if conn.LastCheckedAt.IsZero() {
+		update.ClearLastCheckedAt()
+	}
+	n, err := update.Save(ctx)
 	if err != nil {
-		return fmt.Errorf("mark mcp oauth state: %w", err)
+		return fmt.Errorf("replace mcp oauth connection: %w", err)
 	}
 	if n == 0 {
-		return repo.ErrNotFound
+		return repo.ErrChanged
 	}
 	return nil
 }

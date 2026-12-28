@@ -105,19 +105,18 @@ func (s *Store) Delete(ctx context.Context, workspaceID, serverID string) error 
 	return nil
 }
 
-func (s *Store) MarkState(ctx context.Context, workspaceID, serverID string, state agentsv1.MCPOAuthConnectionState, detail string, at time.Time) error {
-	res, err := s.coll.UpdateOne(ctx, bson.M{"_id": compositeID(workspaceID, serverID)}, bson.M{"$set": bson.M{
-		"state":                    state,
-		"last_error":               detail,
-		"last_checked_at":          at,
-		"updated_at":               at,
-		"reauthorization_required": state == agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED,
-	}})
+func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedToken string) error {
+	d := toDoc(conn)
+	filter := bson.M{"_id": d.ID, "encrypted_token": encryptedToken}
+	if encryptedToken == "" {
+		filter["encrypted_token"] = nil // an empty token is left out of the document
+	}
+	res, err := s.coll.ReplaceOne(ctx, filter, d)
 	if err != nil {
-		return fmt.Errorf("mark mcp oauth state: %w", err)
+		return fmt.Errorf("replace mcp oauth connection: %w", err)
 	}
 	if res.MatchedCount == 0 {
-		return repo.ErrNotFound
+		return repo.ErrChanged
 	}
 	return nil
 }
