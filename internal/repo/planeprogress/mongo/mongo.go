@@ -2,37 +2,87 @@ package planprogressmongo
 
 import (
 	"context"
+	"fmt"
+	"time"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
 	"go.orx.me/apps/butter/internal/repo/planeprogress"
 	"go.orx.me/apps/butter/internal/runtime/plane"
-	"time"
 )
 
 type doc struct {
-	Key                                                                           string
-	WorkspaceID, AppID, InstallationID, RunID, ActivityID, WorkflowID, DeliveryID string
-	Sequence                                                                      int64
-	State                                                                         string
-	Error                                                                         string
-	UpdatedAt                                                                     time.Time
+	Key            string    `bson:"key"`
+	WorkspaceID    string    `bson:"workspace_id"`
+	AppID          string    `bson:"app_id"`
+	InstallationID string    `bson:"installation_id"`
+	RunID          string    `bson:"run_id"`
+	ActivityID     string    `bson:"activity_id"`
+	WorkflowID     string    `bson:"workflow_id"`
+	DeliveryID     string    `bson:"delivery_id"`
+	Sequence       int64     `bson:"sequence"`
+	State          string    `bson:"state"`
+	Error          string    `bson:"error"`
+	UpdatedAt      time.Time `bson:"updated_at"`
 }
+
 type Store struct{ c *mongo.Collection }
 
 var _ planeprogress.Repository = (*Store)(nil)
 
 func New(db *mongo.Database) *Store { return &Store{c: db.Collection("plane_progress")} }
 func (s *Store) EnsureIndexes(ctx context.Context) error {
-	_, e := s.c.Indexes().CreateMany(ctx, []mongo.IndexModel{{Keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "app_id", Value: 1}, {Key: "updated_at", Value: -1}}}, {Keys: bson.D{{Key: "key", Value: 1}}, Options: nil}})
-	return e
+	if _, err := s.c.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "app_id", Value: 1}, {Key: "updated_at", Value: -1}}}); err != nil {
+		return err
+	}
+	unique := mongo.IndexModel{Keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "key", Value: 1}}, Options: options.Index().SetUnique(true)}
+	_, err := s.c.Indexes().CreateOne(ctx, unique)
+	if mongo.IsDuplicateKeyError(err) {
+		// Before there was a unique index, late events added rows.
+		if err := s.deleteDuplicates(ctx); err != nil {
+			return fmt.Errorf("delete duplicate plane progress: %w", err)
+		}
+		_, err = s.c.Indexes().CreateOne(ctx, unique)
+	}
+	return err
 }
+
+// deleteDuplicates keeps the row with the highest sequence of every key.
+func (s *Store) deleteDuplicates(ctx context.Context) error {
+	cur, err := s.c.Aggregate(ctx, bson.A{
+		bson.M{"$sort": bson.D{{Key: "sequence", Value: -1}, {Key: "updated_at", Value: -1}}},
+		bson.M{"$group": bson.M{"_id": bson.M{"workspace_id": "$workspace_id", "key": "$key"}, "ids": bson.M{"$push": "$_id"}}},
+		bson.M{"$match": bson.M{"ids.1": bson.M{"$exists": true}}},
+	}, options.Aggregate().SetAllowDiskUse(true))
+	if err != nil {
+		return err
+	}
+	defer cur.Close(ctx)
+	for cur.Next(ctx) {
+		var group struct {
+			IDs []any `bson:"ids"`
+		}
+		if err := cur.Decode(&group); err != nil {
+			return err
+		}
+		if _, err := s.c.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": group.IDs[1:]}}); err != nil {
+			return err
+		}
+	}
+	return cur.Err()
+}
+
 func (s *Store) EmitProgress(ctx context.Context, e *plane.Event, p plane.ProgressEvent) error {
 	if e == nil {
 		return planeprogress.ErrNoEvent
 	}
-	u := bson.M{"$setOnInsert": bson.M{"key": p.Key, "workspace_id": e.WorkspaceID, "app_id": e.AppID, "installation_id": e.InstallationID, "run_id": e.AgentRunID, "activity_id": e.ActivityID, "workflow_id": p.WorkflowID, "delivery_id": p.DeliveryID}, "$set": bson.M{"sequence": p.Sequence, "state": string(p.State), "error": p.Error, "updated_at": time.Now().UTC()}}
-	_, err := s.c.UpdateOne(ctx, bson.M{"key": p.Key, "workspace_id": e.WorkspaceID, "sequence": bson.M{"$lt": p.Sequence}}, u, options.UpdateOne().SetUpsert(true))
+	d := doc{Key: p.Key, WorkspaceID: e.WorkspaceID, AppID: e.AppID, InstallationID: e.InstallationID, RunID: e.AgentRunID, ActivityID: e.ActivityID, WorkflowID: p.WorkflowID, DeliveryID: p.DeliveryID, Sequence: p.Sequence, State: string(p.State), Error: p.Error, UpdatedAt: time.Now().UTC()}
+	_, err := s.c.ReplaceOne(ctx, bson.M{"key": p.Key, "workspace_id": e.WorkspaceID, "sequence": bson.M{"$lt": p.Sequence}}, d, options.Replace().SetUpsert(true))
+	if mongo.IsDuplicateKeyError(err) {
+		return nil // the stored event is as late or later
+	}
 	return err
 }
 

@@ -46,10 +46,18 @@ type Tx struct {
 	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneApp is the client for interacting with the PlaneApp builders.
 	PlaneApp *PlaneAppClient
+	// PlaneDelivery is the client for interacting with the PlaneDelivery builders.
+	PlaneDelivery *PlaneDeliveryClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
 	// PlaneInstallation is the client for interacting with the PlaneInstallation builders.
 	PlaneInstallation *PlaneInstallationClient
+	// PlaneProcessingRecord is the client for interacting with the PlaneProcessingRecord builders.
+	PlaneProcessingRecord *PlaneProcessingRecordClient
+	// PlaneProgress is the client for interacting with the PlaneProgress builders.
+	PlaneProgress *PlaneProgressClient
+	// PlaneRunClaim is the client for interacting with the PlaneRunClaim builders.
+	PlaneRunClaim *PlaneRunClaimClient
 	// PlatformSetting is the client for interacting with the PlatformSetting builders.
 	PlatformSetting *PlatformSettingClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
@@ -227,8 +235,12 @@ func (tx *Tx) init() {
 	tx.LinearInstallation = NewLinearInstallationClient(tx.config)
 	tx.MCPOAuthConnection = NewMCPOAuthConnectionClient(tx.config)
 	tx.PlaneApp = NewPlaneAppClient(tx.config)
+	tx.PlaneDelivery = NewPlaneDeliveryClient(tx.config)
 	tx.PlaneDiagnostic = NewPlaneDiagnosticClient(tx.config)
 	tx.PlaneInstallation = NewPlaneInstallationClient(tx.config)
+	tx.PlaneProcessingRecord = NewPlaneProcessingRecordClient(tx.config)
+	tx.PlaneProgress = NewPlaneProgressClient(tx.config)
+	tx.PlaneRunClaim = NewPlaneRunClaimClient(tx.config)
 	tx.PlatformSetting = NewPlatformSettingClient(tx.config)
 	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
 	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)

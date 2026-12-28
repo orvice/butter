@@ -11,12 +11,12 @@ import (
 
 type Store struct {
 	mu   sync.RWMutex
-	rows map[string]planeprogress.Record
+	rows map[[2]string]planeprogress.Record
 }
 
 var _ planeprogress.Repository = (*Store)(nil)
 
-func New() *Store                                    { return &Store{rows: map[string]planeprogress.Record{}} }
+func New() *Store                                    { return &Store{rows: map[[2]string]planeprogress.Record{}} }
 func (s *Store) EnsureIndexes(context.Context) error { return nil }
 func (s *Store) EmitProgress(_ context.Context, e *plane.Event, p plane.ProgressEvent) error {
 	if e == nil {
@@ -24,11 +24,11 @@ func (s *Store) EmitProgress(_ context.Context, e *plane.Event, p plane.Progress
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	old, ok := s.rows[p.Key]
-	if ok && old.WorkspaceID == e.WorkspaceID && old.Sequence >= p.Sequence {
+	id := [2]string{e.WorkspaceID, p.Key}
+	if old, ok := s.rows[id]; ok && old.Sequence >= p.Sequence {
 		return nil
 	}
-	s.rows[p.Key] = planeprogress.Record{Key: p.Key, WorkspaceID: e.WorkspaceID, AppID: e.AppID, InstallationID: e.InstallationID, RunID: e.AgentRunID, ActivityID: e.ActivityID, WorkflowID: p.WorkflowID, DeliveryID: p.DeliveryID, Sequence: p.Sequence, State: string(p.State), Error: p.Error, UpdatedAt: time.Now().UTC()}
+	s.rows[id] = planeprogress.Record{Key: p.Key, WorkspaceID: e.WorkspaceID, AppID: e.AppID, InstallationID: e.InstallationID, RunID: e.AgentRunID, ActivityID: e.ActivityID, WorkflowID: p.WorkflowID, DeliveryID: p.DeliveryID, Sequence: p.Sequence, State: string(p.State), Error: p.Error, UpdatedAt: time.Now().UTC()}
 	return nil
 }
 func (s *Store) List(_ context.Context, q planeprogress.Query) ([]planeprogress.Record, error) {

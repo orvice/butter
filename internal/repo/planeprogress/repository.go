@@ -25,6 +25,8 @@ type Record struct {
 	UpdatedAt                                                                                        time.Time
 }
 
+// Repository keeps the latest progress of every key of a workspace. EmitProgress
+// ignores an event whose sequence is not higher than the stored one.
 type Repository interface {
 	plane.ProgressSink
 	EnsureIndexes(ctx context.Context) error

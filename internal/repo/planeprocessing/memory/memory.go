@@ -1,15 +1,16 @@
 package memory
 
 import (
+	"cmp"
 	"context"
-	"github.com/google/uuid"
-	planeprocessing "go.orx.me/apps/butter/internal/repo/planeprocessing"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
-	"sort"
+	"slices"
 	"sync"
 	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	planeprocessing "go.orx.me/apps/butter/internal/repo/planeprocessing"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 type Store struct {
@@ -30,15 +31,7 @@ func (s *Store) Create(_ context.Context, r *agentsv1.PlaneProcessingRecord) (*a
 	if _, ok := s.keys[key]; ok {
 		return nil, planeprocessing.ErrDuplicate
 	}
-	c := proto.Clone(r).(*agentsv1.PlaneProcessingRecord)
-	if c.Id == "" {
-		c.Id = uuid.NewString()
-	}
-	now := timestamppb.New(time.Now().UTC())
-	if c.ReceivedAt == nil {
-		c.ReceivedAt = now
-	}
-	c.UpdatedAt = now
+	c := planeprocessing.Normalize(r)
 	s.records[c.Id] = c
 	s.keys[key] = c.Id
 	return proto.Clone(c).(*agentsv1.PlaneProcessingRecord), nil
@@ -56,7 +49,7 @@ func (s *Store) Get(_ context.Context, ws, id string) (*agentsv1.PlaneProcessing
 func (s *Store) Claim(_ context.Context, ws, app, installation, run, owner string, expiry time.Time) (planeprocessing.Claim, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := ws + ":" + app + ":" + installation + ":" + run
+	key := planeprocessing.RunKey(ws, app, installation, run)
 	c, ok := s.claims[key]
 	now := time.Now()
 	if ok && c.ExpiresAt.After(now) {
@@ -91,21 +84,6 @@ func (s *Store) Complete(_ context.Context, key string, in planeprocessing.Claim
 	s.claims[key] = c
 	return nil
 }
-func (s *Store) ReclaimExpired(_ context.Context, ws, app, installation, run, owner string, expiry time.Time) (planeprocessing.Claim, error) {
-	return s.Claim(context.Background(), ws, app, installation, run, owner, expiry)
-}
-func (s *Store) RecoverExpired(_ context.Context, now time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for k, c := range s.claims {
-		if !c.ExpiresAt.After(now) {
-			c.Owner, c.ExpiresAt = "", time.Time{}
-			s.claims[k] = c
-		}
-	}
-	return nil
-}
-
 func (s *Store) List(_ context.Context, f planeprocessing.Filter) ([]*agentsv1.PlaneProcessingRecord, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -116,31 +94,13 @@ func (s *Store) List(_ context.Context, f planeprocessing.Filter) ([]*agentsv1.P
 		}
 		out = append(out, proto.Clone(r).(*agentsv1.PlaneProcessingRecord))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].GetReceivedAt().AsTime().After(out[j].GetReceivedAt().AsTime()) })
+	slices.SortFunc(out, func(a, b *agentsv1.PlaneProcessingRecord) int {
+		return cmp.Or(b.GetReceivedAt().AsTime().Compare(a.GetReceivedAt().AsTime()), cmp.Compare(b.GetId(), a.GetId()))
+	})
 	if f.Limit > 0 && len(out) > f.Limit {
 		out = out[:f.Limit]
 	}
 	return out, nil
-}
-
-func (s *Store) UpdateStatus(_ context.Context, ws, app, installation, run, activity, action string, status agentsv1.PlaneProcessingStatus, failure string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key := planeprocessing.BusinessKey(&agentsv1.PlaneProcessingRecord{WorkspaceId: ws, AppId: app, InstallationId: installation, RunId: run, ActivityId: activity, EventAction: action})
-	id, ok := s.keys[key]
-	if !ok {
-		return planeprocessing.ErrNotFound
-	}
-	r := s.records[id]
-	if r.GetWorkspaceId() != ws || r.GetAppId() != app {
-		return planeprocessing.ErrNotFound
-	}
-	r = proto.Clone(r).(*agentsv1.PlaneProcessingRecord)
-	r.Status = status
-	r.FailureReason = failure
-	r.UpdatedAt = timestamppb.Now()
-	s.records[id] = r
-	return nil
 }
 
 func (s *Store) Project(_ context.Context, r *agentsv1.PlaneProcessingRecord) error {

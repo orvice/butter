@@ -479,6 +479,29 @@ var (
 			},
 		},
 	}
+	// PlaneDeliveriesColumns holds the columns for the "plane_deliveries" table.
+	PlaneDeliveriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// PlaneDeliveriesTable holds the schema information for the "plane_deliveries" table.
+	PlaneDeliveriesTable = &schema.Table{
+		Name:       "plane_deliveries",
+		Columns:    PlaneDeliveriesColumns,
+		PrimaryKey: []*schema.Column{PlaneDeliveriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planedelivery_unfinished",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneDeliveriesColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'pending' OR status = 'retryable'",
+				},
+			},
+		},
+	}
 	// PlaneDiagnosticsColumns holds the columns for the "plane_diagnostics" table.
 	PlaneDiagnosticsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -556,6 +579,78 @@ var (
 				Columns: []*schema.Column{PlaneInstallationsColumns[11], PlaneInstallationsColumns[2]},
 			},
 		},
+	}
+	// PlaneProcessingRecordsColumns holds the columns for the "plane_processing_records" table.
+	PlaneProcessingRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString, Unique: true},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "received_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// PlaneProcessingRecordsTable holds the schema information for the "plane_processing_records" table.
+	PlaneProcessingRecordsTable = &schema.Table{
+		Name:       "plane_processing_records",
+		Columns:    PlaneProcessingRecordsColumns,
+		PrimaryKey: []*schema.Column{PlaneProcessingRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planeprocessingrecord_workspace_id_received_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProcessingRecordsColumns[1], PlaneProcessingRecordsColumns[5]},
+			},
+		},
+	}
+	// PlaneProgressColumns holds the columns for the "plane_progress" table.
+	PlaneProgressColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "installation_id", Type: field.TypeString},
+		{Name: "run_id", Type: field.TypeString},
+		{Name: "activity_id", Type: field.TypeString},
+		{Name: "workflow_id", Type: field.TypeString},
+		{Name: "delivery_id", Type: field.TypeString},
+		{Name: "sequence", Type: field.TypeInt64},
+		{Name: "state", Type: field.TypeString},
+		{Name: "error", Type: field.TypeString},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// PlaneProgressTable holds the schema information for the "plane_progress" table.
+	PlaneProgressTable = &schema.Table{
+		Name:       "plane_progress",
+		Columns:    PlaneProgressColumns,
+		PrimaryKey: []*schema.Column{PlaneProgressColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planeprogress_workspace_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{PlaneProgressColumns[1], PlaneProgressColumns[2]},
+			},
+			{
+				Name:    "planeprogress_workspace_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProgressColumns[1], PlaneProgressColumns[12]},
+			},
+		},
+	}
+	// PlaneRunClaimsColumns holds the columns for the "plane_run_claims" table.
+	PlaneRunClaimsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "owner", Type: field.TypeString},
+		{Name: "fence", Type: field.TypeInt64},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// PlaneRunClaimsTable holds the schema information for the "plane_run_claims" table.
+	PlaneRunClaimsTable = &schema.Table{
+		Name:       "plane_run_claims",
+		Columns:    PlaneRunClaimsColumns,
+		PrimaryKey: []*schema.Column{PlaneRunClaimsColumns[0]},
 	}
 	// PlatformSettingsColumns holds the columns for the "platform_settings" table.
 	PlatformSettingsColumns = []*schema.Column{
@@ -965,8 +1060,12 @@ var (
 		LinearInstallationsTable,
 		McpOauthConnectionsTable,
 		PlaneAppsTable,
+		PlaneDeliveriesTable,
 		PlaneDiagnosticsTable,
 		PlaneInstallationsTable,
+		PlaneProcessingRecordsTable,
+		PlaneProgressTable,
+		PlaneRunClaimsTable,
 		PlatformSettingsTable,
 		RepoCacheFilesTable,
 		RepoCacheSnapshotsTable,
@@ -1037,12 +1136,24 @@ func init() {
 	PlaneAppsTable.Annotation = &entsql.Annotation{
 		Table: "plane_apps",
 	}
+	PlaneDeliveriesTable.Annotation = &entsql.Annotation{
+		Table: "plane_deliveries",
+	}
 	PlaneDiagnosticsTable.Annotation = &entsql.Annotation{
 		Table: "plane_diagnostics",
 	}
 	PlaneInstallationsTable.ForeignKeys[0].RefTable = PlaneAppsTable
 	PlaneInstallationsTable.Annotation = &entsql.Annotation{
 		Table: "plane_installations",
+	}
+	PlaneProcessingRecordsTable.Annotation = &entsql.Annotation{
+		Table: "plane_processing_records",
+	}
+	PlaneProgressTable.Annotation = &entsql.Annotation{
+		Table: "plane_progress",
+	}
+	PlaneRunClaimsTable.Annotation = &entsql.Annotation{
+		Table: "plane_run_claims",
 	}
 	PlatformSettingsTable.Annotation = &entsql.Annotation{
 		Table: "platform_settings",

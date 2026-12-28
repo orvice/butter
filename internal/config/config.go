@@ -119,8 +119,8 @@ type SessionsConfig struct {
 // keep it forever.
 func (c SessionsConfig) EffectiveRetention() time.Duration { return retention(c.RetentionDays) }
 
-// InvocationsConfig applies to the records of agent runs when storage_backend
-// is postgres.
+// InvocationsConfig applies to the records of agent runs, those of Plane runs
+// and their replies included, when storage_backend is postgres.
 type InvocationsConfig struct {
 	// RetentionDays is how long the record of a run that ended is kept. Zero
 	// means 90; a negative value keeps records forever.

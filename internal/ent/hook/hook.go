@@ -201,6 +201,18 @@ func (f PlaneAppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneAppMutation", m)
 }
 
+// The PlaneDeliveryFunc type is an adapter to allow the use of ordinary
+// function as PlaneDelivery mutator.
+type PlaneDeliveryFunc func(context.Context, *ent.PlaneDeliveryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneDeliveryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneDeliveryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneDeliveryMutation", m)
+}
+
 // The PlaneDiagnosticFunc type is an adapter to allow the use of ordinary
 // function as PlaneDiagnostic mutator.
 type PlaneDiagnosticFunc func(context.Context, *ent.PlaneDiagnosticMutation) (ent.Value, error)
@@ -223,6 +235,42 @@ func (f PlaneInstallationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneInstallationMutation", m)
+}
+
+// The PlaneProcessingRecordFunc type is an adapter to allow the use of ordinary
+// function as PlaneProcessingRecord mutator.
+type PlaneProcessingRecordFunc func(context.Context, *ent.PlaneProcessingRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneProcessingRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneProcessingRecordMutation", m)
+}
+
+// The PlaneProgressFunc type is an adapter to allow the use of ordinary
+// function as PlaneProgress mutator.
+type PlaneProgressFunc func(context.Context, *ent.PlaneProgressMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneProgressFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneProgressMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneProgressMutation", m)
+}
+
+// The PlaneRunClaimFunc type is an adapter to allow the use of ordinary
+// function as PlaneRunClaim mutator.
+type PlaneRunClaimFunc func(context.Context, *ent.PlaneRunClaimMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneRunClaimFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneRunClaimMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneRunClaimMutation", m)
 }
 
 // The PlatformSettingFunc type is an adapter to allow the use of ordinary

@@ -73,7 +73,7 @@ sessions:
   key_prefix: "sessions"   # used by nothing else in the bucket
   retention_days: 90       # after the last message; negative keeps forever
 
-# Records of agent runs with storage_backend "postgres".
+# Records of agent runs, those of Plane included, with storage_backend "postgres".
 invocations:
   retention_days: 90       # after the run; negative keeps forever
 

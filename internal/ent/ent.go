@@ -28,8 +28,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
+	"go.orx.me/apps/butter/internal/ent/planedelivery"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
+	"go.orx.me/apps/butter/internal/ent/planeprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/planeprogress"
+	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
@@ -121,8 +125,12 @@ func checkColumn(t, c string) error {
 			linearinstallation.Table:    linearinstallation.ValidColumn,
 			mcpoauthconnection.Table:    mcpoauthconnection.ValidColumn,
 			planeapp.Table:              planeapp.ValidColumn,
+			planedelivery.Table:         planedelivery.ValidColumn,
 			planediagnostic.Table:       planediagnostic.ValidColumn,
 			planeinstallation.Table:     planeinstallation.ValidColumn,
+			planeprocessingrecord.Table: planeprocessingrecord.ValidColumn,
+			planeprogress.Table:         planeprogress.ValidColumn,
+			planerunclaim.Table:         planerunclaim.ValidColumn,
 			platformsetting.Table:       platformsetting.ValidColumn,
 			repocachefile.Table:         repocachefile.ValidColumn,
 			repocachesnapshot.Table:     repocachesnapshot.ValidColumn,

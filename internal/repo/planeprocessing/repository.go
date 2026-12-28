@@ -13,12 +13,23 @@ type Claim struct {
 	Fence     uint64
 	ExpiresAt time.Time
 }
+
+// RunKey names the claim on one Plane run.
+func RunKey(workspaceID, appID, installationID, runID string) string {
+	return workspaceID + ":" + appID + ":" + installationID + ":" + runID
+}
+
+// ClaimRepository leases Plane runs to the processes that execute them.
 type ClaimRepository interface {
-	Claim(context.Context, string, string, string, string, string, time.Time) (Claim, error)
-	Renew(context.Context, string, Claim, time.Time) (Claim, error)
-	Complete(context.Context, string, Claim) error
-	ReclaimExpired(context.Context, string, string, string, string, string, time.Time) (Claim, error)
-	RecoverExpired(context.Context, time.Time) error
+	// Claim leases a run to owner until expiry, given workspace, app,
+	// installation and run. ErrClaimConflict means the lease of another claim
+	// is live. The fence grows with every claim.
+	Claim(ctx context.Context, workspaceID, appID, installationID, runID, owner string, expiry time.Time) (Claim, error)
+	// Renew extends a live claim, by RunKey. ErrClaimExpired means it lapsed
+	// or belongs to somebody else.
+	Renew(ctx context.Context, key string, claim Claim, expiry time.Time) (Claim, error)
+	// Complete gives a live claim up, under the same rule as Renew.
+	Complete(ctx context.Context, key string, claim Claim) error
 }
 
 var ErrNotFound = errors.New("plane processing record not found")
@@ -36,8 +47,11 @@ type Repository interface {
 	EnsureIndexes(context.Context) error
 	Create(context.Context, *agentsv1.PlaneProcessingRecord) (*agentsv1.PlaneProcessingRecord, error)
 	Get(context.Context, string, string) (*agentsv1.PlaneProcessingRecord, error)
+	// List returns the matching records, most recently received first. Empty
+	// fields of the filter match anything.
 	List(context.Context, Filter) ([]*agentsv1.PlaneProcessingRecord, error)
-	UpdateStatus(context.Context, string, string, string, string, string, string, agentsv1.PlaneProcessingStatus, string) error
+	// Project creates the record of an activity, or merges the new state into
+	// it as MergeProjection does.
 	Project(context.Context, *agentsv1.PlaneProcessingRecord) error
 	FindByEvent(context.Context, *agentsv1.PlaneProcessingRecord) (*agentsv1.PlaneProcessingRecord, error)
 }

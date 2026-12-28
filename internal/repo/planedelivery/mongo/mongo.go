@@ -32,10 +32,6 @@ func (s *Store) Get(ctx context.Context, k string) (*plane.DeliveryAttempt, erro
 	}
 	return d.Value, nil
 }
-func (s *Store) Put(ctx context.Context, r *plane.DeliveryAttempt) error {
-	_, e := s.col.ReplaceOne(ctx, bson.M{"_id": r.Key}, doc{Key: r.Key, Value: r}, options.Replace().SetUpsert(true))
-	return e
-}
 func (s *Store) Create(ctx context.Context, r *plane.DeliveryAttempt) error {
 	_, err := s.col.InsertOne(ctx, doc{Key: r.Key, Value: r})
 	if mongo.IsDuplicateKeyError(err) {
@@ -64,6 +60,9 @@ func (s *Store) Claim(ctx context.Context, key, token string, now time.Time, lea
 	var d doc
 	err := s.col.FindOneAndUpdate(ctx, filter, update, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&d)
 	if err == mongo.ErrNoDocuments {
+		if _, err := s.Get(ctx, key); err != nil {
+			return nil, err
+		}
 		return nil, plane.ErrDeliveryInProgress
 	}
 	if err != nil {

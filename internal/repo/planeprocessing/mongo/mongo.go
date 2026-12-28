@@ -96,7 +96,7 @@ func (s *Store) List(ctx context.Context, f planeprocessing.Filter) ([]*agentsv1
 	if f.Status != 0 {
 		q["status"] = f.Status
 	}
-	opts := options.Find().SetSort(bson.D{{Key: "received_at", Value: -1}})
+	opts := options.Find().SetSort(bson.D{{Key: "received_at", Value: -1}, {Key: "_id", Value: -1}})
 	if f.Limit > 0 {
 		opts.SetLimit(int64(f.Limit))
 	}
@@ -118,23 +118,6 @@ func (s *Store) List(ctx context.Context, f planeprocessing.Filter) ([]*agentsv1
 		out = append(out, r)
 	}
 	return out, nil
-}
-
-func (s *Store) UpdateStatus(ctx context.Context, ws, app, installation, run, activity, action string, status agentsv1.PlaneProcessingStatus, failure string) error {
-	r := &agentsv1.PlaneProcessingRecord{WorkspaceId: ws, AppId: app, InstallationId: installation, RunId: run, ActivityId: activity, EventAction: action}
-	var d doc
-	if err := s.col.FindOne(ctx, projectionQuery(r)).Decode(&d); err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return planeprocessing.ErrNotFound
-		}
-		return err
-	}
-	current, err := decode(d)
-	if err != nil {
-		return err
-	}
-	current.Status, current.FailureReason = status, failure
-	return s.Project(ctx, current)
 }
 
 func projectionQuery(r *agentsv1.PlaneProcessingRecord) bson.M {
@@ -183,7 +166,7 @@ func (s *Store) Project(ctx context.Context, r *agentsv1.PlaneProcessingRecord) 
 }
 
 func (s *Store) Claim(ctx context.Context, ws, app, installation, run, owner string, expiry time.Time) (planeprocessing.Claim, error) {
-	key := ws + ":" + app + ":" + installation + ":" + run
+	key := planeprocessing.RunKey(ws, app, installation, run)
 	now := time.Now()
 	f := bson.M{"key": key, "workspace_id": ws, "$or": []bson.M{
 		{"claim_expires_at": bson.M{"$lte": now}},
@@ -226,14 +209,6 @@ func (s *Store) Complete(ctx context.Context, key string, c planeprocessing.Clai
 	}
 	return nil
 }
-func (s *Store) ReclaimExpired(ctx context.Context, ws, app, installation, run, owner string, expiry time.Time) (planeprocessing.Claim, error) {
-	return s.Claim(ctx, ws, app, installation, run, owner, expiry)
-}
-func (s *Store) RecoverExpired(ctx context.Context, now time.Time) error {
-	_, e := s.col.UpdateMany(ctx, bson.M{"claim_expires_at": bson.M{"$lte": now}}, bson.M{"$unset": bson.M{"claim_owner": "", "claim_expires_at": ""}})
-	return e
-}
-
 func (s *Store) FindByEvent(ctx context.Context, r *agentsv1.PlaneProcessingRecord) (*agentsv1.PlaneProcessingRecord, error) {
 	var d doc
 	err := s.col.FindOne(ctx, projectionQuery(r)).Decode(&d)

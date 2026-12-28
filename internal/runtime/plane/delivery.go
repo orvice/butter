@@ -29,36 +29,43 @@ const maxAutomaticDeliveryAttempts = 3
 const deliveryLeaseDuration = 2 * time.Minute
 
 type DeliveryAttempt struct {
-	Key            string
-	Event          *Event
-	Reply          string
-	Status         DeliveryStatus
-	Attempts       int
-	LastError      string
-	UpdatedAt      time.Time
-	ClaimedAt      *time.Time
-	ClaimToken     string     `bson:"claim_token,omitempty"`
-	LeaseUntil     *time.Time `bson:"lease_until,omitempty"`
-	OwnerConfirmed bool
-	WorkspaceID    string
-	AppID          string
-	InstallationID string
+	Key            string         `json:"key"`
+	Event          *Event         `json:"event,omitempty"`
+	Reply          string         `json:"reply,omitempty"`
+	Status         DeliveryStatus `json:"status"`
+	Attempts       int            `json:"attempts,omitempty"`
+	LastError      string         `json:"last_error,omitempty"`
+	UpdatedAt      time.Time      `json:"updated_at,omitzero"`
+	ClaimedAt      *time.Time     `json:"claimed_at,omitempty"`
+	ClaimToken     string         `bson:"claim_token,omitempty" json:"claim_token,omitempty"`
+	LeaseUntil     *time.Time     `bson:"lease_until,omitempty" json:"lease_until,omitempty"`
+	OwnerConfirmed bool           `json:"owner_confirmed,omitempty"`
+	WorkspaceID    string         `json:"workspace_id,omitempty"`
+	AppID          string         `json:"app_id,omitempty"`
+	InstallationID string         `json:"installation_id,omitempty"`
 }
 type DeliveryStore interface {
 	DeliveryClaimer
 	DeliveryCreator
 	Get(context.Context, string) (*DeliveryAttempt, error)
-	Put(context.Context, *DeliveryAttempt) error
+	// ListRecoverable returns the pending and retryable deliveries.
 	ListRecoverable(context.Context) ([]*DeliveryAttempt, error)
 	// CompareAndSwap changes a record only while its observed status,
-	// attempt count and claim token still match.
+	// attempt count and claim token still match, and returns
+	// ErrDeliveryInProgress otherwise.
 	CompareAndSwap(context.Context, *DeliveryAttempt, *DeliveryAttempt) error
 }
 
 // DeliveryClaimer fences delivery attempts across processes.
 type DeliveryClaimer interface {
-	Claim(context.Context, string, string, time.Time, time.Duration) (*DeliveryAttempt, error)
-	PutOwned(context.Context, *DeliveryAttempt, string) error
+	// Claim takes a retryable delivery, by key, for the holder of token. It
+	// becomes pending and counts an attempt. ErrDeliveryInProgress means it is
+	// not retryable, or still leased; a pending one whose lease lapsed stays
+	// so, because nobody knows whether Plane received it.
+	Claim(ctx context.Context, key, token string, now time.Time, lease time.Duration) (*DeliveryAttempt, error)
+	// PutOwned replaces a delivery while token still holds it, and returns
+	// ErrDeliveryLeaseLost otherwise.
+	PutOwned(ctx context.Context, attempt *DeliveryAttempt, token string) error
 }
 type DeliveryCreator interface {
 	Create(context.Context, *DeliveryAttempt) error
