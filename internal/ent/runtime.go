@@ -3,12 +3,22 @@
 package ent
 
 import (
+	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/automation"
+	"go.orx.me/apps/butter/internal/ent/automationrun"
+	"go.orx.me/apps/butter/internal/ent/automationsteprun"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/planeprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/planeprogress"
+	"go.orx.me/apps/butter/internal/ent/planereplydelivery"
+	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/session"
+	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 )
 
@@ -22,6 +32,50 @@ func init() {
 	apitokenDescRevoked := apitokenFields[8].Descriptor()
 	// apitoken.DefaultRevoked holds the default value on creation for the revoked field.
 	apitoken.DefaultRevoked = apitokenDescRevoked.Default.(bool)
+	agentoperationFields := schema.AgentOperation{}.Fields()
+	_ = agentoperationFields
+	// agentoperationDescLeaseToken is the schema descriptor for lease_token field.
+	agentoperationDescLeaseToken := agentoperationFields[6].Descriptor()
+	// agentoperation.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	agentoperation.DefaultLeaseToken = agentoperationDescLeaseToken.Default.(string)
+	// agentoperationDescRevision is the schema descriptor for revision field.
+	agentoperationDescRevision := agentoperationFields[8].Descriptor()
+	// agentoperation.DefaultRevision holds the default value on creation for the revision field.
+	agentoperation.DefaultRevision = agentoperationDescRevision.Default.(int64)
+	automationFields := schema.Automation{}.Fields()
+	_ = automationFields
+	// automationDescTriggerType is the schema descriptor for trigger_type field.
+	automationDescTriggerType := automationFields[3].Descriptor()
+	// automation.DefaultTriggerType holds the default value on creation for the trigger_type field.
+	automation.DefaultTriggerType = automationDescTriggerType.Default.(string)
+	automationrunFields := schema.AutomationRun{}.Fields()
+	_ = automationrunFields
+	// automationrunDescTriggerType is the schema descriptor for trigger_type field.
+	automationrunDescTriggerType := automationrunFields[4].Descriptor()
+	// automationrun.DefaultTriggerType holds the default value on creation for the trigger_type field.
+	automationrun.DefaultTriggerType = automationrunDescTriggerType.Default.(string)
+	// automationrunDescSessionAppName is the schema descriptor for session_app_name field.
+	automationrunDescSessionAppName := automationrunFields[7].Descriptor()
+	// automationrun.DefaultSessionAppName holds the default value on creation for the session_app_name field.
+	automationrun.DefaultSessionAppName = automationrunDescSessionAppName.Default.(string)
+	// automationrunDescSessionUserID is the schema descriptor for session_user_id field.
+	automationrunDescSessionUserID := automationrunFields[8].Descriptor()
+	// automationrun.DefaultSessionUserID holds the default value on creation for the session_user_id field.
+	automationrun.DefaultSessionUserID = automationrunDescSessionUserID.Default.(string)
+	// automationrunDescSessionID is the schema descriptor for session_id field.
+	automationrunDescSessionID := automationrunFields[9].Descriptor()
+	// automationrun.DefaultSessionID holds the default value on creation for the session_id field.
+	automationrun.DefaultSessionID = automationrunDescSessionID.Default.(string)
+	automationsteprunFields := schema.AutomationStepRun{}.Fields()
+	_ = automationsteprunFields
+	// automationsteprunDescStepName is the schema descriptor for step_name field.
+	automationsteprunDescStepName := automationsteprunFields[4].Descriptor()
+	// automationsteprun.DefaultStepName holds the default value on creation for the step_name field.
+	automationsteprun.DefaultStepName = automationsteprunDescStepName.Default.(string)
+	// automationsteprunDescStepType is the schema descriptor for step_type field.
+	automationsteprunDescStepType := automationsteprunFields[5].Descriptor()
+	// automationsteprun.DefaultStepType holds the default value on creation for the step_type field.
+	automationsteprun.DefaultStepType = automationsteprunDescStepType.Default.(string)
 	barkdestinationFields := schema.BarkDestination{}.Fields()
 	_ = barkdestinationFields
 	// barkdestinationDescCredential is the schema descriptor for credential field.
@@ -48,12 +102,120 @@ func init() {
 	invocationDescPlaneRecovered := invocationFields[11].Descriptor()
 	// invocation.DefaultPlaneRecovered holds the default value on creation for the plane_recovered field.
 	invocation.DefaultPlaneRecovered = invocationDescPlaneRecovered.Default.(bool)
+	linearprocessingrecordFields := schema.LinearProcessingRecord{}.Fields()
+	_ = linearprocessingrecordFields
+	// linearprocessingrecordDescAgentSessionID is the schema descriptor for agent_session_id field.
+	linearprocessingrecordDescAgentSessionID := linearprocessingrecordFields[4].Descriptor()
+	// linearprocessingrecord.DefaultAgentSessionID holds the default value on creation for the agent_session_id field.
+	linearprocessingrecord.DefaultAgentSessionID = linearprocessingrecordDescAgentSessionID.Default.(string)
+	// linearprocessingrecordDescLeaseToken is the schema descriptor for lease_token field.
+	linearprocessingrecordDescLeaseToken := linearprocessingrecordFields[8].Descriptor()
+	// linearprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	linearprocessingrecord.DefaultLeaseToken = linearprocessingrecordDescLeaseToken.Default.(string)
+	planeprocessingrecordFields := schema.PlaneProcessingRecord{}.Fields()
+	_ = planeprocessingrecordFields
+	// planeprocessingrecordDescInstallationID is the schema descriptor for installation_id field.
+	planeprocessingrecordDescInstallationID := planeprocessingrecordFields[3].Descriptor()
+	// planeprocessingrecord.DefaultInstallationID holds the default value on creation for the installation_id field.
+	planeprocessingrecord.DefaultInstallationID = planeprocessingrecordDescInstallationID.Default.(string)
+	// planeprocessingrecordDescRunID is the schema descriptor for run_id field.
+	planeprocessingrecordDescRunID := planeprocessingrecordFields[4].Descriptor()
+	// planeprocessingrecord.DefaultRunID holds the default value on creation for the run_id field.
+	planeprocessingrecord.DefaultRunID = planeprocessingrecordDescRunID.Default.(string)
+	// planeprocessingrecordDescActivityID is the schema descriptor for activity_id field.
+	planeprocessingrecordDescActivityID := planeprocessingrecordFields[5].Descriptor()
+	// planeprocessingrecord.DefaultActivityID holds the default value on creation for the activity_id field.
+	planeprocessingrecord.DefaultActivityID = planeprocessingrecordDescActivityID.Default.(string)
+	// planeprocessingrecordDescEventAction is the schema descriptor for event_action field.
+	planeprocessingrecordDescEventAction := planeprocessingrecordFields[6].Descriptor()
+	// planeprocessingrecord.DefaultEventAction holds the default value on creation for the event_action field.
+	planeprocessingrecord.DefaultEventAction = planeprocessingrecordDescEventAction.Default.(string)
+	// planeprocessingrecordDescFailureReason is the schema descriptor for failure_reason field.
+	planeprocessingrecordDescFailureReason := planeprocessingrecordFields[9].Descriptor()
+	// planeprocessingrecord.DefaultFailureReason holds the default value on creation for the failure_reason field.
+	planeprocessingrecord.DefaultFailureReason = planeprocessingrecordDescFailureReason.Default.(string)
+	// planeprocessingrecordDescProjectionRevision is the schema descriptor for projection_revision field.
+	planeprocessingrecordDescProjectionRevision := planeprocessingrecordFields[12].Descriptor()
+	// planeprocessingrecord.DefaultProjectionRevision holds the default value on creation for the projection_revision field.
+	planeprocessingrecord.DefaultProjectionRevision = planeprocessingrecordDescProjectionRevision.Default.(int64)
+	planeprogressFields := schema.PlaneProgress{}.Fields()
+	_ = planeprogressFields
+	// planeprogressDescWorkflowID is the schema descriptor for workflow_id field.
+	planeprogressDescWorkflowID := planeprogressFields[6].Descriptor()
+	// planeprogress.DefaultWorkflowID holds the default value on creation for the workflow_id field.
+	planeprogress.DefaultWorkflowID = planeprogressDescWorkflowID.Default.(string)
+	// planeprogressDescDeliveryID is the schema descriptor for delivery_id field.
+	planeprogressDescDeliveryID := planeprogressFields[7].Descriptor()
+	// planeprogress.DefaultDeliveryID holds the default value on creation for the delivery_id field.
+	planeprogress.DefaultDeliveryID = planeprogressDescDeliveryID.Default.(string)
+	// planeprogressDescError is the schema descriptor for error field.
+	planeprogressDescError := planeprogressFields[10].Descriptor()
+	// planeprogress.DefaultError holds the default value on creation for the error field.
+	planeprogress.DefaultError = planeprogressDescError.Default.(string)
+	planereplydeliveryFields := schema.PlaneReplyDelivery{}.Fields()
+	_ = planereplydeliveryFields
+	// planereplydeliveryDescWorkspaceID is the schema descriptor for workspace_id field.
+	planereplydeliveryDescWorkspaceID := planereplydeliveryFields[1].Descriptor()
+	// planereplydelivery.DefaultWorkspaceID holds the default value on creation for the workspace_id field.
+	planereplydelivery.DefaultWorkspaceID = planereplydeliveryDescWorkspaceID.Default.(string)
+	// planereplydeliveryDescAppID is the schema descriptor for app_id field.
+	planereplydeliveryDescAppID := planereplydeliveryFields[2].Descriptor()
+	// planereplydelivery.DefaultAppID holds the default value on creation for the app_id field.
+	planereplydelivery.DefaultAppID = planereplydeliveryDescAppID.Default.(string)
+	// planereplydeliveryDescInstallationID is the schema descriptor for installation_id field.
+	planereplydeliveryDescInstallationID := planereplydeliveryFields[3].Descriptor()
+	// planereplydelivery.DefaultInstallationID holds the default value on creation for the installation_id field.
+	planereplydelivery.DefaultInstallationID = planereplydeliveryDescInstallationID.Default.(string)
+	// planereplydeliveryDescAttempts is the schema descriptor for attempts field.
+	planereplydeliveryDescAttempts := planereplydeliveryFields[5].Descriptor()
+	// planereplydelivery.DefaultAttempts holds the default value on creation for the attempts field.
+	planereplydelivery.DefaultAttempts = planereplydeliveryDescAttempts.Default.(int)
+	// planereplydeliveryDescClaimToken is the schema descriptor for claim_token field.
+	planereplydeliveryDescClaimToken := planereplydeliveryFields[6].Descriptor()
+	// planereplydelivery.DefaultClaimToken holds the default value on creation for the claim_token field.
+	planereplydelivery.DefaultClaimToken = planereplydeliveryDescClaimToken.Default.(string)
+	// planereplydeliveryDescOwnerConfirmed is the schema descriptor for owner_confirmed field.
+	planereplydeliveryDescOwnerConfirmed := planereplydeliveryFields[9].Descriptor()
+	// planereplydelivery.DefaultOwnerConfirmed holds the default value on creation for the owner_confirmed field.
+	planereplydelivery.DefaultOwnerConfirmed = planereplydeliveryDescOwnerConfirmed.Default.(bool)
+	// planereplydeliveryDescLastError is the schema descriptor for last_error field.
+	planereplydeliveryDescLastError := planereplydeliveryFields[10].Descriptor()
+	// planereplydelivery.DefaultLastError holds the default value on creation for the last_error field.
+	planereplydelivery.DefaultLastError = planereplydeliveryDescLastError.Default.(string)
+	// planereplydeliveryDescReply is the schema descriptor for reply field.
+	planereplydeliveryDescReply := planereplydeliveryFields[11].Descriptor()
+	// planereplydelivery.DefaultReply holds the default value on creation for the reply field.
+	planereplydelivery.DefaultReply = planereplydeliveryDescReply.Default.(string)
+	planerunclaimFields := schema.PlaneRunClaim{}.Fields()
+	_ = planerunclaimFields
+	// planerunclaimDescOwner is the schema descriptor for owner field.
+	planerunclaimDescOwner := planerunclaimFields[3].Descriptor()
+	// planerunclaim.DefaultOwner holds the default value on creation for the owner field.
+	planerunclaim.DefaultOwner = planerunclaimDescOwner.Default.(string)
+	// planerunclaimDescRevision is the schema descriptor for revision field.
+	planerunclaimDescRevision := planerunclaimFields[4].Descriptor()
+	// planerunclaim.DefaultRevision holds the default value on creation for the revision field.
+	planerunclaim.DefaultRevision = planerunclaimDescRevision.Default.(int64)
+	// planerunclaimDescFence is the schema descriptor for fence field.
+	planerunclaimDescFence := planerunclaimFields[5].Descriptor()
+	// planerunclaim.DefaultFence holds the default value on creation for the fence field.
+	planerunclaim.DefaultFence = planerunclaimDescFence.Default.(uint64)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescTitle is the schema descriptor for title field.
 	sessionDescTitle := sessionFields[4].Descriptor()
 	// session.DefaultTitle holds the default value on creation for the title field.
 	session.DefaultTitle = sessionDescTitle.Default.(string)
+	telegramprocessingrecordFields := schema.TelegramProcessingRecord{}.Fields()
+	_ = telegramprocessingrecordFields
+	// telegramprocessingrecordDescDestinationID is the schema descriptor for destination_id field.
+	telegramprocessingrecordDescDestinationID := telegramprocessingrecordFields[3].Descriptor()
+	// telegramprocessingrecord.DefaultDestinationID holds the default value on creation for the destination_id field.
+	telegramprocessingrecord.DefaultDestinationID = telegramprocessingrecordDescDestinationID.Default.(string)
+	// telegramprocessingrecordDescLeaseToken is the schema descriptor for lease_token field.
+	telegramprocessingrecordDescLeaseToken := telegramprocessingrecordFields[8].Descriptor()
+	// telegramprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	telegramprocessingrecord.DefaultLeaseToken = telegramprocessingrecordDescLeaseToken.Default.(string)
 	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
 	_ = workspacememoryconfigFields
 	// workspacememoryconfigDescCredential is the schema descriptor for credential field.

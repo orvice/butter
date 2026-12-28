@@ -33,6 +33,54 @@ func (f AgentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentMutation", m)
 }
 
+// The AgentOperationFunc type is an adapter to allow the use of ordinary
+// function as AgentOperation mutator.
+type AgentOperationFunc func(context.Context, *ent.AgentOperationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentOperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentOperationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentOperationMutation", m)
+}
+
+// The AutomationFunc type is an adapter to allow the use of ordinary
+// function as Automation mutator.
+type AutomationFunc func(context.Context, *ent.AutomationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AutomationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AutomationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationMutation", m)
+}
+
+// The AutomationRunFunc type is an adapter to allow the use of ordinary
+// function as AutomationRun mutator.
+type AutomationRunFunc func(context.Context, *ent.AutomationRunMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AutomationRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AutomationRunMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationRunMutation", m)
+}
+
+// The AutomationStepRunFunc type is an adapter to allow the use of ordinary
+// function as AutomationStepRun mutator.
+type AutomationStepRunFunc func(context.Context, *ent.AutomationStepRunMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AutomationStepRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AutomationStepRunMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationStepRunMutation", m)
+}
+
 // The BarkDestinationFunc type is an adapter to allow the use of ordinary
 // function as BarkDestination mutator.
 type BarkDestinationFunc func(context.Context, *ent.BarkDestinationMutation) (ent.Value, error)
@@ -105,6 +153,18 @@ func (f InvocationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.InvocationMutation", m)
 }
 
+// The LinearProcessingRecordFunc type is an adapter to allow the use of ordinary
+// function as LinearProcessingRecord mutator.
+type LinearProcessingRecordFunc func(context.Context, *ent.LinearProcessingRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LinearProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LinearProcessingRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearProcessingRecordMutation", m)
+}
+
 // The PlaneDiagnosticFunc type is an adapter to allow the use of ordinary
 // function as PlaneDiagnostic mutator.
 type PlaneDiagnosticFunc func(context.Context, *ent.PlaneDiagnosticMutation) (ent.Value, error)
@@ -115,6 +175,54 @@ func (f PlaneDiagnosticFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneDiagnosticMutation", m)
+}
+
+// The PlaneProcessingRecordFunc type is an adapter to allow the use of ordinary
+// function as PlaneProcessingRecord mutator.
+type PlaneProcessingRecordFunc func(context.Context, *ent.PlaneProcessingRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneProcessingRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneProcessingRecordMutation", m)
+}
+
+// The PlaneProgressFunc type is an adapter to allow the use of ordinary
+// function as PlaneProgress mutator.
+type PlaneProgressFunc func(context.Context, *ent.PlaneProgressMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneProgressFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneProgressMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneProgressMutation", m)
+}
+
+// The PlaneReplyDeliveryFunc type is an adapter to allow the use of ordinary
+// function as PlaneReplyDelivery mutator.
+type PlaneReplyDeliveryFunc func(context.Context, *ent.PlaneReplyDeliveryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneReplyDeliveryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneReplyDeliveryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneReplyDeliveryMutation", m)
+}
+
+// The PlaneRunClaimFunc type is an adapter to allow the use of ordinary
+// function as PlaneRunClaim mutator.
+type PlaneRunClaimFunc func(context.Context, *ent.PlaneRunClaimMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneRunClaimFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneRunClaimMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneRunClaimMutation", m)
 }
 
 // The RepoCacheFileFunc type is an adapter to allow the use of ordinary
@@ -175,6 +283,18 @@ func (f SessionEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SessionEventMutation", m)
+}
+
+// The TelegramProcessingRecordFunc type is an adapter to allow the use of ordinary
+// function as TelegramProcessingRecord mutator.
+type TelegramProcessingRecordFunc func(context.Context, *ent.TelegramProcessingRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TelegramProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TelegramProcessingRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TelegramProcessingRecordMutation", m)
 }
 
 // The UserFunc type is an adapter to allow the use of ordinary

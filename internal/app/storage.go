@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,6 +12,8 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/ent"
+	"go.orx.me/apps/butter/internal/postgres"
 	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
 	agentcontentmemory "go.orx.me/apps/butter/internal/repo/agentcontent/memory"
 	agentcontentmongo "go.orx.me/apps/butter/internal/repo/agentcontent/mongo"
@@ -20,6 +23,7 @@ import (
 	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
 	agentopmemory "go.orx.me/apps/butter/internal/repo/agentop/memory"
 	agentopmongo "go.orx.me/apps/butter/internal/repo/agentop/mongo"
+	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	apitokenmemory "go.orx.me/apps/butter/internal/repo/apitoken/memory"
 	apitokenmongo "go.orx.me/apps/butter/internal/repo/apitoken/mongo"
@@ -43,12 +47,14 @@ import (
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
 	invocationmongo "go.orx.me/apps/butter/internal/repo/invocation/mongo"
+	invocationpostgres "go.orx.me/apps/butter/internal/repo/invocation/postgres"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	linearmemory "go.orx.me/apps/butter/internal/repo/linear/memory"
 	linearmongo "go.orx.me/apps/butter/internal/repo/linear/mongo"
 	linearprocessingrepo "go.orx.me/apps/butter/internal/repo/linearprocessing"
 	linearprocessingmemory "go.orx.me/apps/butter/internal/repo/linearprocessing/memory"
 	linearprocessingmongo "go.orx.me/apps/butter/internal/repo/linearprocessing/mongo"
+	linearprocessingpostgres "go.orx.me/apps/butter/internal/repo/linearprocessing/postgres"
 	linearsettingrepo "go.orx.me/apps/butter/internal/repo/linearsetting"
 	linearsettingmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
 	linearsettingmongo "go.orx.me/apps/butter/internal/repo/linearsetting/mongo"
@@ -71,16 +77,20 @@ import (
 	planememory "go.orx.me/apps/butter/internal/repo/plane/memory"
 	planemongo "go.orx.me/apps/butter/internal/repo/plane/mongo"
 	planedeliverymongo "go.orx.me/apps/butter/internal/repo/planedelivery/mongo"
+	planedeliverypostgres "go.orx.me/apps/butter/internal/repo/planedelivery/postgres"
 	planediagnosticmongo "go.orx.me/apps/butter/internal/repo/planediagnostic/mongo"
+	planediagnosticpostgres "go.orx.me/apps/butter/internal/repo/planediagnostic/postgres"
 	planeinstallationrepo "go.orx.me/apps/butter/internal/repo/planeinstallation"
 	planeinstallationmemory "go.orx.me/apps/butter/internal/repo/planeinstallation/memory"
 	planeinstallationmongo "go.orx.me/apps/butter/internal/repo/planeinstallation/mongo"
 	planeprocessingrepo "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	planeprocessingmemory "go.orx.me/apps/butter/internal/repo/planeprocessing/memory"
 	planeprocessingmongo "go.orx.me/apps/butter/internal/repo/planeprocessing/mongo"
+	planeprocessingpostgres "go.orx.me/apps/butter/internal/repo/planeprocessing/postgres"
 	"go.orx.me/apps/butter/internal/repo/planeprogress"
 	planeprogressmemory "go.orx.me/apps/butter/internal/repo/planeprogress/memory"
 	planeprogressmongo "go.orx.me/apps/butter/internal/repo/planeprogress/mongo"
+	planeprogresspostgres "go.orx.me/apps/butter/internal/repo/planeprogress/postgres"
 	planesettingrepo "go.orx.me/apps/butter/internal/repo/planesetting"
 	planesettingmemory "go.orx.me/apps/butter/internal/repo/planesetting/memory"
 	planesettingmongo "go.orx.me/apps/butter/internal/repo/planesetting/mongo"
@@ -93,6 +103,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/repocache"
 	repocachememory "go.orx.me/apps/butter/internal/repo/repocache/memory"
 	repocachemongo "go.orx.me/apps/butter/internal/repo/repocache/mongo"
+	repocachepostgres "go.orx.me/apps/butter/internal/repo/repocache/postgres"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	skillmemory "go.orx.me/apps/butter/internal/repo/skill/memory"
 	skillmongo "go.orx.me/apps/butter/internal/repo/skill/mongo"
@@ -102,6 +113,7 @@ import (
 	telegramprocessingrepo "go.orx.me/apps/butter/internal/repo/telegramprocessing"
 	telegramprocessingmemory "go.orx.me/apps/butter/internal/repo/telegramprocessing/memory"
 	telegramprocessingmongo "go.orx.me/apps/butter/internal/repo/telegramprocessing/mongo"
+	telegramprocessingpostgres "go.orx.me/apps/butter/internal/repo/telegramprocessing/postgres"
 	telegramsettingrepo "go.orx.me/apps/butter/internal/repo/telegramsetting"
 	telegramsettingmemory "go.orx.me/apps/butter/internal/repo/telegramsetting/memory"
 	telegramsettingmongo "go.orx.me/apps/butter/internal/repo/telegramsetting/mongo"
@@ -121,6 +133,52 @@ import (
 
 // errPostgresIncomplete is why storage_backend "postgres" does not start yet.
 var errPostgresIncomplete = errors.New(`storage backend "postgres" cannot be used yet: the database is reachable and migrated, but most repositories have no PostgreSQL implementation`)
+
+// newPostgresStorage opens the PostgreSQL backend and fills in the stores that
+// have an implementation.
+func newPostgresStorage(ctx context.Context, cfg *config.AppConfig, owner string) (*storage, error) {
+	client, db, err := postgres.Open(ctx, cfg.Postgres)
+	if err != nil {
+		return nil, err
+	}
+	return buildPostgresStorage(client, db, owner), nil
+}
+
+// buildPostgresStorage fills in the stores PostgreSQL serves. It is not yet a
+// complete backend — the remaining repositories and the production cutover
+// belong to later slices — so openStorage still refuses to start on it. Wiring
+// them here keeps one place that knows which stores PostgreSQL serves.
+func buildPostgresStorage(client *ent.Client, db *sql.DB, owner string) *storage {
+	st := &storage{close: func(context.Context) error { return db.Close() }}
+	st.invRepo = invocationpostgres.New(client).WithOwner(owner)
+	st.agentOpRepo = agentoppostgres.New(client)
+	st.telegramProcessingRepo = telegramprocessingpostgres.New(client)
+	st.linearProcessingRepo = linearprocessingpostgres.New(client)
+	st.planeProcessingRepo = planeprocessingpostgres.New(client)
+	st.planeProgressStore = planeprogresspostgres.New(client)
+	st.planeDeliveryStore = planedeliverypostgres.New(client)
+	st.planeDiagnosticStore = planediagnosticpostgres.New(client)
+	st.cacheRepo = repocachepostgres.New(client)
+	st.automationDefRepo = internalautomation.NewPostgresDefinitionStore(client)
+	st.automationRunRepo = internalautomation.NewPostgresRunStore(client)
+	st.automationStepRepo = internalautomation.NewPostgresStepRunStore(client)
+	return st
+}
+
+// postgresCleanupTasks is every janitor task the PostgreSQL backend registers.
+// The retention periods follow the configuration the way the Mongo TTL indexes
+// do, so one backend's expiry is the other's.
+func postgresCleanupTasks(cfg *config.AppConfig) []postgres.CleanupTask {
+	tasks := append([]postgres.CleanupTask{},
+		invocationpostgres.CleanupTasks(cfg.Invocations.EffectiveRetention())...)
+	tasks = append(tasks, planediagnosticpostgres.CleanupTasks()...)
+	tasks = append(tasks, telegramprocessingpostgres.CleanupTasks()...)
+	tasks = append(tasks, linearprocessingpostgres.CleanupTasks()...)
+	tasks = append(tasks, planeprogresspostgres.CleanupTasks()...)
+	tasks = append(tasks, planedeliverypostgres.CleanupTasks()...)
+	tasks = append(tasks, internalautomation.CleanupTasks()...)
+	return tasks
+}
 
 // storage is everything the configured storage backend persists.
 type storage struct {
@@ -183,6 +241,17 @@ func openStorage(ctx context.Context, cfg *config.AppConfig, owner string) (*sto
 	case "memory":
 		return newMemoryStorage(owner), nil
 	case "postgres":
+		// Connect, migrate and build what exists, then refuse: a half-open
+		// backend that answered some reads and not others would be worse than
+		// one that does not start. The stores it did build are the ones the
+		// later slices and the janitor tasks below rely on.
+		st, err := newPostgresStorage(ctx, cfg, owner)
+		if err != nil {
+			return nil, err
+		}
+		if err := st.close(context.WithoutCancel(ctx)); err != nil {
+			return nil, err
+		}
 		return nil, errPostgresIncomplete
 	default:
 		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)

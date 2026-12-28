@@ -13,19 +13,29 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"go.orx.me/apps/butter/internal/ent/agent"
+	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
+	"go.orx.me/apps/butter/internal/ent/automation"
+	"go.orx.me/apps/butter/internal/ent/automationrun"
+	"go.orx.me/apps/butter/internal/ent/automationsteprun"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/configresource"
 	"go.orx.me/apps/butter/internal/ent/cryptomasterkey"
 	"go.orx.me/apps/butter/internal/ent/githost"
 	"go.orx.me/apps/butter/internal/ent/invocation"
+	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/planediagnostic"
+	"go.orx.me/apps/butter/internal/ent/planeprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/planeprogress"
+	"go.orx.me/apps/butter/internal/ent/planereplydelivery"
+	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
+	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -90,24 +100,34 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			apitoken.Table:              apitoken.ValidColumn,
-			agent.Table:                 agent.ValidColumn,
-			barkdestination.Table:       barkdestination.ValidColumn,
-			butterbox.Table:             butterbox.ValidColumn,
-			configresource.Table:        configresource.ValidColumn,
-			cryptomasterkey.Table:       cryptomasterkey.ValidColumn,
-			githost.Table:               githost.ValidColumn,
-			invocation.Table:            invocation.ValidColumn,
-			planediagnostic.Table:       planediagnostic.ValidColumn,
-			repocachefile.Table:         repocachefile.ValidColumn,
-			repocachesnapshot.Table:     repocachesnapshot.ValidColumn,
-			session.Table:               session.ValidColumn,
-			sessionblob.Table:           sessionblob.ValidColumn,
-			sessionevent.Table:          sessionevent.ValidColumn,
-			user.Table:                  user.ValidColumn,
-			workspace.Table:             workspace.ValidColumn,
-			workspacemember.Table:       workspacemember.ValidColumn,
-			workspacememoryconfig.Table: workspacememoryconfig.ValidColumn,
+			apitoken.Table:                 apitoken.ValidColumn,
+			agent.Table:                    agent.ValidColumn,
+			agentoperation.Table:           agentoperation.ValidColumn,
+			automation.Table:               automation.ValidColumn,
+			automationrun.Table:            automationrun.ValidColumn,
+			automationsteprun.Table:        automationsteprun.ValidColumn,
+			barkdestination.Table:          barkdestination.ValidColumn,
+			butterbox.Table:                butterbox.ValidColumn,
+			configresource.Table:           configresource.ValidColumn,
+			cryptomasterkey.Table:          cryptomasterkey.ValidColumn,
+			githost.Table:                  githost.ValidColumn,
+			invocation.Table:               invocation.ValidColumn,
+			linearprocessingrecord.Table:   linearprocessingrecord.ValidColumn,
+			planediagnostic.Table:          planediagnostic.ValidColumn,
+			planeprocessingrecord.Table:    planeprocessingrecord.ValidColumn,
+			planeprogress.Table:            planeprogress.ValidColumn,
+			planereplydelivery.Table:       planereplydelivery.ValidColumn,
+			planerunclaim.Table:            planerunclaim.ValidColumn,
+			repocachefile.Table:            repocachefile.ValidColumn,
+			repocachesnapshot.Table:        repocachesnapshot.ValidColumn,
+			session.Table:                  session.ValidColumn,
+			sessionblob.Table:              sessionblob.ValidColumn,
+			sessionevent.Table:             sessionevent.ValidColumn,
+			telegramprocessingrecord.Table: telegramprocessingrecord.ValidColumn,
+			user.Table:                     user.ValidColumn,
+			workspace.Table:                workspace.ValidColumn,
+			workspacemember.Table:          workspacemember.ValidColumn,
+			workspacememoryconfig.Table:    workspacememoryconfig.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

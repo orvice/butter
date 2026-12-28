@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"reflect"
 	"testing"
 
@@ -33,8 +32,10 @@ func TestMemoryStorageIsCompleteWithoutMongo(t *testing.T) {
 }
 
 func TestOpenStorageRefusesUnfinishedAndUnknownBackends(t *testing.T) {
-	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "postgres"}, "owner"); !errors.Is(err, errPostgresIncomplete) {
-		t.Errorf("postgres: err = %v", err)
+	// The postgres backend checks the database before refusing: an unreachable
+	// or unconfigured database is reported as such, not as "incomplete".
+	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "postgres"}, "owner"); err == nil {
+		t.Error("an unconfigured postgres backend was accepted")
 	}
 	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "sqlite"}, "owner"); err == nil {
 		t.Error("an unknown backend was accepted")

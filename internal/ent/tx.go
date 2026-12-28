@@ -18,6 +18,14 @@ type Tx struct {
 	APIToken *APITokenClient
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
+	// AgentOperation is the client for interacting with the AgentOperation builders.
+	AgentOperation *AgentOperationClient
+	// Automation is the client for interacting with the Automation builders.
+	Automation *AutomationClient
+	// AutomationRun is the client for interacting with the AutomationRun builders.
+	AutomationRun *AutomationRunClient
+	// AutomationStepRun is the client for interacting with the AutomationStepRun builders.
+	AutomationStepRun *AutomationStepRunClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -30,8 +38,18 @@ type Tx struct {
 	GitHost *GitHostClient
 	// Invocation is the client for interacting with the Invocation builders.
 	Invocation *InvocationClient
+	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
+	LinearProcessingRecord *LinearProcessingRecordClient
 	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
 	PlaneDiagnostic *PlaneDiagnosticClient
+	// PlaneProcessingRecord is the client for interacting with the PlaneProcessingRecord builders.
+	PlaneProcessingRecord *PlaneProcessingRecordClient
+	// PlaneProgress is the client for interacting with the PlaneProgress builders.
+	PlaneProgress *PlaneProgressClient
+	// PlaneReplyDelivery is the client for interacting with the PlaneReplyDelivery builders.
+	PlaneReplyDelivery *PlaneReplyDeliveryClient
+	// PlaneRunClaim is the client for interacting with the PlaneRunClaim builders.
+	PlaneRunClaim *PlaneRunClaimClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
 	RepoCacheFile *RepoCacheFileClient
 	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
@@ -42,6 +60,8 @@ type Tx struct {
 	SessionBlob *SessionBlobClient
 	// SessionEvent is the client for interacting with the SessionEvent builders.
 	SessionEvent *SessionEventClient
+	// TelegramProcessingRecord is the client for interacting with the TelegramProcessingRecord builders.
+	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -183,18 +203,28 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.Agent = NewAgentClient(tx.config)
+	tx.AgentOperation = NewAgentOperationClient(tx.config)
+	tx.Automation = NewAutomationClient(tx.config)
+	tx.AutomationRun = NewAutomationRunClient(tx.config)
+	tx.AutomationStepRun = NewAutomationStepRunClient(tx.config)
 	tx.BarkDestination = NewBarkDestinationClient(tx.config)
 	tx.ButterBox = NewButterBoxClient(tx.config)
 	tx.ConfigResource = NewConfigResourceClient(tx.config)
 	tx.CryptoMasterKey = NewCryptoMasterKeyClient(tx.config)
 	tx.GitHost = NewGitHostClient(tx.config)
 	tx.Invocation = NewInvocationClient(tx.config)
+	tx.LinearProcessingRecord = NewLinearProcessingRecordClient(tx.config)
 	tx.PlaneDiagnostic = NewPlaneDiagnosticClient(tx.config)
+	tx.PlaneProcessingRecord = NewPlaneProcessingRecordClient(tx.config)
+	tx.PlaneProgress = NewPlaneProgressClient(tx.config)
+	tx.PlaneReplyDelivery = NewPlaneReplyDeliveryClient(tx.config)
+	tx.PlaneRunClaim = NewPlaneRunClaimClient(tx.config)
 	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
 	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SessionBlob = NewSessionBlobClient(tx.config)
 	tx.SessionEvent = NewSessionEventClient(tx.config)
+	tx.TelegramProcessingRecord = NewTelegramProcessingRecordClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)

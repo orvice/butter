@@ -64,6 +64,184 @@ var (
 			},
 		},
 	}
+	// AgentOperationsColumns holds the columns for the "agent_operations" table.
+	AgentOperationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "operation_id", Type: field.TypeString, Collation: "C"},
+		{Name: "agent_id", Type: field.TypeString},
+		{Name: "type", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "lease_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AgentOperationsTable holds the schema information for the "agent_operations" table.
+	AgentOperationsTable = &schema.Table{
+		Name:       "agent_operations",
+		Columns:    AgentOperationsColumns,
+		PrimaryKey: []*schema.Column{AgentOperationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentoperation_workspace_id_operation_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[2]},
+			},
+			{
+				Name:    "agentoperation_workspace_id_created_at_operation_id",
+				Unique:  false,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[6], AgentOperationsColumns[2]},
+			},
+			{
+				Name:    "agentoperation_workspace_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[5]},
+			},
+			{
+				Name:    "agentoperation_workspace_id_agent_id",
+				Unique:  false,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[3]},
+			},
+			{
+				Name:    "agentoperation_lease_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentOperationsColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "lease_expires_at IS NOT NULL",
+				},
+			},
+		},
+	}
+	// AutomationsColumns holds the columns for the "automations" table.
+	AutomationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "enabled", Type: field.TypeBool},
+		{Name: "trigger_type", Type: field.TypeString, Default: ""},
+		{Name: "updated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "version", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AutomationsTable holds the schema information for the "automations" table.
+	AutomationsTable = &schema.Table{
+		Name:       "automations",
+		Columns:    AutomationsColumns,
+		PrimaryKey: []*schema.Column{AutomationsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "automation_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{AutomationsColumns[1], AutomationsColumns[2]},
+			},
+			{
+				Name:    "automation_workspace_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationsColumns[1], AutomationsColumns[5]},
+			},
+			{
+				Name:    "automation_workspace_id_trigger_type",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationsColumns[1], AutomationsColumns[4]},
+			},
+		},
+	}
+	// AutomationRunsColumns holds the columns for the "automation_runs" table.
+	AutomationRunsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "automation_name", Type: field.TypeString, Collation: "C"},
+		{Name: "status", Type: field.TypeString},
+		{Name: "trigger_type", Type: field.TypeString, Default: ""},
+		{Name: "started_at", Type: field.TypeTime},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "session_app_name", Type: field.TypeString, Default: ""},
+		{Name: "session_user_id", Type: field.TypeString, Default: ""},
+		{Name: "session_id", Type: field.TypeString, Default: ""},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AutomationRunsTable holds the schema information for the "automation_runs" table.
+	AutomationRunsTable = &schema.Table{
+		Name:       "automation_runs",
+		Columns:    AutomationRunsColumns,
+		PrimaryKey: []*schema.Column{AutomationRunsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "automationrun_workspace_id_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[1], AutomationRunsColumns[5], AutomationRunsColumns[0]},
+			},
+			{
+				Name:    "automationrun_workspace_id_automation_name_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[1], AutomationRunsColumns[2], AutomationRunsColumns[5], AutomationRunsColumns[0]},
+			},
+			{
+				Name:    "automationrun_workspace_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[1], AutomationRunsColumns[3]},
+			},
+			{
+				Name:    "automationrun_status_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[3], AutomationRunsColumns[5]},
+			},
+			{
+				Name:    "automationrun_session_app_name_session_user_id_session_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[7], AutomationRunsColumns[8], AutomationRunsColumns[9], AutomationRunsColumns[3]},
+			},
+			{
+				Name:    "automationrun_finished_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationRunsColumns[6]},
+			},
+		},
+	}
+	// AutomationStepRunsColumns holds the columns for the "automation_step_runs" table.
+	AutomationStepRunsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "run_id", Type: field.TypeString},
+		{Name: "automation_name", Type: field.TypeString, Collation: "C"},
+		{Name: "step_name", Type: field.TypeString, Default: ""},
+		{Name: "step_type", Type: field.TypeString, Default: ""},
+		{Name: "status", Type: field.TypeString},
+		{Name: "order", Type: field.TypeInt32},
+		{Name: "started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// AutomationStepRunsTable holds the schema information for the "automation_step_runs" table.
+	AutomationStepRunsTable = &schema.Table{
+		Name:       "automation_step_runs",
+		Columns:    AutomationStepRunsColumns,
+		PrimaryKey: []*schema.Column{AutomationStepRunsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "automationsteprun_workspace_id_run_id_order",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationStepRunsColumns[1], AutomationStepRunsColumns[2], AutomationStepRunsColumns[7]},
+			},
+			{
+				Name:    "automationsteprun_workspace_id_automation_name_started_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationStepRunsColumns[1], AutomationStepRunsColumns[3], AutomationStepRunsColumns[8]},
+			},
+			{
+				Name:    "automationsteprun_workspace_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationStepRunsColumns[1], AutomationStepRunsColumns[6]},
+			},
+			{
+				Name:    "automationsteprun_finished_at",
+				Unique:  false,
+				Columns: []*schema.Column{AutomationStepRunsColumns[9]},
+			},
+		},
+	}
 	// BarkDestinationsColumns holds the columns for the "bark_destinations" table.
 	BarkDestinationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -237,6 +415,48 @@ var (
 			},
 		},
 	}
+	// LinearProcessingRecordsColumns holds the columns for the "linear_processing_records" table.
+	LinearProcessingRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "delivery_id", Type: field.TypeString},
+		{Name: "agent_session_id", Type: field.TypeString, Default: ""},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "lease_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// LinearProcessingRecordsTable holds the schema information for the "linear_processing_records" table.
+	LinearProcessingRecordsTable = &schema.Table{
+		Name:       "linear_processing_records",
+		Columns:    LinearProcessingRecordsColumns,
+		PrimaryKey: []*schema.Column{LinearProcessingRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "linearprocessingrecord_app_id_delivery_id",
+				Unique:  true,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[2], LinearProcessingRecordsColumns[3]},
+			},
+			{
+				Name:    "linearprocessingrecord_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[1], LinearProcessingRecordsColumns[6]},
+			},
+			{
+				Name:    "linearprocessingrecord_app_id_agent_session_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[2], LinearProcessingRecordsColumns[4], LinearProcessingRecordsColumns[5]},
+			},
+			{
+				Name:    "linearprocessingrecord_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{LinearProcessingRecordsColumns[7]},
+			},
+		},
+	}
 	// PlaneDiagnosticsColumns holds the columns for the "plane_diagnostics" table.
 	PlaneDiagnosticsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -273,6 +493,161 @@ var (
 				Name:    "planediagnostic_expires_at",
 				Unique:  false,
 				Columns: []*schema.Column{PlaneDiagnosticsColumns[12]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "expires_at IS NOT NULL",
+				},
+			},
+		},
+	}
+	// PlaneProcessingRecordsColumns holds the columns for the "plane_processing_records" table.
+	PlaneProcessingRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "installation_id", Type: field.TypeString, Default: ""},
+		{Name: "run_id", Type: field.TypeString, Default: ""},
+		{Name: "activity_id", Type: field.TypeString, Default: ""},
+		{Name: "event_action", Type: field.TypeString, Default: ""},
+		{Name: "key", Type: field.TypeString, Collation: "C"},
+		{Name: "status", Type: field.TypeString},
+		{Name: "failure_reason", Type: field.TypeString, Default: ""},
+		{Name: "received_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "projection_revision", Type: field.TypeInt64, Default: 0},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// PlaneProcessingRecordsTable holds the schema information for the "plane_processing_records" table.
+	PlaneProcessingRecordsTable = &schema.Table{
+		Name:       "plane_processing_records",
+		Columns:    PlaneProcessingRecordsColumns,
+		PrimaryKey: []*schema.Column{PlaneProcessingRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planeprocessingrecord_key",
+				Unique:  true,
+				Columns: []*schema.Column{PlaneProcessingRecordsColumns[7]},
+			},
+			{
+				Name:    "planeprocessingrecord_workspace_id_received_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProcessingRecordsColumns[1], PlaneProcessingRecordsColumns[10]},
+			},
+			{
+				Name:    "planeprocessingrecord_workspace_id_app_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProcessingRecordsColumns[1], PlaneProcessingRecordsColumns[2], PlaneProcessingRecordsColumns[8]},
+			},
+		},
+	}
+	// PlaneProgressColumns holds the columns for the "plane_progress" table.
+	PlaneProgressColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "installation_id", Type: field.TypeString},
+		{Name: "run_id", Type: field.TypeString},
+		{Name: "activity_id", Type: field.TypeString},
+		{Name: "workflow_id", Type: field.TypeString, Default: ""},
+		{Name: "delivery_id", Type: field.TypeString, Default: ""},
+		{Name: "sequence", Type: field.TypeInt64},
+		{Name: "state", Type: field.TypeString},
+		{Name: "error", Type: field.TypeString, Default: ""},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// PlaneProgressTable holds the schema information for the "plane_progress" table.
+	PlaneProgressTable = &schema.Table{
+		Name:       "plane_progress",
+		Columns:    PlaneProgressColumns,
+		PrimaryKey: []*schema.Column{PlaneProgressColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planeprogress_key",
+				Unique:  true,
+				Columns: []*schema.Column{PlaneProgressColumns[1]},
+			},
+			{
+				Name:    "planeprogress_workspace_id_app_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProgressColumns[2], PlaneProgressColumns[3], PlaneProgressColumns[12]},
+			},
+			{
+				Name:    "planeprogress_workspace_id_installation_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProgressColumns[2], PlaneProgressColumns[4], PlaneProgressColumns[12]},
+			},
+			{
+				Name:    "planeprogress_workspace_id_run_id",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProgressColumns[2], PlaneProgressColumns[5]},
+			},
+			{
+				Name:    "planeprogress_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneProgressColumns[12]},
+			},
+		},
+	}
+	// PlaneReplyDeliveriesColumns holds the columns for the "plane_reply_deliveries" table.
+	PlaneReplyDeliveriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString, Default: ""},
+		{Name: "app_id", Type: field.TypeString, Default: ""},
+		{Name: "installation_id", Type: field.TypeString, Default: ""},
+		{Name: "status", Type: field.TypeString},
+		{Name: "attempts", Type: field.TypeInt, Default: 0},
+		{Name: "claim_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_until", Type: field.TypeTime, Nullable: true},
+		{Name: "claimed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "owner_confirmed", Type: field.TypeBool, Default: false},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "reply", Type: field.TypeString, Default: ""},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "event", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// PlaneReplyDeliveriesTable holds the schema information for the "plane_reply_deliveries" table.
+	PlaneReplyDeliveriesTable = &schema.Table{
+		Name:       "plane_reply_deliveries",
+		Columns:    PlaneReplyDeliveriesColumns,
+		PrimaryKey: []*schema.Column{PlaneReplyDeliveriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planereplydelivery_status_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneReplyDeliveriesColumns[4], PlaneReplyDeliveriesColumns[12]},
+			},
+			{
+				Name:    "planereplydelivery_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneReplyDeliveriesColumns[12]},
+			},
+			{
+				Name:    "planereplydelivery_workspace_id_app_id",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneReplyDeliveriesColumns[1], PlaneReplyDeliveriesColumns[2]},
+			},
+		},
+	}
+	// PlaneRunClaimsColumns holds the columns for the "plane_run_claims" table.
+	PlaneRunClaimsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "owner", Type: field.TypeString, Default: ""},
+		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "fence", Type: field.TypeUint64, Default: 0},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+	}
+	// PlaneRunClaimsTable holds the schema information for the "plane_run_claims" table.
+	PlaneRunClaimsTable = &schema.Table{
+		Name:       "plane_run_claims",
+		Columns:    PlaneRunClaimsColumns,
+		PrimaryKey: []*schema.Column{PlaneRunClaimsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "planerunclaim_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneRunClaimsColumns[6]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "expires_at IS NOT NULL",
 				},
@@ -430,6 +805,43 @@ var (
 			},
 		},
 	}
+	// TelegramProcessingRecordsColumns holds the columns for the "telegram_processing_records" table.
+	TelegramProcessingRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "channel_id", Type: field.TypeString},
+		{Name: "destination_id", Type: field.TypeString, Default: ""},
+		{Name: "update_id", Type: field.TypeInt64},
+		{Name: "status", Type: field.TypeInt32},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "lease_token", Type: field.TypeString, Default: ""},
+		{Name: "lease_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+	}
+	// TelegramProcessingRecordsTable holds the schema information for the "telegram_processing_records" table.
+	TelegramProcessingRecordsTable = &schema.Table{
+		Name:       "telegram_processing_records",
+		Columns:    TelegramProcessingRecordsColumns,
+		PrimaryKey: []*schema.Column{TelegramProcessingRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "telegramprocessingrecord_channel_id_update_id",
+				Unique:  true,
+				Columns: []*schema.Column{TelegramProcessingRecordsColumns[2], TelegramProcessingRecordsColumns[4]},
+			},
+			{
+				Name:    "telegramprocessingrecord_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{TelegramProcessingRecordsColumns[1], TelegramProcessingRecordsColumns[6]},
+			},
+			{
+				Name:    "telegramprocessingrecord_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{TelegramProcessingRecordsColumns[7]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -531,18 +943,28 @@ var (
 	Tables = []*schema.Table{
 		APITokensTable,
 		AgentsTable,
+		AgentOperationsTable,
+		AutomationsTable,
+		AutomationRunsTable,
+		AutomationStepRunsTable,
 		BarkDestinationsTable,
 		ButterBoxesTable,
 		ConfigResourcesTable,
 		CryptoMasterKeysTable,
 		GitHostsTable,
 		InvocationsTable,
+		LinearProcessingRecordsTable,
 		PlaneDiagnosticsTable,
+		PlaneProcessingRecordsTable,
+		PlaneProgressTable,
+		PlaneReplyDeliveriesTable,
+		PlaneRunClaimsTable,
 		RepoCacheFilesTable,
 		RepoCacheSnapshotsTable,
 		AdkSessionsTable,
 		AdkBlobsTable,
 		AdkEventsTable,
+		TelegramProcessingRecordsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembersTable,
@@ -556,6 +978,18 @@ func init() {
 	}
 	AgentsTable.Annotation = &entsql.Annotation{
 		Table: "agents",
+	}
+	AgentOperationsTable.Annotation = &entsql.Annotation{
+		Table: "agent_operations",
+	}
+	AutomationsTable.Annotation = &entsql.Annotation{
+		Table: "automations",
+	}
+	AutomationRunsTable.Annotation = &entsql.Annotation{
+		Table: "automation_runs",
+	}
+	AutomationStepRunsTable.Annotation = &entsql.Annotation{
+		Table: "automation_step_runs",
 	}
 	BarkDestinationsTable.Annotation = &entsql.Annotation{
 		Table: "bark_destinations",
@@ -575,8 +1009,23 @@ func init() {
 	InvocationsTable.Annotation = &entsql.Annotation{
 		Table: "invocations",
 	}
+	LinearProcessingRecordsTable.Annotation = &entsql.Annotation{
+		Table: "linear_processing_records",
+	}
 	PlaneDiagnosticsTable.Annotation = &entsql.Annotation{
 		Table: "plane_diagnostics",
+	}
+	PlaneProcessingRecordsTable.Annotation = &entsql.Annotation{
+		Table: "plane_processing_records",
+	}
+	PlaneProgressTable.Annotation = &entsql.Annotation{
+		Table: "plane_progress",
+	}
+	PlaneReplyDeliveriesTable.Annotation = &entsql.Annotation{
+		Table: "plane_reply_deliveries",
+	}
+	PlaneRunClaimsTable.Annotation = &entsql.Annotation{
+		Table: "plane_run_claims",
 	}
 	RepoCacheFilesTable.ForeignKeys[0].RefTable = RepoCacheSnapshotsTable
 	RepoCacheFilesTable.Annotation = &entsql.Annotation{
@@ -593,6 +1042,9 @@ func init() {
 	}
 	AdkEventsTable.Annotation = &entsql.Annotation{
 		Table: "adk_events",
+	}
+	TelegramProcessingRecordsTable.Annotation = &entsql.Annotation{
+		Table: "telegram_processing_records",
 	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",

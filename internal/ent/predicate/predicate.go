@@ -12,6 +12,18 @@ type APIToken func(*sql.Selector)
 // Agent is the predicate function for agent builders.
 type Agent func(*sql.Selector)
 
+// AgentOperation is the predicate function for agentoperation builders.
+type AgentOperation func(*sql.Selector)
+
+// Automation is the predicate function for automation builders.
+type Automation func(*sql.Selector)
+
+// AutomationRun is the predicate function for automationrun builders.
+type AutomationRun func(*sql.Selector)
+
+// AutomationStepRun is the predicate function for automationsteprun builders.
+type AutomationStepRun func(*sql.Selector)
+
 // BarkDestination is the predicate function for barkdestination builders.
 type BarkDestination func(*sql.Selector)
 
@@ -30,8 +42,23 @@ type GitHost func(*sql.Selector)
 // Invocation is the predicate function for invocation builders.
 type Invocation func(*sql.Selector)
 
+// LinearProcessingRecord is the predicate function for linearprocessingrecord builders.
+type LinearProcessingRecord func(*sql.Selector)
+
 // PlaneDiagnostic is the predicate function for planediagnostic builders.
 type PlaneDiagnostic func(*sql.Selector)
+
+// PlaneProcessingRecord is the predicate function for planeprocessingrecord builders.
+type PlaneProcessingRecord func(*sql.Selector)
+
+// PlaneProgress is the predicate function for planeprogress builders.
+type PlaneProgress func(*sql.Selector)
+
+// PlaneReplyDelivery is the predicate function for planereplydelivery builders.
+type PlaneReplyDelivery func(*sql.Selector)
+
+// PlaneRunClaim is the predicate function for planerunclaim builders.
+type PlaneRunClaim func(*sql.Selector)
 
 // RepoCacheFile is the predicate function for repocachefile builders.
 type RepoCacheFile func(*sql.Selector)
@@ -47,6 +74,9 @@ type SessionBlob func(*sql.Selector)
 
 // SessionEvent is the predicate function for sessionevent builders.
 type SessionEvent func(*sql.Selector)
+
+// TelegramProcessingRecord is the predicate function for telegramprocessingrecord builders.
+type TelegramProcessingRecord func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
