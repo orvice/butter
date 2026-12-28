@@ -49,11 +49,11 @@ type DiagnosticStore interface {
 }
 type MemoryDiagnosticStore struct {
 	mu   sync.Mutex
-	rows map[string]*DiagnosticRecord
+	rows map[[2]string]*DiagnosticRecord // by workspace and key
 }
 
 func NewMemoryDiagnosticStore() *MemoryDiagnosticStore {
-	return &MemoryDiagnosticStore{rows: map[string]*DiagnosticRecord{}}
+	return &MemoryDiagnosticStore{rows: map[[2]string]*DiagnosticRecord{}}
 }
 func (s *MemoryDiagnosticStore) Put(_ context.Context, r *DiagnosticRecord) error {
 	s.mu.Lock()
@@ -62,14 +62,14 @@ func (s *MemoryDiagnosticStore) Put(_ context.Context, r *DiagnosticRecord) erro
 	if c.CreatedAt.IsZero() {
 		c.CreatedAt = time.Now().UTC()
 	}
-	s.rows[r.Key] = &c
+	s.rows[[2]string{r.WorkspaceID, r.Key}] = &c
 	return nil
 }
 func (s *MemoryDiagnosticStore) Get(_ context.Context, ws, k string) (*DiagnosticRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r, ok := s.rows[k]
-	if !ok || r.WorkspaceID != ws {
+	r, ok := s.rows[[2]string{ws, k}]
+	if !ok {
 		return nil, ErrDiagnosticNotFound
 	}
 	c := *r
@@ -110,11 +110,12 @@ func SafeDiagnosticSummary(err error) string {
 		return ""
 	}
 	s := secretPattern.ReplaceAllString(err.Error(), "$1=[redacted]")
-	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.NewReplacer("\n", " ", "\x00", " ").Replace(s)
 	if len(s) > 256 {
 		s = s[:256]
 	}
-	return s
+	// Stores refuse text cut between the bytes of a character.
+	return strings.ToValidUTF8(s, "")
 }
 func BuildDiagnostic(e *Event, workflowID string, err error) *DiagnosticRecord {
 	class := ClassifyFailure(err)

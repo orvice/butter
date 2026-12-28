@@ -27,6 +27,18 @@ type CryptoMasterKey func(*sql.Selector)
 // GitHost is the predicate function for githost builders.
 type GitHost func(*sql.Selector)
 
+// Invocation is the predicate function for invocation builders.
+type Invocation func(*sql.Selector)
+
+// PlaneDiagnostic is the predicate function for planediagnostic builders.
+type PlaneDiagnostic func(*sql.Selector)
+
+// RepoCacheFile is the predicate function for repocachefile builders.
+type RepoCacheFile func(*sql.Selector)
+
+// RepoCacheSnapshot is the predicate function for repocachesnapshot builders.
+type RepoCacheSnapshot func(*sql.Selector)
+
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 

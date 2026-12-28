@@ -6,6 +6,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
+	"go.orx.me/apps/butter/internal/ent/invocation"
 	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
@@ -41,6 +42,12 @@ func init() {
 	butterboxDescCredentialKeyID := butterboxFields[5].Descriptor()
 	// butterbox.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
 	butterbox.DefaultCredentialKeyID = butterboxDescCredentialKeyID.Default.(string)
+	invocationFields := schema.Invocation{}.Fields()
+	_ = invocationFields
+	// invocationDescPlaneRecovered is the schema descriptor for plane_recovered field.
+	invocationDescPlaneRecovered := invocationFields[11].Descriptor()
+	// invocation.DefaultPlaneRecovered holds the default value on creation for the plane_recovered field.
+	invocation.DefaultPlaneRecovered = invocationDescPlaneRecovered.Default.(bool)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescTitle is the schema descriptor for title field.

@@ -1,13 +1,15 @@
 // Package repotest is a conformance suite every invocation.Repository
-// implementation must pass. It covers the owner stamp and the stale
-// selection (#390); the rest of the repository predates it.
+// implementation must pass.
 package repotest
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/invocation"
@@ -92,6 +94,7 @@ func wantStatus(t *testing.T, repo invocation.Repository, id string, want agents
 
 // Run exercises the conformance suite against the factory's store.
 func Run(t *testing.T, factory Factory) {
+	runLookups(t, factory)
 	now := time.Now().UTC()
 
 	t.Run("PlaneRecoveryFailsOnlyTheScopedActiveInvocation", func(t *testing.T) {
@@ -336,6 +339,177 @@ func Run(t *testing.T, factory Factory) {
 		}
 		if got := list(invocation.ListFilter{OrAppPrefixes: []string{"cron:"}}); !slices.Equal(got, []string{"cron"}) {
 			t.Fatalf("List by app prefix alone = %v, want [cron]", got)
+		}
+	})
+}
+
+func ids(invs []*agentsv1.Invocation) []string {
+	out := []string{}
+	for _, inv := range invs {
+		out = append(out, inv.GetId())
+	}
+	return out
+}
+
+func runLookups(t *testing.T, factory Factory) {
+	// Whole milliseconds, the coarsest precision a backend keeps.
+	now := time.Now().UTC().Truncate(time.Millisecond)
+
+	t.Run("RecordsRoundTripAndAreScoped", func(t *testing.T) {
+		repo := factory(t)("pod-a")
+		want := record("a", running, now)
+		want.RequestId, want.AgentId, want.UserId, want.AppName = "req", "agent-id", "ann", "agui"
+		want.Output, want.LatencyMs = "a\x00b 你好", 42
+		save(t, repo, want)
+		if got, err := repo.Get(t.Context(), "ws-1", "a"); err != nil || !proto.Equal(got, want) {
+			t.Errorf("Get = %v, %v, want %v", got, err, want)
+		}
+		if got, err := repo.FindByRequestID(t.Context(), "ws-1", "req"); err != nil || !proto.Equal(got, want) {
+			t.Errorf("FindByRequestID = %v, %v, want %v", got, err, want)
+		}
+		want.Status, want.Output = done, "final"
+		save(t, repo, want)
+		if got := get(t, repo, "a"); !proto.Equal(got, want) {
+			t.Errorf("after a second save = %v, want %v", got, want)
+		}
+		_, byID := repo.Get(t.Context(), "ws-2", "a")
+		_, missing := repo.GetAcrossWorkspaces(t.Context(), "nope")
+		_, byRequest := repo.FindByRequestID(t.Context(), "ws-2", "req")
+		_, blank := repo.FindByRequestID(t.Context(), "ws-1", "")
+		_, latest := repo.FindLatestBySession(t.Context(), "ws-2", "session-a")
+		_, ended := repo.FindActiveBySession(t.Context(), "ws-1", "session-a")
+		for name, err := range map[string]error{
+			"another workspace": byID, "missing": missing, "another workspace's request": byRequest, "no request ID": blank,
+			"another workspace's session": latest, "a session without an active run": ended,
+			"redacting in another workspace": repo.RedactContent(t.Context(), "ws-2", "a"),
+		} {
+			if !errors.Is(err, invocation.ErrNotFound) {
+				t.Errorf("%s: err = %v, want ErrNotFound", name, err)
+			}
+		}
+	})
+
+	// A repeated runId must not start a second run.
+	t.Run("ARequestIDNamesOneRecordOfAWorkspace", func(t *testing.T) {
+		repo := factory(t)("pod-a")
+		of := func(id, ws, request string) *agentsv1.Invocation {
+			inv := record(id, queued, now)
+			inv.WorkspaceId, inv.RequestId = ws, request
+			return inv
+		}
+		save(t, repo, of("first", "ws-1", "req"))
+		save(t, repo, of("elsewhere", "ws-2", "req"))
+		save(t, repo, of("none-1", "ws-1", ""))
+		save(t, repo, of("none-2", "ws-1", ""))
+		if err := repo.Save(t.Context(), of("second", "ws-1", "req")); err == nil {
+			t.Error("a second record took the same request ID")
+		}
+		if got, err := repo.FindByRequestID(t.Context(), "ws-1", "req"); err != nil || got.GetId() != "first" {
+			t.Errorf("FindByRequestID = %v, %v, want the first", got, err)
+		}
+	})
+
+	t.Run("ListsAreNewestFirst", func(t *testing.T) {
+		repo := factory(t)("pod-a")
+		for _, r := range []struct {
+			id  string
+			ago time.Duration
+		}{{"old", 3 * time.Minute}, {"tie-b", time.Minute}, {"new", 0}, {"tie-a", time.Minute}} {
+			inv := record(r.id, done, now.Add(-r.ago))
+			inv.SessionId = "s"
+			save(t, repo, inv)
+		}
+		unstarted := record("unstarted", queued, time.Time{})
+		unstarted.SessionId = "s"
+		save(t, repo, unstarted)
+		want := []string{"new", "tie-b", "tie-a", "old", "unstarted"}
+
+		var paged, recent []string
+		for token := ""; ; {
+			page, next, total, err := repo.List(t.Context(), invocation.ListFilter{WorkspaceID: "ws-1"}, 2, token)
+			if err != nil || total != 5 {
+				t.Fatalf("List total = %d, %v", total, err)
+			}
+			paged = append(paged, ids(page)...)
+			if token = next; token == "" {
+				break
+			}
+		}
+		for token := ""; ; {
+			page, next, err := repo.ListRecent(t.Context(), 2, token)
+			if err != nil {
+				t.Fatal(err)
+			}
+			recent = append(recent, ids(page)...)
+			if token = next; token == "" {
+				break
+			}
+		}
+		bySession, err := repo.ListBySession(t.Context(), "ws-1", "s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, got := range map[string][]string{"List": paged, "ListRecent": recent, "ListBySession": ids(bySession)} {
+			if !slices.Equal(got, want) {
+				t.Errorf("%s = %v, want %v", name, got, want)
+			}
+		}
+		if got, err := repo.FindLatestBySession(t.Context(), "ws-1", "s"); err != nil || got.GetId() != "new" {
+			t.Errorf("FindLatestBySession = %v, %v", got.GetId(), err)
+		}
+		if got, err := repo.FindActiveBySession(t.Context(), "ws-1", "s"); err != nil || got.GetId() != "unstarted" {
+			t.Errorf("FindActiveBySession = %v, %v", got.GetId(), err)
+		}
+		if got, err := repo.ListBySession(t.Context(), "ws-1", "nope"); err != nil || len(got) != 0 {
+			t.Errorf("a session without records = %v, %v", got, err)
+		}
+	})
+
+	t.Run("AppPrefixesAreLiteral", func(t *testing.T) {
+		repo := factory(t)("pod-a")
+		for _, app := range []string{"cron:a", "cronXa", `100%_\x`, "100abc"} {
+			inv := record(app, done, now)
+			inv.AppName = app
+			save(t, repo, inv)
+		}
+		for prefix, want := range map[string]string{"cron:": "cron:a", `100%_\`: `100%_\x`} {
+			got, _, _, err := repo.List(t.Context(), invocation.ListFilter{OrAppPrefixes: []string{prefix}}, 10, "")
+			if err != nil || !slices.Equal(ids(got), []string{want}) {
+				t.Errorf("prefix %q = %v, %v, want only %q", prefix, ids(got), err, want)
+			}
+		}
+	})
+
+	t.Run("Summaries", func(t *testing.T) {
+		repo := factory(t)("pod-a")
+		for i, r := range []struct {
+			agent, ws string
+			status    agentsv1.InvocationStatus
+		}{
+			{"writer", "ws-1", running}, {"writer", "ws-1", running}, {"writer", "ws-1", queued}, {"writer", "ws-1", failed},
+			{"reader", "ws-1", done}, {"writer", "ws-2", running}, {"unasked", "ws-1", running},
+		} {
+			inv := record(fmt.Sprintf("inv-%d", i), r.status, now.Add(time.Duration(i)*time.Minute))
+			inv.AgentName, inv.WorkspaceId = r.agent, r.ws
+			save(t, repo, inv)
+		}
+		got, err := repo.StatusSummaries(t.Context(), "ws-1", []string{"writer", "reader", "idle"})
+		if err != nil || len(got) != 2 {
+			t.Fatalf("StatusSummaries = %v, %v, want writer and reader", got, err)
+		}
+		if w := got["writer"]; w.Latest.GetId() != "inv-3" || w.Running != 2 {
+			t.Errorf("writer = %v running %d, want inv-3 with 2", w.Latest.GetId(), w.Running)
+		}
+		if r := got["reader"]; r.Latest.GetId() != "inv-4" || r.Running != 0 {
+			t.Errorf("reader = %v running %d, want inv-4 with 0", r.Latest.GetId(), r.Running)
+		}
+		if none, err := repo.StatusSummaries(t.Context(), "ws-1", nil); err != nil || len(none) != 0 {
+			t.Errorf("no agents = %v, %v", none, err)
+		}
+		// The window includes its start, not its end: inv-3 to inv-5.
+		total, failures, err := repo.CountByTimeRange(t.Context(), now.Add(3*time.Minute), now.Add(6*time.Minute))
+		if err != nil || total != 3 || failures != 1 {
+			t.Errorf("CountByTimeRange = %d, %d, %v, want 3 with 1 failed", total, failures, err)
 		}
 	})
 }

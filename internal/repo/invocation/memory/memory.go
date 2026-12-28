@@ -1,7 +1,10 @@
 package memory
 
 import (
+	"cmp"
 	"context"
+	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,6 +58,13 @@ func (s *Store) Save(_ context.Context, inv *agentsv1.Invocation) error {
 	id := inv.GetId()
 	if s.recovered[id] {
 		return nil
+	}
+	if request := inv.GetRequestId(); request != "" {
+		for other, held := range s.byID {
+			if other != id && held.GetWorkspaceId() == inv.GetWorkspaceId() && held.GetRequestId() == request {
+				return fmt.Errorf("invocation %s already has request_id %q", other, request)
+			}
+		}
 	}
 	if _, exists := s.byID[id]; !exists {
 		s.ordered = append(s.ordered, id)
@@ -179,6 +189,9 @@ func (s *Store) CountByTimeRange(_ context.Context, start, end time.Time) (int64
 }
 
 func (s *Store) FindByRequestID(_ context.Context, workspaceID, requestID string) (*agentsv1.Invocation, error) {
+	if requestID == "" {
+		return nil, invocation.ErrNotFound
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, inv := range s.byID {
@@ -324,9 +337,8 @@ func (s *Store) snapshotDesc() []*agentsv1.Invocation {
 		}
 		out = append(out, proto.Clone(inv).(*agentsv1.Invocation))
 	}
-	// Defensive sort by started_at desc in case ordering drifted.
-	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].GetStartedAt().AsTime().After(out[j].GetStartedAt().AsTime())
+	slices.SortFunc(out, func(a, b *agentsv1.Invocation) int {
+		return cmp.Or(b.GetStartedAt().AsTime().Compare(a.GetStartedAt().AsTime()), strings.Compare(b.GetId(), a.GetId()))
 	})
 	return out
 }

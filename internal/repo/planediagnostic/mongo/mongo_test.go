@@ -11,6 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.orx.me/apps/butter/internal/mongotest"
+	"go.orx.me/apps/butter/internal/repo/planediagnostic/repotest"
 	plane "go.orx.me/apps/butter/internal/runtime/plane"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -128,4 +130,14 @@ func TestMongoRejectedReceiptRoundTripAndIsolation(t *testing.T) {
 	if err != nil || len(rows) != plane.DiagnosticHistoryLimit || rows[0].Key != "history-201" || rows[len(rows)-1].Key != "history-2" {
 		t.Fatalf("history not bounded/ordered across schemas: count=%d err=%v", len(rows), err)
 	}
+}
+
+func TestMongoStoreConformance(t *testing.T) {
+	repotest.Run(t, func(t *testing.T) plane.DiagnosticStore {
+		store := New(mongotest.New(t))
+		if err := store.EnsureIndexes(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		return store
+	})
 }

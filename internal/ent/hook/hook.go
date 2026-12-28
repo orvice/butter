@@ -93,6 +93,54 @@ func (f GitHostFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.GitHostMutation", m)
 }
 
+// The InvocationFunc type is an adapter to allow the use of ordinary
+// function as Invocation mutator.
+type InvocationFunc func(context.Context, *ent.InvocationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f InvocationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.InvocationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.InvocationMutation", m)
+}
+
+// The PlaneDiagnosticFunc type is an adapter to allow the use of ordinary
+// function as PlaneDiagnostic mutator.
+type PlaneDiagnosticFunc func(context.Context, *ent.PlaneDiagnosticMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlaneDiagnosticFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlaneDiagnosticMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlaneDiagnosticMutation", m)
+}
+
+// The RepoCacheFileFunc type is an adapter to allow the use of ordinary
+// function as RepoCacheFile mutator.
+type RepoCacheFileFunc func(context.Context, *ent.RepoCacheFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RepoCacheFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RepoCacheFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RepoCacheFileMutation", m)
+}
+
+// The RepoCacheSnapshotFunc type is an adapter to allow the use of ordinary
+// function as RepoCacheSnapshot mutator.
+type RepoCacheSnapshotFunc func(context.Context, *ent.RepoCacheSnapshotMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RepoCacheSnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RepoCacheSnapshotMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RepoCacheSnapshotMutation", m)
+}
+
 // The SessionFunc type is an adapter to allow the use of ordinary
 // function as Session mutator.
 type SessionFunc func(context.Context, *ent.SessionMutation) (ent.Value, error)

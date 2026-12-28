@@ -28,6 +28,14 @@ type Tx struct {
 	CryptoMasterKey *CryptoMasterKeyClient
 	// GitHost is the client for interacting with the GitHost builders.
 	GitHost *GitHostClient
+	// Invocation is the client for interacting with the Invocation builders.
+	Invocation *InvocationClient
+	// PlaneDiagnostic is the client for interacting with the PlaneDiagnostic builders.
+	PlaneDiagnostic *PlaneDiagnosticClient
+	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
+	RepoCacheFile *RepoCacheFileClient
+	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
+	RepoCacheSnapshot *RepoCacheSnapshotClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// SessionBlob is the client for interacting with the SessionBlob builders.
@@ -180,6 +188,10 @@ func (tx *Tx) init() {
 	tx.ConfigResource = NewConfigResourceClient(tx.config)
 	tx.CryptoMasterKey = NewCryptoMasterKeyClient(tx.config)
 	tx.GitHost = NewGitHostClient(tx.config)
+	tx.Invocation = NewInvocationClient(tx.config)
+	tx.PlaneDiagnostic = NewPlaneDiagnosticClient(tx.config)
+	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
+	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SessionBlob = NewSessionBlobClient(tx.config)
 	tx.SessionEvent = NewSessionEventClient(tx.config)

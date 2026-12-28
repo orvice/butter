@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 
 	"go.orx.me/apps/butter/internal/repo/repocache"
@@ -73,10 +75,69 @@ func Run(t *testing.T, newStore func(t *testing.T) repocache.Repository) {
 		t.Fatalf("workspace isolation: %v", err)
 	}
 
+	testLargeSnapshot(t, newStore(t))
+
 	if err := store.Delete(ctx, "ws-a"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	if _, err := store.GetMetadata(ctx, "ws-a"); !errors.Is(err, repocache.ErrNotFound) {
 		t.Fatalf("metadata survived delete: %v", err)
+	}
+}
+
+func testLargeSnapshot(t *testing.T, store repocache.Repository) {
+	t.Helper()
+	ctx := context.Background()
+	if err := store.EnsureIndexes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const files = 250
+	entries := []*agentsv1.RepoCacheEntry{{Path: "docs", Kind: agentsv1.RepoCacheEntryKind_REPO_CACHE_ENTRY_KIND_DIRECTORY}}
+	var blobs []repocache.CachedBlob
+	want := []string{}
+	for i := range files {
+		path := fmt.Sprintf("docs/%03d.md", files-1-i)
+		entries = append(entries, &agentsv1.RepoCacheEntry{Path: path, Kind: agentsv1.RepoCacheEntryKind_REPO_CACHE_ENTRY_KIND_FILE})
+		blobs = append(blobs, repocache.CachedBlob{Path: path, Content: []byte(path + "\x00")})
+		want = append(want, fmt.Sprintf("docs/%03d.md", i))
+	}
+	for _, ws := range []string{"ws-a", "ws-b"} {
+		if err := store.PutSnapshot(ctx, ws, repocache.SnapshotMetadata{CommitSHA: ws}, entries, blobs); err != nil {
+			t.Fatalf("PutSnapshot of %d files: %v", files, err)
+		}
+	}
+	metadata, err := store.GetMetadata(ctx, "ws-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.ListEntries(ctx, "ws-a", metadata.SnapshotID, "docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, e := range listed {
+		got = append(got, e.GetPath())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListEntries returned %d entries, not in path order: %v...", len(got), got[:min(len(got), 3)])
+	}
+	if blob, err := store.GetBlob(ctx, "ws-a", metadata.SnapshotID, want[7]); err != nil || string(blob) != want[7]+"\x00" {
+		t.Errorf("GetBlob = %q, %v", blob, err)
+	}
+	// A directory has no content, and knowing a snapshot does not open it to
+	// another workspace.
+	_, directory := store.GetBlob(ctx, "ws-a", metadata.SnapshotID, "docs")
+	_, foreignBlob := store.GetBlob(ctx, "ws-b", metadata.SnapshotID, want[0])
+	_, foreignEntry := store.GetEntry(ctx, "ws-b", metadata.SnapshotID, want[0])
+	for name, err := range map[string]error{"a directory's content": directory, "another workspace's content": foreignBlob, "another workspace's entry": foreignEntry} {
+		if !errors.Is(err, repocache.ErrNotFound) {
+			t.Errorf("%s: err = %v, want ErrNotFound", name, err)
+		}
+	}
+	if err := store.Delete(ctx, "ws-b"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetEntry(ctx, "ws-a", metadata.SnapshotID, want[0]); err != nil {
+		t.Errorf("deleting one workspace's cache took another's: %v", err)
 	}
 }

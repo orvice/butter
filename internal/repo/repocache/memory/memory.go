@@ -6,6 +6,7 @@ package memory
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -84,6 +85,7 @@ func (s *Store) ListEntries(_ context.Context, workspaceID, snapshotID, dirPath 
 			out = append(out, proto.Clone(e).(*agentsv1.RepoCacheEntry))
 		}
 	}
+	slices.SortFunc(out, func(a, b *agentsv1.RepoCacheEntry) int { return strings.Compare(a.GetPath(), b.GetPath()) })
 	return out, nil
 }
 
