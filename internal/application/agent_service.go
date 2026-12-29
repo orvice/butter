@@ -39,7 +39,7 @@ type agentRunner interface {
 	RunSSE(ctx context.Context, agentName string, parts []*genai.Part, modelOverride string, ctxInfo *agentsv1.ContextInfo, onEvent runner.EventCallback, onCompaction runner.CompactionCallback) (string, error)
 	CancelInvocation(id, workspaceID string) bool
 	ResolveAgentRef(workspaceID, agentID string) (string, bool)
-	GetAgentIdentity(name string) (agentID, displayName string, ok bool)
+	GetAgentIdentity(workspaceID, name string) (agentID, displayName string, ok bool)
 }
 
 // resolveAgentRunnerRef maps a request's agent_id to the registered runtime

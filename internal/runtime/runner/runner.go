@@ -85,12 +85,12 @@ type AgentBuilderFunc func(ctx context.Context, model string) (agent.Agent, erro
 
 // Service manages an agent registry and per-channel ADK runners.
 type Service struct {
-	agents           map[string]agent.Agent
-	agentsProto      map[string]*agentsv1.Agent          // original proto configs keyed by name
-	agentResources   map[string]*internalagent.Resources // live MCP connections each agent owns, keyed by name
-	agentBuilders    map[string]AgentBuilderFunc         // dynamic builder funcs keyed by agent name
-	providers        []agentsv1.ModelProvider            // model providers for runtime resolution
-	modelGroups      []agentsv1.ModelGroup               // workspace model groups for failover routing
+	agents           map[agentKey]agent.Agent
+	agentsProto      map[agentKey]*agentsv1.Agent          // original proto configs
+	agentResources   map[agentKey]*internalagent.Resources // live MCP connections each agent owns
+	agentBuilders    map[string]AgentBuilderFunc           // dynamic builder funcs keyed by agent name
+	providers        []agentsv1.ModelProvider              // model providers for runtime resolution
+	modelGroups      []agentsv1.ModelGroup                 // workspace model groups for failover routing
 	mcpRegistry      []agentsv1.MCPServer
 	remoteAgents     []agentsv1.RemoteAgent
 	daemonRegistry   *daemon.Registry
@@ -100,7 +100,7 @@ type Service struct {
 	toolsetDeps      toolsetDeps
 	basePluginConfig adkrunner.PluginConfig
 	pluginConfigs    map[string]adkrunner.PluginConfig // by workspace; see buildPluginConfigs
-	unavailable      map[string]struct{}               // names of the agents that could not be built
+	unavailable      map[agentKey]struct{}             // the agents that could not be built
 	mcpHTTPFactory   internalagent.MCPHTTPClientFactory
 	boxBuilders      *internalagent.BoxAgentBuilders
 
@@ -289,10 +289,10 @@ func NewService(ctx context.Context, agents []agentsv1.Agent, providers []agents
 // ADR-0012).
 func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent, daemonRegistry *daemon.Registry, sessionSvc session.Service, memorySvc memory.Service, artifactSvc artifact.Service, agentFileRepo agentfile.Repository, agentFileMaxBytes int64, skillRepo skillrepo.Repository, pluginConfig adkrunner.PluginConfig, mcpHTTPFactory internalagent.MCPHTTPClientFactory, boxBuilders *internalagent.BoxAgentBuilders) (*Service, error) {
 	logger := log.FromContext(ctx)
-	registry := make(map[string]agent.Agent, len(agents))
-	unavailable := make(map[string]struct{})
-	protoRegistry := make(map[string]*agentsv1.Agent, len(agents))
-	resources := make(map[string]*internalagent.Resources, len(agents))
+	registry := make(map[agentKey]agent.Agent, len(agents))
+	unavailable := make(map[agentKey]struct{})
+	protoRegistry := make(map[agentKey]*agentsv1.Agent, len(agents))
+	resources := make(map[agentKey]*internalagent.Resources, len(agents))
 	deps := toolsetDeps{agentFileRepo: agentFileRepo, agentFileMaxBytes: agentFileMaxBytes, skillRepo: skillRepo}
 	if ms, ok := memorySvc.(*mem0memory.Service); ok {
 		deps.memory = ms
@@ -322,7 +322,7 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 	wsPools := buildWorkspacePools(agents)
 
 	for i := range agents {
-		name := agents[i].GetName()
+		name, key := agents[i].GetName(), keyOf(&agents[i])
 		if !isRunnableAgent(agents[i].GetLifecycleStatus()) {
 			logger.Warn("skipping non-runnable agent", "agent", name,
 				"workspace_id", agents[i].GetWorkspaceId(), "lifecycle_status", agents[i].GetLifecycleStatus().String())
@@ -335,22 +335,17 @@ func NewServiceWithMCPHTTPClientFactory(ctx context.Context, agents []agentsv1.A
 			"description", agents[i].GetDescription(),
 		)
 
-		if prev, ok := protoRegistry[name]; ok {
-			_ = closeOwnedResources(logger, resources)
-			return nil, fmt.Errorf("agent name %q is used by both workspace %q and workspace %q: agent names must be unique across workspaces", name, prev.GetWorkspaceId(), agents[i].GetWorkspaceId())
-		}
-
 		a, res, err := internalagent.NewFromProtoWithToolsetFactory(ctx, &agents[i], providers, mcpRegistry, remoteAgentRegistry, daemonRegistry, mcpHTTPFactory, toolsetFactory, boxBuilders, wire, wsPools[agents[i].GetWorkspaceId()])
 		if err != nil {
 			// One agent that cannot be built must not keep the others, which
 			// may be other workspaces', from starting.
 			logger.Error("agent is unavailable: it cannot be built", "agent", name, "workspace_id", agents[i].GetWorkspaceId(), "err", err)
-			unavailable[name] = struct{}{}
+			unavailable[key] = struct{}{}
 			continue
 		}
-		registry[name] = a
-		resources[name] = res
-		protoRegistry[name] = &agents[i]
+		registry[key] = a
+		resources[key] = res
+		protoRegistry[key] = &agents[i]
 		logger.Info("agent registered", "agent", name)
 	}
 
@@ -441,7 +436,7 @@ func newToolsetFactory(deps toolsetDeps) internalagent.ToolsetFactory {
 // context guard needs. A guard finds an agent's settings, the model that
 // summarizes for it among them, by the agent's name, so it must not know the
 // agents of another workspace.
-func buildPluginConfigs(ctx context.Context, base adkrunner.PluginConfig, agents map[string]*agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, wire *internalagent.ModelGroupWire) (map[string]adkrunner.PluginConfig, error) {
+func buildPluginConfigs(ctx context.Context, base adkrunner.PluginConfig, agents map[agentKey]*agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, wire *internalagent.ModelGroupWire) (map[string]adkrunner.PluginConfig, error) {
 	byWorkspace := make(map[string][]*agentsv1.Agent)
 	for i := range providers {
 		byWorkspace[providers[i].GetWorkspaceId()] = nil // its capacities are checked even without an agent
@@ -576,34 +571,27 @@ func mergePluginConfigs(a, b adkrunner.PluginConfig) adkrunner.PluginConfig {
 	return merged
 }
 
-// RegisterAgent adds an agent to the registry. If an agent with the same name
-// already exists, it is replaced and the replaced agent's MCP connections are
-// closed.
+// RegisterAgent adds a built-in agent, which belongs to no workspace, or replaces
+// it.
 func (s *Service) RegisterAgent(name string, ag agent.Agent) {
 	s.mu.Lock()
-	replaced := s.agentResources[name]
-	delete(s.agentResources, name)
-	s.agents[name] = ag
-	s.mu.Unlock()
-	_ = replaced.Close()
+	defer s.mu.Unlock()
+	s.agents[builtInKey(name)] = ag
 }
 
-// RegisterAgentWithBuilder adds an agent with a builder function that can
+// RegisterAgentWithBuilder adds a built-in agent with a builder function that can
 // rebuild it with a different model. This is used for agents that are not
 // proto-based (e.g., system agent) but still need to support model overrides.
 func (s *Service) RegisterAgentWithBuilder(name string, ag agent.Agent, builder AgentBuilderFunc) {
 	s.mu.Lock()
-	replaced := s.agentResources[name]
-	delete(s.agentResources, name)
-	s.agents[name] = ag
+	defer s.mu.Unlock()
+	s.agents[builtInKey(name)] = ag
 	s.agentBuilders[name] = builder
-	s.mu.Unlock()
-	_ = replaced.Close()
 }
 
 // IsReservedAgentName reports whether name belongs to a dynamically registered
 // builder agent (e.g. the built-in system agent). Proto agents must not use
-// these names, as they would collide with the runtime entry.
+// these names: in a transcript they would look like the built-in agent.
 func (s *Service) IsReservedAgentName(name string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -621,10 +609,10 @@ func (s *Service) ModelGroups() []agentsv1.ModelGroup {
 // ReloadProtoAgents rebuilds all proto-configured agents and refreshes runtime registries.
 func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent, providers []agentsv1.ModelProvider, modelGroups []agentsv1.ModelGroup, mcpRegistry []agentsv1.MCPServer, remoteAgentRegistry []agentsv1.RemoteAgent) error {
 	logger := log.FromContext(ctx)
-	registry := make(map[string]agent.Agent, len(agents))
-	protoRegistry := make(map[string]*agentsv1.Agent, len(agents))
-	resources := make(map[string]*internalagent.Resources, len(agents))
-	unavailable := make(map[string]struct{})
+	registry := make(map[agentKey]agent.Agent, len(agents))
+	protoRegistry := make(map[agentKey]*agentsv1.Agent, len(agents))
+	resources := make(map[agentKey]*internalagent.Resources, len(agents))
+	unavailable := make(map[agentKey]struct{})
 	toolsetFactory := newToolsetFactory(s.toolsetDeps)
 
 	if err := internalagent.ValidateModelAliases(providers); err != nil {
@@ -649,15 +637,11 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 	wsPools := buildWorkspacePools(agents)
 
 	for i := range agents {
-		name := agents[i].GetName()
+		name, key := agents[i].GetName(), keyOf(&agents[i])
 		if !isRunnableAgent(agents[i].GetLifecycleStatus()) {
 			logger.Warn("skipping non-runnable agent on reload", "agent", name,
 				"workspace_id", agents[i].GetWorkspaceId(), "lifecycle_status", agents[i].GetLifecycleStatus().String())
 			continue
-		}
-		if prev, ok := protoRegistry[name]; ok {
-			_ = closeOwnedResources(logger, resources)
-			return fmt.Errorf("agent name %q is used by both workspace %q and workspace %q: agent names must be unique across workspaces", name, prev.GetWorkspaceId(), agents[i].GetWorkspaceId())
 		}
 		if _, isReserved := reserved[name]; isReserved {
 			logger.Warn("skipping proto agent that collides with a reserved builder name", "agent", name, "workspace_id", agents[i].GetWorkspaceId())
@@ -667,17 +651,17 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 		if err != nil {
 			// The caller undoes the change that broke an agent. One that was
 			// unavailable already is not its doing.
-			if _, known := wasUnavailable[name]; known {
+			if _, known := wasUnavailable[key]; known {
 				logger.Error("agent is still unavailable", "agent", name, "workspace_id", agents[i].GetWorkspaceId(), "err", err)
-				unavailable[name] = struct{}{}
+				unavailable[key] = struct{}{}
 				continue
 			}
 			_ = closeOwnedResources(logger, resources)
 			return fmt.Errorf("rebuilding agent %q: %w", name, err)
 		}
-		registry[name] = a
-		resources[name] = res
-		protoRegistry[name] = &agents[i]
+		registry[key] = a
+		resources[key] = res
+		protoRegistry[key] = &agents[i]
 	}
 
 	pluginConfigs, err := buildPluginConfigs(ctx, s.basePluginConfig, protoRegistry, providers, modelGroups, wire)
@@ -688,30 +672,27 @@ func (s *Service) ReloadProtoAgents(ctx context.Context, agents []agentsv1.Agent
 
 	s.mu.Lock()
 
-	for name, ag := range s.agents {
-		if _, isProto := protoRegistry[name]; isProto {
-			continue
-		}
-		if _, hasBuilder := s.agentBuilders[name]; hasBuilder {
-			registry[name] = ag
+	for name := range s.agentBuilders {
+		if ag, ok := s.agents[builtInKey(name)]; ok {
+			registry[builtInKey(name)] = ag
 		}
 	}
 
 	// The replaced agents and every model-overridden agent built against the
 	// old generation lose their connections here. In-flight turns hold an
 	// Acquire, so their connections close when the turn ends.
-	retired := make(map[string]*internalagent.Resources, len(s.agentResources))
-	for name, res := range s.agentResources {
+	retired := make(map[agentKey]*internalagent.Resources, len(s.agentResources))
+	for key, res := range s.agentResources {
 		// A builder agent carried into the new registry keeps its agent and so
 		// keeps its connections; every rebuilt or dropped agent's resources
 		// are retired below.
-		if _, kept := registry[name]; kept {
-			if _, rebuilt := protoRegistry[name]; !rebuilt {
-				resources[name] = res
+		if _, kept := registry[key]; kept {
+			if _, rebuilt := protoRegistry[key]; !rebuilt {
+				resources[key] = res
 				continue
 			}
 		}
-		retired[name] = res
+		retired[key] = res
 	}
 	retiredOverrides := s.runtimeCache.reset()
 
@@ -786,95 +767,21 @@ func (s *Service) admitTurn() (release func(), ok bool) {
 // closeOwnedResources closes the resources of every named agent, logging each
 // failure: a replacement or shutdown has to finish closing the rest even when
 // one MCP server misbehaves.
-func closeOwnedResources(logger *slog.Logger, resources map[string]*internalagent.Resources) error {
+func closeOwnedResources[K ~string](logger *slog.Logger, resources map[K]*internalagent.Resources) error {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	var errs []error
-	for name, res := range resources {
+	for key, res := range resources {
 		if res == nil {
 			continue
 		}
 		if err := res.Close(); err != nil {
-			logger.Error("closing agent MCP resources failed", "agent", name, "err", err)
-			errs = append(errs, fmt.Errorf("agent %q: %w", name, err))
+			logger.Error("closing agent MCP resources failed", "agent", key, "err", err)
+			errs = append(errs, fmt.Errorf("agent %q: %w", key, err))
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// NewServiceForTest builds a Service whose registry contains only the given
-// agent name → workspace_id entries. No ADK runtime is initialized — only the
-// workspace lookup helpers are usable. Exposed for cross-package tests.
-func NewServiceForTest(agents map[string]string) *Service {
-	s := &Service{
-		agents:      map[string]agent.Agent{},
-		agentsProto: map[string]*agentsv1.Agent{},
-	}
-	for name, ws := range agents {
-		s.agents[name] = nil
-		s.agentsProto[name] = &agentsv1.Agent{Name: name, WorkspaceId: ws}
-	}
-	return s
-}
-
-// AgentNames returns all registered agent names. Callers exposing this list to
-// tenant-scoped entry points (channels, A2A) must instead use
-// AgentNamesForWorkspace to avoid leaking other workspaces' agents.
-func (s *Service) AgentNames() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	names := make([]string, 0, len(s.agents))
-	for name := range s.agents {
-		names = append(names, name)
-	}
-	return names
-}
-
-// AgentNamesForWorkspace returns agent names whose proto config carries the
-// given workspace_id. An empty workspaceID returns every registered agent
-// (admin/system view).
-func (s *Service) AgentNamesForWorkspace(workspaceID string) []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	names := make([]string, 0, len(s.agentsProto))
-	for name, p := range s.agentsProto {
-		if workspaceID != "" && p.GetWorkspaceId() != workspaceID {
-			continue
-		}
-		names = append(names, name)
-	}
-	return names
-}
-
-// HasAgent checks if an agent with the given name exists across all
-// workspaces. Tenant-scoped callers should prefer HasAgentInWorkspace.
-func (s *Service) HasAgent(name string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, ok := s.agents[name]
-	return ok
-}
-
-// HasAgentInWorkspace reports whether an agent with the given name exists and
-// belongs to the given workspace_id. An empty workspaceID falls back to the
-// global lookup (admin/system path).
-func (s *Service) HasAgentInWorkspace(workspaceID, name string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.agents[name]; !ok {
-		return false
-	}
-	if workspaceID == "" {
-		return true
-	}
-	p, ok := s.agentsProto[name]
-	if !ok {
-		// Dynamically registered agents (no proto) currently have no workspace
-		// binding — treat them as global and reject from a tenant context.
-		return false
-	}
-	return p.GetWorkspaceId() == workspaceID
 }
 
 // ModelProviders returns the configured model providers.
@@ -884,38 +791,44 @@ func (s *Service) ModelProviders() []agentsv1.ModelProvider {
 	return s.providers
 }
 
-// GetAgentMeta returns the named agent's configured model, owning workspace
-// and agent type in a single lookup. ok is false when the agent is unknown
-// or has no proto config (dynamically registered agents). The lookup is by
-// bare agent name: agent names are expected to be unique across workspaces
-// in this iteration (see AGENTS.md), so the returned workspace is
-// unambiguous.
-func (s *Service) GetAgentMeta(name string) (model, workspaceID string, agentType agentsv1.AgentType, ok bool) {
+// HasAgent reports whether any workspace, or Butter itself, has an agent with
+// this name.
+func (s *Service) HasAgent(name string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pb, found := s.agentsProto[name]
-	if !found {
-		return "", "", agentsv1.AgentType_AGENT_TYPE_UNSPECIFIED, false
+	if _, ok := s.agents[builtInKey(name)]; ok {
+		return true
 	}
-	return pb.GetConfig().GetModel(), pb.GetWorkspaceId(), pb.GetType(), true
+	for _, a := range s.agentsProto {
+		if a.GetName() == name {
+			return true
+		}
+	}
+	return false
 }
 
-// GetAgentModel returns the model name configured for the named agent, or empty string.
-func (s *Service) GetAgentModel(name string) string {
+// GetAgentMeta returns the model, the workspace and the type of an agent. ok is
+// false when there is none with this name, or it is a built-in one.
+func (s *Service) GetAgentMeta(workspaceID, name string) (model, owner string, agentType agentsv1.AgentType, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pb, ok := s.agentsProto[name]
-	if !ok {
-		return ""
+	key, err := s.lookupAgent(workspaceID, name)
+	if err != nil {
+		return "", "", agentsv1.AgentType_AGENT_TYPE_UNSPECIFIED, false
 	}
-	return pb.GetConfig().GetModel()
+	pb, ok := s.agentsProto[key]
+	return pb.GetConfig().GetModel(), pb.GetWorkspaceId(), pb.GetType(), ok
 }
 
 // GetAgentStatus returns a status tree for the named agent, or nil if not found.
-func (s *Service) GetAgentStatus(name string) *AgentStatus {
+func (s *Service) GetAgentStatus(workspaceID, name string) *AgentStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pb, ok := s.agentsProto[name]
+	key, err := s.lookupAgent(workspaceID, name)
+	if err != nil {
+		return nil
+	}
+	pb, ok := s.agentsProto[key]
 	if !ok {
 		return nil
 	}
@@ -977,7 +890,7 @@ func buildWorkspacePools(agents []agentsv1.Agent) map[string]internalagent.Agent
 	return pools
 }
 
-func buildWorkspacePoolFromProtoRegistry(protoRegistry map[string]*agentsv1.Agent, workspaceID string) internalagent.AgentPool {
+func buildWorkspacePoolFromProtoRegistry(protoRegistry map[agentKey]*agentsv1.Agent, workspaceID string) internalagent.AgentPool {
 	pool := make(internalagent.AgentPool)
 	for _, pb := range protoRegistry {
 		if pb.GetWorkspaceId() != workspaceID {
@@ -1031,24 +944,24 @@ func (s *Service) runtimeGenerationCurrent(generation uint64) bool {
 // replaced, together with the resources that own its MCP connections. A false
 // current result tells the caller to retry from a fresh runtime snapshot after
 // a concurrent reload.
-func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOverride string, expectedGeneration uint64) (agent.Agent, *internalagent.Resources, bool, error) {
+func (s *Service) buildOverriddenAgent(ctx context.Context, key agentKey, modelOverride string, expectedGeneration uint64) (agent.Agent, *internalagent.Resources, bool, error) {
 	logger := log.FromContext(ctx)
-	cacheKey := agentName + ":" + modelOverride
+	cacheKey := string(key) + ":" + modelOverride
 	s.mu.Lock()
 	cached, cachedResources, cacheStatus := s.runtimeCache.overriddenAgent(expectedGeneration, cacheKey)
 	if cacheStatus != runtimeCacheMiss {
 		s.mu.Unlock()
 		if cacheStatus == runtimeCacheHit {
 			logger.Debug("using cached model-overridden agent",
-				"agent", agentName,
+				"agent", key,
 				"model_override", modelOverride,
 			)
 			return cached, cachedResources, true, nil
 		}
 		return nil, nil, false, nil
 	}
-	pb, hasProto := s.agentsProto[agentName]
-	builder, hasBuilder := s.agentBuilders[agentName]
+	pb, hasProto := s.agentsProto[key]
+	builder, hasBuilder := s.agentBuilders[string(key)] // a built-in agent's key is its name
 	providers := s.providers
 	mcpRegistry := s.mcpRegistry
 	remoteAgents := s.remoteAgents
@@ -1067,7 +980,7 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 	// the same actual model ID with different credentials, endpoints or APIs.
 	resolvedName, _ := internalagent.ResolveModelAlias(modelOverride, providers)
 	logger.Info("building model-overridden agent",
-		"agent", agentName,
+		"agent", key,
 		"model_override", modelOverride,
 		"resolved_model", resolvedName,
 	)
@@ -1087,13 +1000,13 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 		a, resources, err = internalagent.NewFromProtoWithToolsetFactory(ctx, clone, providers, mcpRegistry, remoteAgents, daemonRegistry, mcpHTTPFactory, newToolsetFactory(deps), boxBuilders, s.modelGroupWire(), pool)
 	} else if hasBuilder {
 		if _, isGroup := modelgroup.ParseRef(modelOverride); isGroup {
-			err = fmt.Errorf("model override %q: group refs require a workspace-configured agent, not built-in agent %q", modelOverride, agentName)
+			err = fmt.Errorf("model override %q: group refs require a workspace-configured agent, not built-in agent %q", modelOverride, key)
 		} else {
 			// Builder-based agent: rebuild with the resolved model.
 			a, err = builder(ctx, resolvedName)
 		}
 	} else {
-		err = fmt.Errorf("agent %q has no proto config or builder for model override", agentName)
+		err = fmt.Errorf("agent %q has no proto config or builder for model override", key)
 	}
 
 	if err != nil {
@@ -1114,7 +1027,7 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 		// connections must not survive the discarded build.
 		_ = resources.Close()
 		logger.Debug("discarding model-overridden agent built across runtime reload",
-			"agent", agentName,
+			"agent", key,
 			"model_override", modelOverride,
 			"generation", expectedGeneration,
 		)
@@ -1127,7 +1040,7 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 	}
 
 	logger.Info("model-overridden agent cached",
-		"agent", agentName,
+		"agent", key,
 		"model_override", modelOverride,
 		"resolved_model", resolvedName,
 	)
@@ -1137,21 +1050,21 @@ func (s *Service) buildOverriddenAgent(ctx context.Context, agentName, modelOver
 // getOrCreateRunner returns a runner for the given channel, agent, and model
 // override. Runner construction happens outside the service lock; publication
 // is fenced by the runtime generation captured with the Agent/plugin snapshot.
-func (s *Service) getOrCreateRunner(ctx context.Context, channelName, agentName, modelOverride string, ag agent.Agent, expectedGeneration uint64) (*adkrunner.Runner, bool, error) {
+func (s *Service) getOrCreateRunner(ctx context.Context, channelName string, key agentKey, modelOverride string, ag agent.Agent, expectedGeneration uint64) (*adkrunner.Runner, bool, error) {
 	logger := log.FromContext(ctx)
-	key := channelName + ":" + agentName + ":" + modelOverride
+	cacheKey := channelName + ":" + string(key) + ":" + modelOverride
 
 	s.mu.Lock()
-	cached, cacheStatus := s.runtimeCache.runner(expectedGeneration, key)
+	cached, cacheStatus := s.runtimeCache.runner(expectedGeneration, cacheKey)
 	if cacheStatus != runtimeCacheMiss {
 		s.mu.Unlock()
 		if cacheStatus == runtimeCacheHit {
-			logger.Debug("using cached ADK runner", "channel", channelName, "agent", agentName, "model_override", modelOverride)
+			logger.Debug("using cached ADK runner", "channel", channelName, "agent", key, "model_override", modelOverride)
 			return cached, true, nil
 		}
 		return nil, false, nil
 	}
-	pluginConfig, ok := s.pluginConfigs[s.agentsProto[agentName].GetWorkspaceId()]
+	pluginConfig, ok := s.pluginConfigs[s.agentsProto[key].GetWorkspaceId()]
 	if !ok { // a built-in agent, which has no workspace
 		pluginConfig = s.basePluginConfig
 	}
@@ -1160,7 +1073,7 @@ func (s *Service) getOrCreateRunner(ctx context.Context, channelName, agentName,
 	artifactSvc := s.artifactSvc
 	s.mu.Unlock()
 
-	logger.Info("creating new ADK runner", "channel", channelName, "agent", agentName, "model_override", modelOverride)
+	logger.Info("creating new ADK runner", "channel", channelName, "agent", key, "model_override", modelOverride)
 	r, err := adkrunner.New(adkrunner.Config{
 		AppName:         channelName,
 		Agent:           ag,
@@ -1177,12 +1090,12 @@ func (s *Service) getOrCreateRunner(ctx context.Context, channelName, agentName,
 	}
 
 	s.mu.Lock()
-	published, cacheStatus := s.runtimeCache.publishRunner(expectedGeneration, key, r)
+	published, cacheStatus := s.runtimeCache.publishRunner(expectedGeneration, cacheKey, r)
 	s.mu.Unlock()
 	if cacheStatus == runtimeCacheStale {
 		logger.Debug("discarding ADK runner built across runtime reload",
 			"channel", channelName,
-			"agent", agentName,
+			"agent", key,
 			"model_override", modelOverride,
 			"generation", expectedGeneration,
 		)
@@ -1192,7 +1105,7 @@ func (s *Service) getOrCreateRunner(ctx context.Context, channelName, agentName,
 		return published, true, nil
 	}
 
-	logger.Info("ADK runner created", "channel", channelName, "agent", agentName, "model_override", modelOverride)
+	logger.Info("ADK runner created", "channel", channelName, "agent", key, "model_override", modelOverride)
 	return published, true, nil
 }
 
@@ -1347,41 +1260,22 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 			return turn, errRunnerServiceClosed
 		}
 		generation := s.runtimeCache.generation
-		ag, ok := s.agents[agentName]
-		resources := s.agentResources[agentName]
-		agentProto = s.agentsProto[agentName]
+		key, lookupErr := s.lookupAgent(ctxInfo.GetWorkspaceId(), agentName)
+		ag := s.agents[key]
+		resources := s.agentResources[key]
+		agentProto = s.agentsProto[key]
 		s.mu.Unlock()
-		if !ok {
+		if lookupErr != nil {
 			if !s.runtimeGenerationCurrent(generation) {
 				continue
 			}
-			return turn, fmt.Errorf("unknown agent: %q", agentName)
-		}
-
-		// Enforce the tenant boundary against the same generation used to build
-		// the runner. A concurrent reload causes the whole lookup to retry.
-		if wsID := ctxInfo.GetWorkspaceId(); wsID != "" {
-			var agentWS string
-			if agentProto != nil {
-				agentWS = agentProto.GetWorkspaceId()
-			}
-			if agentWS != wsID {
-				if !s.runtimeGenerationCurrent(generation) {
-					continue
-				}
-				logger.Warn("agent workspace scope rejected",
-					"agent_workspace_id", agentWS,
-					"requested_workspace_id", wsID,
-				)
-				return turn, fmt.Errorf("agent %q not available in workspace %q", agentName, wsID)
-			}
-			logger.Debug("agent workspace scope accepted", "workspace_id", wsID)
+			return turn, lookupErr
 		}
 
 		// If model override is set, rebuild the agent with the overridden model.
 		if modelOverride != "" {
 			logger.Info("applying model override", "model_override", modelOverride)
-			overriddenAg, overriddenResources, current, err := s.buildOverriddenAgent(ctx, agentName, modelOverride, generation)
+			overriddenAg, overriddenResources, current, err := s.buildOverriddenAgent(ctx, key, modelOverride, generation)
 			if err != nil {
 				return turn, fmt.Errorf("building model-overridden agent: %w", err)
 			}
@@ -1392,7 +1286,7 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 			resources = overriddenResources
 		}
 
-		candidate, current, err := s.getOrCreateRunner(ctx, channelName, agentName, modelOverride, ag, generation)
+		candidate, current, err := s.getOrCreateRunner(ctx, channelName, key, modelOverride, ag, generation)
 		if err != nil {
 			return turn, err
 		}
@@ -1666,7 +1560,7 @@ func (s *Service) startInvocation(ctx context.Context, agentName string, parts [
 	// resolving through the legacy agent_name. Dynamically registered agents
 	// (no proto, e.g. the system agent) have no identity — fall back to the
 	// runtime name for display.
-	agentID, displayName, ok := s.GetAgentIdentity(agentName)
+	agentID, displayName, ok := s.GetAgentIdentity(ctxInfo.GetWorkspaceId(), agentName)
 	if !ok || displayName == "" {
 		displayName = agentName
 	}

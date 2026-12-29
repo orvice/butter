@@ -148,9 +148,9 @@ func newMemoryFixture(t *testing.T, mc *agentsv1.MemoryConfig) *memoryFixture {
 	if err != nil {
 		t.Fatalf("sequentialagent.New: %v", err)
 	}
-	svc.RegisterAgent("mem-root", root)
 	svc.mu.Lock()
-	svc.agentsProto["mem-root"] = &agentsv1.Agent{
+	svc.agents[newAgentKey("ws1", "mem-root")] = root
+	svc.agentsProto[newAgentKey("ws1", "mem-root")] = &agentsv1.Agent{
 		Name:        "mem-root",
 		AgentId:     "mem-root",
 		WorkspaceId: "ws1",
@@ -332,9 +332,9 @@ func TestMemoryRecallReachesAnLLMRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("llmagent.New: %v", err)
 	}
-	fx.svc.RegisterAgent("mem-llm", root)
 	fx.svc.mu.Lock()
-	fx.svc.agentsProto["mem-llm"] = &agentsv1.Agent{
+	fx.svc.agents[newAgentKey("ws1", "mem-llm")] = root
+	fx.svc.agentsProto[newAgentKey("ws1", "mem-llm")] = &agentsv1.Agent{
 		Name: "mem-llm", AgentId: "mem-llm", WorkspaceId: "ws1",
 		Type:   agentsv1.AgentType_AGENT_TYPE_LLM,
 		Config: &agentsv1.AgentConfig{Memory: &agentsv1.MemoryConfig{Enabled: true, DisableAutoCapture: true}},
@@ -413,9 +413,9 @@ func TestMemoryToolsWorkThroughTheADKToolFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("llmagent.New: %v", err)
 	}
-	fx.svc.RegisterAgent("mem-tools", root)
 	fx.svc.mu.Lock()
-	fx.svc.agentsProto["mem-tools"] = &agentsv1.Agent{
+	fx.svc.agents[newAgentKey("ws1", "mem-tools")] = root
+	fx.svc.agentsProto[newAgentKey("ws1", "mem-tools")] = &agentsv1.Agent{
 		Name: "mem-tools", AgentId: "mem-tools", WorkspaceId: "ws1",
 		Type: agentsv1.AgentType_AGENT_TYPE_LLM, Config: &agentsv1.AgentConfig{Memory: mc},
 	}

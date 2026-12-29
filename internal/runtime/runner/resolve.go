@@ -1,50 +1,92 @@
 package runner
 
 import (
+	"fmt"
+
 	"google.golang.org/adk/v2/agent"
 
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// ResolveAgentRef resolves an immutable agent_id to its registered runtime
-// name. There is no legacy-name resolution path: every interface now
-// addresses agents by agent_id (issue #213 contract step), so a miss is a
-// miss — a caller holding a stale or wrong id can never accidentally hit an
-// agent by name.
+// agentKey is what the registry knows an agent by: its workspace and its name,
+// which is unique in the workspace. Two workspaces can have agents of the same
+// name.
+type agentKey string
+
+func newAgentKey(workspaceID, name string) agentKey {
+	return agentKey(workspaceID + "/" + name)
+}
+
+func keyOf(a *agentsv1.Agent) agentKey { return newAgentKey(a.GetWorkspaceId(), a.GetName()) }
+
+// builtInKey is the key of an agent that belongs to Butter itself, such as the
+// system agent, and to no workspace.
+func builtInKey(name string) agentKey { return agentKey(name) }
+
+// lookupAgent finds the agent a turn is for. Callers hold s.mu.
 //
-// An empty workspaceID is the admin/system path and matches any workspace.
-// Built-in agents (dynamically registered, no proto config, e.g. the system
-// agent) have no workspace binding and their name doubles as their agent_id;
-// they resolve only from the system context, mirroring HasAgentInWorkspace.
+// Without a workspace, which is the path of global admins and of Butter itself,
+// it is a built-in agent, or the only one of all workspaces with this name.
+func (s *Service) lookupAgent(workspaceID, name string) (agentKey, error) {
+	if workspaceID != "" {
+		key := newAgentKey(workspaceID, name)
+		if _, ok := s.agents[key]; !ok {
+			return "", fmt.Errorf("agent %q not available in workspace %q", name, workspaceID)
+		}
+		return key, nil
+	}
+	if key := builtInKey(name); s.has(key) {
+		return key, nil
+	}
+	return s.only(func(a *agentsv1.Agent) bool { return a.GetName() == name }, name)
+}
+
+func (s *Service) has(key agentKey) bool {
+	_, ok := s.agents[key]
+	return ok
+}
+
+// only returns the one agent of all workspaces that matches.
+func (s *Service) only(matches func(*agentsv1.Agent) bool, ref string) (agentKey, error) {
+	var found agentKey
+	for key, a := range s.agentsProto {
+		if !matches(a) || !s.has(key) {
+			continue
+		}
+		if found != "" {
+			return "", fmt.Errorf("several workspaces have an agent %q: name the workspace", ref)
+		}
+		found = key
+	}
+	if found == "" {
+		return "", fmt.Errorf("unknown agent: %q", ref)
+	}
+	return found, nil
+}
+
+// ResolveAgentRef returns the name of the agent with this immutable agent_id.
+// Together with the same workspace, the name addresses the agent in every other
+// method. There is no lookup by name (issue #213 contract step): a caller
+// holding a stale or wrong id can never accidentally hit an agent by name.
+//
+// An empty workspaceID is the admin/system path. It finds a built-in agent, whose
+// name doubles as its agent_id, or an agent whose id no other workspace uses.
 func (s *Service) ResolveAgentRef(workspaceID, agentID string) (string, bool) {
 	if agentID == "" {
 		return "", false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	for name, p := range s.agentsProto {
-		if p.GetAgentId() != agentID {
-			continue
-		}
-		if workspaceID != "" && p.GetWorkspaceId() != workspaceID {
-			continue
-		}
-		if _, registered := s.agents[name]; !registered {
-			continue
-		}
-		return name, true
+	if workspaceID == "" && s.has(builtInKey(agentID)) {
+		return agentID, true
 	}
-
-	// Built-in agent: name-as-id, no workspace binding — system context only.
-	if workspaceID == "" {
-		if _, registered := s.agents[agentID]; registered {
-			if _, hasProto := s.agentsProto[agentID]; !hasProto {
-				return agentID, true
-			}
-		}
+	key, err := s.only(func(a *agentsv1.Agent) bool {
+		return a.GetAgentId() == agentID && (workspaceID == "" || a.GetWorkspaceId() == workspaceID)
+	}, agentID)
+	if err != nil {
+		return "", false
 	}
-	return "", false
+	return s.agentsProto[key].GetName(), true
 }
 
 // SupportsModelOverride reports whether the referenced Agent accepts a Butter
@@ -56,7 +98,7 @@ func (s *Service) SupportsModelOverride(workspaceID, agentID string) (bool, bool
 	if !ok {
 		return false, false
 	}
-	_, _, agentType, hasProto := s.GetAgentMeta(name)
+	_, _, agentType, hasProto := s.GetAgentMeta(workspaceID, name)
 	if !hasProto {
 		// Built-in Agents have no proto type and retain their existing override
 		// behavior on the system path.
@@ -83,15 +125,16 @@ func (s *Service) HasAgentIDInWorkspace(workspaceID, agentID string) bool {
 // agents (no proto config, e.g. the system agent) report their name as both
 // id and display name, since their name is their stable identifier. ok is
 // false only when the agent is not registered at all.
-func (s *Service) GetAgentIdentity(name string) (agentID, displayName string, ok bool) {
+func (s *Service) GetAgentIdentity(workspaceID, name string) (agentID, displayName string, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p, found := s.agentsProto[name]
-	if !found {
-		if _, registered := s.agents[name]; registered {
-			return name, name, true
-		}
+	key, err := s.lookupAgent(workspaceID, name)
+	if err != nil {
 		return "", "", false
+	}
+	p, found := s.agentsProto[key]
+	if !found {
+		return name, name, true
 	}
 	displayName = p.GetDisplayName()
 	if displayName == "" {
@@ -105,12 +148,12 @@ func (s *Service) GetAgentIdentity(name string) (agentID, displayName string, ok
 // resolution helpers are usable. Exposed for cross-package tests.
 func NewServiceForTestAgents(agents ...*agentsv1.Agent) *Service {
 	s := &Service{
-		agents:      map[string]agent.Agent{},
-		agentsProto: map[string]*agentsv1.Agent{},
+		agents:      map[agentKey]agent.Agent{},
+		agentsProto: map[agentKey]*agentsv1.Agent{},
 	}
 	for _, a := range agents {
-		s.agents[a.GetName()] = nil
-		s.agentsProto[a.GetName()] = a
+		s.agents[keyOf(a)] = nil
+		s.agentsProto[keyOf(a)] = a
 	}
 	return s
 }
@@ -125,12 +168,10 @@ func (s *Service) SupportsPromptBatching(workspaceID, agentID string) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pool := make(map[string]*agentsv1.Agent, len(s.agentsProto))
-	root := s.agentsProto[name]
-	for _, pb := range s.agentsProto {
-		if pb.GetWorkspaceId() == root.GetWorkspaceId() {
-			pool[pb.GetAgentId()] = pb
-		}
+	key, err := s.lookupAgent(workspaceID, name)
+	if err != nil {
+		return false
 	}
-	return !containsWorkflowAgentWithPool(root, pool)
+	root := s.agentsProto[key]
+	return !containsWorkflowAgentWithPool(root, buildWorkspacePoolFromProtoRegistry(s.agentsProto, root.GetWorkspaceId()))
 }

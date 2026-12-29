@@ -2448,7 +2448,7 @@ replayed; clients must call `RetryAgentOperation` explicitly.
 | Field | Type | Description |
 |-------|------|-------------|
 | `agent_id` | string | Immutable, workspace-unique slug identifier — the logical primary key for persistence and the sole reference for every consumer. Required on `CreateAgent`; cannot be changed or reused once set |
-| `name` | string | Legacy runtime name (required, cannot be "user"; must be globally unique across workspaces while the runtime keeps a flat view). Deprecated as a reference — use `agent_id` |
+| `name` | string | Legacy runtime name (required, cannot be "user"; must be unique within the workspace). Deprecated as a reference — use `agent_id` |
 | `display_name` | string | Mutable human-readable UI label; never participates in lookup |
 | `description` | string | Description for LLM delegation |
 | `sub_agents` | Agent[] | Deprecated legacy nested sub-agents. Read-only: rejected on create, immutable on update, never used for construction |

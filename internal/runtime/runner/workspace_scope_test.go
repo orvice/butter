@@ -1,90 +1,54 @@
 package runner
 
 import (
-	"slices"
-	"sort"
 	"testing"
-
-	"google.golang.org/adk/v2/agent"
 
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// newTestService builds a Service with a populated registry but no ADK
-// runtime. Sufficient for exercising the workspace lookup helpers.
-func newTestService(agents map[string]string) *Service {
-	return NewServiceForTest(agents)
-}
+// Two workspaces use the same name and the same agent_id for different agents.
+func TestAgentsAreFoundInTheirWorkspace(t *testing.T) {
+	svc := NewServiceForTestAgents(
+		&agentsv1.Agent{WorkspaceId: "ws-a", Name: "Assistant", AgentId: "assistant", DisplayName: "A's", Config: &agentsv1.AgentConfig{Model: "model-a"}},
+		&agentsv1.Agent{WorkspaceId: "ws-b", Name: "Assistant", AgentId: "assistant", DisplayName: "B's", Type: agentsv1.AgentType_AGENT_TYPE_PI, Config: &agentsv1.AgentConfig{Model: "model-b"}},
+		&agentsv1.Agent{WorkspaceId: "ws-b", Name: "Only", AgentId: "only", DisplayName: "Only B's", Config: &agentsv1.AgentConfig{Model: "model-only"}},
+	)
+	svc.agents[builtInKey("system")] = nil
 
-func TestHasAgentInWorkspace(t *testing.T) {
-	svc := newTestService(map[string]string{
-		"a-shared":       "ws-a",
-		"a-shared-other": "ws-b",
-		"b-only":         "ws-b",
-	})
-
-	cases := []struct {
-		ws    string
-		agent string
-		want  bool
-	}{
-		{"ws-a", "a-shared", true},
-		{"ws-b", "a-shared", false}, // same name, different workspace → must fail
-		{"ws-b", "b-only", true},
-		{"ws-a", "b-only", false},
-		{"ws-a", "missing", false},
-		{"", "b-only", true}, // empty workspace bypasses for system paths
-	}
-
-	for _, tc := range cases {
-		got := svc.HasAgentInWorkspace(tc.ws, tc.agent)
-		if got != tc.want {
-			t.Errorf("HasAgentInWorkspace(%q, %q) = %v, want %v", tc.ws, tc.agent, got, tc.want)
+	for _, tc := range []struct{ workspaceID, agentID, name, display, model string }{
+		{"ws-a", "assistant", "Assistant", "A's", "model-a"},
+		{"ws-b", "assistant", "Assistant", "B's", "model-b"},
+		{"ws-a", "only", "", "", ""},
+		{"ws-c", "assistant", "", "", ""},
+		{"ws-a", "system", "", "", ""},
+		// Without a workspace only what is unambiguous is found.
+		{"", "only", "Only", "Only B's", "model-only"},
+		{"", "assistant", "", "", ""},
+		{"", "system", "system", "system", ""},
+	} {
+		name, ok := svc.ResolveAgentRef(tc.workspaceID, tc.agentID)
+		if name != tc.name || ok != (tc.name != "") {
+			t.Errorf("ResolveAgentRef(%q, %q) = %q, %v, want %q", tc.workspaceID, tc.agentID, name, ok, tc.name)
+		}
+		if !ok {
+			continue
+		}
+		id, display, _ := svc.GetAgentIdentity(tc.workspaceID, name)
+		if id != tc.agentID || display != tc.display {
+			t.Errorf("GetAgentIdentity(%q, %q) = %q, %q", tc.workspaceID, name, id, display)
+		}
+		if model, _, _, _ := svc.GetAgentMeta(tc.workspaceID, name); model != tc.model {
+			t.Errorf("GetAgentMeta(%q, %q) = %q, want %q", tc.workspaceID, name, model, tc.model)
 		}
 	}
-}
-
-func TestHasAgentInWorkspace_RejectsDynamicAgentsFromTenant(t *testing.T) {
-	// An agent registered without a proto (e.g. system builder) has no
-	// workspace binding and must not be reachable from a tenant context.
-	svc := &Service{
-		agents:      map[string]agent.Agent{"system": nil},
-		agentsProto: map[string]*agentsv1.Agent{},
+	for workspaceID, want := range map[string]bool{"ws-a": true, "ws-b": false} {
+		if got, ok := svc.SupportsModelOverride(workspaceID, "assistant"); !ok || got != want {
+			t.Errorf("SupportsModelOverride(%q) = %v, %v, want %v", workspaceID, got, ok, want)
+		}
 	}
-	if svc.HasAgentInWorkspace("ws-a", "system") {
-		t.Fatal("workspace caller must not resolve dynamic agents without a workspace binding")
-	}
-	if !svc.HasAgentInWorkspace("", "system") {
-		t.Fatal("admin/system caller (empty ws) should resolve dynamic agent")
-	}
-}
-
-func TestAgentNamesForWorkspace(t *testing.T) {
-	svc := newTestService(map[string]string{
-		"a1": "ws-a",
-		"a2": "ws-a",
-		"b1": "ws-b",
-	})
-
-	got := svc.AgentNamesForWorkspace("ws-a")
-	sort.Strings(got)
-	want := []string{"a1", "a2"}
-	if !slices.Equal(got, want) {
-		t.Errorf("AgentNamesForWorkspace(ws-a) = %v, want %v", got, want)
-	}
-
-	got = svc.AgentNamesForWorkspace("ws-b")
-	sort.Strings(got)
-	want = []string{"b1"}
-	if !slices.Equal(got, want) {
-		t.Errorf("AgentNamesForWorkspace(ws-b) = %v, want %v", got, want)
-	}
-
-	// Empty workspace returns all (admin/system).
-	got = svc.AgentNamesForWorkspace("")
-	sort.Strings(got)
-	want = []string{"a1", "a2", "b1"}
-	if !slices.Equal(got, want) {
-		t.Errorf("AgentNamesForWorkspace(\"\") = %v, want %v", got, want)
+	for name, want := range map[string]bool{"Assistant": true, "system": true, "nobody": false} {
+		if got := svc.HasAgent(name); got != want {
+			t.Errorf("HasAgent(%q) = %v", name, got)
+		}
 	}
 }

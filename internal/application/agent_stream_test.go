@@ -50,7 +50,7 @@ func (r *streamTestRunner) ResolveAgentRef(_, agentID string) (string, bool) {
 	return name, ok
 }
 
-func (r *streamTestRunner) GetAgentIdentity(name string) (string, string, bool) {
+func (r *streamTestRunner) GetAgentIdentity(_, name string) (string, string, bool) {
 	for id, n := range r.idToName {
 		if n == name {
 			return id, name, true

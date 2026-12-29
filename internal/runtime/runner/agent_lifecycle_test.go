@@ -77,7 +77,7 @@ func resourcesOf(t *testing.T, svc *Service, name string) *internalagent.Resourc
 	t.Helper()
 	svc.mu.Lock()
 	defer svc.mu.Unlock()
-	res := svc.agentResources[name]
+	res := svc.agentResources[newAgentKey("", name)]
 	if res == nil {
 		t.Fatalf("agent %q owns no resources", name)
 	}
@@ -106,7 +106,7 @@ func TestServiceCloseRetiresAgentMCPResources(t *testing.T) {
 		t.Fatal("a closed service still handed out live agent resources")
 	}
 	svc.mu.Lock()
-	_, remains := svc.agentResources["mcp-agent"]
+	_, remains := svc.agentResources[newAgentKey("", "mcp-agent")]
 	svc.mu.Unlock()
 	if remains {
 		t.Fatal("Close kept the agent's resource entry")
@@ -175,23 +175,18 @@ func TestReloadClosesResourcesOfRemovedAgents(t *testing.T) {
 	}
 }
 
-func TestRegisterAgentClosesReplacedResources(t *testing.T) {
+func TestABuiltInAgentDoesNotReplaceANamesake(t *testing.T) {
 	svc := newLifecycleService(t)
-	old := resourcesOf(t, svc, "mcp-agent")
-
+	theirs := resourcesOf(t, svc, "mcp-agent")
 	svc.RegisterAgent("mcp-agent", nil)
-	if _, ok := old.Acquire(); ok {
-		t.Fatal("RegisterAgent kept the replaced agent's resources open")
-	}
-}
-
-func TestRegisterAgentWithBuilderClosesReplacedResources(t *testing.T) {
-	svc := newLifecycleService(t)
-	old := resourcesOf(t, svc, "mcp-agent")
-
 	svc.RegisterAgentWithBuilder("mcp-agent", nil, nil)
-	if _, ok := old.Acquire(); ok {
-		t.Fatal("RegisterAgentWithBuilder kept the replaced agent's resources open")
+	release, ok := theirs.Acquire()
+	if !ok {
+		t.Fatal("the resources of a workspace's agent were closed")
+	}
+	release()
+	if !svc.has(newAgentKey("", "mcp-agent")) || !svc.has(builtInKey("mcp-agent")) {
+		t.Error("one of the two agents is gone")
 	}
 }
 
@@ -201,7 +196,7 @@ func TestBuildOverriddenAgentSharesAndRetiresResources(t *testing.T) {
 	generation := svc.runtimeCache.generation
 	svc.mu.Unlock()
 
-	built, res, current, err := svc.buildOverriddenAgent(context.Background(), "mcp-agent", "m1", generation)
+	built, res, current, err := svc.buildOverriddenAgent(context.Background(), newAgentKey("", "mcp-agent"), "m1", generation)
 	if err != nil {
 		t.Fatalf("buildOverriddenAgent: %v", err)
 	}
@@ -212,7 +207,7 @@ func TestBuildOverriddenAgentSharesAndRetiresResources(t *testing.T) {
 		t.Fatalf("buildOverriddenAgent returned agent %v, resources %v", built, res)
 	}
 
-	cached, cachedRes, current, err := svc.buildOverriddenAgent(context.Background(), "mcp-agent", "m1", generation)
+	cached, cachedRes, current, err := svc.buildOverriddenAgent(context.Background(), newAgentKey("", "mcp-agent"), "m1", generation)
 	if err != nil || !current {
 		t.Fatalf("cached buildOverriddenAgent = (%v, %v), want current", current, err)
 	}
@@ -267,7 +262,7 @@ func TestRunAfterCloseRejectsNewTurns(t *testing.T) {
 	})
 
 	svc.mu.Lock()
-	builderResources := svc.agentResources["dynamic-agent"]
+	builderResources := svc.agentResources[builtInKey("dynamic-agent")]
 	svc.mu.Unlock()
 	if builderResources != nil {
 		t.Fatal("builder agent owns resources; this test no longer covers the nil-owner path")

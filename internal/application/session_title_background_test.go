@@ -79,3 +79,30 @@ func TestTitleSession_TitlesOnABackgroundContext(t *testing.T) {
 		})
 	}
 }
+
+type sessionOfWorkspace struct {
+	*fakeSessionWithEvents
+	workspaceID string
+}
+
+func (s sessionOfWorkspace) WorkspaceID() string { return s.workspaceID }
+
+// The hook runs without a workspace in its context: the session knows its own.
+func TestTitleSession_UsesTheAgentOfTheSessionsWorkspace(t *testing.T) {
+	for workspaceID, want := range map[string]bool{"ws1": true, "ws-other": false} {
+		llm := &fakeLLM{response: textResponse("Kyoto in April")}
+		svc := newLLMTitleTestService(&stubTitleStore{}, llmAgentResolver("ws1", "flash"),
+			&fakeProviderLister{providers: map[string][]*agentsv1.ModelProvider{"ws1": {providerWithAlias("p1", "flash", "gemini-2.0-flash")}}},
+			"", sessionOfWorkspace{&fakeSessionWithEvents{
+				fakeSession: fakeSession{id: "s1", state: &fakeState{data: map[string]any{}}},
+				events:      defaultTitleEvents(),
+			}, workspaceID})
+		svc.titleResolveModel = (&fakeResolve{llm: llm}).fn
+		if _, _, err := svc.TitleSession(context.Background(), "web-chat", "u1", "s1"); err != nil {
+			t.Fatal(err)
+		}
+		if llm.called != want {
+			t.Errorf("a session of %s: the model of ws1 was asked = %v, want %v", workspaceID, llm.called, want)
+		}
+	}
+}

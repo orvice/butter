@@ -57,6 +57,13 @@ migration (session continuity, invocation summaries, A2A cards) and is
 **explicitly out of scope here**. Until that decision, `name` is
 server-controlled: preserved on update, never a selector.
 
+**Amendment (2026-12-29, BUTTER-23).** The runner registers an agent under its
+workspace and its name, so names have to be unique only within a workspace,
+which the index above ensures. A turn finds its agent through the workspace it
+runs in. Sessions, invocations and their summaries still record the name, so
+none of the migration described here was needed. The names of built-in agents
+stay reserved, and `VerifyAgentIDCutover` reports only those as conflicts.
+
 ## Consequences
 
 - Repo callers cannot express "find agent by name" at all; the only name-ish

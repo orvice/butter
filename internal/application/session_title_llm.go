@@ -29,10 +29,10 @@ const (
 // title generation. The runner.Service implements this interface; tests
 // substitute a fake.
 type TitleModelResolver interface {
-	// GetAgentMeta returns the named agent's configured model, owning
-	// workspace and agent type in a single lookup. ok is false when the
-	// agent is unknown.
-	GetAgentMeta(name string) (model, workspaceID string, agentType agentsv1.AgentType, ok bool)
+	// GetAgentMeta returns the configured model, the workspace and the type of
+	// a workspace's agent. Without a workspace it finds an agent whose name no
+	// other workspace uses. ok is false when there is none.
+	GetAgentMeta(workspaceID, name string) (model, owner string, agentType agentsv1.AgentType, ok bool)
 }
 
 // WorkspaceModelProviderLister lists model providers scoped to a single
@@ -129,8 +129,8 @@ func buildTitleInput(events []*session.Event) string {
 	return sb.String()
 }
 
-// generate attempts LLM-based title generation. It resolves the model within
-// the agent's workspace, makes a single non-streaming LLM call, and
+// generate attempts LLM-based title generation for a session of workspaceID. It
+// resolves the model within that workspace, makes a single non-streaming LLM call, and
 // normalizes the output. Returns (title, true) on success, or ("", false)
 // when the caller should fall back to deterministic generation.
 //
@@ -140,7 +140,7 @@ func buildTitleInput(events []*session.Event) string {
 // is treated as unresolved: generation falls back without any provider call,
 // so credentials outside the workspace (including process-global defaults)
 // are never used.
-func (g titleGenerator) generate(ctx context.Context, events []*session.Event, sessionID string) (string, bool) {
+func (g titleGenerator) generate(ctx context.Context, workspaceID string, events []*session.Event, sessionID string) (string, bool) {
 	logger := log.FromContext(ctx)
 	start := time.Now()
 	elapsedMS := func() int64 { return time.Since(start).Milliseconds() }
@@ -172,7 +172,9 @@ func (g titleGenerator) generate(ctx context.Context, events []*session.Event, s
 		return "", false
 	}
 
-	agentModel, workspaceID, agentType, ok := g.resolver.GetAgentMeta(agentName)
+	// The events only name the agent, and another workspace may have one of the
+	// same name.
+	agentModel, workspaceID, agentType, ok := g.resolver.GetAgentMeta(workspaceID, agentName)
 	if !ok || workspaceID == "" {
 		logger.Info("llm title generation skipped: agent has no workspace",
 			"session_id", sessionID,

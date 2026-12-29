@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
+	"google.golang.org/protobuf/proto"
 
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -56,21 +58,33 @@ func TestAnAgentUsesOnlyTheProvidersOfItsWorkspace(t *testing.T) {
 		}
 	}
 	svc := isolationService(t, []agentsv1.Agent{
-		isolationAgent("ws-a", "a", "shared"), isolationAgent("ws-b", "b", "shared"), isolationAgent("ws-b", "b-alias", "fast"),
+		isolationAgent("ws-a", "same", "shared"), isolationAgent("ws-b", "same", "shared"), isolationAgent("ws-b", "b-alias", "fast"),
 	}, []agentsv1.ModelProvider{provider("ws-a", "p", 100_000), provider("ws-b", "p", 32_000)})
 
 	for name, tc := range map[string]struct{ workspaceID, agent, override, want string }{
-		"first workspace":  {"ws-a", "a", "", "key-ws-a"},
-		"second workspace": {"ws-b", "b", "", "key-ws-b"},
+		"first workspace":  {"ws-a", "same", "", "key-ws-a"},
+		"second workspace": {"ws-b", "same", "", "key-ws-b"},
 		"by alias":         {"ws-b", "b-alias", "", "key-ws-b"},
-		"override":         {"ws-b", "b", "other", "key-ws-b"},
-		"override, alias":  {"ws-b", "b", "fast", "key-ws-b"},
+		"override, first":  {"ws-a", "same", "other", "key-ws-a"},
+		"override":         {"ws-b", "same", "other", "key-ws-b"},
+		"override, alias":  {"ws-b", "same", "fast", "key-ws-b"},
 	} {
 		out, err := svc.Run(t.Context(), tc.agent, []*genai.Part{{Text: "hi"}}, tc.override, &agentsv1.ContextInfo{
 			WorkspaceId: tc.workspaceID, ChannelName: "test", UserId: "u", SessionId: name,
 		}, nil, nil)
 		if err != nil || out != tc.want {
 			t.Errorf("%s: ran with %q, %v, want %q", name, out, err, tc.want)
+		}
+	}
+
+	for _, tc := range []struct{ workspaceID, agent, want string }{
+		{"ws-c", "same", "not available"}, {"ws-a", "b-alias", "not available"}, {"", "same", "several workspaces"},
+	} {
+		_, err := svc.Run(t.Context(), tc.agent, []*genai.Part{{Text: "hi"}}, "", &agentsv1.ContextInfo{
+			WorkspaceId: tc.workspaceID, ChannelName: "test", UserId: "u", SessionId: "refused",
+		}, nil, nil)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("running %q in %q: %v, want an error with %q", tc.agent, tc.workspaceID, err, tc.want)
 		}
 	}
 
@@ -203,11 +217,11 @@ func TestWorkspacesDoNotShareAGuard(t *testing.T) {
 		{WorkspaceId: "ws-a", Name: "p", Type: "openai", ApiKey: "a", Models: models},
 		{WorkspaceId: "ws-b", Name: "p", Type: "openai", ApiKey: "b", Models: models},
 	}
-	agents := map[string]*agentsv1.Agent{}
+	agents := map[agentKey]*agentsv1.Agent{}
 	for _, workspaceID := range []string{"ws-a", "ws-b"} {
-		a := isolationAgent(workspaceID, workspaceID, "shared")
+		a := isolationAgent(workspaceID, "same", "shared")
 		a.Config.ContextGuard = &agentsv1.ContextGuardConfig{Strategy: agentsv1.ContextGuardStrategy_CONTEXT_GUARD_STRATEGY_THRESHOLD}
-		agents[workspaceID] = &a
+		agents[keyOf(&a)] = &a
 	}
 	configs, err := buildPluginConfigs(t.Context(), adkrunner.PluginConfig{Plugins: make([]*plugin.Plugin, 0, 16)}, agents, providers, nil, nil)
 	if err != nil {
@@ -220,6 +234,72 @@ func TestWorkspacesDoNotShareAGuard(t *testing.T) {
 	for i := range a {
 		if a[i] == b[i] {
 			t.Errorf("plugin %d, %s, is shared", i, a[i].Name())
+		}
+	}
+}
+
+// The guard summarizes a long conversation with the model of the agent. An agent
+// of the same name in another workspace has another model, or no guard at all.
+func TestAGuardIsNotAppliedToANamesake(t *testing.T) {
+	url := modelEndpoint(t)
+	models := []*agentsv1.ModelConfig{{Name: "shared"}}
+	providers := []agentsv1.ModelProvider{
+		{WorkspaceId: "ws-a", Name: "p", Type: "openai", BaseUrl: url, ApiKey: "key-ws-a", Models: models},
+		{WorkspaceId: "ws-b", Name: "p", Type: "openai", BaseUrl: url, ApiKey: "key-ws-b", Models: models},
+	}
+	agents := []agentsv1.Agent{isolationAgent("ws-a", "same", "shared"), isolationAgent("ws-b", "same", "shared")}
+	agents[0].Config.ContextGuard = &agentsv1.ContextGuardConfig{Strategy: agentsv1.ContextGuardStrategy_CONTEXT_GUARD_STRATEGY_SLIDING_WINDOW, MaxTurns: 2}
+	svc := isolationService(t, agents, providers)
+	for _, workspaceID := range []string{"ws-a", "ws-b"} {
+		info := &agentsv1.ContextInfo{WorkspaceId: workspaceID, ChannelName: "app-" + workspaceID, UserId: "u", SessionId: "s"}
+		for range 4 {
+			if _, err := svc.Run(t.Context(), "same", []*genai.Part{{Text: "hi"}}, "", info, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sess, err := svc.GetSession(t.Context(), info.GetChannelName(), "s", "u")
+		if err != nil {
+			t.Fatal(err)
+		}
+		guarded := false
+		for key, value := range sess.State().All() {
+			if strings.HasPrefix(key, "__context_guard_summary_") {
+				guarded = true
+				if value != "key-"+workspaceID {
+					t.Errorf("%s: summarized by %v", workspaceID, value)
+				}
+			}
+		}
+		if guarded != (workspaceID == "ws-a") {
+			t.Errorf("%s: guarded = %v", workspaceID, guarded)
+		}
+	}
+}
+
+type recordedRuns struct{ saved map[string]*agentsv1.Invocation }
+
+func (r recordedRuns) Save(_ context.Context, inv *agentsv1.Invocation) error {
+	r.saved[inv.GetWorkspaceId()] = proto.Clone(inv).(*agentsv1.Invocation)
+	return nil
+}
+
+func TestARunIsRecordedForTheAgentOfItsWorkspace(t *testing.T) {
+	url := modelEndpoint(t)
+	var agents []agentsv1.Agent
+	var providers []agentsv1.ModelProvider
+	for _, workspaceID := range []string{"ws-a", "ws-b"} {
+		agents = append(agents, agentsv1.Agent{WorkspaceId: workspaceID, Name: "same", AgentId: "id-" + workspaceID, Type: agentsv1.AgentType_AGENT_TYPE_LLM, Config: &agentsv1.AgentConfig{Model: "shared"}})
+		providers = append(providers, agentsv1.ModelProvider{WorkspaceId: workspaceID, Name: "p", Type: "openai", BaseUrl: url, ApiKey: "k", Models: []*agentsv1.ModelConfig{{Name: "shared"}}})
+	}
+	svc := isolationService(t, agents, providers)
+	runs := recordedRuns{map[string]*agentsv1.Invocation{}}
+	svc.SetInvocationRecorder(runs)
+	for _, workspaceID := range []string{"ws-a", "ws-b"} {
+		if _, err := svc.Run(t.Context(), "same", []*genai.Part{{Text: "hi"}}, "", &agentsv1.ContextInfo{WorkspaceId: workspaceID, ChannelName: "test", UserId: "u", SessionId: workspaceID}, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if inv := runs.saved[workspaceID]; inv.GetAgentId() != "id-"+workspaceID || inv.GetAgentName() != "same" {
+			t.Errorf("%s: recorded for %q, %q", workspaceID, inv.GetAgentId(), inv.GetAgentName())
 		}
 	}
 }

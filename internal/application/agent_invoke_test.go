@@ -41,7 +41,7 @@ func (r *invokeTestRunner) ResolveAgentRef(_, agentID string) (string, bool) {
 	return name, ok
 }
 
-func (r *invokeTestRunner) GetAgentIdentity(name string) (string, string, bool) {
+func (r *invokeTestRunner) GetAgentIdentity(_, name string) (string, string, bool) {
 	for id, n := range r.idToName {
 		if n == name {
 			return id, name, true
