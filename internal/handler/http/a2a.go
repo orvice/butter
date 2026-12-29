@@ -149,10 +149,12 @@ func (h *A2AHandler) TaskSend(c *gin.Context) {
 	}
 
 	ctxInfo := &agentsv1.ContextInfo{
-		Uuid:        uuid.Must(uuid.NewV7()).String(),
-		SessionId:   sessionID,
-		UserId:      "a2a",
-		ChannelName: "a2a:" + agentName,
+		Uuid:      uuid.Must(uuid.NewV7()).String(),
+		SessionId: sessionID,
+		UserId:    "a2a",
+		// The caller picks the session ID, so what groups the sessions has to
+		// tell the workspaces apart: both may have an agent of this name.
+		ChannelName: "a2a:" + workspaceID + ":" + agentName,
 		Source:      agentsv1.ContextSource_CONTEXT_SOURCE_A2A,
 		ChatType:    agentsv1.ChatType_CHAT_TYPE_PRIVATE,
 		// The caller's workspace, not the agent's: the runner enforces the

@@ -265,7 +265,7 @@ func TestMongoBackedConfigRuntimeIntegration(t *testing.T) {
 		t.Fatal("expected runner service to include workflow-agent after reload")
 	}
 
-	status := runnerSvc.GetAgentStatus("workflow-agent")
+	status := runnerSvc.GetAgentStatus("", "workflow-agent")
 	if status == nil {
 		t.Fatal("expected workflow-agent status")
 	}

@@ -1261,7 +1261,7 @@ func (s *SessionServiceServer) TitleSession(ctx context.Context, appName, userID
 	}
 
 	// Try LLM-based title generation first.
-	llmTitle, llmOK := s.titleGen().generate(ctx, events, sessionID)
+	llmTitle, llmOK := s.titleGen().generate(ctx, sessionToInfo(sessResp.Session).GetWorkspaceId(), events, sessionID)
 	var title string
 	if llmOK {
 		title = llmTitle

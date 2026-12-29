@@ -113,22 +113,6 @@ func TestCancelInvocationWorkspaceScope(t *testing.T) {
 	}
 }
 
-func TestNewServiceRejectsCrossWorkspaceDuplicateNames(t *testing.T) {
-	models := []*agentsv1.ModelConfig{{Name: "m1"}}
-	providers := []agentsv1.ModelProvider{
-		{WorkspaceId: "ws-a", Name: "p", Type: "openai", Models: models},
-		{WorkspaceId: "ws-b", Name: "p", Type: "openai", Models: models},
-	}
-	agents := []agentsv1.Agent{
-		{Name: "dup", WorkspaceId: "ws-a", Config: &agentsv1.AgentConfig{Model: "m1"}},
-		{Name: "dup", WorkspaceId: "ws-b", Config: &agentsv1.AgentConfig{Model: "m1"}},
-	}
-	_, err := NewService(context.Background(), agents, providers, nil, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
-	if err == nil || !strings.Contains(err.Error(), "unique across workspaces") {
-		t.Fatalf("expected cross-workspace duplicate name error, got %v", err)
-	}
-}
-
 func TestReloadProtoAgentsSkipsReservedBuilderNames(t *testing.T) {
 	providers := []agentsv1.ModelProvider{{
 		Name:   "p",
@@ -157,7 +141,7 @@ func TestReloadProtoAgentsSkipsReservedBuilderNames(t *testing.T) {
 	}
 
 	svc.mu.Lock()
-	_, hasProto := svc.agentsProto["system"]
+	_, hasProto := svc.agentsProto[builtInKey("system")]
 	_, hasAgent := svc.agents["system"]
 	_, hasBuilder := svc.agentBuilders["system"]
 	svc.mu.Unlock()
@@ -211,7 +195,7 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 	registered := func(name string) bool {
 		svc.mu.Lock()
 		defer svc.mu.Unlock()
-		_, ok := svc.agents[name]
+		_, ok := svc.agents[newAgentKey("ws-a", name)]
 		return ok
 	}
 	for _, name := range []string{"active", "legacy"} {

@@ -200,36 +200,13 @@ func agentCutoverFindings(agents []*agentsv1.Agent, reserved func(string) bool) 
 		}
 	}
 
-	// Runtime-name constraint: the runner registers runnable agents under
-	// their bare name and requires it to be unique across workspaces.
-	runnable := func(a *agentsv1.Agent) bool {
-		st := a.GetLifecycleStatus()
-		return st == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE ||
-			st == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_UNSPECIFIED
-	}
-	byName := make(map[string][]*agentsv1.Agent)
+	// The runner does not register an agent under the name of a built-in one.
 	for _, a := range agents {
-		if runnable(a) {
-			byName[a.GetName()] = append(byName[a.GetName()], a)
-		}
-	}
-	for name, group := range byName {
-		if len(group) > 1 {
-			workspaces := make([]string, 0, len(group))
-			for _, a := range group {
-				workspaces = append(workspaces, a.GetWorkspaceId())
-			}
-			sort.Strings(workspaces)
-			for _, a := range group {
-				findings = append(findings, finding(a.GetWorkspaceId(), "runtime_name_conflict", "agent", entityRef(a),
-					fmt.Sprintf("runtime name %q is used by %d runnable agents (workspaces %v); the runner requires globally unique names", name, len(group), workspaces)))
-			}
-		}
-		if reserved != nil && reserved(name) {
-			for _, a := range group {
-				findings = append(findings, finding(a.GetWorkspaceId(), "runtime_name_conflict", "agent", entityRef(a),
-					fmt.Sprintf("runtime name %q is reserved by a built-in agent; the runner will not register it", name)))
-			}
+		runnable := a.GetLifecycleStatus() == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE ||
+			a.GetLifecycleStatus() == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_UNSPECIFIED
+		if runnable && reserved != nil && reserved(a.GetName()) {
+			findings = append(findings, finding(a.GetWorkspaceId(), "runtime_name_conflict", "agent", entityRef(a),
+				fmt.Sprintf("runtime name %q is reserved by a built-in agent; the runner will not register it", a.GetName())))
 		}
 	}
 

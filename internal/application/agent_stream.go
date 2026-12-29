@@ -54,7 +54,7 @@ func (s *AgentServiceServer) StreamAgent(
 	if err != nil {
 		return err
 	}
-	agentID, _, _ := s.runnerSvc.GetAgentIdentity(agentName)
+	agentID, _, _ := s.runnerSvc.GetAgentIdentity(workspaceID, agentName)
 	ctxInfo, err := streamorch.NewContextInfo(streamorch.ContextInfoInput{
 		AppName:       req.Msg.GetAppName(),
 		UserID:        turnUserID(ctx, req.Msg.GetUserId()),

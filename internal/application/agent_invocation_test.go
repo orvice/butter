@@ -54,7 +54,7 @@ func (r *asyncTestRunner) ResolveAgentRef(_, agentID string) (string, bool) {
 	name, ok := r.idToName[agentID]
 	return name, ok
 }
-func (r *asyncTestRunner) GetAgentIdentity(name string) (string, string, bool) {
+func (r *asyncTestRunner) GetAgentIdentity(_, name string) (string, string, bool) {
 	for id, n := range r.idToName {
 		if n == name {
 			return id, name, true

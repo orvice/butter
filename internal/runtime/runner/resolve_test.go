@@ -66,7 +66,7 @@ func TestResolveAgentRefBuiltin(t *testing.T) {
 		&agentsv1.Agent{Name: "helper", AgentId: "helper", WorkspaceId: "ws-a"},
 	)
 	// Register a builtin (no proto) whose name is its identifier.
-	s.agents["system"] = agent.Agent(nil)
+	s.agents[builtInKey("system")] = agent.Agent(nil)
 
 	// Resolvable from the system context by name-as-id.
 	if name, ok := s.ResolveAgentRef("", "system"); !ok || name != "system" {
@@ -109,28 +109,28 @@ func TestSupportsModelOverrideByAgentID(t *testing.T) {
 func TestGetAgentIdentity(t *testing.T) {
 	s := newResolveTestService()
 
-	id, display, ok := s.GetAgentIdentity("researcher")
+	id, display, ok := s.GetAgentIdentity("ws-a", "researcher")
 	if !ok || id != "researcher-v2" || display != "Researcher" {
 		t.Fatalf("GetAgentIdentity(researcher) = %q, %q, %v; want researcher-v2, Researcher, true", id, display, ok)
 	}
 
 	// Display name falls back to the agent name when unset.
-	id, display, ok = s.GetAgentIdentity("writer")
+	id, display, ok = s.GetAgentIdentity("ws-a", "writer")
 	if !ok || id != "writer" || display != "writer" {
 		t.Fatalf("GetAgentIdentity(writer) = %q, %q, %v; want writer, writer, true", id, display, ok)
 	}
 
-	if _, _, ok := s.GetAgentIdentity("ghost"); ok {
+	if _, _, ok := s.GetAgentIdentity("ws-a", "ghost"); ok {
 		t.Fatal("GetAgentIdentity(ghost) = true; want false")
 	}
 }
 
 func TestGetAgentIdentityBuiltin(t *testing.T) {
 	s := NewServiceForTestAgents()
-	s.agents["system"] = agent.Agent(nil)
+	s.agents[builtInKey("system")] = agent.Agent(nil)
 
 	// A builtin reports its name as both id and display name.
-	id, display, ok := s.GetAgentIdentity("system")
+	id, display, ok := s.GetAgentIdentity("", "system")
 	if !ok || id != "system" || display != "system" {
 		t.Fatalf("GetAgentIdentity(system) = %q, %q, %v; want system, system, true", id, display, ok)
 	}

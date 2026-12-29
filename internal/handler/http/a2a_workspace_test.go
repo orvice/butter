@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -46,6 +47,7 @@ func (a *a2aSessionAuth) TouchSession(context.Context, string, time.Time) error 
 type a2aRunCall struct {
 	agentName   string
 	workspaceID string
+	appName     string
 }
 
 type fakeA2ARunner struct {
@@ -56,7 +58,7 @@ type fakeA2ARunner struct {
 func (f *fakeA2ARunner) Run(_ context.Context, agentName string, _ []*genai.Part, _ string, ctxInfo *agentsv1.ContextInfo, _ runner.EventCallback, _ runner.CompactionCallback) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, a2aRunCall{agentName: agentName, workspaceID: ctxInfo.GetWorkspaceId()})
+	f.calls = append(f.calls, a2aRunCall{agentName: agentName, workspaceID: ctxInfo.GetWorkspaceId(), appName: ctxInfo.GetChannelName()})
 	return "reply from " + agentName, nil
 }
 
@@ -249,7 +251,7 @@ func TestA2AWorkspace_TaskSendSameWorkspace(t *testing.T) {
 			if errMsg, reply := rpcOutcome(t, w); errMsg != "" || reply != "reply from alpha" {
 				t.Fatalf("outcome = (%q, %q), want reply from alpha", errMsg, reply)
 			}
-			want := []a2aRunCall{{agentName: "alpha", workspaceID: "ws-a"}}
+			want := []a2aRunCall{{agentName: "alpha", workspaceID: "ws-a", appName: "a2a:ws-a:alpha"}}
 			if got := rn.recorded(); len(got) != 1 || got[0] != want[0] {
 				t.Fatalf("runner calls = %+v, want %+v", got, want)
 			}
@@ -294,7 +296,7 @@ func TestA2AWorkspace_SameAgentIDRoutesToOwnWorkspace(t *testing.T) {
 		if len(calls) != before+1 {
 			t.Fatalf("%s/%s runner calls = %d, want %d", tc.token, tc.workspace, len(calls), before+1)
 		}
-		if last := calls[len(calls)-1]; last.agentName != tc.wantName || last.workspaceID != tc.wantWS {
+		if last := calls[len(calls)-1]; last.agentName != tc.wantName || last.workspaceID != tc.wantWS || !strings.Contains(last.appName, tc.wantWS) {
 			t.Fatalf("%s/%s dispatched %+v, want agent %q in %q", tc.token, tc.workspace, last, tc.wantName, tc.wantWS)
 		}
 	}

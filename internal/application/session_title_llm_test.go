@@ -28,9 +28,9 @@ type fakeAgentInfo struct {
 	agentType   agentsv1.AgentType
 }
 
-func (f *fakeTitleResolver) GetAgentMeta(name string) (string, string, agentsv1.AgentType, bool) {
+func (f *fakeTitleResolver) GetAgentMeta(workspaceID, name string) (string, string, agentsv1.AgentType, bool) {
 	a, ok := f.agents[name]
-	if !ok {
+	if !ok || workspaceID != "" && a.workspaceID != workspaceID {
 		return "", "", agentsv1.AgentType_AGENT_TYPE_UNSPECIFIED, false
 	}
 	return a.model, a.workspaceID, a.agentType, true
@@ -306,7 +306,7 @@ func llmAgentResolver(workspaceID, modelRef string) *fakeTitleResolver {
 
 func TestGenerateLLMTitle_NoResolver(t *testing.T) {
 	g := titleGenerator{}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback when no resolver")
 	}
@@ -317,7 +317,7 @@ func TestGenerateLLMTitle_NoAgentInEvents(t *testing.T) {
 		makeEvent("user", textPart("Hello")),
 	}
 	g := titleGenerator{resolver: &fakeTitleResolver{agents: map[string]fakeAgentInfo{}}}
-	_, ok := g.generate(context.Background(), events, "s1")
+	_, ok := g.generate(context.Background(), "ws1", events, "s1")
 	if ok {
 		t.Fatal("expected fallback when no agent in events")
 	}
@@ -325,7 +325,7 @@ func TestGenerateLLMTitle_NoAgentInEvents(t *testing.T) {
 
 func TestGenerateLLMTitle_NoWorkspace(t *testing.T) {
 	g := titleGenerator{resolver: llmAgentResolver("", "flash")}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback when no workspace")
 	}
@@ -340,7 +340,7 @@ func TestGenerateLLMTitle_NonLLMAgent(t *testing.T) {
 		"workflow-agent": {model: "flash", workspaceID: "ws1", agentType: agentsv1.AgentType_AGENT_TYPE_WORKFLOW},
 	}}
 	g := titleGenerator{resolver: resolver}
-	_, ok := g.generate(context.Background(), events, "s1")
+	_, ok := g.generate(context.Background(), "ws1", events, "s1")
 	if ok {
 		t.Fatal("expected fallback for non-LLM agent")
 	}
@@ -351,7 +351,7 @@ func TestGenerateLLMTitle_UnspecifiedAgentType(t *testing.T) {
 		"agent": {model: "flash", workspaceID: "ws1", agentType: agentsv1.AgentType_AGENT_TYPE_UNSPECIFIED},
 	}}
 	g := titleGenerator{resolver: resolver}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback for AGENT_TYPE_UNSPECIFIED")
 	}
@@ -359,7 +359,7 @@ func TestGenerateLLMTitle_UnspecifiedAgentType(t *testing.T) {
 
 func TestGenerateLLMTitle_NoModel(t *testing.T) {
 	g := titleGenerator{resolver: llmAgentResolver("ws1", "")}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback when no model")
 	}
@@ -370,7 +370,7 @@ func TestGenerateLLMTitle_ProviderListError(t *testing.T) {
 		resolver:       llmAgentResolver("ws1", "flash"),
 		providerLister: &fakeProviderLister{err: errors.New("db error")},
 	}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback on provider list error")
 	}
@@ -382,7 +382,7 @@ func TestGenerateLLMTitle_EmptyInput(t *testing.T) {
 		makeEvent("agent", funcCallPart("analyze")),
 	}
 	g := titleGenerator{resolver: llmAgentResolver("ws1", "flash")}
-	_, ok := g.generate(context.Background(), events, "s1")
+	_, ok := g.generate(context.Background(), "ws1", events, "s1")
 	if ok {
 		t.Fatal("expected fallback on empty input")
 	}
@@ -398,7 +398,7 @@ func TestGenerateLLMTitle_UnresolvedModelNeverCallsProvider(t *testing.T) {
 		providerLister: &fakeProviderLister{providers: map[string][]*agentsv1.ModelProvider{"ws1": {}}},
 		resolveModel:   resolve.fn,
 	}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback when model does not resolve in workspace")
 	}
@@ -417,7 +417,7 @@ func TestGenerateLLMTitle_Success(t *testing.T) {
 		}},
 		resolveModel: resolve.fn,
 	}
-	title, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	title, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if !ok {
 		t.Fatal("expected successful LLM title")
 	}
@@ -440,7 +440,7 @@ func TestGenerateLLMTitle_NormalizesLongMultilineOutput(t *testing.T) {
 		}},
 		resolveModel: resolve.fn,
 	}
-	title, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	title, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if !ok {
 		t.Fatal("expected successful LLM title")
 	}
@@ -461,7 +461,7 @@ func TestGenerateLLMTitle_ModelCallError(t *testing.T) {
 		}},
 		resolveModel: resolve.fn,
 	}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback on model call error")
 	}
@@ -480,7 +480,7 @@ func TestGenerateLLMTitle_Timeout(t *testing.T) {
 	done := make(chan struct{})
 	var ok bool
 	go func() {
-		_, ok = g.generate(context.Background(), defaultTitleEvents(), "s1")
+		_, ok = g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 		close(done)
 	}()
 	select {
@@ -502,7 +502,7 @@ func TestGenerateLLMTitle_EmptyModelOutput(t *testing.T) {
 		}},
 		resolveModel: resolve.fn,
 	}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if ok {
 		t.Fatal("expected fallback on empty model output")
 	}
@@ -536,7 +536,7 @@ func TestGenerateLLMTitle_DuplicateAliasAcrossWorkspaces(t *testing.T) {
 		resolveModel:   resolve.fn,
 	}
 
-	title, ok := g.generate(context.Background(), events, "s1")
+	title, ok := g.generate(context.Background(), "ws-a", events, "s1")
 	if !ok {
 		t.Fatal("expected successful LLM title")
 	}
@@ -573,7 +573,7 @@ func TestGenerateLLMTitle_WorkspaceIsolation_EmptyWorkspaceFallsBack(t *testing.
 	resolve := &fakeResolve{llm: &fakeLLM{response: textResponse("t")}}
 	g := titleGenerator{resolver: resolver, providerLister: tracking, resolveModel: resolve.fn}
 
-	_, ok := g.generate(context.Background(), events, "s1")
+	_, ok := g.generate(context.Background(), "ws-a", events, "s1")
 	if ok {
 		t.Fatal("expected fallback when the agent's workspace has no matching provider")
 	}
@@ -601,7 +601,7 @@ func TestGenerateLLMTitle_PrefersDedicatedModel(t *testing.T) {
 		chatTitleModel: "cheap-model",
 		resolveModel:   resolve.fn,
 	}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if !ok {
 		t.Fatal("expected successful LLM title")
 	}
@@ -622,7 +622,7 @@ func TestGenerateLLMTitle_AgentModelFallback_WhenDedicatedNotInWorkspace(t *test
 		chatTitleModel: "bad-model",
 		resolveModel:   resolve.fn,
 	}
-	_, ok := g.generate(context.Background(), defaultTitleEvents(), "s1")
+	_, ok := g.generate(context.Background(), "ws1", defaultTitleEvents(), "s1")
 	if !ok {
 		t.Fatal("expected successful LLM title via agent model")
 	}
@@ -755,4 +755,22 @@ type trackingProviderLister struct {
 func (t *trackingProviderLister) ListModelProviders(ctx context.Context, workspaceID string) ([]*agentsv1.ModelProvider, error) {
 	t.queriedWorkspace = workspaceID
 	return t.inner.ListModelProviders(ctx, workspaceID)
+}
+
+// A session belongs to a workspace. The agent of the same name in another one
+// says nothing about it.
+func TestGenerateLLMTitle_AsksForTheAgentOfTheSessionsWorkspace(t *testing.T) {
+	g := titleGenerator{
+		resolver: llmAgentResolver("ws-other", "flash"),
+		providerLister: &fakeProviderLister{providers: map[string][]*agentsv1.ModelProvider{
+			"ws-other": {providerWithAlias("p", "flash", "m")},
+		}},
+		resolveModel: (&fakeResolve{llm: &fakeLLM{response: textResponse("t")}}).fn,
+	}
+	if title, ok := g.generate(t.Context(), "ws1", defaultTitleEvents(), "s1"); ok {
+		t.Errorf("the title %q came from another workspace's model", title)
+	}
+	if _, ok := g.generate(t.Context(), "ws-other", defaultTitleEvents(), "s1"); !ok {
+		t.Error("no title in the agent's own workspace")
+	}
 }
