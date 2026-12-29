@@ -996,8 +996,8 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		// The Linear webhook is public and signed by Linear (ADR-0015).
 		httpHandler.NewLinearWebhookHandler(&handlers.linearReceiver).Register(r)
 
-		webhookHandler := httpHandler.NewWebhookHandler(repoBindingSvcServer)
-		r.POST("/api/webhooks/repository/:workspace_id", webhookHandler.Handle)
+		// The repository webhook is public and signed by the Git host.
+		httpHandler.NewWebhookHandler(repoBindingSvcServer).Register(r)
 	}
 
 	return router, handlers

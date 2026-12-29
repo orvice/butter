@@ -6,15 +6,18 @@ package application
 // escape through responses or persisted models).
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -1695,15 +1698,34 @@ func TestConfigureWebhookSecret(t *testing.T) {
 	mac := hmac.New(sha256.New, []byte(resp.Msg.GetWebhookSecret()))
 	mac.Write(body)
 	sig := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-	if !fx.svc.VerifyWebhookSignature(context.Background(), "ws-a", body, sig, "") {
+	secret := resp.Msg.GetWebhookSecret()
+	verify := func(ws string, body io.Reader, signature, token string) bool {
+		ok, err := fx.svc.VerifyWebhookSignature(context.Background(), ws, body, signature, token)
+		if err != nil {
+			t.Fatalf("VerifyWebhookSignature: %v", err)
+		}
+		return ok
+	}
+	if !verify("ws-a", bytes.NewReader(body), sig, "") {
 		t.Fatal("valid GitHub HMAC should verify")
 	}
-	if fx.svc.VerifyWebhookSignature(context.Background(), "ws-a", body, "sha256=bad", "") {
+	if verify("ws-a", bytes.NewReader(body), "sha256=bad", "") {
 		t.Fatal("bad HMAC should fail")
+	}
+	if verify("ws-a", bytes.NewReader(body), "sha256=bad", secret) {
+		t.Fatal("a token should not make up for a bad HMAC")
+	}
+	// Anybody can send these, so their body is left alone.
+	unread := iotest.ErrReader(errors.New("the body was read"))
+	if verify("ws-a", unread, "", "") || verify("ws-b", unread, sig, "") || verify("ws-a", unread, "", "bad") {
+		t.Fatal("no signature, no binding and a bad token should fail")
+	}
+	if ok, err := fx.svc.VerifyWebhookSignature(context.Background(), "ws-a", unread, sig, ""); ok || err == nil {
+		t.Fatalf("a body that cannot be read = %v, %v", ok, err)
 	}
 
 	// Verify GitLab-style token verification.
-	if !fx.svc.VerifyWebhookSignature(context.Background(), "ws-a", body, "", resp.Msg.GetWebhookSecret()) {
+	if !verify("ws-a", unread, "", secret) {
 		t.Fatal("valid GitLab token should verify")
 	}
 }

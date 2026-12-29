@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -168,6 +169,27 @@ func usePostgres(t *testing.T, cfg object) {
 		"driver": "postgres", "host": parsed.Hostname(), "port": port, "user": parsed.User.Username(), "password": password,
 		"db_name": name, "ssl_mode": parsed.Query().Get("sslmode"),
 	}}
+}
+
+// configure returns the configuration of a program with an administrator, on a
+// PostgreSQL database of its own.
+func configure(t *testing.T, objects string, more object) object {
+	t.Helper()
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" {
+		t.Skip("REDIS_ADDR is required for the end-to-end test")
+	}
+	cfg := object{
+		"redis_addr":  redisAddr,
+		"store":       object{"s3": object{"main": object{"endpoint": objects, "ak": "a", "sk": "s", "region": "us-east-1", "bucket": "bucket", "use_path_style": true}}},
+		"sessions":    object{"s3_bucket": "main", "key_prefix": "sessions"},
+		"skills":      object{"s3_bucket": "main", "key_prefix": "skills"},
+		"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
+		"auth":        object{"initial_admin_username": "admin", "initial_admin_password": "e2e-password", "session_ttl": "1h"},
+	}
+	maps.Copy(cfg, more)
+	usePostgres(t, cfg)
+	return cfg
 }
 
 func useMongo(t *testing.T, cfg object) *mongo.Database {

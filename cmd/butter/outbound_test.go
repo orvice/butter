@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -91,22 +90,11 @@ func TestEveryAddressOfTheAPIIsSortedOut(t *testing.T) {
 // server here listens on one port, which is out of bounds as 127.0.0.1 and
 // allowed as localhost.
 func TestOutboundAddresses(t *testing.T) {
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		t.Skip("REDIS_ADDR is required for the end-to-end test")
-	}
 	objects, model := s3fake.New(t), openaifake.New(t)
-	cfg := object{
-		"redis_addr":  redisAddr,
-		"store":       object{"s3": object{"main": object{"endpoint": objects.URL(), "ak": "a", "sk": "s", "region": "us-east-1", "bucket": "bucket", "use_path_style": true}}},
-		"sessions":    object{"s3_bucket": "main", "key_prefix": "sessions"},
-		"skills":      object{"s3_bucket": "main", "key_prefix": "skills"},
-		"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
-		"auth":        object{"initial_admin_username": "admin", "initial_admin_password": "e2e-password", "session_ttl": "1h"},
-		"mcp_oauth":   object{"encryption_key": "0123456789abcdef0123456789abcdef", "callback_base_url": "http://localhost", "allow_insecure_http": true},
-		"outbound":    object{"allow": []string{"localhost"}},
-	}
-	usePostgres(t, cfg)
+	cfg := configure(t, objects.URL(), object{
+		"mcp_oauth": object{"encryption_key": "0123456789abcdef0123456789abcdef", "callback_base_url": "http://localhost", "allow_insecure_http": true},
+		"outbound":  object{"allow": []string{"localhost"}},
+	})
 	s := launch(t, cfg)
 	s.ready(t)
 	s.login(t)

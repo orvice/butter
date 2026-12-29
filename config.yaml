@@ -182,6 +182,9 @@ git:
   encryption_key: "0123456789abcdef0123456789abcdef"
   max_file_bytes: 262144                 # 256 KiB; 0 = use default
   max_workspace_cache_bytes: 20971520   # 20 MiB; 0 = use default
+  # The address of this server as the Git host reaches it. It is part of the
+  # webhook address that Butter shows for a repository binding.
+  # webhook_base_url: "https://butter.example.com"
 
 # Langfuse observability (optional — disabled when keys are empty)
 langfuse:
