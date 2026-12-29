@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	"go.orx.me/apps/butter/internal/service"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -89,6 +91,24 @@ func TestStatusHandler_Status(t *testing.T) {
 		body.Storage.Collections.RemoteAgents != 1 ||
 		body.Storage.Collections.Channels != 1 {
 		t.Fatalf("collections = %+v, want all counts 1", body.Storage.Collections)
+	}
+}
+
+// The counts are of all workspaces together.
+func TestStatusHandler_CountsAreForAdmins(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	store := &statusStore{Store: configmemory.New()}
+	seedStatusStore(t, store)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(auth.WithAuthenticated(c.Request.Context(), &agentsv1.User{Id: "alice"}, nil))
+	})
+	NewStatusHandler(service.NewStatusService(&config.AppConfig{StorageBackend: "memory"}, store)).Register(r)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/status", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"active_backend":"memory"`) || strings.Contains(w.Body.String(), "collections") {
+		t.Fatalf("status = %d %s, want the backend without any counts", w.Code, w.Body.String())
 	}
 }
 

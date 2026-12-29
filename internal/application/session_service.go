@@ -109,6 +109,7 @@ type SessionServiceServer struct {
 	titleStore      SessionTitleStore
 	wsStore         WorkspaceSessionStore
 	wsRepo          workspacerepo.Repository
+	users           auth.UserRepository
 	readStore       SessionReadStore
 	invRepo         invocation.Repository
 	inputPartRepo   inputpart.Repository

@@ -12,6 +12,7 @@ import (
 	"google.golang.org/genai"
 
 	"go.orx.me/apps/butter/internal/repo/auth"
+	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
 	workspacememory "go.orx.me/apps/butter/internal/repo/workspace/memory"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	"go.orx.me/apps/butter/internal/workspace"
@@ -286,12 +287,24 @@ func TestSessionAccess_CreateSession(t *testing.T) {
 		{aliceNoHeader, "alice", true},
 		{aliceNoHeader, "bob", false},
 		{olgaInA, "bob", true},
+		{olgaInA, "customer-42", true},
+		{olgaInA, "eve", false},
+		{tokenA, "bob", true},
 		{tokenA, "customer-42", true},
+		{tokenA, "eve", false},
 		{globalAdmin, "bob", true},
 		{headerOnly, "bob", false},
 	}
+	// Eve is a user, too, but in neither workspace.
+	users := authmemory.New()
+	for _, id := range []string{"olga", "adam", "alice", "bob", "eve"} {
+		if err := users.CreateUser(t.Context(), &agentsv1.User{Id: id, Username: id}, ""); err != nil {
+			t.Fatalf("seed user: %v", err)
+		}
+	}
 	for _, tc := range cases {
 		fx := newSessionPolicyFixture(t)
+		fx.svc.SetUserRepo(users)
 		_, err := fx.svc.CreateSession(tc.caller.ctx(), connect.NewRequest(&agentsv1.CreateSessionRequest{
 			AppName: "web-chat", UserId: tc.user, SessionId: "s-new",
 		}))
