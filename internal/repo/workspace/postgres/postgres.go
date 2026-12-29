@@ -4,10 +4,12 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/ent"
+	entapitoken "go.orx.me/apps/butter/internal/ent/apitoken"
 	entworkspace "go.orx.me/apps/butter/internal/ent/workspace"
 	entmember "go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/postgres"
@@ -121,9 +123,20 @@ func (s *Store) UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*a
 	return toWorkspace(row), nil
 }
 
-// DeleteWorkspace removes the memberships through their foreign key.
+// DeleteWorkspace removes the memberships through their foreign key, and the
+// tokens at once: they are the only other way into the workspace. The janitor
+// erases the rest if the caller does not get to it.
 func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
-	if err := s.client.Workspace.DeleteOneID(id).Exec(ctx); err != nil {
+	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+		if err := tx.Workspace.DeleteOneID(id).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.APIToken.Delete().Where(entapitoken.WorkspaceID(id)).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.WorkspaceDeletion.Create().SetID(id).SetDeletedAt(time.Now()).Exec(ctx)
+	})
+	if err != nil {
 		return mapError("delete workspace", err)
 	}
 	return nil

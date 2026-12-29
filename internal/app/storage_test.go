@@ -42,7 +42,7 @@ func TestMemoryStorageIsCompleteWithoutMongo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openStorage: %v", err)
 	}
-	checkComplete(t, st, "inputPartRepo", "probe")
+	checkComplete(t, st, "inputPartRepo", "probe", "eraseRows")
 }
 
 func TestPostgresStorageIsComplete(t *testing.T) {
@@ -82,7 +82,7 @@ func TestPostgresCleanupFollowsTheRetentionSettings(t *testing.T) {
 	}
 	always := []string{
 		"expired automation runs", "expired linear processing records", "expired plane diagnostics",
-		"expired telegram processing records", "session attachments",
+		"expired telegram processing records", "session attachments", "data of deleted workspaces",
 	}
 	ofRuns := []string{
 		"expired invocations", "expired plane deliveries", "expired plane processing records", "expired plane progress", "expired plane run claims",

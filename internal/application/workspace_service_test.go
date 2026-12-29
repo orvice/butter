@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"strings"
 	"sync"
@@ -242,6 +243,41 @@ func TestWorkspaceService_DeleteWorkspace_MemberDenied(t *testing.T) {
 	// Verify workspace still exists.
 	if _, err := repo.GetWorkspace(context.Background(), "ws-a"); err != nil {
 		t.Fatalf("workspace was deleted despite denial: %v", err)
+	}
+}
+
+func TestWorkspaceService_DeleteWorkspaceErasesIt(t *testing.T) {
+	for name, failure := range map[string]error{"completely": nil, "in part": errors.New("a store is out of reach")} {
+		t.Run(name, func(t *testing.T) {
+			repo := newFakeWorkspaceRepo()
+			repo.seed()
+			svc := NewWorkspaceServiceServer(repo)
+			var erased []string
+			svc.SetEraser(func(ctx context.Context, id string) error {
+				if _, err := repo.GetWorkspace(ctx, id); !errors.Is(err, workspacerepo.ErrNotFound) {
+					t.Errorf("the workspace is still there while its data is erased: %v", err)
+				}
+				if _, bounded := ctx.Deadline(); !bounded || ctx.Err() != nil {
+					t.Errorf("the erasure ends with the request (%v) or never", ctx.Err())
+				}
+				erased = append(erased, id)
+				return failure
+			})
+			_, _ = svc.DeleteWorkspace(ctxAsUser("user", "u-member"), connect.NewRequest(&agentsv1.DeleteWorkspaceRequest{Id: "ws-a"}))
+			_, _ = svc.DeleteWorkspace(ctxAsUser("admin", "root"), connect.NewRequest(&agentsv1.DeleteWorkspaceRequest{Id: "no-such-workspace"}))
+			if len(erased) > 0 {
+				t.Fatalf("%v was erased, but not deleted", erased)
+			}
+			// The caller went away meanwhile.
+			ctx, cancel := context.WithCancel(ctxAsUser("user", "u-owner"))
+			cancel()
+			if _, err := svc.DeleteWorkspace(ctx, connect.NewRequest(&agentsv1.DeleteWorkspaceRequest{Id: "ws-a"})); err != nil {
+				t.Errorf("DeleteWorkspace: %v", err)
+			}
+			if len(erased) != 1 || erased[0] != "ws-a" {
+				t.Errorf("erased %v, want ws-a", erased)
+			}
+		})
 	}
 }
 

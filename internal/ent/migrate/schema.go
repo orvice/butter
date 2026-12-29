@@ -1353,6 +1353,17 @@ var (
 		Columns:    WorkspacesColumns,
 		PrimaryKey: []*schema.Column{WorkspacesColumns[0]},
 	}
+	// WorkspaceDeletionsColumns holds the columns for the "workspace_deletions" table.
+	WorkspaceDeletionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "deleted_at", Type: field.TypeTime},
+	}
+	// WorkspaceDeletionsTable holds the schema information for the "workspace_deletions" table.
+	WorkspaceDeletionsTable = &schema.Table{
+		Name:       "workspace_deletions",
+		Columns:    WorkspaceDeletionsColumns,
+		PrimaryKey: []*schema.Column{WorkspaceDeletionsColumns[0]},
+	}
 	// WorkspaceMembersColumns holds the columns for the "workspace_members" table.
 	WorkspaceMembersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1467,6 +1478,7 @@ var (
 		WorkStationScopesTable,
 		WorkStationSnapshotsTable,
 		WorkspacesTable,
+		WorkspaceDeletionsTable,
 		WorkspaceMembersTable,
 		WorkspaceMemoryConfigsTable,
 		WorkspaceRepoBindingsTable,
@@ -1621,6 +1633,9 @@ func init() {
 	}
 	WorkspacesTable.Annotation = &entsql.Annotation{
 		Table: "workspaces",
+	}
+	WorkspaceDeletionsTable.Annotation = &entsql.Annotation{
+		Table: "workspace_deletions",
 	}
 	WorkspaceMembersTable.ForeignKeys[0].RefTable = WorkspacesTable
 	WorkspaceMembersTable.Annotation = &entsql.Annotation{

@@ -396,6 +396,11 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		h.workspaceRepo.Store(result.WorkspaceRepo)
 		if h.workspaceSvcServer != nil {
 			h.workspaceSvcServer.SetRepo(result.WorkspaceRepo)
+			if result.eraseWorkspace != nil {
+				h.workspaceSvcServer.SetEraser(func(ctx context.Context, id string) error {
+					return h.eraseWorkspace(ctx, id, result.eraseWorkspace)
+				})
+			}
 		}
 		if h.workspaceMCPSvc != nil {
 			h.workspaceMCPSvc.SetWorkspaceRepo(result.WorkspaceRepo)

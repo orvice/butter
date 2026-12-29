@@ -10,6 +10,8 @@ import {
   AddWorkspaceMemberResponseSchema,
   CreateWorkspaceRequestSchema,
   CreateWorkspaceResponseSchema,
+  DeleteWorkspaceRequestSchema,
+  DeleteWorkspaceResponseSchema,
   ListWorkspaceMembersResponseSchema,
   ListWorkspacesResponseSchema,
   WorkspaceMemberSchema,
@@ -44,7 +46,11 @@ async function server(
       role: memberRole,
     })
   )
-  const seen = { usersListed: 0, agentsListedIn: [] as string[] }
+  const seen = {
+    usersListed: 0,
+    agentsListedIn: [] as string[],
+    deleted: [] as string[],
+  }
 
   await page.addInitScript(() => {
     localStorage.setItem('butter_token', 'fake-test-token')
@@ -121,6 +127,16 @@ async function server(
           route,
           AddWorkspaceMemberResponseSchema,
           { member }
+        ))
+      }
+      case 'DeleteWorkspace': {
+        const { id } = decode(DeleteWorkspaceRequestSchema, route)
+        seen.deleted.push(id)
+        workspaces.splice(0, Infinity, ...workspaces.filter((w) => w.id !== id))
+        return void (await fulfillProto(
+          route,
+          DeleteWorkspaceResponseSchema,
+          {}
         ))
       }
       case 'ListAgents':
@@ -224,6 +240,35 @@ test('an owner adds a member by username without listing users', async ({
     'Ann'
   )
   expect(seen.usersListed).toBe(0)
+})
+
+test('a workspace is deleted only once its name is typed', async ({ page }) => {
+  const seen = await server(page, { slugs: ['alpha', 'beta'] })
+  await page.goto('/workspaces')
+  const open = page.getByRole('button', { name: 'Delete workspace' })
+  const dialog = page.getByRole('alertdialog', { name: 'Delete workspace' })
+  const name = dialog.getByLabel('Type alpha to confirm')
+  const confirm = dialog.getByRole('button', { name: 'Delete workspace' })
+
+  await open.click()
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(dialog).toContainText('agents, conversations, skills, files')
+  await expect(confirm).toBeDisabled()
+  await name.fill('beta')
+  await name.press('Enter')
+  await expect(confirm).toBeDisabled()
+  await name.fill('alpha')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  expect(seen.deleted).toEqual([])
+
+  await open.click()
+  await expect(name).toHaveValue('')
+  await name.fill('alpha')
+  await name.press('Enter')
+  await expect(dialog).toBeHidden()
+  expect(seen.deleted).toEqual(['id-alpha'])
+  await expect(switcher(page)).toContainText('beta')
 })
 
 test('a member who is not an owner sees the members and cannot change them', async ({

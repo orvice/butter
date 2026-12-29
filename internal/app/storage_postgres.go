@@ -107,12 +107,14 @@ type postgresContent struct {
 func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg *config.AppConfig, content postgresContent) (*storage, []postgres.CleanupTask) {
 	sessions := sessionpostgres.New(client, content.sessions)
 	cryptoKeys := cryptokeypostgres.New(client)
+	workspaces := workspacepostgres.New(client)
 	st := &storage{
 		sessions:               sessions,
 		userRepo:               authpostgres.New(client),
 		tokenRepo:              apitokenpostgres.New(client),
 		invRepo:                invocationpostgres.New(client).WithOwner(owner),
-		wsRepo:                 workspacepostgres.New(client),
+		wsRepo:                 workspaces,
+		eraseRows:              workspaces.EraseWorkspace,
 		oauthRepo:              mcpoauthpostgres.New(client),
 		fileRepo:               agentfilepostgres.New(client, content.agentFiles),
 		skillRepo:              skillpostgres.New(client, content.skills),
@@ -159,5 +161,6 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		telegramprocessingpostgres.CleanupTasks(),
 		linearprocessingpostgres.CleanupTasks(),
 		automationpostgres.CleanupTasks(),
+		[]postgres.CleanupTask{workspaces.CleanupTask(st.eraseWorkspace)},
 	)
 }

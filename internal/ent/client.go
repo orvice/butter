@@ -55,6 +55,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
+	"go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
@@ -165,6 +166,8 @@ type Client struct {
 	WorkStationSnapshot *WorkStationSnapshotClient
 	// Workspace is the client for interacting with the Workspace builders.
 	Workspace *WorkspaceClient
+	// WorkspaceDeletion is the client for interacting with the WorkspaceDeletion builders.
+	WorkspaceDeletion *WorkspaceDeletionClient
 	// WorkspaceMember is the client for interacting with the WorkspaceMember builders.
 	WorkspaceMember *WorkspaceMemberClient
 	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
@@ -228,6 +231,7 @@ func (c *Client) init() {
 	c.WorkStationScope = NewWorkStationScopeClient(c.config)
 	c.WorkStationSnapshot = NewWorkStationSnapshotClient(c.config)
 	c.Workspace = NewWorkspaceClient(c.config)
+	c.WorkspaceDeletion = NewWorkspaceDeletionClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
 	c.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(c.config)
 	c.WorkspaceRepoBinding = NewWorkspaceRepoBindingClient(c.config)
@@ -369,6 +373,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		WorkStationScope:         NewWorkStationScopeClient(cfg),
 		WorkStationSnapshot:      NewWorkStationSnapshotClient(cfg),
 		Workspace:                NewWorkspaceClient(cfg),
+		WorkspaceDeletion:        NewWorkspaceDeletionClient(cfg),
 		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
 		WorkspaceRepoBinding:     NewWorkspaceRepoBindingClient(cfg),
@@ -437,6 +442,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		WorkStationScope:         NewWorkStationScopeClient(cfg),
 		WorkStationSnapshot:      NewWorkStationSnapshotClient(cfg),
 		Workspace:                NewWorkspaceClient(cfg),
+		WorkspaceDeletion:        NewWorkspaceDeletionClient(cfg),
 		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
 		WorkspaceRepoBinding:     NewWorkspaceRepoBindingClient(cfg),
@@ -480,8 +486,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
 		c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
 		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
-		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceMember,
-		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
 	}
@@ -502,8 +508,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
 		c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
 		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
-		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceMember,
-		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -604,6 +610,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WorkStationSnapshot.mutate(ctx, m)
 	case *WorkspaceMutation:
 		return c.Workspace.mutate(ctx, m)
+	case *WorkspaceDeletionMutation:
+		return c.WorkspaceDeletion.mutate(ctx, m)
 	case *WorkspaceMemberMutation:
 		return c.WorkspaceMember.mutate(ctx, m)
 	case *WorkspaceMemoryConfigMutation:
@@ -7069,6 +7077,139 @@ func (c *WorkspaceClient) mutate(ctx context.Context, m *WorkspaceMutation) (Val
 	}
 }
 
+// WorkspaceDeletionClient is a client for the WorkspaceDeletion schema.
+type WorkspaceDeletionClient struct {
+	config
+}
+
+// NewWorkspaceDeletionClient returns a client for the WorkspaceDeletion from the given config.
+func NewWorkspaceDeletionClient(c config) *WorkspaceDeletionClient {
+	return &WorkspaceDeletionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workspacedeletion.Hooks(f(g(h())))`.
+func (c *WorkspaceDeletionClient) Use(hooks ...Hook) {
+	c.hooks.WorkspaceDeletion = append(c.hooks.WorkspaceDeletion, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workspacedeletion.Intercept(f(g(h())))`.
+func (c *WorkspaceDeletionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkspaceDeletion = append(c.inters.WorkspaceDeletion, interceptors...)
+}
+
+// Create returns a builder for creating a WorkspaceDeletion entity.
+func (c *WorkspaceDeletionClient) Create() *WorkspaceDeletionCreate {
+	mutation := newWorkspaceDeletionMutation(c.config, OpCreate)
+	return &WorkspaceDeletionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkspaceDeletion entities.
+func (c *WorkspaceDeletionClient) CreateBulk(builders ...*WorkspaceDeletionCreate) *WorkspaceDeletionCreateBulk {
+	return &WorkspaceDeletionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkspaceDeletionClient) MapCreateBulk(slice any, setFunc func(*WorkspaceDeletionCreate, int)) *WorkspaceDeletionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkspaceDeletionCreateBulk{err: fmt.Errorf("calling to WorkspaceDeletionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkspaceDeletionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkspaceDeletionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkspaceDeletion.
+func (c *WorkspaceDeletionClient) Update() *WorkspaceDeletionUpdate {
+	mutation := newWorkspaceDeletionMutation(c.config, OpUpdate)
+	return &WorkspaceDeletionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkspaceDeletionClient) UpdateOne(_m *WorkspaceDeletion) *WorkspaceDeletionUpdateOne {
+	mutation := newWorkspaceDeletionMutation(c.config, OpUpdateOne, withWorkspaceDeletion(_m))
+	return &WorkspaceDeletionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkspaceDeletionClient) UpdateOneID(id string) *WorkspaceDeletionUpdateOne {
+	mutation := newWorkspaceDeletionMutation(c.config, OpUpdateOne, withWorkspaceDeletionID(id))
+	return &WorkspaceDeletionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkspaceDeletion.
+func (c *WorkspaceDeletionClient) Delete() *WorkspaceDeletionDelete {
+	mutation := newWorkspaceDeletionMutation(c.config, OpDelete)
+	return &WorkspaceDeletionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkspaceDeletionClient) DeleteOne(_m *WorkspaceDeletion) *WorkspaceDeletionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkspaceDeletionClient) DeleteOneID(id string) *WorkspaceDeletionDeleteOne {
+	builder := c.Delete().Where(workspacedeletion.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkspaceDeletionDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkspaceDeletion.
+func (c *WorkspaceDeletionClient) Query() *WorkspaceDeletionQuery {
+	return &WorkspaceDeletionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkspaceDeletion},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkspaceDeletion entity by its id.
+func (c *WorkspaceDeletionClient) Get(ctx context.Context, id string) (*WorkspaceDeletion, error) {
+	return c.Query().Where(workspacedeletion.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkspaceDeletionClient) GetX(ctx context.Context, id string) *WorkspaceDeletion {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WorkspaceDeletionClient) Hooks() []Hook {
+	return c.hooks.WorkspaceDeletion
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkspaceDeletionClient) Interceptors() []Interceptor {
+	return c.inters.WorkspaceDeletion
+}
+
+func (c *WorkspaceDeletionClient) mutate(ctx context.Context, m *WorkspaceDeletionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkspaceDeletionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkspaceDeletionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkspaceDeletionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkspaceDeletionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkspaceDeletion mutation op: %q", m.Op())
+	}
+}
+
 // WorkspaceMemberClient is a client for the WorkspaceMember schema.
 type WorkspaceMemberClient struct {
 	config
@@ -7497,7 +7638,7 @@ type (
 		SessionEvent, Skill, SkillResource, TelegramChannel, TelegramDestination,
 		TelegramProcessingRecord, User, WorkStationBudget, WorkStationConnection,
 		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
-		Workspace, WorkspaceMember, WorkspaceMemoryConfig,
+		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
 		WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
@@ -7511,7 +7652,7 @@ type (
 		SessionEvent, Skill, SkillResource, TelegramChannel, TelegramDestination,
 		TelegramProcessingRecord, User, WorkStationBudget, WorkStationConnection,
 		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
-		Workspace, WorkspaceMember, WorkspaceMemoryConfig,
+		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
 		WorkspaceRepoBinding []ent.Interceptor
 	}
 )

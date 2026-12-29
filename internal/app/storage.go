@@ -165,6 +165,10 @@ type storage struct {
 	planeProgressStore   planeprogress.Repository
 	planeDiagnosticStore plane.DiagnosticStore
 
+	// eraseRows deletes what the database holds of a deleted workspace, except
+	// for what sessions, skillRepo and fileRepo hold. The memory backend has none.
+	eraseRows func(ctx context.Context, workspaceID string) error
+
 	// probe is nil when the backend has no database.
 	probe application.StorageProbe
 	close func(context.Context) error
@@ -226,7 +230,8 @@ func openMongoStorage(ctx context.Context, cfg *config.AppConfig, owner string) 
 		return nil, err
 	}
 	st.inputPartRepo = ipMongo
-	st.wsRepo = workspacemongo.New(db)
+	workspaces := workspacemongo.New(db)
+	st.wsRepo, st.eraseRows = workspaces, workspaces.EraseWorkspace
 	st.oauthRepo = mcpoauthmongo.New(db)
 	st.fileRepo = agentfilemongo.New(db, setupAgentFileContentStore(ctx, cfg))
 	st.skillRepo = skillmongo.New(db, setupSkillContentStore(ctx, cfg))

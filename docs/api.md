@@ -4960,7 +4960,20 @@ Updates workspace metadata. The workspace is matched by `workspace.id`.
 POST /api/agents.v1.WorkspaceService/DeleteWorkspace
 ```
 
-Permanently deletes a workspace and removes every `workspace_members` row for that workspace.
+Permanently deletes a workspace with everything in it: members, agents,
+sessions and their messages, skills, files, automations and their runs,
+channels, connections with their credentials, model providers, invocations and
+API and daemon tokens, including what of it is in S3. Only an owner or a global
+admin may. There is no way back.
+
+The workspace and its tokens are gone when the RPC returns, and usually all its
+data: it waits up to 30 seconds for that. On PostgreSQL the cleanup, which runs
+every minute, goes on where this ends, and for a day also deletes what a turn
+that still ran has written since. Linear access tokens are revoked.
+
+What is kept elsewhere stays: memories on a mem0 server, agent content in a Git
+repository, data on a ButterBox, webhooks registered at other services, and
+uploaded avatars.
 
 **Request:** `{ "id": "<workspace-id>" }`
 

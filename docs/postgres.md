@@ -24,7 +24,7 @@
 
 - 直连 PostgreSQL，或使用**会话模式**的连接池。迁移和清理任务使用会话级 advisory lock，
   PgBouncer 的事务模式不支持。
-- S3 账号必须有删除权限，否则删除 Skill 或 Agent 文件会失败，过期会话的图片也清理不掉。
+- S3 账号必须有删除权限，否则删除 Skill、Agent 文件或 workspace 会失败，过期会话的图片也清理不掉。
 
 ## 2. 配置
 
@@ -144,6 +144,10 @@ Plane 后台的 Webhook 地址要改回，Telegram 的 Webhook 会自动改回�
 | Telegram、Linear 处理记录 | 30 天 | 固定 |
 
 不要给桶里的会话图片设置自动过期规则：仍在使用的会话可以比任何固定期限都老。
+
+删除 workspace 时会立即删掉它的全部数据和 S3 文件，不等保留时间到期。`workspace_deletions` 表
+记录最近一天删除的 workspace：没删完的（例如 S3 暂时不可用），以及删除时还在运行的任务事后写入的，
+由每分钟的清理补删。
 
 ### 备份
 

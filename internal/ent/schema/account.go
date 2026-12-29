@@ -61,6 +61,19 @@ func (Workspace) Edges() []ent.Edge {
 	}
 }
 
+// WorkspaceDeletion remembers a workspace that was deleted until all its data is
+// gone, too: some of it is in S3, and what still ran may write more.
+type WorkspaceDeletion struct{ ent.Schema }
+
+func (WorkspaceDeletion) Annotations() []schema.Annotation { return table("workspace_deletions") }
+
+func (WorkspaceDeletion) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").Immutable(), // of the workspace
+		field.Time("deleted_at").Immutable(),
+	}
+}
+
 // WorkspaceMember is one user's role in a workspace.
 type WorkspaceMember struct{ ent.Schema }
 

@@ -106,6 +106,8 @@ type Tx struct {
 	WorkStationSnapshot *WorkStationSnapshotClient
 	// Workspace is the client for interacting with the Workspace builders.
 	Workspace *WorkspaceClient
+	// WorkspaceDeletion is the client for interacting with the WorkspaceDeletion builders.
+	WorkspaceDeletion *WorkspaceDeletionClient
 	// WorkspaceMember is the client for interacting with the WorkspaceMember builders.
 	WorkspaceMember *WorkspaceMemberClient
 	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
@@ -289,6 +291,7 @@ func (tx *Tx) init() {
 	tx.WorkStationScope = NewWorkStationScopeClient(tx.config)
 	tx.WorkStationSnapshot = NewWorkStationSnapshotClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
+	tx.WorkspaceDeletion = NewWorkspaceDeletionClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)
 	tx.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(tx.config)
 	tx.WorkspaceRepoBinding = NewWorkspaceRepoBindingClient(tx.config)

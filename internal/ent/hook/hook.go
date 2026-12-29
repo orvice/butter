@@ -561,6 +561,18 @@ func (f WorkspaceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkspaceMutation", m)
 }
 
+// The WorkspaceDeletionFunc type is an adapter to allow the use of ordinary
+// function as WorkspaceDeletion mutator.
+type WorkspaceDeletionFunc func(context.Context, *ent.WorkspaceDeletionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkspaceDeletionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkspaceDeletionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkspaceDeletionMutation", m)
+}
+
 // The WorkspaceMemberFunc type is an adapter to allow the use of ordinary
 // function as WorkspaceMember mutator.
 type WorkspaceMemberFunc func(context.Context, *ent.WorkspaceMemberMutation) (ent.Value, error)

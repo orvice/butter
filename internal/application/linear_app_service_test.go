@@ -8,6 +8,7 @@ package application
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,7 +18,9 @@ import (
 
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
+	"go.orx.me/apps/butter/internal/linearapi/lineartest"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
+	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	linearmemory "go.orx.me/apps/butter/internal/repo/linear/memory"
 	linearsettingmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
 	workspacememory "go.orx.me/apps/butter/internal/repo/workspace/memory"
@@ -444,5 +447,38 @@ func TestInboundRequiresADurableQueue(t *testing.T) {
 	fx.apps.SetQueueProbe(fx.queue)
 	if _, err := fx.apps.UpdateLinearApp(ownerA(), connect.NewRequest(&agentsv1.UpdateLinearAppRequest{App: update})); err != nil {
 		t.Fatalf("enable with a durable queue: %v", err)
+	}
+}
+
+// The tokens are read before the workspace is erased and revoked afterwards.
+func TestRevokerForOutlivesTheInstallations(t *testing.T) {
+	fx := newLinearFixture(t)
+	linear := lineartest.New(t)
+	fx.apps.SetLinearClient(linear.Client())
+	for ws, ctx := range map[string]context.Context{"ws-a": ownerA(), "ws-b": ctxAs("owner-b", "user", "ws-b")} {
+		app := fx.createApp(t, ctx, &agentsv1.LinearApp{DisplayName: ws, ClientId: "client-" + ws, AgentId: "support"})
+		for _, org := range []string{"one", "two"} {
+			token, err := fx.apps.encryptLinearSecret(ctx, "token", ws+"-"+org)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := fx.repo.UpsertInstallation(ctx, ws, &agentsv1.LinearInstallation{Id: ws + "-" + org, AppId: app.GetId(), OrganizationId: org}, linearrepo.InstallationTokens{AccessToken: token}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	revoke := fx.apps.RevokerFor(t.Context(), "ws-a")
+	apps, err := fx.repo.ListApps(t.Context(), "ws-a")
+	if err != nil || len(apps) != 1 || fx.repo.DeleteApp(t.Context(), "ws-a", apps[0].GetId()) != nil {
+		t.Fatalf("delete the app: %v, %v", apps, err)
+	}
+	if got := linear.Revoked(); len(got) > 0 {
+		t.Errorf("%v were revoked before the workspace was erased", got)
+	}
+	revoke(t.Context())
+	got := linear.Revoked()
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"ws-a-one", "ws-a-two"}) {
+		t.Errorf("revoked %v, want the tokens of ws-a", got)
 	}
 }

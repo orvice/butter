@@ -92,7 +92,7 @@ class _WorkspaceDetailPageState extends State<WorkspaceDetailPage> {
                             final confirmed = await confirmChange(
                               context,
                               'Delete ${space.name}?',
-                              'Permanently removes this Workspace and its memberships. Its resources will no longer be accessible through this Workspace. This cannot be undone. A lost reply does not mean nothing was deleted.',
+                              'Deletes everything in this Workspace for all its members: agents, conversations, skills, files, automations, channels, connections and API tokens. It takes effect at once and cannot be undone. A lost reply does not mean nothing was deleted.',
                               action: 'Delete Workspace',
                             );
                             if (!confirmed || !context.mounted) return;
