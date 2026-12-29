@@ -741,23 +741,12 @@ type scene struct {
 
 func newScene(t *testing.T) *scene {
 	t.Helper()
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		t.Skip("REDIS_ADDR is required for the end-to-end test")
-	}
 	objects, model := s3fake.New(t), openaifake.New(t)
-	cfg := object{
-		"redis_addr":  redisAddr,
-		"store":       object{"s3": object{"main": object{"endpoint": objects.URL(), "ak": "a", "sk": "s", "region": "us-east-1", "bucket": "bucket", "use_path_style": true}}},
-		"sessions":    object{"s3_bucket": "main", "key_prefix": "sessions"},
-		"skills":      object{"s3_bucket": "main", "key_prefix": "skills"},
-		"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
-		"outbound":    object{"allow": []string{"127.0.0.1"}},
-		"auth":        object{"initial_admin_username": "admin", "initial_admin_password": "e2e-password", "session_ttl": "1h"},
-		"git":         object{"encryption_key": "0123456789abcdef0123456789abcdef", "reconcile_interval": "24h"},
-		"mcp_oauth":   object{"encryption_key": "0123456789abcdef0123456789abcdef"},
-	}
-	usePostgres(t, cfg)
+	cfg := configure(t, objects.URL(), object{
+		"outbound":  object{"allow": []string{"127.0.0.1"}},
+		"git":       object{"encryption_key": "0123456789abcdef0123456789abcdef", "reconcile_interval": "24h"},
+		"mcp_oauth": object{"encryption_key": "0123456789abcdef0123456789abcdef"},
+	})
 	admin := launch(t, cfg)
 	admin.ready(t)
 	admin.login(t)

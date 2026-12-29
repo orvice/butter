@@ -308,7 +308,9 @@ func isPublicPath(path string) bool {
 	// Butter session or workspace header.
 	// The Linear webhook likewise carries an App ID and authenticates with
 	// Linear's HMAC signature over the body.
-	return strings.HasPrefix(path, "/api/telegram/webhook/") || strings.HasPrefix(path, linearWebhookPrefix) || strings.HasPrefix(path, "/api/plane/webhook/")
+	// The repository webhook carries a workspace ID and authenticates with the
+	// secret of that workspace's repository binding.
+	return strings.HasPrefix(path, "/api/telegram/webhook/") || strings.HasPrefix(path, linearWebhookPrefix) || strings.HasPrefix(path, "/api/plane/webhook/") || strings.HasPrefix(path, repositoryWebhookPrefix)
 }
 
 func bearerToken(c *gin.Context) (string, bool) {

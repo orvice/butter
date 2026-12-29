@@ -5159,11 +5159,20 @@ Manages the current workspace's repository binding (zero or one per workspace). 
 | `ListRepositoryEntries` | `POST /api/agents.v1.WorkspaceRepoBindingService/ListRepositoryEntries` | Lists cached managed-tree entries |
 | `GetRepositoryFile` | `POST /api/agents.v1.WorkspaceRepoBindingService/GetRepositoryFile` | Reads one cached Markdown file |
 | `PublishWorkspaceRepository` | `POST /api/agents.v1.WorkspaceRepoBindingService/PublishWorkspaceRepository` | Validates and advances the Active Revision |
-| `ConfigureWebhookSecret` | `POST /api/agents.v1.WorkspaceRepoBindingService/ConfigureWebhookSecret` | Generates a repository webhook secret, shown once |
+| `ConfigureWebhookSecret` | `POST /api/agents.v1.WorkspaceRepoBindingService/ConfigureWebhookSecret` | Generates a repository webhook secret, shown once, and returns the `callback_url` for the Git host |
 | `AcceptRepositoryBaseline` | `POST /api/agents.v1.WorkspaceRepoBindingService/AcceptRepositoryBaseline` | Accepts a force-pushed HEAD as the new baseline |
 | `CommitAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/CommitAgentContent` | Commits a validated Agent Content changeset |
 | `RollbackAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/RollbackAgentContent` | Restores content from a published revision |
 | `PurgeAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/PurgeAgentContent` | Permanently removes an Agent's managed files |
+
+**Repository webhook:** `POST /api/webhooks/repository/:workspace_id` takes push events, so that a push is synced at once rather than at the next reconciliation (every 5 minutes by default). It needs no Butter login. The Git host authenticates with the secret of `ConfigureWebhookSecret`: GitHub signs the body with it (`X-Hub-Signature-256`), GitLab sends it as `X-Gitlab-Token`. Set `git.webhook_base_url` in the server configuration, or `callback_url` is only a path.
+
+| Status | Meaning |
+|--------|---------|
+| `200` | Accepted; the sync runs in the background. Pushes that arrive during a sync lead to one more sync after it |
+| `400` | The body could not be read |
+| `403` | Signature or token missing or wrong, or no webhook secret for this workspace |
+| `413` | Larger than 25 MiB |
 
 `WorkspaceRepoBinding` fields:
 

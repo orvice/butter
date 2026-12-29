@@ -336,7 +336,7 @@ func probeOpencodeServer(ctx context.Context, baseURL, username, password string
 		opencodeclient.WithBaseURL(strings.TrimRight(baseURL, "/")),
 		opencodeclient.WithUsername(username),
 		opencodeclient.WithPassword(password),
-		opencodeclient.WithHTTPClient(netguard.Client(5 * time.Second)),
+		opencodeclient.WithHTTPClient(netguard.Client(5*time.Second)),
 	)
 	if err != nil {
 		return agentsv1.RemoteAgentStatus_STATE_ERROR, err.Error()

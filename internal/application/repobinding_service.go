@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"slices"
 	"sort"
@@ -1416,42 +1417,38 @@ func (s *RepoBindingServiceServer) ConfigureWebhookSecret(ctx context.Context, _
 }
 
 // VerifyWebhookSignature checks a GitHub-style HMAC-SHA256 signature or a
-// GitLab-style secret token header. Returns true if the signature is valid.
-func (s *RepoBindingServiceServer) VerifyWebhookSignature(ctx context.Context, ws string, body []byte, signatureHeader, tokenHeader string) bool {
-	if s.repo == nil {
-		return false
+// GitLab-style secret token header. Returns true if the signature is valid. The
+// endpoint is public, so the body is read only where there is a secret to check
+// it against, and never held in memory. The error is one of reading it.
+func (s *RepoBindingServiceServer) VerifyWebhookSignature(ctx context.Context, ws string, body io.Reader, signatureHeader, tokenHeader string) (bool, error) {
+	if s.repo == nil || signatureHeader == "" && tokenHeader == "" {
+		return false, nil
 	}
 	ciphertext, err := s.repo.GetWebhookSecret(ctx, ws)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	cipher, err := s.cipher()
 	if err != nil {
-		return false
+		return false, nil
 	}
 	secret, err := cipher.Decrypt(ciphertext)
 	if err != nil {
-		return false
+		return false, nil
 	}
-	secretStr := string(secret)
 
 	// GitHub: X-Hub-Signature-256 = sha256=<hex>
 	if signatureHeader != "" {
-		expected := "sha256=" + computeHMACSHA256(secretStr, body)
-		return hmac.Equal([]byte(expected), []byte(signatureHeader))
+		mac := hmac.New(sha256.New, secret)
+		if _, err := io.Copy(mac, body); err != nil {
+			return false, err
+		}
+		expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+		return hmac.Equal([]byte(expected), []byte(signatureHeader)), nil
 	}
 
 	// GitLab: X-Gitlab-Token = <secret>
-	if tokenHeader != "" {
-		return hmac.Equal([]byte(secretStr), []byte(tokenHeader))
-	}
-	return false
-}
-
-func computeHMACSHA256(secret string, body []byte) string {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write(body)
-	return hex.EncodeToString(mac.Sum(nil))
+	return hmac.Equal(secret, []byte(tokenHeader)), nil
 }
 
 // TriggerSyncAndPublish runs a full sync + publication for the workspace.
