@@ -27,7 +27,7 @@ func TestEveryTableOfWorkspacesIsErased(t *testing.T) {
 		return out
 	}
 	covered := append(slices.Clone(erasedTables),
-		"workspace_members",                           // go with the workspace
+		"workspace_members",                                                      // go with the workspace
 		"adk_sessions", "adk_events", "adk_blobs", "skills", "agent_file_spaces", // their stores delete them
 	)
 	for i := 0; i < len(covered); i++ { // also what goes with a row of these

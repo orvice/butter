@@ -58,8 +58,18 @@ func TestSessionIDsBelongToTheWorkspace(t *testing.T) {
 	only(tokens["bob"], "bob", "alice")
 
 	// A global admin reaches the session of the workspace they name, and has to
-	// name one while there are several.
+	// name one while there are several. What they are shown there is what a
+	// request from there means.
 	for _, name := range names {
+		listed, _ := admin.as(admin.token, owners[name].workspace).must(t, "SessionService/ListSessions", `{"page_size":50}`)["sessions"].([]any)
+		if len(listed) != 2 {
+			t.Errorf("an admin in the workspace of %s is shown %d sessions, want 2", name, len(listed))
+		}
+		for _, one := range listed {
+			if ws := at(t, one, "workspace_id"); ws != owners[name].workspace {
+				t.Errorf("an admin in the workspace of %s is shown a session of %s", name, ws)
+			}
+		}
 		if got := admin.as(admin.token, owners[name].workspace).rpc(t, "SessionService/GetSession", "{"+session+"}"); !strings.Contains(got, "first of "+name) {
 			t.Errorf("an admin in the workspace of %s: %.300s", name, got)
 		}
@@ -73,7 +83,7 @@ func TestSessionIDsBelongToTheWorkspace(t *testing.T) {
 		}
 	}
 
-	tokens["alice"].must(t, "SessionService/DeleteSession", "{"+session+"}")
+	admin.as(admin.token, owners["alice"].workspace).must(t, "SessionService/DeleteSession", "{"+session+"}")
 	tokens["alice"].must(t, "SessionService/DeleteSession", `{"app_name":"agui","user_id":"agui-user","session_id":"agui-main"}`)
 	only(tokens["bob"], "bob", "alice")
 	for what, got := range conversations(tokens["alice"]) {

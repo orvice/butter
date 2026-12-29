@@ -70,6 +70,11 @@ Several facts shape the design:
   app. A run on another user's `threadId`, or on the caller's own thread in
   another workspace, is refused with 403 before the stream opens.
 
+  **Amendment (2026-12-30, BUTTER-28).** This now holds within one workspace.
+  The same `threadId` in another workspace is another thread, except on the
+  MongoDB backend. The keys of the lease, the run state, the Run Log and the
+  Invocation's `request_id` start with the workspace.
+
 ## Decision
 
 1. **Detaching is opt-in, per request.**

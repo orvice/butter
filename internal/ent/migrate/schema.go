@@ -888,7 +888,7 @@ var (
 		{Name: "app_name", Type: field.TypeString},
 		{Name: "user_id", Type: field.TypeString},
 		{Name: "session_id", Type: field.TypeString},
-		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString, Collation: "C"},
 		{Name: "title", Type: field.TypeString, Default: ""},
 		{Name: "state", Type: field.TypeJSON},
 		{Name: "exclusive", Type: field.TypeBool},

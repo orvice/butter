@@ -1,8 +1,8 @@
 // Package sessionshare decides who may hold a session ID.
 //
 // Within a workspace, the session store keeps a conversation's events under
-// (app_name, session_id), not per user: every user with a session document under one
-// ID reads and appends the same events. A Telegram Destination session
+// (app_name, session_id), not per user: every user with a session document under
+// one ID reads and appends the same events. A Telegram Destination session
 // relies on that — each member of the chat gets their own document under the
 // Destination's session ID, and together they share one conversation. Session
 // state stays in each member's own document.
@@ -17,7 +17,7 @@ import (
 )
 
 // ErrIDTaken reports that another user already holds the session ID within
-// the app.
+// the workspace and the app.
 var ErrIDTaken = errors.New("session id is held by another user")
 
 type allowKey struct{}

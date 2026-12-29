@@ -27,11 +27,12 @@ const (
 func CardKey(surfaceID string) string { return cardKeyPrefix + surfaceID }
 
 // Binding is the authoritative context a session's UI belongs to. The AG-UI
-// session key is (caller, thread) only — the same caller reusing a threadId
-// under another workspace or agent lands on the same session — so UI state
-// is exposed and accepted only when the request's full context matches the
-// binding recorded when the session was created. A session without a
-// binding predates A2UI and exposes no UI at all.
+// session key is (workspace, caller, thread) only — the same caller reusing a
+// threadId under another agent lands on the same session, and so does one under
+// another workspace on the MongoDB backend — so UI state is exposed and
+// accepted only when the request's full context matches the binding recorded
+// when the session was created. A session without a binding predates A2UI and
+// exposes no UI at all.
 type Binding struct {
 	Principal   string `json:"principal"`
 	WorkspaceID string `json:"workspace_id"`

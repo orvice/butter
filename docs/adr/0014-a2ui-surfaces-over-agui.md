@@ -17,6 +17,8 @@ two meet in Butter:
 - The AG-UI session key is `(caller, "agui-" + threadId)`. Neither the
   workspace nor the agent is part of it, so the same caller reusing a
   `threadId` under another workspace or agent lands on the same session.
+  (Amended 2026-12-30, BUTTER-28: the workspace is part of the key, except on the
+  MongoDB backend. The binding still decides about the agent.)
 - The ADK runner appends every non-partial event to the session before it
   yields it, and a tool's `State().Set` becomes that event's `StateDelta`.
 - Pending Interrupts are derived from session events alone (ADR-0002); there

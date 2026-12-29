@@ -43,7 +43,7 @@ import (
 const aguiRunExtensionKey = "butterRun"
 
 // AGUIRunStateKeyPrefix namespaces the run states recorded next to the AG-UI
-// session leases, keyed like them by caller and thread.
+// session leases, keyed like them by workspace, caller and thread.
 const AGUIRunStateKeyPrefix = "butter:agui:run:session:"
 
 // AGUIDefaultMaxRunDuration bounds a Detached Run when no maximum is

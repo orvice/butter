@@ -22,7 +22,7 @@ func (Session) Fields() []ent.Field {
 		field.String("user_id").Immutable(),
 		field.String("session_id").Immutable(),
 		// Empty for a session created outside any workspace.
-		field.String("workspace_id").Immutable(),
+		field.String("workspace_id").Immutable().Annotations(byteOrder),
 		field.String("title").Default(""),
 		// jsonb, unlike payloads: a turn merges its delta into it in place.
 		field.JSON("state", json.RawMessage{}),

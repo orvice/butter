@@ -1,9 +1,10 @@
 import type { Agent, SessionInfo } from '@/types/api'
 
 // An AG-UI thread is the session `agui-{threadId}` under the ADK app `agui`,
-// keyed by (caller, thread) only. Which workspace and agent a thread belongs
-// to is recorded once, when the handler creates the session, in the hidden
-// A2UI binding (ADR-0014) — the only place the dashboard can read it from.
+// keyed by (workspace, caller, thread) only. Which agent a thread belongs to is
+// recorded once, with the workspace, when the handler creates the session, in
+// the hidden A2UI binding (ADR-0014) — the only place the dashboard can read it
+// from.
 
 export const AGUI_APP_NAME = 'agui'
 // THREAD_PAGE_SIZE is one page of the thread listing, which reads every page.

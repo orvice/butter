@@ -59,6 +59,13 @@ database. The adapters have no code for older record formats.
 **One contract per store.** Every backend passes the same contract suite, and an
 end-to-end test runs the real program on PostgreSQL and on MongoDB.
 
+**Amendment (2026-12-30, BUTTER-28).** Each workspace has session IDs of its own:
+the workspace is part of the key of sessions, messages and attachments.
+`storetest.RunWorkspaces` holds the PostgreSQL and memory stores to that. The
+MongoDB store is the one exception to the common suite. It keeps one session per
+ID for all workspaces, because its stored messages name no workspace and it is
+about to be removed.
+
 MongoDB stays the default, and its implementation stays for one release after
 the switch. It is then removed, together with `inputpart`, which only cleans up
 what a retired feature left there.

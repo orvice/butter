@@ -369,7 +369,9 @@ type sessionListScope struct {
 }
 
 // listScope applies the policy to an unscoped ListSessions. With
-// X-Workspace-ID the listing stays inside that workspace; a member asking
+// X-Workspace-ID the listing stays inside that workspace, for a global admin
+// too: a listed session is then opened or deleted with the same header, and may
+// have a namesake in another workspace. A member asking
 // for every user sees their own sessions, and asking for another person's
 // is refused.
 func (s *SessionServiceServer) listScope(ctx context.Context, appName, userID string) (sessionListScope, error) {
@@ -378,7 +380,7 @@ func (s *SessionServiceServer) listScope(ctx context.Context, appName, userID st
 		return sessionListScope{}, err
 	}
 	if p.admin {
-		return sessionListScope{userID: userID}, nil
+		return sessionListScope{userID: userID, workspaceID: p.wsID}, nil
 	}
 	denied := connect.NewError(connect.CodePermissionDenied, errors.New("cannot list another user's sessions"))
 	if p.wsID == "" {

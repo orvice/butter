@@ -169,7 +169,7 @@ base plugins
 
 logger 与 ContextGuard 都按现有 ADK runtime Agent name 查 policy；default 与 model-overridden Agent 保持同名，因此共享既有 ContextGuard state namespace。logger 不读取或附加 contents、summary、state value、tool/payload。ContextGuard 注册时捕获的默认 LLM 继续承担 summary call；#324 只让 callback-time selected Model 决定 Effective Context Window，不改变 summarizer、session state 或 notifier 语义。
 
-同一 `(channel/app, user, session)` 的 turn 在 Runner 层串行执行，避免 Telegram、RPC 或 automation 同时写入一个 ADK session；不同 session 仍可并行。每个 turn 返回结构化诊断（event count、finish reason、error code），无可见文本时优先渲染 workflow `Event.Output`。Mongo session store 使用完整 `event_json` 保存 ADK event，并兼容读取旧的 `content_json` 文档，确保 workflow Output、Routes、Human Input 和终止元数据在重启后保留。ADK v2.2 起 event 的 JSON 键改为 camelCase（如 `invocationId`），此前写入的文档仍是 Go 字段名（如 `InvocationID`）；`encoding/json` 解码不区分大小写，两种文档都能读回，`event_roundtrip_test.go` 用 v2.1.0 的真实编码覆盖了这一点。
+同一 `(workspace, channel/app, user, session)` 的 turn 在 Runner 层串行执行，避免 Telegram、RPC 或 automation 同时写入一个 ADK session；不同 session 仍可并行。每个 turn 返回结构化诊断（event count、finish reason、error code），无可见文本时优先渲染 workflow `Event.Output`。Mongo session store 使用完整 `event_json` 保存 ADK event，并兼容读取旧的 `content_json` 文档，确保 workflow Output、Routes、Human Input 和终止元数据在重启后保留。ADK v2.2 起 event 的 JSON 键改为 camelCase（如 `invocationId`），此前写入的文档仍是 Go 字段名（如 `InvocationID`）；`encoding/json` 解码不区分大小写，两种文档都能读回，`event_roundtrip_test.go` 用 v2.1.0 的真实编码覆盖了这一点。
 
 ADK 依赖当前为 v2.8.0。OpenAI provider 使用 ADK 原生的 `openaimodel`，由 Provider 配置选择 Responses 或 Chat Completions；v2.1.0 时的 OpenAI 兼容性评估见 `docs/research/adk-go-v2.1-openai.md`。
 

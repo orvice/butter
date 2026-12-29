@@ -880,7 +880,8 @@ client leaves, with a Butter extension next to `butterA2UI`:
   the same one.
 - **Invocation record.** A detached run has its own
   [Invocation](#invocation-object), with `source` `agui-detached`, `app_name`
-  `agui` and the thread-scoped `request_id` `agui:{user}:agui-{threadId}:{runId}`.
+  `agui` and the thread-scoped `request_id`
+  `agui:{workspace}:{user}:agui-{threadId}:{runId}`.
   It goes `QUEUED` → `RUNNING` → `SUCCEEDED`, `FAILED` or `CANCELLED`.
   `CANCELLED` means a person stopped the run (see
   [Stopping a run](#stopping-a-run)). Every operational end is `FAILED`, with
@@ -1218,8 +1219,8 @@ needs the thread's **UI binding**: a session created by the AG-UI endpoint is
 bound to its creator's principal, workspace, `agent_id` and `threadId`. A
 session created before A2UI existed has no binding: the run is plain text chat
 and no UI is exposed or accepted. Reusing a bound `threadId` under another
-workspace or agent is refused before the stream opens (see
-[Sessions](#sessions)).
+agent is refused before the stream opens, and under another workspace it is
+another thread (see [Sessions](#sessions)).
 
 **Events.** Each A2UI message arrives as one AG-UI `CUSTOM` event named
 `butter.a2ui`:
@@ -1400,7 +1401,7 @@ instead:
 
 | Status | `code` | When |
 |---|---|---|
-| `400` | `form_unknown` | unknown, forged or expired form (wrong token, surface or interrupt, or a thread without a UI binding); another user's, workspace's or agent's thread is refused earlier with `403` (see [Sessions](#sessions)) |
+| `400` | `form_unknown` | unknown, forged or expired form (wrong token, surface or interrupt, a thread without a UI binding, or a thread of another workspace); another user's or agent's thread is refused earlier with `403` (see [Sessions](#sessions)) |
 | `409` | `form_answered` | the form was already submitted |
 | `409` | `form_stale` | `revision` is not the form's current one |
 | `422` | `form_invalid` | invalid values, listed per field: `{"error": "…", "code": "form_invalid", "fieldErrors": {"reason": "must be at most 200 characters"}}` |
@@ -3961,7 +3962,8 @@ would show up among that user's own. `InvokeAgent` and `StreamAgent` follow the
 same rules.
 
 `ListSessions` (without `workspace_scoped`) applies the same rules: with
-`X-Workspace-ID` it returns only that workspace's sessions; a member who
+`X-Workspace-ID` it returns only that workspace's sessions, to a global admin
+too, who gets those of all workspaces without the header. A member who
 leaves `user_id` empty gets their own sessions, and one who names another
 person gets `permission_denied`. With `workspace_scoped: true` a person
 always gets their own sessions; admins and API tokens may name any

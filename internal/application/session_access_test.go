@@ -160,14 +160,15 @@ type sessionCaller struct {
 }
 
 var (
-	aliceInA      = sessionCaller{"member alice in ws-a", func() context.Context { return testPersonContext("ws-a", "alice") }}
-	aliceNoHeader = sessionCaller{"member alice without header", func() context.Context { return testPersonContext("", "alice") }}
-	olgaInA       = sessionCaller{"owner olga in ws-a", func() context.Context { return testPersonContext("ws-a", "olga") }}
-	adamInA       = sessionCaller{"admin adam in ws-a", func() context.Context { return testPersonContext("ws-a", "adam") }}
-	olgaNoHeader  = sessionCaller{"owner olga without header", func() context.Context { return testPersonContext("", "olga") }}
-	tokenA        = sessionCaller{"API token of ws-a", func() context.Context { return testAPITokenContext("ws-a") }}
-	globalAdmin   = sessionCaller{"global admin", testGlobalAdminContext}
-	anonymous     = sessionCaller{"anonymous", context.Background}
+	aliceInA       = sessionCaller{"member alice in ws-a", func() context.Context { return testPersonContext("ws-a", "alice") }}
+	aliceNoHeader  = sessionCaller{"member alice without header", func() context.Context { return testPersonContext("", "alice") }}
+	olgaInA        = sessionCaller{"owner olga in ws-a", func() context.Context { return testPersonContext("ws-a", "olga") }}
+	adamInA        = sessionCaller{"admin adam in ws-a", func() context.Context { return testPersonContext("ws-a", "adam") }}
+	olgaNoHeader   = sessionCaller{"owner olga without header", func() context.Context { return testPersonContext("", "olga") }}
+	tokenA         = sessionCaller{"API token of ws-a", func() context.Context { return testAPITokenContext("ws-a") }}
+	globalAdmin    = sessionCaller{"global admin", testGlobalAdminContext}
+	globalAdminInA = sessionCaller{"global admin in ws-a", func() context.Context { return workspace.WithID(testGlobalAdminContext(), "ws-a") }}
+	anonymous      = sessionCaller{"anonymous", context.Background}
 	// A workspace header alone, without a user or an API token, is not an
 	// identity.
 	headerOnly = sessionCaller{"workspace header only", func() context.Context { return workspace.WithID(context.Background(), "ws-a") }}
@@ -334,6 +335,8 @@ func TestSessionAccess_ListSessions(t *testing.T) {
 		{caller: olgaNoHeader, user: "bob", denied: true},
 		{caller: tokenA, want: []string{"s-alice", "s-bob", "s-cron"}},
 		{caller: globalAdmin, want: []string{"s-alice", "s-bob", "s-cron", "s-alice-b", "s-legacy"}},
+		{caller: globalAdminInA, want: []string{"s-alice", "s-bob", "s-cron"}},
+		{caller: globalAdminInA, user: "alice", want: []string{"s-alice"}},
 		{caller: anonymous, denied: true},
 		{caller: headerOnly, denied: true},
 	}

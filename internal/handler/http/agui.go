@@ -46,7 +46,7 @@ const aguiAppName = "agui"
 const aguiRequestInputPayloadKey = "payload"
 
 // AGUISessionLeaseKeyPrefix namespaces the Redis leases that serialize AG-UI
-// runs per (caller, thread) across Pods.
+// runs per (workspace, caller, thread) across Pods.
 const AGUISessionLeaseKeyPrefix = "butter:agui:lease:session:"
 
 // AGUISessionLeaseTTL bounds how long a crashed Pod blocks one AG-UI thread.
@@ -372,8 +372,8 @@ func (h *AGUIHandler) RunAgent(c *gin.Context) {
 		"detached", rc.detach,
 	)
 
-	// One turn per (caller, thread) at a time across the whole fleet. The
-	// lease is taken before the stream opens so a busy thread is an HTTP
+	// One turn per (workspace, caller, thread) at a time across the whole
+	// fleet. The lease is taken before the stream opens so a busy thread is an HTTP
 	// error the client can retry, not a stream that dies mid-run, and every
 	// check that reads the session runs under it.
 	run, ok := h.beginRun(c, rc)

@@ -23,6 +23,8 @@ DROP INDEX "session_app_name_session_id";
 DROP INDEX "session_app_name_user_id_session_id";
 -- drop index "session_exclusive_holder" from table: "adk_sessions"
 DROP INDEX "session_exclusive_holder";
+-- modify "adk_sessions" table, by hand: the generator does not see a changed collation
+ALTER TABLE "adk_sessions" ALTER COLUMN "workspace_id" TYPE character varying COLLATE "C";
 -- create index "session_app_name_user_id_session_id" to table: "adk_sessions"
 CREATE INDEX "session_app_name_user_id_session_id" ON "adk_sessions" ("app_name", "user_id", "session_id");
 -- create index "session_exclusive_holder" to table: "adk_sessions"
@@ -37,6 +39,8 @@ DROP INDEX "session_workspace_id_app_name_session_id_user_id";
 DROP INDEX "session_exclusive_holder";
 -- reverse: create index "session_app_name_user_id_session_id" to table: "adk_sessions"
 DROP INDEX "session_app_name_user_id_session_id";
+-- reverse: modify "adk_sessions" table
+ALTER TABLE "adk_sessions" ALTER COLUMN "workspace_id" TYPE character varying COLLATE "default";
 -- reverse: drop index "session_exclusive_holder" from table: "adk_sessions"
 CREATE UNIQUE INDEX "session_exclusive_holder" ON "adk_sessions" ("app_name", "session_id") WHERE exclusive;
 -- reverse: drop index "session_app_name_user_id_session_id" from table: "adk_sessions"
