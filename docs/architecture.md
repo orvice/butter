@@ -503,7 +503,7 @@ installation 标为 `NEEDS_REINSTALL`，之后快速失败、不再联系 Linear
 HTTP handler 位于 `internal/handler/http`：
 
 - `GET /ping`：健康检查，不需要 Bearer token。
-- `GET /status`：运行时状态，返回当前配置存储 backend 和配置集合数量。
+- `GET /status`：运行时状态，返回当前配置存储 backend；配置集合数量是所有 workspace 的合计，只返回给全局管理员。
 - `GET /a2a/:agent_ref/.well-known/agent.json`：A2A agent card；`:agent_ref` **即** agent_id（legacy name 匹配已移除），仅对有 agent_id 且 `enable_a2a: true` 的 agent 开放，agent card 广告 agent_id URL。
 - `POST /a2a/:agent_ref`：A2A JSON-RPC task send。
 - `GET /api/v1/models` / `POST /api/v1/chat/completions`：OpenAI 兼容 API，`model` 字段**即** agent_id（legacy name 查找已移除），仅对 `enable_openai_api: true` 的 agent 开放；`/v1/models` 只列出有 agent_id 的 agent。

@@ -30,6 +30,11 @@ import (
 //   - a workspace API token: every session in its workspace (only owners
 //     and admins can mint one).
 //
+// Who may start sessions for others may only do so for the workspace's members
+// and for user IDs that are no Butter user's, such as those of an app on top of
+// Butter: anybody can own a workspace, and a session shows up in the lists of
+// the user it names.
+//
 // Without X-Workspace-ID a non-admin reaches only their own sessions. A
 // denied read or change answers NotFound, so a session's existence is never
 // revealed; creating a session for someone else answers PermissionDenied.
@@ -72,6 +77,33 @@ func sessionPrincipalFrom(ctx context.Context) (sessionPrincipal, error) {
 
 func (p sessionPrincipal) owns(userID string) bool {
 	return p.userID != "" && p.userID == userID
+}
+
+// SetUserRepo wires the users, to tell a Butter user's ID from any other.
+func (s *SessionServiceServer) SetUserRepo(users auth.UserRepository) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.users = users
+}
+
+// isOutsider reports whether userID is a Butter user who does not belong to the
+// workspace.
+func (s *SessionServiceServer) isOutsider(ctx context.Context, wsID, userID string) (bool, error) {
+	s.mu.RLock()
+	users, workspaces := s.users, s.wsRepo
+	s.mu.RUnlock()
+	if users == nil {
+		return false, nil // nobody signs in
+	}
+	found, err := users.GetUsers(ctx, []string{userID})
+	if err != nil || len(found) == 0 {
+		return false, err
+	}
+	if workspaces == nil {
+		return true, nil
+	}
+	member, err := workspaces.IsMember(ctx, wsID, userID)
+	return !member, err
 }
 
 // SetWorkspaceRepo wires workspace memberships, which decide whether a caller
@@ -157,14 +189,23 @@ func (s *SessionServiceServer) authorizeNew(ctx context.Context, userID string) 
 	if err != nil {
 		return err
 	}
-	if p.admin || p.owns(userID) || p.apiToken {
+	if p.admin || p.owns(userID) {
 		return nil
 	}
-	manager, err := s.managesWorkspace(ctx, p)
-	if err != nil {
-		return err
+	allowed := p.apiToken
+	if !allowed {
+		if allowed, err = s.managesWorkspace(ctx, p); err != nil {
+			return err
+		}
 	}
-	if !manager {
+	if allowed {
+		outsider, err := s.isOutsider(ctx, p.wsID, userID)
+		if err != nil {
+			return connectx.InternalWith(err)
+		}
+		allowed = !outsider
+	}
+	if !allowed {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("cannot start a session for another user"))
 	}
 	return nil

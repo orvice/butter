@@ -581,6 +581,7 @@ GET /status
 ```
 
 Returns runtime status for the config storage backend. Requires Bearer token authentication when `apiToken` is configured.
+`collections` counts what all workspaces have together, so only global admins and the root token get it.
 
 **Response:**
 
@@ -3951,7 +3952,11 @@ session the caller may not see answers `not_found`, exactly like a missing
 one. `CreateSession`, and `ReplySession` on a session that does not exist
 yet, may start a session only for the caller's own `user_id` — or for any
 `user_id` as a global admin, a workspace owner/admin, or an API token — and
-otherwise answer `permission_denied`.
+otherwise answer `permission_denied`. An owner, admin or API token may name the
+workspace's members and any ID that is no Butter user's (the users of an app
+built on Butter), but not a Butter user from outside the workspace: the session
+would show up among that user's own. `InvokeAgent` and `StreamAgent` follow the
+same rules.
 
 `ListSessions` (without `workspace_scoped`) applies the same rules: with
 `X-Workspace-ID` it returns only that workspace's sessions; a member who
@@ -5168,7 +5173,7 @@ materializes the Active Revision into database-managed Agent fields and reloads
 the runtime. Without a valid snapshot it refuses by default; callers may choose
 `KEEP_DATABASE` explicitly. Remote Git history is never changed by detaching.
 
-`overlaps[]` lists other workspaces bound to the same effective location (same host, repository, branch, and root path). Overlap is allowed and means those workspaces intentionally share Agent Content.
+`overlaps[]` lists other workspaces bound to the same effective location (same host, repository, branch, and root path). Overlap is allowed and means those workspaces intentionally share Agent Content: a commit is also validated against their agents, and `PurgeAgentContent` refuses while one of their agents still claims the content. Only bindings in the `OK` state count, on either side. Anybody can name a repository, so until `ValidateWorkspaceRepoBinding` found write access, a workspace neither sees the others nor is seen or considered by them.
 
 ### WorkspaceMemoryConfigService
 

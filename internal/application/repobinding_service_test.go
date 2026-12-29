@@ -349,6 +349,23 @@ func validBinding() *agentsv1.WorkspaceRepoBinding {
 	}
 }
 
+// validatedBinding is one whose credential was found to have write access.
+func validatedBinding() *agentsv1.WorkspaceRepoBinding {
+	b := validBinding()
+	b.Status = &agentsv1.RepoBindingStatus{State: agentsv1.RepoBindingConnectionState_REPO_BINDING_CONNECTION_STATE_OK}
+	return b
+}
+
+// validateBinding gives the workspace's binding a credential and checks it.
+func validateBinding(t *testing.T, fx *bindingFixture, ctx context.Context) {
+	t.Helper()
+	setCredential(t, fx, ctx)
+	resp, err := fx.svc.ValidateWorkspaceRepoBinding(ctx, connect.NewRequest(&agentsv1.ValidateWorkspaceRepoBindingRequest{}))
+	if err != nil || !validated(resp.Msg.GetBinding()) {
+		t.Fatalf("ValidateWorkspaceRepoBinding = %v, %v", resp, err)
+	}
+}
+
 func putBinding(t *testing.T, fx *bindingFixture, ctx context.Context) *agentsv1.WorkspaceRepoBinding {
 	t.Helper()
 	resp, err := fx.svc.PutWorkspaceRepoBinding(ctx, connect.NewRequest(&agentsv1.PutWorkspaceRepoBindingRequest{
@@ -630,11 +647,13 @@ func TestRepoBindingValidateFailures(t *testing.T) {
 func TestRepoBindingOverlaps(t *testing.T) {
 	fx := newBindingFixture(t)
 	putBinding(t, fx, ownerCtx())
+	validateBinding(t, fx, ownerCtx())
 	// ws-b binds the same location (global admin acts across workspaces).
 	wsB := auth.WithAdmin(workspace.WithID(context.Background(), "ws-b"))
 	if _, err := fx.svc.PutWorkspaceRepoBinding(wsB, connect.NewRequest(&agentsv1.PutWorkspaceRepoBindingRequest{Binding: validBinding()})); err != nil {
 		t.Fatalf("Put ws-b: %v", err)
 	}
+	validateBinding(t, fx, wsB)
 
 	resp, err := fx.svc.GetWorkspaceRepoBinding(memberCtx(), connect.NewRequest(&agentsv1.GetWorkspaceRepoBindingRequest{}))
 	if err != nil {
@@ -659,6 +678,7 @@ func TestRepoBindingOverlaps(t *testing.T) {
 	if _, err := fx.svc.PutWorkspaceRepoBinding(wsB, connect.NewRequest(&agentsv1.PutWorkspaceRepoBindingRequest{Binding: alias})); err != nil {
 		t.Fatalf("Put ws-b alias: %v", err)
 	}
+	validateBinding(t, fx, wsB)
 	resp, err = fx.svc.GetWorkspaceRepoBinding(memberCtx(), connect.NewRequest(&agentsv1.GetWorkspaceRepoBindingRequest{}))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
@@ -673,12 +693,60 @@ func TestRepoBindingOverlaps(t *testing.T) {
 	if _, err := fx.svc.PutWorkspaceRepoBinding(wsB, connect.NewRequest(&agentsv1.PutWorkspaceRepoBindingRequest{Binding: diff})); err != nil {
 		t.Fatalf("Put ws-b: %v", err)
 	}
+	validateBinding(t, fx, wsB)
 	resp, err = fx.svc.GetWorkspaceRepoBinding(memberCtx(), connect.NewRequest(&agentsv1.GetWorkspaceRepoBindingRequest{}))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if len(resp.Msg.GetOverlaps()) != 0 {
 		t.Fatalf("expected no overlaps, got %v", resp.Msg.GetOverlaps())
+	}
+}
+
+// Anybody can name a repository. That must not tell them who else uses it, nor
+// let them stand in the way of those who do.
+func TestAStrangerWhoNamesTheRepositoryIsNotInvolved(t *testing.T) {
+	fx, _ := newContentEditFixture(t)
+	validateBinding(t, fx, ownerCtx())
+	tombstone(t, fx, "ws-a", "my-agent")
+	for ws, id := range map[string]string{"ws-a": "agent-of-a", "ws-b": "my-agent"} {
+		if _, err := fx.agentRepo.CreateAgent(t.Context(), ws, &agentsv1.Agent{Name: id, AgentId: id, Type: agentsv1.AgentType_AGENT_TYPE_LLM}); err != nil {
+			t.Fatalf("seed %s: %v", id, err)
+		}
+	}
+	stranger := auth.WithAdmin(workspace.WithID(t.Context(), "ws-b"))
+	if _, err := fx.svc.PutWorkspaceRepoBinding(stranger, connect.NewRequest(&agentsv1.PutWorkspaceRepoBindingRequest{Binding: validBinding()})); err != nil {
+		t.Fatalf("Put ws-b: %v", err)
+	}
+	withoutPrompt := func(ctx context.Context, agentID string) []string {
+		t.Helper()
+		resp, err := fx.svc.CommitAgentContent(ctx, connect.NewRequest(&agentsv1.CommitAgentContentRequest{Actions: []*agentsv1.ContentFileAction{{
+			Path: "agents/" + agentID + "/description.md", Operation: agentsv1.ContentFileOperation_CONTENT_FILE_OPERATION_PUT, Content: "x",
+		}}}))
+		if err != nil {
+			return nil // without a credential the commit goes no further
+		}
+		return resp.Msg.GetValidationErrors()
+	}
+
+	for ws, ctx := range map[string]context.Context{"ws-a": ownerCtx(), "ws-b": stranger} {
+		resp, err := fx.svc.GetWorkspaceRepoBinding(ctx, connect.NewRequest(&agentsv1.GetWorkspaceRepoBindingRequest{}))
+		if err != nil || len(resp.Msg.GetOverlaps()) > 0 {
+			t.Errorf("%s: the overlaps are %v, %v", ws, resp.Msg.GetOverlaps(), err)
+		}
+	}
+	if _, err := fx.svc.PurgeAgentContent(ownerCtx(), connect.NewRequest(&agentsv1.PurgeAgentContentRequest{AgentId: "my-agent"})); err != nil {
+		t.Errorf("an agent of the stranger's keeps the owner from purging: %v", err)
+	}
+	if errs := withoutPrompt(stranger, "agent-of-a"); len(errs) > 0 {
+		t.Errorf("the stranger learns of the agents of the other workspace: %v", errs)
+	}
+	if errs := withoutPrompt(ownerCtx(), "my-agent"); len(errs) > 0 {
+		t.Errorf("an agent of the stranger's keeps the owner from committing: %v", errs)
+	}
+	_, err := fx.svc.PurgeAgentContent(stranger, connect.NewRequest(&agentsv1.PurgeAgentContentRequest{AgentId: "agent-of-a"}))
+	if err != nil && strings.Contains(err.Error(), "ws-a") {
+		t.Errorf("the stranger learns who has the agent: %v", err)
 	}
 }
 
@@ -1466,9 +1534,8 @@ func TestSyncAndPublishRefreshesOverlappingWorkspaces(t *testing.T) {
 	if _, err := fx.svc.PutWorkspaceRepoBinding(wsB, connect.NewRequest(&agentsv1.PutWorkspaceRepoBindingRequest{Binding: validBinding()})); err != nil {
 		t.Fatalf("put ws-b binding: %v", err)
 	}
-	if _, err := fx.svc.SetWorkspaceRepoBindingCredential(wsB, connect.NewRequest(&agentsv1.SetWorkspaceRepoBindingCredentialRequest{Pat: testPAT})); err != nil {
-		t.Fatalf("set ws-b credential: %v", err)
-	}
+	validateBinding(t, fx, ownerCtx())
+	validateBinding(t, fx, wsB)
 	if _, err := fx.agentRepo.CreateAgent(context.Background(), "ws-b", &agentsv1.Agent{
 		Name: "My Agent B", AgentId: "my-agent", Type: agentsv1.AgentType_AGENT_TYPE_LLM,
 	}); err != nil {
@@ -2061,11 +2128,12 @@ func TestPurgeAgentContentRefreshesMissingCache(t *testing.T) {
 
 func TestPurgeAgentContentRefusedByOverlappingWorkspace(t *testing.T) {
 	fx, _ := newContentEditFixture(t)
+	validateBinding(t, fx, ownerCtx())
 	tombstone(t, fx, "ws-a", "my-agent")
 
 	// ws-b binds the same repository location and still has an active agent
 	// claiming agents/my-agent, so the purge from ws-a must be refused.
-	if _, err := fx.bindingRepo.Put(context.Background(), "ws-b", validBinding()); err != nil {
+	if _, err := fx.bindingRepo.Put(context.Background(), "ws-b", validatedBinding()); err != nil {
 		t.Fatalf("seed ws-b binding: %v", err)
 	}
 	if _, err := fx.agentRepo.CreateAgent(context.Background(), "ws-b", &agentsv1.Agent{
@@ -2144,7 +2212,8 @@ func TestCommitAgentContentValidationErrors(t *testing.T) {
 
 func TestCommitAgentContentValidatesOverlappingWorkspaceAgents(t *testing.T) {
 	fx, _ := newContentEditFixture(t)
-	if _, err := fx.bindingRepo.Put(context.Background(), "ws-b", validBinding()); err != nil {
+	validateBinding(t, fx, ownerCtx())
+	if _, err := fx.bindingRepo.Put(context.Background(), "ws-b", validatedBinding()); err != nil {
 		t.Fatalf("seed ws-b binding: %v", err)
 	}
 	if _, err := fx.agentRepo.CreateAgent(context.Background(), "ws-b", &agentsv1.Agent{

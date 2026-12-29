@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	appconfig "go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -36,11 +37,13 @@ type StatusResponse struct {
 }
 
 type StorageStatus struct {
-	ConfiguredBackend string             `json:"configured_backend"`
-	ActiveBackend     string             `json:"active_backend"`
-	Persistent        bool               `json:"persistent"`
-	MongoDatabase     string             `json:"mongo_database,omitempty"`
-	Collections       ConfigEntityCounts `json:"collections"`
+	ConfiguredBackend string `json:"configured_backend"`
+	ActiveBackend     string `json:"active_backend"`
+	Persistent        bool   `json:"persistent"`
+	MongoDatabase     string `json:"mongo_database,omitempty"`
+	// Collections counts what all workspaces have together, so only a global
+	// admin gets it.
+	Collections *ConfigEntityCounts `json:"collections,omitempty"`
 }
 
 type ConfigEntityCounts struct {
@@ -58,42 +61,44 @@ func NewStatusService(cfg *appconfig.AppConfig, store ConfigStatusProvider) *Sta
 }
 
 func (s *StatusService) Status(ctx context.Context) (StatusResponse, error) {
-	agents, err := s.store.ListAgentsAcrossWorkspaces(ctx)
-	if err != nil {
-		return StatusResponse{}, err
-	}
-	mcpServers, err := s.store.ListMCPServersAcrossWorkspaces(ctx)
-	if err != nil {
-		return StatusResponse{}, err
-	}
-	remoteAgents, err := s.store.ListRemoteAgentsAcrossWorkspaces(ctx)
-	if err != nil {
-		return StatusResponse{}, err
-	}
-	channels, err := s.store.ListChannelsAcrossWorkspaces(ctx)
-	if err != nil {
-		return StatusResponse{}, err
-	}
-
 	active := s.store.ActiveBackendName()
 	storage := StorageStatus{
 		ConfiguredBackend: configuredBackend(s.cfg),
 		ActiveBackend:     active,
 		Persistent:        active == "mongo" || active == "postgres",
-		Collections: ConfigEntityCounts{
-			Agents:       len(agents),
-			MCPServers:   len(mcpServers),
-			RemoteAgents: len(remoteAgents),
-			Channels:     len(channels),
-		},
 	}
 	if active == "mongo" || storage.ConfiguredBackend == "mongo" {
 		storage.MongoDatabase = mongoDatabase(s.cfg)
 	}
+	if auth.IsAdmin(ctx) {
+		counts, err := s.counts(ctx)
+		if err != nil {
+			return StatusResponse{}, err
+		}
+		storage.Collections = counts
+	}
+	return StatusResponse{Service: "butter", Storage: storage}, nil
+}
 
-	return StatusResponse{
-		Service: "butter",
-		Storage: storage,
+func (s *StatusService) counts(ctx context.Context) (*ConfigEntityCounts, error) {
+	agents, err := s.store.ListAgentsAcrossWorkspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	mcpServers, err := s.store.ListMCPServersAcrossWorkspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	remoteAgents, err := s.store.ListRemoteAgentsAcrossWorkspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	channels, err := s.store.ListChannelsAcrossWorkspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &ConfigEntityCounts{
+		Agents: len(agents), MCPServers: len(mcpServers), RemoteAgents: len(remoteAgents), Channels: len(channels),
 	}, nil
 }
 

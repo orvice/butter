@@ -377,6 +377,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if h.workspaceSvcServer != nil {
 			h.workspaceSvcServer.SetUserRepo(result.AuthRepo)
 		}
+		if h.sessionSvcServer != nil {
+			h.sessionSvcServer.SetUserRepo(result.AuthRepo)
+		}
 	}
 	if h.authSvcServer != nil {
 		if result.OAuthStateRepo != nil {

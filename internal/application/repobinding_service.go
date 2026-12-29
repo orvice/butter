@@ -363,7 +363,15 @@ func (s *RepoBindingServiceServer) GetWorkspaceRepoBinding(ctx context.Context, 
 // endpoint still overlap) and repositories case-insensitively (GitHub and
 // GitLab paths are case-insensitive); branches and root paths are
 // case-sensitive like git itself.
+//
+// Anybody may bind any repository, so only workspaces whose credential was
+// found to have write access share the location: they could change each other's
+// content anyway. Without that check, naming a repository would be enough to
+// learn who uses it and which agents they have, and to stand in their way.
 func (s *RepoBindingServiceServer) findOverlaps(ctx context.Context, binding *agentsv1.WorkspaceRepoBinding) ([]*agentsv1.RepoBindingOverlap, error) {
+	if !validated(binding) {
+		return nil, nil
+	}
 	all, err := s.repo.ListAcrossWorkspaces(ctx)
 	if err != nil {
 		return nil, err
@@ -384,7 +392,7 @@ func (s *RepoBindingServiceServer) findOverlaps(ctx context.Context, binding *ag
 	key := locationKey(binding)
 	var out []*agentsv1.RepoBindingOverlap
 	for _, other := range all {
-		if other.GetWorkspaceId() == binding.GetWorkspaceId() {
+		if other.GetWorkspaceId() == binding.GetWorkspaceId() || !validated(other) {
 			continue
 		}
 		if locationKey(other) != key {
@@ -399,6 +407,10 @@ func (s *RepoBindingServiceServer) findOverlaps(ctx context.Context, binding *ag
 		out = append(out, overlap)
 	}
 	return out, nil
+}
+
+func validated(binding *agentsv1.WorkspaceRepoBinding) bool {
+	return binding.GetStatus().GetState() == agentsv1.RepoBindingConnectionState_REPO_BINDING_CONNECTION_STATE_OK
 }
 
 func (s *RepoBindingServiceServer) PutWorkspaceRepoBinding(ctx context.Context, req *connect.Request[agentsv1.PutWorkspaceRepoBindingRequest]) (*connect.Response[agentsv1.PutWorkspaceRepoBindingResponse], error) {
