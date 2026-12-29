@@ -182,3 +182,15 @@ func TestAllModelAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateModelAliasesPerWorkspace(t *testing.T) {
+	provider := func(workspaceID, name string) agentsv1.ModelProvider {
+		return agentsv1.ModelProvider{WorkspaceId: workspaceID, Name: name, Models: []*agentsv1.ModelConfig{{Name: "m", Alias: "fast"}}}
+	}
+	if err := ValidateModelAliases([]agentsv1.ModelProvider{provider("a", "p"), provider("b", "p")}); err != nil {
+		t.Errorf("the same alias in two workspaces: %v", err)
+	}
+	if err := ValidateModelAliases([]agentsv1.ModelProvider{provider("a", "p"), provider("b", "p"), provider("b", "q")}); err == nil {
+		t.Error("the same alias twice in one workspace was accepted")
+	}
+}

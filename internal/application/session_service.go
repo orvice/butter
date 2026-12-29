@@ -791,13 +791,20 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 
+	// Without a workspace the agent is looked up in all of them, and the runner
+	// skips its own check. Only a global admin may do that.
+	wsID, hasWorkspace := workspace.FromContext(ctx)
+	if !hasWorkspace && !auth.IsAdmin(ctx) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("workspace required (set X-Workspace-ID header)"))
+	}
+
 	// Session access policy (session_access.go): a turn runs with the
 	// session's whole history, so replying is as privileged as reading it.
 	if err := s.authorizeReply(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId()); err != nil {
 		return nil, err
 	}
 
-	wsID, _ := workspace.FromContext(ctx)
 	s.mu.RLock()
 	groupRepo := s.modelGroups
 	s.mu.RUnlock()
@@ -805,11 +812,8 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 
-	// The workspace header scopes agent resolution to the intended tenant.
-	// It is also stamped onto ContextInfo so the runner re-checks the resolved
-	// agent belongs to this workspace before executing — without it a request
-	// carrying no X-Workspace-ID would resolve an agent_id across tenants
-	// (agent_ids are only workspace-unique) and run it unscoped.
+	// The workspace is also stamped onto ContextInfo, so the runner checks again
+	// that the agent belongs to it.
 	agentName, err := resolveAgentRunnerRef(runnerSvc, wsID, req.Msg.GetAgentId())
 	if err != nil {
 		return nil, err

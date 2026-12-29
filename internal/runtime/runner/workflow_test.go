@@ -1041,10 +1041,11 @@ func buildWorkflowServiceWithModels(t *testing.T, b *fakeBackend, agents []agent
 
 func fakeBackendProviders(b *fakeBackend, models []*agentsv1.ModelConfig) []agentsv1.ModelProvider {
 	return []agentsv1.ModelProvider{{
-		Name:    "fake",
-		Type:    "openai",
-		BaseUrl: b.URL(),
-		Models:  models,
+		WorkspaceId: "ws-a",
+		Name:        "fake",
+		Type:        "openai",
+		BaseUrl:     b.URL(),
+		Models:      models,
 	}}
 }
 

@@ -208,3 +208,19 @@ func TestReplySession_UnknownAgentIDIsNotFound(t *testing.T) {
 		t.Fatalf("runner was invoked with %q despite unknown agent_id", fake.gotAgent)
 	}
 }
+
+// Without a workspace the agent would be looked up in all of them.
+func TestReplySession_OnlyAnAdminMayOmitTheWorkspace(t *testing.T) {
+	for role, want := range map[string]connect.Code{"user": connect.CodeFailedPrecondition, "admin": 0} {
+		fake := &replyTestRunner{response: "secret"}
+		_, err := newReplySessionTestService(fake).ReplySession(ctxAsUser(role, "bob"), connect.NewRequest(&agentsv1.ReplySessionRequest{
+			AgentId: "someone-elses", AppName: "api", UserId: "bob", SessionId: "s", Message: "hi",
+		}))
+		if (want == 0) != (err == nil) || err != nil && connect.CodeOf(err) != want {
+			t.Errorf("%s: err = %v, want code %v", role, err, want)
+		}
+		if ran := fake.gotAgent != ""; ran != (want == 0) {
+			t.Errorf("%s: the agent ran = %v", role, ran)
+		}
+	}
+}

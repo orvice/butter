@@ -246,7 +246,7 @@ func runtimeFor(t *testing.T, backend *openaifake.Backend, agents []agentsv1.Age
 		configs[i] = &agentsv1.ModelConfig{Name: model}
 	}
 	providers := []agentsv1.ModelProvider{{
-		Name: "fake", Type: "openai", BaseUrl: backend.URL(), Models: configs,
+		WorkspaceId: workflowWorkspace, Name: "fake", Type: "openai", BaseUrl: backend.URL(), Models: configs,
 	}}
 	svc, err := runner.NewService(context.Background(), agents, providers, nil,
 		nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
