@@ -37,9 +37,9 @@ func expireSessions(ctx context.Context, conn *sql.Conn, cutoff time.Time) (int6
 			return total, err
 		}
 		for _, c := range conversations {
-			n, err := expireConversation(ctx, conn, c[0], c[1], cutoff)
+			n, err := expireConversation(ctx, conn, c, cutoff)
 			if err != nil {
-				return total, fmt.Errorf("conversation %s/%s: %w", c[0], c[1], err)
+				return total, fmt.Errorf("conversation %s/%s: %w", c.appName, c.sessionID, err)
 			}
 			total += n
 		}
@@ -50,17 +50,17 @@ func expireSessions(ctx context.Context, conn *sql.Conn, cutoff time.Time) (int6
 }
 
 // expiredConversations returns some conversations in which somebody's session
-// has expired, as app name and session ID.
-func expiredConversations(ctx context.Context, conn *sql.Conn, cutoff time.Time) ([][2]string, error) {
-	rows, err := conn.QueryContext(ctx, `SELECT DISTINCT app_name, session_id FROM adk_sessions WHERE last_update_time < $1 LIMIT $2`, cutoff, expireBatch)
+// has expired.
+func expiredConversations(ctx context.Context, conn *sql.Conn, cutoff time.Time) ([]conversation, error) {
+	rows, err := conn.QueryContext(ctx, `SELECT DISTINCT workspace_id, app_name, session_id FROM adk_sessions WHERE last_update_time < $1 LIMIT $2`, cutoff, expireBatch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out [][2]string
+	var out []conversation
 	for rows.Next() {
-		var c [2]string
-		if err := rows.Scan(&c[0], &c[1]); err != nil {
+		var c conversation
+		if err := rows.Scan(&c.workspaceID, &c.appName, &c.sessionID); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -72,16 +72,16 @@ func expiredConversations(ctx context.Context, conn *sql.Conn, cutoff time.Time)
 // conversation itself unless somebody still has a session. A turn that begins
 // meanwhile is safe: an append updates its session first, so the session is
 // either kept or the append refused, and a creation waits for the lock.
-func expireConversation(ctx context.Context, conn *sql.Conn, appName, sessionID string, cutoff time.Time) (int64, error) {
+func expireConversation(ctx context.Context, conn *sql.Conn, c conversation, cutoff time.Time) (int64, error) {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, lockConversation, conversationLock(appName, sessionID)); err != nil {
+	if _, err := tx.ExecContext(ctx, lockConversation, c.lock()); err != nil {
 		return 0, err
 	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM adk_sessions WHERE app_name = $1 AND session_id = $2 AND last_update_time < $3`, appName, sessionID, cutoff)
+	res, err := tx.ExecContext(ctx, `DELETE FROM adk_sessions WHERE workspace_id = $1 AND app_name = $2 AND session_id = $3 AND last_update_time < $4`, c.workspaceID, c.appName, c.sessionID, cutoff)
 	if err != nil {
 		return 0, err
 	}
@@ -90,15 +90,15 @@ func expireConversation(ctx context.Context, conn *sql.Conn, appName, sessionID 
 		return 0, err
 	}
 	var held bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM adk_sessions WHERE app_name = $1 AND session_id = $2)`, appName, sessionID).Scan(&held); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM adk_sessions WHERE workspace_id = $1 AND app_name = $2 AND session_id = $3)`, c.workspaceID, c.appName, c.sessionID).Scan(&held); err != nil {
 		return 0, err
 	}
 	if !held {
 		for _, stmt := range []string{
-			`DELETE FROM adk_events WHERE app_name = $1 AND session_id = $2`,
-			`UPDATE adk_blobs SET delete_after = now() WHERE app_name = $1 AND session_id = $2 AND delete_after IS NULL`,
+			`DELETE FROM adk_events WHERE workspace_id = $1 AND app_name = $2 AND session_id = $3`,
+			`UPDATE adk_blobs SET delete_after = now() WHERE workspace_id = $1 AND app_name = $2 AND session_id = $3 AND delete_after IS NULL`,
 		} {
-			if _, err := tx.ExecContext(ctx, stmt, appName, sessionID); err != nil {
+			if _, err := tx.ExecContext(ctx, stmt, c.workspaceID, c.appName, c.sessionID); err != nil {
 				return 0, err
 			}
 		}

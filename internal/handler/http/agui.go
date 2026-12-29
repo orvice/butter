@@ -272,10 +272,11 @@ func (h *AGUIHandler) Shutdown(ctx context.Context) error {
 }
 
 // aguiSessionKey identifies one caller's AG-UI thread for serialization. The
-// user ID is part of the key for the same reason it is part of the ADK session
-// key: two users sharing a threadId are two conversations, not one.
+// workspace and the user ID are part of the key for the same reason they are
+// part of the ADK session key: the threadId of two workspaces, or of two users,
+// is two conversations, not one. All API tokens are the same user.
 func aguiSessionKey(ctxInfo *agentsv1.ContextInfo) string {
-	return ctxInfo.GetUserId() + ":" + ctxInfo.GetSessionId()
+	return ctxInfo.GetWorkspaceId() + ":" + ctxInfo.GetUserId() + ":" + ctxInfo.GetSessionId()
 }
 
 // Register registers the AG-UI route on the Gin engine. The path segment is the

@@ -994,7 +994,7 @@ type AGUIRunStopper interface {
 	// StopInvocation asks the run with this Invocation, on the thread of
 	// this user and session, to stop while it runs; never a later run on the
 	// thread. stopped reports whether the Stop was accepted.
-	StopInvocation(ctx context.Context, userID, sessionID, invocationID string) (stopped bool, err error)
+	StopInvocation(ctx context.Context, workspaceID, userID, sessionID, invocationID string) (stopped bool, err error)
 }
 
 // SetAGUIRunStopper wires the AG-UI Stop, which CancelAgentInvocation uses
@@ -1010,7 +1010,7 @@ func (s *AgentServiceServer) stopAGUIRun(ctx context.Context, inv *agentsv1.Invo
 	if s.aguiRuns == nil {
 		return false, connect.NewError(connect.CodeFailedPrecondition, errors.New("AG-UI runs cannot be stopped here: the AG-UI Stop is not available"))
 	}
-	stopped, err := s.aguiRuns.StopInvocation(ctx, inv.GetUserId(), inv.GetSessionId(), inv.GetId())
+	stopped, err := s.aguiRuns.StopInvocation(ctx, inv.GetWorkspaceId(), inv.GetUserId(), inv.GetSessionId(), inv.GetId())
 	if err != nil {
 		log.FromContext(ctx).Error("stopping the AG-UI run failed", "invocation_id", inv.GetId(), "err", err)
 		return false, connect.NewError(connect.CodeUnavailable, errors.New("the AG-UI run could not be stopped; retry later"))

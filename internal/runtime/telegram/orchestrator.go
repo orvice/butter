@@ -18,6 +18,7 @@ import (
 	"go.orx.me/apps/butter/internal/telegramapi"
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	"go.orx.me/apps/butter/internal/telegramsend"
+	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -122,6 +123,7 @@ func (o *Orchestrator) Handle(ctx context.Context, event *telegramqueue.Event) e
 	if event.Kind != telegramqueue.KindDestinationUpdate {
 		return nil
 	}
+	ctx = workspace.WithID(ctx, event.WorkspaceID)
 	logger := log.FromContext(ctx).With(
 		"workspace_id", event.WorkspaceID,
 		"channel_id", event.ChannelID,
@@ -376,6 +378,7 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 	}
 
 	ctxInfo := &agentsv1.ContextInfo{
+		WorkspaceId: event.WorkspaceID,
 		SessionId:   decision.SessionID,
 		UserId:      decision.UserID,
 		ChatId:      event.Address.ChatID,

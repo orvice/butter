@@ -853,7 +853,7 @@ func (i *intruder) attack(t *testing.T, s *server, all bool) {
 		}
 		for what, id := range i.owner.ids {
 			// What the owner named, the intruder may have named alike.
-			given := strings.HasPrefix(id, "the-") || slices.Contains([]string{"mark", "nowhere", "model", "mem0", "git_host", "github", "connection_revision"}, what)
+			given := strings.HasPrefix(id, "the-") || slices.Contains([]string{"mark", "thread", "nowhere", "model", "mem0", "git_host", "github", "connection_revision"}, what)
 			if !given && !strings.Contains(path+sent, id) && strings.Contains(got, id) {
 				t.Errorf("%s gave the ID of the owner's %s away: %.600s", name, what, got)
 			}

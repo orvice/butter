@@ -35,23 +35,24 @@ func (Session) Fields() []ent.Field {
 
 func (Session) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("app_name", "user_id", "session_id").Unique(),
-		index.Fields("app_name", "session_id"),
-		index.Fields("app_name", "session_id").Unique().StorageKey("session_exclusive_holder").
+		index.Fields("workspace_id", "app_name", "session_id", "user_id").Unique(),
+		index.Fields("workspace_id", "app_name", "session_id").Unique().StorageKey("session_exclusive_holder").
 			Annotations(entsql.IndexWhere("exclusive")),
+		index.Fields("app_name", "user_id", "session_id"), // in any workspace
 		index.Fields("workspace_id", "last_update_time"),
 		index.Fields("last_update_time"), // retention
 	}
 }
 
-// SessionEvent is one event of a conversation. It belongs to the session ID,
-// not to a session: everyone who holds the ID shares it.
+// SessionEvent is one event of a conversation. It belongs to the session ID in
+// its workspace, not to a session: everyone who holds the ID shares it.
 type SessionEvent struct{ ent.Schema }
 
 func (SessionEvent) Annotations() []schema.Annotation { return table("adk_events") }
 
 func (SessionEvent) Fields() []ent.Field {
 	return []ent.Field{
+		field.String("workspace_id").Immutable(),
 		field.String("app_name").Immutable(),
 		field.String("session_id").Immutable(),
 		field.Time("timestamp").Immutable(),
@@ -62,7 +63,7 @@ func (SessionEvent) Fields() []ent.Field {
 }
 
 func (SessionEvent) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("app_name", "session_id", "timestamp")}
+	return []ent.Index{index.Fields("workspace_id", "app_name", "session_id", "timestamp")}
 }
 
 // BlobRef names the SessionBlob holding the data of one part of an event.
@@ -85,6 +86,7 @@ func (SessionBlob) Annotations() []schema.Annotation { return table("adk_blobs")
 func (SessionBlob) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(), // the object's key
+		field.String("workspace_id").Immutable(),
 		field.String("app_name").Immutable(),
 		field.String("session_id").Immutable(),
 		field.Int("size").Immutable(),
@@ -95,7 +97,7 @@ func (SessionBlob) Fields() []ent.Field {
 
 func (SessionBlob) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("app_name", "session_id"),
+		index.Fields("workspace_id", "app_name", "session_id"),
 		index.Fields("delete_after").Annotations(entsql.IndexWhere("delete_after IS NOT NULL")),
 	}
 }

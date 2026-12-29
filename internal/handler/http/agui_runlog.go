@@ -31,8 +31,9 @@ import (
 // replay buffer: the session stays the record of the conversation.
 
 // AGUIRunLogKeyPrefix namespaces the Run Logs of Detached Runs. A log is keyed
-// like the thread lease, by caller and thread, and by its run's Invocation
-// ID: butter:agui:log:session:{user}:agui-{threadId}:{invocationId}.
+// like the thread lease, by workspace, caller and thread, and by its run's
+// Invocation ID:
+// butter:agui:log:session:{workspace}:{user}:agui-{threadId}:{invocationId}.
 const AGUIRunLogKeyPrefix = "butter:agui:log:session:"
 
 // AGUIRunLogRetention is how long a Detached Run's Run Log, and its run state

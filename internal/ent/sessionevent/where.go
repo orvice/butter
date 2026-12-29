@@ -54,6 +54,11 @@ func IDLTE(id int) predicate.SessionEvent {
 	return predicate.SessionEvent(sql.FieldLTE(FieldID, id))
 }
 
+// WorkspaceID applies equality check predicate on the "workspace_id" field. It's identical to WorkspaceIDEQ.
+func WorkspaceID(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldEQ(FieldWorkspaceID, v))
+}
+
 // AppName applies equality check predicate on the "app_name" field. It's identical to AppNameEQ.
 func AppName(v string) predicate.SessionEvent {
 	return predicate.SessionEvent(sql.FieldEQ(FieldAppName, v))
@@ -67,6 +72,71 @@ func SessionID(v string) predicate.SessionEvent {
 // Timestamp applies equality check predicate on the "timestamp" field. It's identical to TimestampEQ.
 func Timestamp(v time.Time) predicate.SessionEvent {
 	return predicate.SessionEvent(sql.FieldEQ(FieldTimestamp, v))
+}
+
+// WorkspaceIDEQ applies the EQ predicate on the "workspace_id" field.
+func WorkspaceIDEQ(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldEQ(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDNEQ applies the NEQ predicate on the "workspace_id" field.
+func WorkspaceIDNEQ(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldNEQ(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDIn applies the In predicate on the "workspace_id" field.
+func WorkspaceIDIn(vs ...string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldIn(FieldWorkspaceID, vs...))
+}
+
+// WorkspaceIDNotIn applies the NotIn predicate on the "workspace_id" field.
+func WorkspaceIDNotIn(vs ...string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldNotIn(FieldWorkspaceID, vs...))
+}
+
+// WorkspaceIDGT applies the GT predicate on the "workspace_id" field.
+func WorkspaceIDGT(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldGT(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDGTE applies the GTE predicate on the "workspace_id" field.
+func WorkspaceIDGTE(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldGTE(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDLT applies the LT predicate on the "workspace_id" field.
+func WorkspaceIDLT(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldLT(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDLTE applies the LTE predicate on the "workspace_id" field.
+func WorkspaceIDLTE(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldLTE(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDContains applies the Contains predicate on the "workspace_id" field.
+func WorkspaceIDContains(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldContains(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDHasPrefix applies the HasPrefix predicate on the "workspace_id" field.
+func WorkspaceIDHasPrefix(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldHasPrefix(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDHasSuffix applies the HasSuffix predicate on the "workspace_id" field.
+func WorkspaceIDHasSuffix(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldHasSuffix(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDEqualFold applies the EqualFold predicate on the "workspace_id" field.
+func WorkspaceIDEqualFold(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldEqualFold(FieldWorkspaceID, v))
+}
+
+// WorkspaceIDContainsFold applies the ContainsFold predicate on the "workspace_id" field.
+func WorkspaceIDContainsFold(v string) predicate.SessionEvent {
+	return predicate.SessionEvent(sql.FieldContainsFold(FieldWorkspaceID, v))
 }
 
 // AppNameEQ applies the EQ predicate on the "app_name" field.

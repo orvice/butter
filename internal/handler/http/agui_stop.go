@@ -117,13 +117,13 @@ func aguiSessionMissing(err error) bool { return errors.Is(err, session.ErrNotFo
 // it runs: CancelAgentInvocation routes AG-UI-owned Invocations here. Only
 // that run is stopped, never a later one on its thread. stopped reports
 // whether the Stop was accepted; the run then ends CANCELLED shortly after.
-func (h *AGUIHandler) StopInvocation(ctx context.Context, userID, sessionID, invocationID string) (bool, error) {
+func (h *AGUIHandler) StopInvocation(ctx context.Context, workspaceID, userID, sessionID, invocationID string) (bool, error) {
 	store := h.getRunStateStore()
 	if store == nil {
 		// Without a run state no run can detach, so none is running.
 		return false, nil
 	}
-	_, accepted, err := store.Stop(ctx, aguiSessionKey(&agentsv1.ContextInfo{UserId: userID, SessionId: sessionID}), invocationID)
+	_, accepted, err := store.Stop(ctx, aguiSessionKey(&agentsv1.ContextInfo{WorkspaceId: workspaceID, UserId: userID, SessionId: sessionID}), invocationID)
 	if err != nil {
 		return false, err
 	}
@@ -144,8 +144,8 @@ func (h *AGUIHandler) StopInvocation(ctx context.Context, userID, sessionID, inv
 // held is false when the lease did not come free in time — for instance
 // under a run without the opt-in, which a Stop does not reach: nothing was
 // changed, and the delete can be retried.
-func (h *AGUIHandler) HoldThreadForDelete(ctx context.Context, userID, sessionID string) (holdCtx context.Context, release func(), held bool, err error) {
-	thread := aguiSessionKey(&agentsv1.ContextInfo{UserId: userID, SessionId: sessionID})
+func (h *AGUIHandler) HoldThreadForDelete(ctx context.Context, workspaceID, userID, sessionID string) (holdCtx context.Context, release func(), held bool, err error) {
+	thread := aguiSessionKey(&agentsv1.ContextInfo{WorkspaceId: workspaceID, UserId: userID, SessionId: sessionID})
 	store := h.getRunStateStore()
 	guard := h.getSessionGuard()
 	if guard == nil {

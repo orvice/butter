@@ -126,7 +126,7 @@ func (h *AGUIHandler) resolveThread(c *gin.Context) (aguiThreadTarget, bool) {
 		c.JSON(http.StatusServiceUnavailable, aguiErrorResponse{Error: "session service unavailable"})
 		return aguiThreadTarget{}, false
 	}
-	ctxInfo := &agentsv1.ContextInfo{UserId: aguiUserID(ctx), SessionId: aguiSessionPrefix + threadID}
+	ctxInfo := &agentsv1.ContextInfo{WorkspaceId: target.workspaceID, UserId: aguiUserID(ctx), SessionId: aguiSessionPrefix + threadID}
 	return aguiThreadTarget{
 		threadID:    threadID,
 		workspaceID: target.workspaceID,

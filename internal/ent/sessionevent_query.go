@@ -265,12 +265,12 @@ func (_q *SessionEventQuery) Clone() *SessionEventQuery {
 // Example:
 //
 //	var v []struct {
-//		AppName string `json:"app_name,omitempty"`
+//		WorkspaceID string `json:"workspace_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.SessionEvent.Query().
-//		GroupBy(sessionevent.FieldAppName).
+//		GroupBy(sessionevent.FieldWorkspaceID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *SessionEventQuery) GroupBy(field string, fields ...string) *SessionEventGroupBy {
@@ -288,11 +288,11 @@ func (_q *SessionEventQuery) GroupBy(field string, fields ...string) *SessionEve
 // Example:
 //
 //	var v []struct {
-//		AppName string `json:"app_name,omitempty"`
+//		WorkspaceID string `json:"workspace_id,omitempty"`
 //	}
 //
 //	client.SessionEvent.Query().
-//		Select(sessionevent.FieldAppName).
+//		Select(sessionevent.FieldWorkspaceID).
 //		Scan(ctx, &v)
 func (_q *SessionEventQuery) Select(fields ...string) *SessionEventSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

@@ -32,7 +32,7 @@ type opsAguiStop struct {
 	repo invocation.Repository
 }
 
-func (s *opsAguiStop) StopInvocation(_ context.Context, _, _, invocationID string) (bool, error) {
+func (s *opsAguiStop) StopInvocation(_ context.Context, _, _, _, invocationID string) (bool, error) {
 	inv, err := s.repo.GetAcrossWorkspaces(context.Background(), invocationID)
 	if err != nil {
 		return false, nil

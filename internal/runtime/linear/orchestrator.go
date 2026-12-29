@@ -23,6 +23,7 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/memoryhook"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	"go.orx.me/apps/butter/internal/userinput"
+	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -187,6 +188,7 @@ const (
 
 // Handle implements EventHandler.
 func (o *Orchestrator) Handle(ctx context.Context, event *Event) error {
+	ctx = workspace.WithID(ctx, event.WorkspaceID)
 	logger := log.FromContext(ctx).With("workspace_id", event.WorkspaceID, "app_id", event.AppID,
 		"agent_session_id", event.AgentSessionID, "delivery_id", event.DeliveryID)
 

@@ -785,16 +785,18 @@ the stream and return a normal status with `{"error": "…"}`.
 
 `threadId` is **not** used as a session ID directly. The server-side session is
 authoritative (AG-UI "stateful" mode) and is derived as `agui-{threadId}`, scoped
-to the authenticated user. Consequences:
+to the workspace and the authenticated user. All API tokens of a workspace count
+as one user. Consequences:
 
 - Only the **trailing user message** of `messages` is sent to the agent, its
   text and images (see [Message content](#message-content)). The rest is the
   client's own history; replaying it would duplicate the conversation.
-- A `threadId` belongs to whoever first ran it, in the workspace they ran it in.
-  A run on a `threadId` another user holds, or on your own thread from another
-  workspace, is refused **before the stream opens** with `403` and
-  `{"error": "threadId is not available; start a new thread"}`; nothing runs.
-  Generate a fresh `threadId` (a UUID) for every new thread.
+- Within a workspace, a `threadId` belongs to whoever first ran it. A run on a
+  `threadId` another user holds is refused **before the stream opens** with `403`
+  and `{"error": "threadId is not available; start a new thread"}`; nothing runs.
+  Generate a fresh `threadId` (a UUID) for every new thread. The same `threadId`
+  in another workspace is another thread. (With the MongoDB backend it is refused
+  there as well.)
 - A thread stays with the agent it was first run with, so one thread's history
   is one agent's. A run on it through another agent's route is refused **before
   the stream opens** with `403` and
@@ -803,7 +805,7 @@ to the authenticated user. Consequences:
   existed records no agent and still runs with any agent.
 
 Turns on one session are serialized **across the whole fleet**: a Redis lease
-per `(caller, threadId)` admits one run at a time, on any Pod (without Redis,
+per `(workspace, caller, threadId)` admits one run at a time, on any Pod (without Redis,
 an in-process lease does the same within the one process). While a run is in
 flight, a second `POST` for the same thread is rejected **before the stream
 opens** with `409 Conflict` and `{"error": "…"}` — retry after the current run
@@ -3983,8 +3985,19 @@ signed-in person who leaves `user_id` empty acts as themselves.
 `UpdateSessionTitle`, `GenerateSessionTitle`, and `MarkSessionRead` act only
 on the caller's own sessions (global admins excepted).
 
-Within one `app_name`, a `session_id` belongs to the user who created it.
-Creating a session, or starting a turn (`ReplySession`, `StreamAgent`,
+Each workspace has session IDs of its own: the same `app_name`, `user_id` and
+`session_id` in another workspace are another session. A request means the one in
+its workspace. Without `X-Workspace-ID`, and for a global admin whose workspace
+has no such session, `GetSession`, `DeleteSession`, `UpdateSessionTitle`,
+`GenerateSessionTitle` and `MarkSessionRead` find it in whichever workspace it is.
+So does `ReplySession` without the header, and the turn then runs in that
+workspace. If several workspaces have one, they answer `failed_precondition`: set
+the header. A global admin's `StreamAgent` or `InvokeAgent` without the header uses
+only sessions outside of any workspace. (The MongoDB backend keeps one session per
+ID for all workspaces: an ID in use in another one answers `not_found`.)
+
+Within one workspace and `app_name`, a `session_id` belongs to the user who created
+it. Creating a session, or starting a turn (`ReplySession`, `StreamAgent`,
 `InvokeAgent`), under an ID another user already holds answers
 `already_exists`; pick another ID or leave it empty to have one generated.
 The one exception is a Telegram Destination session, which Butter names

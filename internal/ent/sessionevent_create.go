@@ -24,6 +24,12 @@ type SessionEventCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetWorkspaceID sets the "workspace_id" field.
+func (_c *SessionEventCreate) SetWorkspaceID(v string) *SessionEventCreate {
+	_c.mutation.SetWorkspaceID(v)
+	return _c
+}
+
 // SetAppName sets the "app_name" field.
 func (_c *SessionEventCreate) SetAppName(v string) *SessionEventCreate {
 	_c.mutation.SetAppName(v)
@@ -88,6 +94,9 @@ func (_c *SessionEventCreate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *SessionEventCreate) check() error {
+	if _, ok := _c.mutation.WorkspaceID(); !ok {
+		return &ValidationError{Name: "workspace_id", err: errors.New(`ent: missing required field "SessionEvent.workspace_id"`)}
+	}
 	if _, ok := _c.mutation.AppName(); !ok {
 		return &ValidationError{Name: "app_name", err: errors.New(`ent: missing required field "SessionEvent.app_name"`)}
 	}
@@ -127,6 +136,10 @@ func (_c *SessionEventCreate) createSpec() (*SessionEvent, *sqlgraph.CreateSpec)
 		_spec = sqlgraph.NewCreateSpec(sessionevent.Table, sqlgraph.NewFieldSpec(sessionevent.FieldID, field.TypeInt))
 	)
 	_spec.OnConflict = _c.conflict
+	if value, ok := _c.mutation.WorkspaceID(); ok {
+		_spec.SetField(sessionevent.FieldWorkspaceID, field.TypeString, value)
+		_node.WorkspaceID = value
+	}
 	if value, ok := _c.mutation.AppName(); ok {
 		_spec.SetField(sessionevent.FieldAppName, field.TypeString, value)
 		_node.AppName = value
@@ -154,7 +167,7 @@ func (_c *SessionEventCreate) createSpec() (*SessionEvent, *sqlgraph.CreateSpec)
 // of the `INSERT` statement. For example:
 //
 //	client.SessionEvent.Create().
-//		SetAppName(v).
+//		SetWorkspaceID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -163,7 +176,7 @@ func (_c *SessionEventCreate) createSpec() (*SessionEvent, *sqlgraph.CreateSpec)
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.SessionEventUpsert) {
-//			SetAppName(v+v).
+//			SetWorkspaceID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *SessionEventCreate) OnConflict(opts ...sql.ConflictOption) *SessionEventUpsertOne {
@@ -240,6 +253,9 @@ func (u *SessionEventUpsert) ClearBlobs() *SessionEventUpsert {
 func (u *SessionEventUpsertOne) UpdateNewValues() *SessionEventUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.WorkspaceID(); exists {
+			s.SetIgnore(sessionevent.FieldWorkspaceID)
+		}
 		if _, exists := u.create.mutation.AppName(); exists {
 			s.SetIgnore(sessionevent.FieldAppName)
 		}
@@ -449,7 +465,7 @@ func (_c *SessionEventCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.SessionEventUpsert) {
-//			SetAppName(v+v).
+//			SetWorkspaceID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *SessionEventCreateBulk) OnConflict(opts ...sql.ConflictOption) *SessionEventUpsertBulk {
@@ -490,6 +506,9 @@ func (u *SessionEventUpsertBulk) UpdateNewValues() *SessionEventUpsertBulk {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		for _, b := range u.create.builders {
+			if _, exists := b.mutation.WorkspaceID(); exists {
+				s.SetIgnore(sessionevent.FieldWorkspaceID)
+			}
 			if _, exists := b.mutation.AppName(); exists {
 				s.SetIgnore(sessionevent.FieldAppName)
 			}

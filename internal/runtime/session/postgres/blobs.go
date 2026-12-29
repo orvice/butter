@@ -142,7 +142,7 @@ func (s *Store) upload(ctx context.Context, k key, blobs []blob) error {
 	rows := make([]*ent.SessionBlobCreate, 0, len(blobs))
 	for _, b := range blobs {
 		rows = append(rows, s.client.SessionBlob.Create().
-			SetID(b.ref.ID).SetAppName(k.appName).SetSessionID(k.sessionID).SetSize(len(b.data)).
+			SetID(b.ref.ID).SetWorkspaceID(k.workspaceID).SetAppName(k.appName).SetSessionID(k.sessionID).SetSize(len(b.data)).
 			SetDeleteAfter(time.Now().Add(uploadGrace)))
 	}
 	if err := s.client.SessionBlob.CreateBulk(rows...).Exec(ctx); err != nil {

@@ -118,7 +118,8 @@ func TestEndToEnd(t *testing.T) {
 				}
 			}
 			third.continueAndDelete(t, model)
-			if left := tracesOf(third.workspace); !slices.Equal(left, map[string][]string{"postgres": {"workspace_deletions"}}[backend]) {
+			// The janitor deletes the attachments with its next pass.
+			if left := tracesOf(third.workspace); !slices.Equal(left, map[string][]string{"postgres": {"adk_blobs", "workspace_deletions"}}[backend]) {
 				t.Errorf("there is data of the deleted workspace in %v", left)
 			}
 			for _, key := range objects.Keys("bucket", "") {

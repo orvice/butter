@@ -11,6 +11,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/a2ui"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
+	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -41,7 +42,7 @@ func (h *a2uiHarness) threadSession(threadID string) (adksession.Session, bool) 
 // token callers have none of their own and run as agui-user.
 func (h *a2uiHarness) sessionOf(userID, threadID string) (adksession.Session, bool) {
 	h.t.Helper()
-	resp, err := h.sessions.Get(context.Background(), &adksession.GetRequest{AppName: aguiAppName, UserID: userID, SessionID: aguiSessionPrefix + threadID})
+	resp, err := h.sessions.Get(wsctx.WithID(context.Background(), "ws-a"), &adksession.GetRequest{AppName: aguiAppName, UserID: userID, SessionID: aguiSessionPrefix + threadID})
 	if err != nil {
 		return nil, false
 	}
@@ -193,15 +194,14 @@ func TestAGUIAccess_ThreadStaysWithItsAgent(t *testing.T) {
 	}
 }
 
-// An agent_id names an agent only within its workspace. When the store does
-// not report a session's workspace, the binding's still keeps the thread from
-// running with the same agent_id in another workspace.
+// An agent_id names an agent only within its workspace. Should a store hand out
+// a session of another one, the binding still keeps the thread from running with
+// the same agent_id here.
 func TestAGUIAccess_BindingFromAnotherWorkspaceIsRefused(t *testing.T) {
 	h := newA2UIHarness(t, []agentsv1.Agent{plainAgent("first", "first-model")}, "first-model")
 	h.answer("first-model", "should not run")
 	foreign := a2ui.Binding{Principal: "u1", WorkspaceID: "ws-b", AgentID: "first", ThreadID: "t-foreign"}
-	// Created without a workspace in context, the seeded session reports none.
-	if _, err := h.sessions.Create(context.Background(), &adksession.CreateRequest{
+	if _, err := h.sessions.Create(wsctx.WithID(context.Background(), "ws-a"), &adksession.CreateRequest{
 		AppName: aguiAppName, UserID: "u1", SessionID: aguiSessionPrefix + "t-foreign",
 		State: map[string]any{a2ui.BindingKey: foreign.StateValue()},
 	}); err != nil {
@@ -225,7 +225,7 @@ func TestAGUIAccess_UnboundThreadRunsWithAnyAgent(t *testing.T) {
 		"first-model", "second-model")
 	h.answer("first-model", "first answer")
 	h.answer("second-model", "second answer")
-	if _, err := h.sessions.Create(context.Background(), &adksession.CreateRequest{
+	if _, err := h.sessions.Create(wsctx.WithID(context.Background(), "ws-a"), &adksession.CreateRequest{
 		AppName: aguiAppName, UserID: "u1", SessionID: aguiSessionPrefix + "t-old",
 	}); err != nil {
 		t.Fatalf("seed session: %v", err)

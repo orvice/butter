@@ -10,4 +10,5 @@ import (
 
 func TestStoreConformance(t *testing.T) {
 	storetest.Run(t, func(*testing.T) sessionstore.Store { return sessionmemory.New() })
+	storetest.RunWorkspaces(t, func(*testing.T) sessionstore.Store { return sessionmemory.New() })
 }

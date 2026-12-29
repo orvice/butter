@@ -1,7 +1,7 @@
 // Package sessionshare decides who may hold a session ID.
 //
-// The session store keeps a conversation's events under (app_name,
-// session_id), not per user: every user with a session document under one
+// Within a workspace, the session store keeps a conversation's events under
+// (app_name, session_id), not per user: every user with a session document under one
 // ID reads and appends the same events. A Telegram Destination session
 // relies on that — each member of the chat gets their own document under the
 // Destination's session ID, and together they share one conversation. Session

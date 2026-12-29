@@ -134,6 +134,25 @@ func TestRunTurn_SerializesSameSession(t *testing.T) {
 	}
 }
 
+func TestAcquireSessionTurn_IsPerWorkspace(t *testing.T) {
+	svc := newEventService(t, nil)
+	release, err := svc.acquireSessionTurn(t.Context(), "ws-a", "api", "api", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	other, err := svc.acquireSessionTurn(ctx, "ws-b", "api", "api", "main")
+	if err != nil {
+		t.Fatalf("the turn of another workspace waits: %v", err)
+	}
+	other()
+	if _, err := svc.acquireSessionTurn(ctx, "ws-a", "api", "api", "main"); err == nil {
+		t.Fatal("two turns hold one session")
+	}
+}
+
 func TestRunTurn_AllowsDifferentSessionsToOverlap(t *testing.T) {
 	started := make(chan struct{}, 2)
 	release := make(chan struct{})

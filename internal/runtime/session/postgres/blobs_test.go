@@ -19,6 +19,7 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/session/postgres"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
+	"go.orx.me/apps/butter/internal/workspace"
 )
 
 const retention = 90 * 24 * time.Hour
@@ -333,6 +334,45 @@ func TestAGroupKeepsItsMessagesWhileAnyoneIsActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.expect("with everyone gone", 0, 0, 0, 0)
+}
+
+// The conversation of another workspace may have the same ID.
+func TestOneWorkspacesConversationGoesAlone(t *testing.T) {
+	a, b := workspace.WithID(t.Context(), "a"), workspace.WithID(t.Context(), "b")
+	for name, remove := range map[string]func(f *fixture) error{
+		"deleted": func(f *fixture) error { return f.DeleteConversation(a, "app", "s") },
+		"expired": func(f *fixture) error {
+			f.exec(`UPDATE adk_sessions SET last_update_time = $1 WHERE workspace_id = 'a'`, time.Now().Add(-100*24*time.Hour))
+			return nil
+		},
+		// Both sessions of one ID in b, of which one has expired, stay out of it.
+		"expired with one in b": func(f *fixture) error {
+			mustCreate(sessionshare.Allow(b), f.t, f.Store, "idle", "s")
+			f.exec(`UPDATE adk_sessions SET last_update_time = $1 WHERE workspace_id = 'a' OR user_id = 'idle'`, time.Now().Add(-100*24*time.Hour))
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			for _, ctx := range []context.Context{a, b} {
+				f.append(mustCreate(sessionshare.Allow(ctx), t, f.Store, "u", "s"), image(100<<10))
+			}
+			if err := remove(f); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.cleanup(retention); err != nil {
+				t.Fatal(err)
+			}
+			f.expect("afterwards", 1, 1, 1, 1)
+			resp, err := f.restart().Get(b, &session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if events := resp.Session.Events(); events.Len() != 1 || len(events.At(0).Content.Parts[1].InlineData.Data) != 100<<10 {
+				t.Errorf("b reads %+v", events)
+			}
+		})
+	}
 }
 
 func TestManySessionsExpireInOnePass(t *testing.T) {

@@ -17,6 +17,8 @@ type SessionBlob struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// WorkspaceID holds the value of the "workspace_id" field.
+	WorkspaceID string `json:"workspace_id,omitempty"`
 	// AppName holds the value of the "app_name" field.
 	AppName string `json:"app_name,omitempty"`
 	// SessionID holds the value of the "session_id" field.
@@ -35,7 +37,7 @@ func (*SessionBlob) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case sessionblob.FieldSize:
 			values[i] = new(sql.NullInt64)
-		case sessionblob.FieldID, sessionblob.FieldAppName, sessionblob.FieldSessionID:
+		case sessionblob.FieldID, sessionblob.FieldWorkspaceID, sessionblob.FieldAppName, sessionblob.FieldSessionID:
 			values[i] = new(sql.NullString)
 		case sessionblob.FieldDeleteAfter:
 			values[i] = new(sql.NullTime)
@@ -59,6 +61,12 @@ func (_m *SessionBlob) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case sessionblob.FieldWorkspaceID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field workspace_id", values[i])
+			} else if value.Valid {
+				_m.WorkspaceID = value.String
 			}
 		case sessionblob.FieldAppName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -121,6 +129,9 @@ func (_m *SessionBlob) String() string {
 	var builder strings.Builder
 	builder.WriteString("SessionBlob(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("workspace_id=")
+	builder.WriteString(_m.WorkspaceID)
+	builder.WriteString(", ")
 	builder.WriteString("app_name=")
 	builder.WriteString(_m.AppName)
 	builder.WriteString(", ")

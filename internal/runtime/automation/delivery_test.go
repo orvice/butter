@@ -162,7 +162,7 @@ func TestDeliveryWaitingInputQuestionAndResume(t *testing.T) {
 	// The human answers: the run completes. notify_on FAILURE keeps the
 	// successful outcome quiet.
 	engine.HandleTurn(&agentsv1.ContextInfo{
-		ChannelName: run.GetSessionAppName(), UserId: run.GetSessionUserId(), SessionId: run.GetSessionId(),
+		WorkspaceId: "ws1", ChannelName: run.GetSessionAppName(), UserId: run.GetSessionUserId(), SessionId: run.GetSessionId(),
 	}, &runner.TurnResult{Output: "Deploy approved."}, nil)
 	got, err := runRepo.Get(t.Context(), "ws1", run.GetId())
 	if err != nil {
@@ -185,7 +185,7 @@ func TestDeliveryWaitingInputQuestionAndResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	engine.HandleTurn(&agentsv1.ContextInfo{
-		ChannelName: run2.GetSessionAppName(), UserId: run2.GetSessionUserId(), SessionId: run2.GetSessionId(),
+		WorkspaceId: "ws1", ChannelName: run2.GetSessionAppName(), UserId: run2.GetSessionUserId(), SessionId: run2.GetSessionId(),
 	}, &runner.TurnResult{Output: "All good."}, nil)
 	if telegram.count() != 3 {
 		t.Fatalf("deliveries = %d, want 3 (question, question, resumed outcome)", telegram.count())

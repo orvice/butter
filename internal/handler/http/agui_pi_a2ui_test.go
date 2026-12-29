@@ -17,7 +17,9 @@ import (
 	"go.orx.me/apps/butter/internal/a2ui"
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	"go.orx.me/apps/butter/internal/runtime/pibox"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
+	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -49,7 +51,7 @@ func (*piCardBox) ListHostCalls(context.Context, *connect.Request[piv1.ListHostC
 	return connect.NewResponse(&piv1.ListHostCallsResponse{Running: true, Calls: []*piv1.HostCall{{SessionId: "pi-session", TurnId: "pi-turn", CallId: "render-1", Tool: "render_ui", ArgumentsJson: `{"messages":[{"updateComponents":{"components":[{"id":"root","component":"Text","text":"Healthy"}]}}],"fallback":"Healthy"}`}}}), nil
 }
 func (f *piCardBox) RespondHostCall(ctx context.Context, req *connect.Request[piv1.RespondHostCallRequest]) (*connect.Response[piv1.RespondHostCallResponse], error) {
-	sess, err := f.store.Get(ctx, &adksession.GetRequest{AppName: aguiAppName, UserID: "u1", SessionID: aguiSessionPrefix + "pi-cards"})
+	sess, err := f.store.Get(wsctx.WithID(ctx, "ws-a"), &adksession.GetRequest{AppName: aguiAppName, UserID: "u1", SessionID: aguiSessionPrefix + "pi-cards"})
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +69,7 @@ func (f piCardFactory) ClientFor(context.Context, string, string) (piv1connect.P
 }
 
 func TestAGUIPiCardsStreamAndRestoreThroughExistingA2UIContract(t *testing.T) {
-	h := &a2uiHarness{t: t, backend: openaifake.New(t), sessions: newStoreLikeSessions(), guard: &fakeSessionGuard{}}
+	h := &a2uiHarness{t: t, backend: openaifake.New(t), sessions: sessionmemory.New(), guard: &fakeSessionGuard{}}
 	box := &piCardBox{store: h.sessions}
 	path, handler := piv1connect.NewPiServiceHandler(box)
 	mux := http.NewServeMux()

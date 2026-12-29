@@ -11,6 +11,8 @@ const (
 	Label = "session_event"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldWorkspaceID holds the string denoting the workspace_id field in the database.
+	FieldWorkspaceID = "workspace_id"
 	// FieldAppName holds the string denoting the app_name field in the database.
 	FieldAppName = "app_name"
 	// FieldSessionID holds the string denoting the session_id field in the database.
@@ -28,6 +30,7 @@ const (
 // Columns holds all SQL columns for sessionevent fields.
 var Columns = []string{
 	FieldID,
+	FieldWorkspaceID,
 	FieldAppName,
 	FieldSessionID,
 	FieldTimestamp,
@@ -51,6 +54,11 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
+}
+
+// ByWorkspaceID orders the results by the workspace_id field.
+func ByWorkspaceID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWorkspaceID, opts...).ToFunc()
 }
 
 // ByAppName orders the results by the app_name field.

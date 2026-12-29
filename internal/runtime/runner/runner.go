@@ -238,8 +238,8 @@ type sessionTurnLock struct {
 	refs  int
 }
 
-func (s *Service) acquireSessionTurn(ctx context.Context, appName, userID, sessionID string) (func(), error) {
-	key := appName + "\x00" + userID + "\x00" + sessionID
+func (s *Service) acquireSessionTurn(ctx context.Context, workspaceID, appName, userID, sessionID string) (func(), error) {
+	key := workspaceID + "\x00" + appName + "\x00" + userID + "\x00" + sessionID
 
 	s.sessionTurnMu.Lock()
 	if s.sessionTurnLocks == nil {
@@ -903,7 +903,8 @@ func buildWorkspacePoolFromProtoRegistry(protoRegistry map[agentKey]*agentsv1.Ag
 	return pool
 }
 
-// ClearSession deletes and recreates a session, effectively clearing its context.
+// ClearSession deletes and recreates a session in the workspace of ctx,
+// effectively clearing its context.
 func (s *Service) ClearSession(ctx context.Context, channelName, sessionID, userID string) error {
 	// Delete the existing session (ignore not-found errors).
 	_ = s.sessionSvc.Delete(ctx, &session.DeleteRequest{
@@ -921,7 +922,8 @@ func (s *Service) ClearSession(ctx context.Context, channelName, sessionID, user
 	return err
 }
 
-// GetSession retrieves the session for the given channel, session, and user.
+// GetSession retrieves the session for the given channel, session, and user in
+// the workspace of ctx.
 func (s *Service) GetSession(ctx context.Context, channelName, sessionID, userID string) (session.Session, error) {
 	resp, err := s.sessionSvc.Get(ctx, &session.GetRequest{
 		AppName:   channelName,
@@ -1188,7 +1190,7 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 	channelName := ctxInfo.GetChannelName()
 	sessionID := ctxInfo.GetSessionId()
 	userID := ctxInfo.GetUserId()
-	unlockSession, err := s.acquireSessionTurn(ctx, channelName, userID, sessionID)
+	unlockSession, err := s.acquireSessionTurn(ctx, ctxInfo.GetWorkspaceId(), channelName, userID, sessionID)
 	if err != nil {
 		return turn, fmt.Errorf("waiting for session turn: %w", err)
 	}

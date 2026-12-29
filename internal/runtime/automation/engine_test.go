@@ -10,12 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"go.orx.me/apps/butter/internal/notify"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
+	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -304,8 +307,16 @@ func TestEngineHandleTurnResumesWaitingRun(t *testing.T) {
 	ctx := context.Background()
 	engine, runRepo, runnerSvc, _ := newMinimalEngine()
 	run := pauseRun(t, ctx, engine, runnerSvc)
+	sessions := sessionmemory.New()
+	engine.sessionSvc = sessions
+	for _, ws := range []string{"ws1", "ws2"} {
+		if _, err := sessions.Create(workspace.WithID(ctx, ws), &session.CreateRequest{AppName: run.GetSessionAppName(), UserID: run.GetSessionUserId(), SessionID: run.GetSessionId()}); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	ctxInfo := &agentsv1.ContextInfo{
+		WorkspaceId: "ws1",
 		ChannelName: run.GetSessionAppName(),
 		UserId:      run.GetSessionUserId(),
 		SessionId:   run.GetSessionId(),
@@ -329,6 +340,12 @@ func TestEngineHandleTurnResumesWaitingRun(t *testing.T) {
 	if got.GetFinishedAt() == nil {
 		t.Fatal("finished_at nil, want set on terminal run")
 	}
+	// Its session is done with, and only its own.
+	for ws, want := range map[string]int{"ws1": 0, "ws2": 1} {
+		if left, err := sessions.ListByWorkspace(ctx, ws, "", ""); err != nil || len(left) != want {
+			t.Errorf("%d sessions left in %s, want %d (%v)", len(left), ws, want, err)
+		}
+	}
 	// The run must no longer be discoverable as waiting.
 	waiting, _ := runRepo.ListWaitingBySession(ctx, run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
 	if len(waiting) != 0 {
@@ -348,12 +365,30 @@ func TestEngineHandleTurnIgnoresNonAutomationSession(t *testing.T) {
 	}
 }
 
+// Another workspace may give a session of its own the same name.
+func TestEngineIgnoresNamesakesInAnotherWorkspace(t *testing.T) {
+	ctx := context.Background()
+	engine, runRepo, runnerSvc, _ := newMinimalEngine()
+	run := pauseRun(t, ctx, engine, runnerSvc)
+
+	engine.HandleTurn(&agentsv1.ContextInfo{
+		WorkspaceId: "ws2",
+		ChannelName: run.GetSessionAppName(),
+		UserId:      run.GetSessionUserId(),
+		SessionId:   run.GetSessionId(),
+	}, &runner.TurnResult{Output: "approved"}, nil)
+	engine.HandleSessionDeleted("ws2", run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
+	if got, _ := runRepo.Get(ctx, "ws1", run.GetId()); got.GetStatus() != agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_WAITING_INPUT {
+		t.Fatalf("status = %s, want WAITING_INPUT untouched", got.GetStatus())
+	}
+}
+
 func TestEngineHandleSessionDeletedCancelsWaitingRun(t *testing.T) {
 	ctx := context.Background()
 	engine, runRepo, runnerSvc, _ := newMinimalEngine()
 	run := pauseRun(t, ctx, engine, runnerSvc)
 
-	engine.HandleSessionDeleted(run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
+	engine.HandleSessionDeleted("ws1", run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
 
 	got, err := runRepo.Get(ctx, "ws1", run.GetId())
 	if err != nil {

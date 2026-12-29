@@ -34,7 +34,7 @@ func (s *stubSessionService) Delete(_ context.Context, req *session.DeleteReques
 	return nil
 }
 
-type deletedCoords struct{ appName, userID, sessionID string }
+type deletedCoords struct{ workspaceID, appName, userID, sessionID string }
 
 // TestDeleteSessionNotifiesDeleteListeners: issue #132 — a successful delete
 // must fan out the deleted session's coordinates to registered listeners so
@@ -45,8 +45,8 @@ func TestDeleteSessionNotifiesDeleteListeners(t *testing.T) {
 	svc.SetSessionService(&stubSessionService{})
 
 	var got []deletedCoords
-	svc.AddSessionDeleteListener(func(appName, userID, sessionID string) {
-		got = append(got, deletedCoords{appName, userID, sessionID})
+	svc.AddSessionDeleteListener(func(workspaceID, appName, userID, sessionID string) {
+		got = append(got, deletedCoords{workspaceID, appName, userID, sessionID})
 	})
 
 	_, err := svc.DeleteSession(testContextWithUser("ws-test", "member-1"), connect.NewRequest(&agentsv1.DeleteSessionRequest{
@@ -58,7 +58,7 @@ func TestDeleteSessionNotifiesDeleteListeners(t *testing.T) {
 		t.Fatalf("DeleteSession: %v", err)
 	}
 
-	want := deletedCoords{"cron:approve-deploy", "cron:approve-deploy", "cron:approve-deploy:exec-1"}
+	want := deletedCoords{"ws-test", "cron:approve-deploy", "cron:approve-deploy", "cron:approve-deploy:exec-1"}
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("listener calls = %+v, want exactly one with %+v", got, want)
 	}
@@ -71,7 +71,7 @@ func TestDeleteSessionFailureDoesNotNotifyListeners(t *testing.T) {
 	svc.SetSessionService(&stubSessionService{deleteErr: errors.New("mongo unavailable")})
 
 	calls := 0
-	svc.AddSessionDeleteListener(func(_, _, _ string) { calls++ })
+	svc.AddSessionDeleteListener(func(_, _, _, _ string) { calls++ })
 
 	_, err := svc.DeleteSession(testContextWithUser("ws-test", "member-1"), connect.NewRequest(&agentsv1.DeleteSessionRequest{
 		AppName:   "cron:approve-deploy",

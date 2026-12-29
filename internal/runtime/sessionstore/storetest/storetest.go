@@ -35,7 +35,12 @@ func create(ctx context.Context, t *testing.T, s sessionstore.Store, app, user, 
 
 func get(t *testing.T, s sessionstore.Store, req session.GetRequest) session.Session {
 	t.Helper()
-	resp, err := s.Get(context.Background(), &req)
+	return getIn(context.Background(), t, s, req)
+}
+
+func getIn(ctx context.Context, t *testing.T, s sessionstore.Store, req session.GetRequest) session.Session {
+	t.Helper()
+	resp, err := s.Get(ctx, &req)
 	if err != nil {
 		t.Fatalf("Get %s/%s/%s: %v", req.AppName, req.UserID, req.SessionID, err)
 	}
@@ -442,12 +447,13 @@ func Run(t *testing.T, factory Factory) {
 
 	t.Run("MarkRead", func(t *testing.T) {
 		s := factory(t)
-		create(workspace.WithID(ctx, "ws"), t, s, "app", "u", "s", nil)
-		record, err := s.MarkRead(ctx, "app", "u", "s", base)
+		ws := workspace.WithID(ctx, "ws")
+		create(ws, t, s, "app", "u", "s", nil)
+		record, err := s.MarkRead(ws, "app", "u", "s", base)
 		if err != nil || record.LastReadAt == nil || !record.LastReadAt.Equal(base) || record.WorkspaceID != "ws" {
 			t.Fatalf("MarkRead = %+v, %v", record, err)
 		}
-		sess, ok := get(t, s, session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}).(*sessionstore.Session)
+		sess, ok := getIn(ws, t, s, session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}).(*sessionstore.Session)
 		if !ok || sess.LastReadAt() == nil || !sess.LastReadAt().Equal(base) {
 			t.Fatal("the loaded session does not carry the read time")
 		}
@@ -556,5 +562,154 @@ func Run(t *testing.T, factory Factory) {
 		if err := s.DeleteConversation(ctx, "app", "never-existed"); err != nil {
 			t.Errorf("a conversation nobody holds: %v", err)
 		}
+	})
+}
+
+// RunWorkspaces is the part of the suite for backends in which each workspace
+// has session IDs of its own.
+func RunWorkspaces(t *testing.T, factory Factory) {
+	ctx := context.Background()
+	places := map[string]context.Context{
+		"a": workspace.WithID(ctx, "a"),
+		"b": workspace.WithID(ctx, "b"),
+		"":  ctx,
+	}
+	request := session.GetRequest{AppName: "app", UserID: "u", SessionID: "main"}
+	// fill has the same user hold the same ID everywhere.
+	fill := func(t *testing.T, s sessionstore.Store) {
+		t.Helper()
+		for name, in := range places {
+			sess := create(in, t, s, "app", "u", "main", map[string]any{"from": name})
+			evt := textEvent("said in "+name, time.Now())
+			evt.Actions.StateDelta = map[string]any{"turn": name}
+			// The session says where the event belongs, not the context.
+			if err := s.AppendEvent(ctx, sess, evt); err != nil {
+				t.Fatalf("AppendEvent in %q: %v", name, err)
+			}
+		}
+	}
+	untouched := func(t *testing.T, s sessionstore.Store, names ...string) {
+		t.Helper()
+		for _, name := range names {
+			got := getIn(places[name], t, s, request)
+			if seen := texts(got); !reflect.DeepEqual(seen, []string{"said in " + name}) {
+				t.Errorf("%q reads %v", name, seen)
+			}
+			if state := stateOf(got); !reflect.DeepEqual(state, map[string]any{"from": name, "turn": name}) {
+				t.Errorf("the state in %q is %v", name, state)
+			}
+			if ws := got.(*sessionstore.Session).WorkspaceID(); ws != name {
+				t.Errorf("the session in %q is in %q", name, ws)
+			}
+		}
+	}
+	gone := func(t *testing.T, s sessionstore.Store, name string) {
+		t.Helper()
+		if _, err := s.Get(places[name], &request); !errors.Is(err, sessionstore.ErrSessionNotFound) {
+			t.Errorf("Get in %q: err = %v, want ErrSessionNotFound", name, err)
+		}
+	}
+
+	t.Run("AnIDNamesASessionPerWorkspace", func(t *testing.T) {
+		s := factory(t)
+		fill(t, s)
+		untouched(t, s, "a", "b", "")
+		// Whose it is counts per workspace too.
+		if _, err := s.Create(places["a"], &session.CreateRequest{AppName: "app", UserID: "other", SessionID: "main"}); !errors.Is(err, sessionshare.ErrIDTaken) {
+			t.Errorf("another user in a: err = %v, want ErrIDTaken", err)
+		}
+		c := workspace.WithID(ctx, "c")
+		create(c, t, s, "app", "other", "main", nil)
+		if _, err := s.Get(c, &request); !errors.Is(err, sessionstore.ErrSessionNotFound) {
+			t.Errorf("the user reads another's session in c: err = %v", err)
+		}
+	})
+
+	t.Run("AppendFollowsTheContextForAForeignSession", func(t *testing.T) {
+		s := factory(t)
+		fill(t, s)
+		wrapped := struct{ session.Session }{getIn(places["a"], t, s, request)}
+		if err := s.AppendEvent(places["a"], wrapped, textEvent("more", time.Now())); err != nil {
+			t.Fatal(err)
+		}
+		if seen := texts(getIn(places["a"], t, s, request)); !reflect.DeepEqual(seen, []string{"said in a", "more"}) {
+			t.Errorf("a reads %v", seen)
+		}
+		untouched(t, s, "b", "")
+	})
+
+	t.Run("Deletion", func(t *testing.T) {
+		s := factory(t)
+		fill(t, s)
+		if err := s.Delete(places["a"], &session.DeleteRequest{AppName: "app", UserID: "u", SessionID: "main"}); err != nil {
+			t.Fatal(err)
+		}
+		gone(t, s, "a")
+		untouched(t, s, "b", "")
+		if err := s.DeleteConversation(places["b"], "app", "main"); err != nil {
+			t.Fatal(err)
+		}
+		gone(t, s, "b")
+		untouched(t, s, "")
+		if fresh := create(places["a"], t, s, "app", "u", "main", nil); len(texts(fresh)) != 0 {
+			t.Errorf("a new session starts with %v", texts(fresh))
+		}
+		if seen := texts(getIn(places["a"], t, s, request)); len(seen) != 0 {
+			t.Errorf("a new session reads %v", seen)
+		}
+	})
+
+	t.Run("TitlesAndReadState", func(t *testing.T) {
+		s := factory(t)
+		fill(t, s)
+		if _, err := s.SetSessionTitle(places["a"], "app", "u", "main", "of a"); err != nil {
+			t.Fatal(err)
+		}
+		if record, written, err := s.SetSessionTitleIfEmpty(places["b"], "app", "u", "main", "of b"); err != nil || !written || record.WorkspaceID != "b" {
+			t.Fatalf("SetSessionTitleIfEmpty in b = %+v, %v, %v", record, written, err)
+		}
+		if record, written, err := s.SetSessionTitleIfEmpty(places["a"], "app", "u", "main", "late"); err != nil || written || record.Title != "of a" {
+			t.Errorf("SetSessionTitleIfEmpty in a = %+v, %v, %v", record, written, err)
+		}
+		if _, err := s.MarkRead(places["b"], "app", "u", "main", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		for name, title := range map[string]string{"a": "of a", "b": "of b", "": ""} {
+			got := getIn(places[name], t, s, request).(*sessionstore.Session)
+			if got.Title() != title || (got.LastReadAt() != nil) != (name == "b") {
+				t.Errorf("in %q: title %q, read at %v", name, got.Title(), got.LastReadAt())
+			}
+		}
+	})
+
+	t.Run("WhereASessionIs", func(t *testing.T) {
+		s := factory(t)
+		where := func(in context.Context) string {
+			id, err := s.GetWorkspaceID(in, "app", "u", "main")
+			switch {
+			case errors.Is(err, sessionstore.ErrSessionNotFound):
+				return "nowhere"
+			case errors.Is(err, sessionstore.ErrSeveralWorkspaces):
+				return "several"
+			case err != nil:
+				t.Fatal(err)
+			}
+			return "in " + id
+		}
+		check := func(when, inA, inB, anywhere string) {
+			t.Helper()
+			for in, want := range map[string]string{"a": inA, "b": inB, "": anywhere} {
+				if got := where(places[in]); got != want {
+					t.Errorf("%s, from %q: %s, want %s", when, in, got, want)
+				}
+			}
+		}
+		check("without a session", "nowhere", "nowhere", "nowhere")
+		create(places["a"], t, s, "app", "u", "main", nil)
+		check("with one in a", "in a", "nowhere", "in a")
+		create(places["b"], t, s, "app", "u", "main", nil)
+		check("with another in b", "in a", "in b", "several")
+		create(ctx, t, s, "app", "u", "main", nil)
+		check("with one outside", "in a", "in b", "in ")
 	})
 }

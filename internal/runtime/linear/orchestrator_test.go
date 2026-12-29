@@ -23,6 +23,7 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/linearconn"
 	"go.orx.me/apps/butter/internal/runtime/memoryhook"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -65,7 +66,7 @@ func newFakeRunner() *fakeRunner {
 	return &fakeRunner{
 		known:    map[string]string{"support": "Support Agent"},
 		output:   "Fixed the login bug.",
-		sessions: session.InMemoryService(),
+		sessions: sessionmemory.New(),
 	}
 }
 
