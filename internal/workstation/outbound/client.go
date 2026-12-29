@@ -6,9 +6,12 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
+
+	"go.orx.me/apps/butter/internal/netguard"
 )
 
 // NewClient checks DNS at every dial and connects to the checked IP itself.
@@ -55,16 +58,8 @@ func NewClient(origin string, transport http.RoundTripper) (*http.Client, error)
 }
 
 func PublicIP(ip net.IP) bool {
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
-		return false
-	}
-	for _, cidr := range []string{"0.0.0.0/8", "240.0.0.0/4", "64:ff9b::/96", "64:ff9b:1::/48", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32"} {
-		_, block, _ := net.ParseCIDR(cidr)
-		if block.Contains(ip) {
-			return false
-		}
-	}
-	return true
+	addr, ok := netip.AddrFromSlice(ip)
+	return ok && netguard.IsPublic(addr)
 }
 
 type confined struct {

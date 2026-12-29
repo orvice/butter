@@ -52,6 +52,7 @@ type AppConfig struct {
 	Invocations    InvocationsConfig `yaml:"invocations"`
 	WorkStation    WorkStationConfig `yaml:"work_station"`
 	Plane          PlaneConfig       `yaml:"plane"`
+	Outbound       OutboundConfig    `yaml:"outbound"`
 }
 
 // PostgresConfig tunes the pool used when storage_backend is postgres. The
@@ -291,6 +292,15 @@ type MCPOAuthConfig struct {
 	// AllowInsecureHTTP permits non-localhost HTTP OAuth endpoints. It is
 	// intended for development only; HTTPS is required otherwise.
 	AllowInsecureHTTP bool `yaml:"allow_insecure_http"`
+}
+
+// OutboundConfig says where Butter may connect to on behalf of a workspace.
+type OutboundConfig struct {
+	// Allow lists what the addresses users enter (of models, MCP servers, remote
+	// agents, ButterBoxes, mem0 servers, webhooks) may point to besides public
+	// addresses: IP addresses, networks such as 10.1.0.0/16, host names, and
+	// *.domain for every name below it. See internal/netguard.
+	Allow []string `yaml:"allow"`
 }
 
 // GitConfig configures workspace repository bindings (issue #214).

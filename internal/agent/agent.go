@@ -15,7 +15,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
-	"google.golang.org/adk/v2/agent/remoteagent"
 	"google.golang.org/adk/v2/agent/workflowagents/loopagent"
 	"google.golang.org/adk/v2/agent/workflowagents/parallelagent"
 	"google.golang.org/adk/v2/agent/workflowagents/sequentialagent"
@@ -26,6 +25,7 @@ import (
 	"go.orx.me/apps/butter/internal/a2uitool"
 	"go.orx.me/apps/butter/internal/aguitool"
 	"go.orx.me/apps/butter/internal/mcpcodemode"
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/runtime/opencode"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -492,20 +492,17 @@ func ProbeMCPServerWithFactory(ctx context.Context, srv *agentsv1.MCPServer, htt
 
 // mcpTransport builds an MCP transport from the proto config.
 func mcpTransport(ctx context.Context, srv *agentsv1.MCPServer, httpFactory MCPHTTPClientFactory) (mcp.Transport, error) {
-	var httpClient *http.Client
+	httpClient := netguard.Client(0)
 	if httpFactory != nil {
 		client, err := httpFactory.HTTPClientForMCP(ctx, srv)
 		if err != nil {
 			return nil, err
 		}
-		httpClient = client
-	} else if len(srv.GetHeaders()) > 0 {
-		httpClient = &http.Client{
-			Transport: &headerTransport{
-				base:    http.DefaultTransport,
-				headers: srv.GetHeaders(),
-			},
+		if client != nil {
+			httpClient = client
 		}
+	} else if len(srv.GetHeaders()) > 0 {
+		httpClient.Transport = &headerTransport{base: netguard.Transport, headers: srv.GetHeaders()}
 	}
 
 	// An explicitly configured timeout_seconds bounds runtime calls: a server
@@ -518,12 +515,9 @@ func mcpTransport(ctx context.Context, srv *agentsv1.MCPServer, httpFactory MCPH
 	// SSE listener (a GET) is exempted so server-initiated messages keep
 	// flowing for the agent's lifetime.
 	if secs := srv.GetTimeoutSeconds(); secs > 0 {
-		if httpClient == nil {
-			httpClient = &http.Client{}
-		}
 		base := httpClient.Transport
 		if base == nil {
-			base = http.DefaultTransport
+			base = netguard.Transport
 		}
 		httpClient.Transport = &responseHeaderTimeoutTransport{
 			base:      base,
@@ -717,11 +711,7 @@ func resolveRemoteAgents(pb *agentsv1.Agent, registry []agentsv1.RemoteAgent, da
 			if ra.GetUrl() == "" {
 				return nil, fmt.Errorf("remote agent %q: A2A protocol requires non-empty url", ra.GetName())
 			}
-			a, err := remoteagent.NewA2A(remoteagent.A2AConfig{
-				Name:            ra.GetName(),
-				Description:     fmt.Sprintf("Remote A2A agent: %s", ra.GetName()),
-				AgentCardSource: ra.GetUrl(),
-			})
+			a, err := newA2AAgent(ra)
 			if err != nil {
 				return nil, fmt.Errorf("creating remote agent %q: %w", ra.GetName(), err)
 			}

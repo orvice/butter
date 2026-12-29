@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	opencodeclient "github.com/orvice/opencode-go"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/transport/connectx"
@@ -335,7 +336,7 @@ func probeOpencodeServer(ctx context.Context, baseURL, username, password string
 		opencodeclient.WithBaseURL(strings.TrimRight(baseURL, "/")),
 		opencodeclient.WithUsername(username),
 		opencodeclient.WithPassword(password),
-		opencodeclient.WithHTTPClient(&http.Client{Timeout: 5 * time.Second}),
+		opencodeclient.WithHTTPClient(netguard.Client(5 * time.Second)),
 	)
 	if err != nil {
 		return agentsv1.RemoteAgentStatus_STATE_ERROR, err.Error()
@@ -358,7 +359,7 @@ func probeA2AAgent(ctx context.Context, baseURL string) (agentsv1.RemoteAgentSta
 		return agentsv1.RemoteAgentStatus_STATE_ERROR, err.Error()
 	}
 	httpReq.Header.Set("Accept", "application/json")
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := netguard.Client(5 * time.Second)
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return agentsv1.RemoteAgentStatus_STATE_UNREACHABLE, err.Error()

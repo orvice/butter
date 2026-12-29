@@ -9,6 +9,8 @@ require (
 	connectrpc.com/connect v1.21.0
 	entgo.io/ent v0.14.6
 	github.com/Mad-Pixels/goldmark-tgmd v0.0.10
+	github.com/a2aproject/a2a-go v0.3.15
+	github.com/a2aproject/a2a-go/v2 v2.8.0
 	github.com/achetronic/adk-utils-go v1.4.0
 	github.com/ag-ui-protocol/ag-ui/sdks/community/go v0.0.0-20260813165816-6691ac50b34a
 	github.com/aws/aws-sdk-go-v2 v1.47.5
@@ -55,8 +57,6 @@ require (
 	github.com/ClickHouse/ch-go v0.74.0 // indirect
 	github.com/ClickHouse/clickhouse-go/v2 v2.49.0 // indirect
 	github.com/XSAM/otelsql v0.44.0 // indirect
-	github.com/a2aproject/a2a-go v0.3.15 // indirect
-	github.com/a2aproject/a2a-go/v2 v2.8.0 // indirect
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/andybalholm/brotli v1.2.6 // indirect
 	github.com/apparentlymart/go-textseg/v15 v15.0.0 // indirect

@@ -10,10 +10,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"connectrpc.com/connect"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	"go.orx.me/apps/butter/internal/secretbox"
 )
@@ -74,7 +74,7 @@ func (r *Resolver) Resolve(ctx context.Context, workspaceID, butterboxID string)
 
 	httpClient := r.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{}
+		httpClient = netguard.Client(0)
 	}
 	conn := Conn{BaseURL: box.GetBaseUrl(), HTTPClient: httpClient}
 	if token != "" {

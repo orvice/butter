@@ -15,6 +15,7 @@ import (
 	"go.orx.me/apps/butter/internal/config"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
 	workspacemcp "go.orx.me/apps/butter/internal/mcpserver"
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/repo"
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	"go.orx.me/apps/butter/internal/repo/auth"
@@ -739,6 +740,9 @@ func (h *Handlers) ConfigStore() *ConfigStore {
 // SeedConfig applies the loaded AppConfig: SetupRoutes runs before core.New
 // loads YAML into it. It also initializes the config repositories.
 func (h *Handlers) SeedConfig(ctx context.Context, cfg *config.AppConfig) error {
+	if err := netguard.Configure(cfg.Outbound.Allow); err != nil {
+		return err
+	}
 	if h.authSvcServer != nil {
 		h.authSvcServer.Configure(cfg.Auth)
 	}

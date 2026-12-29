@@ -155,6 +155,16 @@ skills:
   key_prefix: "skills"
   max_skill_md_bytes: 262144 # 256 KiB; 0 = use default
 
+# Where the addresses that users enter may lead (models, MCP servers, remote
+# agents, ButterBoxes, mem0 servers, webhooks), besides public addresses: IP
+# addresses, networks, host names and *.domain. Every user of this deployment can
+# reach what is listed here (ADR-0022). The entries below are for development, with
+# servers on your own machine: remove them in production.
+# Behind a transparent proxy with "fake IP" DNS, add its range, for example
+# 198.18.0.0/15; otherwise every address looks internal.
+outbound:
+  allow: ["127.0.0.0/8", "::1"]
+
 # OAuth2-protected MCP servers. Required only when you connect MCP servers
 # with auth.type = MCP_SERVER_AUTH_TYPE_OAUTH2. Generate a unique 32-byte
 # encryption key for production; the value below is a development placeholder.

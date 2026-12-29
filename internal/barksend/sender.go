@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/notify"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	"go.orx.me/apps/butter/internal/secretbox"
@@ -55,7 +56,7 @@ var _ notify.BarkDelivery = (*Sender)(nil)
 // New builds a Sender. A nil client uses notify.DefaultHTTPTimeout.
 func New(repo barkrepo.Repository, keyring *secretbox.Keyring, client *http.Client) *Sender {
 	if client == nil {
-		client = &http.Client{Timeout: notify.DefaultHTTPTimeout}
+		client = netguard.Client(notify.DefaultHTTPTimeout)
 	}
 	return &Sender{repo: repo, keyring: keyring, client: client}
 }

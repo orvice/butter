@@ -25,6 +25,7 @@ import (
 	"google.golang.org/genai"
 
 	"go.orx.me/apps/butter/internal/mem0"
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/redact"
 	"go.orx.me/apps/butter/internal/runtime/memoryconn"
 )
@@ -85,7 +86,7 @@ func (s *Service) client(ctx context.Context, workspaceID string) (*mem0.Client,
 	}
 	httpClient := s.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{}
+		httpClient = netguard.Client(0)
 	}
 	return conn.Client(httpClient), nil
 }

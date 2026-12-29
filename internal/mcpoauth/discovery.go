@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -40,7 +41,7 @@ type authorizationServerMetadata struct {
 
 func Discover(ctx context.Context, client *http.Client, srv *agentsv1.MCPServer, allowInsecureHTTP bool) (*OAuthEndpoints, error) {
 	if client == nil {
-		client = &http.Client{Timeout: defaultDiscoveryTimeout}
+		client = netguard.Client(defaultDiscoveryTimeout)
 	}
 	oauth := srv.GetAuth().GetOauth2()
 	if oauth == nil {

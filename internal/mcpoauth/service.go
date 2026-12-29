@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.orx.me/apps/butter/internal/netguard"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"golang.org/x/oauth2"
@@ -58,7 +59,7 @@ func NewService(connectionRepo repo.Repository, flows FlowStore, config ConfigPr
 		repo:    connectionRepo,
 		flows:   flows,
 		config:  config,
-		client:  &http.Client{Timeout: defaultDiscoveryTimeout},
+		client:  netguard.Client(defaultDiscoveryTimeout),
 		flowTTL: defaultFlowTTL,
 		now:     func() time.Time { return time.Now().UTC() },
 	}

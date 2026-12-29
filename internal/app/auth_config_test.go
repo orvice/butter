@@ -38,6 +38,7 @@ func TestOAuthSignupEmailsLoadedAfterTheRoutes(t *testing.T) {
 	cfg := &config.AppConfig{}
 	_, handlers := SetupRoutes(cfg, daemon.NewRegistry())
 	cfg.StorageBackend = "memory"
+	cfg.Outbound.Allow = []string{"127.0.0.1"} // for the other tests of this process
 	cfg.Auth.OAuthSignupEmails = []string{"@example.com"}
 	if err := handlers.SeedConfig(t.Context(), cfg); err != nil {
 		t.Fatal(err)
