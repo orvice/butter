@@ -63,7 +63,8 @@ abstract final class WorkspaceService {
     agentsv1workspace.ListWorkspaceMembersResponse.new,
   );
 
-  /// AddWorkspaceMember adds a user to a workspace with a given role.
+  /// AddWorkspaceMember adds a user to a workspace with a given role. Caller must
+  /// be an owner.
   static const addWorkspaceMember = connect.Spec(
     '/$name/AddWorkspaceMember',
     connect.StreamType.unary,

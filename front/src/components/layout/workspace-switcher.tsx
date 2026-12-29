@@ -1,10 +1,19 @@
-import { Building2, Check, ChevronsUpDown } from 'lucide-react'
+import { useState } from 'react'
+import { Building2, Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useWorkspace } from '@/context/workspace-provider'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -13,9 +22,11 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { WorkspaceCreateForm } from './workspace-create-form'
 
 export function WorkspaceSwitcher() {
   const { isMobile } = useSidebar()
+  const [creating, setCreating] = useState(false)
   const {
     workspaces,
     selectedWorkspaceId,
@@ -72,8 +83,29 @@ export function WorkspaceSwitcher() {
                 </span>
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => setCreating(true)}
+              className='gap-2 p-2'
+            >
+              <div className='flex size-6 items-center justify-center rounded-sm border'>
+                <Plus className='size-4 shrink-0' />
+              </div>
+              New workspace
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Dialog open={creating} onOpenChange={setCreating}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>New workspace</DialogTitle>
+              <DialogDescription>
+                It starts empty, with you as its owner.
+              </DialogDescription>
+            </DialogHeader>
+            <WorkspaceCreateForm onCreated={() => setCreating(false)} />
+          </DialogContent>
+        </Dialog>
       </SidebarMenuItem>
     </SidebarMenu>
   )

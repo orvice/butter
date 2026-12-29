@@ -275,6 +275,12 @@ func (m *WorkspaceMember) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for Username
+
+	// no validation rules for DisplayName
+
+	// no validation rules for AvatarUrl
+
 	if len(errors) > 0 {
 		return WorkspaceMemberMultiError(errors)
 	}
@@ -1858,18 +1864,11 @@ func (m *AddWorkspaceMemberRequest) validate(all bool) error {
 		errors = append(errors, err)
 	}
 
-	if utf8.RuneCountInString(m.GetUserId()) < 1 {
-		err := AddWorkspaceMemberRequestValidationError{
-			field:  "UserId",
-			reason: "value length must be at least 1 runes",
-		}
-		if !all {
-			return err
-		}
-		errors = append(errors, err)
-	}
+	// no validation rules for UserId
 
 	// no validation rules for Role
+
+	// no validation rules for Username
 
 	if len(errors) > 0 {
 		return AddWorkspaceMemberRequestMultiError(errors)

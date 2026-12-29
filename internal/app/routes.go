@@ -374,6 +374,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if h.authSvcServer != nil {
 			h.authSvcServer.SetRepo(result.AuthRepo)
 		}
+		if h.workspaceSvcServer != nil {
+			h.workspaceSvcServer.SetUserRepo(result.AuthRepo)
+		}
 	}
 	if h.authSvcServer != nil {
 		if result.OAuthStateRepo != nil {
@@ -725,8 +728,12 @@ func (h *Handlers) ConfigStore() *ConfigStore {
 	return h.configStore
 }
 
-// SeedConfig initializes and seeds the config repositories from AppConfig.
+// SeedConfig applies the loaded AppConfig: SetupRoutes runs before core.New
+// loads YAML into it. It also initializes the config repositories.
 func (h *Handlers) SeedConfig(ctx context.Context, cfg *config.AppConfig) error {
+	if h.authSvcServer != nil {
+		h.authSvcServer.Configure(cfg.Auth)
+	}
 	if h.configStore == nil {
 		return nil
 	}
@@ -807,8 +814,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	apiTokenConnectPath, apiTokenConnectHandler := agentsv1connect.NewAPITokenServiceHandler(apiTokenSvcServer, connectOpts...)
 	globalMCPSvcServer := application.NewGlobalMCPServerServiceServer(configStore, mcpSvcServer)
 	globalMCPConnectPath, globalMCPConnectHandler := agentsv1connect.NewGlobalMCPServerServiceHandler(globalMCPSvcServer, connectOpts...)
-	authSvcServer := application.NewAuthServiceServer(nil, cfg.Auth.EffectiveSessionTTL())
-	authSvcServer.SetNativeReturnURIs(cfg.Auth.NativeReturnURIs)
+	authSvcServer := application.NewAuthServiceServer(nil, 0) // SeedConfig applies cfg.Auth
 	authConnectPath, authConnectHandler := agentsv1connect.NewAuthServiceHandler(authSvcServer, connectOpts...)
 	workspaceSvcServer := application.NewWorkspaceServiceServer(nil)
 	workspaceConnectPath, workspaceConnectHandler := agentsv1connect.NewWorkspaceServiceHandler(workspaceSvcServer, connectOpts...)

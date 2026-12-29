@@ -91,6 +91,10 @@ func (s *Store) GetUser(ctx context.Context, id string) (*agentsv1.User, error) 
 	return s.users.GetUser(ctx, id)
 }
 
+func (s *Store) GetUsers(ctx context.Context, ids []string) ([]*agentsv1.User, error) {
+	return s.users.GetUsers(ctx, ids)
+}
+
 func (s *Store) CreateSession(ctx context.Context, session *auth.Session) error {
 	if s.rdb == nil {
 		return errors.New("redis auth session store not available")

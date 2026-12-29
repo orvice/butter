@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,9 @@ func TestGoogleProvider_Exchange(t *testing.T) {
 	if claims.Email != "bob@example.com" {
 		t.Errorf("Email = %q", claims.Email)
 	}
+	if !slices.Equal(claims.VerifiedEmails, []string{"bob@example.com"}) {
+		t.Errorf("VerifiedEmails = %q", claims.VerifiedEmails)
+	}
 	if claims.Provider != "google" {
 		t.Errorf("Provider = %q, want google", claims.Provider)
 	}
@@ -85,5 +89,17 @@ func TestGoogleProvider_NewGoogle_NilWithoutCreds(t *testing.T) {
 	}
 	if NewGoogle(GoogleConfig{ClientID: "x"}) != nil {
 		t.Error("expected nil provider when secret is missing")
+	}
+}
+
+func TestGoogleProvider_AnUnverifiedEmailIsOnlyForDisplay(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"tok","sub":"1","email":"bob@example.com","email_verified":false}`))
+	}))
+	defer srv.Close()
+	claims, err := NewGoogle(GoogleConfig{ClientID: "cid", ClientSecret: "secret", TokenURL: srv.URL, UserURL: srv.URL}).Exchange(t.Context(), "abc")
+	if err != nil || claims.Email != "bob@example.com" || len(claims.VerifiedEmails) != 0 {
+		t.Errorf("claims = %+v, %v", claims, err)
 	}
 }

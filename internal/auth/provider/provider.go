@@ -27,9 +27,13 @@ type Claims struct {
 	Login string
 	// Name is the provider-side display name. Optional.
 	Name string
-	// Email is the primary verified email returned by the provider. May be
-	// empty if the user has hidden it.
+	// Email is the user's address for display. May be empty if the user has
+	// hidden it.
 	Email string
+	// VerifiedEmails are the addresses the provider vouches for: it checked that
+	// the account's owner receives mail there. Only these may decide what an
+	// account is allowed to do; Email is for display.
+	VerifiedEmails []string
 	// AvatarURL is a URL to the user's avatar image. Optional.
 	AvatarURL string
 }

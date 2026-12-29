@@ -72,7 +72,18 @@ func (s *Store) CountUsers(ctx context.Context) (int64, error) {
 }
 
 func (s *Store) ListUsers(ctx context.Context) ([]*agentsv1.User, error) {
-	cursor, err := s.users.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}}))
+	return s.list(ctx, bson.M{})
+}
+
+func (s *Store) GetUsers(ctx context.Context, ids []string) ([]*agentsv1.User, error) {
+	if len(ids) == 0 {
+		return nil, nil // $in refuses null
+	}
+	return s.list(ctx, bson.M{"_id": bson.M{"$in": ids}})
+}
+
+func (s *Store) list(ctx context.Context, filter bson.M) ([]*agentsv1.User, error) {
+	cursor, err := s.users.Find(ctx, filter, options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}}))
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}

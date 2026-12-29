@@ -2,6 +2,8 @@ package application
 
 import (
 	"context"
+	"maps"
+	"strings"
 	"sync"
 	"testing"
 
@@ -9,7 +11,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/repo/auth"
+	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
+	workspacememory "go.orx.me/apps/butter/internal/repo/workspace/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -291,5 +295,71 @@ func TestWorkspaceService_AdminBypassesMembership(t *testing.T) {
 	_, err = svc.DeleteWorkspace(ctxAsUser("admin", "u-admin"), connect.NewRequest(&agentsv1.DeleteWorkspaceRequest{Id: "ws-other"}))
 	if err != nil {
 		t.Fatalf("admin DeleteWorkspace: %v", err)
+	}
+}
+
+func TestWorkspaceService_MembersByUsername(t *testing.T) {
+	workspaces, users := workspacememory.New(), authmemory.New()
+	for _, name := range []string{"ann", "bob", "eve"} {
+		if err := users.CreateUser(t.Context(), &agentsv1.User{
+			Id: "id-" + name, Username: name, DisplayName: strings.ToUpper(name), AvatarUrl: name + ".png", Email: name + "@example.com",
+		}, "hash"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := NewWorkspaceServiceServer(workspaces)
+	svc.SetUserRepo(users)
+	ann := ctxAsUser("user", "id-ann")
+	created, err := svc.CreateWorkspace(ann, connect.NewRequest(&agentsv1.CreateWorkspaceRequest{Workspace: &agentsv1.Workspace{Name: "W", Slug: "w"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := created.Msg.GetWorkspace().GetId()
+	add := func(ctx context.Context, userID, username string) (*agentsv1.WorkspaceMember, error) {
+		res, err := svc.AddWorkspaceMember(ctx, connect.NewRequest(&agentsv1.AddWorkspaceMemberRequest{WorkspaceId: ws, UserId: userID, Username: username}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.GetMember(), nil
+	}
+
+	if m, err := add(ann, "", " bob "); err != nil || m.GetUserId() != "id-bob" || m.GetRole() != "member" {
+		t.Fatalf("adding bob = %v, %v", m, err)
+	}
+	for name, tc := range map[string]struct {
+		ctx              context.Context
+		userID, username string
+		want             connect.Code
+	}{
+		"nobody":                         {ann, "", " ", connect.CodeInvalidArgument},
+		"two ways to name a user":        {ann, "id-eve", "eve", connect.CodeInvalidArgument},
+		"an unknown username":            {ann, "", "nope", connect.CodeNotFound},
+		"a member":                       {ann, "", "bob", connect.CodeAlreadyExists},
+		"by a member who is not owner":   {ctxAsUser("user", "id-bob"), "", "eve", connect.CodePermissionDenied},
+		"an unknown one, by a non-owner": {ctxAsUser("user", "id-bob"), "", "nope", connect.CodePermissionDenied},
+		"by a stranger":                  {ctxAsUser("user", "id-eve"), "", "eve", connect.CodeNotFound},
+	} {
+		if m, err := add(tc.ctx, tc.userID, tc.username); connect.CodeOf(err) != tc.want {
+			t.Errorf("adding %s = %v, %v, want %v", name, m, err, tc.want)
+		}
+	}
+	if m, err := workspaces.GetMember(t.Context(), ws, "id-ann"); err != nil || m.GetRole() != "owner" {
+		t.Errorf("the owner is now %v, %v", m, err)
+	}
+
+	if _, err := add(ann, "id-deleted", ""); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.ListWorkspaceMembers(ctxAsUser("user", "id-bob"), connect.NewRequest(&agentsv1.ListWorkspaceMembersRequest{WorkspaceId: ws}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range res.Msg.GetMembers() {
+		got[m.GetUserId()] = m.GetRole() + " " + m.GetUsername() + " " + m.GetDisplayName() + " " + m.GetAvatarUrl()
+	}
+	want := map[string]string{"id-ann": "owner ann ANN ann.png", "id-bob": "member bob BOB bob.png", "id-deleted": "member   "}
+	if !maps.Equal(got, want) {
+		t.Errorf("the members are %q, want %q", got, want)
 	}
 }

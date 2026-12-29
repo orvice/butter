@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -95,8 +96,9 @@ func (p *GitHubProvider) Exchange(ctx context.Context, code string) (*Claims, er
 	if err != nil {
 		return nil, err
 	}
-	if user.Email == "" {
-		user.Email = p.fetchPrimaryEmail(ctx, token)
+	user.VerifiedEmails = p.fetchVerifiedEmails(ctx, token)
+	if user.Email == "" && len(user.VerifiedEmails) > 0 {
+		user.Email = user.VerifiedEmails[0]
 	}
 	return user, nil
 }
@@ -183,20 +185,23 @@ func (p *GitHubProvider) fetchUser(ctx context.Context, token string) (*Claims, 
 // fetchPrimaryEmail is best-effort: if the primary email endpoint fails or the
 // user has no verified primary, we return "" and let the AuthService decide
 // how to handle a missing email (we just don't store one).
-func (p *GitHubProvider) fetchPrimaryEmail(ctx context.Context, token string) string {
+// fetchVerifiedEmails returns the account's verified addresses, the primary one
+// first. It returns none when GitHub does not list them, for example because the
+// token lacks the scope user:email.
+func (p *GitHubProvider) fetchVerifiedEmails(ctx context.Context, token string) []string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.EmailsURL, nil)
 	if err != nil {
-		return ""
+		return nil
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := p.cfg.HTTPClient.Do(req)
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return ""
+		return nil
 	}
 	var emails []struct {
 		Email    string `json:"email"`
@@ -204,17 +209,17 @@ func (p *GitHubProvider) fetchPrimaryEmail(ctx context.Context, token string) st
 		Verified bool   `json:"verified"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&emails); err != nil {
-		return ""
+		return nil
 	}
+	var verified []string
 	for _, e := range emails {
-		if e.Primary && e.Verified {
-			return e.Email
+		switch {
+		case !e.Verified:
+		case e.Primary:
+			verified = slices.Insert(verified, 0, e.Email)
+		default:
+			verified = append(verified, e.Email)
 		}
 	}
-	for _, e := range emails {
-		if e.Verified {
-			return e.Email
-		}
-	}
-	return ""
+	return verified
 }

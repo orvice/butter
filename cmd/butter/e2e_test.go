@@ -9,12 +9,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -71,6 +72,7 @@ func TestEndToEnd(t *testing.T) {
 				"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
 				"auth": object{
 					"initial_admin_username": "admin", "initial_admin_password": "e2e-password",
+					"session_ttl": "1h", "native_return_uris": []string{"butter.e2e:/callback"},
 					"oauth_providers": object{"github": object{"client_id": "id", "client_secret": "secret", "redirect_url": "http://localhost/callback"}},
 				},
 			}
@@ -151,31 +153,26 @@ func check(t *testing.T, err error) {
 // server is one process of the program.
 type server struct {
 	cmd       *exec.Cmd
-	url       string // of the API
+	url       string // of the API, once ready
 	log       string
 	token     string
 	workspace string
 	exited    chan error
 }
 
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	check(t, err)
-	defer l.Close()
-	return l.Addr().String()
-}
+// listening is the line in which a server says which port it got. A port chosen
+// here beforehand could be taken by the time the server listens on it.
+var listening = regexp.MustCompile(`msg="http server listening".* addr=(\S+)`)
 
 func launch(t *testing.T, cfg object) *server {
 	t.Helper()
 	dir := t.TempDir()
-	addr := freeAddr(t)
-	cfg["server"] = object{"http": object{"addr": addr}, "admin": object{"addr": "127.0.0.1:0"}}
+	cfg["server"] = object{"http": object{"addr": "127.0.0.1:0"}, "admin": object{"addr": "127.0.0.1:0"}}
 	text, err := yaml.Marshal(cfg)
 	check(t, err)
 	path := filepath.Join(dir, "butter.yaml")
 	check(t, os.WriteFile(path, text, 0o600))
-	s := &server{url: "http://" + addr + "/api", log: filepath.Join(dir, "log"), exited: make(chan error, 1)}
+	s := &server{log: filepath.Join(dir, "log"), exited: make(chan error, 1)}
 	out, err := os.Create(s.log)
 	check(t, err)
 	defer out.Close()
@@ -205,12 +202,13 @@ func (s *server) ready(t *testing.T) {
 			t.Fatalf("the server ended while starting: %v", err)
 		case <-time.After(50 * time.Millisecond):
 		}
-		resp, err := http.Get(strings.TrimSuffix(s.url, "/api") + "/status")
-		if err != nil {
-			continue
-		}
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
+		text, err := os.ReadFile(s.log)
+		check(t, err)
+		if addr := listening.FindSubmatch(text); addr != nil {
+			s.url = "http://" + string(addr[1]) + "/api"
+			resp, err := http.Get(strings.TrimSuffix(s.url, "/api") + "/status")
+			check(t, err)
+			_ = resp.Body.Close()
 			return
 		}
 	}
@@ -255,7 +253,11 @@ func call[Req, Res any](t *testing.T, s *server, method func(context.Context, *c
 
 func (s *server) login(t *testing.T) {
 	auth := agentsv1connect.NewAuthServiceClient(http.DefaultClient, s.url)
-	s.token = call(t, s, auth.Login, &agentsv1.LoginRequest{Username: "admin", Password: "e2e-password"}).GetToken()
+	login := call(t, s, auth.Login, &agentsv1.LoginRequest{Username: "admin", Password: "e2e-password"})
+	s.token = login.GetToken()
+	if left := time.Until(login.GetExpiresAt().AsTime()); left > time.Hour {
+		t.Errorf("the session lasts %v, not the hour of auth.session_ttl", left)
+	}
 	for _, w := range call(t, s, agentsv1connect.NewWorkspaceServiceClient(http.DefaultClient, s.url).ListWorkspaces, &agentsv1.ListWorkspacesRequest{}).GetWorkspaces() {
 		if w.GetSlug() == "default" {
 			s.workspace = w.GetId()
@@ -332,10 +334,16 @@ func (s *server) fill(t *testing.T, model *openaifake.Backend) {
 	auth := agentsv1connect.NewAuthServiceClient(c, s.url)
 	user := call(t, s, auth.CreateUser, &agentsv1.CreateUserRequest{Username: "member", Password: "member-password"}).GetUser()
 	workspaces := agentsv1connect.NewWorkspaceServiceClient(c, s.url)
-	call(t, s, workspaces.AddWorkspaceMember, &agentsv1.AddWorkspaceMemberRequest{WorkspaceId: s.workspace, UserId: user.GetId(), Role: "member"})
+	call(t, s, workspaces.AddWorkspaceMember, &agentsv1.AddWorkspaceMemberRequest{WorkspaceId: s.workspace, Username: user.GetUsername(), Role: "member"})
 	call(t, s, workspaces.CreateWorkspace, &agentsv1.CreateWorkspaceRequest{Workspace: &agentsv1.Workspace{Name: "Second", Slug: "second"}})
-	if state := call(t, s, auth.BeginOAuthFlow, &agentsv1.BeginOAuthFlowRequest{Provider: "github"}).GetState(); state == "" {
+	if state := call(t, s, auth.BeginOAuthFlow, &agentsv1.BeginOAuthFlowRequest{Provider: "github", Native: &agentsv1.NativeOAuthClient{
+		ReturnUri: "butter.e2e:/callback", CodeChallenge: strings.Repeat("a", 43),
+	}}).GetState(); state == "" {
 		t.Error("BeginOAuthFlow returned no state")
+	}
+	members := call(t, s, workspaces.ListWorkspaceMembers, &agentsv1.ListWorkspaceMembersRequest{WorkspaceId: s.workspace}).GetMembers()
+	if !slices.ContainsFunc(members, func(m *agentsv1.WorkspaceMember) bool { return m.GetUsername() == "member" }) {
+		t.Errorf("the members lack their names: %v", members)
 	}
 
 	secret := call(t, s, agentsv1connect.NewAPITokenServiceClient(c, s.url).CreateAPIToken, &agentsv1.CreateAPITokenRequest{Name: "ci"}).GetSecret()

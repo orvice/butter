@@ -5,6 +5,7 @@ package repotest
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -106,6 +107,25 @@ func Run(t *testing.T, factory Factory) {
 		u, hash, err := repo.FindUserByID(ctx, "1")
 		if err != nil || hash != "new-hash" || !u.GetDisabled() || !u.GetCreatedAt().AsTime().Equal(created) {
 			t.Fatalf("after the updates = %v, %q, %v", u, hash, err)
+		}
+	})
+
+	t.Run("GetUsersReturnsTheOnesThatExist", func(t *testing.T) {
+		repo := factory(t)
+		for _, id := range []string{"1", "2", "3"} {
+			add(t, repo, &agentsv1.User{Id: id, Username: "user-" + id})
+		}
+		users, err := repo.GetUsers(ctx, []string{"3", "nope", "1", "1"})
+		var names []string
+		for _, u := range users {
+			names = append(names, u.GetUsername())
+		}
+		slices.Sort(names)
+		if err != nil || !slices.Equal(names, []string{"user-1", "user-3"}) {
+			t.Errorf("GetUsers = %v, %v", names, err)
+		}
+		if users, err := repo.GetUsers(ctx, nil); err != nil || len(users) != 0 {
+			t.Errorf("GetUsers of nobody = %v, %v", users, err)
 		}
 	})
 

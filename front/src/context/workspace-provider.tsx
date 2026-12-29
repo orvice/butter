@@ -47,17 +47,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   })
 
-  const createMutation = useMutation({
-    mutationFn: createWorkspaceRequest,
-    onSuccess: (res) => {
-      const workspace = res.workspace
-      if (!workspace?.id) return
-      localStorage.setItem(WORKSPACE_KEY, workspace.id)
-      setSelectedWorkspaceIdState(workspace.id)
-      void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
-    },
-  })
-
   // Switching workspace must refetch workspace-scoped data, but not the
   // workspace list itself (we already have it) — refetching it would also
   // re-trigger the selection effect that depends on `workspaces`.
@@ -85,9 +74,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     return loginWorkspaces
   }, [data?.workspaces, loginWorkspaces])
+  const isListKnown = data?.workspaces !== undefined || workspaces.length > 0
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    // After a reload the list is still loading: keep the stored selection.
+    if (!isAuthenticated || !isListKnown) {
       return
     }
 
@@ -115,6 +106,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     })
   }, [
     isAuthenticated,
+    isListKnown,
     invalidateWorkspaceScopedQueries,
     selectedWorkspaceId,
     workspaces,
@@ -135,6 +127,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSelectedWorkspaceIdState('')
     invalidateWorkspaceScopedQueries()
   }, [invalidateWorkspaceScopedQueries])
+
+  const createMutation = useMutation({
+    mutationFn: createWorkspaceRequest,
+    onSuccess: (res) => {
+      const workspace = res.workspace
+      if (!workspace?.id) return
+      // The list must have the workspace before it is selected: a selection
+      // that is not in the list is replaced with one that is.
+      queryClient.setQueryData<{ workspaces?: Workspace[] }>(
+        ['workspaces'],
+        (old) => ({
+          workspaces: [...(old?.workspaces ?? workspaces), workspace],
+        })
+      )
+      setSelectedWorkspaceId(workspace.id)
+      void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+    },
+    onError: () => undefined, // the form reports it
+  })
 
   const { mutateAsync: createWorkspaceAsync } = createMutation
   const createWorkspace = useCallback(

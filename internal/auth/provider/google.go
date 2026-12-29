@@ -164,12 +164,16 @@ func (p *GoogleProvider) fetchUser(ctx context.Context, token string) (*Claims, 
 			login = u.Email[:at]
 		}
 	}
-	return &Claims{
+	claims := &Claims{
 		Provider:   "google",
 		ExternalID: u.Sub,
 		Login:      login,
 		Name:       u.Name,
 		Email:      u.Email,
 		AvatarURL:  u.Picture,
-	}, nil
+	}
+	if u.EmailVerified && u.Email != "" {
+		claims.VerifiedEmails = []string{u.Email}
+	}
+	return claims, nil
 }

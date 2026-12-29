@@ -85,6 +85,9 @@ func (f *fakeAuthRepo) CountUsers(context.Context) (int64, error) {
 func (f *fakeAuthRepo) ListUsers(context.Context) ([]*agentsv1.User, error) {
 	panic("not implemented")
 }
+func (f *fakeAuthRepo) GetUsers(context.Context, []string) ([]*agentsv1.User, error) {
+	panic("not implemented")
+}
 func (f *fakeAuthRepo) UpdateUserPassword(context.Context, string, string, time.Time) (*agentsv1.User, error) {
 	panic("not implemented")
 }
@@ -139,6 +142,7 @@ func newServerWithOAuth(t *testing.T, stub provider.Provider) (*AuthServiceServe
 	reg.Register(stub)
 	srv.SetProviderRegistry(reg)
 	srv.SetOAuthStateRepo(oauthstateMemory())
+	srv.SetOAuthSignupEmails([]string{"*"})
 	return srv, repo
 }
 
@@ -315,4 +319,73 @@ func TestAuthService_OAuth_PropagatesExchangeError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected exchange error to surface")
 	}
+}
+
+func TestAuthService_OAuth_SignupEmails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		allowed  []string
+		verified []string
+		want     bool
+	}{
+		"no list":                    {nil, []string{"ann@example.com"}, false},
+		"anyone":                     {[]string{"*"}, nil, true},
+		"the address":                {[]string{"ann@example.com"}, []string{"ann@example.com"}, true},
+		"the address in other case":  {[]string{"Ann@Example.com"}, []string{"aNN@example.COM"}, true},
+		"another address":            {[]string{"ann@example.com"}, []string{"joann@example.com"}, false},
+		"the domain":                 {[]string{"@Example.com"}, []string{"ann@example.com"}, true},
+		"a second verified address":  {[]string{"@example.com"}, []string{"ann@home.test", "ann@example.com"}, true},
+		"a subdomain":                {[]string{"@example.com"}, []string{"ann@evil.example.com"}, false},
+		"a domain that ends in it":   {[]string{"@example.com"}, []string{"ann@evil-example.com"}, false},
+		"the domain in the name":     {[]string{"@example.com"}, []string{"\"ann@example.com\"@evil.test"}, false},
+		"an address not verified":    {[]string{"@example.com"}, nil, false},
+		"an entry that is no domain": {[]string{"example.com", "@", "", "*@example.com", "a@b@example.com"}, []string{"ann@example.com"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stub := &stubProvider{name: "github", claims: &provider.Claims{
+				ExternalID: "1", Login: "ann", Email: "ann@example.com", VerifiedEmails: tc.verified,
+			}}
+			srv, repo := newServerWithOAuth(t, stub)
+			srv.SetOAuthSignupEmails(tc.allowed)
+			res, err := signIn(t, srv)
+			if tc.want {
+				if err != nil || res.GetToken() == "" {
+					t.Fatalf("signing up: %v, %v", res, err)
+				}
+				return
+			}
+			if connect.CodeOf(err) != connect.CodePermissionDenied {
+				t.Fatalf("signing up: %v, %v, want permission_denied", res, err)
+			}
+			if len(repo.users) != 0 || len(repo.sessions) != 0 {
+				t.Errorf("a refused sign-up left %d users and %d sessions", len(repo.users), len(repo.sessions))
+			}
+		})
+	}
+}
+
+// Taking someone off the list does not lock out the account they have.
+func TestAuthService_OAuth_ExistingAccountsNeedNoSignupEmail(t *testing.T) {
+	srv, _ := newServerWithOAuth(t, &stubProvider{name: "github", claims: &provider.Claims{ExternalID: "1", Login: "ann"}})
+	first, err := signIn(t, srv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetOAuthSignupEmails(nil)
+	again, err := signIn(t, srv)
+	if err != nil || again.GetUser().GetId() != first.GetUser().GetId() {
+		t.Errorf("signing in again: %v, %v, want user %s", again, err, first.GetUser().GetId())
+	}
+}
+
+func signIn(t *testing.T, srv *AuthServiceServer) (*agentsv1.CompleteOAuthFlowResponse, error) {
+	t.Helper()
+	begin, err := srv.BeginOAuthFlow(t.Context(), connect.NewRequest(&agentsv1.BeginOAuthFlowRequest{Provider: "github"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := srv.CompleteOAuthFlow(t.Context(), connect.NewRequest(&agentsv1.CompleteOAuthFlowRequest{Provider: "github", Code: "code", State: begin.Msg.GetState()}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
 }

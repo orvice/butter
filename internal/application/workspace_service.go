@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -20,7 +22,8 @@ import (
 
 // WorkspaceServiceServer implements the WorkspaceService ConnectRPC handler.
 type WorkspaceServiceServer struct {
-	repo workspacerepo.Repository
+	repo  workspacerepo.Repository
+	users auth.UserRepository
 }
 
 func NewWorkspaceServiceServer(repo workspacerepo.Repository) *WorkspaceServiceServer {
@@ -28,6 +31,9 @@ func NewWorkspaceServiceServer(repo workspacerepo.Repository) *WorkspaceServiceS
 }
 
 func (s *WorkspaceServiceServer) SetRepo(repo workspacerepo.Repository) { s.repo = repo }
+
+// SetUserRepo wires the users, to name members and to find them by username.
+func (s *WorkspaceServiceServer) SetUserRepo(users auth.UserRepository) { s.users = users }
 
 func (s *WorkspaceServiceServer) ListWorkspaces(ctx context.Context, _ *connect.Request[agentsv1.ListWorkspacesRequest]) (*connect.Response[agentsv1.ListWorkspacesResponse], error) {
 	if s.repo == nil {
@@ -184,7 +190,27 @@ func (s *WorkspaceServiceServer) ListWorkspaceMembers(ctx context.Context, req *
 	if err != nil {
 		return nil, connectx.InternalWith(err)
 	}
+	if err := s.describeMembers(ctx, members); err != nil {
+		return nil, connectx.InternalWith(err)
+	}
 	return connect.NewResponse(&agentsv1.ListWorkspaceMembersResponse{Members: members}), nil
+}
+
+// describeMembers fills in who the members are.
+func (s *WorkspaceServiceServer) describeMembers(ctx context.Context, members []*agentsv1.WorkspaceMember) error {
+	if s.users == nil {
+		return nil
+	}
+	byID := make(map[string]*agentsv1.WorkspaceMember, len(members))
+	for _, m := range members {
+		byID[m.GetUserId()] = m
+	}
+	users, err := s.users.GetUsers(ctx, slices.Collect(maps.Keys(byID)))
+	for _, u := range users {
+		m := byID[u.GetId()]
+		m.Username, m.DisplayName, m.AvatarUrl = u.GetUsername(), u.GetDisplayName(), u.GetAvatarUrl()
+	}
+	return err
 }
 
 func (s *WorkspaceServiceServer) AddWorkspaceMember(ctx context.Context, req *connect.Request[agentsv1.AddWorkspaceMemberRequest]) (*connect.Response[agentsv1.AddWorkspaceMemberResponse], error) {
@@ -194,11 +220,25 @@ func (s *WorkspaceServiceServer) AddWorkspaceMember(ctx context.Context, req *co
 	if req.Msg.GetWorkspaceId() == "" {
 		return nil, connectx.RequiredArgument("workspace_id")
 	}
-	if req.Msg.GetUserId() == "" {
-		return nil, connectx.RequiredArgument("user_id")
+	userID, username := req.Msg.GetUserId(), strings.TrimSpace(req.Msg.GetUsername())
+	if (userID == "") == (username == "") {
+		return nil, connectx.InvalidArgument("user_id", "or username is required, and not both")
 	}
 	if err := requireWorkspaceRole(ctx, s.repo, req.Msg.GetWorkspaceId(), "owner"); err != nil {
 		return nil, err
+	}
+	if username != "" {
+		if s.users == nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("user store not available"))
+		}
+		user, _, err := s.users.FindUserByUsername(ctx, username)
+		if errors.Is(err, auth.ErrUserNotFound) {
+			return nil, connectx.NotFound(fmt.Sprintf("there is no user named %q", username))
+		}
+		if err != nil {
+			return nil, connectx.InternalWith(err)
+		}
+		userID = user.GetId()
 	}
 	role := strings.TrimSpace(req.Msg.GetRole())
 	if role == "" {
@@ -206,17 +246,20 @@ func (s *WorkspaceServiceServer) AddWorkspaceMember(ctx context.Context, req *co
 	}
 	m := &agentsv1.WorkspaceMember{
 		WorkspaceId: req.Msg.GetWorkspaceId(),
-		UserId:      req.Msg.GetUserId(),
+		UserId:      userID,
 		Role:        role,
 		CreatedAt:   timestamppb.New(time.Now().UTC()),
 	}
 	logger := log.FromContext(ctx)
 	created, err := s.repo.AddMember(ctx, m)
+	if errors.Is(err, workspacerepo.ErrAlreadyExists) {
+		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("this user is already a member of the workspace"))
+	}
 	if err != nil {
-		logger.Error("add workspace member failed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId(), "role", role, "err", err)
+		logger.Error("add workspace member failed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", userID, "role", role, "err", err)
 		return nil, mapWorkspaceErr(err)
 	}
-	logger.Info("workspace member added", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId(), "role", role)
+	logger.Info("workspace member added", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", userID, "role", role)
 	return connect.NewResponse(&agentsv1.AddWorkspaceMemberResponse{Member: created}), nil
 }
 

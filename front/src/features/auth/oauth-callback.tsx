@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ConnectError } from '@connectrpc/connect'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { completeOAuthFlow } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth-store'
@@ -51,7 +52,9 @@ export function OAuthCallback() {
         navigate({ to: '/', replace: true })
       })
       .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : 'OAuth login failed.')
+        setError(
+          e instanceof ConnectError ? e.rawMessage : 'OAuth login failed.'
+        )
       })
   }, [provider, code, state, callbackError, auth, navigate])
 

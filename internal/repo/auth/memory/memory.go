@@ -124,6 +124,18 @@ func (s *Store) GetUser(ctx context.Context, id string) (*agentsv1.User, error) 
 	return user, err
 }
 
+func (s *Store) GetUsers(_ context.Context, ids []string) ([]*agentsv1.User, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []*agentsv1.User
+	for id, r := range s.rows {
+		if slices.Contains(ids, id) {
+			out = append(out, r.clone())
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) find(match func(*agentsv1.User) bool) (*agentsv1.User, string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
