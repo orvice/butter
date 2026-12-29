@@ -15,6 +15,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"go.orx.me/apps/butter/internal/netguard"
 )
 
 // maxErrorBody bounds how much of a failed response body is kept for the
@@ -34,10 +36,10 @@ type Client struct {
 
 // New returns a client for the server at baseURL. An empty apiKey sends no
 // `X-API-Key` header, which only a server with AUTH_DISABLED accepts. A nil
-// httpClient uses http.DefaultClient.
+// httpClient uses the guarded one (netguard).
 func New(baseURL, apiKey string, httpClient *http.Client) *Client {
 	if httpClient == nil {
-		httpClient = http.DefaultClient
+		httpClient = netguard.Client(0)
 	}
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),

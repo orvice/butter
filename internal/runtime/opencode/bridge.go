@@ -10,7 +10,6 @@ import (
 	"context"
 	"fmt"
 	"iter"
-	"net/http"
 	"strings"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -46,7 +46,7 @@ func NewBridge(ra *agentsv1.RemoteAgent, opts ...opencodeclient.Option) (*Bridge
 		opencodeclient.WithBaseURL(strings.TrimRight(strings.TrimSpace(ra.GetUrl()), "/")),
 		opencodeclient.WithUsername(username),
 		opencodeclient.WithPassword(password),
-		opencodeclient.WithHTTPClient(&http.Client{Timeout: defaultHTTPTimeout}),
+		opencodeclient.WithHTTPClient(netguard.Client(defaultHTTPTimeout)),
 	}
 	clientOpts = append(clientOpts, opts...)
 

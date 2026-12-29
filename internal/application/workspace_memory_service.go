@@ -14,6 +14,7 @@ import (
 
 	"butterfly.orx.me/core/log"
 	"go.orx.me/apps/butter/internal/mem0"
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	memoryconfigrepo "go.orx.me/apps/butter/internal/repo/memoryconfig"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
@@ -44,7 +45,7 @@ type WorkspaceMemoryConfigServiceServer struct {
 }
 
 func NewWorkspaceMemoryConfigServiceServer(repo memoryconfigrepo.Repository) *WorkspaceMemoryConfigServiceServer {
-	return &WorkspaceMemoryConfigServiceServer{repo: repo, httpClient: &http.Client{}}
+	return &WorkspaceMemoryConfigServiceServer{repo: repo, httpClient: netguard.Client(0)}
 }
 
 // SetRepo wires the repository after bootstrap.
@@ -61,7 +62,7 @@ func (s *WorkspaceMemoryConfigServiceServer) SetWorkspaceRepo(repo workspacerepo
 
 // SetHTTPClient overrides the client used for mem0 connection probes in tests
 // only (mobile/tool/contractserver/memory.go). Production wiring leaves the
-// default *http.Client, which reaches loopback mem0 URLs like any other host.
+// default, which reaches a loopback mem0 URL only when outbound.allow has it.
 // The fixture shares httptest.Server.Client() so probes hit the in-process
 // double without racing the server lifecycle.
 func (s *WorkspaceMemoryConfigServiceServer) SetHTTPClient(c *http.Client) {

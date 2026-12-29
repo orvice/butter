@@ -430,6 +430,12 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 - **两层配置**：
   - `AppConfig`：Butterfly 从 `BUTTERFLY_CONFIG_FILE_PATH` 指向的 YAML 文件加载启动配置；仓库中的示例文件是根目录 `config.yaml`，部署时可复制为 `config/butter.yaml` 等路径。
   - `ConfigStore`：运行时配置仓库，支持 `memory` 或 `mongo` 后端。
+- **对外访问限制**（ADR-0022）：用户填写的地址（模型、MCP、远程 Agent、ButterBox、mem0、webhook、Bark/Lark/Discord）默认只能是公网地址，连接内网会报错 `is not a public address; an administrator can allow it in outbound.allow`。需要连内网服务时，由管理员在 YAML 里放行，对整个部署的所有用户生效：
+  ```yaml
+  outbound:
+    allow: ["10.1.0.0/16", "192.168.1.5", "mem0.internal", "*.svc.cluster.local"]
+  ```
+  检查发生在每次建立连接时，所以域名解析变化、重定向、Agent Card 或 OAuth 元数据里给出的地址同样受限。部署在使用 fake-IP 的透明代理（如 Clash）之后时，所有域名都会解析成内网段，需要放行该网段（通常是 `198.18.0.0/15`）。
 - **Seed 行为**：mongo 后端启动时，`ConfigStore.InitFromConfig`（即 `SyncToConfig`）从 MongoDB 中读取配置并同步到 `AppConfig`；**不会**把 YAML 中的 `agents` / `mcp_servers` 等字段写入 Mongo。如需初始化，请通过 RPC（带 `X-Workspace-ID`）写入。
 - **运行时热更新**：
   - Agent / MCP / RemoteAgent 变更触发 `ReloadRunner`，重建 agent registry，清空 runner 与 model override 缓存，并 reload channels。

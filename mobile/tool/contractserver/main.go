@@ -26,6 +26,7 @@ import (
 	"go.orx.me/apps/butter/internal/auth/provider"
 	"go.orx.me/apps/butter/internal/config"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
+	_ "go.orx.me/apps/butter/internal/netguard/allowloopback" // the servers of the fixture
 	"go.orx.me/apps/butter/internal/repo"
 	agentopmemory "go.orx.me/apps/butter/internal/repo/agentop/memory"
 	"go.orx.me/apps/butter/internal/repo/apitoken"

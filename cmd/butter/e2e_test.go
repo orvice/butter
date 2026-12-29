@@ -81,6 +81,7 @@ func TestEndToEnd(t *testing.T) {
 				"sessions":    object{"s3_bucket": "main", "key_prefix": "sessions"},
 				"skills":      object{"s3_bucket": "main", "key_prefix": "skills"},
 				"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
+				"outbound":    object{"allow": []string{"127.0.0.1"}},
 				"auth": object{
 					"initial_admin_username": "admin", "initial_admin_password": "e2e-password",
 					"session_ttl": "1h", "native_return_uris": []string{"butter.e2e:/callback"},

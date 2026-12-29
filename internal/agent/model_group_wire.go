@@ -12,6 +12,7 @@ import (
 	"google.golang.org/genai"
 
 	"go.orx.me/apps/butter/internal/modelgroup"
+	"go.orx.me/apps/butter/internal/netguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -209,6 +210,7 @@ func createGroupMemberFromProvider(ctx context.Context, modelName string, p *age
 		}
 		if base := p.GetBaseUrl(); base != "" {
 			cfg.HTTPOptions.BaseURL = base
+			cfg.HTTPClient = netguard.Client(0)
 		}
 		return gemini.NewModel(ctx, modelName, cfg)
 	case "openai":
@@ -217,10 +219,11 @@ func createGroupMemberFromProvider(ctx context.Context, modelName string, p *age
 			api = openaimodel.APIChatCompletions
 		}
 		return openaimodel.NewModel(ctx, modelName, &openaimodel.ClientConfig{
-			APIKey:  p.GetApiKey(),
-			BaseURL: p.GetBaseUrl(),
-			API:     api,
-			Options: []option.RequestOption{option.WithMaxRetries(0)},
+			APIKey:     p.GetApiKey(),
+			BaseURL:    p.GetBaseUrl(),
+			HTTPClient: netguard.Client(0),
+			API:        api,
+			Options:    []option.RequestOption{option.WithMaxRetries(0)},
 		})
 	default:
 		return nil, fmt.Errorf("unknown provider type %q for model %q", p.GetType(), modelName)

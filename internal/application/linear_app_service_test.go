@@ -16,9 +16,9 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"go.orx.me/apps/butter/internal/linearapi/lineartest"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
-	"go.orx.me/apps/butter/internal/linearapi/lineartest"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	linearmemory "go.orx.me/apps/butter/internal/repo/linear/memory"

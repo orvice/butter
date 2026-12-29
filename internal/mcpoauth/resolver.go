@@ -11,6 +11,7 @@ import (
 	"butterfly.orx.me/core/log"
 	"golang.org/x/oauth2"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -40,7 +41,7 @@ func NewResolver(connectionRepo repo.Repository, config ConfigProvider) *Resolve
 	return &Resolver{
 		repo:   connectionRepo,
 		config: config,
-		client: &http.Client{Timeout: defaultDiscoveryTimeout},
+		client: netguard.Client(defaultDiscoveryTimeout),
 		guard:  sessionguard.NewMemory(),
 	}
 }
@@ -68,7 +69,7 @@ func (r *Resolver) HTTPClientForMCP(ctx context.Context, srv *agentsv1.MCPServer
 		}
 		return &http.Client{
 			Transport: &oauthTransport{
-				base:    http.DefaultTransport,
+				base:    netguard.Transport,
 				headers: srv.GetHeaders(),
 				source:  r.tokenSource(ctx, srv.GetWorkspaceId(), srv.GetId()),
 			},
@@ -340,7 +341,7 @@ func (t *oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	clone.Header.Set("Authorization", "Bearer "+token)
 	base := t.base
 	if base == nil {
-		base = http.DefaultTransport
+		base = netguard.Transport
 	}
 	return base.RoundTrip(clone)
 }
@@ -351,7 +352,7 @@ func staticHeaderClient(headers map[string]string) *http.Client {
 	}
 	return &http.Client{
 		Transport: &staticHeaderTransport{
-			base:    http.DefaultTransport,
+			base:    netguard.Transport,
 			headers: headers,
 		},
 	}
@@ -369,7 +370,7 @@ func (t *staticHeaderTransport) RoundTrip(req *http.Request) (*http.Response, er
 	}
 	base := t.base
 	if base == nil {
-		base = http.DefaultTransport
+		base = netguard.Transport
 	}
 	return base.RoundTrip(clone)
 }

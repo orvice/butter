@@ -82,6 +82,7 @@ func newConnectIntegrationFixture(t *testing.T) *connectIntegrationFixture {
 		MongoURI:       mongoURI,
 		MongoDB:        "butter_connect_" + uuid.NewString(),
 		Auth:           config.AuthConfig{AllowUnauthenticated: true},
+		Outbound:       config.OutboundConfig{Allow: []string{"127.0.0.1"}},
 	}
 
 	routerFn, handlers := SetupRoutes(cfg, daemon.NewRegistry())

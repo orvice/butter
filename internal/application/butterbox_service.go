@@ -18,6 +18,7 @@ import (
 	"github.com/orvice/butter-box/pkg/proto/butterbox/pi/v1/piv1connect"
 
 	"butterfly.orx.me/core/log"
+	"go.orx.me/apps/butter/internal/netguard"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/runtime/butterboxconn"
@@ -142,7 +143,7 @@ func (s *ButterBoxServiceServer) boxConn(ctx context.Context, workspaceID string
 	if token != "" {
 		opts = append(opts, connect.WithInterceptors(butterboxconn.BearerInterceptor(token)))
 	}
-	return &http.Client{Timeout: timeout}, opts, nil
+	return netguard.Client(timeout), opts, nil
 }
 
 // piClient builds a PiService client for one box.

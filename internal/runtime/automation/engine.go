@@ -23,6 +23,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/notify"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/runtime/runner"
@@ -159,7 +160,7 @@ func NewEngine(defRepo DefinitionRepo, runRepo RunRepo, stepRepo StepRunRepo, op
 	}
 	httpClient := opts.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: notify.DefaultHTTPTimeout}
+		httpClient = netguard.Client(notify.DefaultHTTPTimeout)
 	}
 	baseCtx := opts.Context
 	if baseCtx == nil {

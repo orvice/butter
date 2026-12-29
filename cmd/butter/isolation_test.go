@@ -752,6 +752,7 @@ func newScene(t *testing.T) *scene {
 		"sessions":    object{"s3_bucket": "main", "key_prefix": "sessions"},
 		"skills":      object{"s3_bucket": "main", "key_prefix": "skills"},
 		"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
+		"outbound":    object{"allow": []string{"127.0.0.1"}},
 		"auth":        object{"initial_admin_username": "admin", "initial_admin_password": "e2e-password", "session_ttl": "1h"},
 		"git":         object{"encryption_key": "0123456789abcdef0123456789abcdef", "reconcile_interval": "24h"},
 		"mcp_oauth":   object{"encryption_key": "0123456789abcdef0123456789abcdef"},

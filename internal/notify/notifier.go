@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -62,7 +63,7 @@ type Sender struct {
 
 func NewSender(client *http.Client) *Sender {
 	if client == nil {
-		client = &http.Client{Timeout: DefaultHTTPTimeout}
+		client = netguard.Client(DefaultHTTPTimeout)
 	}
 	return &Sender{client: client}
 }
