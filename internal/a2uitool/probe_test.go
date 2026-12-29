@@ -228,13 +228,13 @@ func probeProviders(t *testing.T, kind, model string) []agentsv1.ModelProvider {
 		if key == "" {
 			t.Fatal("gemini target: set GEMINI_API_KEY or GOOGLE_API_KEY")
 		}
-		return []agentsv1.ModelProvider{{Name: "probe-gemini", Type: "gemini", ApiKey: key, BaseUrl: os.Getenv("GEMINI_BASE_URL"), Models: models}}
+		return []agentsv1.ModelProvider{{WorkspaceId: "ws-probe", Name: "probe-gemini", Type: "gemini", ApiKey: key, BaseUrl: os.Getenv("GEMINI_BASE_URL"), Models: models}}
 	case "openai":
 		key := os.Getenv("OPENAI_API_KEY")
 		if key == "" {
 			t.Fatal("openai target: set OPENAI_API_KEY")
 		}
-		return []agentsv1.ModelProvider{{Name: "probe-openai", Type: "openai", ApiKey: key, BaseUrl: os.Getenv("OPENAI_BASE_URL"), Models: models}}
+		return []agentsv1.ModelProvider{{WorkspaceId: "ws-probe", Name: "probe-openai", Type: "openai", ApiKey: key, BaseUrl: os.Getenv("OPENAI_BASE_URL"), Models: models}}
 	default:
 		t.Fatalf("provider %q: want gemini or openai", kind)
 		return nil

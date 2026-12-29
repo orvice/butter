@@ -105,7 +105,10 @@ func (h *a2uiHarness) build(agents []agentsv1.Agent, models []string) *gin.Engin
 	for _, m := range models {
 		modelCfgs = append(modelCfgs, &agentsv1.ModelConfig{Name: m})
 	}
-	providers := []agentsv1.ModelProvider{{Name: "fake", Type: "openai", BaseUrl: h.backend.URL(), Models: modelCfgs}}
+	providers := []agentsv1.ModelProvider{
+		{WorkspaceId: "ws-a", Name: "fake", Type: "openai", BaseUrl: h.backend.URL(), Models: modelCfgs},
+		{WorkspaceId: "ws-b", Name: "fake", Type: "openai", BaseUrl: h.backend.URL(), Models: modelCfgs},
+	}
 	svc, err := runner.NewServiceWithMCPHTTPClientFactory(context.Background(), agents, providers, nil,
 		nil, nil, nil, h.sessions, nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil, h.boxBuilders)
 	if err != nil {

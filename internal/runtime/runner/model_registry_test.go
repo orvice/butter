@@ -62,7 +62,7 @@ func TestConfiguredModelRegistryContract(t *testing.T) {
 		),
 	}
 
-	registry, err := newConfiguredModelRegistry(providers, fallback)
+	registry, err := newConfiguredModelRegistry("", providers, fallback)
 	if err != nil {
 		t.Fatalf("newConfiguredModelRegistry: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestConfiguredModelRegistryContract(t *testing.T) {
 
 func TestConfiguredModelRegistryResolvesEffectiveContextWindow(t *testing.T) {
 	fallback := fakeModelRegistry{contextWindows: map[string]int{"embedded": 128_000}}
-	registry, err := newConfiguredModelRegistry([]agentsv1.ModelProvider{
+	registry, err := newConfiguredModelRegistry("", []agentsv1.ModelProvider{
 		modelProvider("configured", &agentsv1.ModelConfig{Name: "configured", ContextWindowTokens: 64_000}),
 	}, fallback)
 	if err != nil {
@@ -176,7 +176,7 @@ func TestConfiguredModelRegistryRejectsConflictsDeterministically(t *testing.T) 
 
 	const want = `model "shared" has conflicting context_window_tokens values: 32000, 96000`
 	for i, providers := range orders {
-		_, err := newConfiguredModelRegistry(providers, fakeModelRegistry{})
+		_, err := newConfiguredModelRegistry("", providers, fakeModelRegistry{})
 		if err == nil || err.Error() != want {
 			t.Fatalf("order %d error = %v, want %q", i, err, want)
 		}
@@ -185,6 +185,7 @@ func TestConfiguredModelRegistryRejectsConflictsDeterministically(t *testing.T) 
 
 func TestConfiguredModelRegistryWrapsCrushFallback(t *testing.T) {
 	registry, err := newConfiguredModelRegistry(
+		"",
 		[]agentsv1.ModelProvider{modelProvider("custom",
 			&agentsv1.ModelConfig{Name: "custom-model", ContextWindowTokens: 24_000},
 		)},

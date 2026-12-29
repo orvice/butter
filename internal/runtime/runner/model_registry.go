@@ -80,14 +80,16 @@ type configuredModelRegistry struct {
 
 var _ contextguard.ModelRegistry = (*configuredModelRegistry)(nil)
 
-func newConfiguredModelRegistry(providers []agentsv1.ModelProvider, fallback contextguard.ModelRegistry) (*configuredModelRegistry, error) {
+// newConfiguredModelRegistry reads the capacities from the providers of one
+// workspace.
+func newConfiguredModelRegistry(workspaceID string, providers []agentsv1.ModelProvider, fallback contextguard.ModelRegistry) (*configuredModelRegistry, error) {
 	if fallback == nil {
 		return nil, fmt.Errorf("configured model registry requires a fallback registry")
 	}
 
 	capacities := make(map[string]map[uint32]struct{})
-	for i := range providers {
-		for _, model := range providers[i].GetModels() {
+	for _, provider := range internalagent.ProvidersForWorkspace(providers, workspaceID) {
+		for _, model := range provider.GetModels() {
 			capacity := model.GetContextWindowTokens()
 			if capacity == 0 {
 				continue

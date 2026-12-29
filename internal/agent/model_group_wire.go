@@ -62,12 +62,13 @@ func ProvidersForWorkspace(all []agentsv1.ModelProvider, workspaceID string) []*
 	return out
 }
 
-// ResolveAgentModel resolves config.model for an agent workspace: single-model
-// refs keep ResolveModelPtr behavior; group refs require wire and scoped providers.
+// ResolveAgentModel resolves the model of an agent among the providers of its
+// workspace: another workspace's provider would lend it a foreign API key, and
+// receive its conversations. Group refs require wire.
 func ResolveAgentModel(ctx context.Context, modelRef, workspaceID string, allProviders []agentsv1.ModelProvider, wire *ModelGroupWire) (model.LLM, error) {
 	groupID, isGroup := modelgroup.ParseRef(modelRef)
 	if !isGroup {
-		return ResolveModelPtr(ctx, modelRef, providerPtrs(allProviders))
+		return ResolveModelPtr(ctx, modelRef, ProvidersForWorkspace(allProviders, workspaceID))
 	}
 	if wire == nil || wire.Factory == nil {
 		return nil, fmt.Errorf("model group %q: runner group wiring is not configured", modelRef)

@@ -398,13 +398,17 @@ func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.St
 	return svc, sessions, providers, nil
 }
 
-// chatProviders is the one provider the fixture's runner serves, pointed at
-// the fake model.
+// chatProviders gives every fixture workspace a provider that is pointed at the
+// fake model: an agent runs only on the providers of its own workspace.
 func chatProviders(modelURL string) []agentsv1.ModelProvider {
-	return []agentsv1.ModelProvider{{
-		Name: "fake", Type: "openai", BaseUrl: modelURL,
-		Models: []*agentsv1.ModelConfig{{Name: chatModel}},
-	}}
+	providers := make([]agentsv1.ModelProvider, 0, len(fixtureWorkspaces))
+	for _, ws := range fixtureWorkspaces {
+		providers = append(providers, agentsv1.ModelProvider{
+			WorkspaceId: ws.ID, Name: "fake", Type: "openai", BaseUrl: modelURL,
+			Models: []*agentsv1.ModelConfig{{Name: chatModel}},
+		})
+	}
+	return providers
 }
 
 func init() {

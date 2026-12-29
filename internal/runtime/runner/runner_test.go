@@ -114,11 +114,11 @@ func TestCancelInvocationWorkspaceScope(t *testing.T) {
 }
 
 func TestNewServiceRejectsCrossWorkspaceDuplicateNames(t *testing.T) {
-	providers := []agentsv1.ModelProvider{{
-		Name:   "p",
-		Type:   "openai",
-		Models: []*agentsv1.ModelConfig{{Name: "m1"}},
-	}}
+	models := []*agentsv1.ModelConfig{{Name: "m1"}}
+	providers := []agentsv1.ModelProvider{
+		{WorkspaceId: "ws-a", Name: "p", Type: "openai", Models: models},
+		{WorkspaceId: "ws-b", Name: "p", Type: "openai", Models: models},
+	}
 	agents := []agentsv1.Agent{
 		{Name: "dup", WorkspaceId: "ws-a", Config: &agentsv1.AgentConfig{Model: "m1"}},
 		{Name: "dup", WorkspaceId: "ws-b", Config: &agentsv1.AgentConfig{Model: "m1"}},
@@ -175,9 +175,10 @@ func TestReloadProtoAgentsSkipsReservedBuilderNames(t *testing.T) {
 
 func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 	providers := []agentsv1.ModelProvider{{
-		Name:   "p",
-		Type:   "openai",
-		Models: []*agentsv1.ModelConfig{{Name: "m1"}},
+		WorkspaceId: "ws-a",
+		Name:        "p",
+		Type:        "openai",
+		Models:      []*agentsv1.ModelConfig{{Name: "m1"}},
 	}}
 	svc, err := NewService(context.Background(), nil, providers, nil, nil, nil, nil, nil, nil, nil, adkrunner.PluginConfig{})
 	if err != nil {

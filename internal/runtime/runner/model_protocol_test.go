@@ -30,8 +30,8 @@ func TestModelOverrideRetainsProviderProtocolForDuplicateModelIDs(t *testing.T) 
 	}}
 	root := &agents[0]
 	providers := []agentsv1.ModelProvider{
-		{Name: "chat", Type: "openai", ApiKey: "test-only", BaseUrl: chat.URL(), Models: []*agentsv1.ModelConfig{{Name: "shared-model", Alias: "chat-alias"}}},
-		{Name: "responses", Type: "openai", ApiKey: "test-only", BaseUrl: responses.URL, OpenaiApi: "responses", Models: []*agentsv1.ModelConfig{{Name: "shared-model", Alias: "responses-alias"}}},
+		{WorkspaceId: "ws-a", Name: "chat", Type: "openai", ApiKey: "test-only", BaseUrl: chat.URL(), Models: []*agentsv1.ModelConfig{{Name: "shared-model", Alias: "chat-alias"}}},
+		{WorkspaceId: "ws-a", Name: "responses", Type: "openai", ApiKey: "test-only", BaseUrl: responses.URL, OpenaiApi: "responses", Models: []*agentsv1.ModelConfig{{Name: "shared-model", Alias: "responses-alias"}}},
 	}
 	svc, err := NewService(t.Context(), agents, providers, nil, nil, nil, nil, session.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {

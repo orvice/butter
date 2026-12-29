@@ -79,10 +79,11 @@ func buildIntegrationRouter(t *testing.T, upstream *fakeUpstream) *gin.Engine {
 		Config:          &agentsv1.AgentConfig{Model: "fake-model"},
 	}}
 	providers := []agentsv1.ModelProvider{{
-		Name:    "fake",
-		Type:    "openai",
-		BaseUrl: upstream.srv.URL,
-		Models:  []*agentsv1.ModelConfig{{Name: "fake-model"}},
+		WorkspaceId: "ws-a",
+		Name:        "fake",
+		Type:        "openai",
+		BaseUrl:     upstream.srv.URL,
+		Models:      []*agentsv1.ModelConfig{{Name: "fake-model"}},
 	}}
 
 	svc, err := runner.NewService(context.Background(), agents, providers, nil,

@@ -181,9 +181,9 @@ Resolution examples:
 Model Context Capacity is configured per `ModelConfig` with the unsigned
 `context_window_tokens` field. Zero or omission delegates to embedded metadata;
 for example, `{"name":"custom-model","alias":"custom","context_window_tokens":64000}`.
-The registry is keyed by the actual `name`, not the alias. Across the flattened
-runtime snapshot, every non-zero capacity for the same actual Model ID must
-match; zero values do not conflict. A mismatch rejects runtime reload with a
+The registry is keyed by the actual `name`, not the alias. Within a workspace,
+every non-zero capacity for the same actual Model ID must match; zero values do
+not conflict, and neither do other workspaces. A mismatch rejects runtime reload with a
 deterministic error naming the Model ID and sorted values, and the Model
 Provider mutation is rolled back. `DefaultMaxTokens` output metadata continues
 to come from the embedded registry unchanged.
@@ -547,8 +547,8 @@ The header is not required for `AuthService`, `WorkspaceService`,
 or `DashboardService`. `SessionService` creates, reads, lists,
 and deletes sessions by `app_name` + `user_id` + `session_id`; without the
 header a caller reaches only their own sessions (see
-[Session access](#session-access)). Include `X-Workspace-ID` when calling
-`ReplySession` so the runner resolves agents in the intended workspace. `GlobalMCPServerService` list/create/update/delete are
+[Session access](#session-access)). `ReplySession` requires `X-Workspace-ID`,
+except from a global admin. `GlobalMCPServerService` list/create/update/delete are
 global/admin operations; `InstallGlobalMCPServer` installs into the current
 workspace unless an admin explicitly passes `workspace_id`.
 
@@ -3306,7 +3306,13 @@ inbound OpenAI-compatible API; it does not add a `/responses` HTTP handler.
 without the field decode as zero and require no migration. Updating the value
 rebuilds the configured registry for future turns through the normal runtime
 reload path. Matching non-zero capacities for duplicate actual Model IDs are
-accepted; conflicting values fail reload and roll back the mutation.
+accepted; conflicting values in one workspace fail reload and roll back the
+mutation.
+
+An agent runs only on the providers of its own workspace. An alias must be
+unique within the workspace; other workspaces may use the same aliases and model
+names. A model that no provider of the workspace has falls back to Gemini with
+the server's own credentials, and is refused when there are none.
 
 Model **alias** and actual **name** must not begin with the reserved prefix
 `group:` (`invalid_argument` on create/update). Provider delete, provider rename,
@@ -4083,6 +4089,8 @@ POST /api/agents.v1.SessionService/ReplySession
 ```
 
 Sends a user message to an existing session and returns the agent response.
+Requires `X-Workspace-ID`, the workspace of the agent; without it the answer is
+`failed_precondition`, except for a global admin.
 
 **Request:**
 

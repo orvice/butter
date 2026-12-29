@@ -2,8 +2,10 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"butterfly.orx.me/core/log"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/model/gemini"
 	"google.golang.org/adk/v2/model/openaimodel"
@@ -28,7 +30,13 @@ func ResolveModelPtr(ctx context.Context, modelRef string, providers []*agentsv1
 	}
 
 	// Fallback: use Gemini with the original ref as model name.
-	return gemini.NewModel(ctx, modelRef, &genai.ClientConfig{})
+	llm, err := gemini.NewModel(ctx, modelRef, &genai.ClientConfig{})
+	if err != nil {
+		// The cause dumps the whole client configuration.
+		log.FromContext(ctx).Debug("gemini fallback failed", "model", modelRef, "err", err)
+		return nil, errors.New("no model provider has it, and the server is not set up for Gemini")
+	}
+	return llm, nil
 }
 
 // ResolveModelAlias resolves a model reference (alias or name) to the actual provider model name.
@@ -79,19 +87,21 @@ func resolveModelConfig(modelRef string, providers []*agentsv1.ModelProvider) (m
 	return modelRef, nil
 }
 
-// ValidateModelAliases checks that no two models across all providers share the same alias.
+// ValidateModelAliases checks that no two models of one workspace share an
+// alias.
 func ValidateModelAliases(providers []agentsv1.ModelProvider) error {
-	seen := make(map[string]string) // alias → "providerName/modelName"
+	type scoped struct{ workspaceID, alias string }
+	seen := make(map[scoped]string) // → "providerName/modelName"
 	for i := range providers {
 		p := &providers[i]
 		for _, m := range p.GetModels() {
-			alias := m.GetAlias()
-			if alias == "" {
+			if m.GetAlias() == "" {
 				continue
 			}
+			alias := scoped{p.GetWorkspaceId(), m.GetAlias()}
 			key := p.GetName() + "/" + m.GetName()
 			if prev, ok := seen[alias]; ok {
-				return fmt.Errorf("duplicate model alias %q: used by %s and %s", alias, prev, key)
+				return fmt.Errorf("duplicate model alias %q: used by %s and %s", m.GetAlias(), prev, key)
 			}
 			seen[alias] = key
 		}
