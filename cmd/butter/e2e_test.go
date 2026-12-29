@@ -25,6 +25,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"gopkg.in/yaml.v3"
@@ -59,7 +60,17 @@ func TestEndToEnd(t *testing.T) {
 	if redisAddr == "" {
 		t.Skip("REDIS_ADDR is required for the end-to-end test")
 	}
-	for backend, storage := range map[string]func(*testing.T, object){"postgres": usePostgres, "mongo": useMongo} {
+	for backend, storage := range map[string]func(*testing.T, object) (traces func(text string) []string){
+		"postgres": func(t *testing.T, cfg object) func(string) []string {
+			usePostgres(t, cfg)
+			db := openPostgres(t, cfg)
+			return func(text string) []string { return traces(t, db, text) }
+		},
+		"mongo": func(t *testing.T, cfg object) func(string) []string {
+			db := useMongo(t, cfg)
+			return func(text string) []string { return mongoTraces(t, db, text) }
+		},
+	} {
 		t.Run(backend, func(t *testing.T) {
 			objects := s3fake.New(t)
 			model := openaifake.New(t)
@@ -76,7 +87,7 @@ func TestEndToEnd(t *testing.T) {
 					"oauth_providers": object{"github": object{"client_id": "id", "client_secret": "secret", "redirect_url": "http://localhost/callback"}},
 				},
 			}
-			storage(t, cfg)
+			tracesOf := storage(t, cfg)
 
 			first, second := launch(t, cfg), launch(t, cfg)
 			first.ready(t)
@@ -105,9 +116,29 @@ func TestEndToEnd(t *testing.T) {
 				}
 			}
 			third.continueAndDelete(t, model)
+			if left := tracesOf(third.workspace); !slices.Equal(left, map[string][]string{"postgres": {"workspace_deletions"}}[backend]) {
+				t.Errorf("there is data of the deleted workspace in %v", left)
+			}
+			for _, key := range objects.Keys("bucket", "") {
+				if strings.Contains(key, third.workspace) {
+					t.Errorf("%s of the deleted workspace is still in S3", key)
+				}
+			}
 			third.stop(t)
 		})
 	}
+}
+
+// openPostgres opens the database that usePostgres made.
+func openPostgres(t *testing.T, cfg object) *sql.DB {
+	t.Helper()
+	uri, err := url.Parse(os.Getenv(pgtest.EnvURI))
+	check(t, err)
+	uri.Path = "/" + cfg["store"].(object)["db"].(object)["butter"].(object)["db_name"].(string)
+	db, err := sql.Open("pgx", uri.String())
+	check(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	return db
 }
 
 func usePostgres(t *testing.T, cfg object) {
@@ -138,9 +169,10 @@ func usePostgres(t *testing.T, cfg object) {
 	}}
 }
 
-func useMongo(t *testing.T, cfg object) {
+func useMongo(t *testing.T, cfg object) *mongo.Database {
 	db := mongotest.New(t)
 	cfg["storage_backend"], cfg["mongo_uri"], cfg["mongo_db"] = "mongo", os.Getenv(mongotest.EnvURI), db.Name()
+	return db
 }
 
 func check(t *testing.T, err error) {
@@ -443,7 +475,8 @@ func (s *server) read(t *testing.T) map[string]string {
 	return out
 }
 
-// continueAndDelete goes on with the conversation and then deletes it.
+// continueAndDelete goes on with the conversation, deletes it, and then the
+// workspace with everything else.
 func (s *server) continueAndDelete(t *testing.T, model *openaifake.Backend) {
 	answer(model, "second answer")
 	if stream := s.turn(t, "and now?"); !strings.Contains(stream, "second answer") {
@@ -461,5 +494,7 @@ func (s *server) continueAndDelete(t *testing.T, model *openaifake.Backend) {
 	if left := call(t, s, sessions.ListSessions, &agentsv1.ListSessionsRequest{WorkspaceScoped: true}).GetSessions(); len(left) > 0 {
 		t.Errorf("%d sessions are left", len(left))
 	}
+	call(t, s, agentsv1connect.NewWorkspaceServiceClient(http.DefaultClient, s.url).DeleteWorkspace, &agentsv1.DeleteWorkspaceRequest{Id: s.workspace})
+	s = s.as(s.token, "")
 	call(t, s, agentsv1connect.NewAuthServiceClient(http.DefaultClient, s.url).Logout, &agentsv1.LogoutRequest{})
 }

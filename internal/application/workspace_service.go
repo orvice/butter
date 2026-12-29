@@ -24,6 +24,7 @@ import (
 type WorkspaceServiceServer struct {
 	repo  workspacerepo.Repository
 	users auth.UserRepository
+	erase func(ctx context.Context, workspaceID string) error
 }
 
 func NewWorkspaceServiceServer(repo workspacerepo.Repository) *WorkspaceServiceServer {
@@ -34,6 +35,15 @@ func (s *WorkspaceServiceServer) SetRepo(repo workspacerepo.Repository) { s.repo
 
 // SetUserRepo wires the users, to name members and to find them by username.
 func (s *WorkspaceServiceServer) SetUserRepo(users auth.UserRepository) { s.users = users }
+
+// SetEraser wires what follows the deletion of a workspace: its data is erased
+// and what runs for it is stopped.
+func (s *WorkspaceServiceServer) SetEraser(erase func(ctx context.Context, workspaceID string) error) {
+	s.erase = erase
+}
+
+// eraseTimeout bounds how long the caller waits for the data to be erased.
+const eraseTimeout = 30 * time.Second
 
 func (s *WorkspaceServiceServer) ListWorkspaces(ctx context.Context, _ *connect.Request[agentsv1.ListWorkspacesRequest]) (*connect.Response[agentsv1.ListWorkspacesResponse], error) {
 	if s.repo == nil {
@@ -173,6 +183,15 @@ func (s *WorkspaceServiceServer) DeleteWorkspace(ctx context.Context, req *conne
 		return nil, mapWorkspaceErr(err)
 	}
 	logger.Info("workspace deleted", "workspace_id", req.Msg.GetId())
+	if s.erase != nil {
+		// The workspace is gone, so a failure is not the caller's to repeat. On
+		// PostgreSQL the janitor goes on where this ends.
+		eraseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eraseTimeout)
+		defer cancel()
+		if err := s.erase(eraseCtx, req.Msg.GetId()); err != nil {
+			logger.Error("some data of a deleted workspace is left", "workspace_id", req.Msg.GetId(), "err", err)
+		}
+	}
 	return connect.NewResponse(&agentsv1.DeleteWorkspaceResponse{}), nil
 }
 

@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { Building2, Trash2, UserPlus } from "lucide-react";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
 import { DataTable, type Column } from "@/components/data-table";
-import { DeleteDialog } from "@/components/delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +25,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { useCanManageWorkspace } from "@/hooks/use-workspace-role";
 import type { WorkspaceMember } from "@/gen/agents/v1/workspace_pb";
+import { WorkspaceDeleteDialog } from "./workspace-delete-dialog";
 
 type WorkspaceMemberRecord = WorkspaceMember & {
   workspace_id?: string;
@@ -375,11 +375,10 @@ export function WorkspacePage() {
       </Card>
       </PageScroll>
 
-      <DeleteDialog
+      <WorkspaceDeleteDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="Delete workspace"
-        description={`Delete ${selectedWorkspace?.name || selectedWorkspace?.slug || "this workspace"}? This cannot be undone.`}
+        name={selectedWorkspace?.name || selectedWorkspace?.slug || ""}
         onConfirm={handleDeleteWorkspace}
         loading={deleteWorkspace.isPending}
       />

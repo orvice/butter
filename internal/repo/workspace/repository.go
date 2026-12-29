@@ -25,7 +25,8 @@ type Repository interface {
 	CreateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error)
 	// UpdateWorkspace replaces everything but the creation time.
 	UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error)
-	// DeleteWorkspace also removes the workspace's memberships.
+	// DeleteWorkspace also removes the workspace's memberships. Its data has to
+	// be erased from the stores that hold it.
 	DeleteWorkspace(ctx context.Context, id string) error
 	CountWorkspaces(ctx context.Context) (int64, error)
 

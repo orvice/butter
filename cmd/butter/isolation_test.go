@@ -14,7 +14,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -26,20 +25,25 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	"go.orx.me/apps/butter/internal/agentcontent"
 	"go.orx.me/apps/butter/internal/app"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/postgres"
-	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	agentcontentpostgres "go.orx.me/apps/butter/internal/repo/agentcontent/postgres"
 	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	linearpostgres "go.orx.me/apps/butter/internal/repo/linear/postgres"
 	linearprocessingpostgres "go.orx.me/apps/butter/internal/repo/linearprocessing/postgres"
+	"go.orx.me/apps/butter/internal/repo/mcpoauth"
+	mcpoauthpostgres "go.orx.me/apps/butter/internal/repo/mcpoauth/postgres"
 	planedeliverypostgres "go.orx.me/apps/butter/internal/repo/planedelivery/postgres"
+	planediagnosticpostgres "go.orx.me/apps/butter/internal/repo/planediagnostic/postgres"
 	planeinstallation "go.orx.me/apps/butter/internal/repo/planeinstallation"
 	planeinstallationpostgres "go.orx.me/apps/butter/internal/repo/planeinstallation/postgres"
 	planeprocessingpostgres "go.orx.me/apps/butter/internal/repo/planeprocessing/postgres"
+	planeprogresspostgres "go.orx.me/apps/butter/internal/repo/planeprogress/postgres"
 	"go.orx.me/apps/butter/internal/repo/repocache"
 	repocachepostgres "go.orx.me/apps/butter/internal/repo/repocache/postgres"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
@@ -654,6 +658,11 @@ func (p *party) receive(t *testing.T, db *sql.DB) {
 	p.ids["plane_delivery"] = "plane-delivery-of-alice"
 	check(t, planedeliverypostgres.New(client).Create(ctx, &plane.DeliveryAttempt{Key: p.ids["plane_delivery"], WorkspaceID: p.workspace, AppID: p.ids["plane"], Reply: mark, LastError: mark, Status: plane.DeliveryDelivered, Attempts: 1, UpdatedAt: now}))
 
+	check(t, planediagnosticpostgres.New(client).Put(ctx, &plane.DiagnosticRecord{Key: "k", WorkspaceID: p.workspace, AppID: p.ids["plane"], Summary: mark, CreatedAt: now}))
+	check(t, planeprogresspostgres.New(client).EmitProgress(ctx, &plane.Event{WorkspaceID: p.workspace, AppID: p.ids["plane"]}, plane.ProgressEvent{Key: "k", Sequence: 1, Error: mark}))
+	check(t, mcpoauthpostgres.New(client).Save(ctx, &mcpoauth.Connection{WorkspaceID: p.workspace, ServerID: "another", LastError: mark}))
+	check(t, agentcontentpostgres.New(client).PutSnapshot(ctx, p.workspace, agentcontent.Snapshot{CommitSHA: "sha"}))
+
 	station := repotest.NewService(workstationpostgres.New(client), &repotest.Provider{})
 	connection, err := station.Create(ctx, p.workspace, mark, p.ids["github"], mark)
 	check(t, err)
@@ -720,12 +729,22 @@ func (p *party) view(t *testing.T) map[string]string {
 	return out
 }
 
-func TestWorkspaceIsolation(t *testing.T) {
+// scene is the program with alice, who has something of every kind in her
+// workspace, and bob, who has nothing in his.
+type scene struct {
+	alice, bob    *party
+	model         *openaifake.Backend
+	objects       *s3fake.Server
+	db            *sql.DB
+	memoryDeleted func() bool
+}
+
+func newScene(t *testing.T) *scene {
+	t.Helper()
 	redisAddr := os.Getenv("REDIS_ADDR")
 	if redisAddr == "" {
 		t.Skip("REDIS_ADDR is required for the end-to-end test")
 	}
-	allCovered(t)
 	objects, model := s3fake.New(t), openaifake.New(t)
 	cfg := object{
 		"redis_addr":  redisAddr,
@@ -742,13 +761,7 @@ func TestWorkspaceIsolation(t *testing.T) {
 	admin.ready(t)
 	admin.login(t)
 	answer(model, mark)
-
-	uri, err := url.Parse(os.Getenv(pgtest.EnvURI))
-	check(t, err)
-	uri.Path = "/" + cfg["store"].(object)["db"].(object)["butter"].(object)["db_name"].(string)
-	db, err := sql.Open("pgx", uri.String())
-	check(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	db := openPostgres(t, cfg)
 
 	alice, bob := newParty(t, admin, "alice"), newParty(t, admin, "bob")
 	mem0, memoryDeleted := memoryServer(t, alice.workspace)
@@ -757,6 +770,13 @@ func TestWorkspaceIsolation(t *testing.T) {
 	}
 	alice.furnish(t, admin, db)
 	answer(model, "fine") // so that the mark in an answer is alice's
+	return &scene{alice: alice, bob: bob, model: model, objects: objects, db: db, memoryDeleted: memoryDeleted}
+}
+
+func TestWorkspaceIsolation(t *testing.T) {
+	allCovered(t)
+	scene := newScene(t)
+	alice, bob := scene.alice, scene.bob
 	bob.ids["mark"] = "bobs-own"
 	secret := at(t, bob.must(t, "APITokenService/CreateAPIToken", `{"name":"bobs"}`), "secret")
 	i := &intruder{party: bob, owner: alice, seen: alice.view(t), answers: map[string]string{}}
@@ -807,7 +827,7 @@ func TestWorkspaceIsolation(t *testing.T) {
 			i.attack(t, s, true)
 		})
 	}
-	if memoryDeleted() {
+	if scene.memoryDeleted() {
 		t.Error("alice's memory was deleted")
 	}
 	t.Run("alice", i.control)

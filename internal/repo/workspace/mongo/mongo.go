@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -153,6 +154,30 @@ func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
 	}
 	if _, err := s.members.DeleteMany(ctx, bson.M{"workspace_id": id}); err != nil {
 		return fmt.Errorf("delete workspace members: %w", err)
+	}
+	return nil
+}
+
+// keptByTheirStores are the collections whose stores delete the documents
+// themselves, together with what they have in S3 or in the other collections.
+var keptByTheirStores = []string{"adk_sessions", "skills", "skill_resources", "agent_file_spaces", "agent_files", "agent_file_versions"}
+
+// EraseWorkspace deletes the documents a deleted workspace left behind: those
+// that name it, and those it is the ID of. A Plane delivery has no field names of
+// its own, so the driver chose them.
+func (s *Store) EraseWorkspace(ctx context.Context, id string) error {
+	db := s.workspaces.Database()
+	names, err := db.ListCollectionNames(ctx, bson.M{})
+	if err != nil {
+		return fmt.Errorf("list collections: %w", err)
+	}
+	for _, name := range names {
+		if slices.Contains(keptByTheirStores, name) {
+			continue
+		}
+		if _, err := db.Collection(name).DeleteMany(ctx, bson.M{"$or": bson.A{bson.M{"workspace_id": id}, bson.M{"workspaceid": id}, bson.M{"_id": id}}}); err != nil {
+			return fmt.Errorf("erase %s: %w", name, err)
+		}
 	}
 	return nil
 }

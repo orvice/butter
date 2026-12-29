@@ -52,6 +52,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
 	"go.orx.me/apps/butter/internal/ent/user"
 	"go.orx.me/apps/butter/internal/ent/workspace"
+	"go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
@@ -167,6 +168,7 @@ func checkColumn(t, c string) error {
 			workstationscope.Table:         workstationscope.ValidColumn,
 			workstationsnapshot.Table:      workstationsnapshot.ValidColumn,
 			workspace.Table:                workspace.ValidColumn,
+			workspacedeletion.Table:        workspacedeletion.ValidColumn,
 			workspacemember.Table:          workspacemember.ValidColumn,
 			workspacememoryconfig.Table:    workspacememoryconfig.ValidColumn,
 			workspacerepobinding.Table:     workspacerepobinding.ValidColumn,

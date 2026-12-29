@@ -84,6 +84,7 @@ type BootstrapResult struct {
 	// StorageProbe is nil when the storage backend has no database.
 	StorageProbe           application.StorageProbe
 	closeStorage           func(context.Context) error
+	eraseWorkspace         func(ctx context.Context, id string) error
 	Redis                  *redis.Client
 	AuthRepo               auth.Repository
 	OAuthStateRepo         oauthstate.Repository
@@ -518,6 +519,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		ChannelMgr:             mgr,
 		StorageProbe:           st.probe,
 		closeStorage:           st.close,
+		eraseWorkspace:         st.eraseWorkspace,
 		Redis:                  rdb,
 		AuthRepo:               authRepo,
 		OAuthStateRepo:         st.oauthStateRepo,

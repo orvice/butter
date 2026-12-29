@@ -349,20 +349,54 @@ func (s *LinearAppServiceServer) DeleteLinearInstallation(ctx context.Context, r
 // installation to be gone from Butter, and a token Butter no longer stores
 // is one it can no longer use.
 func (s *LinearAppServiceServer) revokeInstallationBestEffort(ctx context.Context, workspaceID string, inst *agentsv1.LinearInstallation) {
-	logger := log.FromContext(ctx)
+	if access := s.accessTokenOf(ctx, workspaceID, inst); access != "" {
+		s.revokeBestEffort(ctx, inst, access)
+	}
+}
+
+// accessTokenOf returns "" when there is no token to be had.
+func (s *LinearAppServiceServer) accessTokenOf(ctx context.Context, workspaceID string, inst *agentsv1.LinearInstallation) string {
 	tokens, err := s.repo.GetInstallationTokens(ctx, workspaceID, inst.GetId())
 	if err != nil || !tokens.AccessToken.Set() {
-		return
+		return ""
 	}
 	access, err := s.decryptLinear(ctx, tokens.AccessToken)
 	if err != nil {
-		logger.Warn("could not decrypt linear token to revoke it", "installation_id", inst.GetId(), "err", err)
-		return
+		log.FromContext(ctx).Warn("could not decrypt linear token to revoke it", "installation_id", inst.GetId(), "err", err)
 	}
+	return access
+}
+
+// RevokerFor reads the Linear tokens of a workspace and returns what revokes
+// them, once the workspace no longer has them.
+func (s *LinearAppServiceServer) RevokerFor(ctx context.Context, workspaceID string) (revoke func(context.Context)) {
+	tokens := map[*agentsv1.LinearInstallation]string{}
+	if s.requireReady() == nil {
+		apps, err := s.repo.ListApps(ctx, workspaceID)
+		if err != nil {
+			log.FromContext(ctx).Warn("could not list the linear apps of a deleted workspace", "workspace_id", workspaceID, "err", err)
+		}
+		for _, app := range apps {
+			installs, _ := s.repo.ListInstallations(ctx, workspaceID, app.GetId())
+			for _, inst := range installs {
+				if access := s.accessTokenOf(ctx, workspaceID, inst); access != "" {
+					tokens[inst] = access
+				}
+			}
+		}
+	}
+	return func(ctx context.Context) {
+		for inst, access := range tokens {
+			s.revokeBestEffort(ctx, inst, access)
+		}
+	}
+}
+
+func (s *LinearAppServiceServer) revokeBestEffort(ctx context.Context, inst *agentsv1.LinearInstallation, access string) {
 	revokeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), linearRevokeTimeout)
 	defer cancel()
 	if err := s.linearClient().Revoke(revokeCtx, access); err != nil {
-		logger.Warn("could not revoke linear token; removing the installation anyway",
+		log.FromContext(ctx).Warn("could not revoke linear token; removing the installation anyway",
 			"installation_id", inst.GetId(), "err", err)
 	}
 }
