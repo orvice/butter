@@ -5184,7 +5184,7 @@ Manages the current workspace's repository binding (zero or one per workspace). 
 | `ListRepositoryEntries` | `POST /api/agents.v1.WorkspaceRepoBindingService/ListRepositoryEntries` | Lists cached managed-tree entries |
 | `GetRepositoryFile` | `POST /api/agents.v1.WorkspaceRepoBindingService/GetRepositoryFile` | Reads one cached Markdown file |
 | `PublishWorkspaceRepository` | `POST /api/agents.v1.WorkspaceRepoBindingService/PublishWorkspaceRepository` | Validates and advances the Active Revision |
-| `ConfigureWebhookSecret` | `POST /api/agents.v1.WorkspaceRepoBindingService/ConfigureWebhookSecret` | Generates a repository webhook secret, shown once, and returns the `callback_url` for the Git host |
+| `ConfigureWebhookSecret` | `POST /api/agents.v1.WorkspaceRepoBindingService/ConfigureWebhookSecret` | Generates a repository webhook secret, shown once, and returns the `callback_url` for the Git host. The previous secret stops working at once |
 | `AcceptRepositoryBaseline` | `POST /api/agents.v1.WorkspaceRepoBindingService/AcceptRepositoryBaseline` | Accepts a force-pushed HEAD as the new baseline |
 | `CommitAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/CommitAgentContent` | Commits a validated Agent Content changeset |
 | `RollbackAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/RollbackAgentContent` | Restores content from a published revision |

@@ -70,6 +70,24 @@ A workspace switches to Git-owned content (its `active_commit_sha` advances)
 **only after** the commit/import, read-back, validation, Effective Agent
 construction, and Active Revision publication all succeed.
 
+## Repository webhook
+
+Optional. Without it, a push is synced at the next reconciliation (every 5
+minutes by default); with it, at once.
+
+1. A platform administrator sets `git.webhook_base_url` to the address at which
+   the Git host reaches Butter.
+2. A workspace owner or admin opens **Repository Binding** in the dashboard and
+   chooses **Generate secret** on the Webhook card (`ConfigureWebhookSecret`).
+   The dialog shows the address and the secret, and the secret only this once.
+3. In the repository's settings on the Git host, add a webhook with both, for
+   push events only. GitHub calls them *Payload URL* and *Secret*, GitLab *URL*
+   and *Secret token*.
+
+**Replace secret** ends the old secret at once: pushes are refused with `403`
+until the Git host has the new one, and are synced at the next reconciliation
+meanwhile.
+
 ## Offboarding (safe detachment)
 
 `DeleteWorkspaceRepoBinding` safely detaches a workspace:

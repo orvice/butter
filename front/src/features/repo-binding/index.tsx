@@ -85,6 +85,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { WebhookCard } from './webhook-card'
 
 const schema = z.object({
   git_host_id: z.string().min(1, 'Git host is required'),
@@ -192,6 +193,7 @@ export function RepoBindingPage() {
                 <div className='space-y-6'>
                   <ConnectionCard binding={binding} />
                   <CredentialCard binding={binding} />
+                  <WebhookCard binding={binding} />
                   <DangerZoneCard binding={binding} />
                 </div>
               )}

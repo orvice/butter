@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { PageActions } from '@/components/butter/page-parts'
-import { CopyField } from '@/features/linear/shared'
+import { CopyField } from '@/components/copy-field'
 import {
   DEFAULT_FIRST_OUTPUT_TIMEOUT_SECONDS,
   MAX_FIRST_OUTPUT_TIMEOUT_SECONDS,

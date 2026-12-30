@@ -8,6 +8,7 @@ import { create } from "@bufbuild/protobuf";
 import {
   WorkspaceRepoBindingSchema,
   WorkspaceRepoBindingService,
+  type ConfigureWebhookSecretResponse,
   type GetRepositoryFileResponse,
   type ListRepositoryEntriesResponse,
   type OnboardWorkspaceRepositoryResponse,
@@ -65,6 +66,10 @@ async function validateRepoBinding(): Promise<WorkspaceRepoBinding> {
   const res = await client.validateWorkspaceRepoBinding({});
   if (!res.binding) throw new Error("validate returned no binding");
   return res.binding;
+}
+
+async function configureWebhookSecret(): Promise<ConfigureWebhookSecretResponse> {
+  return client.configureWebhookSecret({});
 }
 
 async function syncRepository(): Promise<WorkspaceRepoBinding> {
@@ -136,6 +141,20 @@ export function useValidateRepoBinding() {
   return useMutation({
     mutationFn: validateRepoBinding,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["repo-binding"] }),
+  });
+}
+
+// The answer is the only one with the secret: gcTime 0 drops it from the cache
+// as soon as the caller resets the mutation or goes away. A failure may have
+// replaced the secret as well.
+export function useConfigureWebhookSecret() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: configureWebhookSecret,
+    gcTime: 0,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["repo-binding"] });
+    },
   });
 }
 
