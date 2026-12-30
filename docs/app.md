@@ -13,7 +13,7 @@ Butter 是基于 Butterfly 框架的 Agent 服务，核心使命是把多种入�
 - **API token 自带 workspace**：`CreateAPIToken` 时记录创建上下文的 workspace；用 API token 鉴权时直接绑定到 token 的 workspace，忽略 header。
 - **DaemonRuntime 自带 workspace**：daemon 执行面是配置仓库中的 `DaemonRuntime` 资源，runtime token 绑定 workspace + daemon_runtime_id；daemon-backed RemoteAgent 在 runtime 上选择 `opencode` / `codex` 这类 ACP runtime。
 - **默认 workspace 自举**：进程启动时若 `workspaces` 集合为空，会自动创建 slug 为 `default` 的 workspace，并把现有所有 user 加为 `owner`。
-- **运行时行为**：runner / channel manager / automation scheduler 跨 workspace 拉平所有配置作为全局视图运行（agent 运行时名字目前需全局唯一，但引用统一以 `agent_id` 解析，agent_id-only）；`ContextInfo.workspace_id` 把所属 workspace 沿调用链透传，写 invocation / automation run 时回填 workspace 与 `agent_id`。启动时运行只读的 Agent-ID cutover 校验器（`application.RunAgentIDCutoverVerifier`，替代已退役的 #213 启动回填）：仍按 legacy name 引用 agent 的 channel / automation 旧记录会被逐条 warning 日志报告（不再自动修补，也不阻断启动），并可通过 `VerifyAgentIDCutover` RPC 按需诊断。
+- **运行时行为**：runner / channel manager / automation scheduler 跨 workspace 拉平所有配置作为全局视图运行（runner 按 workspace 和名字区分 agent，不同 workspace 可以使用同名 agent；引用统一以 `agent_id` 解析，agent_id-only）；`ContextInfo.workspace_id` 把所属 workspace 沿调用链透传，写 invocation / automation run 时回填 workspace 与 `agent_id`。启动时运行只读的 Agent-ID cutover 校验器（`application.RunAgentIDCutoverVerifier`，替代已退役的 #213 启动回填）：仍按 legacy name 引用 agent 的 channel / automation 旧记录会被逐条 warning 日志报告（不再自动修补，也不阻断启动），并可通过 `VerifyAgentIDCutover` RPC 按需诊断。
 - **System agent**：仍为全局注册，其 `list_agents` / `list_automations` / `list_automation_runs` 等读工具跨 workspace，写工具（`create_automation` / `update_automation` / `delete_automation` / `run_automation` 等）要求显式传入 `workspace_id` 参数，并与 Dashboard、Flutter、Workspace MCP 走同一套 `AutomationService` 校验与乐观锁。
 
 ## 1. Agent 编排
@@ -579,7 +579,7 @@ cmd/butter-daemon (客户端)
 - A2A remote agent 需要 `url`；daemon remote agent 需要 `daemon_runtime_id`、`acp_runtime` 与在线 daemon runtime。
 - `BridgeDiagnostics.memory_limit_bytes` 当前总是 0（未读 cgroup）。
 - 当前普通 API token 在所属 workspace 内拥有 `api:*` 权限；daemon token 只有 `daemon:connect`，并可设置 `expires_at`。
-- Workspace 跨租户隔离尚未到运行时：runner、channel manager、automation scheduler 共享同一个进程视图，**agent 运行时名字需在全部 workspace 内全局唯一**；不同 workspace 用同名 agent 会冲突。`agent_id` 只保证 workspace 内唯一，运行时通过 `ResolveAgentRef` 在 workspace scope 内**仅按 `agent_id`** 解析（无 legacy name 解析路径；跨 workspace 隔离在 ConnectRPC 边界与 runner 强制）。
+- runner、channel manager、automation scheduler 共享同一个进程，按 workspace 区分 agent，不同 workspace 可以使用同名 agent。`agent_id` 只保证 workspace 内唯一，运行时通过 `ResolveAgentRef` 在 workspace scope 内**仅按 `agent_id`** 解析（无 legacy name 解析路径；跨 workspace 隔离在 ConnectRPC 边界与 runner 强制）。
 - Automation v1 是线性有序 step，不支持 DAG、人工审批 gate 或持久化 worker queue；webhook/channel/daemon event trigger 字段已建模但尚未接入事件路由。
 - 内置 system agent 仍为全局注册；daemon connector 是 `/api` 下的长连接入口，但连接、registry、任务路由和配置均按 workspace 隔离。
 - `pkg/proto/agents/v1` 为生成代码，改动需在 `proto/agents/v1` 中完成后重新生成。
