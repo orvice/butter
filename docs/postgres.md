@@ -1,10 +1,9 @@
-# PostgreSQL 存储后端
+# PostgreSQL 存储
 
-`storage_backend: postgres` 把所有需要持久化的数据放进 PostgreSQL。本文说明如何配置、
-如何从 MongoDB 切换，以及日常运维。设计决策见
-[ADR-0021](adr/0021-postgresql-storage-backend.md)。
+Butter 把所有需要持久化的数据放进 PostgreSQL（`storage_backend: postgres`，默认值）。本文说明
+如何配置和日常运维。设计决策见 [ADR-0021](adr/0021-postgresql-storage-backend.md)。
 
-**切换后是一个空库**：Butter 不会从 MongoDB 复制任何数据。默认后端仍是 `mongo`。
+**从使用 MongoDB 的旧版本升级时，会从一个空库开始**，见 [3. 从 MongoDB 版本升级](#3-从-mongodb-版本升级)。
 
 ## 1. 依赖
 
@@ -75,11 +74,11 @@ auth:
 - 三类内容可以共用一个桶，`key_prefix` 必须不同。
 - 每个 Pod 有自己的连接池。Pod 数 × `max_open_conns` 要低于 PostgreSQL 的
   `max_connections`，并为滚动更新时多出来的 Pod 留余量。
-- 使用 `postgres` 后端时不会连接 MongoDB，`mongo_uri` 不起作用。
 
-## 3. 从 MongoDB 切换
+## 3. 从 MongoDB 版本升级
 
-### 3.1 哪些东西要重建
+MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也不修改原来的 MongoDB。`storage_backend`
+仍为 `mongo` 时会拒绝启动，`mongo_uri` 和 `mongo_db` 不再起作用。
 
 所有 ID 都会重新生成，因此除了重建配置，还有外部的地方要跟着改：
 
@@ -95,36 +94,20 @@ auth:
 | 长期记忆（mem0） | mem0 中的数据还在，但按旧的工作区 ID 保存，新工作区查不到 |
 | 会话和运行历史 | 不保留 |
 
-### 3.2 先在测试环境验证
+升级后确认 `GET /status`（需要登录或 API token）返回 `"active_backend": "postgres"` 和
+`"persistent": true`，Dashboard 首页的 Database 为正常。
 
-测试环境必须使用**自己的 Redis**，不能与生产共用。Redis 中的键不区分环境，共用时：
+## 4. 运维
+
+### 多套环境
+
+每套环境必须使用**自己的 Redis**。Redis 中的键不区分环境，测试与生产共用时：
 
 - 测试环境可能抢到自动化调度的租约，生产的定时任务就不再执行；
 - 测试环境会取走生产的 Telegram、Linear、Plane 消息，因为不认识对应的渠道而丢弃。
 
 同样，不要在测试环境登记生产正在使用的 Telegram Bot：一个 Bot 只能有一个 Webhook 地址，
 后注册的会覆盖先注册的。
-
-### 3.3 切换生产
-
-1. 建好空的数据库和 S3 桶，准备一个**空的 Redis**。沿用原来的 Redis 时，其中残留的消息会
-   因为找不到渠道而被丢弃。
-2. 停掉所有旧 Pod，等它们退出。**不要滚动更新**：新旧 Pod 会各写各的库，并争抢同一批
-   租约和消息。
-3. 用新配置启动。第一个 Pod 执行迁移，其他 Pod 最多等待 5 分钟；迁移完成后才开始监听端口。
-4. 确认 `GET /status`（需要登录或 API token）返回 `"active_backend": "postgres"` 和
-   `"persistent": true`，Dashboard 首页的 Database 为正常。
-5. 用初始管理员登录，按 3.1 重建配置，然后发一条带图片的消息，重启 Pod，确认会话和图片还在。
-
-### 3.4 回退
-
-停掉所有 Pod，把 `storage_backend` 改回 `mongo`，换回原来的 Redis，再启动。PostgreSQL
-后端不接触 MongoDB，原来的数据保持切换时的样子。切换之后产生的数据不会带回去；Linear 和
-Plane 后台的 Webhook 地址要改回，Telegram 的 Webhook 会自动改回。
-
-确认不再回退之前，不要删除 MongoDB 的数据和原来 S3 前缀下的文件。
-
-## 4. 运维
 
 ### 升级
 
@@ -161,6 +144,7 @@ Plane 后台的 Webhook 地址要改回，Telegram 的 Webhook 会自动改回�
 
 | 现象 | 原因 |
 | --- | --- |
+| `storage_backend "mongo" no longer exists` | 配置还是 MongoDB 版本的，见第 3 节 |
 | `no database configured under store.db.butter` | 缺少 `store.db` 配置，或名字与 `postgres.store` 不一致 |
 | `connect to store.db.butter: ...` | 地址、账号、密码或 `ssl_mode` 不对 |
 | `storage backend "postgres" needs sessions.s3_bucket` | 三个桶的配置缺一不可 |
@@ -175,6 +159,6 @@ Plane 后台的 Webhook 地址要改回，Telegram 的 Webhook 会自动改回�
 - 本地开发可以用 `storage_backend: memory`，不需要 PostgreSQL 和 S3。
 - 表结构在 `internal/ent/schema`，约定写在 `common.go`。修改后执行
   `make migration NAME=...`，`BUTTER_DEV_PG_URI` 须指向一个空库。
-- 每个存储与内存、MongoDB 实现共用一套契约测试。设置 `BUTTER_TEST_PG_URI` 后会在
+- 每个存储与内存实现共用一套契约测试。设置 `BUTTER_TEST_PG_URI` 后会在
   PostgreSQL 上运行。
 - `cmd/butter` 的 `TestEndToEnd` 启动真正的程序，另外需要 `REDIS_ADDR`。

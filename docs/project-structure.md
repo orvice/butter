@@ -61,7 +61,7 @@ butter/
 │   ├── agentfiletool/           # agent_files_* tools over mounted Agent File spaces
 │   ├── aguitool/                # AG-UI client-declared frontend tools, per run
 │   ├── app/
-│   │   ├── channels.go          # bootstrap (mongo, redis, runner, channels, repos)
+│   │   ├── channels.go          # bootstrap (storage, redis, runner, channels, repos)
 │   │   ├── config_runtime.go
 │   │   ├── config_store.go
 │   │   ├── h2c.go
@@ -146,31 +146,30 @@ butter/
 │   │   ├── agentcontent/        # validated Agent Content snapshots by repository revision
 │   │   ├── agentfile/           # agent file spaces + files (workspace-scoped)
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
+│   │   │   ├── postgres/
 │   │   │   └── repository.go
 │   │   ├── agentop/             # durable Agent lifecycle operation (Saga) records
-│   │   ├── apitoken/            # interface + memory + mongo (workspace-scoped)
+│   │   ├── apitoken/            # interface + memory + postgres (workspace-scoped)
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
+│   │   │   ├── postgres/
 │   │   │   └── repository.go
 │   │   ├── auth/                # users (storage backend) + sign-in sessions (always Redis)
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
+│   │   │   ├── postgres/
 │   │   │   ├── redis/           # sign-in sessions over a UserRepository
 │   │   │   ├── repotest/        # UserRepository conformance suite
 │   │   │   └── repository.go
 │   │   ├── butterbox/           # workspace ButterBoxes; access token behind the credential seam
 │   │   ├── config/              # workspace-scoped CRUD + AcrossWorkspaces listings
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
+│   │   │   ├── postgres/
 │   │   │   └── repository.go
 │   │   ├── cryptokey/           # database-backed master key for credential encryption
 │   │   ├── githost/             # platform allowlist of Git hosts
-│   │   ├── inputpart/           # input parts the retired async chat left; deleted with their session
-│   │   ├── invocation/          # interface + memory + mongo; owner stamp + stale sweep
+│   │   ├── invocation/          # interface + memory + postgres; owner stamp + stale sweep
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
-│   │   │   ├── repotest/        # Repository conformance suite (memory + mongo)
+│   │   │   ├── postgres/
+│   │   │   ├── repotest/        # Repository conformance suite (memory + postgres)
 │   │   │   ├── repository.go
 │   │   │   └── stale.go         # StaleSweeper: fail runs whose owning process is gone
 │   │   ├── linear/              # Linear Apps + Installations, credential seam (repotest/)
@@ -185,17 +184,17 @@ butter/
 │   │   ├── redisonce/           # single-use Redis entries behind the OAuth/install state stores
 │   │   ├── repobinding/         # zero-or-one workspace repository binding; PAT via credential seam
 │   │   ├── repocache/           # workspace repository cache snapshots from sync
-│   │   ├── skill/               # skills: Mongo metadata + ContentStore for SKILL.md (ADR 0004)
+│   │   ├── skill/               # skills: metadata in the database + ContentStore for SKILL.md (ADR 0004)
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
-│   │   │   ├── repotest/        # Repository conformance suite (memory + mongo)
+│   │   │   ├── postgres/
+│   │   │   ├── repotest/        # Repository conformance suite (memory + postgres)
 │   │   │   └── repository.go
 │   │   ├── telegram/            # Telegram Channels + Destinations, credential seam
 │   │   ├── telegramprocessing/  # Telegram processing records (ADR-0009)
 │   │   ├── telegramsetting/     # platform Telegram settings (Webhook base URL)
 │   │   ├── workspace/           # workspaces + workspace_members
 │   │   │   ├── memory/
-│   │   │   ├── mongo/
+│   │   │   ├── postgres/
 │   │   │   └── repository.go
 │   │   └── health.go
 │   ├── runtime/
@@ -216,7 +215,7 @@ butter/
 │   │   ├── runlog/               # AG-UI Run Log of a Detached Run (Redis Stream + in-process)
 │   │   ├── runner/              # Service.Run, InvocationRecorder, CancelInvocation
 │   │   ├── runstate/             # AG-UI run state next to the thread lease (Redis + in-process)
-│   │   ├── session/              # session backends: memory/ and mongo/
+│   │   ├── session/              # session backends: memory/ and postgres/
 │   │   ├── sessionguard/          # serializes turns within one session across Pods
 │   │   ├── sessionstore/          # contract of the session backends + storetest/ suite
 │   │   ├── streamorch/            # Shared streaming orchestration
@@ -286,11 +285,11 @@ butter/
 - `internal/application/`：RPC 服务实现（Agent/lifecycle、AgentFile、Skill、MCPServer、GlobalMCPServer、ModelProvider、NotifyGroup、RemoteAgent、legacy Channel、Telegram、Linear、Session、Automation、Dashboard、Daemon、APIToken、Auth、Workspace、GitHost、ButterBox、WorkspaceRepoBinding）。每个服务一个 `*_service.go`，方法签名是原生 ConnectRPC 形式 `(ctx, *connect.Request[Req]) (*connect.Response[Res], error)`，直接满足 `agentsv1connect.XxxServiceHandler` 接口，由 `routes.go` 通过 `agentsv1connect.NewXxxServiceHandler(svc, ...)` 挂载。错误用 `connect.NewError` 或 `connectx` helper 构造。
 - `internal/transport/connectx/`：ConnectRPC 共享 plumbing。`RequiredArgument` / `InvalidArgument` / `NotFound` / `Internal` / `InternalWith` 是 `connect.Error` 的常用构造短手；`HandlerOptions()` 含 snake_case JSON codec（`UseProtoNames=true`）供 curl/非浏览器调用；dashboard 浏览器默认 binary protobuf（`front/src/api/transport.ts`）。
 - `internal/workspace/`：workspace context 包，提供 `WithID` / `FromContext` / `HeaderName="X-Workspace-ID"` / `DefaultSlug="default"`。
-- `internal/repo/workspace/`：`workspaces` + `workspace_members` 仓库（memory + mongo），支撑 `WorkspaceService` 和 auth middleware 的成员校验。
+- `internal/repo/workspace/`：`workspaces` + `workspace_members` 仓库（memory + postgres），支撑 `WorkspaceService` 和 auth middleware 的成员校验。
 - `internal/channel/`：只保留 legacy `AgentChannel` 报告器；Telegram 适配与运行时位于 `internal/runtime/telegram/`。
 - `internal/runtime/`：运行时能力 —— `runner`（含 invocation 记录与 cancel 注册）、`daemon`（registry / connection / bridge / grpc_handler / metrics）、`session`、`interrupt`、`streamorch`、`automation`、`telegram`、`linear` / `linearconn`、`sessionguard`、`liveness`（进程存活键，供 invocation 遗留清理判断 owner 是否已退出）、`runstate`（AG-UI 运行在 thread 租约旁记录的 run state，只在持有租约期间续期；结束的 Detached Run 标记为 ended，与其 Run Log 保留同样久）、`runlog`（Detached Run 的 Run Log：每次运行一条有上限的 Redis Stream，观察者从 `RUN_STARTED` 重放；每个进程用一条 `XREAD` 复用等待），Workspace Memory 的 `memoryhook` / `mem0memory` / `memoryconn`，`tracing`（由 invocation id 派生 OTel trace id，见 ADR-0018），以及 ButterBox 的 `pibox` / `cursorbox` / `butterboxconn`。
 - Agent 工具：`a2uitool`（`render_ui`）、`aguitool`（AG-UI 客户端工具）、`agentfiletool`、`mcpcodemode`（MCP Code Mode 的 `codemode`）、`memorytool`、`skilltool`；A2UI 的 catalog、卡片与表单逻辑在 `internal/a2ui/`。
-- `internal/repo/`：仓库层。除 `config/`、`apitoken/`、`invocation/` 外，还包含 Agent Content/lifecycle operation、Agent Files、Skills、Telegram resources/processing/settings、Linear Apps/installations/processing/settings/install states、ButterBoxes、Git hosts/repo bindings/cache、input parts、OAuth、workspace、auth、cryptokey 等 memory/mongo 实现。
+- `internal/repo/`：仓库层。除 `config/`、`apitoken/`、`invocation/` 外，还包含 Agent Content/lifecycle operation、Agent Files、Skills、Telegram resources/processing/settings、Linear Apps/installations/processing/settings/install states、ButterBoxes、Git hosts/repo bindings/cache、OAuth、workspace、auth、cryptokey 等 memory/postgres 实现。
 - `front/`：Vite + React 19 dashboard。TanStack Router 路由在 `src/routes/`，资源实现位于 `src/features/`；`src/api/` 是类型化的 ConnectRPC 客户端，`uploads.ts` 是唯一仍用裸 `fetch` + multipart 的 API 模块。`src/gen/` 是 buf 生成的 TS proto 类型。
 - `proto/`：Proto 定义源文件，包含 Agent/lifecycle、Telegram、Linear、Automation、Skills、Git binding、Daemon、Dashboard、Workspace、Content 等服务和消息。
 - `pkg/proto/`：Proto 生成代码（Go + Connect + grpc + grpc-gateway + validate）；不要手改。Twirp 生成产物已在 ConnectRPC Phase 3 移除。
@@ -302,7 +301,7 @@ butter/
 - 新增模块优先放在现有分层下，避免在 `internal/` 根目录继续平铺。
 - `pkg/proto/` 与 `front/src/gen/` 均为生成代码目录，手动变更应在 `proto/` 中进行后 `make buf` 重新生成。
 - 新增 RPC service：在 `proto/agents/v1/*.proto` 定义 service + messages → `make buf` 生成代码 → 在 `internal/application/` 加 `<svc>_service.go`，每个 RPC 方法签名为 `func (s *XxxServiceServer) Method(ctx context.Context, req *connect.Request[agentsv1.YyyRequest]) (*connect.Response[agentsv1.YyyResponse], error)`，方法体访问 `req.Msg.GetX()`，返回 `connect.NewResponse(&agentsv1.YyyResponse{...})` → 在 `internal/app/routes.go` 用 `agentsv1connect.NewXxxServiceHandler(svc, connectOpts...)` 创建 handler，并挂到 `/api/agents.v1.XxxService/*`（`http.StripPrefix("/api", handler)`）→ 前端在 `front/src/api/` 加文件，`makeClient(XxxService)` 拿到类型化 client。
-- 新增 MongoDB collection：在 `internal/repo/` 下加同名子包，提供 interface + memory + mongo 两实现，在 `internal/app/storage.go` 按 `storage_backend` 选择后端，再由 `channels.go` 注入 BootstrapResult。
+- 新增表：在 `internal/ent/schema` 声明（约定见 `common.go`），执行 `make migration NAME=...`；在 `internal/repo/` 下加同名子包，提供 interface + memory + postgres 两实现和一套共用的契约测试（`repotest/`），在 `internal/app/storage.go` 与 `storage_postgres.go` 接入，再由 `channels.go` 注入 BootstrapResult。带 `workspace_id` 的表还要加进 `erasedTables`（`internal/repo/workspace/postgres/erase.go`）。
 - 结构变更后同步更新本文件，保证文档与仓库一致。
 
 ## Work Station four-provider preview
@@ -316,7 +315,7 @@ butter/
 - `internal/workstation/outbound/`: approved HTTPS origin and public DNS-at-dial confinement.
 - `internal/application/workstation_providers.go`: perconnection approved registry resolution and shared budget transport.
 - `internal/application/workstation_host_service.go`: authenticated approved Plane choices and global-admin Host mutations.
-- `internal/workstation/{memory,mongostore,repotest}/`: storage implementations and shared behavioral contract.
+- `internal/workstation/{memory,postgres,repotest}/`: storage implementations and shared behavioral contract.
 - `front/src/features/work-station/`: shared list/detail and connection/scope management at `/work-station`.
 - `front/src/features/admin/git-hosts.tsx`: global Plane Host administration alongside approved Git hosts.
 - `front/e2e/work-station.spec.ts`: 14 browser fixture journeys; `.github/workflows/work-station-ui.yml` defines their CI job.

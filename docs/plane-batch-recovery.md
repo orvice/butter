@@ -19,7 +19,7 @@ block subsequent valid messages. User text is never sliced to fit a batch.
 
 ```text
 durable admission
-  -> reserved batch + monotonic Mongo claim fence
+  -> reserved batch + monotonic claim fence in the database
   -> processing records for every member
   -> atomic StartBatch markers
   -> one Runner invocation
@@ -76,7 +76,7 @@ the existing two-minute idle bound. The execution lease remains 30 seconds.
 Stop has its existing independent control pool and admission cutoff, and
 also cancels a reserved batch before its execution boundary.
 
-Processing projections use Mongo compare-and-swap and a monotonic claim
+Processing projections use compare-and-swap and a monotonic claim
 fence. Late admission/queued projections cannot replace processing or
 terminal outcomes. Invocation recovery also persists a storage-only fence, including
 when the holder has not yet saved its first RUNNING record; delayed initial or
@@ -124,8 +124,8 @@ After deploying:
    Agent must use a different history. Real Plane lifecycle acceptance
    remains part of the protocol verification.
 
-Automated coverage uses real Redis and MongoDB for batches, two Workers,
+Automated coverage uses real Redis and PostgreSQL for batches, two Workers,
 input splitting, actor policy, crash boundaries, projection repair,
 durable reply recovery, Stop reservations, Lua permission failure
 atomicity, cursor recovery and stale-owner acknowledgment. The Invocation
-recovery contract runs against both memory and Mongo stores.
+recovery contract runs against both memory and PostgreSQL stores.

@@ -208,8 +208,8 @@ are deterministic test doubles. `TestRedisEnvelopeMentionReachesReplyAndDeduplic
 adds real Redis admission, worker loops, fencing/batching, duplicate delivery
 and a second actor's follow-up, including caller disconnect after ACK. HTTP
 tests verify accepted/ignored/rejected 200, unauthorized 401 and persistence
-failure 503 behavior, plus safe logs for both business formats. Mongo tests
-verify receipt write/read isolation and legacy compatibility; projection outage
+failure 503 behavior, plus safe logs for both business formats. Tests on a real
+database verify receipt write/read isolation; projection outage
 tests prove ACK does not wait and unexecuted work remains pending. This is not a claim of production end-to-end
 acceptance: the new Run and
 old-Run retirement steps above still need to be verified after deployment.

@@ -8,32 +8,32 @@ child issue becomes accepted merely because the corresponding adapter compiles.
 ## Evidence levels and local commands
 
 The shared repository contract runs against memory and, only when
-`BUTTER_TEST_MONGO_URI` is set, a real Mongo server. A skipped Mongo test is not
-Mongo evidence. `mongostore/multiprocess_test.go` starts independent copies of
-the Go test binary, each with its own Mongo client and service, using one shared
-test database. It proves competing claim admission, takeover, late success/error
+`BUTTER_TEST_PG_URI` is set, a real PostgreSQL server. A skipped test is not
+evidence. `postgres/store_test.go` starts independent copies of
+the Go test binary, each with its own connections and service, using one shared
+test schema. It proves competing claim admission, takeover, late success/error
 fencing, durable Refresh/cooldown, process termination/restart, and shared
 instance/account budget admission/backoff. A deterministic database lease-expiry
 injection avoids waiting the production two-minute TTL. The expired publication
-predicate additionally exercises real server `$$NOW`.
+predicate additionally exercises the clock of the real server.
 
 Those processes are **not deployed Kubernetes Pods**. The test does not prove
 deployment networking, secret distribution, scheduler/termination grace periods,
 real provider traffic or infrastructure failover. Redis is not used by this
-Work Station coordinator; claims and provider budgets are persisted in Mongo.
+Work Station coordinator; claims and provider budgets are persisted in the database.
 
 ```sh
 go test ./...
 go vet ./...
-BUTTER_TEST_MONGO_URI=mongodb://127.0.0.1:27028 go test -race ./internal/workstation/...
+BUTTER_TEST_PG_URI='postgres://postgres@127.0.0.1:5432/dev?sslmode=disable' go test -race ./internal/workstation/...
 cd front
 npm run build
 npm run typecheck:e2e
 PLAYWRIGHT_PORT=5285 npx playwright test e2e/work-station.spec.ts
 ```
 
-Use an isolated disposable Mongo database/server: test databases have unique
-names and are dropped after execution. Keep infrastructure credentials out of
+Use an isolated disposable PostgreSQL database/server: each test has a schema of
+its own, which is dropped after execution. Keep infrastructure credentials out of
 committed manifests and shell output.
 
 ## B01–B16 evidence map
@@ -53,13 +53,13 @@ name the executed commands and distinguish skipped live tests.
 | B07 retention and end time | `TestRetentionExactBoundary`, shared window contract, adapter old-open/reopen/end-time fixtures | Real reopen/reclose lifecycle timestamps; Plane cancellation remains PARTIAL pending verified activity profile |
 | B08 archive/draft/move | Plane full archive query/local draft exclusion; Linear archived/team-move tests; failed traversals never publish | Target archive-without-updated change, movement/deletion and suspected-missing lifecycle matrix |
 | B09 identity/dedup | `identity_test.go`, shared whole-observation choice/source fallback; exact opaque/numeric provider IDs | Plane immutable external workspace ID/slug rename qualification remains open |
-| B10 source visibility | shared `source_choice_filters_and_immediate_fallback`; Mongo pipeline joins current snapshot eligibility before content choice/filtering | Real revocation with List/Get/Search/FilterOptions and open details in other sessions |
+| B10 source visibility | shared `source_choice_filters_and_immediate_fallback`; the query joins current snapshot eligibility before content choice/filtering | Real revocation with List/Get/Search/FilterOptions and open details in other sessions |
 | B11 failure handling | shared failure-preserves-snapshot/revocation, reconciler isolation tests, provider rate-limit/error fixtures | Real 401/403/404/429 and inaccessible-resource behavior across target versions |
-| B12 fencing/recovery | shared late publish/error/epoch/key/scope/delete tests; real-Mongo independent-process takeover and late writes | Actual two deployed Pods, real lease duration, shutdown/restart/network failure observations |
-| B13 durable intent/budgets | controlled-clock reconciler and durable-batch resume tests; independent processes share Mongo Refresh/cooldown/budget state across restart | Actual two-Pod scheduling/cross-workspace account budgets and provider Retry-After |
-| B14 reclamation | memory+Mongo shared reclamation contracts: physical rows, delayed cleanup, >1,000 orphan batch drain, current/hidden/other-source preservation | Long-running deployment footprint and crash-during-staging observation |
+| B12 fencing/recovery | shared late publish/error/epoch/key/scope/delete tests; independent-process takeover on a real database and late writes | Actual two deployed Pods, real lease duration, shutdown/restart/network failure observations |
+| B13 durable intent/budgets | controlled-clock reconciler and durable-batch resume tests; independent processes share Refresh/cooldown/budget state in the database across restart | Actual two-Pod scheduling/cross-workspace account budgets and provider Retry-After |
+| B14 reclamation | memory+PostgreSQL shared reclamation contracts: physical rows, delayed cleanup, >1,000 orphan batch drain, current/hidden/other-source preservation | Long-running deployment footprint and crash-during-staging observation |
 | B15 outbound/UI safety | confined provider client, fixture unsafe URL/path/redirect checks, no-write audit; Dashboard renders descriptions as text | Deployment DNS/egress policy; real source links and no external image/private attachment fetch inspection |
-| B16 query pagination | shared source choice/window/keyset/filter-bound tokens; Mongo projection matches memory behavior | Static real dataset pagination comparison; dynamic result sets do not promise an unimplemented read snapshot |
+| B16 query pagination | shared source choice/window/keyset/filter-bound tokens; the database query matches memory behavior | Static real dataset pagination comparison; dynamic result sets do not promise an unimplemented read snapshot |
 
 ## Live target read runner
 
@@ -135,8 +135,8 @@ are described in `work-station-plane-profile.md`.
 
 ## Actual deployed two-Pod gate
 
-Record one deployment with two distinct Pod identities using the same Mongo
-database and keyring. Include the deployment image/commit, Mongo version,
+Record one deployment with two distinct Pod identities using the same
+database and keyring. Include the deployment image/commit, PostgreSQL version,
 nonsecret configuration identity and timestamped operator observations. Run:
 
 1. Submit simultaneous Refresh requests through both Pods; observe one durable
@@ -146,7 +146,7 @@ nonsecret configuration identity and timestamped operator observations. Run:
    result. Retain evidence that intermediate staging was never visible.
 3. Delay A's old success and error paths, rotate a credential/change selection
    or publish B's successor, and show neither stale success nor stale failure
-   can overwrite/hide B's state. Repeat across process and Mongo restart.
+   can overwrite/hide B's state. Repeat across process and database restart.
 4. Exercise a shared account through connections in two workspaces; show
    instance/account admission and upstream Retry-After survive takeover and
    restart. Show another independent account/instance remains isolated.
@@ -158,6 +158,6 @@ nonsecret configuration identity and timestamped operator observations. Run:
 
 Current deployed two-Pod result: **not run**. There is no supplied deployment,
 controlled provider target or deployment credential in this workspace. Local
-Mongo processes are useful atomicity/restart evidence and must be reported with
+processes on one database are useful atomicity/restart evidence and must be reported with
 that narrower scope. These external requirements keep KON-58 and related
 source-platform acceptance gates open.

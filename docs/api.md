@@ -589,10 +589,9 @@ Returns runtime status for the config storage backend. Requires Bearer token aut
 {
   "service": "butter",
   "storage": {
-    "configured_backend": "mongo",
-    "active_backend": "mongo",
+    "configured_backend": "postgres",
+    "active_backend": "postgres",
     "persistent": true,
-    "mongo_database": "butter",
     "collections": {
       "agents": 3,
       "mcp_servers": 2,
@@ -795,8 +794,7 @@ as one user. Consequences:
   `threadId` another user holds is refused **before the stream opens** with `403`
   and `{"error": "threadId is not available; start a new thread"}`; nothing runs.
   Generate a fresh `threadId` (a UUID) for every new thread. The same `threadId`
-  in another workspace is another thread. (With the MongoDB backend it is refused
-  there as well.)
+  in another workspace is another thread.
 - A thread stays with the agent it was first run with, so one thread's history
   is one agent's. A run on it through another agent's route is refused **before
   the stream opens** with `403` and
@@ -2816,7 +2814,7 @@ Cascades to all of the skill's resource content.
 POST /api/agents.v1.SkillService/ListSkillResources
 ```
 
-Served from the Mongo path index (no content-store reads).
+Served from the path index in the database (no content-store reads).
 
 **Request:**
 
@@ -4005,9 +4003,6 @@ its workspace.
   sessions outside of any workspace. Answer a paused automation run with
   `ReplySession`.
 
-The MongoDB backend keeps one session per ID for all workspaces: an ID in use in
-another one answers `not_found`. A global admin's turn joins that session instead.
-
 Within one workspace and `app_name`, a `session_id` belongs to the user who created
 it. Creating a session, or starting a turn (`ReplySession`, `StreamAgent`,
 `InvokeAgent`), under an ID another user already holds answers
@@ -4605,11 +4600,11 @@ POST /api/agents.v1.DashboardService/GetOverview
 | `remote_agents` | int32 |  |
 | `channels` | int32 |  |
 | `automations` | int32 | Automation definitions (replaces the removed `cron_jobs`) |
-| `active_sessions` | int32 | From `mongo session service.CountSessions` |
+| `active_sessions` | int32 | Stored sessions of all workspaces |
 
 | HealthSummary | Type | Description |
 |-------|------|-------------|
-| `mongodb` | ComponentHealth | Real MongoDB ping with latency |
+| `mongodb` | ComponentHealth | Real ping of the database (PostgreSQL) with latency. The field keeps its old name for compatibility |
 | `redis` | ComponentHealth | Real Redis ping |
 | `runner` | ComponentHealth | Runner readiness |
 
@@ -5339,7 +5334,7 @@ The authenticated workspace-scoped `/api/agents.v1.WorkStationService/` exposes 
 `POST /api/plane/webhook/{app_id}` is a public App-scoped callback, authenticated
 by `X-Plane-Signature` (raw-body HMAC-SHA256), not a Butter bearer token. Bodies
 are capped at 1 MiB. Agent execution is asynchronous through the durable Redis
-Stream; the request never waits for the model or the worker's Mongo projection.
+Stream; the request never waits for the model or for the worker's record in the database.
 
 HTTP 200 has four distinct outcomes:
 

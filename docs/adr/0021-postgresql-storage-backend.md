@@ -70,6 +70,14 @@ MongoDB stays the default, and its implementation stays for one release after
 the switch. It is then removed, together with `inputpart`, which only cleans up
 what a retired feature left there.
 
+**Amendment (2026-12-30, BUTTER-21).** The MongoDB implementation is removed as
+soon as PostgreSQL runs in production, not one release later, since no data is
+carried over. PostgreSQL is the default. `storage_backend: mongo` refuses to
+start, so that a configuration nobody changed does not go on with an empty
+database unnoticed. The memory backend stays, for development and tests, and holds
+the shared contract suites together with PostgreSQL. ADRs before this one describe
+MongoDB as it was.
+
 ## Alternatives considered
 
 - **sqlc**: closer to SQL, but every table needs its queries written by hand. The

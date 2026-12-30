@@ -136,12 +136,11 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
   - **Eager 名单**：`MCPServer.eager_tools` 列的是 Server 自己报告的**原始工具名**，按 Server 解析，所以多个 Server 暴露同名工具、被运行时改名为 `<server>__<tool>` 后，仍只匹配到名单所属 Server 的那一个。名单里没有被该 Server 列出的名字、或被 `tool_filter` 排除的名字会被忽略；名单覆盖全部可用工具时不提供 `search_tools`。名单只在开关打开时生效。名字为空的条目在写入时被拒绝。
   - **权限**：`search_tools` 只在已经过 `tool_filter` 过滤的列表里搜索，被过滤的工具既不会被发现，也不会被声明；即使它的名字被写进会话的发现状态，或模型直接按名字调用，也只会得到“没有该工具”。一个 MCP 工具若恰好叫 `search_tools`，会被改名为 `<server>__search_tools`，不会与搜索工具冲突。
   - **发现状态与下线**：发现记录保存在会话 state（键为 `tool_search:discovered:<agent>:<tool>`，按 Agent 区分）。某个 Server 不再列出的工具（下线、Server 不可达）即使曾被发现也不再声明，恢复列出后重新出现。已发现的工具按发现顺序追加在固定的 Eager 工具之后，列表只在尾部增长，尽量保住提供商的 prompt cache。
-  - **Mongo 会话与含点的工具名**：工具名可以含 `.`（如 `docs.read`）。会话 state 在 MongoDB 里以 `state.<key>` 路径写入，未转义的点会被当作嵌套（`docs.read` 与 `docs` 还会写入冲突）。Mongo 会话服务现在把 state 键里的 `%` 和 `.` 转义为 `%25` / `%2E` 存储，读取时还原，对不含这两个字符的键、以及已存的旧文档没有影响；读取时 BSON 的 int32 会提升为 int64，ADK 才能按发现顺序排序。
 - **连接生命周期**：MCP 工具的 streamable HTTP / SSE 会话由构建该 Agent 树时返回的 `agent.Resources` 持有，一棵树的 resources 只有一个 owner。registry reload、`RegisterAgent` / `RegisterAgentWithBuilder` 覆盖同名 Agent、model override 缓存被替换、以及服务关闭都会关闭旧连接；正在运行的一轮持有引用，连接等该轮结束后才真正关闭，因此 reload 不会掐断进行中的 turn。构建中途失败时，已建立的 MCP toolset 也会回滚关闭。
 
 ## 4. Skills（技能）
 
-- **什么是 Skill**：workspace 级共享的能力包，遵循 agentskills.io 规范——一个 `SKILL.md`（frontmatter + 指令正文）加可选的资源文件（`references/`、`assets/`、`scripts/` 三类目录）。通过 `SkillService` CRUD 管理，内容存储遵循 ADR 0004（元数据入 Mongo、正文与资源入 ContentStore/S3）。
+- **什么是 Skill**：workspace 级共享的能力包，遵循 agentskills.io 规范——一个 `SKILL.md`（frontmatter + 指令正文）加可选的资源文件（`references/`、`assets/`、`scripts/` 三类目录）。通过 `SkillService` CRUD 管理，内容存储遵循 ADR 0004（元数据入数据库、正文与资源入 ContentStore/S3）。
 - **名字即标识**：Skill 以规范校验过的 `name`（每 workspace 内唯一）为唯一标识，没有单独生成的 ID；写入时 frontmatter 里的 `name` 必须与请求一致，改名等于删除重建。
 - **Agent 关联方式**：Agent 在配置里通过 `skills`（名字列表）挂载；空列表表示不附加技能工具集。引用了不存在的技能会在运行时静默忽略（与 `mcp_server_ids` 一致的宽松语义）。
 - **三个运行时工具**：技能工具集向模型暴露 `list_skills`（列出可用技能目录）、`load_skill`（载入某技能的指令正文）、`load_skill_resource`（读取某技能 `references/`、`assets/`、`scripts/` 下的资源文件）。
@@ -186,7 +185,7 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 - **结果卡片**：协商成功的运行中，LLM Agent 获得 `render_ui` 工具（卡片策略关闭时除外），可生成、更新、删除只读卡片（标题、正文、键值结果、状态）。整批先校验再写入：未知组件、原始 HTML、任何 URL（包括正文与数据里的链接）、模型自定义 action、悬空引用、超过 100 个组件 / 64 KiB 每批 / 每个会话 20 张卡片都会被拒绝并返回可读工具错误，不部分写入。同一次运行里连续失败 3 次后，`render_ui` 会拒绝这次运行剩下的调用，让模型改用文字回答。Pi Agent 也可通过新版 ButterBox（PR #30）的 per-turn host-tool 中继使用同一套结果卡片：Butter 先检查 extension 就绪及协议 hash，再在本轮提交时启用，卡片和工具结果持久化成功后才回执 Pi；旧 Box、不兼容 extension、无界或超过 Box 授权上限的运行保留文字模式。Cursor、远程 Agent 和非 AG-UI 入口没有这个工具。
 - **卡片策略（Card Policy）**：Agent 的 `config.result_cards` 决定它和它下面的 Agent 的模型能否生成结果卡片，以及多积极地使用卡片。`generation` 不设置时继承上级，一次运行的根 Agent 默认允许；设为 `RESULT_CARD_GENERATION_DISABLED` 时，这个 Agent 和这次运行里它下面的所有 Agent 都拿不到 `render_ui`，下层无法重新打开（所以没有 `ENABLED`）。同一个 Agent 在不同运行里可能不同：单独运行时只看它自己的策略，作为子 Agent 或 Workflow 节点运行时看从根到它的路径上的每个 Agent。`presentation` 是提示：沿这条路径取最近一个明确设置的值，一次运行的根 Agent 默认 `RESULT_CARD_PRESENTATION_AUTO`（由模型自己判断）；`RESULT_CARD_PRESENTATION_PREFERRED` 在 `render_ui` 的工具描述里加一句话，请模型把结构化结果在文字之外也放进卡片。这句话只随工具发给能画卡片的模型调用，不进入 instruction，也从不强制生成卡片；生成被关闭或这次运行没有协商 A2UI 时不起作用。策略在 runner 构建 Agent 树时确定，一次运行从头到尾用同一份，修改从下一次运行生效。关闭后，thread 里已有的卡片仍在对话和 UI 快照里，Human Input 表单不受影响；模型照抄历史里的 `render_ui` 调用只会拿到“工具不存在”的错误，然后用文字回答。Pi/Cursor Agent 保存时仍拒绝这个字段，组合 Agent 可以设置它来收窄整棵子树；Pi 中继遵循上级的 generation 限制，但 Box v1 的工具描述是固定的，不支持上级的 PREFERRED 提示，不通过修改 instruction 模拟。它是运行配置，存在数据库里，不进入 Git 的 Agent Content。dashboard 的 Agent 创建页和编辑页在 Memory 旁边有 Result cards 卡片，可选 Allowed（默认，不写字段）或 Off for this agent and its sub-agents，另有 Presentation 下拉框（Inherit、Auto、Prefer cards；卡片关闭时不可修改，已选的值照常保存）；Pi/Cursor Agent 不显示这张卡片。
 - **持久化**：卡片存在 session state 的隐藏命名空间里（不进入 AG-UI 共享 state，客户端 `state` 无法读写）；表单绑定随暂停事件保存。先持久化、后发送；刷新、断线或重启后通过 UI 快照恢复，不再次运行 Agent，也没有新的数据库集合或第二份 pending 状态（ADR-0002）。
-- **隔离**：新 AG-UI 会话创建时记录 UI 绑定（调用用户、Workspace、Agent ID、thread）。只有完全匹配的请求才能看到或提交 UI；A2UI 之前创建、没有绑定的历史会话只保留文字聊天；在其他 Agent 下复用已绑定的 threadId 会在运行前被拒绝（403）；在其他 Workspace 下它是另一个 thread（MongoDB 后端仍以 403 拒绝）。
+- **隔离**：新 AG-UI 会话创建时记录 UI 绑定（调用用户、Workspace、Agent ID、thread）。只有完全匹配的请求才能看到或提交 UI；A2UI 之前创建、没有绑定的历史会话只保留文字聊天；在其他 Agent 下复用已绑定的 threadId 会在运行前被拒绝（403）；在其他 Workspace 下它是另一个 thread。
 - **表单提交**：沿用 AG-UI `resume` 的 resolved 分支。服务端在 session lease 内校验绑定、token、revision、Interrupt 仍待回答以及字段规则，失败时在运行前拒绝（400 未知、伪造或属于其他 Workspace，409 已提交或过期，422 字段错误；其他用户或 Agent 的 thread 更早就以 403 拒绝），不追加回复、不运行 Agent、也不会转去回答另一个 Interrupt。重复提交返回“已提交”提示，不承诺跨系统 exactly-once；`cancelled` 仍被拒绝。
 
 ### RPC（`/api`，ConnectRPC，同时支持 Connect / gRPC-Web / gRPC）
@@ -340,7 +339,7 @@ Agent 记录、改配置前的记录、已移除 Installation 的记录、缺少
 
 ## 8. 会话与记忆
 
-- **ADK Session**：MongoDB session service 持久化会话事件，支持按 channel/user/session 查询、列表、删除、回复。
+- **ADK Session**：session service 持久化会话事件，支持按 channel/user/session 查询、列表、删除、回复。
 - **ADK Memory**：由各 workspace 配置的 mem0 OSS 服务端保存长期记忆（Workspace Memory / Agent Memory，ADR-0013）。
 - **ContextInfo**：runner 调用统一携带 channel、session、user、source、uuid，作为执行上下文。
 - **会话维度的 Agent Runner 缓存**：按 `channel:agent:model` 维度缓存 ADK runner 实例。
@@ -429,14 +428,14 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 
 - **两层配置**：
   - `AppConfig`：Butterfly 从 `BUTTERFLY_CONFIG_FILE_PATH` 指向的 YAML 文件加载启动配置；仓库中的示例文件是根目录 `config.yaml`，部署时可复制为 `config/butter.yaml` 等路径。
-  - `ConfigStore`：运行时配置仓库，支持 `memory` 或 `mongo` 后端。
+  - `ConfigStore`：运行时配置仓库，支持 `postgres`（默认）或 `memory` 后端。
 - **对外访问限制**（ADR-0022）：用户填写的地址（模型、MCP、远程 Agent、ButterBox、mem0、webhook、Bark/Lark/Discord）默认只能是公网地址，连接内网会报错 `is not a public address; an administrator can allow it in outbound.allow`。需要连内网服务时，由管理员在 YAML 里放行，对整个部署的所有用户生效：
   ```yaml
   outbound:
     allow: ["10.1.0.0/16", "192.168.1.5", "mem0.internal", "*.svc.cluster.local"]
   ```
   检查发生在每次建立连接时，所以域名解析变化、重定向、Agent Card 或 OAuth 元数据里给出的地址同样受限。部署在使用 fake-IP 的透明代理（如 Clash）之后时，所有域名都会解析成内网段，需要放行该网段（通常是 `198.18.0.0/15`）。
-- **Seed 行为**：mongo 后端启动时，`ConfigStore.InitFromConfig`（即 `SyncToConfig`）从 MongoDB 中读取配置并同步到 `AppConfig`；**不会**把 YAML 中的 `agents` / `mcp_servers` 等字段写入 Mongo。如需初始化，请通过 RPC（带 `X-Workspace-ID`）写入。
+- **Seed 行为**：启动时，`ConfigStore.InitFromConfig`（即 `SyncToConfig`）从数据库读取配置并同步到 `AppConfig`；**不会**把 YAML 中的 `agents` / `mcp_servers` 等字段写入数据库。如需初始化，请通过 RPC（带 `X-Workspace-ID`）写入。
 - **运行时热更新**：
   - Agent / MCP / RemoteAgent 变更触发 `ReloadRunner`，重建 agent registry，清空 runner 与 model override 缓存，并 reload channels。
   - Channel 变更触发 `ReloadChannels`。
@@ -444,18 +443,17 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 
 ## 12. 持久化
 
-- **MongoDB**（默认数据库 `butter`，可通过 `mongo_db` 配置）：
-  - `adk_sessions` / `adk_events`：ADK session 与事件
-  - ADK memories
-  - `workspaces`：workspace 元数据，`slug` 唯一索引
-  - `workspace_members`：用户—workspace 多对多关系，`(workspace_id, user_id)` 唯一索引 + `user_id` 普通索引
-  - `users`：dashboard 用户
-  - 运行时配置：`config_agents` / `config_mcpservers` / `config_remoteagents` / `config_daemon_runtimes` / legacy `config_channels` / `config_modelproviders` / `config_notifygroups`，`_id` 为 `"{workspace_id}:{name}"` 或 `"{workspace_id}:{id}"` 复合键
-  - Telegram：`telegram_channels` / `telegram_destinations` / `telegram_processing_records`、Telegram 设置和数据库主密钥
-  - Agent Files：`agent_file_spaces` / `agent_files` / `agent_file_versions`
-  - `automations` / `automation_runs` / `automation_step_runs`，分别保存 workflow 定义、run 历史和 step-run 历史；definition `name` 在 workspace 内唯一，run/step-run 按 workspace + automation/run 建索引。
-  - `invocations`：runner 持久化的每次调用记录（`agent_id` + `agent_display_name` 快照 / legacy `agent_name` / app / user / session / status / input / output / latency / workspace_id；历史记录只保留 `agent_name`）
+- **PostgreSQL**（`storage_backend: postgres`，默认；配置与运维见 [postgres.md](postgres.md)）：
+  - `adk_sessions` / `adk_events`：ADK session 与事件；`adk_blobs` 记录会话图片在 S3 里的对象
+  - `users`、`workspaces`、`workspace_members`：dashboard 用户、workspace 和成员关系
+  - 运行时配置：`agents`，以及 `config_resources`（MCP Server、Remote Agent、Daemon Runtime、模型、模型组、通知组等）
+  - Telegram、Linear、Plane：各自的 App / Channel、安装和处理记录，平台设置（`platform_settings`）和数据库主密钥（`crypto_master_keys`）
+  - Skill 与 Agent File 的元数据和路径；正文在 S3
+  - `automations` / `automation_runs` / `automation_step_runs`，分别保存 workflow 定义、run 历史和 step-run 历史；definition `name` 在 workspace 内唯一
+  - `invocations`：runner 持久化的每次调用记录（`agent_id` + `agent_display_name` 快照 / legacy `agent_name` / app / user / session / status / input / output / latency / workspace_id）
   - `api_tokens`：DB-stored API tokens（哈希 + prefix + workspace_id + kind + scopes + optional expires_at / daemon_runtime_id）
+- **S3**：会话中超过 16 KiB 的图片、Skill 文件、Agent File 正文
+- **内存**（`storage_backend: memory`）：不需要数据库和 S3，停止后数据全部丢失，只用于试用和测试
 - **Redis**（默认 `localhost:6379`）：dashboard auth sessions（key `butter:auth:session:<hash>`）、Telegram Destination/session subject 维度的 Agent/Model/Debug 选择、Telegram Streams、租约和 Long Polling offsets。
 
 ## 13. 鉴权与多 Token
@@ -534,7 +532,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 - **加密密钥的威胁模型**：Bot Token 与 Webhook secret 用数据库内的主密钥加密。该
   密钥与密文同库，因此**不能抵御数据库被完整攻破**。这是过渡方案，待 Secret
   Manager / KMS 支持替换；密文已记录 `key_id` 以便迁移。
-- **保留期**：处理记录、Agent 输出与分段状态 30 天后由 Mongo TTL 清除。
+- **保留期**：处理记录、Agent 输出与分段状态 30 天后由清理任务删除。
 
 ### 刻意的破坏性变更
 
@@ -589,4 +587,4 @@ cmd/butter-daemon (客户端)
 
 认证路由 `/work-station` 提供 Workspace 共享的 Linear/Plane Issues、GitHub Issues/PR 和 GitLab Issues/MR 列表、详情、本地筛选候选与刷新。owner/全局管理员管理独立连接和明确选中的 Team/Project/Repository；Workspace admin 和 member 只能浏览、刷新。Plane Host 在 Admin 的 Git Hosts 区管理，只有全局管理员能变更；Plane Key 继承创建者权限的风险在连接表单明示。
 
-Key 通过数据库 Keyring 加密；清空/轮换、移除范围和删除连接立即撤销旧来源可见性。四平台完整扫描可按已注册游标跨重启继续，未完成 staging 不可见；共享 Mongo 预算与 fencing 在运行时生效。GitHub 支持重叠增量与隔离的 ETag；其余平台仍做可恢复完整核对。真实平台版本/凭证/受控数据集和实际两 Pod 门禁尚未通过，详见 [实现范围与限制](work-station.md)。
+Key 通过数据库 Keyring 加密；清空/轮换、移除范围和删除连接立即撤销旧来源可见性。四平台完整扫描可按已注册游标跨重启继续，未完成 staging 不可见；数据库中共享的预算与 fencing 在运行时生效。GitHub 支持重叠增量与隔离的 ETag；其余平台仍做可恢复完整核对。真实平台版本/凭证/受控数据集和实际两 Pod 门禁尚未通过，详见 [实现范围与限制](work-station.md)。

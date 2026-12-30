@@ -9,8 +9,8 @@ Plane admission assigns every accepted event a Redis sequence number.
 The signed webhook receiver authenticates the App, installation and Stop
 actor before admission. In one Lua operation, admission deduplicates the
 event, assigns its order and appends its frozen payload. Only then does the
-HTTP request acknowledge `accepted`; the worker owns the Mongo RECEIVED
-projection, and projection failure leaves the event pending before execution.
+HTTP request acknowledge `accepted`; the worker owns the RECEIVED
+projection in the database, and projection failure leaves the event pending before execution.
 A 200 `rejected` response is only a persisted terminal diagnostic, never an
 admission sequence, Stop confirmation or successful Agent invocation.
 
@@ -27,7 +27,7 @@ the cutoff or holder.
 
 One Run control hash is scoped by Butter workspace, App, installation and
 Plane Run ID. Each turn gets a fresh token. The Processor polls and renews
-this control fact every 250 ms and renews its Mongo claim while the turn
+this control fact every 250 ms and renews its claim in the database while the turn
 lives. A backend error cancels the turn conservatively; loss of a token
 suppresses subsequent result writes. There is no pub/sub dependency: every
 poll reads the durable Stop marker.
@@ -125,8 +125,8 @@ and a new Prompt after Stop. Worker tests cover a full model pool, heartbeats,
 pending recovery and a transient lookup failure. Admission tests reject
 invalid Stream types and denied appends without leaving Stop side effects.
 
-`TestRunClaimReturnsItsOwnAtomicFence` runs with `BUTTER_TEST_MONGO_URI` and
-checks contention, increasing fences, late completion rejection and the
+The conformance suite of `internal/repo/planeprocessing` runs with
+`BUTTER_TEST_PG_URI` and checks contention, increasing fences, late completion rejection and the
 separation of lease documents from the processing-record list.
 
 `TestRedisFIFOChecksEveryUnfinishedPredecessor` covers three admitted Prompts:

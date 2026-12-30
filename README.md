@@ -17,7 +17,7 @@ provides a dashboard-oriented backend for operating agents across workspaces.
 - Supports agentskills.io skill bundles and optional Git-backed workspace
   content via repository bindings.
 - Persists sessions, memory, auth, workspace data, cron jobs, and invocation
-  history in MongoDB or PostgreSQL.
+  history in PostgreSQL.
 - Uses Redis for dashboard auth sessions, Telegram inbound queues/leases, and
   runtime preference state.
 - Supports streaming chat, scheduled runs, object storage, tracing, and optional
@@ -28,10 +28,11 @@ provides a dashboard-oriented backend for operating agents across workspaces.
 ### Prerequisites
 
 - Go 1.26.5+
-- MongoDB, or PostgreSQL and an S3 bucket ([guide](docs/postgres.md))
+- PostgreSQL and an S3 bucket ([guide](docs/postgres.md)). To try Butter without
+  them, set `storage_backend: "memory"`: everything is gone when it stops.
 - Redis
 - [buf CLI](https://buf.build/) when regenerating protobuf code
-- Optional S3-compatible storage for uploaded assets and ADK artifacts
+- Optional S3 buckets for uploaded assets and ADK artifacts
 
 ### Configure
 

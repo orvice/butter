@@ -42,7 +42,7 @@ request. The receiver still authenticates and authorizes before publishing an
 execution event or Stop. It does not launch an in-memory fire-and-forget task
 and then claim success.
 
-After Redis admission, the HTTP path now returns without the best-effort Mongo
+After Redis admission, the HTTP path now returns without the best-effort
 `RECEIVED` projection. The worker writes that projection after resolving the
 scoped App and before processing. A projection failure leaves the Stream entry
 pending and cannot masquerade as a terminal input error. Recovery retries the
@@ -70,12 +70,9 @@ a separate reliable store, not an unconditional 200 or request goroutine.
 - The HTTP adapter bounds the receipt write to two seconds and acknowledges it
   only on success. Cancellation, absent persistence and failed writes remain
   retryable 503s. Logs distinguish rejection recorded from transport ACK.
-- New receipt records have a 30-day `expires_at` TTL (Mongo's periodic expiry).
+- New receipt records have a 30-day `expires_at` TTL (deleted by the janitor).
   Existing execution diagnostics are not assigned a new expiry or deleted.
   Recent diagnostic lists return at most 200 entries, newest first.
-- The Mongo adapter now writes explicit BSON names matching its queries/indexes.
-  Legacy lowercase field names remain readable; legacy values cannot override
-  a present canonical workspace/App field. No destructive migration is run.
 
 The receipt is a **terminal rejection decision**, not durable storage of an
 original message awaiting future parsing. There is no automatic replay and no
