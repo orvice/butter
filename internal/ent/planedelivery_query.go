@@ -265,12 +265,12 @@ func (_q *PlaneDeliveryQuery) Clone() *PlaneDeliveryQuery {
 // Example:
 //
 //	var v []struct {
-//		Status string `json:"status,omitempty"`
+//		WorkspaceID string `json:"workspace_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.PlaneDelivery.Query().
-//		GroupBy(planedelivery.FieldStatus).
+//		GroupBy(planedelivery.FieldWorkspaceID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *PlaneDeliveryQuery) GroupBy(field string, fields ...string) *PlaneDeliveryGroupBy {
@@ -288,11 +288,11 @@ func (_q *PlaneDeliveryQuery) GroupBy(field string, fields ...string) *PlaneDeli
 // Example:
 //
 //	var v []struct {
-//		Status string `json:"status,omitempty"`
+//		WorkspaceID string `json:"workspace_id,omitempty"`
 //	}
 //
 //	client.PlaneDelivery.Query().
-//		Select(planedelivery.FieldStatus).
+//		Select(planedelivery.FieldWorkspaceID).
 //		Scan(ctx, &v)
 func (_q *PlaneDeliveryQuery) Select(fields ...string) *PlaneDeliverySelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

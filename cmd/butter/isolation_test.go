@@ -194,7 +194,7 @@ var tenantRPCs = map[string]string{
 	"PlaneAppService/ListPlaneInstallations":     `{"app_id":"$plane"}`,
 	"PlaneAppService/ListPlaneProcessingRecords": `{"app_id":"$plane"}`,
 	"PlaneAppService/PutPlaneAppCredentials":     `{"app_id":"$plane","client_secret":"another"}`,
-	"PlaneAppService/RetryPlaneDelivery":         `{"key":"$plane_delivery","owner":"$user"}`,
+	"PlaneAppService/RetryPlaneDelivery":         `{"key":"$plane_delivery","owner":"bot"}`,
 	"PlaneAppService/UpdatePlaneApp":             `{"app":{"id":"$plane","display_name":"$mark","agent_id":"$agent","workspace_id":"$workspace","revision":"1"}}`,
 
 	"RemoteAgentService/CreateRemoteAgent":    `{"remote_agent":{"id":"$remote","name":"$mark","protocol":"REMOTE_AGENT_PROTOCOL_A2A","url":"$nowhere","workspace_id":"$workspace"}}`,
@@ -656,7 +656,7 @@ func (p *party) receive(t *testing.T, db *sql.DB) {
 	check(t, err)
 	p.ids["plane_record"] = planeRecord.GetId()
 	p.ids["plane_delivery"] = "plane-delivery-of-alice"
-	check(t, planedeliverypostgres.New(client).Create(ctx, &plane.DeliveryAttempt{Key: p.ids["plane_delivery"], WorkspaceID: p.workspace, AppID: p.ids["plane"], Reply: mark, LastError: mark, Status: plane.DeliveryDelivered, Attempts: 1, UpdatedAt: now}))
+	check(t, planedeliverypostgres.New(client).Create(ctx, &plane.DeliveryAttempt{Key: p.ids["plane_delivery"], WorkspaceID: p.workspace, AppID: p.ids["plane"], Reply: mark, LastError: mark, Status: plane.DeliveryDelivered, Attempts: 1, UpdatedAt: now, Event: &plane.Event{BotUserID: "bot"}}))
 
 	check(t, planediagnosticpostgres.New(client).Put(ctx, &plane.DiagnosticRecord{Key: "k", WorkspaceID: p.workspace, AppID: p.ids["plane"], Summary: mark, CreatedAt: now}))
 	check(t, planeprogresspostgres.New(client).EmitProgress(ctx, &plane.Event{WorkspaceID: p.workspace, AppID: p.ids["plane"]}, plane.ProgressEvent{Key: "k", Sequence: 1, Error: mark}))
@@ -899,11 +899,8 @@ func (i *intruder) attack(t *testing.T, s *server, all bool) {
 
 // alike are the requests to which the owner gets no better answer.
 var alike = map[string]string{
-	"DaemonService/CancelDaemonTask":      "no task is running",
-	"DaemonService/ListDaemonTasks":       "no task is running",
-	"PlaneAppService/GetPlaneDelivery":    "the program does not configure the deliveries",
-	"PlaneAppService/ListPlaneDeliveries": "the program does not configure the deliveries",
-	"PlaneAppService/RetryPlaneDelivery":  "the program does not configure the deliveries",
+	"DaemonService/CancelDaemonTask": "no task is running",
+	"DaemonService/ListDaemonTasks":  "no task is running",
 }
 
 // control sends the same requests as the owner. They have to mean something to

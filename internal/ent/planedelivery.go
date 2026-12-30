@@ -19,6 +19,8 @@ type PlaneDelivery struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// WorkspaceID holds the value of the "workspace_id" field.
+	WorkspaceID string `json:"workspace_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status string `json:"status,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -35,7 +37,7 @@ func (*PlaneDelivery) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case planedelivery.FieldSpec:
 			values[i] = new([]byte)
-		case planedelivery.FieldID, planedelivery.FieldStatus:
+		case planedelivery.FieldID, planedelivery.FieldWorkspaceID, planedelivery.FieldStatus:
 			values[i] = new(sql.NullString)
 		case planedelivery.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -59,6 +61,12 @@ func (_m *PlaneDelivery) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case planedelivery.FieldWorkspaceID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field workspace_id", values[i])
+			} else if value.Valid {
+				_m.WorkspaceID = value.String
 			}
 		case planedelivery.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -116,6 +124,9 @@ func (_m *PlaneDelivery) String() string {
 	var builder strings.Builder
 	builder.WriteString("PlaneDelivery(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("workspace_id=")
+	builder.WriteString(_m.WorkspaceID)
+	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(_m.Status)
 	builder.WriteString(", ")

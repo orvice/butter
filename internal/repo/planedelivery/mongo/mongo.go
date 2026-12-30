@@ -104,8 +104,8 @@ func (s *Store) CompareAndSwap(ctx context.Context, before, after *plane.Deliver
 	}
 	return nil
 }
-func (s *Store) ListAll(ctx context.Context) ([]*plane.DeliveryAttempt, error) {
-	cur, e := s.col.Find(ctx, bson.M{})
+func (s *Store) ListByWorkspace(ctx context.Context, workspaceID string, limit int) ([]*plane.DeliveryAttempt, error) {
+	cur, e := s.col.Find(ctx, bson.M{"value.workspaceid": workspaceID}, options.Find().SetSort(bson.D{{Key: "value.updatedat", Value: -1}}).SetLimit(int64(limit)))
 	if e != nil {
 		return nil, e
 	}

@@ -36,6 +36,7 @@ var erasedTables = []string{
 	"automation_runs",
 	"invocations",
 	"linear_processing_records",
+	"plane_deliveries",
 	"plane_diagnostics",
 	"plane_processing_records",
 	"plane_progress",
@@ -50,9 +51,6 @@ func (s *Store) EraseWorkspace(ctx context.Context, id string) error {
 		if _, err := s.client.ExecContext(ctx, `DELETE FROM `+table+` WHERE workspace_id = $1`, id); err != nil {
 			return fmt.Errorf("erase %s: %w", table, err)
 		}
-	}
-	if _, err := s.client.ExecContext(ctx, `DELETE FROM plane_deliveries WHERE spec->>'workspace_id' = $1`, id); err != nil {
-		return fmt.Errorf("erase plane_deliveries: %w", err)
 	}
 	return nil
 }

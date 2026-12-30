@@ -87,6 +87,7 @@ func (PlaneDelivery) Annotations() []schema.Annotation { return table("plane_del
 func (PlaneDelivery) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
+		field.String("workspace_id").Immutable(),
 		field.String("status"),
 		field.Time("updated_at"),
 		payload("spec"),
@@ -98,5 +99,6 @@ func (PlaneDelivery) Indexes() []ent.Index {
 		// Every Pod looks for unfinished deliveries every few seconds.
 		index.Fields("updated_at").StorageKey("planedelivery_unfinished").
 			Annotations(entsql.IndexWhere("status = 'pending' OR status = 'retryable'")),
+		index.Fields("workspace_id", "updated_at"),
 	}
 }

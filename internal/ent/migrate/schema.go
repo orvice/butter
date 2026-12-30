@@ -650,6 +650,7 @@ var (
 	// PlaneDeliveriesColumns holds the columns for the "plane_deliveries" table.
 	PlaneDeliveriesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "status", Type: field.TypeString},
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
@@ -663,10 +664,15 @@ var (
 			{
 				Name:    "planedelivery_unfinished",
 				Unique:  false,
-				Columns: []*schema.Column{PlaneDeliveriesColumns[2]},
+				Columns: []*schema.Column{PlaneDeliveriesColumns[3]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "status = 'pending' OR status = 'retryable'",
 				},
+			},
+			{
+				Name:    "planedelivery_workspace_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlaneDeliveriesColumns[1], PlaneDeliveriesColumns[3]},
 			},
 		},
 	}
