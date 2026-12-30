@@ -20,15 +20,12 @@ import (
 // unfinishedSQL matches the index planedelivery_unfinished.
 const unfinishedSQL = `(status = 'pending' OR status = 'retryable')`
 
-// Store implements plane.DeliveryStore and plane.DeliveryAuditStore.
+// Store implements plane.DeliveryStore.
 type Store struct {
 	client *ent.Client
 }
 
-var (
-	_ plane.DeliveryStore      = (*Store)(nil)
-	_ plane.DeliveryAuditStore = (*Store)(nil)
-)
+var _ plane.DeliveryStore = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
@@ -126,7 +123,7 @@ func (s *Store) Create(ctx context.Context, r *plane.DeliveryAttempt) error {
 	if err != nil {
 		return err
 	}
-	err = s.client.PlaneDelivery.Create().SetID(r.Key).SetStatus(string(r.Status)).SetUpdatedAt(postgres.Now()).SetSpec(spec).Exec(ctx)
+	err = s.client.PlaneDelivery.Create().SetID(r.Key).SetWorkspaceID(r.WorkspaceID).SetStatus(string(r.Status)).SetUpdatedAt(postgres.Now()).SetSpec(spec).Exec(ctx)
 	if _, dup := postgres.UniqueViolation(err); dup {
 		return plane.ErrDeliveryAlreadyExists
 	}
@@ -202,8 +199,12 @@ func (s *Store) CompareAndSwap(ctx context.Context, before, after *plane.Deliver
 	})
 }
 
-func (s *Store) ListAll(ctx context.Context) ([]*plane.DeliveryAttempt, error) {
-	rows, err := s.client.PlaneDelivery.Query().Order(entdelivery.ByUpdatedAt()).All(ctx)
+func (s *Store) ListByWorkspace(ctx context.Context, workspaceID string, limit int) ([]*plane.DeliveryAttempt, error) {
+	rows, err := s.client.PlaneDelivery.Query().
+		Where(entdelivery.WorkspaceID(workspaceID)).
+		Order(entdelivery.ByUpdatedAt(sql.OrderDesc())).
+		Limit(limit).
+		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list plane deliveries: %w", err)
 	}

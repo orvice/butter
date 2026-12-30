@@ -14,23 +14,17 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/plane"
 )
 
-// Store is a delivery store that also lists the deliveries that ended.
-type Store interface {
-	plane.DeliveryStore
-	plane.DeliveryAuditStore
-}
-
 // Run executes the conformance suite; factory returns a fresh, empty store.
-func Run(t *testing.T, factory func(t *testing.T) Store) {
+func Run(t *testing.T, factory func(t *testing.T) plane.DeliveryStore) {
 	// Whole milliseconds, the coarsest precision a backend keeps.
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	create := func(t *testing.T, s Store, r *plane.DeliveryAttempt) {
+	create := func(t *testing.T, s plane.DeliveryStore, r *plane.DeliveryAttempt) {
 		t.Helper()
 		if err := s.Create(t.Context(), r); err != nil {
 			t.Fatalf("Create %s: %v", r.Key, err)
 		}
 	}
-	claim := func(t *testing.T, s Store, token string, at time.Time) *plane.DeliveryAttempt {
+	claim := func(t *testing.T, s plane.DeliveryStore, token string, at time.Time) *plane.DeliveryAttempt {
 		t.Helper()
 		r, err := s.Claim(t.Context(), "k", token, at, time.Minute)
 		if err != nil {
@@ -51,7 +45,7 @@ func Run(t *testing.T, factory func(t *testing.T) Store) {
 		}
 		return r
 	}
-	stored := func(t *testing.T, s Store, want *plane.DeliveryAttempt) {
+	stored := func(t *testing.T, s plane.DeliveryStore, want *plane.DeliveryAttempt) {
 		t.Helper()
 		if got, err := s.Get(t.Context(), want.Key); err != nil || !reflect.DeepEqual(utc(got), want) {
 			t.Errorf("Get = %+v, %v, want %+v", got, err, want)
@@ -214,9 +208,6 @@ func Run(t *testing.T, factory func(t *testing.T) Store) {
 		if got := keys(s.ListRecoverable(t.Context())); !slices.Equal(got, []string{"pending", "retryable"}) {
 			t.Errorf("ListRecoverable = %q", got)
 		}
-		if got := keys(s.ListAll(t.Context())); len(got) != 5 {
-			t.Errorf("ListAll = %q", got)
-		}
 		if _, err := s.Claim(t.Context(), "retryable", "t", now, time.Minute); err != nil {
 			t.Fatalf("Claim: %v", err)
 		}
@@ -225,6 +216,43 @@ func Run(t *testing.T, factory func(t *testing.T) Store) {
 		}
 		if got := keys(s.ListRecoverable(t.Context())); !slices.Equal(got, []string{"pending"}) {
 			t.Errorf("ListRecoverable after a delivery = %q", got)
+		}
+	})
+
+	t.Run("AWorkspaceListsItsLatestDeliveries", func(t *testing.T) {
+		s := factory(t)
+		list := func(workspaceID string, limit int) []string {
+			t.Helper()
+			rows, err := s.ListByWorkspace(t.Context(), workspaceID, limit)
+			if err != nil {
+				t.Fatalf("ListByWorkspace: %v", err)
+			}
+			out := []string{}
+			for _, r := range rows {
+				if r.WorkspaceID != workspaceID || r.Reply != "to "+r.Key {
+					t.Errorf("ListByWorkspace(%s) returned %+v", workspaceID, r)
+				}
+				out = append(out, r.Key)
+			}
+			return out
+		}
+		for i, status := range []plane.DeliveryStatus{plane.DeliveryRetryable, plane.DeliveryDelivered, plane.DeliveryUnknown, plane.DeliveryPermanentFailure} {
+			for _, workspaceID := range []string{"ws-a", "ws-b"} {
+				key := fmt.Sprint(workspaceID, i)
+				create(t, s, &plane.DeliveryAttempt{Key: key, WorkspaceID: workspaceID, Status: status, Reply: "to " + key, UpdatedAt: now.Add(time.Duration(i) * time.Second)})
+			}
+		}
+		if got := list("ws-a", 10); !slices.Equal(got, []string{"ws-a3", "ws-a2", "ws-a1", "ws-a0"}) {
+			t.Errorf("ws-a has %q, want the latest first", got)
+		}
+		if _, err := s.Claim(t.Context(), "ws-a0", "t", now.Add(time.Minute), time.Minute); err != nil {
+			t.Fatalf("Claim: %v", err)
+		}
+		if got := list("ws-a", 2); !slices.Equal(got, []string{"ws-a0", "ws-a3"}) {
+			t.Errorf("the two latest of ws-a after a claim are %q", got)
+		}
+		if got := list("ws", 10); len(got) != 0 {
+			t.Errorf("a workspace without deliveries has %q", got)
 		}
 	})
 }

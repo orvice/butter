@@ -16,10 +16,10 @@ import (
 
 func TestConformance(t *testing.T) {
 	t.Run("memory", func(t *testing.T) {
-		repotest.Run(t, func(*testing.T) repotest.Store { return plane.NewMemoryDeliveryStore() })
+		repotest.Run(t, func(*testing.T) plane.DeliveryStore { return plane.NewMemoryDeliveryStore() })
 	})
 	t.Run("mongo", func(t *testing.T) {
-		repotest.Run(t, func(t *testing.T) repotest.Store {
+		repotest.Run(t, func(t *testing.T) plane.DeliveryStore {
 			store := mongo.New(mongotest.New(t))
 			if err := store.EnsureIndexes(t.Context()); err != nil {
 				t.Fatalf("EnsureIndexes: %v", err)
@@ -28,7 +28,7 @@ func TestConformance(t *testing.T) {
 		})
 	})
 	t.Run("postgres", func(t *testing.T) {
-		repotest.Run(t, func(t *testing.T) repotest.Store {
+		repotest.Run(t, func(t *testing.T) plane.DeliveryStore {
 			client, _ := pgtest.New(t)
 			return deliverypostgres.New(client)
 		})
@@ -56,7 +56,7 @@ func TestPostgresRetentionKeepsUnfinishedDeliveries(t *testing.T) {
 		t.Fatalf("RunOnce = %v, %v", ran, err)
 	}
 	left := map[string]bool{}
-	rows, err := store.ListAll(t.Context())
+	rows, err := store.ListByWorkspace(t.Context(), "", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

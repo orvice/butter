@@ -5,8 +5,12 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
+
+	"go.orx.me/apps/butter/internal/redact"
 )
 
 type DeliveryStatus string
@@ -25,8 +29,14 @@ var ErrDeliveryInProgress = errors.New("plane reply delivery is already in progr
 var ErrDeliveryLeaseLost = errors.New("plane reply delivery lease lost")
 var ErrPermanentDelivery = errors.New("plane reply delivery permanently failed")
 
+// ErrDeliveryNotConfirmed means Plane did not confirm a reply sent once more.
+var ErrDeliveryNotConfirmed = errors.New("plane did not confirm the reply")
+
 const maxAutomaticDeliveryAttempts = 3
 const deliveryLeaseDuration = 2 * time.Minute
+
+// confirmedSendTimeout ends a confirmed send well before its lease lapses.
+const confirmedSendTimeout = 30 * time.Second
 
 type DeliveryAttempt struct {
 	Key            string         `json:"key"`
@@ -50,6 +60,9 @@ type DeliveryStore interface {
 	Get(context.Context, string) (*DeliveryAttempt, error)
 	// ListRecoverable returns the pending and retryable deliveries.
 	ListRecoverable(context.Context) ([]*DeliveryAttempt, error)
+	// ListByWorkspace returns up to limit deliveries of a workspace, whatever
+	// their status, those that changed last first.
+	ListByWorkspace(ctx context.Context, workspaceID string, limit int) ([]*DeliveryAttempt, error)
 	// CompareAndSwap changes a record only while its observed status,
 	// attempt count and claim token still match, and returns
 	// ErrDeliveryInProgress otherwise.
@@ -69,9 +82,6 @@ type DeliveryClaimer interface {
 }
 type DeliveryCreator interface {
 	Create(context.Context, *DeliveryAttempt) error
-}
-type DeliveryAuditStore interface {
-	ListAll(context.Context) ([]*DeliveryAttempt, error)
 }
 type RetryableError interface{ Retryable() bool }
 type DeliveryClassifier interface{ DeliveryStatus() DeliveryStatus }
@@ -219,56 +229,61 @@ func (p *DurablePublisher) PublishReply(ctx context.Context, e *Event, reply str
 	}
 	return fmt.Errorf("publish reply: %w", err)
 }
+
+// ConfirmAndRetry sends a reply once more that did not arrive for certain. Plane
+// may show it twice then, so owner has to name the bot user it is posted as.
+// The send outlives ctx: without its result nobody could tell how it ended.
 func (p *DurablePublisher) ConfirmAndRetry(ctx context.Context, key, owner string) error {
 	if p == nil || p.target == nil || p.store == nil {
 		return ErrReplyUnavailable
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	row, err := p.store.Get(ctx, key)
+	row, token, err := p.claimConfirmed(ctx, key, owner)
 	if err != nil {
 		return err
 	}
-	if row.Event == nil || row.Event.BotUserID == "" || row.Event.BotUserID != owner {
-		return ErrDeliveryNotOwner
-	}
-	if row.Status == DeliveryDelivered {
-		return ErrDeliveryAlreadyDone
-	}
-	if row.Status == DeliveryPending {
-		return ErrDeliveryInProgress
-	}
-	before := *row
-	row.OwnerConfirmed = true
-	row.Status = DeliveryRetryable
-	row.LastError = ""
+	// Other replies of this process are sent meanwhile, so p.mu is not held.
+	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), confirmedSendTimeout)
+	defer cancel()
+	err = p.target.PublishReply(sendCtx, row.Event, row.Reply)
 	row.UpdatedAt = time.Now().UTC()
-	if err := p.store.CompareAndSwap(ctx, &before, row); err != nil {
-		return err
-	}
-	return p.publishLocked(ctx, row)
-}
-
-func (p *DurablePublisher) publishLocked(ctx context.Context, row *DeliveryAttempt) error {
-	token := deliveryClaimToken()
-	claimed, err := p.store.Claim(ctx, row.Key, token, time.Now().UTC(), deliveryLeaseDuration)
+	row.Status = DeliveryDelivered
 	if err != nil {
-		return err
-	}
-	row = claimed
-	err = p.target.PublishReply(ctx, row.Event, row.Reply)
-	row.UpdatedAt = time.Now().UTC()
-	if err == nil {
-		row.Status = DeliveryDelivered
-		row.LastError = ""
-	} else {
 		row.LastError = safeDeliveryError(err)
 		row.Status = DeliveryUnknown
+		err = fmt.Errorf("%w: %s", ErrDeliveryNotConfirmed, row.LastError)
 	}
-	if saveErr := p.putOwned(ctx, row, token); saveErr != nil {
-		return errors.Join(err, saveErr)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return errors.Join(err, p.putOwned(sendCtx, row, token))
+}
+
+// claimConfirmed takes a delivery for one confirmed send, in a single step: a
+// retryable one in between would be free for the recovery of any process.
+func (p *DurablePublisher) claimConfirmed(ctx context.Context, key, owner string) (*DeliveryAttempt, string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	before, err := p.store.Get(ctx, key)
+	if err != nil {
+		return nil, "", err
 	}
-	return err
+	if before.Event == nil || before.Event.BotUserID == "" || before.Event.BotUserID != owner {
+		return nil, "", ErrDeliveryNotOwner
+	}
+	switch before.Status {
+	case DeliveryDelivered:
+		return nil, "", ErrDeliveryAlreadyDone
+	case DeliveryPending:
+		return nil, "", ErrDeliveryInProgress
+	}
+	now, row := time.Now().UTC(), *before
+	until := now.Add(deliveryLeaseDuration)
+	row.Status, row.OwnerConfirmed, row.LastError = DeliveryPending, true, ""
+	row.ClaimToken, row.ClaimedAt, row.LeaseUntil, row.UpdatedAt = deliveryClaimToken(), &now, &until, now
+	row.Attempts++
+	if err := p.store.CompareAndSwap(ctx, before, &row); err != nil {
+		return nil, "", err
+	}
+	return &row, row.ClaimToken, nil
 }
 
 func (p *DurablePublisher) putOwned(ctx context.Context, row *DeliveryAttempt, token string) error {
@@ -312,11 +327,11 @@ func safeDeliveryError(err error) string {
 	if err == nil {
 		return ""
 	}
-	s := err.Error()
+	s := redact.Text(err.Error())
 	if len(s) > 256 {
 		s = s[:256]
 	}
-	return s
+	return strings.ToValidUTF8(s, "") // the cut may have split a character
 }
 
 var ErrDeliveryNotFound = errors.New("plane delivery not found")
@@ -416,14 +431,17 @@ func cloneDelivery(r *DeliveryAttempt) *DeliveryAttempt {
 	}
 	return &c
 }
-func (s *MemoryDeliveryStore) ListAll(_ context.Context) ([]*DeliveryAttempt, error) {
+func (s *MemoryDeliveryStore) ListByWorkspace(_ context.Context, workspaceID string, limit int) ([]*DeliveryAttempt, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]*DeliveryAttempt, 0, len(s.rows))
+	out := []*DeliveryAttempt{}
 	for _, r := range s.rows {
-		out = append(out, cloneDelivery(r))
+		if r.WorkspaceID == workspaceID {
+			out = append(out, cloneDelivery(r))
+		}
 	}
-	return out, nil
+	slices.SortFunc(out, func(a, b *DeliveryAttempt) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	return out[:min(limit, len(out))], nil
 }
 func (s *MemoryDeliveryStore) ListRecoverable(_ context.Context) ([]*DeliveryAttempt, error) {
 	s.mu.Lock()

@@ -2,33 +2,39 @@ package plane
 
 import (
 	"context"
-	"errors"
+	"time"
 )
 
+// maxListedDeliveries is how many deliveries a list has at most.
+const maxListedDeliveries = 200
+
+// DeliveryManagement shows the managers of a workspace what became of its
+// replies, and sends one again on their word. It never runs an Agent.
 type DeliveryManagement struct {
 	publisher *DurablePublisher
 	store     DeliveryStore
 }
+
+// DeliveryView is what a manager sees of a delivery: not the reply itself.
 type DeliveryView struct {
 	Key            string
 	Status         DeliveryStatus
 	Attempts       int
 	LastError      string
-	UpdatedAt      string
+	UpdatedAt      time.Time
 	OwnerConfirmed bool
 }
 
+// NewDeliveryManagement returns the management of what p delivers. p has to be
+// the publisher of the running worker, which keeps the processing records in
+// step with the deliveries.
 func NewDeliveryManagement(p *DurablePublisher, s DeliveryStore) *DeliveryManagement {
 	return &DeliveryManagement{publisher: p, store: s}
 }
-func (m *DeliveryManagement) List(ctx context.Context) ([]DeliveryView, error) {
-	var rows []*DeliveryAttempt
-	var err error
-	if all, ok := m.store.(DeliveryAuditStore); ok {
-		rows, err = all.ListAll(ctx)
-	} else {
-		rows, err = m.store.ListRecoverable(ctx)
-	}
+
+// List returns the latest deliveries of a workspace.
+func (m *DeliveryManagement) List(ctx context.Context, workspaceID string) ([]DeliveryView, error) {
+	rows, err := m.store.ListByWorkspace(ctx, workspaceID, maxListedDeliveries)
 	if err != nil {
 		return nil, err
 	}
@@ -38,40 +44,30 @@ func (m *DeliveryManagement) List(ctx context.Context) ([]DeliveryView, error) {
 	}
 	return out, nil
 }
-func (m *DeliveryManagement) ListScoped(ctx context.Context, workspace, app string) ([]DeliveryView, error) {
-	rows, err := m.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := rows[:0]
-	for _, v := range rows {
-		r, e := m.store.Get(ctx, v.Key)
-		if e == nil && r.WorkspaceID == workspace && (app == "" || r.AppID == app) {
-			out = append(out, v)
-		}
-	}
-	return out, nil
-}
-func (m *DeliveryManagement) GetScoped(ctx context.Context, workspace, key string) (DeliveryView, error) {
+
+// Get returns a delivery of a workspace. One of another does not exist either.
+func (m *DeliveryManagement) Get(ctx context.Context, workspaceID, key string) (DeliveryView, error) {
 	r, err := m.store.Get(ctx, key)
 	if err != nil {
 		return DeliveryView{}, err
 	}
-	if r.WorkspaceID != workspace {
-		return DeliveryView{}, errors.New("delivery not found")
+	if r.WorkspaceID != workspaceID {
+		return DeliveryView{}, ErrDeliveryNotFound
 	}
 	return deliveryView(r), nil
 }
-func (m *DeliveryManagement) Get(ctx context.Context, key string) (DeliveryView, error) {
-	r, err := m.store.Get(ctx, key)
-	if err != nil {
+
+// Retry sends a delivery of a workspace again, see ConfirmAndRetry.
+func (m *DeliveryManagement) Retry(ctx context.Context, workspaceID, key, owner string) (DeliveryView, error) {
+	if _, err := m.Get(ctx, workspaceID, key); err != nil {
 		return DeliveryView{}, err
 	}
-	return deliveryView(r), nil
+	if err := m.publisher.ConfirmAndRetry(ctx, key, owner); err != nil {
+		return DeliveryView{}, err
+	}
+	return m.Get(ctx, workspaceID, key)
 }
-func (m *DeliveryManagement) ConfirmRetry(ctx context.Context, key, owner string) error {
-	return m.publisher.ConfirmAndRetry(ctx, key, owner)
-}
+
 func deliveryView(r *DeliveryAttempt) DeliveryView {
-	return DeliveryView{Key: r.Key, Status: r.Status, Attempts: r.Attempts, LastError: r.LastError, UpdatedAt: r.UpdatedAt.UTC().Format("2006-01-02T15:04:05.000Z07:00"), OwnerConfirmed: r.OwnerConfirmed}
+	return DeliveryView{Key: r.Key, Status: r.Status, Attempts: r.Attempts, LastError: r.LastError, UpdatedAt: r.UpdatedAt, OwnerConfirmed: r.OwnerConfirmed}
 }

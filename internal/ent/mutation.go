@@ -16422,6 +16422,7 @@ type PlaneDeliveryMutation struct {
 	op            Op
 	typ           string
 	id            *string
+	workspace_id  *string
 	status        *string
 	updated_at    *time.Time
 	spec          *jsontext.Value
@@ -16534,6 +16535,42 @@ func (m *PlaneDeliveryMutation) IDs(ctx context.Context) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *PlaneDeliveryMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *PlaneDeliveryMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the PlaneDelivery entity.
+// If the PlaneDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PlaneDeliveryMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *PlaneDeliveryMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
 }
 
 // SetStatus sets the "status" field.
@@ -16693,7 +16730,10 @@ func (m *PlaneDeliveryMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PlaneDeliveryMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
+	if m.workspace_id != nil {
+		fields = append(fields, planedelivery.FieldWorkspaceID)
+	}
 	if m.status != nil {
 		fields = append(fields, planedelivery.FieldStatus)
 	}
@@ -16711,6 +16751,8 @@ func (m *PlaneDeliveryMutation) Fields() []string {
 // schema.
 func (m *PlaneDeliveryMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case planedelivery.FieldWorkspaceID:
+		return m.WorkspaceID()
 	case planedelivery.FieldStatus:
 		return m.Status()
 	case planedelivery.FieldUpdatedAt:
@@ -16726,6 +16768,8 @@ func (m *PlaneDeliveryMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *PlaneDeliveryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case planedelivery.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
 	case planedelivery.FieldStatus:
 		return m.OldStatus(ctx)
 	case planedelivery.FieldUpdatedAt:
@@ -16741,6 +16785,13 @@ func (m *PlaneDeliveryMutation) OldField(ctx context.Context, name string) (ent.
 // type.
 func (m *PlaneDeliveryMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case planedelivery.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
 	case planedelivery.FieldStatus:
 		v, ok := value.(string)
 		if !ok {
@@ -16811,6 +16862,9 @@ func (m *PlaneDeliveryMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *PlaneDeliveryMutation) ResetField(name string) error {
 	switch name {
+	case planedelivery.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
 	case planedelivery.FieldStatus:
 		m.ResetStatus()
 		return nil

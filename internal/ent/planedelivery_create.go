@@ -24,6 +24,12 @@ type PlaneDeliveryCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetWorkspaceID sets the "workspace_id" field.
+func (_c *PlaneDeliveryCreate) SetWorkspaceID(v string) *PlaneDeliveryCreate {
+	_c.mutation.SetWorkspaceID(v)
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *PlaneDeliveryCreate) SetStatus(v string) *PlaneDeliveryCreate {
 	_c.mutation.SetStatus(v)
@@ -82,6 +88,9 @@ func (_c *PlaneDeliveryCreate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *PlaneDeliveryCreate) check() error {
+	if _, ok := _c.mutation.WorkspaceID(); !ok {
+		return &ValidationError{Name: "workspace_id", err: errors.New(`ent: missing required field "PlaneDelivery.workspace_id"`)}
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "PlaneDelivery.status"`)}
 	}
@@ -127,6 +136,10 @@ func (_c *PlaneDeliveryCreate) createSpec() (*PlaneDelivery, *sqlgraph.CreateSpe
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.WorkspaceID(); ok {
+		_spec.SetField(planedelivery.FieldWorkspaceID, field.TypeString, value)
+		_node.WorkspaceID = value
+	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(planedelivery.FieldStatus, field.TypeString, value)
 		_node.Status = value
@@ -146,7 +159,7 @@ func (_c *PlaneDeliveryCreate) createSpec() (*PlaneDelivery, *sqlgraph.CreateSpe
 // of the `INSERT` statement. For example:
 //
 //	client.PlaneDelivery.Create().
-//		SetStatus(v).
+//		SetWorkspaceID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -155,7 +168,7 @@ func (_c *PlaneDeliveryCreate) createSpec() (*PlaneDelivery, *sqlgraph.CreateSpe
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.PlaneDeliveryUpsert) {
-//			SetStatus(v+v).
+//			SetWorkspaceID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *PlaneDeliveryCreate) OnConflict(opts ...sql.ConflictOption) *PlaneDeliveryUpsertOne {
@@ -243,6 +256,9 @@ func (u *PlaneDeliveryUpsertOne) UpdateNewValues() *PlaneDeliveryUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(planedelivery.FieldID)
+		}
+		if _, exists := u.create.mutation.WorkspaceID(); exists {
+			s.SetIgnore(planedelivery.FieldWorkspaceID)
 		}
 	}))
 	return u
@@ -452,7 +468,7 @@ func (_c *PlaneDeliveryCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.PlaneDeliveryUpsert) {
-//			SetStatus(v+v).
+//			SetWorkspaceID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *PlaneDeliveryCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlaneDeliveryUpsertBulk {
@@ -498,6 +514,9 @@ func (u *PlaneDeliveryUpsertBulk) UpdateNewValues() *PlaneDeliveryUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(planedelivery.FieldID)
+			}
+			if _, exists := b.mutation.WorkspaceID(); exists {
+				s.SetIgnore(planedelivery.FieldWorkspaceID)
 			}
 		}
 	}))

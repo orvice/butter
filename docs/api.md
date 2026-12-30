@@ -5364,6 +5364,44 @@ and [identity/rejected Run recovery](plane-webhook-recovery.md). Re-enabling a
 Plane-disabled webhook is an explicit operator action after deployment; old
 failed requests are not automatically replayed.
 
+### Plane reply deliveries
+
+Every reply to Plane is stored before it is sent, as a delivery with a status
+of its own. `PlaneAppService` shows the deliveries of the workspace in
+`X-Workspace-ID` to its owners and admins and to global admins:
+
+| Method | Request → response |
+| --- | --- |
+| `ListPlaneDeliveries` | `{}` → `{ "deliveries" }`, the 200 that changed last, latest first |
+| `GetPlaneDelivery` | `{ "key" }` → `{ "delivery" }` |
+| `RetryPlaneDelivery` | `{ "key", "owner" }` → `{ "delivery" }`; sends the stored reply once more and never invokes the Agent |
+
+`PlaneDelivery` has `key` (`{installation_id}:{run_id}:{activity_id}:reply`, the
+IDs of the `PlaneProcessingRecord`; a queue confirmation has `:queued` after the
+activity ID), `status`, `attempts`, `last_error`, `updated_at` and
+`owner_confirmed`. The reply itself is not in it.
+
+| `status` | Meaning |
+| --- | --- |
+| `pending` | Being sent |
+| `delivered` | Plane confirmed it |
+| `retryable` | Butter sends it again by itself, up to three attempts in all |
+| `permanent_failure` | Plane refused it, or the App is no longer installed as it was |
+| `unknown` | Plane may or may not have received it |
+
+Butter never sends the last two again by itself. `RetryPlaneDelivery` does, and
+if an earlier attempt did arrive, **Plane shows the reply twice**. `owner`
+confirms that: it has to be the ID of the bot user that posts the reply
+(`bot_user_id` of the processing record). A retry waits up to 30 seconds for
+Plane, and goes on when its caller disconnects. Its errors:
+
+- `invalid_argument`: `owner` is not that bot user
+- `not_found`: the workspace has no such delivery
+- `failed_precondition`: Plane already confirmed it
+- `aborted`: it is being sent right now
+- `unavailable`: Plane did not confirm it this time either. The delivery is
+  `unknown`, `last_error` says why, and it can be retried again.
+
 ## Error Handling
 
 RPC endpoints return errors in the standard Connect envelope:

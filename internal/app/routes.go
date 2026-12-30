@@ -631,6 +631,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			h.planeAppSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
 			h.planeAppSvcServer.SetPlaneSettingsRepo(result.PlaneSettingRepo)
 			h.planeAppSvcServer.SetProfileProvider(planeProfileProvider(h.cfg))
+			if result.PlaneRuntime != nil {
+				h.planeAppSvcServer.SetPlaneDeliveryManagement(planeruntime.NewDeliveryManagement(result.PlaneRuntime.Publisher, result.PlaneDeliveryStore))
+			}
 		}
 		h.agentSvcServer.SetPlaneGuard(application.NewPlaneReferenceGuard(result.PlaneRepo))
 		if h.planeReceiver != nil && result.Redis != nil && result.PlaneInstallationRepo != nil {

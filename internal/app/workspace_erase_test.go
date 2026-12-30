@@ -18,6 +18,7 @@ import (
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
+	"go.orx.me/apps/butter/internal/runtime/plane"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -55,7 +56,7 @@ func TestEraseWorkspace(t *testing.T) {
 		for table, where := range map[string]string{
 			"workspaces": "id = $1", "api_tokens": "workspace_id = $1", "invocations": "workspace_id = $1", "adk_sessions": "workspace_id = $1",
 			"skills": "workspace_id = $1", "agent_file_spaces": "workspace_id = $1", "workspace_deletions": "id = $1",
-			"adk_events": "workspace_id = $1", "adk_blobs": "workspace_id = $1",
+			"adk_events": "workspace_id = $1", "adk_blobs": "workspace_id = $1", "plane_deliveries": "id = 'delivery of ' || $1",
 		} {
 			var n int
 			must(db.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE `+where, id).Scan(&n))
@@ -73,6 +74,7 @@ func TestEraseWorkspace(t *testing.T) {
 		must(err)
 		must(st.tokenRepo.Create(ctx, &agentsv1.APIToken{Id: "token of " + id, WorkspaceId: id, CreatedAt: timestamppb.Now()}, "hash of "+id))
 		must(st.invRepo.Save(ctx, run("run in "+id, id)))
+		must(st.planeDeliveryStore.Create(ctx, &plane.DeliveryAttempt{Key: "delivery of " + id, WorkspaceID: id, Reply: "binary \x00 output", Status: plane.DeliveryDelivered}))
 		created, err := st.sessions.Create(workspace.WithID(ctx, id), &session.CreateRequest{AppName: "api", UserID: "u", SessionID: "main"})
 		must(err)
 		image := session.NewEvent(ctx, "i")
@@ -84,7 +86,7 @@ func TestEraseWorkspace(t *testing.T) {
 		must(err)
 	}
 	untouched := left("stays")
-	if len(untouched) != 8 || objects.Len() != 2 {
+	if len(untouched) != 9 || objects.Len() != 2 {
 		t.Fatalf("the workspace has only %v and there are %d images", untouched, objects.Len())
 	}
 
