@@ -17,10 +17,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { CopyField } from '@/components/copy-field'
 import { LinearDiagnosticsCard } from './diagnostics'
 import { LinearAppForm, type LinearAppFormValues } from './form'
 import { InstallResultBanner, InstallationsCard } from './installations'
-import { CopyField, CredentialStateBadge } from './shared'
+import { CredentialStateBadge } from './shared'
 
 export function LinearAppEdit() {
   const { id } = useParams({ from: '/_authenticated/linear-apps/$id/edit' })
