@@ -65,7 +65,7 @@ answer. This preserves the existing oldest-Interrupt reply contract.
 | Started holder disappears without settlement | Members without a known terminal outcome recover the original Invocation ID as `FAILED_UNCERTAIN`; the scoped active Invocation is failed without changing terminal Invocations. The Agent is never called again for those messages. |
 | Terminal processing projection fails | Persistent per-event execution outcomes repair the records on pending replay. The batch association, actor provenance and memory decision survive a singleton replay. |
 | Complete reply staged, but not sent | The durable publisher recovers delivery from the saved output, without the Runner. |
-| POST may have reached Plane | The delivery remains `unknown` and requires an owner-confirmed retry ([`RetryPlaneDelivery`](api.md#plane-reply-deliveries)). It is not automatically posted again. |
+| POST may have reached Plane | The delivery remains `unknown` and requires an owner-confirmed retry (**Retry reply** on the dashboard's Plane processing card, or [`RetryPlaneDelivery`](api.md#plane-reply-deliveries)). It is not automatically posted again. |
 | Execution settled but no reply was durably recorded | Recovery records reply delivery as `not_recorded`. There is no automatic reconstruction or model rerun. |
 | PEL entry moves to another consumer | Atomic owner-checked acknowledgment prevents the former consumer from deleting the new consumer's work. |
 
