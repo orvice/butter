@@ -258,7 +258,8 @@ func sessionWorkspaceID(sess session.Session) string {
 // locate returns ctx for the workspace that has the addressed session, for the
 // store to find it. That is the request's own workspace, unless the caller may
 // reach further and the session is elsewhere. It authorizes nothing but the
-// search, and returns ctx as it is when there is no such session.
+// search, and returns ctx as it is when there is no such session. A request
+// that changes the session goes through locateToChange.
 func (s *SessionServiceServer) locate(ctx context.Context, appName, userID, sessionID string) (context.Context, error) {
 	p, err := sessionPrincipalFrom(ctx)
 	if err != nil {
@@ -283,6 +284,27 @@ func (s *SessionServiceServer) locate(ctx context.Context, appName, userID, sess
 	}
 	if exists {
 		return workspace.Exactly(ctx, wsID), nil
+	}
+	return ctx, nil
+}
+
+// locateToChange is locate for a request that changes the session. One that
+// names a workspace means the session there and no other: deleting a session
+// twice must not go on to its namesake in another workspace.
+func (s *SessionServiceServer) locateToChange(ctx context.Context, appName, userID, sessionID string) (context.Context, error) {
+	p, err := sessionPrincipalFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !p.admin || p.wsID == "" || s.getWSStore() == nil {
+		return s.locate(ctx, appName, userID, sessionID)
+	}
+	wsID, exists, err := s.lookupSessionWorkspace(ctx, appName, userID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if !exists || wsID != p.wsID {
+		return nil, sessionNotFound()
 	}
 	return ctx, nil
 }
@@ -329,7 +351,8 @@ func (s *SessionServiceServer) authorizeReply(ctx context.Context, appName, user
 // session that may not exist yet (StreamAgent, InvokeAgent): the rules of
 // ReplySession. Without X-Workspace-ID, which only a global admin may leave out,
 // such a turn stays outside of any workspace. It must not join a session that
-// somebody has under the same ID in theirs.
+// somebody has under the same ID in theirs. (A global admin's turn does so on
+// MongoDB, which finds a session from any workspace.)
 func (s *SessionServiceServer) AuthorizeTurn(ctx context.Context, appName, userID, sessionID string) error {
 	return s.authorizeReply(ctx, appName, userID, sessionID)
 }

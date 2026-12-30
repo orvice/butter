@@ -334,9 +334,7 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 		return err
 	}
 	k := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
-	if own, ok := sess.(*sessionstore.Session); ok {
-		k.workspaceID = own.WorkspaceID()
-	}
+	k.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
 	if len(blobs) > 0 {
 		if err := s.upload(ctx, k, blobs); err != nil {
 			return k.error("appending an event to", err)

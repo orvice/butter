@@ -74,16 +74,25 @@ func TestSessionIDsBelongToTheWorkspace(t *testing.T) {
 			t.Errorf("an admin in the workspace of %s: %.300s", name, got)
 		}
 	}
-	elsewhere := []*server{admin.as(admin.token, ""), admin.as(admin.token, admin.workspace)}
-	for _, s := range elsewhere {
-		for _, method := range []string{"GetSession", "DeleteSession"} {
-			if got := s.rpc(t, "SessionService/"+method, "{"+session+"}"); !strings.Contains(got, "failed_precondition") || !strings.Contains(got, "X-Workspace-ID") {
-				t.Errorf("%s in one of several workspaces: %.300s", method, got)
-			}
+	nowhere, elsewhere := admin.as(admin.token, ""), admin.as(admin.token, admin.workspace)
+	for what, got := range map[string]string{
+		"reading without a workspace":  nowhere.rpc(t, "SessionService/GetSession", "{"+session+"}"),
+		"deleting without a workspace": nowhere.rpc(t, "SessionService/DeleteSession", "{"+session+"}"),
+		"reading from elsewhere":       elsewhere.rpc(t, "SessionService/GetSession", "{"+session+"}"),
+	} {
+		if !strings.Contains(got, "failed_precondition") || !strings.Contains(got, "X-Workspace-ID") {
+			t.Errorf("%s one of several sessions: %.300s", what, got)
 		}
 	}
 
-	admin.as(admin.token, owners["alice"].workspace).must(t, "SessionService/DeleteSession", "{"+session+"}")
+	// Deleting twice does not go on to the session of another workspace.
+	inAlices := admin.as(admin.token, owners["alice"].workspace)
+	inAlices.must(t, "SessionService/DeleteSession", "{"+session+"}")
+	for _, s := range []*server{inAlices, elsewhere} {
+		if got := s.rpc(t, "SessionService/DeleteSession", "{"+session+"}"); !strings.Contains(got, "not_found") {
+			t.Errorf("deleting where there is no such session: %.300s", got)
+		}
+	}
 	tokens["alice"].must(t, "SessionService/DeleteSession", `{"app_name":"agui","user_id":"agui-user","session_id":"agui-main"}`)
 	only(tokens["bob"], "bob", "alice")
 	for what, got := range conversations(tokens["alice"]) {
@@ -91,7 +100,7 @@ func TestSessionIDsBelongToTheWorkspace(t *testing.T) {
 			t.Errorf("the deleted %s: %s", what, got)
 		}
 	}
-	for _, s := range elsewhere {
+	for _, s := range []*server{nowhere, elsewhere} {
 		if got := s.rpc(t, "SessionService/GetSession", "{"+session+"}"); !strings.Contains(got, "first of bob") {
 			t.Errorf("an admin elsewhere, with one session left: %.300s", got)
 		}

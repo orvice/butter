@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"google.golang.org/adk/v2/session"
+
+	"go.orx.me/apps/butter/internal/workspace"
 )
 
 // ErrSessionNotFound is wrapped into errors returned when a session addressed
@@ -28,7 +30,8 @@ var ErrSeveralWorkspaces = errors.New("session id is in use in several workspace
 //
 // Each workspace has session IDs of its own, and so do sessions outside of any.
 // A method that takes a session's ID means the one in the context's workspace,
-// or outside of any if the context has none. The MongoDB backend is the
+// or outside of any if the context has none. AppendEvent takes the session
+// itself, which knows its workspace (see WorkspaceOf). The MongoDB backend is the
 // exception: there an ID exists once for all workspaces, and is found from any,
 // so a caller has to compare GetWorkspaceID with the workspace it works for.
 //
@@ -119,6 +122,16 @@ func (s *Session) Title() string { return s.record.Title }
 
 // WorkspaceID returns the owning workspace. Empty for legacy sessions.
 func (s *Session) WorkspaceID() string { return s.record.WorkspaceID }
+
+// WorkspaceOf returns the workspace that has sess: its own, whatever the
+// context says, or the context's for a session that no backend handed out.
+func WorkspaceOf(ctx context.Context, sess session.Session) string {
+	if own, ok := sess.(*Session); ok {
+		return own.WorkspaceID()
+	}
+	workspaceID, _ := workspace.FromContext(ctx)
+	return workspaceID
+}
 
 // LastReadAt returns when the session owner last marked the session read.
 // Nil means never read.

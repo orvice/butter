@@ -435,11 +435,11 @@ func (s *SessionServiceServer) GetSession(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session service not available"))
 	}
 
-	at, err := s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	sessionCtx, err := s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
-	resp, err := sessionSvc.Get(at, &session.GetRequest{
+	resp, err := sessionSvc.Get(sessionCtx, &session.GetRequest{
 		AppName:         req.Msg.GetAppName(),
 		UserID:          req.Msg.GetUserId(),
 		SessionID:       req.Msg.GetSessionId(),
@@ -488,7 +488,7 @@ func (s *SessionServiceServer) GetSession(ctx context.Context, req *connect.Requ
 
 	// Enrich with invocation status. Events are already loaded, so derive
 	// pending interrupts directly instead of loading them again.
-	wsID, _ := workspace.FromContext(at)
+	wsID, _ := workspace.FromContext(sessionCtx)
 	s.enrichInvocationStatus(ctx, wsID, detail.Session)
 	detail.Session.HasPendingInterrupt = len(interrupt.Pending(resp.Session)) > 0
 
@@ -710,7 +710,7 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 	if err := s.authorizeByID(ctx, appName, userID, sessionID); err != nil {
 		return nil, err
 	}
-	ctx, err := s.locate(ctx, appName, userID, sessionID)
+	ctx, err := s.locateToChange(ctx, appName, userID, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -916,7 +916,7 @@ func (s *SessionServiceServer) UpdateSessionTitle(ctx context.Context, req *conn
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session title store not available"))
 	}
 
-	ctx, err := s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	ctx, err := s.locateToChange(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -1050,7 +1050,7 @@ func (s *SessionServiceServer) MarkSessionRead(ctx context.Context, req *connect
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session read store not available"))
 	}
 
-	ctx, err := s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	ctx, err := s.locateToChange(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -1230,7 +1230,7 @@ func (s *SessionServiceServer) GenerateSessionTitle(ctx context.Context, req *co
 		}
 	}
 
-	ctx, err := s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	ctx, err := s.locateToChange(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}

@@ -223,9 +223,7 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 		return err
 	}
 	key := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
-	if own, ok := sess.(*sessionstore.Session); ok {
-		key.workspaceID = own.WorkspaceID()
-	}
+	key.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
 
 	s.mu.Lock()
 	rows := s.events[key.conversation]

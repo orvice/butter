@@ -545,8 +545,8 @@ The header is required for most methods on these app-facing services:
 
 The header is not required for `AuthService`, `WorkspaceService`,
 or `DashboardService`. `SessionService` creates, reads, lists,
-and deletes sessions by `app_name` + `user_id` + `session_id`; without the
-header a caller reaches only their own sessions (see
+and deletes sessions by workspace, `app_name`, `user_id` and `session_id`;
+without the header a caller reaches only their own sessions (see
 [Session access](#session-access)). `ReplySession` requires `X-Workspace-ID`,
 except from a global admin. `GlobalMCPServerService` list/create/update/delete are
 global/admin operations; `InstallGlobalMCPServer` installs into the current
@@ -3989,14 +3989,24 @@ on the caller's own sessions (global admins excepted).
 
 Each workspace has session IDs of its own: the same `app_name`, `user_id` and
 `session_id` in another workspace are another session. A request means the one in
-its workspace. Without `X-Workspace-ID`, and for a global admin whose workspace
-has no such session, `GetSession`, `DeleteSession`, `UpdateSessionTitle`,
-`GenerateSessionTitle` and `MarkSessionRead` find it in whichever workspace it is.
-So does `ReplySession` without the header, and the turn then runs in that
-workspace. If several workspaces have one, they answer `failed_precondition`: set
-the header. A global admin's `StreamAgent` or `InvokeAgent` without the header uses
-only sessions outside of any workspace. (The MongoDB backend keeps one session per
-ID for all workspaces: an ID in use in another one answers `not_found`.)
+its workspace.
+
+- **Without `X-Workspace-ID`**, `GetSession`, `DeleteSession`,
+  `UpdateSessionTitle`, `GenerateSessionTitle` and `MarkSessionRead` find the
+  session in whichever workspace it is. So does `ReplySession`, and the turn then
+  runs in that workspace. A session outside of any workspace comes first.
+  Otherwise, if several workspaces have one, they answer `failed_precondition`:
+  set the header.
+- **With the header**, a global admin's `GetSession` still finds a session that
+  is elsewhere, if the workspace has none. Requests that change a session answer
+  `not_found` instead, so deleting twice never reaches another workspace's
+  session.
+- A global admin's `StreamAgent` or `InvokeAgent` without the header uses only
+  sessions outside of any workspace. Answer a paused automation run with
+  `ReplySession`.
+
+The MongoDB backend keeps one session per ID for all workspaces: an ID in use in
+another one answers `not_found`. A global admin's turn joins that session instead.
 
 Within one workspace and `app_name`, a `session_id` belongs to the user who created
 it. Creating a session, or starting a turn (`ReplySession`, `StreamAgent`,
@@ -4241,7 +4251,7 @@ output fall back to deterministic truncation.
 |--------|----------|
 | When billed | At most one extra provider API call per title attempt: a `GenerateSessionTitle` call, or the server's own attempt after a successful async chat invocation or AG-UI run (only when the LLM path runs and the session still has no effective title) |
 | What is sent | Truncated first user + assistant text and fixed title instructions — not the full session history |
-| Workspace scope | Provider credentials and alias resolution use the **agent's workspace**, not the caller's `X-Workspace-ID` (session CRUD is not workspace-scoped) |
+| Workspace scope | Provider credentials and alias resolution use the **agent's workspace**, which is the session's unless the session is outside of any workspace |
 | Side effects | Does **not** append session events, record an `Invocation`, mutate ADK memory, or change `last_update_time`; only CAS-writes `adk_sessions.title` when empty |
 | Observability | Structured logs: `session_id`, `workspace_id`, `model_ref`, `outcome`, `fallback_reason`, `elapsed_ms`. The call is outside the normal agent invocation path and is not listed in `ListAgentInvocations` |
 | Tracing | May appear in Langfuse as a direct model call when Langfuse is configured; it does not create a dashboard-visible invocation row |

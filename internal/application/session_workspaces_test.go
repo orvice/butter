@@ -43,6 +43,22 @@ func (s recordStore) MarkRead(ctx context.Context, app, user, id string, at time
 	return SessionReadResult{SessionID: r.SessionID, WorkspaceID: r.WorkspaceID, LastReadAt: *r.LastReadAt}, nil
 }
 
+// oneIDStore keeps one session per ID for all workspaces, as the MongoDB store
+// does: the context's workspace does not matter to it.
+type oneIDStore struct{ *sessionmemory.Store }
+
+func (s oneIDStore) GetWorkspaceID(_ context.Context, app, user, id string) (string, error) {
+	return s.Store.GetWorkspaceID(context.Background(), app, user, id)
+}
+
+func (s oneIDStore) Delete(ctx context.Context, req *session.DeleteRequest) error {
+	ws, err := s.GetWorkspaceID(ctx, req.AppName, req.UserID, req.SessionID)
+	if err != nil {
+		return err
+	}
+	return s.Store.Delete(workspace.Exactly(ctx, ws), req)
+}
+
 // The same user holds one session ID in several workspaces.
 func TestARequestMeansTheSessionOfItsWorkspace(t *testing.T) {
 	person := func(id, ws string) context.Context {
@@ -114,25 +130,35 @@ func TestARequestMeansTheSessionOfItsWorkspace(t *testing.T) {
 		},
 	}
 	const missing, ambiguous = connect.CodeNotFound, connect.CodeFailedPrecondition
+	const reads, changes = "reads", "changes"
 	for _, tc := range []struct {
 		name string
 		in   []string
 		ctx  context.Context
 		want string
 		code connect.Code
+		only string // reads or changes, both if empty
 	}{
-		{"a person in a", []string{"a", "b"}, person("u", "a"), "a", 0},
-		{"a person in b", []string{"a", "b"}, person("u", "b"), "b", 0},
-		{"a person where they have none", []string{"a", "b"}, person("u", "c"), "", missing},
-		{"a person who names no workspace, with one session", []string{"b"}, person("u", ""), "b", 0},
-		{"a person who names no workspace, with several", []string{"a", "b"}, person("u", ""), "", ambiguous},
-		{"an admin in b", []string{"a", "b"}, admin("b"), "b", 0},
-		{"an admin elsewhere, with one session", []string{"b"}, admin("c"), "b", 0},
-		{"an admin elsewhere, with several", []string{"a", "b"}, admin("c"), "", ambiguous},
-		{"an admin who names no workspace, with one session", []string{"a"}, admin(""), "a", 0},
-		{"an admin who names no workspace, with several", []string{"a", "b"}, admin(""), "", ambiguous},
+		{"a person in a", []string{"a", "b"}, person("u", "a"), "a", 0, ""},
+		{"a person in b", []string{"a", "b"}, person("u", "b"), "b", 0, ""},
+		{"a person where they have none", []string{"a", "b"}, person("u", "c"), "", missing, ""},
+		{"a person who names no workspace, with one session", []string{"b"}, person("u", ""), "b", 0, ""},
+		{"a person who names no workspace, with several", []string{"a", "b"}, person("u", ""), "", ambiguous, ""},
+		{"an admin in b", []string{"a", "b"}, admin("b"), "b", 0, ""},
+		{"an admin elsewhere, with one session", []string{"b"}, admin("c"), "b", 0, reads},
+		{"an admin elsewhere, with one session", []string{"b"}, admin("c"), "", missing, changes},
+		{"an admin elsewhere, with several", []string{"a", "b"}, admin("c"), "", ambiguous, reads},
+		{"an admin elsewhere, with several", []string{"a", "b"}, admin("c"), "", missing, changes},
+		{"an admin in a, with one outside of any", []string{""}, admin("a"), "", 0, reads},
+		{"an admin in a, with one outside of any", []string{""}, admin("a"), "", missing, changes},
+		{"an admin who names no workspace, with one session", []string{"a"}, admin(""), "a", 0, ""},
+		{"an admin who names no workspace, with several", []string{"a", "b"}, admin(""), "", ambiguous, ""},
+		{"an admin who names no workspace, with one outside of any", []string{"", "a", "b"}, admin(""), "", 0, ""},
 	} {
 		for name, request := range requests {
+			if tc.only != "" && (tc.only == reads) != (name == "GetSession") {
+				continue
+			}
 			t.Run(tc.name+"/"+name, func(t *testing.T) {
 				svc, _ := newService(t, tc.in...)
 				got, err := request(svc, tc.ctx)
@@ -142,6 +168,31 @@ func TestARequestMeansTheSessionOfItsWorkspace(t *testing.T) {
 			})
 		}
 	}
+
+	t.Run("a repeated delete leaves the others", func(t *testing.T) {
+		svc, store := newService(t, "a", "b")
+		for _, want := range []connect.Code{0, missing} {
+			_, err := requests["DeleteSession"](svc, admin("a"))
+			if (want == 0) != (err == nil) || err != nil && connect.CodeOf(err) != want {
+				t.Errorf("err = %v, want %v", err, want)
+			}
+			if _, err := store.GetWorkspaceID(workspace.WithID(context.Background(), "b"), "app", "u", "main"); err != nil {
+				t.Errorf("the session in b: %v", err)
+			}
+		}
+	})
+
+	t.Run("a store with one session per ID", func(t *testing.T) {
+		svc, store := newService(t, "b")
+		svc.SetSessionService(oneIDStore{store})
+		svc.SetWorkspaceSessionStore(oneIDStore{store})
+		if _, err := requests["DeleteSession"](svc, admin("a")); connect.CodeOf(err) != missing {
+			t.Errorf("an admin in another workspace: %v", err)
+		}
+		if got, err := requests["DeleteSession"](svc, admin("b")); got != "b" || err != nil {
+			t.Errorf("an admin in its workspace deleted %q, %v", got, err)
+		}
+	})
 
 	t.Run("somebody else does not learn where it is", func(t *testing.T) {
 		for _, in := range [][]string{nil, {"a"}, {"a", "b"}} {
