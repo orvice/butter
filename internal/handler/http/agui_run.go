@@ -43,7 +43,7 @@ import (
 const aguiRunExtensionKey = "butterRun"
 
 // AGUIRunStateKeyPrefix namespaces the run states recorded next to the AG-UI
-// session leases, keyed like them by caller and thread.
+// session leases, keyed like them by workspace, caller and thread.
 const AGUIRunStateKeyPrefix = "butter:agui:run:session:"
 
 // AGUIDefaultMaxRunDuration bounds a Detached Run when no maximum is
@@ -312,8 +312,9 @@ var errAGUISessionStore = errors.New("session store unavailable, retry later")
 // prepareThread runs, under the thread's lease, the checks that read the
 // thread's session, and creates the session of a thread that has none yet,
 // carrying this caller's binding:
-//   - a threadId another user holds, or one whose session lives in another
-//     workspace or is bound to another agent, is refused (403);
+//   - a threadId another user of the workspace holds, or one whose session is
+//     bound to another agent, is refused (403), and so is one that another
+//     workspace has, where the store keeps one session per ID (MongoDB);
 //   - client tool results must answer calls the session is waiting on (400),
 //     and their parts are added to the run's;
 //   - a session store that cannot be read refuses the run (503).

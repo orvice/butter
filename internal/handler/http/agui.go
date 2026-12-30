@@ -46,7 +46,7 @@ const aguiAppName = "agui"
 const aguiRequestInputPayloadKey = "payload"
 
 // AGUISessionLeaseKeyPrefix namespaces the Redis leases that serialize AG-UI
-// runs per (caller, thread) across Pods.
+// runs per (workspace, caller, thread) across Pods.
 const AGUISessionLeaseKeyPrefix = "butter:agui:lease:session:"
 
 // AGUISessionLeaseTTL bounds how long a crashed Pod blocks one AG-UI thread.
@@ -272,10 +272,11 @@ func (h *AGUIHandler) Shutdown(ctx context.Context) error {
 }
 
 // aguiSessionKey identifies one caller's AG-UI thread for serialization. The
-// user ID is part of the key for the same reason it is part of the ADK session
-// key: two users sharing a threadId are two conversations, not one.
+// workspace and the user ID are part of the key for the same reason they are
+// part of the ADK session key: the threadId of two workspaces, or of two users,
+// is two conversations, not one. All API tokens are the same user.
 func aguiSessionKey(ctxInfo *agentsv1.ContextInfo) string {
-	return ctxInfo.GetUserId() + ":" + ctxInfo.GetSessionId()
+	return ctxInfo.GetWorkspaceId() + ":" + ctxInfo.GetUserId() + ":" + ctxInfo.GetSessionId()
 }
 
 // Register registers the AG-UI route on the Gin engine. The path segment is the
@@ -371,8 +372,8 @@ func (h *AGUIHandler) RunAgent(c *gin.Context) {
 		"detached", rc.detach,
 	)
 
-	// One turn per (caller, thread) at a time across the whole fleet. The
-	// lease is taken before the stream opens so a busy thread is an HTTP
+	// One turn per (workspace, caller, thread) at a time across the whole
+	// fleet. The lease is taken before the stream opens so a busy thread is an HTTP
 	// error the client can retry, not a stream that dies mid-run, and every
 	// check that reads the session runs under it.
 	run, ok := h.beginRun(c, rc)

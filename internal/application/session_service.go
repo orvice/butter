@@ -66,6 +66,8 @@ type WorkspaceSessionStore interface {
 	// ListByWorkspace returns the workspace's sessions newest first, for
 	// one user and one app; an empty userID or appName matches any.
 	ListByWorkspace(ctx context.Context, workspaceID, userID, appName string) ([]session.Session, error)
+	// GetWorkspaceID returns the workspace of the session that ctx reaches
+	// under this ID (see sessionstore.Store).
 	GetWorkspaceID(ctx context.Context, appName, userID, sessionID string) (string, error)
 }
 
@@ -97,7 +99,7 @@ type AGUIThreads interface {
 	// run state. The delete runs on holdCtx, and release ends the hold. held
 	// is false when the lease did not come free in time: nothing was
 	// changed.
-	HoldThreadForDelete(ctx context.Context, userID, sessionID string) (holdCtx context.Context, release func(), held bool, err error)
+	HoldThreadForDelete(ctx context.Context, workspaceID, userID, sessionID string) (holdCtx context.Context, release func(), held bool, err error)
 }
 
 // SessionServiceServer implements the generated SessionService ConnectRPC handler.
@@ -128,7 +130,7 @@ type SessionServiceServer struct {
 // SessionDeleteListener observes successful session deletions with the
 // deleted session's coordinates. The cron scheduler registers one to cancel
 // WAITING_INPUT executions stranded on a deleted session (issue #132).
-type SessionDeleteListener func(appName, userID, sessionID string)
+type SessionDeleteListener func(workspaceID, appName, userID, sessionID string)
 
 // AddSessionDeleteListener registers a listener called after every
 // successful DeleteSession.
@@ -146,13 +148,13 @@ func (s *SessionServiceServer) AddSessionDeleteListener(fn SessionDeleteListener
 // listeners: the caller's DeleteSession response then confirms reconciliation
 // has happened, at the cost of the RPC waiting on listener work (deliveries
 // carry their own timeouts).
-func (s *SessionServiceServer) notifySessionDeleted(appName, userID, sessionID string) {
+func (s *SessionServiceServer) notifySessionDeleted(workspaceID, appName, userID, sessionID string) {
 	s.mu.RLock()
 	listeners := make([]SessionDeleteListener, len(s.deleteListeners))
 	copy(listeners, s.deleteListeners)
 	s.mu.RUnlock()
 	for _, fn := range listeners {
-		fn(appName, userID, sessionID)
+		fn(workspaceID, appName, userID, sessionID)
 	}
 }
 
@@ -433,7 +435,11 @@ func (s *SessionServiceServer) GetSession(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session service not available"))
 	}
 
-	resp, err := sessionSvc.Get(ctx, &session.GetRequest{
+	sessionCtx, err := s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	resp, err := sessionSvc.Get(sessionCtx, &session.GetRequest{
 		AppName:         req.Msg.GetAppName(),
 		UserID:          req.Msg.GetUserId(),
 		SessionID:       req.Msg.GetSessionId(),
@@ -447,9 +453,6 @@ func (s *SessionServiceServer) GetSession(ctx context.Context, req *connect.Requ
 			return nil, connect.NewError(connect.CodeDeadlineExceeded, errors.New(err.Error()))
 		}
 		if strings.Contains(strings.ToLower(err.Error()), "session not found") {
-			if _, authErr := sessionPrincipalFrom(ctx); authErr != nil {
-				return nil, authErr
-			}
 			return nil, sessionNotFound()
 		}
 		return nil, connectx.InternalWith(err)
@@ -485,7 +488,7 @@ func (s *SessionServiceServer) GetSession(ctx context.Context, req *connect.Requ
 
 	// Enrich with invocation status. Events are already loaded, so derive
 	// pending interrupts directly instead of loading them again.
-	wsID, _ := workspace.FromContext(ctx)
+	wsID, _ := workspace.FromContext(sessionCtx)
 	s.enrichInvocationStatus(ctx, wsID, detail.Session)
 	detail.Session.HasPendingInterrupt = len(interrupt.Pending(resp.Session)) > 0
 
@@ -707,6 +710,10 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 	if err := s.authorizeByID(ctx, appName, userID, sessionID); err != nil {
 		return nil, err
 	}
+	ctx, err := s.locateToChange(ctx, appName, userID, sessionID)
+	if err != nil {
+		return nil, err
+	}
 
 	logger := log.FromContext(ctx)
 	wsID, _ := workspace.FromContext(ctx)
@@ -719,7 +726,7 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 		// writes in between on any Pod. A lease that does not come free in
 		// time, as under a run without the opt-in, fails the delete before
 		// anything is deleted.
-		holdCtx, release, held, err := threads.HoldThreadForDelete(ctx, userID, sessionID)
+		holdCtx, release, held, err := threads.HoldThreadForDelete(ctx, wsID, userID, sessionID)
 		if err != nil {
 			logger.Error("holding the AG-UI thread for its delete failed", "session_id", sessionID, "err", err)
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("the thread could not be held for its delete; retry later"))
@@ -756,7 +763,7 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 	}
 
 	// Step 3: Delete the session metadata and events.
-	err := sessionSvc.Delete(ctx, &session.DeleteRequest{
+	err = sessionSvc.Delete(ctx, &session.DeleteRequest{
 		AppName:   appName,
 		UserID:    userID,
 		SessionID: sessionID,
@@ -777,7 +784,7 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 	)
 
 	// Step 4: Notify delete listeners (cron, automation).
-	s.notifySessionDeleted(appName, userID, sessionID)
+	s.notifySessionDeleted(wsID, appName, userID, sessionID)
 	return connect.NewResponse(&agentsv1.DeleteSessionResponse{}), nil
 }
 
@@ -798,6 +805,13 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 	if !hasWorkspace && !auth.IsAdmin(ctx) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("workspace required (set X-Workspace-ID header)"))
+	}
+	if !hasWorkspace {
+		// A reply belongs where the session is, and so does its agent.
+		if ctx, err = s.locate(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId()); err != nil {
+			return nil, err
+		}
+		wsID, _ = workspace.FromContext(ctx)
 	}
 
 	// Session access policy (session_access.go): a turn runs with the
@@ -902,6 +916,10 @@ func (s *SessionServiceServer) UpdateSessionTitle(ctx context.Context, req *conn
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session title store not available"))
 	}
 
+	ctx, err := s.locateToChange(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
 	info, err := titleStore.SetSessionTitle(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId(), title)
 	if err != nil {
 		if errors.Is(err, ErrSessionNotFound) {
@@ -1032,6 +1050,10 @@ func (s *SessionServiceServer) MarkSessionRead(ctx context.Context, req *connect
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session read store not available"))
 	}
 
+	ctx, err := s.locateToChange(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
 	result, err := readStore.MarkRead(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId(), time.Now())
 	if err != nil {
 		if errors.Is(err, ErrSessionNotFound) {
@@ -1208,6 +1230,10 @@ func (s *SessionServiceServer) GenerateSessionTitle(ctx context.Context, req *co
 		}
 	}
 
+	ctx, err := s.locateToChange(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
 	info, generated, err := s.TitleSession(ctx, req.Msg.GetAppName(), req.Msg.GetUserId(), req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err

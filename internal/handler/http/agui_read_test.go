@@ -21,6 +21,7 @@ import (
 	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
 	"go.orx.me/apps/butter/internal/runtime/runlog"
 	"go.orx.me/apps/butter/internal/runtime/runstate"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
@@ -38,7 +39,7 @@ import (
 func newReadHarness(t *testing.T, agents []agentsv1.Agent, models ...string) *detachHarness {
 	t.Helper()
 	d := &detachHarness{
-		a2uiHarness: &a2uiHarness{t: t, backend: openaifake.New(t), sessions: newStoreLikeSessions(), guard: &fakeSessionGuard{}},
+		a2uiHarness: &a2uiHarness{t: t, backend: openaifake.New(t), sessions: sessionmemory.New(), guard: &fakeSessionGuard{}},
 		lease:       newCountingGuard(sessionguard.NewMemory()),
 		invocations: newStatusLog(invocationmemory.New().WithOwner(detachOwner)),
 		runStates:   runstate.NewMemory(time.Minute),
@@ -310,7 +311,7 @@ func TestAGUIRead_AnInterruptTheRunAnswersIsNotOpen(t *testing.T) {
 	body["forwardedProps"].(map[string]any)["butterRun"] = map[string]any{"detach": true}
 	post := d.start("approval", body)
 	publisher.waitStarted(t)
-	st, ok := d.runState("u1:agui-t-form")
+	st, ok := d.runState("ws-a:u1:agui-t-form")
 	if !ok {
 		t.Fatal("no run state while the run runs")
 	}
@@ -572,7 +573,7 @@ type churnSessions struct {
 
 func (s *churnSessions) Get(ctx context.Context, req *adksession.GetRequest) (*adksession.GetResponse, error) {
 	n := s.reads.Add(1)
-	_ = s.runStates.Begin(ctx, req.UserID+":"+req.SessionID,
+	_ = s.runStates.Begin(ctx, "ws-a:"+req.UserID+":"+req.SessionID,
 		runstate.State{RunID: fmt.Sprintf("run-%d", n), InvocationID: fmt.Sprintf("inv-%d", n)})
 	return s.Service.Get(ctx, req)
 }

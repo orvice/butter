@@ -17,6 +17,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/repo/auth"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -107,7 +108,7 @@ func newAGUIRequest(t *testing.T, agentID string, body map[string]any) *http.Req
 func TestAGUIRun_TitlesAnUntitledThreadInTheBackground(t *testing.T) {
 	cases := map[string]func() adksession.Service{
 		// The run creates the thread's session, untitled.
-		"new thread": func() adksession.Service { return newStoreLikeSessions() },
+		"new thread": func() adksession.Service { return sessionmemory.New() },
 		// An earlier run left the thread without a title.
 		"existing untitled thread": func() adksession.Service {
 			return &fakeSessionService{sess: &fakeADKSession{}}
@@ -209,7 +210,7 @@ func TestAGUIRun_StoresATitleOnlyAfterASuccessfulRun(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			sessions := newStoreLikeSessions()
+			sessions := sessionmemory.New()
 			store := &memoryTitleStore{titles: map[string]string{}}
 			titler := application.NewSessionServiceServer()
 			titler.SetSessionService(sessions)
@@ -256,7 +257,7 @@ func TestAGUIRun_NoTitleForATitledThreadOrAFailedRun(t *testing.T) {
 		{
 			name:     "failed run",
 			runner:   &mockRunner{runErr: errors.New("model exploded")},
-			sessions: newStoreLikeSessions(),
+			sessions: sessionmemory.New(),
 			wantType: "RUN_ERROR",
 		},
 	}

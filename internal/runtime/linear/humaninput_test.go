@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	adkrunner "google.golang.org/adk/v2/runner"
-	adksession "google.golang.org/adk/v2/session"
 
 	"go.orx.me/apps/butter/internal/linearapi"
 	"go.orx.me/apps/butter/internal/linearapi/lineartest"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -68,7 +68,7 @@ func workflowFixture(t *testing.T, form *agentsv1.HumanInputForm) (*orchestrator
 	providers := []agentsv1.ModelProvider{{WorkspaceId: "ws-a", Name: "fake", Type: "openai", BaseUrl: backend.URL(),
 		Models: []*agentsv1.ModelConfig{{Name: "drafter"}, {Name: "publisher"}}}}
 	svc, err := runner.NewService(t.Context(), approvalWorkflow(form), providers, nil,
-		nil, nil, nil, adksession.InMemoryService(), nil, nil, adkrunner.PluginConfig{})
+		nil, nil, nil, sessionmemory.New(), nil, nil, adkrunner.PluginConfig{})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

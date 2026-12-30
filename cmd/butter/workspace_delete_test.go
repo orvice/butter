@@ -59,6 +59,9 @@ func TestDeletedWorkspace(t *testing.T) {
 	scene := newScene(t)
 	alice, bob, db := scene.alice, scene.bob, scene.db
 
+	image := strings.Repeat("a", 40<<10)
+	alice.send(t, http.MethodPost, "/api/agui/the-agent", `{"threadId":"image","runId":"r","tools":[],"context":[],"state":{},"forwardedProps":{},"messages":[{"id":"1","role":"user","content":[{"type":"text","text":"hi"},{"type":"image","source":{"type":"data","mimeType":"image/png","value":"`+image+`"}}]}]}`, "application/json")
+
 	// Every table for data of workspaces has some of alice's, or finding none of
 	// it later would mean nothing.
 	rows, err := db.QueryContext(t.Context(), `SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'workspace_id'`)
@@ -88,8 +91,6 @@ func TestDeletedWorkspace(t *testing.T) {
 	bob.ids["user"], bob.ids["workspace"] = bob.user, bob.workspace
 	bobs := bob.view(t)
 
-	image := strings.Repeat("a", 40<<10)
-	alice.send(t, http.MethodPost, "/api/agui/the-agent", `{"threadId":"image","runId":"r","tools":[],"context":[],"state":{},"forwardedProps":{},"messages":[{"id":"1","role":"user","content":[{"type":"text","text":"hi"},{"type":"image","source":{"type":"data","mimeType":"image/png","value":"`+image+`"}}]}]}`, "application/json")
 	token := alice.as(at(t, alice.must(t, "APITokenService/CreateAPIToken", `{"name":"x"}`), "secret"), "")
 	daemon := alice.as(at(t, alice.must(t, "DaemonService/CreateDaemonRuntimeToken", `{"daemon_runtime_id":"the-runtime"}`), "secret"), "")
 

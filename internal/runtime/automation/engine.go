@@ -27,6 +27,7 @@ import (
 	"go.orx.me/apps/butter/internal/notify"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -493,7 +494,7 @@ func (e *Engine) HandleTurn(ctxInfo *agentsv1.ContextInfo, turn *runner.TurnResu
 	if ctxInfo == nil || turn == nil || runErr != nil || turn.Interrupted() {
 		return
 	}
-	e.finalizeWaitingBySession(ctxInfo.GetChannelName(), ctxInfo.GetUserId(), ctxInfo.GetSessionId(),
+	e.finalizeWaitingBySession(ctxInfo.GetWorkspaceId(), ctxInfo.GetChannelName(), ctxInfo.GetUserId(), ctxInfo.GetSessionId(),
 		"completed by session reply", true,
 		func(run *agentsv1.AutomationRun) {
 			run.Status = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SUCCEEDED
@@ -506,9 +507,9 @@ func (e *Engine) HandleTurn(ctxInfo *agentsv1.ContextInfo, turn *runner.TurnResu
 // documented way to abandon its workflow (ADR-0002), so the session's
 // WAITING_INPUT run transitions to CANCELLED — otherwise it waits forever on a
 // session that no longer exists (mirrors cron's HandleSessionDeleted, #132).
-func (e *Engine) HandleSessionDeleted(appName, userID, sessionID string) {
+func (e *Engine) HandleSessionDeleted(workspaceID, appName, userID, sessionID string) {
 	// cleanupSession=false: the session was already deleted; nothing to clean.
-	e.finalizeWaitingBySession(appName, userID, sessionID,
+	e.finalizeWaitingBySession(workspaceID, appName, userID, sessionID,
 		"cancelled by session deletion", false,
 		func(run *agentsv1.AutomationRun) {
 			run.Status = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_CANCELLED
@@ -520,7 +521,7 @@ func (e *Engine) HandleSessionDeleted(appName, userID, sessionID string) {
 // session coordinates: finalize sets the terminal state, then the record is
 // persisted. action names the transition in logs; cleanupSession deletes the
 // now-terminal run's session — pass false when the session is already gone.
-func (e *Engine) finalizeWaitingBySession(appName, userID, sessionID, action string, cleanupSession bool, finalize func(run *agentsv1.AutomationRun)) {
+func (e *Engine) finalizeWaitingBySession(workspaceID, appName, userID, sessionID, action string, cleanupSession bool, finalize func(run *agentsv1.AutomationRun)) {
 	// Automation sessions are the only ones that can carry waiting runs; skip
 	// the repo lookup for ordinary chat traffic.
 	if !strings.HasPrefix(sessionID, automationSessionPrefix) {
@@ -535,6 +536,9 @@ func (e *Engine) finalizeWaitingBySession(appName, userID, sessionID, action str
 	}
 	now := time.Now().UTC()
 	for _, run := range waiting {
+		if run.GetWorkspaceId() != workspaceID {
+			continue // another workspace has a session of this ID
+		}
 		finalize(run)
 		run.FinishedAt = timestamppb.New(now)
 		run.DurationMs = now.Sub(run.GetStartedAt().AsTime()).Milliseconds()
@@ -557,7 +561,7 @@ func (e *Engine) finalizeWaitingBySession(appName, userID, sessionID, action str
 			e.deliver(ctx, a, run)
 		}
 		if cleanupSession {
-			e.cleanupSession(run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
+			e.cleanupSession(run.GetWorkspaceId(), run.GetSessionAppName(), run.GetSessionUserId(), run.GetSessionId())
 		}
 	}
 }
@@ -585,11 +589,11 @@ func (e *Engine) recordResumedOutput(run *agentsv1.AutomationRun, output string)
 
 // cleanupSession deletes a terminal run's per-run session. Failures only log —
 // a leftover session is debris, not an error the run should surface.
-func (e *Engine) cleanupSession(appName, userID, sessionID string) {
+func (e *Engine) cleanupSession(workspaceID, appName, userID, sessionID string) {
 	if e.sessionSvc == nil {
 		return
 	}
-	if err := e.sessionSvc.Delete(e.baseCtx, &session.DeleteRequest{
+	if err := e.sessionSvc.Delete(workspace.WithID(e.baseCtx, workspaceID), &session.DeleteRequest{
 		AppName:   appName,
 		UserID:    userID,
 		SessionID: sessionID,

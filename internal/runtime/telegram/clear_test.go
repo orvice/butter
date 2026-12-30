@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	adkrunner "google.golang.org/adk/v2/runner"
-	adksession "google.golang.org/adk/v2/session"
 
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	"go.orx.me/apps/butter/internal/runtime/pibox"
@@ -37,6 +36,10 @@ func TestClearForgetsTheStoredConversation(t *testing.T) {
 					Name: "pi-coder", AgentId: "pi-coder", WorkspaceId: "ws-a",
 					Type:   agentsv1.AgentType_AGENT_TYPE_PI,
 					Config: &agentsv1.AgentConfig{Pi: &agentsv1.PiAgentConfig{ButterboxId: "box-1", WorkingDir: "projects/demo"}},
+				}, { // a namesake in another workspace
+					Name: "pi-coder", AgentId: "pi-coder", WorkspaceId: "ws-b",
+					Type:   agentsv1.AgentType_AGENT_TYPE_PI,
+					Config: &agentsv1.AgentConfig{Pi: &agentsv1.PiAgentConfig{ButterboxId: "box-2"}},
 				}}, nil, nil, nil, nil, nil,
 				store, nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil,
 				&internalagent.BoxAgentBuilders{Pi: pibox.AgentBuilder(telegramPiFactory{client: box})},
@@ -65,12 +68,12 @@ func TestClearForgetsTheStoredConversation(t *testing.T) {
 			}
 			holders := func() []string {
 				t.Helper()
-				resp, err := store.List(t.Context(), &adksession.ListRequest{})
+				sessions, err := store.ListByWorkspace(t.Context(), "ws-a", "", "")
 				if err != nil {
 					t.Fatal(err)
 				}
 				out := []string{}
-				for _, s := range resp.Sessions {
+				for _, s := range sessions {
 					out = append(out, s.UserID())
 				}
 				return out

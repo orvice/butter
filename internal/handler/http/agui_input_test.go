@@ -15,6 +15,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/internal/userinput"
+	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -355,7 +356,7 @@ func TestAGUIRun_ImageReachesTheModelAndTheHistory(t *testing.T) {
 	}
 
 	events := func() int {
-		resp, err := h.sessions.Get(t.Context(), &adksession.GetRequest{AppName: aguiAppName, UserID: "u1", SessionID: "agui-t-img"})
+		resp, err := h.sessions.Get(wsctx.WithID(t.Context(), "ws-a"), &adksession.GetRequest{AppName: aguiAppName, UserID: "u1", SessionID: "agui-t-img"})
 		if err != nil {
 			t.Fatal(err)
 		}

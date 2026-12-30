@@ -147,8 +147,8 @@ func TestDeleteSession_NotifiesListenersAfterCleanup(t *testing.T) {
 	svc.SetInvocationRepo(invRepo)
 
 	var got []deletedCoords
-	svc.AddSessionDeleteListener(func(appName, userID, sessionID string) {
-		got = append(got, deletedCoords{appName, userID, sessionID})
+	svc.AddSessionDeleteListener(func(workspaceID, appName, userID, sessionID string) {
+		got = append(got, deletedCoords{workspaceID, appName, userID, sessionID})
 	})
 
 	wsID := "ws-test"
@@ -177,7 +177,7 @@ func TestDeleteSession_NotifiesListenersAfterCleanup(t *testing.T) {
 		t.Fatalf("DeleteSession: %v", err)
 	}
 
-	want := deletedCoords{"web-chat", "user-1", "sess-1"}
+	want := deletedCoords{wsID, "web-chat", "user-1", "sess-1"}
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("listener calls = %+v, want exactly one with %+v", got, want)
 	}
@@ -207,7 +207,7 @@ func TestDeleteSession_SessionDeleteFailure_NoListenerNotification(t *testing.T)
 	}
 
 	calls := 0
-	svc.AddSessionDeleteListener(func(_, _, _ string) { calls++ })
+	svc.AddSessionDeleteListener(func(_, _, _, _ string) { calls++ })
 
 	ctx := testContextWithUser(wsID, "user-1")
 	_, err := svc.DeleteSession(ctx, connect.NewRequest(&agentsv1.DeleteSessionRequest{

@@ -55,7 +55,7 @@ func TestEraseWorkspace(t *testing.T) {
 		for table, where := range map[string]string{
 			"workspaces": "id = $1", "api_tokens": "workspace_id = $1", "invocations": "workspace_id = $1", "adk_sessions": "workspace_id = $1",
 			"skills": "workspace_id = $1", "agent_file_spaces": "workspace_id = $1", "workspace_deletions": "id = $1",
-			"adk_events": "session_id = 'session of ' || $1", "adk_blobs": "session_id = 'session of ' || $1",
+			"adk_events": "workspace_id = $1", "adk_blobs": "workspace_id = $1",
 		} {
 			var n int
 			must(db.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE `+where, id).Scan(&n))
@@ -73,7 +73,7 @@ func TestEraseWorkspace(t *testing.T) {
 		must(err)
 		must(st.tokenRepo.Create(ctx, &agentsv1.APIToken{Id: "token of " + id, WorkspaceId: id, CreatedAt: timestamppb.Now()}, "hash of "+id))
 		must(st.invRepo.Save(ctx, run("run in "+id, id)))
-		created, err := st.sessions.Create(workspace.WithID(ctx, id), &session.CreateRequest{AppName: "api", UserID: "u", SessionID: "session of " + id})
+		created, err := st.sessions.Create(workspace.WithID(ctx, id), &session.CreateRequest{AppName: "api", UserID: "u", SessionID: "main"})
 		must(err)
 		image := session.NewEvent(ctx, "i")
 		image.Content = genai.NewContentFromBytes(bytes.Repeat([]byte{1}, 20<<10), "image/png", genai.RoleUser)

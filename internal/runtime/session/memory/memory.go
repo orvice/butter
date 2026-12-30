@@ -23,7 +23,7 @@ import (
 )
 
 // conversation keys events, which every holder of a session ID shares.
-type conversation struct{ appName, sessionID string }
+type conversation struct{ workspaceID, appName, sessionID string }
 
 type sessionKey struct {
 	conversation
@@ -54,8 +54,13 @@ func New() *Store {
 	return &Store{sessions: map[sessionKey]*sessionRow{}, events: map[conversation][]eventRow{}}
 }
 
-func keyOf(appName, userID, sessionID string) sessionKey {
-	return sessionKey{conversation{appName, sessionID}, userID}
+func conversationOf(ctx context.Context, appName, sessionID string) conversation {
+	workspaceID, _ := workspace.FromContext(ctx)
+	return conversation{workspaceID, appName, sessionID}
+}
+
+func keyOf(ctx context.Context, appName, userID, sessionID string) sessionKey {
+	return sessionKey{conversationOf(ctx, appName, sessionID), userID}
 }
 
 func (k sessionKey) notFound() error {
@@ -71,16 +76,15 @@ func (s *Store) Create(ctx context.Context, req *session.CreateRequest) (*sessio
 	if err != nil {
 		return nil, err
 	}
-	wsID, _ := workspace.FromContext(ctx)
 	shared := sessionshare.Allowed(ctx)
-	key := keyOf(req.AppName, req.UserID, id)
+	key := keyOf(ctx, req.AppName, req.UserID, id)
 	row := &sessionRow{
 		record: sessionstore.Record{
 			SessionID:      id,
 			AppName:        req.AppName,
 			UserID:         req.UserID,
 			LastUpdateTime: time.Now(),
-			WorkspaceID:    wsID,
+			WorkspaceID:    key.workspaceID,
 		},
 		state:     state,
 		exclusive: !shared,
@@ -104,8 +108,8 @@ func (s *Store) Create(ctx context.Context, req *session.CreateRequest) (*sessio
 	return &session.CreateResponse{Session: sess}, nil
 }
 
-func (s *Store) Get(_ context.Context, req *session.GetRequest) (*session.GetResponse, error) {
-	key := keyOf(req.AppName, req.UserID, req.SessionID)
+func (s *Store) Get(ctx context.Context, req *session.GetRequest) (*session.GetResponse, error) {
+	key := keyOf(ctx, req.AppName, req.UserID, req.SessionID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	row, ok := s.sessions[key]
@@ -180,8 +184,8 @@ func (s *Store) list(match func(*sessionstore.Record) bool) ([]session.Session, 
 	return out, nil
 }
 
-func (s *Store) Delete(_ context.Context, req *session.DeleteRequest) error {
-	key := keyOf(req.AppName, req.UserID, req.SessionID)
+func (s *Store) Delete(ctx context.Context, req *session.DeleteRequest) error {
+	key := keyOf(ctx, req.AppName, req.UserID, req.SessionID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, key)
@@ -189,8 +193,8 @@ func (s *Store) Delete(_ context.Context, req *session.DeleteRequest) error {
 	return nil
 }
 
-func (s *Store) DeleteConversation(_ context.Context, appName, sessionID string) error {
-	conv := conversation{appName, sessionID}
+func (s *Store) DeleteConversation(ctx context.Context, appName, sessionID string) error {
+	conv := conversationOf(ctx, appName, sessionID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for key := range s.sessions {
@@ -202,7 +206,7 @@ func (s *Store) DeleteConversation(_ context.Context, appName, sessionID string)
 	return nil
 }
 
-func (s *Store) AppendEvent(_ context.Context, sess session.Session, evt *session.Event) error {
+func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *session.Event) error {
 	now := time.Now()
 	if evt.Timestamp.IsZero() {
 		evt.Timestamp = now
@@ -218,7 +222,8 @@ func (s *Store) AppendEvent(_ context.Context, sess session.Session, evt *sessio
 	if err != nil {
 		return err
 	}
-	key := keyOf(sess.AppName(), sess.UserID(), sess.ID())
+	key := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
+	key.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
 
 	s.mu.Lock()
 	rows := s.events[key.conversation]
@@ -245,16 +250,16 @@ func (s *Store) CountSessions(context.Context) (int64, error) {
 	return int64(len(s.sessions)), nil
 }
 
-func (s *Store) SetSessionTitle(_ context.Context, appName, userID, sessionID, title string) (sessionstore.Record, error) {
-	record, _, err := s.update(appName, userID, sessionID, func(row *sessionRow) bool {
+func (s *Store) SetSessionTitle(ctx context.Context, appName, userID, sessionID, title string) (sessionstore.Record, error) {
+	record, _, err := s.update(keyOf(ctx, appName, userID, sessionID), func(row *sessionRow) bool {
 		row.record.Title = title
 		return true
 	})
 	return record, err
 }
 
-func (s *Store) SetSessionTitleIfEmpty(_ context.Context, appName, userID, sessionID, title string) (sessionstore.Record, bool, error) {
-	return s.update(appName, userID, sessionID, func(row *sessionRow) bool {
+func (s *Store) SetSessionTitleIfEmpty(ctx context.Context, appName, userID, sessionID, title string) (sessionstore.Record, bool, error) {
+	return s.update(keyOf(ctx, appName, userID, sessionID), func(row *sessionRow) bool {
 		legacy, ok := row.state["title"]
 		if row.record.Title != "" || (ok && string(legacy) != "null" && string(legacy) != `""`) {
 			return false
@@ -264,29 +269,43 @@ func (s *Store) SetSessionTitleIfEmpty(_ context.Context, appName, userID, sessi
 	})
 }
 
-func (s *Store) MarkRead(_ context.Context, appName, userID, sessionID string, readAt time.Time) (sessionstore.Record, error) {
-	record, _, err := s.update(appName, userID, sessionID, func(row *sessionRow) bool {
+func (s *Store) MarkRead(ctx context.Context, appName, userID, sessionID string, readAt time.Time) (sessionstore.Record, error) {
+	record, _, err := s.update(keyOf(ctx, appName, userID, sessionID), func(row *sessionRow) bool {
 		row.record.LastReadAt = &readAt
 		return true
 	})
 	return record, err
 }
 
-func (s *Store) GetWorkspaceID(_ context.Context, appName, userID, sessionID string) (string, error) {
-	key := keyOf(appName, userID, sessionID)
+func (s *Store) GetWorkspaceID(ctx context.Context, appName, userID, sessionID string) (string, error) {
+	key := keyOf(ctx, appName, userID, sessionID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	row, ok := s.sessions[key]
-	if !ok {
+	if _, ok := s.sessions[key]; ok {
+		return key.workspaceID, nil
+	}
+	if key.workspaceID != "" {
 		return "", key.notFound()
 	}
-	return row.record.WorkspaceID, nil
+	found := ""
+	for other := range s.sessions {
+		if other.appName != appName || other.userID != userID || other.sessionID != sessionID {
+			continue
+		}
+		if found != "" {
+			return "", fmt.Errorf("%w: %s/%s/%s", sessionstore.ErrSeveralWorkspaces, appName, userID, sessionID)
+		}
+		found = other.workspaceID
+	}
+	if found == "" {
+		return "", key.notFound()
+	}
+	return found, nil
 }
 
 // update runs change on a session under the write lock and returns the record
 // as it is afterwards, with what change reported.
-func (s *Store) update(appName, userID, sessionID string, change func(*sessionRow) bool) (sessionstore.Record, bool, error) {
-	key := keyOf(appName, userID, sessionID)
+func (s *Store) update(key sessionKey, change func(*sessionRow) bool) (sessionstore.Record, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	row, ok := s.sessions[key]

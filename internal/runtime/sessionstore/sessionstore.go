@@ -5,11 +5,14 @@ package sessionstore
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"sync"
 	"time"
 
 	"google.golang.org/adk/v2/session"
+
+	"go.orx.me/apps/butter/internal/workspace"
 )
 
 // ErrSessionNotFound is wrapped into errors returned when a session addressed
@@ -17,9 +20,20 @@ import (
 // It is ADK's own error, which ADK asks of every session service.
 var ErrSessionNotFound = session.ErrNotFound
 
+// ErrSeveralWorkspaces reports that a session ID names a session in more than
+// one workspace, and the context says none of them.
+var ErrSeveralWorkspaces = errors.New("session id is in use in several workspaces")
+
 // Store persists sessions. Events are kept per (app_name, session_id), not per
 // user, so Create refuses a session ID another user holds unless the context
 // allows sharing (see sessionshare).
+//
+// Each workspace has session IDs of its own, and so do sessions outside of any.
+// A method that takes a session's ID means the one in the context's workspace,
+// or outside of any if the context has none. AppendEvent takes the session
+// itself, which knows its workspace (see WorkspaceOf). The MongoDB backend is the
+// exception: there an ID exists once for all workspaces, and is found from any,
+// so a caller has to compare GetWorkspaceID with the workspace it works for.
 //
 // State comes back as plain maps and slices, with whole numbers as int: Context
 // Guard and ADK read a number only as an int or a float64.
@@ -46,7 +60,9 @@ type Store interface {
 	// to one user and one app when userID or appName is set.
 	ListByWorkspace(ctx context.Context, workspaceID, userID, appName string) ([]session.Session, error)
 	// GetWorkspaceID returns the session's workspace, empty for a session
-	// created without one.
+	// created without one. For a context without a workspace it looks in all of
+	// them: it prefers the session outside of any, and fails with
+	// ErrSeveralWorkspaces if there are only several others.
 	GetWorkspaceID(ctx context.Context, appName, userID, sessionID string) (string, error)
 }
 
@@ -106,6 +122,16 @@ func (s *Session) Title() string { return s.record.Title }
 
 // WorkspaceID returns the owning workspace. Empty for legacy sessions.
 func (s *Session) WorkspaceID() string { return s.record.WorkspaceID }
+
+// WorkspaceOf returns the workspace that has sess: its own, whatever the
+// context says, or the context's for a session that no backend handed out.
+func WorkspaceOf(ctx context.Context, sess session.Session) string {
+	if own, ok := sess.(*Session); ok {
+		return own.WorkspaceID()
+	}
+	workspaceID, _ := workspace.FromContext(ctx)
+	return workspaceID
+}
 
 // LastReadAt returns when the session owner last marked the session read.
 // Nil means never read.

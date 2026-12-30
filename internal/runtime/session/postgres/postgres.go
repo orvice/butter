@@ -50,15 +50,38 @@ func New(client *ent.Client, objects objectstore.Store) *Store {
 // that create or expire sessions of the conversation conversationLock names.
 const lockConversation = `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`
 
-func conversationLock(appName, sessionID string) string {
-	return "session " + appName + "/" + sessionID
+// conversation is what the holders of a session ID share.
+type conversation struct{ workspaceID, appName, sessionID string }
+
+func conversationOf(ctx context.Context, appName, sessionID string) conversation {
+	workspaceID, _ := workspace.FromContext(ctx)
+	return conversation{workspaceID, appName, sessionID}
+}
+
+func (c conversation) lock() string {
+	return "session " + c.workspaceID + "/" + c.appName + "/" + c.sessionID
+}
+
+func (c conversation) sessions() predicate.Session {
+	return entsession.And(entsession.WorkspaceID(c.workspaceID), entsession.AppName(c.appName), entsession.SessionID(c.sessionID))
+}
+
+func (c conversation) events() predicate.SessionEvent {
+	return entevent.And(entevent.WorkspaceID(c.workspaceID), entevent.AppName(c.appName), entevent.SessionID(c.sessionID))
 }
 
 // key addresses one user's session.
-type key struct{ appName, userID, sessionID string }
+type key struct {
+	conversation
+	userID string
+}
+
+func keyOf(ctx context.Context, appName, userID, sessionID string) key {
+	return key{conversationOf(ctx, appName, sessionID), userID}
+}
 
 func (k key) match() predicate.Session {
-	return entsession.And(entsession.AppName(k.appName), entsession.UserID(k.userID), entsession.SessionID(k.sessionID))
+	return entsession.And(k.sessions(), entsession.UserID(k.userID))
 }
 
 func (k key) error(op string, err error) error {
@@ -101,22 +124,21 @@ func (s *Store) Create(ctx context.Context, req *session.CreateRequest) (*sessio
 	if id == "" {
 		id = uuid.NewString()
 	}
-	k := key{req.AppName, req.UserID, id}
+	k := keyOf(ctx, req.AppName, req.UserID, id)
 	state, err := encodeState(req.State)
 	if err != nil {
 		return nil, err
 	}
-	workspaceID, _ := workspace.FromContext(ctx)
 	shared := sessionshare.Allowed(ctx)
 
 	var row *ent.Session
 	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		// Two users creating one session ID each see only what is committed,
 		// so without taking turns both could find it free.
-		if _, err := tx.ExecContext(ctx, lockConversation, conversationLock(k.appName, id)); err != nil {
+		if _, err := tx.ExecContext(ctx, lockConversation, k.lock()); err != nil {
 			return err
 		}
-		others := []predicate.Session{entsession.AppName(k.appName), entsession.SessionID(id), entsession.UserIDNEQ(k.userID)}
+		others := []predicate.Session{k.sessions(), entsession.UserIDNEQ(k.userID)}
 		if shared {
 			others = append(others, entsession.Exclusive(true))
 		}
@@ -129,7 +151,7 @@ func (s *Store) Create(ctx context.Context, req *session.CreateRequest) (*sessio
 		}
 		row, err = tx.Session.Create().
 			SetAppName(k.appName).SetUserID(k.userID).SetSessionID(id).
-			SetWorkspaceID(workspaceID).
+			SetWorkspaceID(k.workspaceID).
 			SetState(state).
 			SetExclusive(!shared).
 			SetLastUpdateTime(time.Now()).
@@ -155,7 +177,8 @@ func (s *Store) find(ctx context.Context, op string, k key) (*ent.Session, error
 }
 
 func (s *Store) Get(ctx context.Context, req *session.GetRequest) (*session.GetResponse, error) {
-	row, err := s.find(ctx, "loading", key{req.AppName, req.UserID, req.SessionID})
+	k := keyOf(ctx, req.AppName, req.UserID, req.SessionID)
+	row, err := s.find(ctx, "loading", k)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +188,7 @@ func (s *Store) Get(ctx context.Context, req *session.GetRequest) (*session.GetR
 	}
 	var events []*session.Event
 	if !req.ExcludeEvents {
-		if events, err = s.events(ctx, req); err != nil {
+		if events, err = s.events(ctx, k.conversation, req); err != nil {
 			return nil, err
 		}
 	}
@@ -174,9 +197,8 @@ func (s *Store) Get(ctx context.Context, req *session.GetRequest) (*session.GetR
 
 // events returns the conversation in time order. Events of the same
 // microsecond keep the order they were appended in.
-func (s *Store) events(ctx context.Context, req *session.GetRequest) ([]*session.Event, error) {
-	query := s.client.SessionEvent.Query().
-		Where(entevent.AppName(req.AppName), entevent.SessionID(req.SessionID))
+func (s *Store) events(ctx context.Context, c conversation, req *session.GetRequest) ([]*session.Event, error) {
+	query := s.client.SessionEvent.Query().Where(c.events())
 	if !req.After.IsZero() {
 		query.Where(entevent.TimestampGTE(req.After))
 	}
@@ -263,31 +285,32 @@ func (s *Store) list(ctx context.Context, where ...predicate.Session) ([]session
 // Delete removes the sessions before the events: an append holds its session's
 // row, so its event is either committed by then and deleted, or refused.
 func (s *Store) Delete(ctx context.Context, req *session.DeleteRequest) error {
-	k := key{req.AppName, req.UserID, req.SessionID}
-	if err := s.delete(ctx, req.AppName, req.SessionID, k.match()); err != nil {
+	k := keyOf(ctx, req.AppName, req.UserID, req.SessionID)
+	if err := s.delete(ctx, k.conversation, k.match()); err != nil {
 		return k.error("deleting", err)
 	}
 	return nil
 }
 
 func (s *Store) DeleteConversation(ctx context.Context, appName, sessionID string) error {
-	if err := s.delete(ctx, appName, sessionID, entsession.And(entsession.AppName(appName), entsession.SessionID(sessionID))); err != nil {
+	c := conversationOf(ctx, appName, sessionID)
+	if err := s.delete(ctx, c, c.sessions()); err != nil {
 		return fmt.Errorf("deleting conversation %s/%s: %w", appName, sessionID, err)
 	}
 	return nil
 }
 
-func (s *Store) delete(ctx context.Context, appName, sessionID string, holders predicate.Session) error {
+func (s *Store) delete(ctx context.Context, c conversation, holders predicate.Session) error {
 	return postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		if _, err := tx.Session.Delete().Where(holders).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := tx.SessionEvent.Delete().Where(entevent.AppName(appName), entevent.SessionID(sessionID)).Exec(ctx); err != nil {
+		if _, err := tx.SessionEvent.Delete().Where(c.events()).Exec(ctx); err != nil {
 			return err
 		}
 		// Those of an upload in progress expire on their own.
 		return tx.SessionBlob.Update().
-			Where(entblob.AppName(appName), entblob.SessionID(sessionID), entblob.DeleteAfterIsNil()).
+			Where(entblob.WorkspaceID(c.workspaceID), entblob.AppName(c.appName), entblob.SessionID(c.sessionID), entblob.DeleteAfterIsNil()).
 			SetDeleteAfter(time.Now()).
 			Exec(ctx)
 	})
@@ -310,7 +333,8 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 	if err != nil {
 		return err
 	}
-	k := key{sess.AppName(), sess.UserID(), sess.ID()}
+	k := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
+	k.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
 	if len(blobs) > 0 {
 		if err := s.upload(ctx, k, blobs); err != nil {
 			return k.error("appending an event to", err)
@@ -333,7 +357,7 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 			return sessionstore.ErrSessionNotFound
 		}
 		create := tx.SessionEvent.Create().
-			SetAppName(k.appName).SetSessionID(k.sessionID).
+			SetWorkspaceID(k.workspaceID).SetAppName(k.appName).SetSessionID(k.sessionID).
 			SetTimestamp(evt.Timestamp).SetEvent(encoded)
 		if len(blobs) > 0 {
 			if err := claim(ctx, tx, blobs); err != nil {
@@ -377,11 +401,11 @@ func (s *Store) update(ctx context.Context, op string, k key, change func(*ent.S
 }
 
 func (s *Store) SetSessionTitle(ctx context.Context, appName, userID, sessionID, title string) (sessionstore.Record, error) {
-	return s.update(ctx, "titling", key{appName, userID, sessionID}, func(u *ent.SessionUpdateOne) { u.SetTitle(title) })
+	return s.update(ctx, "titling", keyOf(ctx, appName, userID, sessionID), func(u *ent.SessionUpdateOne) { u.SetTitle(title) })
 }
 
 func (s *Store) SetSessionTitleIfEmpty(ctx context.Context, appName, userID, sessionID, title string) (sessionstore.Record, bool, error) {
-	k := key{appName, userID, sessionID}
+	k := keyOf(ctx, appName, userID, sessionID)
 	record, err := s.update(ctx, "titling", k, func(u *ent.SessionUpdateOne) {
 		u.SetTitle(title).Where(entsession.Title(""), func(sel *sql.Selector) {
 			sel.Where(sql.ExprP(`COALESCE(state->>'title', '') = ''`))
@@ -400,14 +424,25 @@ func (s *Store) SetSessionTitleIfEmpty(ctx context.Context, appName, userID, ses
 }
 
 func (s *Store) MarkRead(ctx context.Context, appName, userID, sessionID string, readAt time.Time) (sessionstore.Record, error) {
-	return s.update(ctx, "marking read", key{appName, userID, sessionID}, func(u *ent.SessionUpdateOne) { u.SetLastReadAt(readAt) })
+	return s.update(ctx, "marking read", keyOf(ctx, appName, userID, sessionID), func(u *ent.SessionUpdateOne) { u.SetLastReadAt(readAt) })
 }
 
 func (s *Store) GetWorkspaceID(ctx context.Context, appName, userID, sessionID string) (string, error) {
-	k := key{appName, userID, sessionID}
-	id, err := s.client.Session.Query().Where(k.match()).Select(entsession.FieldWorkspaceID).String(ctx)
-	if err != nil {
-		return "", k.error("looking up the workspace of", err)
+	k := keyOf(ctx, appName, userID, sessionID)
+	query := s.client.Session.Query().Where(entsession.AppName(appName), entsession.UserID(userID), entsession.SessionID(sessionID))
+	if k.workspaceID != "" {
+		query.Where(entsession.WorkspaceID(k.workspaceID))
 	}
-	return id, nil
+	// The empty one comes first.
+	ids, err := query.Order(entsession.ByWorkspaceID()).Limit(2).Select(entsession.FieldWorkspaceID).Strings(ctx)
+	switch {
+	case err != nil:
+	case len(ids) == 0:
+		err = sessionstore.ErrSessionNotFound
+	case len(ids) > 1 && ids[0] != "":
+		err = sessionstore.ErrSeveralWorkspaces
+	default:
+		return ids[0], nil
+	}
+	return "", k.error("looking up the workspace of", err)
 }

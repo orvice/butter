@@ -39,6 +39,7 @@ type fakeAgentRunner struct {
 
 type fakeAgentCall struct {
 	agentName string
+	workspace string
 	sessionID string
 	shared    bool // the turn may join a session ID other users hold
 	model     string
@@ -70,7 +71,7 @@ func (r *fakeAgentRunner) RunTurnSSE(ctx context.Context, agentName string, part
 		text = parts[0].Text
 	}
 	r.calls = append(r.calls, fakeAgentCall{
-		agentName: agentName, sessionID: ctxInfo.GetSessionId(), model: model, text: text,
+		agentName: agentName, workspace: ctxInfo.GetWorkspaceId(), sessionID: ctxInfo.GetSessionId(), model: model, text: text,
 		shared: sessionshare.Allowed(ctx),
 	})
 	if r.failErr != nil {
@@ -167,7 +168,7 @@ func TestOneAcceptedUpdateReachesTheAgentOnceAndRepliesInTheTopic(t *testing.T) 
 		t.Fatalf("agent invoked %d times, want exactly once", len(fx.agents.calls))
 	}
 	call := fx.agents.calls[0]
-	if call.agentName != "Support Agent" || call.text != "hello" {
+	if call.agentName != "Support Agent" || call.workspace != "ws-a" || call.text != "hello" {
 		t.Errorf("unexpected invocation: %+v", call)
 	}
 	// Every member of a Destination holds its session ID, so the turn must

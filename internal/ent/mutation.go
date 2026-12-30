@@ -23562,6 +23562,7 @@ type SessionBlobMutation struct {
 	op            Op
 	typ           string
 	id            *string
+	workspace_id  *string
 	app_name      *string
 	session_id    *string
 	size          *int
@@ -23675,6 +23676,42 @@ func (m *SessionBlobMutation) IDs(ctx context.Context) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *SessionBlobMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *SessionBlobMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the SessionBlob entity.
+// If the SessionBlob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionBlobMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *SessionBlobMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
 }
 
 // SetAppName sets the "app_name" field.
@@ -23888,7 +23925,10 @@ func (m *SessionBlobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionBlobMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
+	if m.workspace_id != nil {
+		fields = append(fields, sessionblob.FieldWorkspaceID)
+	}
 	if m.app_name != nil {
 		fields = append(fields, sessionblob.FieldAppName)
 	}
@@ -23909,6 +23949,8 @@ func (m *SessionBlobMutation) Fields() []string {
 // schema.
 func (m *SessionBlobMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case sessionblob.FieldWorkspaceID:
+		return m.WorkspaceID()
 	case sessionblob.FieldAppName:
 		return m.AppName()
 	case sessionblob.FieldSessionID:
@@ -23926,6 +23968,8 @@ func (m *SessionBlobMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *SessionBlobMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case sessionblob.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
 	case sessionblob.FieldAppName:
 		return m.OldAppName(ctx)
 	case sessionblob.FieldSessionID:
@@ -23943,6 +23987,13 @@ func (m *SessionBlobMutation) OldField(ctx context.Context, name string) (ent.Va
 // type.
 func (m *SessionBlobMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case sessionblob.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
 	case sessionblob.FieldAppName:
 		v, ok := value.(string)
 		if !ok {
@@ -24044,6 +24095,9 @@ func (m *SessionBlobMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *SessionBlobMutation) ResetField(name string) error {
 	switch name {
+	case sessionblob.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
 	case sessionblob.FieldAppName:
 		m.ResetAppName()
 		return nil
@@ -24114,6 +24168,7 @@ type SessionEventMutation struct {
 	op            Op
 	typ           string
 	id            *int
+	workspace_id  *string
 	app_name      *string
 	session_id    *string
 	timestamp     *time.Time
@@ -24223,6 +24278,42 @@ func (m *SessionEventMutation) IDs(ctx context.Context) ([]int, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *SessionEventMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *SessionEventMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the SessionEvent entity.
+// If the SessionEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionEventMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *SessionEventMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
 }
 
 // SetAppName sets the "app_name" field.
@@ -24483,7 +24574,10 @@ func (m *SessionEventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionEventMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
+	if m.workspace_id != nil {
+		fields = append(fields, sessionevent.FieldWorkspaceID)
+	}
 	if m.app_name != nil {
 		fields = append(fields, sessionevent.FieldAppName)
 	}
@@ -24507,6 +24601,8 @@ func (m *SessionEventMutation) Fields() []string {
 // schema.
 func (m *SessionEventMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case sessionevent.FieldWorkspaceID:
+		return m.WorkspaceID()
 	case sessionevent.FieldAppName:
 		return m.AppName()
 	case sessionevent.FieldSessionID:
@@ -24526,6 +24622,8 @@ func (m *SessionEventMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *SessionEventMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case sessionevent.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
 	case sessionevent.FieldAppName:
 		return m.OldAppName(ctx)
 	case sessionevent.FieldSessionID:
@@ -24545,6 +24643,13 @@ func (m *SessionEventMutation) OldField(ctx context.Context, name string) (ent.V
 // type.
 func (m *SessionEventMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case sessionevent.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
 	case sessionevent.FieldAppName:
 		v, ok := value.(string)
 		if !ok {
@@ -24638,6 +24743,9 @@ func (m *SessionEventMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *SessionEventMutation) ResetField(name string) error {
 	switch name {
+	case sessionevent.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
 	case sessionevent.FieldAppName:
 		m.ResetAppName()
 		return nil

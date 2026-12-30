@@ -545,8 +545,8 @@ The header is required for most methods on these app-facing services:
 
 The header is not required for `AuthService`, `WorkspaceService`,
 or `DashboardService`. `SessionService` creates, reads, lists,
-and deletes sessions by `app_name` + `user_id` + `session_id`; without the
-header a caller reaches only their own sessions (see
+and deletes sessions by workspace, `app_name`, `user_id` and `session_id`;
+without the header a caller reaches only their own sessions (see
 [Session access](#session-access)). `ReplySession` requires `X-Workspace-ID`,
 except from a global admin. `GlobalMCPServerService` list/create/update/delete are
 global/admin operations; `InstallGlobalMCPServer` installs into the current
@@ -785,16 +785,18 @@ the stream and return a normal status with `{"error": "…"}`.
 
 `threadId` is **not** used as a session ID directly. The server-side session is
 authoritative (AG-UI "stateful" mode) and is derived as `agui-{threadId}`, scoped
-to the authenticated user. Consequences:
+to the workspace and the authenticated user. All API tokens of a workspace count
+as one user. Consequences:
 
 - Only the **trailing user message** of `messages` is sent to the agent, its
   text and images (see [Message content](#message-content)). The rest is the
   client's own history; replaying it would duplicate the conversation.
-- A `threadId` belongs to whoever first ran it, in the workspace they ran it in.
-  A run on a `threadId` another user holds, or on your own thread from another
-  workspace, is refused **before the stream opens** with `403` and
-  `{"error": "threadId is not available; start a new thread"}`; nothing runs.
-  Generate a fresh `threadId` (a UUID) for every new thread.
+- Within a workspace, a `threadId` belongs to whoever first ran it. A run on a
+  `threadId` another user holds is refused **before the stream opens** with `403`
+  and `{"error": "threadId is not available; start a new thread"}`; nothing runs.
+  Generate a fresh `threadId` (a UUID) for every new thread. The same `threadId`
+  in another workspace is another thread. (With the MongoDB backend it is refused
+  there as well.)
 - A thread stays with the agent it was first run with, so one thread's history
   is one agent's. A run on it through another agent's route is refused **before
   the stream opens** with `403` and
@@ -803,7 +805,7 @@ to the authenticated user. Consequences:
   existed records no agent and still runs with any agent.
 
 Turns on one session are serialized **across the whole fleet**: a Redis lease
-per `(caller, threadId)` admits one run at a time, on any Pod (without Redis,
+per `(workspace, caller, threadId)` admits one run at a time, on any Pod (without Redis,
 an in-process lease does the same within the one process). While a run is in
 flight, a second `POST` for the same thread is rejected **before the stream
 opens** with `409 Conflict` and `{"error": "…"}` — retry after the current run
@@ -878,7 +880,8 @@ client leaves, with a Butter extension next to `butterA2UI`:
   the same one.
 - **Invocation record.** A detached run has its own
   [Invocation](#invocation-object), with `source` `agui-detached`, `app_name`
-  `agui` and the thread-scoped `request_id` `agui:{user}:agui-{threadId}:{runId}`.
+  `agui` and the thread-scoped `request_id`
+  `agui:{workspace}:{user}:agui-{threadId}:{runId}`.
   It goes `QUEUED` → `RUNNING` → `SUCCEEDED`, `FAILED` or `CANCELLED`.
   `CANCELLED` means a person stopped the run (see
   [Stopping a run](#stopping-a-run)). Every operational end is `FAILED`, with
@@ -1216,8 +1219,8 @@ needs the thread's **UI binding**: a session created by the AG-UI endpoint is
 bound to its creator's principal, workspace, `agent_id` and `threadId`. A
 session created before A2UI existed has no binding: the run is plain text chat
 and no UI is exposed or accepted. Reusing a bound `threadId` under another
-workspace or agent is refused before the stream opens (see
-[Sessions](#sessions)).
+agent is refused before the stream opens, and under another workspace it is
+another thread (see [Sessions](#sessions)).
 
 **Events.** Each A2UI message arrives as one AG-UI `CUSTOM` event named
 `butter.a2ui`:
@@ -1398,7 +1401,7 @@ instead:
 
 | Status | `code` | When |
 |---|---|---|
-| `400` | `form_unknown` | unknown, forged or expired form (wrong token, surface or interrupt, or a thread without a UI binding); another user's, workspace's or agent's thread is refused earlier with `403` (see [Sessions](#sessions)) |
+| `400` | `form_unknown` | unknown, forged or expired form (wrong token, surface or interrupt, a thread without a UI binding, or a thread of another workspace); another user's or agent's thread is refused earlier with `403` (see [Sessions](#sessions)) |
 | `409` | `form_answered` | the form was already submitted |
 | `409` | `form_stale` | `revision` is not the form's current one |
 | `422` | `form_invalid` | invalid values, listed per field: `{"error": "…", "code": "form_invalid", "fieldErrors": {"reason": "must be at most 200 characters"}}` |
@@ -3959,7 +3962,8 @@ would show up among that user's own. `InvokeAgent` and `StreamAgent` follow the
 same rules.
 
 `ListSessions` (without `workspace_scoped`) applies the same rules: with
-`X-Workspace-ID` it returns only that workspace's sessions; a member who
+`X-Workspace-ID` it returns only that workspace's sessions, to a global admin
+too, who gets those of all workspaces without the header. A member who
 leaves `user_id` empty gets their own sessions, and one who names another
 person gets `permission_denied`. With `workspace_scoped: true` a person
 always gets their own sessions; admins and API tokens may name any
@@ -3983,8 +3987,29 @@ signed-in person who leaves `user_id` empty acts as themselves.
 `UpdateSessionTitle`, `GenerateSessionTitle`, and `MarkSessionRead` act only
 on the caller's own sessions (global admins excepted).
 
-Within one `app_name`, a `session_id` belongs to the user who created it.
-Creating a session, or starting a turn (`ReplySession`, `StreamAgent`,
+Each workspace has session IDs of its own: the same `app_name`, `user_id` and
+`session_id` in another workspace are another session. A request means the one in
+its workspace.
+
+- **Without `X-Workspace-ID`**, `GetSession`, `DeleteSession`,
+  `UpdateSessionTitle`, `GenerateSessionTitle` and `MarkSessionRead` find the
+  session in whichever workspace it is. So does `ReplySession`, and the turn then
+  runs in that workspace. A session outside of any workspace comes first.
+  Otherwise, if several workspaces have one, they answer `failed_precondition`:
+  set the header.
+- **With the header**, a global admin's `GetSession` still finds a session that
+  is elsewhere, if the workspace has none. Requests that change a session answer
+  `not_found` instead, so deleting twice never reaches another workspace's
+  session.
+- A global admin's `StreamAgent` or `InvokeAgent` without the header uses only
+  sessions outside of any workspace. Answer a paused automation run with
+  `ReplySession`.
+
+The MongoDB backend keeps one session per ID for all workspaces: an ID in use in
+another one answers `not_found`. A global admin's turn joins that session instead.
+
+Within one workspace and `app_name`, a `session_id` belongs to the user who created
+it. Creating a session, or starting a turn (`ReplySession`, `StreamAgent`,
 `InvokeAgent`), under an ID another user already holds answers
 `already_exists`; pick another ID or leave it empty to have one generated.
 The one exception is a Telegram Destination session, which Butter names
@@ -4226,7 +4251,7 @@ output fall back to deterministic truncation.
 |--------|----------|
 | When billed | At most one extra provider API call per title attempt: a `GenerateSessionTitle` call, or the server's own attempt after a successful async chat invocation or AG-UI run (only when the LLM path runs and the session still has no effective title) |
 | What is sent | Truncated first user + assistant text and fixed title instructions — not the full session history |
-| Workspace scope | Provider credentials and alias resolution use the **agent's workspace**, not the caller's `X-Workspace-ID` (session CRUD is not workspace-scoped) |
+| Workspace scope | Provider credentials and alias resolution use the **agent's workspace**, which is the session's unless the session is outside of any workspace |
 | Side effects | Does **not** append session events, record an `Invocation`, mutate ADK memory, or change `last_update_time`; only CAS-writes `adk_sessions.title` when empty |
 | Observability | Structured logs: `session_id`, `workspace_id`, `model_ref`, `outcome`, `fallback_reason`, `elapsed_ms`. The call is outside the normal agent invocation path and is not listed in `ListAgentInvocations` |
 | Tracing | May appear in Langfuse as a direct model call when Langfuse is configured; it does not create a dashboard-visible invocation row |

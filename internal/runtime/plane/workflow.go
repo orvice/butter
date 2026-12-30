@@ -120,7 +120,7 @@ func (w *WorkflowExecutor) Run(ctx context.Context, app *agentsv1.PlaneApp, e *E
 		if w.store != nil {
 			_ = w.store.Put(ctx, rec)
 		}
-		out, err := w.runner.Run(child, app.GetAgentId(), []*genai.Part{{Text: step.Prompt}}, "", &agentsv1.ContextInfo{UserId: e.BotUserID, SessionId: e.AgentRunID, ChannelName: "plane"}, nil, nil)
+		out, err := w.runner.Run(child, app.GetAgentId(), []*genai.Part{{Text: step.Prompt}}, "", &agentsv1.ContextInfo{WorkspaceId: e.WorkspaceID, UserId: e.BotUserID, SessionId: e.AgentRunID, ChannelName: "plane"}, nil, nil)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				rec.Status = WorkflowStopped

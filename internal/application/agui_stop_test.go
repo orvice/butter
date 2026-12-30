@@ -27,8 +27,8 @@ type fakeAGUIStopper struct {
 	calls   []string
 }
 
-func (f *fakeAGUIStopper) StopInvocation(_ context.Context, userID, sessionID, invocationID string) (bool, error) {
-	f.calls = append(f.calls, userID+"/"+sessionID+"/"+invocationID)
+func (f *fakeAGUIStopper) StopInvocation(_ context.Context, workspaceID, userID, sessionID, invocationID string) (bool, error) {
+	f.calls = append(f.calls, workspaceID+"/"+userID+"/"+sessionID+"/"+invocationID)
 	return f.stopped, f.err
 }
 
@@ -76,7 +76,7 @@ func TestCancelAgentInvocation_AGUIRunsGoThroughTheAGUIStop(t *testing.T) {
 	if err != nil || !resp.Msg.GetCancelled() {
 		t.Fatalf("CancelAgentInvocation = %v, %v; want cancelled", resp, err)
 	}
-	if !slices.Equal(stopper.calls, []string{"user-1/agui-t-1/inv-detached"}) || runner.cancels != 0 {
+	if !slices.Equal(stopper.calls, []string{wsTest + "/user-1/agui-t-1/inv-detached"}) || runner.cancels != 0 {
 		t.Fatalf("stops %v, runner cancels %d; want the AG-UI Stop for the run, the runner untouched", stopper.calls, runner.cancels)
 	}
 
@@ -115,8 +115,8 @@ type fakeAGUIThreads struct {
 
 type holdKey struct{}
 
-func (f *fakeAGUIThreads) HoldThreadForDelete(ctx context.Context, userID, sessionID string) (context.Context, func(), bool, error) {
-	f.holds = append(f.holds, userID+"/"+sessionID)
+func (f *fakeAGUIThreads) HoldThreadForDelete(ctx context.Context, workspaceID, userID, sessionID string) (context.Context, func(), bool, error) {
+	f.holds = append(f.holds, workspaceID+"/"+userID+"/"+sessionID)
 	if f.err != nil || !f.held {
 		return nil, nil, false, f.err
 	}
@@ -167,12 +167,12 @@ func TestDeleteSession_AGUIThreadIsDeletedUnderItsLease(t *testing.T) {
 	threads := &fakeAGUIThreads{held: true}
 	svc, sessions, invRepo := newAGUIDeleteFixture(t, threads)
 	var notified int
-	svc.AddSessionDeleteListener(func(string, string, string) { notified++ })
+	svc.AddSessionDeleteListener(func(string, string, string, string) { notified++ })
 
 	if err := deleteAGUIThread(svc); err != nil {
 		t.Fatalf("DeleteSession: %v", err)
 	}
-	if !slices.Equal(threads.holds, []string{"user-1/agui-t-1"}) || threads.released != 1 {
+	if !slices.Equal(threads.holds, []string{wsTest + "/user-1/agui-t-1"}) || threads.released != 1 {
 		t.Fatalf("holds %v, released %d; want the thread held once and released", threads.holds, threads.released)
 	}
 	if len(sessions.deleted) != 1 || !sessions.underHold {
@@ -196,7 +196,7 @@ func TestDeleteSession_AGUIThreadThatCannotBeHeldIsLeftWhole(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			svc, sessions, invRepo := newAGUIDeleteFixture(t, threads)
 			var notified int
-			svc.AddSessionDeleteListener(func(string, string, string) { notified++ })
+			svc.AddSessionDeleteListener(func(string, string, string, string) { notified++ })
 
 			if err := deleteAGUIThread(svc); connect.CodeOf(err) != connect.CodeUnavailable {
 				t.Fatalf("DeleteSession = %v, want unavailable", err)

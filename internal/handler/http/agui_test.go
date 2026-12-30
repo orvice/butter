@@ -477,7 +477,7 @@ func TestAGUIRun_BusyThreadIsConflict(t *testing.T) {
 	}
 	// The lease key covers the caller and the namespaced session, so two users
 	// sharing a threadId never serialize against each other.
-	if len(guard.keys) != 1 || guard.keys[0] != "agui-user:agui-t-1" {
+	if len(guard.keys) != 1 || guard.keys[0] != "test-workspace:agui-user:agui-t-1" {
 		t.Fatalf("lease keys = %v", guard.keys)
 	}
 }

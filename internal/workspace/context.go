@@ -32,6 +32,12 @@ func WithID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, contextKey{}, id)
 }
 
+// Exactly returns a context carrying the given workspace id, or none if id is
+// empty, whatever ctx carries.
+func Exactly(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, contextKey{}, id)
+}
+
 // FromContext returns the workspace id carried by ctx, if any.
 func FromContext(ctx context.Context) (string, bool) {
 	if ctx == nil {

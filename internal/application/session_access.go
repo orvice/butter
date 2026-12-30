@@ -13,6 +13,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
+	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	"go.orx.me/apps/butter/internal/workspace"
 )
@@ -34,6 +35,10 @@ import (
 // and for user IDs that are no Butter user's, such as those of an app on top of
 // Butter: anybody can own a workspace, and a session shows up in the lists of
 // the user it names.
+//
+// Each workspace has session IDs of its own. A request means the session in the
+// workspace X-Workspace-ID names; locate finds it for those who may reach
+// further: anybody without that header, and a global admin.
 //
 // Without X-Workspace-ID a non-admin reaches only their own sessions. A
 // denied read or change answers NotFound, so a session's existence is never
@@ -211,14 +216,19 @@ func (s *SessionServiceServer) authorizeNew(ctx context.Context, userID string) 
 	return nil
 }
 
-// lookupSessionWorkspace finds the workspace of an addressed session;
-// exists is false when there is no such session.
+// lookupSessionWorkspace finds the workspace of an addressed session, in the
+// request's workspace or, without one, in any; exists is false when there is no
+// such session.
 func (s *SessionServiceServer) lookupSessionWorkspace(ctx context.Context, appName, userID, sessionID string) (wsID string, exists bool, err error) {
 	if store := s.getWSStore(); store != nil {
 		ws, err := store.GetWorkspaceID(ctx, appName, userID, sessionID)
 		if err != nil {
 			if strings.Contains(err.Error(), "session not found") {
 				return "", false, nil
+			}
+			if errors.Is(err, sessionstore.ErrSeveralWorkspaces) {
+				return "", false, connect.NewError(connect.CodeFailedPrecondition,
+					errors.New("session id is in use in several workspaces (set X-Workspace-ID header)"))
 			}
 			return "", false, connectx.InternalWith(err)
 		}
@@ -245,21 +255,77 @@ func sessionWorkspaceID(sess session.Session) string {
 	return ""
 }
 
+// locate returns ctx for the workspace that has the addressed session, for the
+// store to find it. That is the request's own workspace, unless the caller may
+// reach further and the session is elsewhere. It authorizes nothing but the
+// search, and returns ctx as it is when there is no such session. A request
+// that changes the session goes through locateToChange.
+func (s *SessionServiceServer) locate(ctx context.Context, appName, userID, sessionID string) (context.Context, error) {
+	p, err := sessionPrincipalFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !p.admin && (p.wsID != "" || !p.owns(userID)) || s.getWSStore() == nil {
+		return ctx, nil
+	}
+	wsID, exists, err := s.lookupSessionWorkspace(ctx, appName, userID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return workspace.WithID(ctx, wsID), nil
+	}
+	if p.wsID == "" {
+		return ctx, nil
+	}
+	wsID, exists, err = s.lookupSessionWorkspace(workspace.Exactly(ctx, ""), appName, userID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return workspace.Exactly(ctx, wsID), nil
+	}
+	return ctx, nil
+}
+
+// locateToChange is locate for a request that changes the session. One that
+// names a workspace means the session there and no other: deleting a session
+// twice must not go on to its namesake in another workspace.
+func (s *SessionServiceServer) locateToChange(ctx context.Context, appName, userID, sessionID string) (context.Context, error) {
+	p, err := sessionPrincipalFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !p.admin || p.wsID == "" || s.getWSStore() == nil {
+		return s.locate(ctx, appName, userID, sessionID)
+	}
+	wsID, exists, err := s.lookupSessionWorkspace(ctx, appName, userID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if !exists || wsID != p.wsID {
+		return nil, sessionNotFound()
+	}
+	return ctx, nil
+}
+
 // authorizeByID decides access to an addressed session that must exist.
 func (s *SessionServiceServer) authorizeByID(ctx context.Context, appName, userID, sessionID string) error {
-	if auth.IsAdmin(ctx) {
+	p, err := sessionPrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if p.admin {
 		return nil
+	}
+	if p.wsID == "" && !p.owns(userID) {
+		return sessionNotFound() // not even in how many workspaces it is
 	}
 	wsID, exists, err := s.lookupSessionWorkspace(ctx, appName, userID, sessionID)
 	if err != nil {
 		return err
 	}
 	if !exists {
-		// Authenticate before answering, so an anonymous caller learns
-		// nothing either way.
-		if _, err := sessionPrincipalFrom(ctx); err != nil {
-			return err
-		}
 		return sessionNotFound()
 	}
 	return s.authorizeExisting(ctx, appName, userID, wsID)
@@ -283,7 +349,10 @@ func (s *SessionServiceServer) authorizeReply(ctx context.Context, appName, user
 
 // AuthorizeTurn applies the policy to a turn another service runs on a
 // session that may not exist yet (StreamAgent, InvokeAgent): the rules of
-// ReplySession.
+// ReplySession. Without X-Workspace-ID, which only a global admin may leave out,
+// such a turn stays outside of any workspace. It must not join a session that
+// somebody has under the same ID in theirs. (A global admin's turn does so on
+// MongoDB, which finds a session from any workspace.)
 func (s *SessionServiceServer) AuthorizeTurn(ctx context.Context, appName, userID, sessionID string) error {
 	return s.authorizeReply(ctx, appName, userID, sessionID)
 }
@@ -323,7 +392,9 @@ type sessionListScope struct {
 }
 
 // listScope applies the policy to an unscoped ListSessions. With
-// X-Workspace-ID the listing stays inside that workspace; a member asking
+// X-Workspace-ID the listing stays inside that workspace, for a global admin
+// too: a listed session is then opened or deleted with the same header, and may
+// have a namesake in another workspace. A member asking
 // for every user sees their own sessions, and asking for another person's
 // is refused.
 func (s *SessionServiceServer) listScope(ctx context.Context, appName, userID string) (sessionListScope, error) {
@@ -332,7 +403,7 @@ func (s *SessionServiceServer) listScope(ctx context.Context, appName, userID st
 		return sessionListScope{}, err
 	}
 	if p.admin {
-		return sessionListScope{userID: userID}, nil
+		return sessionListScope{userID: userID, workspaceID: p.wsID}, nil
 	}
 	denied := connect.NewError(connect.CodePermissionDenied, errors.New("cannot list another user's sessions"))
 	if p.wsID == "" {

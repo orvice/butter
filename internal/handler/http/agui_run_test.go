@@ -22,6 +22,7 @@ import (
 	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
 	"go.orx.me/apps/butter/internal/runtime/runlog"
 	"go.orx.me/apps/butter/internal/runtime/runstate"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
@@ -37,7 +38,7 @@ import (
 
 const (
 	detachOwner  = "pod-a"
-	detachThread = "u1:agui-t-1"
+	detachThread = "ws-a:u1:agui-t-1"
 )
 
 // detachHarness is the A2UI harness with what a Detached Run needs: the
@@ -55,7 +56,7 @@ type detachHarness struct {
 func newDetachHarness(t *testing.T, opts ...func(*detachHarness)) *detachHarness {
 	t.Helper()
 	d := &detachHarness{
-		a2uiHarness: &a2uiHarness{t: t, backend: openaifake.New(t), sessions: newStoreLikeSessions(), guard: &fakeSessionGuard{}},
+		a2uiHarness: &a2uiHarness{t: t, backend: openaifake.New(t), sessions: sessionmemory.New(), guard: &fakeSessionGuard{}},
 		lease:       newCountingGuard(sessionguard.NewMemory()),
 		invocations: newStatusLog(invocationmemory.New().WithOwner(detachOwner)),
 		runStates:   runstate.NewMemory(time.Minute),
@@ -101,7 +102,7 @@ func (d *detachHarness) waitForRuns() {
 // record is the AG-UI-owned record of a run, found the way the handler
 // checks for a repeated runId.
 func (d *detachHarness) record(threadID, runID string) (*agentsv1.Invocation, bool) {
-	inv, err := d.invocations.FindByRequestID(context.Background(), "ws-a", "agui:u1:agui-"+threadID+":"+runID)
+	inv, err := d.invocations.FindByRequestID(context.Background(), "ws-a", "agui:ws-a:u1:agui-"+threadID+":"+runID)
 	if err != nil {
 		return nil, false
 	}
@@ -517,6 +518,64 @@ func TestAGUIDetached_SecondPostWhileRunningIsConflict(t *testing.T) {
 	}
 }
 
+// API tokens are all the same user, so the threads of two workspaces differ by
+// the workspace alone. A run in one neither blocks the other's thread nor shows
+// there, and stopping, reading or deleting the other leaves it alone.
+func TestAGUIDetached_ThreadsOfTwoWorkspacesAreApart(t *testing.T) {
+	d := newDetachHarness(t)
+	agents := []agentsv1.Agent{cardAgent(), cardAgent()}
+	agents[0].EnableAgui, agents[1].EnableAgui = true, true
+	agents[1].WorkspaceId, agents[1].Config = "ws-b", &agentsv1.AgentConfig{Model: "other-model"}
+	d.router = d.build(agents, []string{"card-model", "other-model"})
+	d.handler.SetSessionGuard(d.lease)
+	d.handler.SetInvocationRepo(d.invocations)
+	d.handler.SetRunStateStore(d.runStates)
+	d.handler.SetRunLogStore(d.runLogs)
+	model := d.gate("card-model", "done in a")
+	d.answer("other-model", "done in b")
+	other := []a2uiOpt{asAPIToken(), inWorkspace("ws-b")}
+
+	run := d.start("carder", detachBody("t-1", "run-1", "said in a"), asAPIToken())
+	model.waitStarted(t)
+
+	if _, history := d.history("carder", "t-1", other...); history.Running != nil || len(history.Messages) != 0 {
+		t.Fatalf("before its first run the other thread reads %+v", history)
+	}
+	for _, runID := range []string{"run-1", "run-2"} {
+		if w := d.post("carder", detachBody("t-1", runID, "said in b"), other...); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "done in b") {
+			t.Fatalf("%s in the other workspace: status %d, body %s", runID, w.Code, w.Body.String())
+		}
+	}
+	if w := stopRun(t, d.router, "carder", "t-1", other...); w.Code != http.StatusNoContent {
+		t.Errorf("stop in the other workspace: status %d", w.Code)
+	}
+	if stopped, err := d.handler.StopInvocation(context.Background(), "ws-b", "agui-user", "agui-t-1", ""); err != nil || stopped {
+		t.Errorf("StopInvocation in the other workspace = %v, %v", stopped, err)
+	}
+	_, release, held, err := d.handler.HoldThreadForDelete(wsctx.WithID(context.Background(), "ws-b"), "ws-b", "agui-user", "agui-t-1")
+	if err != nil || !held {
+		t.Fatalf("the other thread cannot be deleted: held %v, %v", held, err)
+	}
+	release()
+	if _, history := d.history("carder", "t-1", asAPIToken()); history.Running == nil || history.Running.RunID != "run-1" {
+		t.Errorf("the run is not shown where it runs: %+v", history)
+	}
+
+	model.open()
+	if w := run.wait(t); !strings.Contains(w.Body.String(), "done in a") || strings.Contains(w.Body.String(), "in b") {
+		t.Errorf("the run got %s", w.Body.String())
+	}
+	d.waitForRuns()
+	for name, opts := range map[string][]a2uiOpt{"a": {asAPIToken()}, "b": other} {
+		_, history := d.history("carder", "t-1", opts...)
+		said, _ := json.Marshal(history.Messages)
+		wrong := map[string]string{"a": "in b", "b": "in a"}[name]
+		if !strings.Contains(string(said), "done in "+name) || strings.Contains(string(said), wrong) {
+			t.Errorf("the thread in %s reads %s", name, said)
+		}
+	}
+}
+
 // A retried POST with a runId the thread already ran starts nothing: the
 // Agent never runs twice for one request. The runId is scoped to its thread.
 func TestAGUIDetached_RepeatedRunIDDoesNotRunAgain(t *testing.T) {
@@ -804,10 +863,10 @@ func TestAGUIDetached_UnboundThreadIsRefused(t *testing.T) {
 	if all := d.allRecords(); len(all) != 0 {
 		t.Fatalf("records = %+v, want none", all)
 	}
-	if d.lease.isHeld("u1:agui-t-old") {
+	if d.lease.isHeld("ws-a:u1:agui-t-old") {
 		t.Fatal("the refused run kept its lease")
 	}
-	if _, ok := d.runState("u1:agui-t-old"); ok {
+	if _, ok := d.runState("ws-a:u1:agui-t-old"); ok {
 		t.Fatal("the refused run left a run state")
 	}
 

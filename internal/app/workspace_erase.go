@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"go.orx.me/apps/butter/internal/workspace"
 )
 
 // eraseWorkspace deletes all data of a workspace that was deleted, and what it
@@ -23,7 +25,7 @@ func (st *storage) eraseWorkspace(ctx context.Context, id string) error {
 	sessions, err := st.sessions.ListByWorkspace(ctx, id, "", "")
 	failed("list sessions", err)
 	for _, s := range sessions {
-		failed("session", st.sessions.DeleteConversation(ctx, s.AppName(), s.ID()))
+		failed("session", st.sessions.DeleteConversation(workspace.WithID(ctx, id), s.AppName(), s.ID()))
 	}
 	skills, err := st.skillRepo.List(ctx, id)
 	failed("list skills", err)

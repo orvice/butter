@@ -21,6 +21,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -88,7 +89,7 @@ func (w dropCustomWriter) Write(b []byte) (int, error) {
 // Models are served by the fake.
 func newA2UIHarness(t *testing.T, agents []agentsv1.Agent, models ...string) *a2uiHarness {
 	t.Helper()
-	h := &a2uiHarness{t: t, backend: openaifake.New(t), sessions: newStoreLikeSessions(), guard: &fakeSessionGuard{}}
+	h := &a2uiHarness{t: t, backend: openaifake.New(t), sessions: sessionmemory.New(), guard: &fakeSessionGuard{}}
 	h.router = h.build(agents, models)
 	return h
 }
@@ -678,10 +679,10 @@ func TestAGUIA2UI_CardSurvivesInSnapshotAndRestart(t *testing.T) {
 }
 
 // The same caller reusing a threadId under another agent lands on the same
-// session (its key is caller + thread), so the thread's binding decides:
-// reusing it with another agent, from another workspace, or as another user
-// is refused before anything runs, and their snapshots are empty. The UI
-// stays with the context that created it.
+// session (its key is workspace + caller + thread), so the thread's binding
+// decides: reusing it with another agent, or as another user, is refused before
+// anything runs, and their snapshots are empty. In another workspace it is
+// another thread. The UI stays with the context that created it.
 func TestAGUIA2UI_ThreadIDReuseIsIsolated(t *testing.T) {
 	h := newA2UIHarness(t, []agentsv1.Agent{
 		cardAgent(),
@@ -702,9 +703,8 @@ func TestAGUIA2UI_ThreadIDReuseIsIsolated(t *testing.T) {
 		opts    []a2uiOpt
 		want    string
 	}{
-		"another agent":     {agentID: "other", want: errThreadOfAnotherAgent.Error()},
-		"another workspace": {agentID: "carder", opts: []a2uiOpt{inWorkspace("ws-b")}, want: errThreadUnavailable.Error()},
-		"another user":      {agentID: "carder", opts: []a2uiOpt{asUser("u2")}, want: errThreadUnavailable.Error()},
+		"another agent": {agentID: "other", want: errThreadOfAnotherAgent.Error()},
+		"another user":  {agentID: "carder", opts: []a2uiOpt{asUser("u2")}, want: errThreadUnavailable.Error()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			calls := h.backend.CallCount("card-model") + h.backend.CallCount("other-model")
@@ -720,6 +720,12 @@ func TestAGUIA2UI_ThreadIDReuseIsIsolated(t *testing.T) {
 			}
 		})
 	}
+	if w := h.post("carder", a2uiBody("t-shared", "hello"), inWorkspace("ws-b")); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "other answer") {
+		t.Errorf("another workspace: status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if got := h.snapshotSurfaces("carder", "t-shared", inWorkspace("ws-b")); len(got) != 0 {
+		t.Errorf("another workspace sees the card: %+v", got)
+	}
 	// The owning context still sees its card.
 	if got := h.snapshotSurfaces("carder", "t-shared"); len(got) != 1 {
 		t.Errorf("owner snapshot = %+v", got)
@@ -730,7 +736,7 @@ func TestAGUIA2UI_ThreadIDReuseIsIsolated(t *testing.T) {
 // and offers no render_ui, while text chat carries on as before.
 func TestAGUIA2UI_UnboundHistoricalSessionExposesNoUI(t *testing.T) {
 	h := newA2UIHarness(t, []agentsv1.Agent{cardAgent()}, "card-model")
-	if _, err := h.sessions.Create(context.Background(), &adksession.CreateRequest{
+	if _, err := h.sessions.Create(wsctx.WithID(context.Background(), "ws-a"), &adksession.CreateRequest{
 		AppName: "agui", UserID: "u1", SessionID: "agui-t-old",
 	}); err != nil {
 		t.Fatalf("seed session: %v", err)
@@ -1070,7 +1076,7 @@ func resumeBody(threadID, runID, interruptID string, payload any) map[string]any
 // persisted on a thread's session.
 func (h *a2uiHarness) storedAnswers(threadID string) []any {
 	h.t.Helper()
-	resp, err := h.sessions.Get(context.Background(), &adksession.GetRequest{AppName: "agui", UserID: "u1", SessionID: "agui-" + threadID})
+	resp, err := h.sessions.Get(wsctx.WithID(context.Background(), "ws-a"), &adksession.GetRequest{AppName: "agui", UserID: "u1", SessionID: "agui-" + threadID})
 	if err != nil {
 		h.t.Fatalf("get session: %v", err)
 	}
@@ -1656,9 +1662,9 @@ func TestAGUIA2UI_OutcomeListsOpenInterruptsForA2UIClients(t *testing.T) {
 }
 
 // A form is submittable only from the context that owns its thread: the same
-// caller reusing the threadId with another agent, or under another workspace
-// whose agent shares the agent_id, is refused the thread itself. Either way
-// nothing runs.
+// caller reusing the threadId with another agent is refused the thread itself,
+// and under another workspace, whose agent shares the agent_id, the thread has no
+// such form. Either way nothing runs.
 func TestAGUIA2UI_FormSubmissionFromAnotherContext(t *testing.T) {
 	agents := approvalWorkflow(deployForm())
 	agents = append(agents,
@@ -1677,7 +1683,7 @@ func TestAGUIA2UI_FormSubmissionFromAnotherContext(t *testing.T) {
 		want    string
 	}{
 		"another agent":     {agentID: "other", status: http.StatusForbidden, want: "threadId belongs to another agent"},
-		"another workspace": {agentID: "approval", opts: []a2uiOpt{inWorkspace("ws-b")}, status: http.StatusForbidden, want: "threadId is not available"},
+		"another workspace": {agentID: "approval", opts: []a2uiOpt{inWorkspace("ws-b")}, status: http.StatusBadRequest, want: "form_unknown"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := h.post(tc.agentID, resumeBody("t-ctx", "run-x", fx.interruptID, formSubmission(fx.form, fx.surfaceID, validDeployValues())), tc.opts...)

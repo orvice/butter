@@ -888,7 +888,7 @@ var (
 		{Name: "app_name", Type: field.TypeString},
 		{Name: "user_id", Type: field.TypeString},
 		{Name: "session_id", Type: field.TypeString},
-		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString, Collation: "C"},
 		{Name: "title", Type: field.TypeString, Default: ""},
 		{Name: "state", Type: field.TypeJSON},
 		{Name: "exclusive", Type: field.TypeBool},
@@ -902,22 +902,22 @@ var (
 		PrimaryKey: []*schema.Column{AdkSessionsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "session_app_name_user_id_session_id",
+				Name:    "session_workspace_id_app_name_session_id_user_id",
 				Unique:  true,
-				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[2], AdkSessionsColumns[3]},
-			},
-			{
-				Name:    "session_app_name_session_id",
-				Unique:  false,
-				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[3]},
+				Columns: []*schema.Column{AdkSessionsColumns[4], AdkSessionsColumns[1], AdkSessionsColumns[3], AdkSessionsColumns[2]},
 			},
 			{
 				Name:    "session_exclusive_holder",
 				Unique:  true,
-				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[3]},
+				Columns: []*schema.Column{AdkSessionsColumns[4], AdkSessionsColumns[1], AdkSessionsColumns[3]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "exclusive",
 				},
+			},
+			{
+				Name:    "session_app_name_user_id_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{AdkSessionsColumns[1], AdkSessionsColumns[2], AdkSessionsColumns[3]},
 			},
 			{
 				Name:    "session_workspace_id_last_update_time",
@@ -934,6 +934,7 @@ var (
 	// AdkBlobsColumns holds the columns for the "adk_blobs" table.
 	AdkBlobsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "app_name", Type: field.TypeString},
 		{Name: "session_id", Type: field.TypeString},
 		{Name: "size", Type: field.TypeInt},
@@ -946,14 +947,14 @@ var (
 		PrimaryKey: []*schema.Column{AdkBlobsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "sessionblob_app_name_session_id",
+				Name:    "sessionblob_workspace_id_app_name_session_id",
 				Unique:  false,
-				Columns: []*schema.Column{AdkBlobsColumns[1], AdkBlobsColumns[2]},
+				Columns: []*schema.Column{AdkBlobsColumns[1], AdkBlobsColumns[2], AdkBlobsColumns[3]},
 			},
 			{
 				Name:    "sessionblob_delete_after",
 				Unique:  false,
-				Columns: []*schema.Column{AdkBlobsColumns[4]},
+				Columns: []*schema.Column{AdkBlobsColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "delete_after IS NOT NULL",
 				},
@@ -963,6 +964,7 @@ var (
 	// AdkEventsColumns holds the columns for the "adk_events" table.
 	AdkEventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "app_name", Type: field.TypeString},
 		{Name: "session_id", Type: field.TypeString},
 		{Name: "timestamp", Type: field.TypeTime},
@@ -976,9 +978,9 @@ var (
 		PrimaryKey: []*schema.Column{AdkEventsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "sessionevent_app_name_session_id_timestamp",
+				Name:    "sessionevent_workspace_id_app_name_session_id_timestamp",
 				Unique:  false,
-				Columns: []*schema.Column{AdkEventsColumns[1], AdkEventsColumns[2], AdkEventsColumns[3]},
+				Columns: []*schema.Column{AdkEventsColumns[1], AdkEventsColumns[2], AdkEventsColumns[3], AdkEventsColumns[4]},
 			},
 		},
 	}
