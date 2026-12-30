@@ -115,7 +115,7 @@ func TestOpenStorageRefusesUnknownBackends(t *testing.T) {
 
 func TestPostgresNeedsBuckets(t *testing.T) {
 	for name, bucket := range map[string]string{"none": "", "not configured": "nope"} {
-		err := checkPostgresBuckets(&config.AppConfig{
+		_, err := openPostgresContent(&config.AppConfig{
 			Sessions:   config.SessionsConfig{S3Bucket: bucket},
 			Skills:     config.SkillsConfig{S3Bucket: bucket},
 			AgentFiles: config.AgentFilesConfig{S3Bucket: bucket},

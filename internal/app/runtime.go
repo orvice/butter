@@ -89,27 +89,6 @@ func setupArtifactService(ctx context.Context, cfg *config.AppConfig) artifact.S
 	return adkutils.NewS3ArtifactService(bucket, client, opts...)
 }
 
-func setupAgentFileContentStore(ctx context.Context, cfg *config.AppConfig) agentfile.ContentStore {
-	logger := log.FromContext(ctx)
-	if cfg.AgentFiles.S3Bucket == "" {
-		logger.Info("agent files content store using memory (agent_files.s3_bucket not set)")
-		return agentfile.NewMemoryContentStore()
-	}
-	client, bucket, ok := registeredS3(cfg.AgentFiles.S3Bucket)
-	if !ok {
-		logger.Warn("agent files content store falling back to memory: s3 client not registered",
-			"store_key", cfg.AgentFiles.S3Bucket,
-		)
-		return agentfile.NewMemoryContentStore()
-	}
-	logger.Info("agent files content store enabled",
-		"store_key", cfg.AgentFiles.S3Bucket,
-		"bucket", bucket,
-		"key_prefix", cfg.AgentFiles.KeyPrefix,
-	)
-	return agentfile.NewS3ContentStore(bucket, client, cfg.AgentFiles.KeyPrefix)
-}
-
 // requiredBucket opens the bucket that setting names. The PostgreSQL backend
 // has no fallback for content it does not keep: it would be gone after a
 // restart, and what refers to it would not.
@@ -124,45 +103,20 @@ func requiredBucket(setting, key, what string) (objectstore.S3Client, string, er
 	return client, bucket, nil
 }
 
-func setupSessionObjects(cfg *config.AppConfig) (objectstore.Store, error) {
-	client, bucket, err := requiredBucket("sessions.s3_bucket", cfg.Sessions.S3Bucket, "the images in conversations")
-	if err != nil {
-		return nil, err
+// openPostgresContent opens the buckets that hold what the PostgreSQL backend does
+// not. The error names every one that is missing.
+func openPostgresContent(cfg *config.AppConfig) (postgresContent, error) {
+	sessions, sessionsBucket, sessionsErr := requiredBucket("sessions.s3_bucket", cfg.Sessions.S3Bucket, "the images in conversations")
+	skills, skillsBucket, skillsErr := requiredBucket("skills.s3_bucket", cfg.Skills.S3Bucket, "the files of skills")
+	files, filesBucket, filesErr := requiredBucket("agent_files.s3_bucket", cfg.AgentFiles.S3Bucket, "the text of agent files")
+	if err := errors.Join(sessionsErr, skillsErr, filesErr); err != nil {
+		return postgresContent{}, err
 	}
-	return objectstore.NewS3(client, bucket, cfg.Sessions.KeyPrefix), nil
-}
-
-// checkPostgresBuckets reports every bucket the PostgreSQL backend lacks.
-func checkPostgresBuckets(cfg *config.AppConfig) error {
-	_, sessions := setupSessionObjects(cfg)
-	_, _, skills := requiredBucket("skills.s3_bucket", cfg.Skills.S3Bucket, "the files of skills")
-	_, _, files := requiredBucket("agent_files.s3_bucket", cfg.AgentFiles.S3Bucket, "the text of agent files")
-	return errors.Join(sessions, skills, files)
-}
-
-// setupSkillContentStore builds the skill.ContentStore from cfg.Skills.
-// Falls back to the in-memory store (with a warning) when no bucket is
-// configured or the referenced S3 client is not registered, so local
-// development needs zero infrastructure (issue #153).
-func setupSkillContentStore(ctx context.Context, cfg *config.AppConfig) skillrepo.ContentStore {
-	logger := log.FromContext(ctx)
-	if cfg.Skills.S3Bucket == "" {
-		logger.Warn("skills content store using memory (skills.s3_bucket not set); skill bodies will not survive restarts")
-		return skillrepo.NewMemoryContentStore()
-	}
-	client, bucket, ok := registeredS3(cfg.Skills.S3Bucket)
-	if !ok {
-		logger.Warn("skills content store falling back to memory: s3 client not registered",
-			"store_key", cfg.Skills.S3Bucket,
-		)
-		return skillrepo.NewMemoryContentStore()
-	}
-	logger.Info("skills content store enabled",
-		"store_key", cfg.Skills.S3Bucket,
-		"bucket", bucket,
-		"key_prefix", cfg.Skills.KeyPrefix,
-	)
-	return skillrepo.NewS3ContentStore(bucket, client, cfg.Skills.KeyPrefix)
+	return postgresContent{
+		sessions:   objectstore.NewS3(sessions, sessionsBucket, cfg.Sessions.KeyPrefix),
+		skills:     skillrepo.NewS3ContentStore(skillsBucket, skills, cfg.Skills.KeyPrefix),
+		agentFiles: agentfile.NewS3ContentStore(filesBucket, files, cfg.AgentFiles.KeyPrefix),
+	}, nil
 }
 
 // setupLangfuse initializes the Langfuse plugin if configured.
