@@ -1,9 +1,10 @@
 package app
 
 import (
+	"testing"
+
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/workstation/providerregistry"
-	"testing"
 )
 
 func TestConfiguredWorkStationProviderProfiles(t *testing.T) {

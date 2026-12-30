@@ -2,17 +2,15 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"sync"
+
+	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/config"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
-	configmongo "go.orx.me/apps/butter/internal/repo/config/mongo"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/proto"
 )
 
 type configBackend interface {
@@ -44,11 +42,9 @@ func NewConfigStore() *ConfigStore {
 func (s *ConfigStore) ActiveBackendName() string {
 	switch s.current().(type) {
 	case *configmemory.Store:
-		return "memory"
-	case *configmongo.Store:
-		return "mongo"
+		return config.BackendMemory
 	case *configpostgres.Store:
-		return "postgres"
+		return config.BackendPostgres
 	default:
 		return "unknown"
 	}
@@ -64,38 +60,22 @@ func (s *ConfigStore) InitFromConfig(ctx context.Context, cfg *config.AppConfig)
 	s.backend = backend
 	s.mu.Unlock()
 
-	if err := s.ensureIndexes(ctx, backend); err != nil {
-		return err
-	}
 	return s.SyncToConfig(ctx, cfg)
 }
 
 func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (configBackend, error) {
-	switch strings.ToLower(strings.TrimSpace(cfg.StorageBackend)) {
-	case "", "mongo":
-		db, err := connectMongo(ctx, cfg)
-		if err != nil {
-			return nil, err
-		}
-		return configmongo.New(db), nil
-	case "memory":
+	name, err := cfg.Backend()
+	if err != nil {
+		return nil, err
+	}
+	if name == config.BackendMemory {
 		return configmemory.New(), nil
-	case "postgres":
-		client, _, err := openPostgres(ctx, cfg)
-		if err != nil {
-			return nil, err
-		}
-		return configpostgres.New(client), nil
-	default:
-		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)
 	}
-}
-
-func (s *ConfigStore) ensureIndexes(ctx context.Context, backend configBackend) error {
-	if mongoBackend, ok := backend.(*configmongo.Store); ok {
-		return mongoBackend.EnsureIndexes(ctx)
+	client, _, err := openPostgres(ctx, cfg)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	return configpostgres.New(client), nil
 }
 
 // loadIntoConfig flattens the persisted configs from all workspaces into

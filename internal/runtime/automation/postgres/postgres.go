@@ -39,9 +39,6 @@ var _ automation.DefinitionRepo = (*DefinitionRepo)(nil)
 
 func NewDefinitionRepo(client *ent.Client) *DefinitionRepo { return &DefinitionRepo{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (r *DefinitionRepo) EnsureIndexes(context.Context) error { return nil }
-
 func decodeDefinition(row *ent.Automation) (*agentsv1.Automation, error) {
 	a := &agentsv1.Automation{}
 	if err := postgres.DecodeSpec(row.Spec, a); err != nil {
@@ -194,9 +191,6 @@ var _ automation.RunRepo = (*RunRepo)(nil)
 
 func NewRunRepo(client *ent.Client) *RunRepo { return &RunRepo{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (r *RunRepo) EnsureIndexes(context.Context) error { return nil }
-
 func millis(t time.Time) time.Time { return t.UTC().Truncate(time.Millisecond) }
 
 func decodeRun(row *ent.AutomationRun) (*agentsv1.AutomationRun, error) {
@@ -325,9 +319,6 @@ type StepRunRepo struct {
 var _ automation.StepRunRepo = (*StepRunRepo)(nil)
 
 func NewStepRunRepo(client *ent.Client) *StepRunRepo { return &StepRunRepo{client: client} }
-
-// EnsureIndexes is a no-op: migrations create the schema.
-func (r *StepRunRepo) EnsureIndexes(context.Context) error { return nil }
 
 func decodeStep(row *ent.AutomationStepRun) (*agentsv1.AutomationStepRun, error) {
 	step := &agentsv1.AutomationStepRun{}

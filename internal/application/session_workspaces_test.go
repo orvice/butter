@@ -43,22 +43,6 @@ func (s recordStore) MarkRead(ctx context.Context, app, user, id string, at time
 	return SessionReadResult{SessionID: r.SessionID, WorkspaceID: r.WorkspaceID, LastReadAt: *r.LastReadAt}, nil
 }
 
-// oneIDStore keeps one session per ID for all workspaces, as the MongoDB store
-// does: the context's workspace does not matter to it.
-type oneIDStore struct{ *sessionmemory.Store }
-
-func (s oneIDStore) GetWorkspaceID(_ context.Context, app, user, id string) (string, error) {
-	return s.Store.GetWorkspaceID(context.Background(), app, user, id)
-}
-
-func (s oneIDStore) Delete(ctx context.Context, req *session.DeleteRequest) error {
-	ws, err := s.GetWorkspaceID(ctx, req.AppName, req.UserID, req.SessionID)
-	if err != nil {
-		return err
-	}
-	return s.Store.Delete(workspace.Exactly(ctx, ws), req)
-}
-
 // The same user holds one session ID in several workspaces.
 func TestARequestMeansTheSessionOfItsWorkspace(t *testing.T) {
 	person := func(id, ws string) context.Context {
@@ -179,18 +163,6 @@ func TestARequestMeansTheSessionOfItsWorkspace(t *testing.T) {
 			if _, err := store.GetWorkspaceID(workspace.WithID(context.Background(), "b"), "app", "u", "main"); err != nil {
 				t.Errorf("the session in b: %v", err)
 			}
-		}
-	})
-
-	t.Run("a store with one session per ID", func(t *testing.T) {
-		svc, store := newService(t, "b")
-		svc.SetSessionService(oneIDStore{store})
-		svc.SetWorkspaceSessionStore(oneIDStore{store})
-		if _, err := requests["DeleteSession"](svc, admin("a")); connect.CodeOf(err) != missing {
-			t.Errorf("an admin in another workspace: %v", err)
-		}
-		if got, err := requests["DeleteSession"](svc, admin("b")); got != "b" || err != nil {
-			t.Errorf("an admin in its workspace deleted %q, %v", got, err)
 		}
 	})
 

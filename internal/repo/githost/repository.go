@@ -19,8 +19,6 @@ var (
 // Repository stores GitHost entries. Hosts are platform scoped: no
 // workspaceID parameter. IDs are caller-assigned UUIDs.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	List(ctx context.Context) ([]*agentsv1.GitHost, error)
 	Get(ctx context.Context, id string) (*agentsv1.GitHost, error)
 	Create(ctx context.Context, host *agentsv1.GitHost) (*agentsv1.GitHost, error)

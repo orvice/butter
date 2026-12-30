@@ -32,7 +32,6 @@ import (
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	cryptokeyrepo "go.orx.me/apps/butter/internal/repo/cryptokey"
 	githostrepo "go.orx.me/apps/butter/internal/repo/githost"
-	"go.orx.me/apps/butter/internal/repo/inputpart"
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	linearprocessingrepo "go.orx.me/apps/butter/internal/repo/linearprocessing"
@@ -92,7 +91,6 @@ type BootstrapResult struct {
 	OAuthProviders         *provider.Registry
 	APITokenRepo           apitoken.Repository
 	InvocationRepo         invocation.Repository
-	InputPartRepo          inputpart.Repository
 	WorkspaceRepo          workspacerepo.Repository
 	MCPOAuthRepo           mcpoauthrepo.Repository
 	MCPOAuthSvc            *mcpoauth.Service
@@ -194,124 +192,8 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	logger.Info("auth bootstrap completed")
 	// Dashboard sign-in sessions live in Redis whatever the storage backend.
 	authRepo := authredis.New(st.userRepo, rdb)
-	if err := st.planeProcessingRepo.EnsureIndexes(ctx); err != nil {
-		return nil, err
-	}
-	if err := st.planeInstallationRepo.EnsureIndexes(ctx); err != nil {
-		return nil, err
-	}
-	if err := st.planeInstallStateRepo.EnsureIndexes(ctx); err != nil {
-		return nil, err
-	}
-	if err := st.workStationRepo.EnsureIndexes(ctx); err != nil {
-		return nil, err
-	}
-	if err := st.wsRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create workspace indexes", "err", err)
-		return nil, err
-	}
 	if err := application.BootstrapDefaultWorkspace(ctx, st.wsRepo, authRepo); err != nil {
 		logger.Error("failed to bootstrap default workspace", "err", err)
-		return nil, err
-	}
-	if err := st.oauthRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create mcp oauth indexes", "err", err)
-		return nil, err
-	}
-	if err := st.fileRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create agent file indexes", "err", err)
-		return nil, err
-	}
-	if err := st.skillRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create skill indexes", "err", err)
-		return nil, err
-	}
-	if err := st.oauthStateRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create oauth state indexes", "err", err)
-		return nil, err
-	}
-	if err := st.oauthHandoffRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create oauth handoff indexes", "err", err)
-		return nil, err
-	}
-	if err := st.gitHostRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create git host indexes", "err", err)
-		return nil, err
-	}
-	if err := st.barkRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create bark destination indexes", "err", err)
-		return nil, err
-	}
-	if err := st.butterBoxRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create butterbox indexes", "err", err)
-		return nil, err
-	}
-	if err := st.memoryConfigRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create workspace memory config indexes", "err", err)
-		return nil, err
-	}
-	if err := st.bindingRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create repo binding indexes", "err", err)
-		return nil, err
-	}
-	if err := st.cacheRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create repo cache indexes", "err", err)
-		return nil, err
-	}
-	if err := st.contentRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create Agent Content snapshot indexes", "err", err)
-		return nil, err
-	}
-	// The Telegram indexes are the enforcement point for global Bot
-	// uniqueness and exact-address uniqueness, so a failure here is fatal
-	// rather than a warning: without them concurrent creates would silently
-	// register two Channels for one Bot.
-	if err := st.telegramRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create telegram indexes", "err", err)
-		return nil, err
-	}
-	if err := st.cryptoKeyRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create crypto key indexes", "err", err)
-		return nil, err
-	}
-	if err := st.telegramSettingRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create telegram settings indexes", "err", err)
-		return nil, err
-	}
-	// The (channel, update) unique index is the dedupe guarantee and the TTL
-	// index is what bounds Telegram content retention; both are fatal.
-	if err := st.telegramProcessingRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create telegram processing indexes", "err", err)
-		return nil, err
-	}
-	// The Linear client ID index is what keeps one Linear app from being
-	// registered twice, so a failure is fatal like Telegram's.
-	if err := st.linearRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create linear indexes", "err", err)
-		return nil, err
-	}
-	if err := st.linearSettingRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create linear settings indexes", "err", err)
-		return nil, err
-	}
-	if err := st.linearStateRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create linear install state indexes", "err", err)
-		return nil, err
-	}
-	// The (app, delivery) unique index is the dedupe guarantee and the TTL
-	// index bounds retention of Linear replies; both are fatal.
-	if err := st.linearProcessingRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create linear processing indexes", "err", err)
-		return nil, err
-	}
-	// The Plane (provider profile, client ID) index is what keeps one Plane
-	// app from being registered twice, so a failure is fatal like Linear's.
-	if err := st.planeRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create plane indexes", "err", err)
-		return nil, err
-	}
-	if err := st.planeSettingRepo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create plane settings indexes", "err", err)
 		return nil, err
 	}
 	if err := applyActiveContent(ctx, cfg.Agents, st.bindingRepo, st.contentRepo); err != nil {
@@ -371,16 +253,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		return nil, err
 	}
 
-	for name, repo := range map[string]interface{ EnsureIndexes(context.Context) error }{
-		"automation definitions": st.automationDefRepo,
-		"automation runs":        st.automationRunRepo,
-		"automation step runs":   st.automationStepRepo,
-	} {
-		if err := repo.EnsureIndexes(ctx); err != nil {
-			logger.Error("failed to create automation indexes", "repo", name, "err", err)
-			return nil, err
-		}
-	}
 	// One instance ID for this Pod's automation leases: scheduler leadership
 	// and the per-automation run locks.
 	automationInstanceID := uuid.NewString()
@@ -527,7 +399,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		OAuthProviders:         oauthProviders,
 		APITokenRepo:           st.tokenRepo,
 		InvocationRepo:         st.invRepo,
-		InputPartRepo:          st.inputPartRepo,
 		WorkspaceRepo:          st.wsRepo,
 		MCPOAuthRepo:           st.oauthRepo,
 		MCPOAuthSvc:            oauthSvc,

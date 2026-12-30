@@ -196,7 +196,7 @@ func TestBatchRetainsTerminalMarkersBeforeRuntimeSourceChoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Simulate the fixed start round trip through BSON Date millisecond storage.
+	// Simulate the fixed start round trip through storage in milliseconds.
 	page, err := p.ScanBatch(context.Background(), "key", scope, now.Truncate(time.Millisecond), initial.Next)
 	if err != nil || len(page.Items) != 2 || page.Unresolved != 1 {
 		t.Fatalf("markers lost before source choice: %+v %v", page, err)

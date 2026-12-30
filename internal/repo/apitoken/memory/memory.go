@@ -9,14 +9,15 @@ import (
 	"sync"
 	"time"
 
-	"go.orx.me/apps/butter/internal/repo/apitoken"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"go.orx.me/apps/butter/internal/repo/apitoken"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// Store is an in-memory implementation of apitoken.Repository, primarily used
-// for tests and when no MongoDB backend is configured.
+// Store is an in-memory implementation of apitoken.Repository, used for
+// tests and by the memory backend.
 type Store struct {
 	mu     sync.RWMutex
 	byID   map[string]*record

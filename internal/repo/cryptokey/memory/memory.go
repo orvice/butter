@@ -1,7 +1,7 @@
 // Package memory implements cryptokey.Repository in process memory for tests
 // and single-process development. EnsureActive holds the lock across the
 // generate call so concurrent goroutines converge on one key, matching the
-// Mongo store's cross-Pod guarantee.
+// PostgreSQL store's cross-Pod guarantee.
 package memory
 
 import (
@@ -24,8 +24,6 @@ var _ cryptokey.Repository = (*Store)(nil)
 func New() *Store {
 	return &Store{keys: make(map[string]cryptokey.MasterKey)}
 }
-
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
 
 func (s *Store) EnsureActive(_ context.Context, generate func() (cryptokey.MasterKey, error)) (cryptokey.MasterKey, error) {
 	s.mu.Lock()

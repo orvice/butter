@@ -53,7 +53,6 @@ func (c *Connection) Clone() *Connection {
 // Repository persists OAuth connection records keyed by workspace and MCP
 // server id.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
 	Get(ctx context.Context, workspaceID, serverID string) (*Connection, error)
 	// Save creates the connection or replaces it, whatever is stored.
 	Save(ctx context.Context, conn *Connection) error

@@ -1,21 +1,18 @@
 package application
 
-import (
-	"testing"
+import "testing"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-)
-
-func TestSessionToInfoPreservesStateWithBSONDocument(t *testing.T) {
+func TestSessionToInfoPreservesStateOfNamedTypes(t *testing.T) {
+	type document map[string]string
 	sess := &fakeSession{
 		id: "chat-1",
 		state: &fakeState{data: map[string]any{
 			"agent_id":   "pi-agent",
 			"agent_name": "PiAgent",
-			"pibox:pi-agent": bson.D{
-				{Key: "pi_session_id", Value: "pi-session-1"},
-				{Key: "butterbox_id", Value: "box-1"},
-				{Key: "working_dir", Value: "/workspace"},
+			"pibox:pi-agent": document{
+				"pi_session_id": "pi-session-1",
+				"butterbox_id":  "box-1",
+				"working_dir":   "/workspace",
 			},
 		}},
 	}

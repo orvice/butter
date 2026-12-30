@@ -33,9 +33,6 @@ func New(client *ent.Client, keyring *secretbox.Keyring) *Store {
 	return &Store{client: client, keyring: keyring}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func value(t *time.Time) time.Time {
 	if t == nil {
 		return time.Time{}

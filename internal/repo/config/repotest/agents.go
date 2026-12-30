@@ -1,7 +1,7 @@
 // Package repotest is a conformance suite for configrepo.AgentRepository
 // implementations. (workspace_id, agent_id) is the logical primary key of the
-// Agent repository (issue #241); the memory and mongo backends must behave
-// identically through this seam.
+// Agent repository (issue #241); every backend must behave identically
+// through this seam.
 package repotest
 
 import (

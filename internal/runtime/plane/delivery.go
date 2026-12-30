@@ -47,8 +47,8 @@ type DeliveryAttempt struct {
 	LastError      string         `json:"last_error,omitempty"`
 	UpdatedAt      time.Time      `json:"updated_at,omitzero"`
 	ClaimedAt      *time.Time     `json:"claimed_at,omitempty"`
-	ClaimToken     string         `bson:"claim_token,omitempty" json:"claim_token,omitempty"`
-	LeaseUntil     *time.Time     `bson:"lease_until,omitempty" json:"lease_until,omitempty"`
+	ClaimToken     string         `json:"claim_token,omitempty"`
+	LeaseUntil     *time.Time     `json:"lease_until,omitempty"`
 	OwnerConfirmed bool           `json:"owner_confirmed,omitempty"`
 	WorkspaceID    string         `json:"workspace_id,omitempty"`
 	AppID          string         `json:"app_id,omitempty"`

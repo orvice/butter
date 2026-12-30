@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 // from unmarshalling makes that inability explicit at the seam.
 func TestRuntimeSnapshotFieldsAreNotYAMLInputs(t *testing.T) {
 	const doc = `
-mongo_db: "butter-test"
+redis_addr: "redis-test:6379"
 agents:
   - name: yaml-agent
     type: 1
@@ -39,8 +40,8 @@ channels:
 
 	// A real key still loads, so the assertions below exercise the tags rather
 	// than a failed parse.
-	if cfg.MongoDB != "butter-test" {
-		t.Fatalf("expected mongo_db to load, got %q", cfg.MongoDB)
+	if cfg.RedisAddr != "redis-test:6379" {
+		t.Fatalf("expected redis_addr to load, got %q", cfg.RedisAddr)
 	}
 
 	if n := len(cfg.Agents); n != 0 {
@@ -57,6 +58,21 @@ channels:
 	}
 	if n := len(cfg.Channels); n != 0 {
 		t.Errorf("expected channels to be ignored, got %d", n)
+	}
+}
+
+func TestBackend(t *testing.T) {
+	for _, tc := range []struct{ configured, want, err string }{
+		{"", BackendPostgres, ""},
+		{" Postgres ", BackendPostgres, ""},
+		{"memory", BackendMemory, ""},
+		{"mongo", "", "docs/postgres.md"},
+		{"sqlite", "", "sqlite"},
+	} {
+		got, err := (&AppConfig{StorageBackend: tc.configured}).Backend()
+		if got != tc.want || (tc.err == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), tc.err) {
+			t.Errorf("storage_backend %q: %q, %v; want %q, %q", tc.configured, got, err, tc.want, tc.err)
+		}
 	}
 }
 

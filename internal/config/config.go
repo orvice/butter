@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/achetronic/adk-utils-go/plugin/langfuse"
+
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -33,8 +34,6 @@ type AppConfig struct {
 
 	Langfuse langfuse.Config `yaml:"langfuse"`
 
-	MongoURI      string `yaml:"mongo_uri"`
-	MongoDB       string `yaml:"mongo_db"`
 	RedisAddr     string `yaml:"redis_addr"`
 	RedisPassword string `yaml:"redis_password"`
 
@@ -46,13 +45,36 @@ type AppConfig struct {
 	MCPOAuth       MCPOAuthConfig    `yaml:"mcp_oauth"`
 	Git            GitConfig         `yaml:"git"`
 	AGUI           AGUIConfig        `yaml:"agui"`
-	StorageBackend string            `yaml:"storage_backend"` // "mongo" (default), "postgres", or "memory"
+	StorageBackend string            `yaml:"storage_backend"` // see Backend
 	Postgres       PostgresConfig    `yaml:"postgres"`
 	Sessions       SessionsConfig    `yaml:"sessions"`
 	Invocations    InvocationsConfig `yaml:"invocations"`
 	WorkStation    WorkStationConfig `yaml:"work_station"`
 	Plane          PlaneConfig       `yaml:"plane"`
 	Outbound       OutboundConfig    `yaml:"outbound"`
+}
+
+// The values of storage_backend.
+const (
+	BackendPostgres = "postgres"
+	// BackendMemory forgets everything when the program ends. It is for tests
+	// and local development.
+	BackendMemory = "memory"
+)
+
+// Backend returns the storage backend storage_backend selects: PostgreSQL if it
+// is empty.
+func (c *AppConfig) Backend() (string, error) {
+	switch backend := strings.ToLower(strings.TrimSpace(c.StorageBackend)); backend {
+	case "", BackendPostgres:
+		return BackendPostgres, nil
+	case BackendMemory:
+		return BackendMemory, nil
+	case "mongo":
+		return "", errors.New(`storage_backend "mongo" no longer exists: use "postgres", see docs/postgres.md`)
+	default:
+		return "", fmt.Errorf("storage_backend %q is neither %q nor %q", c.StorageBackend, BackendPostgres, BackendMemory)
+	}
 }
 
 // PostgresConfig tunes the pool used when storage_backend is postgres. The
@@ -217,9 +239,9 @@ func (a ArtifactConfig) Enabled() bool {
 // AgentFilesConfig configures the workspace-scoped text file spaces that
 // agents can mount through the built-in agent_files toolset.
 type AgentFilesConfig struct {
-	// S3Bucket is the key under `store.s3` to use for file contents. Metadata
-	// is stored in MongoDB when storage_backend is mongo. If empty, file
-	// contents fall back to in-memory storage for local development.
+	// S3Bucket is the key under `store.s3` to use for file contents. Required
+	// when storage_backend is postgres, which holds only the metadata. The memory
+	// backend keeps contents in memory.
 	S3Bucket string `yaml:"s3_bucket"`
 
 	// KeyPrefix is prepended to every object key.
@@ -237,12 +259,11 @@ func (a AgentFilesConfig) EffectiveMaxFileBytes() int64 {
 }
 
 // SkillsConfig configures the workspace-scoped Skills that agents attach
-// through the built-in skill toolset. Metadata is stored in MongoDB when
-// storage_backend is mongo; SKILL.md bodies go to S3 (ADR 0004).
+// through the built-in skill toolset. The database holds the metadata, S3 the
+// SKILL.md bodies (ADR 0004).
 type SkillsConfig struct {
-	// S3Bucket is the key under `store.s3` to use for SKILL.md bodies. If
-	// empty, skill contents fall back to in-memory storage for local
-	// development.
+	// S3Bucket is the key under `store.s3` to use for SKILL.md bodies. Required
+	// when storage_backend is postgres. The memory backend keeps them in memory.
 	S3Bucket string `yaml:"s3_bucket"`
 
 	// KeyPrefix is prepended to every object key:

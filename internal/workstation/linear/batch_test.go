@@ -177,6 +177,6 @@ func TestBatchPreservesTerminalRowsAndMillisecondStartBinding(t *testing.T) {
 	}
 	final, err := p.ScanBatch(context.Background(), "read-key", scope, now.Truncate(time.Millisecond), page.Next)
 	if err != nil || !final.Complete {
-		t.Fatalf("BSON Date round trip broke resume: %+v %v", final, err)
+		t.Fatalf("the round trip in milliseconds broke resume: %+v %v", final, err)
 	}
 }

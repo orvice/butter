@@ -32,8 +32,8 @@ var aguiStateHiddenPrefixes = []string{
 
 // aguiVisibleState filters a session state map down to the keys a client may
 // mirror, normalizing every value to its JSON shape so later comparisons and
-// diffs are representation-independent (Mongo and the JSON decoder disagree
-// about number and array types).
+// diffs are representation-independent (a store and the JSON decoder disagree
+// about number types).
 func aguiVisibleState(all map[string]any) map[string]any {
 	visible := make(map[string]any, len(all))
 	for k, v := range all {
@@ -68,8 +68,8 @@ func sessionStateMap(sess session.Session) map[string]any {
 	return out
 }
 
-// normalizeJSONValue round-trips a value through JSON so bson-decoded and
-// JSON-decoded representations of the same document compare equal. A value
+// normalizeJSONValue round-trips a value through JSON so stored and JSON-decoded
+// representations of the same document compare equal. A value
 // that cannot be marshalled normalizes to nil.
 func normalizeJSONValue(v any) any {
 	raw, err := json.Marshal(v)

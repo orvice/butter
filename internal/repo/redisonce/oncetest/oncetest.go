@@ -18,7 +18,6 @@ import (
 
 // Repository is the shape the state repositories have in common.
 type Repository[E any] interface {
-	EnsureIndexes(ctx context.Context) error
 	Create(ctx context.Context, entry *E) error
 	Consume(ctx context.Context, key string, now time.Time) (*E, error)
 }
@@ -32,9 +31,6 @@ type Suite[E any] struct {
 // Run executes the suite. Keys are random, so repo may be shared.
 func (s Suite[E]) Run(t *testing.T, repo Repository[E]) {
 	ctx := context.Background()
-	if err := repo.EnsureIndexes(ctx); err != nil {
-		t.Fatalf("EnsureIndexes: %v", err)
-	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	create := func(t *testing.T, expiresAt time.Time) (string, *E) {
 		t.Helper()

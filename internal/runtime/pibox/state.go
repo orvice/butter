@@ -27,7 +27,7 @@ type binding struct {
 }
 
 // stateValue renders the binding as the plain map that goes into an event's
-// StateDelta. Only JSON/BSON-friendly primitives, so it round-trips through
+// StateDelta. Only JSON-friendly primitives, so it round-trips through
 // any session backend.
 func (b binding) stateValue() map[string]any {
 	return map[string]any{

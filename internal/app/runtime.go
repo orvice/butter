@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"butterfly.orx.me/core/log"
 	"butterfly.orx.me/core/store/s3"
 	"github.com/achetronic/adk-utils-go/plugin/langfuse"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/redis/go-redis/v9"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/adk/v2/artifact"
 	adkrunner "google.golang.org/adk/v2/runner"
@@ -24,43 +21,6 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/tracing"
 	"go.orx.me/apps/butter/pkg/adkutils"
 )
-
-// connectMongo returns the configured MongoDB database. The driver connects in
-// the background, so only a mistake in the URI fails here. The URI holds
-// credentials and is never logged.
-func connectMongo(ctx context.Context, cfg *config.AppConfig) (*mongo.Database, error) {
-	logger := log.FromContext(ctx)
-
-	mongoURI := cfg.MongoURI
-	if mongoURI == "" {
-		mongoURI = "mongodb://localhost:27017"
-	}
-	dbName := cfg.MongoDB
-	if dbName == "" {
-		dbName = "butter"
-	}
-
-	opts := options.Client().ApplyURI(mongoURI)
-	mongoClient, err := mongo.Connect(opts)
-	if err != nil {
-		err = mongoURIError(err)
-		logger.Error("failed to connect to mongodb", "err", err)
-		return nil, err
-	}
-	logger.Info("connecting to mongodb", "hosts", opts.Hosts, "database", dbName)
-
-	return mongoClient.Database(dbName), nil
-}
-
-// mongoURIError reports what the driver found wrong with the URI, up to where
-// it quotes the URI: with an "@" missing, it takes the password for a port.
-func mongoURIError(err error) error {
-	reason, _, quotes := strings.Cut(err.Error(), `"`)
-	if quotes {
-		reason += "… (the rest is left out, it can hold the password)"
-	}
-	return fmt.Errorf("mongo_uri: %s", reason)
-}
 
 // connectRedis establishes a connection to Redis.
 func connectRedis(ctx context.Context, cfg *config.AppConfig) *redis.Client {

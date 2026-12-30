@@ -38,7 +38,6 @@ func Timestamp(t time.Time) *timestamppb.Timestamp {
 }
 
 type Repository interface {
-	EnsureIndexes(context.Context) error
 	// Upsert stores an App's installation in one Plane workspace, with its
 	// token sealed. Installing again keeps the ID and installed_at. ErrConflict
 	// means Plane's installation ID belongs to another installation, or the

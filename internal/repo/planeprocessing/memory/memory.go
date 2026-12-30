@@ -23,7 +23,6 @@ type Store struct {
 func New() *Store {
 	return &Store{records: map[string]*agentsv1.PlaneProcessingRecord{}, keys: map[string]string{}, claims: map[string]planeprocessing.Claim{}}
 }
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
 func (s *Store) Create(_ context.Context, r *agentsv1.PlaneProcessingRecord) (*agentsv1.PlaneProcessingRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

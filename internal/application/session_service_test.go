@@ -68,7 +68,7 @@ func TestDeleteSessionNotifiesDeleteListeners(t *testing.T) {
 // fails, the session still exists — listeners must not see a deletion.
 func TestDeleteSessionFailureDoesNotNotifyListeners(t *testing.T) {
 	svc := NewSessionServiceServer()
-	svc.SetSessionService(&stubSessionService{deleteErr: errors.New("mongo unavailable")})
+	svc.SetSessionService(&stubSessionService{deleteErr: errors.New("database unavailable")})
 
 	calls := 0
 	svc.AddSessionDeleteListener(func(_, _, _, _ string) { calls++ })

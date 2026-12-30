@@ -16,8 +16,6 @@ var (
 
 // Repository persists workspaces and workspace memberships.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// ListWorkspaces returns every workspace, ordered by slug.
 	ListWorkspaces(ctx context.Context) ([]*agentsv1.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*agentsv1.Workspace, error)

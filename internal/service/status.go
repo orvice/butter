@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"strings"
 
 	appconfig "go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/repo/auth"
@@ -40,7 +39,6 @@ type StorageStatus struct {
 	ConfiguredBackend string `json:"configured_backend"`
 	ActiveBackend     string `json:"active_backend"`
 	Persistent        bool   `json:"persistent"`
-	MongoDatabase     string `json:"mongo_database,omitempty"`
 	// Collections counts what all workspaces have together, so only a global
 	// admin gets it.
 	Collections *ConfigEntityCounts `json:"collections,omitempty"`
@@ -65,10 +63,7 @@ func (s *StatusService) Status(ctx context.Context) (StatusResponse, error) {
 	storage := StorageStatus{
 		ConfiguredBackend: configuredBackend(s.cfg),
 		ActiveBackend:     active,
-		Persistent:        active == "mongo" || active == "postgres",
-	}
-	if active == "mongo" || storage.ConfiguredBackend == "mongo" {
-		storage.MongoDatabase = mongoDatabase(s.cfg)
+		Persistent:        active == appconfig.BackendPostgres,
 	}
 	if auth.IsAdmin(ctx) {
 		counts, err := s.counts(ctx)
@@ -102,20 +97,12 @@ func (s *StatusService) counts(ctx context.Context) (*ConfigEntityCounts, error)
 	}, nil
 }
 
+// configuredBackend is what the configuration asks for. A server that runs has
+// opened it, so there is no mistake to report.
 func configuredBackend(cfg *appconfig.AppConfig) string {
 	if cfg == nil {
-		return "mongo"
+		return appconfig.BackendPostgres
 	}
-	backend := strings.TrimSpace(strings.ToLower(cfg.StorageBackend))
-	if backend == "" {
-		return "mongo"
-	}
+	backend, _ := cfg.Backend()
 	return backend
-}
-
-func mongoDatabase(cfg *appconfig.AppConfig) string {
-	if cfg == nil || strings.TrimSpace(cfg.MongoDB) == "" {
-		return "butter"
-	}
-	return cfg.MongoDB
 }

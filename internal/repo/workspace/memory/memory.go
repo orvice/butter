@@ -28,8 +28,6 @@ func New() *Store {
 	}
 }
 
-func (s *Store) EnsureIndexes(_ context.Context) error { return nil }
-
 func (s *Store) ListWorkspaces(_ context.Context) ([]*agentsv1.Workspace, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

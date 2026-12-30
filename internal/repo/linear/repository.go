@@ -67,8 +67,6 @@ type CredentialChange struct {
 
 // Repository persists Linear Apps.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	ListApps(ctx context.Context, workspaceID string) ([]*agentsv1.LinearApp, error)
 	GetApp(ctx context.Context, workspaceID, id string) (*agentsv1.LinearApp, error)
 	// FindApp resolves an App by ID without a workspace scope. The public

@@ -30,7 +30,6 @@ type signIns struct {
 	auth.SessionRepository
 }
 
-func (signIns) EnsureIndexes(context.Context) error                { return nil }
 func (signIns) CreateSession(context.Context, *auth.Session) error { return nil }
 
 // As in main, the routes exist before the configuration is loaded.

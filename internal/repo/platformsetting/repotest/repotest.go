@@ -19,7 +19,6 @@ type Settings interface {
 
 // Repository is what the three interfaces have in common.
 type Repository[M Settings] interface {
-	EnsureIndexes(ctx context.Context) error
 	Get(ctx context.Context) (M, error)
 	Put(ctx context.Context, settings M) (M, error)
 }
@@ -30,9 +29,6 @@ func Run[M Settings](t *testing.T, repo Repository[M], first, second M) {
 	t.Helper()
 	ctx := t.Context()
 	var zero M
-	if err := repo.EnsureIndexes(ctx); err != nil {
-		t.Fatalf("EnsureIndexes: %v", err)
-	}
 	if got, err := repo.Get(ctx); err != nil || got == zero || proto.Size(got) != 0 {
 		t.Fatalf("Get before Put = %v, %v, want empty settings", got, err)
 	}

@@ -15,9 +15,6 @@ var ErrNotFound = errors.New("not found")
 
 // Repository stores workspace-scoped Agent Content snapshots.
 type Repository interface {
-	// EnsureIndexes creates storage indexes required by the implementation.
-	EnsureIndexes(ctx context.Context) error
-
 	// PutSnapshot stores the validated content for the given workspace,
 	// keyed by its immutable commit SHA.
 	PutSnapshot(ctx context.Context, workspaceID string, snapshot agentcontent.Snapshot) error

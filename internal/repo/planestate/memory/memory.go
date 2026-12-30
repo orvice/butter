@@ -19,8 +19,6 @@ var _ planestate.Repository = (*Store)(nil)
 
 func New() *Store { return &Store{entries: map[string]planestate.Entry{}} }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) Create(_ context.Context, entry *planestate.Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

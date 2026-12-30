@@ -35,8 +35,6 @@ type Entry struct {
 
 // Repository persists handoff entries with a TTL.
 type Repository interface {
-	// EnsureIndexes creates any required storage indexes.
-	EnsureIndexes(ctx context.Context) error
 	// Create stores an entry. Implementations must reject duplicates.
 	Create(ctx context.Context, entry *Entry) error
 	// Consume atomically loads and deletes the entry. Returns ErrNotFound if

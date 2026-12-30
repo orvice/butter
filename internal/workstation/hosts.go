@@ -11,12 +11,12 @@ import (
 const PlaneCloudHost = "plane-cloud"
 
 type Host struct {
-	ID         string `bson:"id"`
-	Name       string `bson:"name"`
-	APIBaseURL string `bson:"api_base_url"`
-	WebBaseURL string `bson:"web_base_url"`
-	Profile    string `bson:"profile"`
-	Revision   int64  `bson:"revision"`
+	ID         string
+	Name       string
+	APIBaseURL string
+	WebBaseURL string
+	Profile    string
+	Revision   int64
 }
 type HostRepository interface {
 	ListHosts(context.Context) ([]Host, error)

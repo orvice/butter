@@ -34,8 +34,6 @@ type MasterKey struct {
 
 // Repository persists master keys.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// EnsureActive returns the active master key, creating it on first use.
 	// Concurrent callers — including callers in different processes — all
 	// return the same key: exactly one insert wins and the losers read the

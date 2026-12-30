@@ -35,9 +35,7 @@ func New() *Store {
 	return &Store{configs: map[string]*record{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
-// materialize stamps the derived fields, mirroring the mongo decoder.
+// materialize stamps the derived fields.
 func (r *record) materialize(workspaceID string) *agentsv1.WorkspaceMemoryConfig {
 	cfg := &agentsv1.WorkspaceMemoryConfig{
 		WorkspaceId:   workspaceID,

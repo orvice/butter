@@ -33,8 +33,6 @@ var _ auth.UserRepository = (*Store)(nil)
 
 func New() *Store { return &Store{rows: map[string]row{}} }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) CountUsers(context.Context) (int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

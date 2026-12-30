@@ -313,8 +313,7 @@ var errAGUISessionStore = errors.New("session store unavailable, retry later")
 // thread's session, and creates the session of a thread that has none yet,
 // carrying this caller's binding:
 //   - a threadId another user of the workspace holds, or one whose session is
-//     bound to another agent, is refused (403), and so is one that another
-//     workspace has, where the store keeps one session per ID (MongoDB);
+//     bound to another agent, is refused (403);
 //   - client tool results must answer calls the session is waiting on (400),
 //     and their parts are added to the run's;
 //   - a session store that cannot be read refuses the run (503).

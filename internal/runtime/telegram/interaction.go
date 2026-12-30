@@ -85,8 +85,8 @@ type Interaction struct {
 //
 // It is a pure function of the event, the current Destination, the Bot
 // identity, and any stored selection, which is what makes the whole
-// admission/trigger/selection/session surface testable without Redis, Mongo,
-// or a live Bot.
+// admission/trigger/selection/session surface testable without Redis, a
+// database, or a live Bot.
 func DecideInteraction(event *telegramqueue.Event, dest *agentsv1.TelegramDestination, botUsername string, stored Preferences) Interaction {
 	update, err := telegramapi.ParseUpdate(event.Update)
 	if err != nil {

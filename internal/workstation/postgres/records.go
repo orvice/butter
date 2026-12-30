@@ -34,9 +34,6 @@ var _ ws.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 // one runs a query for one row of the given values.
 func (s *Store) one(ctx context.Context, query string, args []any, dest ...any) (bool, error) {
 	rows, err := s.client.QueryContext(ctx, query, args...)

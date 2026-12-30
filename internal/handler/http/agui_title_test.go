@@ -61,8 +61,7 @@ func (f *fakeTitler) recorded() []fakeTitleCall {
 	return append([]fakeTitleCall(nil), f.calls...)
 }
 
-// titledADKSession is a session its store reports a title for, as Mongo's
-// sessions do.
+// titledADKSession is a session its store reports a title for.
 type titledADKSession struct {
 	fakeADKSession
 	title string
@@ -164,8 +163,8 @@ func TestAGUIRun_TitlesAnUntitledThreadInTheBackground(t *testing.T) {
 	}
 }
 
-// memoryTitleStore keeps session titles with the compare-and-set the Mongo
-// store implements: a title is written only while none is stored.
+// memoryTitleStore keeps session titles with the compare-and-set of the
+// session stores: a title is written only while none is stored.
 type memoryTitleStore struct {
 	mu     sync.Mutex
 	titles map[string]string // app/user/session -> title

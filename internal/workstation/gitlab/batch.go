@@ -13,7 +13,6 @@ import (
 
 // batchCursor contains only traversal metadata, never credentials or item bodies.
 // Remembering the IIDs detects pagination that stopped making progress.
-// At the 50,000-row endpoint cap it remains well below Mongo's document limit.
 type batchCursor struct {
 	Version int      `json:"v"`
 	API     string   `json:"api"`

@@ -26,9 +26,6 @@ var _ workspacerepo.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func mapError(op string, err error) error {
 	if _, dup := postgres.UniqueViolation(err); dup {
 		return workspacerepo.ErrAlreadyExists

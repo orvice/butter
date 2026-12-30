@@ -1,5 +1,5 @@
 // Package memory implements the same publication contract for single-process
-// development. Production uses mongostore, including its server-time fences.
+// development. Production uses the postgres store, including its server-time fences.
 package memory
 
 import (
@@ -8,9 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	ws "go.orx.me/apps/butter/internal/workstation"
 	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/proto"
 )
 
 type Store struct {
@@ -31,7 +32,6 @@ func clone(r ws.Record) ws.Record {
 	return r
 }
 
-func (s *Store) EnsureIndexes(context.Context) error    { return nil }
 func (s *Store) Now(context.Context) (time.Time, error) { return s.Clock().UTC(), nil }
 func (s *Store) List(_ context.Context, w string) ([]ws.Record, error) {
 	s.mu.Lock()

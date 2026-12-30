@@ -34,9 +34,6 @@ var _ telegramrepo.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func channelError(id string, err error) error {
 	if constraint, dup := postgres.UniqueViolation(err); dup {
 		err = telegramrepo.ErrKeyExists

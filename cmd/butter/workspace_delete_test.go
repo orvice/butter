@@ -6,9 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 // traces lists the tables that hold text, anywhere in a row.
@@ -32,25 +29,6 @@ func traces(t *testing.T, db *sql.DB, text string) (tables []string) {
 		}
 	}
 	return tables
-}
-
-// mongoTraces does the same for collections.
-func mongoTraces(t *testing.T, db *mongo.Database, text string) (collections []string) {
-	t.Helper()
-	names, err := db.ListCollectionNames(t.Context(), bson.M{})
-	check(t, err)
-	for _, name := range names {
-		cursor, err := db.Collection(name).Find(t.Context(), bson.M{})
-		check(t, err)
-		for cursor.Next(t.Context()) {
-			if strings.Contains(cursor.Current.String(), text) {
-				collections = append(collections, name)
-				break
-			}
-		}
-		check(t, cursor.Close(t.Context()))
-	}
-	return collections
 }
 
 // Nothing of a deleted workspace is left, and nobody gets in. That what is

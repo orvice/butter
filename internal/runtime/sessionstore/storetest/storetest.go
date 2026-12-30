@@ -563,11 +563,12 @@ func Run(t *testing.T, factory Factory) {
 			t.Errorf("a conversation nobody holds: %v", err)
 		}
 	})
+
+	runWorkspaces(t, factory)
 }
 
-// RunWorkspaces is the part of the suite for backends in which each workspace
-// has session IDs of its own.
-func RunWorkspaces(t *testing.T, factory Factory) {
+// runWorkspaces checks that each workspace has session IDs of its own.
+func runWorkspaces(t *testing.T, factory Factory) {
 	ctx := context.Background()
 	places := map[string]context.Context{
 		"a": workspace.WithID(ctx, "a"),

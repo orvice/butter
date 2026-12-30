@@ -5,16 +5,12 @@ package platformsetting_test
 import (
 	"testing"
 
-	"go.orx.me/apps/butter/internal/mongotest"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	linearmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
-	linearmongo "go.orx.me/apps/butter/internal/repo/linearsetting/mongo"
 	planememory "go.orx.me/apps/butter/internal/repo/planesetting/memory"
-	planemongo "go.orx.me/apps/butter/internal/repo/planesetting/mongo"
 	"go.orx.me/apps/butter/internal/repo/platformsetting/postgres"
 	"go.orx.me/apps/butter/internal/repo/platformsetting/repotest"
 	telegrammemory "go.orx.me/apps/butter/internal/repo/telegramsetting/memory"
-	telegrammongo "go.orx.me/apps/butter/internal/repo/telegramsetting/mongo"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -36,15 +32,8 @@ func TestMemory(t *testing.T) {
 	plane(t, planememory.New())
 }
 
-// The backends keep all settings in one place, so each must find it empty
-// although the others are there already.
-func TestMongo(t *testing.T) {
-	db := mongotest.New(t)
-	telegram(t, telegrammongo.New(db))
-	linear(t, linearmongo.New(db))
-	plane(t, planemongo.New(db))
-}
-
+// The backend keeps all settings in one table, so each must find it empty although
+// the others are there already.
 func TestPostgres(t *testing.T) {
 	client, _ := pgtest.New(t)
 	telegram(t, postgres.NewTelegram(client))

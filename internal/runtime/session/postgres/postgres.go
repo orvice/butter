@@ -1,9 +1,8 @@
 // Package postgres implements sessionstore.Store backed by PostgreSQL, with
 // images and other binary parts of messages in an object store.
 //
-// It is stricter than the MongoDB store in one way: an event for a session that
-// was deleted meanwhile is refused with ErrSessionNotFound. MongoDB stores it,
-// where the next holder of the session ID would read it.
+// An event for a session that was deleted meanwhile is refused with
+// ErrSessionNotFound: the next holder of the session ID would read it.
 package postgres
 
 import (

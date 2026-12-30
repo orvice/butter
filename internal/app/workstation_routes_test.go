@@ -1,20 +1,22 @@
 package app
 
 import (
-	"connectrpc.com/connect"
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
 	"github.com/gin-gonic/gin"
+
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	wsmemory "go.orx.me/apps/butter/internal/workstation/memory"
 	"go.orx.me/apps/butter/internal/workstation/repotest"
 	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
-	"net/http"
-	"net/http/httptest"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestWorkStationConnectRouteAndNoStore(t *testing.T) {

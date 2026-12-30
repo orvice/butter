@@ -52,8 +52,8 @@ func DeleteWhere(name, table, where string, args ...any) CleanupTask {
 	}}
 }
 
-// Janitor stands in for MongoDB's TTL indexes. It only frees space: rows stay
-// readable until a pass deletes them, so reads must filter expired rows out.
+// Janitor deletes what has expired. It only frees space: rows stay readable until
+// a pass deletes them, so reads must filter expired rows out.
 type Janitor struct {
 	db    *sql.DB
 	tasks []CleanupTask

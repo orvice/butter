@@ -24,9 +24,6 @@ var _ cryptokey.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func toKey(name string, row *ent.CryptoMasterKey, err error) (cryptokey.MasterKey, error) {
 	if ent.IsNotFound(err) {
 		err = cryptokey.ErrNotFound

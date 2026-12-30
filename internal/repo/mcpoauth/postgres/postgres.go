@@ -22,9 +22,6 @@ var _ repo.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 // optional and value translate between a zero time and NULL.
 func optional(t time.Time) *time.Time {
 	if t.IsZero() {

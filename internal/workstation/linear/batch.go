@@ -70,7 +70,7 @@ func (p *Provider) ScanBatch(ctx context.Context, token string, scope ws.Scope, 
 	if !validID(scope.ID) || now.IsZero() {
 		return ws.ScanBatch{}, ws.ErrInvalid
 	}
-	// Keep cursor identity and filtering stable after BSON Date persistence.
+	// Keep cursor identity and filtering stable at the precision the start is stored with.
 	now = now.UTC().Truncate(time.Millisecond)
 	cursor := batchCursor{Profile: "linear-full-v1", Scope: scope.ID, Started: now, Phase: "issues", Page: 1}
 	var err error

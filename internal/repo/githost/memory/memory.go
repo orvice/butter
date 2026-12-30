@@ -28,8 +28,6 @@ func New() *Store {
 	return &Store{hosts: map[string]*agentsv1.GitHost{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func clone(h *agentsv1.GitHost) *agentsv1.GitHost {
 	return proto.Clone(h).(*agentsv1.GitHost)
 }

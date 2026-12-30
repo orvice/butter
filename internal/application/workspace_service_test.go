@@ -34,8 +34,6 @@ func newFakeWorkspaceRepo() *fakeWorkspaceRepo {
 	}
 }
 
-func (f *fakeWorkspaceRepo) EnsureIndexes(context.Context) error { return nil }
-
 func (f *fakeWorkspaceRepo) ListWorkspaces(context.Context) ([]*agentsv1.Workspace, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

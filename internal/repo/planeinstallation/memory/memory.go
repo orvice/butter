@@ -2,14 +2,16 @@ package memory
 
 import (
 	"context"
-	"github.com/google/uuid"
-	repo "go.orx.me/apps/butter/internal/repo/planeinstallation"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	repo "go.orx.me/apps/butter/internal/repo/planeinstallation"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 type rec struct {
@@ -23,8 +25,7 @@ type Store struct {
 	rows map[string]*rec
 }
 
-func New() *Store                                    { return &Store{rows: map[string]*rec{}} }
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
+func New() *Store { return &Store{rows: map[string]*rec{}} }
 func (s *Store) Upsert(_ context.Context, w, a string, in *agentsv1.PlaneInstallation, t repo.Tokens) (*agentsv1.PlaneInstallation, error) {
 	if in.GetAppInstallationId() == "" || in.GetPlaneWorkspaceId() == "" || in.GetAppId() != a {
 		return nil, repo.ErrConflict

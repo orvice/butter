@@ -48,9 +48,6 @@ func CleanupTasks(retention time.Duration) []postgres.CleanupTask {
 	}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 // --- Records ---------------------------------------------------------------
 
 func decode(row *ent.PlaneProcessingRecord) (*agentsv1.PlaneProcessingRecord, error) {

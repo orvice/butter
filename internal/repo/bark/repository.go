@@ -41,8 +41,6 @@ func (c Credential) Set() bool { return c.Ciphertext != "" }
 // `credential_updated_at` and `workspace_id` are stamped on every read and
 // ignored on writes.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	List(ctx context.Context, workspaceID string) ([]*agentsv1.BarkDestination, error)
 	Get(ctx context.Context, workspaceID, id string) (*agentsv1.BarkDestination, error)
 

@@ -21,9 +21,6 @@ var _ agentcontentrepo.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) PutSnapshot(ctx context.Context, workspaceID string, snapshot agentcontent.Snapshot) error {
 	entries := make(map[string]schema.AgentContent, len(snapshot.Entries))
 	for agentID, c := range snapshot.Entries {

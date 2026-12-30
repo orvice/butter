@@ -1,6 +1,6 @@
 // Package memory is an in-process OAuth state store. It is intended for
-// tests and local dev; production should use the mongo store so state
-// survives process restarts.
+// tests and local dev; production uses the redis store, which every Pod
+// shares and which survives process restarts.
 package memory
 
 import (
@@ -22,8 +22,6 @@ var _ oauthstate.Repository = (*Store)(nil)
 func New() *Store {
 	return &Store{entries: make(map[string]oauthstate.Entry)}
 }
-
-func (s *Store) EnsureIndexes(_ context.Context) error { return nil }
 
 func (s *Store) Create(_ context.Context, entry *oauthstate.Entry) error {
 	if entry == nil || entry.State == "" {

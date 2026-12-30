@@ -22,7 +22,7 @@ func (fx *orchestratorFixture) stopEvent() *Event {
 }
 
 // otherPod is a second orchestrator sharing this one's coordination and
-// records, as a second Pod sharing Redis and Mongo would.
+// records, as a second Pod sharing Redis and the database would.
 func (fx *orchestratorFixture) otherPod(t *testing.T) *Orchestrator {
 	t.Helper()
 	other := NewOrchestrator(fx.repo, fx.runner, fx.orch.tokens, fx.linear.Client())

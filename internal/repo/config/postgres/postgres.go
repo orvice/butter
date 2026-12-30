@@ -88,9 +88,6 @@ func New(client *ent.Client) *Store {
 	}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func mapError(label, workspaceID, key string, err error) error {
 	if _, dup := postgres.UniqueViolation(err); dup {
 		err = configrepo.ErrAlreadyExists

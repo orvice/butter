@@ -5,10 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"go.orx.me/apps/butter/internal/mongotest"
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
-	"go.orx.me/apps/butter/internal/repo/planedelivery/mongo"
 	deliverypostgres "go.orx.me/apps/butter/internal/repo/planedelivery/postgres"
 	"go.orx.me/apps/butter/internal/repo/planedelivery/repotest"
 	"go.orx.me/apps/butter/internal/runtime/plane"
@@ -17,15 +15,6 @@ import (
 func TestConformance(t *testing.T) {
 	t.Run("memory", func(t *testing.T) {
 		repotest.Run(t, func(*testing.T) plane.DeliveryStore { return plane.NewMemoryDeliveryStore() })
-	})
-	t.Run("mongo", func(t *testing.T) {
-		repotest.Run(t, func(t *testing.T) plane.DeliveryStore {
-			store := mongo.New(mongotest.New(t))
-			if err := store.EnsureIndexes(t.Context()); err != nil {
-				t.Fatalf("EnsureIndexes: %v", err)
-			}
-			return store
-		})
 	})
 	t.Run("postgres", func(t *testing.T) {
 		repotest.Run(t, func(t *testing.T) plane.DeliveryStore {

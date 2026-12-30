@@ -1,27 +1,27 @@
 package application
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
-	"go.orx.me/apps/butter/internal/planeapi"
-	installationmemory "go.orx.me/apps/butter/internal/repo/planeinstallation/memory"
-	installationmongo "go.orx.me/apps/butter/internal/repo/planeinstallation/mongo"
-	statememory "go.orx.me/apps/butter/internal/repo/planestate/memory"
-	statemongo "go.orx.me/apps/butter/internal/repo/planestate/mongo"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
+
+	"go.orx.me/apps/butter/internal/planeapi"
+	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	planerepo "go.orx.me/apps/butter/internal/repo/plane"
+	planepostgres "go.orx.me/apps/butter/internal/repo/plane/postgres"
+	installationmemory "go.orx.me/apps/butter/internal/repo/planeinstallation/memory"
+	installationpostgres "go.orx.me/apps/butter/internal/repo/planeinstallation/postgres"
+	statememory "go.orx.me/apps/butter/internal/repo/planestate/memory"
+	stateredis "go.orx.me/apps/butter/internal/repo/planestate/redis"
+	"go.orx.me/apps/butter/internal/repo/redisonce/oncetest"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 func installFixture(t *testing.T) (*planeFixture, *agentsv1.PlaneApp, *installationmemory.Store) {
@@ -66,7 +66,7 @@ func TestPlaneInstallBotFlowAndSingleUseState(t *testing.T) {
 	testPlaneInstallBotFlow(t, false)
 }
 
-func TestPlaneInstallBotFlowMongo(t *testing.T) {
+func TestPlaneInstallBotFlowPostgres(t *testing.T) {
 	testPlaneInstallBotFlow(t, true)
 }
 
@@ -74,31 +74,13 @@ func testPlaneInstallBotFlow(t *testing.T, persistent bool) {
 	t.Helper()
 	fx, app, _ := installFixture(t)
 	if persistent {
-		uri := os.Getenv("BUTTER_TEST_MONGO_URI")
-		if uri == "" {
-			t.Skip("BUTTER_TEST_MONGO_URI is required")
-		}
-		client, err := mongo.Connect(options.Client().ApplyURI(uri))
-		if err != nil {
+		client, _ := pgtest.New(t)
+		// The database keeps an installation only beside its App.
+		if _, err := planepostgres.New(client).CreateApp(t.Context(), "ws-a", app, planerepo.AppCredentials{}); err != nil {
 			t.Fatal(err)
 		}
-		db := client.Database("butter_plane_flow_" + uuid.NewString())
-		t.Cleanup(func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			_ = db.Drop(ctx)
-			_ = client.Disconnect(ctx)
-		})
-		states := statemongo.New(db)
-		storedInstalls := installationmongo.New(db, fx.apps.keyring)
-		if err := states.EnsureIndexes(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		if err := storedInstalls.EnsureIndexes(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		fx.apps.SetPlaneInstallStateRepo(states)
-		fx.apps.SetPlaneInstallationRepo(storedInstalls)
+		fx.apps.SetPlaneInstallStateRepo(stateredis.New(oncetest.Redis(t)))
+		fx.apps.SetPlaneInstallationRepo(installationpostgres.New(client, fx.apps.keyring))
 	}
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

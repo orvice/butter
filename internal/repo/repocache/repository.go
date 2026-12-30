@@ -37,9 +37,6 @@ type SnapshotMetadata struct {
 
 // Repository stores workspace-scoped repository cache entries.
 type Repository interface {
-	// EnsureIndexes creates storage indexes required by the implementation.
-	EnsureIndexes(ctx context.Context) error
-
 	// PutSnapshot replaces the workspace's current cached tree. Implementations
 	// must publish entries, blobs, and metadata as one logical snapshot so
 	// readers cannot combine data from concurrent synchronizations.

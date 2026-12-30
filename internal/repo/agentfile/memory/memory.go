@@ -40,8 +40,6 @@ func New() *Store {
 	}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func cloneSpace(space *agentsv1.AgentFileSpace) *agentsv1.AgentFileSpace {
 	return proto.Clone(space).(*agentsv1.AgentFileSpace)
 }

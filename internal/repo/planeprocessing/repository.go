@@ -3,8 +3,9 @@ package planeprocessing
 import (
 	"context"
 	"errors"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"time"
+
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 type Claim struct {
@@ -44,7 +45,6 @@ type Filter struct {
 	Limit              int
 }
 type Repository interface {
-	EnsureIndexes(context.Context) error
 	Create(context.Context, *agentsv1.PlaneProcessingRecord) (*agentsv1.PlaneProcessingRecord, error)
 	Get(context.Context, string, string) (*agentsv1.PlaneProcessingRecord, error)
 	// List returns the matching records, most recently received first. Empty

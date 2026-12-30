@@ -29,7 +29,6 @@ type Record struct {
 // ignores an event whose sequence is not higher than the stored one.
 type Repository interface {
 	plane.ProgressSink
-	EnsureIndexes(ctx context.Context) error
 	// List returns the matching records, most recently updated first.
 	List(ctx context.Context, q Query) ([]Record, error)
 }

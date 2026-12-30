@@ -17,9 +17,6 @@ func Run(t *testing.T, newStore func(t *testing.T) repocache.Repository) {
 	t.Helper()
 	store := newStore(t)
 	ctx := context.Background()
-	if err := store.EnsureIndexes(ctx); err != nil {
-		t.Fatalf("EnsureIndexes: %v", err)
-	}
 
 	metadata := repocache.SnapshotMetadata{BindingKey: "binding-a", CommitSHA: "sha-1"}
 	entries := []*agentsv1.RepoCacheEntry{
@@ -88,9 +85,6 @@ func Run(t *testing.T, newStore func(t *testing.T) repocache.Repository) {
 func testLargeSnapshot(t *testing.T, store repocache.Repository) {
 	t.Helper()
 	ctx := context.Background()
-	if err := store.EnsureIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
 	const files = 250
 	entries := []*agentsv1.RepoCacheEntry{{Path: "docs", Kind: agentsv1.RepoCacheEntryKind_REPO_CACHE_ENTRY_KIND_DIRECTORY}}
 	var blobs []repocache.CachedBlob

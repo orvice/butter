@@ -7,7 +7,6 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"go.orx.me/apps/butter/internal/mongotest"
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/runtime/automation"
@@ -20,16 +19,6 @@ func TestConformance(t *testing.T) {
 	t.Run("memory", func(t *testing.T) {
 		repotest.Run(t, func(*testing.T) repotest.Repos {
 			return repotest.Repos{Definitions: automation.NewMemoryDefinitionRepo(), Runs: automation.NewMemoryRunRepo(), Steps: automation.NewMemoryStepRunRepo()}
-		})
-	})
-	t.Run("mongo", func(t *testing.T) {
-		repotest.Run(t, func(t *testing.T) repotest.Repos {
-			db := mongotest.New(t)
-			r := repotest.Repos{Definitions: automation.NewMongoDefinitionRepo(db), Runs: automation.NewMongoRunRepo(db), Steps: automation.NewMongoStepRunRepo(db)}
-			if err := errors.Join(r.Definitions.EnsureIndexes(t.Context()), r.Runs.EnsureIndexes(t.Context()), r.Steps.EnsureIndexes(t.Context())); err != nil {
-				t.Fatalf("EnsureIndexes: %v", err)
-			}
-			return r
 		})
 	})
 	t.Run("postgres", func(t *testing.T) {

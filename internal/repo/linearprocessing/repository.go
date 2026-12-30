@@ -90,8 +90,6 @@ func MarkInterruptedUncertain(record *agentsv1.LinearProcessingRecord) bool {
 
 // Repository persists processing records.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// Claim creates or re-claims the record of one accepted delivery, keyed
 	// by (app ID, delivery ID), and derives the only safe action for its
 	// persisted state. It returns ErrInProgress while another owner's lease

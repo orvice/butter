@@ -27,8 +27,6 @@ func New(rdb *goredis.Client) *Store {
 	return &Store{entries: redisonce.New[planestate.Entry](rdb, keyPrefix)}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 // Create stores the entry without its plaintext state.
 func (s *Store) Create(ctx context.Context, entry *planestate.Entry) error {
 	if entry == nil || entry.State == "" {

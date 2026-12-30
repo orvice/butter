@@ -58,7 +58,7 @@ type sessionMeta struct {
 }
 
 // chatSessions gives the in-memory ADK session service the behavior of the
-// Mongo store that chat depends on: a session knows its Workspace and title,
+// production store that chat depends on: a session knows its Workspace and title,
 // sessions list by Workspace, and a session ID another user holds is refused.
 type chatSessions struct {
 	adksession.Service
@@ -128,7 +128,7 @@ func (s *chatSessions) Get(ctx context.Context, req *adksession.GetRequest) (*ad
 }
 
 func (s *chatSessions) List(ctx context.Context, req *adksession.ListRequest) (*adksession.ListResponse, error) {
-	// Production Mongo lists with empty app/user; ADK memory List does not. The
+	// The production store lists with empty app/user; ADK memory List does not. The
 	// session explorer owner path lists all users then filters by workspace.
 	if req.UserID == "" && req.AppName == "" {
 		s.mu.Lock()

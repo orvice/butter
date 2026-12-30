@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
+
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 type MemoryDefinitionRepo struct {
@@ -33,8 +34,6 @@ func (d versionedDefinition) snapshot() *agentsv1.Automation {
 func NewMemoryDefinitionRepo() *MemoryDefinitionRepo {
 	return &MemoryDefinitionRepo{byID: make(map[string]versionedDefinition)}
 }
-
-func (r *MemoryDefinitionRepo) EnsureIndexes(context.Context) error { return nil }
 
 func (r *MemoryDefinitionRepo) List(_ context.Context, workspaceID string) ([]*agentsv1.Automation, error) {
 	r.mu.RLock()
@@ -141,8 +140,6 @@ func NewMemoryRunRepo() *MemoryRunRepo {
 	return &MemoryRunRepo{byID: make(map[string]*agentsv1.AutomationRun)}
 }
 
-func (r *MemoryRunRepo) EnsureIndexes(context.Context) error { return nil }
-
 func (r *MemoryRunRepo) Save(_ context.Context, run *agentsv1.AutomationRun) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -240,8 +237,6 @@ func NewMemoryStepRunRepo() *MemoryStepRunRepo {
 	return &MemoryStepRunRepo{byID: make(map[string]*agentsv1.AutomationStepRun)}
 }
 
-func (r *MemoryStepRunRepo) EnsureIndexes(context.Context) error { return nil }
-
 func (r *MemoryStepRunRepo) Save(_ context.Context, stepRun *agentsv1.AutomationStepRun) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -280,10 +275,10 @@ func compareRuns(a, b *agentsv1.AutomationRun) int {
 	return cmp.Or(cmp.Compare(a.GetStartedAt().AsTime().UnixMilli(), b.GetStartedAt().AsTime().UnixMilli()), cmp.Compare(a.GetId(), b.GetId()))
 }
 
-// paginateRuns applies the same (started_at, id) cursor as the Mongo repo to
+// paginateRuns applies the same (started_at, id) cursor as the PostgreSQL repo to
 // an already-sorted (started_at desc, id desc) slice, so tests exercise the
 // production token semantics. started_at compares at millisecond precision,
-// matching what the token and BSON storage keep.
+// matching what the token keeps.
 func paginateRuns(items []*agentsv1.AutomationRun, pageSize int32, pageToken string) ([]*agentsv1.AutomationRun, string) {
 	pageSize = ClampRunPageSize(pageSize)
 	start := 0

@@ -31,9 +31,7 @@ var ErrSeveralWorkspaces = errors.New("session id is in use in several workspace
 // Each workspace has session IDs of its own, and so do sessions outside of any.
 // A method that takes a session's ID means the one in the context's workspace,
 // or outside of any if the context has none. AppendEvent takes the session
-// itself, which knows its workspace (see WorkspaceOf). The MongoDB backend is the
-// exception: there an ID exists once for all workspaces, and is found from any,
-// so a caller has to compare GetWorkspaceID with the workspace it works for.
+// itself, which knows its workspace (see WorkspaceOf).
 //
 // State comes back as plain maps and slices, with whole numbers as int: Context
 // Guard and ADK read a number only as an int or a float64.

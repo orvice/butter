@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
-	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
+
+	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 func Retained(item *v1.WorkStationItem, now time.Time) bool {
@@ -25,8 +26,8 @@ func visible(r Record, o Observation) bool {
 	return false
 }
 
-// Project is also the memory backend's reference implementation of the Mongo
-// aggregation: restrict sources, choose one whole observation, filter, keyset.
+// Project is also the memory backend's reference implementation of the database
+// query: restrict sources, choose one whole observation, filter, keyset.
 func Project(records []Record, observations []Observation, q Query) []*v1.WorkStationItem {
 	groups := map[string]*v1.WorkStationItem{}
 	// Stable tie break: observed_at DESC, connection_id/scope_id DESC.

@@ -7,7 +7,7 @@ import (
 )
 
 // ContentStore persists SKILL.md bodies outside the metadata repository
-// (ADR 0004): metadata lives in Mongo, content behind this interface.
+// (ADR 0004): metadata lives in the database, content behind this interface.
 type ContentStore interface {
 	Put(ctx context.Context, key, content string) error
 	Get(ctx context.Context, key string) (string, error)

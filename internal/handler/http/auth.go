@@ -40,7 +40,7 @@ type APITokenRepoProvider func() apitoken.Repository
 
 type AuthRepoProvider func() auth.Repository
 
-// AuthMiddleware validates incoming requests against MongoDB-backed user
+// AuthMiddleware validates incoming requests against the stored user
 // sessions. The legacy root API token and API-token repo are still accepted for
 // integrations/migration, but dashboard login should use AuthService.Login.
 //

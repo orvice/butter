@@ -299,11 +299,11 @@ func (s *SessionServiceServer) locateToChange(ctx context.Context, appName, user
 	if !p.admin || p.wsID == "" || s.getWSStore() == nil {
 		return s.locate(ctx, appName, userID, sessionID)
 	}
-	wsID, exists, err := s.lookupSessionWorkspace(ctx, appName, userID, sessionID)
+	_, exists, err := s.lookupSessionWorkspace(ctx, appName, userID, sessionID)
 	if err != nil {
 		return nil, err
 	}
-	if !exists || wsID != p.wsID {
+	if !exists {
 		return nil, sessionNotFound()
 	}
 	return ctx, nil
@@ -351,8 +351,7 @@ func (s *SessionServiceServer) authorizeReply(ctx context.Context, appName, user
 // session that may not exist yet (StreamAgent, InvokeAgent): the rules of
 // ReplySession. Without X-Workspace-ID, which only a global admin may leave out,
 // such a turn stays outside of any workspace. It must not join a session that
-// somebody has under the same ID in theirs. (A global admin's turn does so on
-// MongoDB, which finds a session from any workspace.)
+// somebody has under the same ID in theirs.
 func (s *SessionServiceServer) AuthorizeTurn(ctx context.Context, appName, userID, sessionID string) error {
 	return s.authorizeReply(ctx, appName, userID, sessionID)
 }

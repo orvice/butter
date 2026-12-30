@@ -29,8 +29,8 @@ var (
 )
 
 // DecodePageToken decodes an opaque offset token, returning 0 for an empty or
-// malformed token. Shared by the memory and mongo implementations so both use
-// the same wire format.
+// malformed token. Shared by the implementations so all use the same wire
+// format.
 func DecodePageToken(token string) int {
 	if token == "" {
 		return 0
@@ -64,8 +64,6 @@ func ClampPageSize(pageSize int32) int32 {
 
 // Repository stores workspace-scoped Agent lifecycle operation records.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// Create inserts a new operation. It returns ErrAlreadyExists when another
 	// request already created the same workspace-scoped operation ID.
 	Create(ctx context.Context, workspaceID string, op *agentsv1.AgentOperation) error

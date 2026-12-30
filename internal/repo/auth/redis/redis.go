@@ -44,13 +44,6 @@ func New(users auth.UserRepository, rdb *goredis.Client) *Store {
 	return &Store{users: users, rdb: rdb}
 }
 
-func (s *Store) EnsureIndexes(ctx context.Context) error {
-	if s.users == nil {
-		return nil
-	}
-	return s.users.EnsureIndexes(ctx)
-}
-
 func (s *Store) CountUsers(ctx context.Context) (int64, error) {
 	return s.users.CountUsers(ctx)
 }

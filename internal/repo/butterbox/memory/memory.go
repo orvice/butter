@@ -34,10 +34,7 @@ func New() *Store {
 	return &Store{boxes: map[string]map[string]*record{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
-// materialize clones the stored box and stamps the derived fields, mirroring
-// what the mongo decoder does on every read.
+// materialize clones the stored box and stamps the derived fields.
 func (r *record) materialize(workspaceID string) *agentsv1.ButterBox {
 	box := proto.Clone(r.box).(*agentsv1.ButterBox)
 	box.WorkspaceId = workspaceID

@@ -1,5 +1,5 @@
 // Package repotest is a conformance suite for skill.Repository
-// implementations. The memory and mongo backends must behave identically
+// implementations. Every backend must behave identically
 // through this seam so SkillService and the skill Source work against either
 // unchanged (issue #153).
 package repotest

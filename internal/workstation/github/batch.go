@@ -72,8 +72,8 @@ func (p *Provider) ScanBatch(ctx context.Context, token string, scope ws.Scope, 
 	if !decimal(scope.ID) || now.IsZero() {
 		return ws.ScanBatch{}, ws.ErrInvalid
 	}
-	// Mongo persists the fixed start as a BSON Date with millisecond precision.
-	// Use that same precision before first-page retention and cursor binding.
+	// The fixed start has millisecond precision everywhere: use it before
+	// first-page retention and cursor binding.
 	now = now.UTC().Truncate(time.Millisecond)
 	if raw == "" {
 		repo, err := p.repository(ctx, token, scope.ID)

@@ -28,8 +28,6 @@ var (
 // Repository stores workspace repository bindings, keyed by workspace: at
 // most one binding per workspace, enforced by construction (Put upserts).
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// Get returns the workspace's binding or ErrNotFound.
 	Get(ctx context.Context, workspaceID string) (*agentsv1.WorkspaceRepoBinding, error)
 	// Put creates or replaces the workspace's binding. It stamps

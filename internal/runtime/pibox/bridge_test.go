@@ -154,8 +154,8 @@ func piAgentProto(butterboxID, workingDir string) *agentsv1.Agent {
 }
 
 // harness runs the bridge through a real ADK runner over an in-memory
-// session service. The BSON regression test explicitly crosses the production
-// persistence codec boundary before its second turn.
+// session service. The round-trip test encodes the state as a store does before
+// its second turn.
 type harness struct {
 	t        *testing.T
 	runner   *adkrunner.Runner
@@ -277,7 +277,7 @@ func TestBridge_SecondTurnReusesPiSession(t *testing.T) {
 	}
 }
 
-func TestBridge_SecondTurnReusesPiSessionAfterBSONRoundTrip(t *testing.T) {
+func TestBridge_SecondTurnReusesPiSessionAfterJSONRoundTrip(t *testing.T) {
 	fake := newFakePi()
 	b := NewBridge(piAgentProto("box-1", "projects/demo"), staticFactory{serveFake(t, fake)})
 	h := newHarness(t, b)
@@ -296,7 +296,7 @@ func TestBridge_SecondTurnReusesPiSessionAfterBSONRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get binding state: %v", err)
 	}
-	// A stored session comes back decoded from JSON or BSON, as plain maps.
+	// A stored session comes back decoded from JSON, as plain maps.
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		t.Fatalf("encode binding: %v", err)

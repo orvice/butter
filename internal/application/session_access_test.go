@@ -39,7 +39,7 @@ func testGlobalAdminContext() context.Context {
 }
 
 // policySessionService is a session.Service over a fixed set of sessions
-// whose List honors the app and user filters like the Mongo backend.
+// whose List honors the app and user filters like the stores.
 type policySessionService struct {
 	session.Service
 	sessions []*fakeWSSession

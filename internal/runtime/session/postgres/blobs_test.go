@@ -146,7 +146,7 @@ func (f *fixture) append(sess session.Session, evt *session.Event) {
 	}
 }
 
-// The largest turn Butter accepts carries 20 MiB of images. MongoDB fails at 6.
+// The largest turn Butter accepts carries 20 MiB of images.
 func TestImagesAreKeptOutsideTheDatabase(t *testing.T) {
 	f := newFixture(t)
 	evt := image(10 << 20)
