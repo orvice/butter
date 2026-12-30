@@ -7,7 +7,7 @@ import {
   type GetPlaneSettingsResponse,
   type PlaneProviderProfile,
   type PlaneDelivery,
-  PlaneProcessingStatus,
+  type PlaneProcessingStatus,
   type PlaneProcessingRecord,
 } from '@/gen/agents/v1/plane_pb'
 import { makeClient } from './transport'
@@ -66,13 +66,18 @@ export function usePlaneProviderProfile(enabled = true) {
   })
 }
 
-export function usePlaneDeliveries(enabled = true) {
+/** What became of a reply. Only the managers of the workspace may read it. */
+export function usePlaneDelivery(key: string, enabled = true) {
   return useQuery({
-    queryKey: PLANE_DELIVERIES_KEY,
+    queryKey: [...PLANE_DELIVERIES_KEY, key],
     enabled,
-    refetchInterval: 5000,
-    queryFn: async (): Promise<PlaneDelivery[]> =>
-      (await appClient.listPlaneDeliveries({})).deliveries,
+    staleTime: 0,
+    retry: false,
+    queryFn: async (): Promise<PlaneDelivery> => {
+      const { delivery } = await appClient.getPlaneDelivery({ key })
+      if (!delivery) throw new Error('plane delivery not found')
+      return delivery
+    },
   })
 }
 export function usePlaneProcessingRecords(
@@ -92,12 +97,21 @@ export function usePlaneProcessingRecords(
       ).records,
   })
 }
+/**
+ * Sends a stored reply once more. owner is the ID of the bot user that posts
+ * it, which confirms that Plane may show the reply twice.
+ */
 export function useRetryPlaneDelivery() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: { key: string; owner: string }) =>
       (await appClient.retryPlaneDelivery(input)).delivery,
-    onSuccess: () => qc.invalidateQueries({ queryKey: PLANE_DELIVERIES_KEY }),
+    onError: () => undefined, // the dialog reports it
+    // A failed retry changes the delivery too.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: PLANE_DELIVERIES_KEY })
+      qc.invalidateQueries({ queryKey: PLANE_PROCESSING_KEY })
+    },
   })
 }
 

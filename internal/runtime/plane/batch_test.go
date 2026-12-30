@@ -166,6 +166,12 @@ func TestRedisBatchPreservesPromptsActorsAndSharedInvocation(t *testing.T) {
 	if err != nil || delivery.Status != DeliveryDelivered || len(delivery.Reply) <= 500 {
 		t.Fatalf("complete output not persisted: row=%v err=%v", delivery, err)
 	}
+	// Clients find the reply of any of the prompts this way, see docs/api.md.
+	for _, row := range rows {
+		if key := row.GetInstallationId() + ":" + row.GetRunId() + ":" + row.GetBatchActivityIds()[0] + ":reply"; key != delivery.Key {
+			t.Errorf("record of %s leads to delivery %s, want %s", row.GetActivityId(), key, delivery.Key)
+		}
+	}
 }
 
 func TestBatchInputProvenanceAndByteBudget(t *testing.T) {

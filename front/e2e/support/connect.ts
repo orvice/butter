@@ -34,6 +34,7 @@ const CONNECT_ERROR_STATUS: Record<string, number> = {
   invalid_argument: 400,
   aborted: 409,
   internal: 500,
+  unavailable: 503,
 }
 
 // fulfillConnectError responds to a unary Connect request with an error in

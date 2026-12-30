@@ -5379,7 +5379,9 @@ of its own. `PlaneAppService` shows the deliveries of the workspace in
 `PlaneDelivery` has `key` (`{installation_id}:{run_id}:{activity_id}:reply`, the
 IDs of the `PlaneProcessingRecord`; a queue confirmation has `:queued` after the
 activity ID), `status`, `attempts`, `last_error`, `updated_at` and
-`owner_confirmed`. The reply itself is not in it.
+`owner_confirmed`. The reply itself is not in it. Prompts answered together have
+one reply, stored under the first of them: the key of a record's reply has the
+first of its `batch_activity_ids`, and its own `activity_id` if there are none.
 
 | `status` | Meaning |
 | --- | --- |
@@ -5393,7 +5395,8 @@ Butter never sends the last two again by itself. `RetryPlaneDelivery` does, and
 if an earlier attempt did arrive, **Plane shows the reply twice**. `owner`
 confirms that: it has to be the ID of the bot user that posts the reply
 (`bot_user_id` of the processing record). A retry waits up to 30 seconds for
-Plane, and goes on when its caller disconnects. Its errors:
+Plane, and goes on when its caller disconnects. The dashboard offers it as
+**Retry reply** on the records of the Plane processing card. Its errors:
 
 - `invalid_argument`: `owner` is not that bot user
 - `not_found`: the workspace has no such delivery
