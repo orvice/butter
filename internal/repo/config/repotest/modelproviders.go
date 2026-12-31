@@ -11,8 +11,7 @@ import (
 type ModelProviderFactory func(t *testing.T) configrepo.ModelProviderRepository
 
 // RunModelProviders exercises ModelConfig persistence through the shared
-// repository interface so memory and Mongo implementations keep the same wire
-// behavior.
+// repository interface so all implementations keep the same wire behavior.
 func RunModelProviders(t *testing.T, factory ModelProviderFactory) {
 	const workspaceID = "ws-models"
 	ctx := t.Context()

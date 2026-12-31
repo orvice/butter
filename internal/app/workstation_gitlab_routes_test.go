@@ -1,9 +1,16 @@
 package app
 
 import (
-	"connectrpc.com/connect"
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
 	"github.com/gin-gonic/gin"
+
 	"go.orx.me/apps/butter/internal/config"
 	cryptomemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
@@ -12,11 +19,6 @@ import (
 	"go.orx.me/apps/butter/internal/workstation/providerregistry"
 	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"strings"
-	"testing"
 )
 
 type gitlabRouteFixture func(*http.Request) (*http.Response, error)

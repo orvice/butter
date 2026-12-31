@@ -36,8 +36,6 @@ func New() *Store {
 	return &Store{records: map[string]*entry{}, byDelivery: map[string]string{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func deliveryKey(appID, deliveryID string) string { return appID + "\x00" + deliveryID }
 
 func clone(r *agentsv1.LinearProcessingRecord) *agentsv1.LinearProcessingRecord {

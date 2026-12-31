@@ -49,15 +49,14 @@ auth:
   native_return_uris: []
   #   - "ee.orz.butter:/oauth/callback"
 
-# MongoDB for ADK session persistence, dashboard users, and runtime repositories
-mongo_uri: "mongodb://localhost:27017"
-mongo_db: "butter"
-storage_backend: "mongo"
+# Where Butter keeps its data. "postgres" (the default) needs a database, below,
+# and sessions.s3_bucket, skills.s3_bucket and agent_files.s3_bucket; see
+# docs/postgres.md. "memory" needs neither and is for trying Butter on your own
+# machine: everything is gone when it stops.
+storage_backend: "postgres"
 
-# PostgreSQL pool for storage_backend "postgres", which applies its migrations
-# when it starts and starts empty: nothing is copied from MongoDB. It also needs
-# sessions.s3_bucket, skills.s3_bucket and agent_files.s3_bucket. The connection
-# is a butterfly core database:
+# PostgreSQL pool. Butter applies its migrations when it starts. The connection is
+# a butterfly core database:
 #
 # store:
 #   db:
@@ -75,13 +74,13 @@ postgres:
   max_idle_conns: 10
   conn_max_lifetime: 30m
 
-# Conversations with storage_backend "postgres" (not used by the others).
+# Conversations.
 sessions:
   s3_bucket: ""            # required: key under store.s3 for images in messages
   key_prefix: "sessions"   # used by nothing else in the bucket
   retention_days: 90       # after the last message; negative keeps forever
 
-# Records of agent runs, those of Plane included, with storage_backend "postgres".
+# Records of agent runs, those of Plane included.
 invocations:
   retention_days: 90       # after the run; negative keeps forever
 
@@ -138,20 +137,16 @@ artifact:
   key_prefix: "artifacts"    # object key prefix (optional)
 
 # Agent Files. Workspace-owned text file spaces that agents can mount through
-# config.file_mounts. Contents use S3 when configured; otherwise they are kept
-# in memory for local development.
+# config.file_mounts. The database keeps only what describes them.
 agent_files:
-  s3_bucket: ""              # e.g. "agent-files" — must match a store.s3 key
+  s3_bucket: ""              # required: e.g. "agent-files" — must match a store.s3 key
   key_prefix: "agent-files"
   max_file_bytes: 262144     # 256 KiB; 0 = use default
 
-# Agent Skills (ADR 0004). Skill metadata lives in MongoDB when
-# storage_backend is mongo; SKILL.md bodies go to S3 under
-# <key_prefix>/<workspace_id>/<skill_name>/SKILL.md. Without s3_bucket the
-# bodies are kept in memory for local development (they do not survive
-# restarts — a warning is logged at startup).
+# Agent Skills (ADR 0004). The database keeps their metadata; SKILL.md bodies go
+# to S3 under <key_prefix>/<workspace_id>/<skill_name>/SKILL.md.
 skills:
-  s3_bucket: ""              # e.g. "skills" — must match a store.s3 key
+  s3_bucket: ""              # required: e.g. "skills" — must match a store.s3 key
   key_prefix: "skills"
   max_skill_md_bytes: 262144 # 256 KiB; 0 = use default
 

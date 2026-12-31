@@ -26,12 +26,10 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"gopkg.in/yaml.v3"
 
-	"go.orx.me/apps/butter/internal/mongotest"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/internal/testsupport/s3fake"
@@ -53,83 +51,59 @@ func TestMain(m *testing.M) {
 
 type object = map[string]any
 
-// TestEndToEnd runs the real program on each database: two processes that start
-// on an empty one at the same time, and a third that has to find everything the
-// first wrote.
+// TestEndToEnd runs the real program: two processes that start on an empty
+// database at the same time, and a third that has to find everything the first
+// wrote.
 func TestEndToEnd(t *testing.T) {
-	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		t.Skip("REDIS_ADDR is required for the end-to-end test")
-	}
-	for backend, storage := range map[string]func(*testing.T, object) (traces func(text string) []string){
-		"postgres": func(t *testing.T, cfg object) func(string) []string {
-			usePostgres(t, cfg)
-			db := openPostgres(t, cfg)
-			return func(text string) []string { return traces(t, db, text) }
+	objects := s3fake.New(t)
+	model := openaifake.New(t)
+	cfg := configure(t, objects.URL(), object{
+		"outbound": object{"allow": []string{"127.0.0.1"}},
+		"auth": object{
+			"initial_admin_username": "admin", "initial_admin_password": "e2e-password",
+			"session_ttl": "1h", "native_return_uris": []string{"butter.e2e:/callback"},
+			"oauth_providers": object{"github": object{"client_id": "id", "client_secret": "secret", "redirect_url": "http://localhost/callback"}},
 		},
-		"mongo": func(t *testing.T, cfg object) func(string) []string {
-			db := useMongo(t, cfg)
-			return func(text string) []string { return mongoTraces(t, db, text) }
-		},
-	} {
-		t.Run(backend, func(t *testing.T) {
-			objects := s3fake.New(t)
-			model := openaifake.New(t)
-			s3 := object{"endpoint": objects.URL(), "ak": "a", "sk": "s", "region": "us-east-1", "bucket": "bucket", "use_path_style": true}
-			cfg := object{
-				"redis_addr":  redisAddr,
-				"store":       object{"s3": object{"main": s3}},
-				"sessions":    object{"s3_bucket": "main", "key_prefix": "sessions"},
-				"skills":      object{"s3_bucket": "main", "key_prefix": "skills"},
-				"agent_files": object{"s3_bucket": "main", "key_prefix": "files"},
-				"outbound":    object{"allow": []string{"127.0.0.1"}},
-				"auth": object{
-					"initial_admin_username": "admin", "initial_admin_password": "e2e-password",
-					"session_ttl": "1h", "native_return_uris": []string{"butter.e2e:/callback"},
-					"oauth_providers": object{"github": object{"client_id": "id", "client_secret": "secret", "redirect_url": "http://localhost/callback"}},
-				},
-			}
-			tracesOf := storage(t, cfg)
+	})
+	db := openPostgres(t, cfg)
 
-			first, second := launch(t, cfg), launch(t, cfg)
-			first.ready(t)
-			second.ready(t)
-			first.login(t)
-			first.fill(t, model)
-			before := first.read(t)
-			for name, text := range before {
-				if text == "{}" {
-					t.Errorf("%s returned nothing", name)
-				}
-			}
-			if backend == "postgres" && len(objects.Keys("bucket", "sessions/")) == 0 {
-				t.Error("the image is not in object storage")
-			}
-			first.stop(t)
-			second.stop(t)
-
-			third := launch(t, cfg)
-			third.ready(t)
-			third.token, third.workspace = first.token, first.workspace // the sign-in outlives the process, too
-			after := third.read(t)
-			for name, want := range before {
-				if after[name] != want {
-					t.Errorf("%s after a restart:\n%s\nwant\n%s", name, after[name], want)
-				}
-			}
-			third.continueAndDelete(t, model)
-			// The janitor deletes the attachments with its next pass.
-			if left := tracesOf(third.workspace); !slices.Equal(left, map[string][]string{"postgres": {"adk_blobs", "workspace_deletions"}}[backend]) {
-				t.Errorf("there is data of the deleted workspace in %v", left)
-			}
-			for _, key := range objects.Keys("bucket", "") {
-				if strings.Contains(key, third.workspace) {
-					t.Errorf("%s of the deleted workspace is still in S3", key)
-				}
-			}
-			third.stop(t)
-		})
+	first, second := launch(t, cfg), launch(t, cfg)
+	first.ready(t)
+	second.ready(t)
+	first.login(t)
+	first.fill(t, model)
+	before := first.read(t)
+	for name, text := range before {
+		if text == "{}" {
+			t.Errorf("%s returned nothing", name)
+		}
 	}
+	if len(objects.Keys("bucket", "sessions/")) == 0 {
+		t.Error("the image is not in object storage")
+	}
+	first.stop(t)
+	second.stop(t)
+
+	third := launch(t, cfg)
+	third.ready(t)
+	third.token, third.workspace = first.token, first.workspace // the sign-in outlives the process, too
+	after := third.read(t)
+	for name, want := range before {
+		if after[name] != want {
+			t.Errorf("%s after a restart:\n%s\nwant\n%s", name, after[name], want)
+		}
+	}
+	third.continueAndDelete(t, model)
+	// The janitor deletes the attachments with its next pass.
+	if left := traces(t, db, third.workspace); !slices.Equal(left, []string{"adk_blobs", "workspace_deletions"}) {
+		t.Errorf("there is data of the deleted workspace in %v", left)
+	}
+	for _, key := range objects.Keys("bucket", "") {
+		if strings.Contains(key, third.workspace) {
+			t.Errorf("%s of the deleted workspace is still in S3", key)
+		}
+	}
+	third.stop(t)
 }
 
 // openPostgres opens the database that usePostgres made.
@@ -191,12 +165,6 @@ func configure(t *testing.T, objects string, more object) object {
 	maps.Copy(cfg, more)
 	usePostgres(t, cfg)
 	return cfg
-}
-
-func useMongo(t *testing.T, cfg object) *mongo.Database {
-	db := mongotest.New(t)
-	cfg["storage_backend"], cfg["mongo_uri"], cfg["mongo_db"] = "mongo", os.Getenv(mongotest.EnvURI), db.Name()
-	return db
 }
 
 func check(t *testing.T, err error) {

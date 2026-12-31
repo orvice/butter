@@ -44,9 +44,6 @@ func NewPlane(client *ent.Client) *Store[*agentsv1.PlaneSettings] {
 	return &Store[*agentsv1.PlaneSettings]{client, "plane"}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store[M]) EnsureIndexes(context.Context) error { return nil }
-
 // Get returns the settings, or an empty message if there are none yet.
 func (s *Store[M]) Get(ctx context.Context) (M, error) {
 	var zero M

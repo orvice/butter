@@ -31,7 +31,6 @@ type Entry struct {
 
 // Repository persists install states with a TTL.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
 	// Create stores an entry.
 	Create(ctx context.Context, entry *Entry) error
 	// Consume atomically loads and deletes the entry for state, returning

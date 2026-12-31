@@ -268,11 +268,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		// it with this process as its owner.
 		h.aguiHandler.SetInvocationRepo(result.InvocationRepo)
 	}
-	if result.InputPartRepo != nil {
-		// DeleteSession deletes the input parts the retired dashboard async
-		// chat left on a session's Invocations (#410).
-		h.sessionSvcServer.SetInputPartRepo(result.InputPartRepo)
-	}
 	if result.SessionSvc != nil {
 		// The AG-UI handler validates client tool results against the pending
 		// calls recorded on the session before resuming a run.

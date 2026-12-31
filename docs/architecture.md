@@ -4,21 +4,21 @@
 
 ## 概览
 
-Butter 是基于 Butterfly 框架的 Agent 服务。系统把 HTTP/RPC/channel 输入统一转为 ADK agent 执行，并通过 MongoDB、Redis、运行时配置仓库和 daemon 长连接支撑会话、记忆、渠道状态、定时任务、远程执行、invocation 历史与运维面板。
+Butter 是基于 Butterfly 框架的 Agent 服务。系统把 HTTP/RPC/channel 输入统一转为 ADK agent 执行，并通过 PostgreSQL、Redis、S3、运行时配置仓库和 daemon 长连接支撑会话、记忆、渠道状态、定时任务、远程执行、invocation 历史与运维面板。
 
 核心能力：
 
 - 多租户 Workspace：所有 Agent / Channel / MCP / Remote / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run 都归属于一个 workspace；客户端通过 `X-Workspace-ID` 选择工作区。
-- Agent 配置化：从配置仓库（MongoDB）加载 `agents.v1.Agent`，构建 LLM、Loop、Sequential、Parallel、Workflow agent。YAML 不是 Agent 的配置入口。
+- Agent 配置化：从配置仓库（数据库）加载 `agents.v1.Agent`，构建 LLM、Loop、Sequential、Parallel、Workflow agent。YAML 不是 Agent 的配置入口。
 - 多入口接入：Gin HTTP、ConnectRPC（同 endpoint 同时支持 Connect/gRPC-Web/gRPC）、Telegram、Automation schedule、A2A、daemon connector 与 opencode HTTP server 直连。
 - 运行时热更新：Agent、MCP Server、Remote Agent、Channel 配置可通过 RPC 修改并触发 runner/channel reload；`AgentService.ReloadAgents` 公开触发。
 - 多执行面：本地 ADK agent、A2A 远程 agent、daemon 反向连接 agent、opencode HTTP server 直连 agent；A2A、opencode HTTP、MCP 都提供 live probing。
-- 持久化运行时：MongoDB 保存 ADK session/memory、配置、automation run/step-run、invocation 历史、API tokens、workspaces 与 workspace_members；Redis 保存渠道内活跃 agent/model 选择。
+- 持久化运行时：PostgreSQL 保存 ADK session、配置、automation run/step-run、invocation 历史、API tokens、workspaces 与 workspace_members；Redis 保存渠道内活跃 agent/model 选择。
 - 运维面板：`WorkspaceService` / `DashboardService` / `DaemonService` / `APITokenService` 暴露 workspace + 成员管理 / counts / health / activity feed / 桥诊断 / daemon 任务 / 多 token 管理。
 
 ## Workspace 多租户模型
 
-所有配置实体（`Agent` / `TelegramChannel` / `TelegramDestination` / legacy `AgentChannel` / `MCPServer` / `RemoteAgent` / `ModelProvider` / `NotifyGroup` / `Automation` / `APIToken`）、内容实体（`AgentFileSpace` / `AgentFile`）以及运行时记录（`Invocation` / `AutomationRun` / `AutomationStepRun`）都归属于一个 workspace。`Workspace` 自身和 `WorkspaceMember` 由 `WorkspaceService` 管理，持久化为 MongoDB 的 `workspaces` 和 `workspace_members` 集合（`(workspace_id, user_id)` 唯一索引）。
+所有配置实体（`Agent` / `TelegramChannel` / `TelegramDestination` / legacy `AgentChannel` / `MCPServer` / `RemoteAgent` / `ModelProvider` / `NotifyGroup` / `Automation` / `APIToken`）、内容实体（`AgentFileSpace` / `AgentFile`）以及运行时记录（`Invocation` / `AutomationRun` / `AutomationStepRun`）都归属于一个 workspace。`Workspace` 自身和 `WorkspaceMember` 由 `WorkspaceService` 管理，持久化为 `workspaces` 和 `workspace_members` 表（`(workspace_id, user_id)` 唯一索引）。
 
 请求流：
 
@@ -66,8 +66,8 @@ Runtime Layer
 ├── interrupt (Pending / Resume — single pending-Interrupt derivation seam)
 ├── automation.Engine + automation.Scheduler (+ run/step-run repositories)
 ├── daemon.Registry / Connection / Bridge / GRPCHandler / Metrics
-├── session/mongo (+ CountSessions)
-└── memory/mongo
+├── session/{memory,postgres} (+ CountSessions)
+└── mem0memory (Workspace / Agent Memory on mem0)
 
 Agent Layer
 ├── internal/agent.NewFromProto()
@@ -85,11 +85,11 @@ Config Layer
 ├── AppConfig loaded by Butterfly
 ├── ConfigStore runtime backend wrapper
 ├── repo/config interfaces                # workspace-scoped CRUD + AcrossWorkspaces listings
-├── repo/config/{memory,mongo}
-├── repo/apitoken/{memory,mongo}          # api_tokens collection (workspace-scoped)
-├── repo/invocation/{memory,mongo}        # invocations collection
-├── repo/skill/{memory,mongo}             # skills + skill_resources metadata; ContentStore (memory/S3) for bodies
-└── repo/workspace/{memory,mongo}         # workspaces + workspace_members
+├── repo/config/{memory,postgres}
+├── repo/apitoken/{memory,postgres}       # api_tokens (workspace-scoped)
+├── repo/invocation/{memory,postgres}     # invocations
+├── repo/skill/{memory,postgres}          # skills + skill_resources metadata; ContentStore (memory/S3) for bodies
+└── repo/workspace/{memory,postgres}      # workspaces + workspace_members
 
 Workspace Layer
 ├── internal/workspace                    # ctx propagation (FromContext / WithID / HeaderName)
@@ -97,8 +97,9 @@ Workspace Layer
 └── application.WorkspaceServiceServer    # CRUD + memberships
 
 Persistence
-├── MongoDB: session, memory, config, automation, invocations, api_tokens, workspaces, workspace_members, agent files
-└── Redis: channel active agent/model selection
+├── PostgreSQL: sessions, config, automations, invocations, api_tokens, workspaces, workspace_members, channels
+├── S3: images in messages, skill and agent file contents
+└── Redis: sign-in sessions, queues, leases, Run Logs, channel active agent/model selection
 ```
 
 ## 启动装配
@@ -106,18 +107,18 @@ Persistence
 `internal/app` 是服务装配层：
 
 - `routes.go` 创建 Gin handler、ConnectRPC handler 和 `Handlers` 容器。每个 `internal/application/*ServiceServer` 直接实现 `agentsv1connect.XxxServiceHandler`，由 `agentsv1connect.NewXxxServiceHandler(svc, connectOpts...)` 挂载在 `/api/agents.v1.XxxService/*`（`http.StripPrefix("/api", handler)`）。共享 codec/transport 见 `internal/transport/connectx`（含 snake_case JSON 兜底；dashboard 浏览器走 binary protobuf）。
-- `config_store.go` 根据 `storage_backend` 选择 memory 或 mongo 配置后端，并把配置同步回 `AppConfig`。
+- `config_store.go` 根据 `storage_backend` 选择 postgres 或 memory 配置后端，并把配置同步回 `AppConfig`。
 - `config_runtime.go` 在配置变更后同步 `AppConfig`，并触发 runner/channel reload。
-- `runtime.go` 初始化 MongoDB、Redis 和 Langfuse plugin。
-- `storage.go` 按 `storage_backend` 打开全部业务存储（会话、用户、automation、Plane 等）；只有 `mongo` 后端会连接 MongoDB。
+- `runtime.go` 初始化 Redis、S3 内容存储和 Langfuse plugin。
+- `storage.go` 按 `storage_backend` 打开全部业务存储（会话、用户、automation、Plane 等）；`storage_postgres.go` 是 PostgreSQL 的部分，并启动清理任务。
 - `channels.go` 装配 ADK session/memory、runner、automation engine/scheduler、system agent 和 channel manager。
 - `invocations.go` 发布本进程的存活键，并启动 Invocation 遗留清理（见下文"Invocation 的 owner 与遗留清理"）。
-- `automation` runtime 的 definition/run/step-run 仓库由 `storage.go` 按后端提供，`Engine` 负责手动/调度执行与 step lifecycle（step 输入支持 `{{ selector }}` 模板插值，见 `template.go`），`Scheduler` 负责注册 enabled schedule-triggered automations。多 Pod 语义由 `internal/redislease` 承载：scheduler leader lease（`butter:automation:lease:scheduler`）保证一个 schedule 只由一个 Pod 触发；每个 automation 的 run lease（`butter:automation:lease:run:*`，`redislease.Guard`，续租 TTL/3、丢锁即取消 run context）把 SKIP/QUEUE 并发策略扩展到跨实例（REPLACE 跨实例退化为 QUEUE）。`RunAutomationNow` 异步执行：同步落 RUNNING 记录后在 engine base context 上后台执行。启动时 `ReconcileStaleRuns` 把超过 `StaleRunAge`（24h）仍 RUNNING 的 run 标记为 FAILED；完成的 run/step-run 由 `finished_at` TTL 索引保留 30 天。
+- `automation` runtime 的 definition/run/step-run 仓库由 `storage.go` 按后端提供，`Engine` 负责手动/调度执行与 step lifecycle（step 输入支持 `{{ selector }}` 模板插值，见 `template.go`），`Scheduler` 负责注册 enabled schedule-triggered automations。多 Pod 语义由 `internal/redislease` 承载：scheduler leader lease（`butter:automation:lease:scheduler`）保证一个 schedule 只由一个 Pod 触发；每个 automation 的 run lease（`butter:automation:lease:run:*`，`redislease.Guard`，续租 TTL/3、丢锁即取消 run context）把 SKIP/QUEUE 并发策略扩展到跨实例（REPLACE 跨实例退化为 QUEUE）。`RunAutomationNow` 异步执行：同步落 RUNNING 记录后在 engine base context 上后台执行。启动时 `ReconcileStaleRuns` 把超过 `StaleRunAge`（24h）仍 RUNNING 的 run 标记为 FAILED；完成的 run/step-run 保留 30 天。
 - `system_agent.go` 注册内置系统 agent。
 
 启动时先创建 HTTP/ConnectRPC handler，再初始化配置仓库。配置仓库 seed 完成后，`StartChannels` 用当前配置构建 runner、automation 和渠道管理器。最后 `Handlers.Wire` 把 runner、session、automation、config runtime 等运行时依赖注入到已创建的 RPC/HTTP handler。
 
-**Invocation 的 owner 与遗留清理（#390，ADR-0016 决策 3）**：每个进程启动时生成一个 instance ID，在 Redis 写入存活键 `butter:instance:{id}`（TTL 30s，`liveness.Keep` 每 10s 续期，直到进程退出），并且先于任何 Invocation 记录的写入完成发布。invocation 仓库（`WithOwner`）在**创建**每条记录时把这个 ID 记为 owner；之后任何进程的保存（终态、redact）都保留它。owner 只存在于 Mongo 文档的顶层 `owner` 字段，不进 `Invocation` proto，不会出现在 API 响应里。`invocation.StaleSweeper` 在启动时运行一次，此后每分钟运行一次：只有当 owner 的存活键已消失时，才把它的 `QUEUED`/`RUNNING` 记录标为 `FAILED`，原因里写明丢失的 instance；另一个 Pod 启动本身不会让任何记录失败，清理进程也从不把自己的记录判为遗留。本变更之前写入、没有 owner 的记录，只有超过 `LegacyStaleAge`（24h）才会失败。读不到存活状态时这一轮什么都不改；失败操作只改与读取时完全一致的记录，读取之后又被保存过的记录留给下一轮判断。清理只改记录，从不重放 Agent。没有 Redis 时只有一个进程，内存版 registry 只含本进程：启动清理把所有不属于本进程的 `QUEUED`/`RUNNING` 记录标为 `FAILED`，与之前一致，之后不再周期清理。
+**Invocation 的 owner 与遗留清理（#390，ADR-0016 决策 3）**：每个进程启动时生成一个 instance ID，在 Redis 写入存活键 `butter:instance:{id}`（TTL 30s，`liveness.Keep` 每 10s 续期，直到进程退出），并且先于任何 Invocation 记录的写入完成发布。invocation 仓库（`WithOwner`）在**创建**每条记录时把这个 ID 记为 owner；之后任何进程的保存（终态、redact）都保留它。owner 只存在于 `invocations` 表的 `owner` 列，不进 `Invocation` proto，不会出现在 API 响应里。`invocation.StaleSweeper` 在启动时运行一次，此后每分钟运行一次：只有当 owner 的存活键已消失时，才把它的 `QUEUED`/`RUNNING` 记录标为 `FAILED`，原因里写明丢失的 instance；另一个 Pod 启动本身不会让任何记录失败，清理进程也从不把自己的记录判为遗留。本变更之前写入、没有 owner 的记录，只有超过 `LegacyStaleAge`（24h）才会失败。读不到存活状态时这一轮什么都不改；失败操作只改与读取时完全一致的记录，读取之后又被保存过的记录留给下一轮判断。清理只改记录，从不重放 Agent。没有 Redis 时只有一个进程，内存版 registry 只含本进程：启动清理把所有不属于本进程的 `QUEUED`/`RUNNING` 记录标为 `FAILED`，与之前一致，之后不再周期清理。
 
 
 启动时还会执行只读的 Agent-ID cutover 校验（`application.RunAgentIDCutoverVerifier`，替代已退役的一次性回填 `backfillConsumerAgentIDs`，ADR-0010）：逐条检查所有 workspace 的 agent（agent_id 缺失/非法/重复、内联 `sub_agents`、legacy workflow 名字引用、`child_agent_ids`/workflow 引用不可解析、`MIGRATION_REQUIRED`、运行时名字冲突）与 consumer 记录（channel / automation 是否携带 `agent_id`），违规仅记 warning 日志、不自动修补、不阻断启动；`VerifyAgentIDCutover` RPC（全局管理员）提供同一诊断的按需版本。
@@ -169,11 +170,11 @@ base plugins
 
 logger 与 ContextGuard 都按现有 ADK runtime Agent name 查 policy；default 与 model-overridden Agent 保持同名，因此共享既有 ContextGuard state namespace。logger 不读取或附加 contents、summary、state value、tool/payload。ContextGuard 注册时捕获的默认 LLM 继续承担 summary call；#324 只让 callback-time selected Model 决定 Effective Context Window，不改变 summarizer、session state 或 notifier 语义。
 
-同一 `(workspace, channel/app, user, session)` 的 turn 在 Runner 层串行执行，避免 Telegram、RPC 或 automation 同时写入一个 ADK session；不同 session 仍可并行。每个 turn 返回结构化诊断（event count、finish reason、error code），无可见文本时优先渲染 workflow `Event.Output`。Mongo session store 使用完整 `event_json` 保存 ADK event，并兼容读取旧的 `content_json` 文档，确保 workflow Output、Routes、Human Input 和终止元数据在重启后保留。ADK v2.2 起 event 的 JSON 键改为 camelCase（如 `invocationId`），此前写入的文档仍是 Go 字段名（如 `InvocationID`）；`encoding/json` 解码不区分大小写，两种文档都能读回，`event_roundtrip_test.go` 用 v2.1.0 的真实编码覆盖了这一点。
+同一 `(workspace, channel/app, user, session)` 的 turn 在 Runner 层串行执行，避免 Telegram、RPC 或 automation 同时写入一个 ADK session；不同 session 仍可并行。每个 turn 返回结构化诊断（event count、finish reason、error code），无可见文本时优先渲染 workflow `Event.Output`。session store 把 ADK event 整体保存为 JSON，workflow Output、Routes、Human Input 和终止元数据在重启后都保留。
 
 ADK 依赖当前为 v2.8.0。OpenAI provider 使用 ADK 原生的 `openaimodel`，由 Provider 配置选择 Responses 或 Chat Completions；v2.1.0 时的 OpenAI 兼容性评估见 `docs/research/adk-go-v2.1-openai.md`。
 
-**V2 create 契约（Agent ID）：** `AgentService.CreateAgent` 现在**要求** `agent_id`——不可变、workspace 内唯一的 slug（`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`，校验见 `internal/agent/agentid.go`），并**拒绝**内联 `sub_agents`；新 agent 以 `lifecycle_status: ACTIVE` 创建，子 agent 通过 `child_agent_ids` 引用独立记录（`ValidateAgentRelationships` 对 workspace 内 agent 池校验）。`UpdateAgent` 以 `agent.agent_id` 定位记录（必填；`name` 由服务端保留、从不选取记录），并拒绝修改内联 `sub_agents`（未变更的历史记录可原样往返，但构建时从不消费）。Workflow AGENT 节点必须用 `agent_id` 引用（legacy `agent` 名字字段已弃用、从不解析）。持久层以 `(workspace_id, agent_id)` 为逻辑主键，历史 Mongo `_id` 原样保留为不透明物理标识（ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役；`VerifyAgentIDCutover` 提供只读 cutover 校验。
+**V2 create 契约（Agent ID）：** `AgentService.CreateAgent` 现在**要求** `agent_id`——不可变、workspace 内唯一的 slug（`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`，保留字 `user`/`system`/`admin`/`start`/`default`/`api`/`new`，校验见 `internal/agent/agentid.go`），并**拒绝**内联 `sub_agents`；新 agent 以 `lifecycle_status: ACTIVE` 创建，子 agent 通过 `child_agent_ids` 引用独立记录（`ValidateAgentRelationships` 对 workspace 内 agent 池校验）。`UpdateAgent` 以 `agent.agent_id` 定位记录（必填；`name` 由服务端保留、从不选取记录），并拒绝修改内联 `sub_agents`（未变更的历史记录可原样往返，但构建时从不消费）。Workflow AGENT 节点必须用 `agent_id` 引用（legacy `agent` 名字字段已弃用、从不解析）。持久层以 `(workspace_id, agent_id)` 为逻辑主键（ADR-0010）。迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役；`VerifyAgentIDCutover` 提供只读 cutover 校验。
 
 ## Runner 执行流
 
@@ -224,13 +225,13 @@ input parts + ContextInfo
   -> stream non-final events to callback
 ```
 
-`ContextInfo` 提供 channel、session、user、source 和 uuid。Runner 使用 MongoDB session service 保持 ADK 上下文，使用 mem0 支持的 memory service（`internal/runtime/mem0memory`，ADR-0013）读写各 workspace 的 Workspace/Agent Memory，并按 channel/agent/model 维度缓存 ADK runner。
+`ContextInfo` 提供 channel、session、user、source 和 uuid。Runner 使用 session service 保持 ADK 上下文，使用 mem0 支持的 memory service（`internal/runtime/mem0memory`，ADR-0013）读写各 workspace 的 Workspace/Agent Memory，并按 channel/agent/model 维度缓存 ADK runner。
 
 **长期记忆**（ADR-0013）：记忆由各 workspace 自托管的 mem0 OSS 服务端保存。butter 一侧分四层：
 
 - `internal/mem0`：最小的 REST 客户端，只实现 `/memories` 和 `/search`，认证用 `X-API-Key`。
 - `internal/runtime/memoryconn`：每次调用都重新读取 `WorkspaceMemoryConfig` 并解密 key，不做缓存。
-- `internal/runtime/mem0memory`：实现 ADK `memory.Service`，替换了原来的 Mongo 实现。在此之上提供 `Search` / `Recall` / `Add` / `CaptureTurn` 扩展方法，并负责 scope 和 ID 编码。
+- `internal/runtime/mem0memory`：实现 ADK `memory.Service`，替换了原来存在数据库里的实现。在此之上提供 `Search` / `Recall` / `Add` / `CaptureTurn` 扩展方法，并负责 scope 和 ID 编码。
 - `internal/runtime/memoryhook`：在每轮 runner 前后接入召回和写入。
 
 各部分的具体做法：
@@ -250,7 +251,7 @@ input parts + ContextInfo
 
 dashboard 先前的聊天用过一套进程内的异步 Invocation：`AgentService.SubmitAgentInvocation` 提交一轮对话，`internal/runtime/asyncrun.Coordinator` 在后台执行，`WatchAgentInvocation` 只读观察，配置项为 `chat_async`。它只能单实例运行。#409 起 dashboard 的 Chat 改走 AG-UI 的 Detached Run（见下文 “AG-UI 的 Detached Run”），#410 移除了这套 API，没有弃用期：仍调用这两个 RPC 的客户端得到 `unimplemented`。`GetAgentInvocation` 只按 `invocation_id` 查询，按 session 查询（`session_id`、`latest`）和 `include_input_parts` 一并移除。设计记录见 `docs/design-dashboard-chat-async.md`（已被 ADR-0016 取代）。
 
-保留的部分：`CancelAgentInvocation`、按 ID 的 `GetAgentInvocation`、`ListAgentInvocations` 与 invocation 仓库；遗留清理（`invocation.StaleSweeper`）对所有入口写入的记录照常生效。旧聊天的 `web-chat` 记录仍只对提交者本人可见。它留下的 Input Parts（`internal/repo/inputpart`，集合 `invocation_input_parts`）不再有写入方，删除 session 时 `DeleteSession` 仍会一并删除。
+保留的部分：`CancelAgentInvocation`、按 ID 的 `GetAgentInvocation`、`ListAgentInvocations` 与 invocation 仓库；遗留清理（`invocation.StaleSweeper`）对所有入口写入的记录照常生效。旧聊天的 `web-chat` 记录仍只对提交者本人可见。
 
 ## Session 标题生成（LLM）
 
@@ -278,7 +279,7 @@ TitleSession
       direct non-streaming LLM call (fixed prompt, 10s timeout, max 64 output tokens)
       normalize to single line, max 30 Unicode code points
   -> on LLM skip/failure: deriveAutoTitle (deterministic truncation / "Image chat")
-  -> SetSessionTitleIfEmpty (Mongo CAS on adk_sessions.title)
+  -> SetSessionTitleIfEmpty (CAS on adk_sessions.title)
 ```
 
 **与 Runner 的边界：** 标题生成不走 `runner.Service.Run`，不执行 ADK agent、工具或 workflow；是一次独立的 `internalagent.ResolveModel` + `GenerateContent` 调用。
@@ -293,7 +294,7 @@ TitleSession
 
 Skills 是 workspace 级共享的 agentskills.io 能力包，服务于 ADK `skilltoolset`（ADR 0004）。
 
-**存储切分**：ADK 的 `SkillToolset.ProcessRequest` 在**每次 LLM 请求**都会调用 `ListFrontmatters` 把技能目录注入系统指令，因此纯 S3 方案会把 `ListObjectsV2` 加多次读放到热路径上。改为：上传时解析 frontmatter 与资源路径元数据、持久化到 MongoDB（每轮一次带索引的查询,无缓存、无跨实例失效问题），而 `SKILL.md` 正文与资源文件走 `skill.ContentStore`（S3,与 Agent Files 同模式;未配置 bucket 时回退内存实现）。
+**存储切分**：ADK 的 `SkillToolset.ProcessRequest` 在**每次 LLM 请求**都会调用 `ListFrontmatters` 把技能目录注入系统指令，因此纯 S3 方案会把 `ListObjectsV2` 加多次读放到热路径上。改为：上传时解析 frontmatter 与资源路径元数据、持久化到数据库（每轮一次带索引的查询,无缓存、无跨实例失效问题），而 `SKILL.md` 正文与资源文件走 `skill.ContentStore`（S3,与 Agent Files 同模式;`memory` 后端用内存实现）。
 
 - `skills` 集合：元数据 + 内容 key,`(workspace_id, name)` 唯一索引,既保证每 workspace 内名字唯一,又服务 List 热路径。
 - `skill_resources` 集合：资源的路径索引（path、size、content_type + 内容 key）,建 `(workspace_id, skill_name, path)` 索引;`ListSkillResources` 与 Source 的 `ListResources` 都只读这里,**不触发 S3 List**。
@@ -322,7 +323,7 @@ Automation trigger
   -> 否则 finish AutomationRun(SUCCEEDED / FAILED / SKIPPED / CANCELLED)
 ```
 
-Engine 使用 automation definition/run/step-run repositories 按 workspace 写入 MongoDB。Automation 级 policy 提供 timeout、retry、concurrency 与 output truncation 行为；step policy 可覆盖 automation policy。v1 是线性顺序执行，默认首个失败 step 会停止后续 steps。
+Engine 使用 automation definition/run/step-run repositories 按 workspace 写入数据库。Automation 级 policy 提供 timeout、retry、concurrency 与 output truncation 行为；step policy 可覆盖 automation policy。v1 是线性顺序执行，默认首个失败 step 会停止后续 steps。
 
 ### Human Input 暂停与恢复（issue #176，ADR-0003）
 
@@ -392,7 +393,7 @@ Topic 不能共享历史；切换 Agent 不能继承另一个 Agent 的上下文
 
 ### 处理记录与重试边界（ADR-0009）
 
-每条被接受的 update 有一条 Mongo 处理记录，其状态回答唯一一个问题：**Agent 可能
+每条被接受的 update 有一条处理记录，其状态回答唯一一个问题：**Agent 可能
 已经跑过了吗？** 边界之前自动重试；边界之后（`FAILED_UNCERTAIN`）进入死信，等待
 人工判断，绝不自动重跑——Butter 无法保证 Agent 工具的幂等性。
 
@@ -538,7 +539,7 @@ HTTP handler 位于 `internal/handler/http`：
 
 - **前端组件复用**：`front/src/features/agui-chat/a2ui/catalog.tsx` 按需复用 `@a2ui/react/v0_9` 的 `Card`、`Row`、`Column`、`Divider`，并以 Cult UI 的 `fluid-ai-workloads` 源码提供固定的 `FluidAIWorkloads` 展示实现；通过 `surface.module.css` 将官方 CSS tokens 映射到 Dashboard 的明暗主题与紧凑间距，并让 SVG 在窄卡片中缩放。`Row` 的薄展示包装保留自动换行并约束长内容，绑定、子组件解析和对齐仍由官方实现处理。纯文本 `Text`、`KeyValue` / `Status` 和承载提交状态、字段错误及锁定的表单控件仍由 Butter 实现。保持 `butter-basic-v1`、现有组件白名单和空函数集，不直接注册官方完整 catalog；Cult UI 的 SVG props、颜色和事件不暴露给模型，服务端校验、快照和表单协议不变。官方实现会应用 `weight`（此前 Butter 的布局实现忽略该属性），所以带权重的持久化卡片现在按权重分配空间；官方组件首次挂载时会把 SDK 默认样式表注入 `document.adoptedStyleSheets`，其中 `:root` 的 `color-scheme` 由 `theme.css` 覆盖，原生控件不会跟随操作系统主题。组件库选择见 [调研](research/a2ui-component-libraries.md) 和 [Cult UI 调研](research/cult-ui-a2ui.md)。
 - **模块**：`internal/a2ui` 是 A2UI v0.9.1 层——`butter-basic-v1` catalog 与校验、结果卡片的批处理与 session state 记录（`butter:a2ui:card:<id>`，删除留 tombstone）、UI 绑定（`butter:a2ui:binding`）、Human Input 表单绑定（冻结在 request-input 事件的 `CustomMetadata`）与提交校验。`internal/a2uitool` 提供 `render_ui`，与 `aguitool` 一样挂在每个 LLM Agent 上，但只有 run context 带 `a2ui.Run`、且该 Agent 的卡片策略（Card Policy）允许时才出现。策略在构建 Agent 树时确定：`internal/agent` 递归构建时把父级的 `a2ui.CardPolicy` 传给每个子 Agent（包括 Workflow 节点 Agent），再用子 Agent 自己的 `config.result_cards` 收窄，每个 LLM Agent 的 `render_ui` 工具集都按它在树中的位置构建；runner 把每个 Agent 都当作根构建一次，所以单独运行的 Agent 只看自己的策略。
-- **协商与绑定**：handler 读 `forwardedProps.butterA2UI`；在拿到 session lease 之后，若 thread 还没有 session，就以调用者的 `{principal, workspace, agent_id, thread_id}` 绑定创建它。已有 session 绑定的是其他 Agent 时，运行在打开流之前被拒绝（403）；同一个 threadId 在其他 Workspace 下是另一个 thread（MongoDB 后端仍以 403 拒绝）；历史 session 没有绑定时 A2UI 不生效，文字聊天照常。协商成功且绑定匹配才把 `a2ui.Run`（thread/run/message ID）放进 run context。
+- **协商与绑定**：handler 读 `forwardedProps.butterA2UI`；在拿到 session lease 之后，若 thread 还没有 session，就以调用者的 `{principal, workspace, agent_id, thread_id}` 绑定创建它。已有 session 绑定的是其他 Agent 时，运行在打开流之前被拒绝（403）；同一个 threadId 在其他 Workspace 下是另一个 thread；历史 session 没有绑定时 A2UI 不生效，文字聊天照常。协商成功且绑定匹配才把 `a2ui.Run`（thread/run/message ID）放进 run context。
 - **先持久化后发送**：ADK runner 先 `AppendEvent` 再 yield，`render_ui` 通过工具 state delta 写卡片记录；`aguiSink` 只从已存储事件推导 envelope（客户端已有状态 → session 当前状态的转换），并对带表单绑定的 request-input 事件生成表单 envelope，逐条以 `CUSTOM butter.a2ui` 发出。
 - **Pi 结果卡片**：`internal/runtime/pibox/hosttools.go` 对接 ButterBox PR #30 的 per-turn 中继：检查 live extension 就绪及固定协议 hash，随 SubmitMessage 启用工具；运行中以 ListHostCalls 等待工具（GetTurn 只做即时完成检查），通过 `a2uitool.Prepare` 共用校验，再 yield 含 FunctionCall/FunctionResponse 和卡片 StateDelta 的事件。`internal/runtime/eventcommit` 在实际 session AppendEvent 成功后才唤醒 leaf 发送 RespondHostCall；错误和成功回执都先保存，再交回原 Pi 调用。重复回执重试不重复写卡片；中继/持久化失败和 Stop 都走 AbortSession。run 内共享卡片预留，持久化过滤已被更高 revision 覆盖的旧 delta，避免并行叶子绕过配额或写回旧版本。旧 Box、不兼容 extension 或没有符合 Box v1 上限的有限 deadline 时降级为文字。Pi 仍不接原生交互表单，自己的 result_cards 字段仍拒绝；继承 generation 限制，但 Box v1 不支持 PREFERRED 描述覆盖。
 - **表单提交**：`resume` 中带 `butterForm` 的条目在 lease 内由 `a2ui.Resolve` 校验（绑定、token、revision、Interrupt 仍 pending、字段规则），通过后替换为按配置顺序编码的 JSON 字符串 payload，其余走 ADR-0002 的普通文本回复；任何拒绝都在打开 SSE 前返回。运行结束时 sink 重读 session：已被回答的表单发 `/status = answered`，带 resume 的运行在 `RUN_FINISHED` 中列出所有仍待回答的 Interrupt。
@@ -586,7 +587,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 
 Daemon gRPC `Connect` 不接受 root token 或普通 API token，只接受 `DaemonService.CreateDaemonRuntimeToken` 为已有 `DaemonRuntime` 签发的 daemon runtime token。
 
-`AuthService` / `WorkspaceService` / `DashboardService` 不要求 `X-Workspace-ID`。`DaemonService` 的配置、credential 签发、在线 daemon / task 查询都按 workspace scoped 处理；daemon 原生 gRPC `Connect` 则由 daemon credential 自带 workspace。`SessionService` 的 session CRUD 按 workspace + `app_name` + `user_id` + `session_id` 查询（不带 header 时到各个 workspace 里找，MongoDB 后端的 session ID 则所有 workspace 共用），调用 `ReplySession` 时应带 `X-Workspace-ID`，让 runner 在正确 workspace 解析 agent。
+`AuthService` / `WorkspaceService` / `DashboardService` 不要求 `X-Workspace-ID`。`DaemonService` 的配置、credential 签发、在线 daemon / task 查询都按 workspace scoped 处理；daemon 原生 gRPC `Connect` 则由 daemon credential 自带 workspace。`SessionService` 的 session CRUD 按 workspace + `app_name` + `user_id` + `session_id` 查询（不带 header 时到各个 workspace 里找），调用 `ReplySession` 时应带 `X-Workspace-ID`，让 runner 在正确 workspace 解析 agent。
 
 ## Daemon 执行面
 
@@ -628,11 +629,11 @@ Daemon 是 workspace runtime 资源：先通过 `DaemonService.CreateDaemonRunti
 配置来源分两层：
 
 - `AppConfig`：Butterfly 从 YAML 加载的启动配置。
-- `ConfigStore`：运行时配置仓库，可选 memory 或 mongo 后端。
+- `ConfigStore`：运行时配置仓库，可选 postgres 或 memory 后端。
 
 启动时 `ConfigStore.InitFromConfig` 会根据 `storage_backend` 选择后端：
 
-- `mongo` 或空：使用 MongoDB 仓库；直接读取 MongoDB 中的配置。YAML 中的 `agents` / `mcp_servers` / `remote_agents` / `channels` / `model_providers` 已不再作为 seed 源，应通过 RPC（带 `X-Workspace-ID`）写入。
+- `postgres` 或空：直接读取数据库中的配置。YAML 中的 `agents` / `mcp_servers` / `remote_agents` / `channels` / `model_providers` 已不再作为 seed 源，应通过 RPC（带 `X-Workspace-ID`）写入。
 - `memory`：使用内存仓库；初始为空，进程重启后数据丢失。
 
 RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 workspace；写完成调用 `ConfigRuntime`：
@@ -642,31 +643,35 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 
 ## 持久化
 
-默认数据库名为 `butter`，可通过 `mongo_db` 配置。MongoDB 负责：
+数据分三处存放（决策见 [ADR-0021](adr/0021-postgresql-storage-backend.md)，配置与运维见 [postgres.md](postgres.md)）。
 
-- ADK sessions（`adk_sessions` / `adk_events`）。`session/mongo.Service.CountSessions` 给 dashboard overview 用。
-- ADK memories：旧的 `adk_memories` 集合已不再使用，只保留不删除。长期记忆存在各 workspace 的 mem0 OSS 服务端上（ADR-0013）。
-- `workspace_memory_configs`：每个 workspace 最多一份 mem0 连接配置，`_id` 为 workspace ID；API key 用数据库主密钥加密后存进单独的凭证列。
-- 配置仓库：`config_agents` / `config_mcpservers` / `config_remoteagents` / `config_daemon_runtimes` / legacy `config_channels` / `config_modelproviders` / `config_notifygroups`，`_id` 为 `"{workspace_id}:{name}"` 或 `"{workspace_id}:{id}"` 复合键，并对 `(workspace_id, name)` 建索引。
-- Agent Files：`agent_file_spaces` / `agent_files` / `agent_file_versions`。
-- Skills：`skills`（元数据 + 内容 key，`(workspace_id, name)` 唯一索引）与 `skill_resources`（资源路径索引，`(workspace_id, skill_name, path)` 索引）；`SKILL.md` 正文与资源内容走 `skill.ContentStore`（S3，未配置 bucket 时回退内存）。
-- `workspaces`：workspace 元数据，`slug` 唯一索引。
-- `workspace_members`：用户与 workspace 的多对多关系，`(workspace_id, user_id)` 复合唯一索引、`user_id` 普通索引。
-- `users`：dashboard 用户、bcrypt password hash 与全局角色。
-- Automations / runs / step runs（`automations` / `automation_runs` / `automation_step_runs`，definition 按 workspace + name 唯一；run 列表按 workspace + automation_name + started_at 倒序；step-run 按 workspace + run_id + order 查询）。
-- `invocations`：runner 持久化的每次 ADK 调用（runner → `InvocationRecorder.Save`，RUNNING 起记，defer 写终态，附带 `workspace_id`，并记录 `agent_id` 与 `agent_display_name` 快照；历史记录只保留 `agent_name`）。驱动 ActivityFeed + AgentRuntimeStatus + ListAgentInvocations。
-- `api_tokens`：DB-stored API tokens（带 `workspace_id` + `secret_hash` + `prefix` + `kind` + `scopes` + optional `expires_at` / `daemon_runtime_id` + `last_used_at` + `revoked`）。
-- Telegram：`telegram_channels` / `telegram_destinations` / `telegram_processing_records`、平台设置和数据库主密钥集合；Bot credential 不进入 proto 响应。
-- Repository binding：Git host、workspace binding、缓存、Agent Content snapshot 与 Agent lifecycle operation 集合。
+**PostgreSQL** 保存重启后必须还在的数据。表结构在 `internal/ent/schema` 声明，迁移内嵌在程序里，启动时自动执行。查询用到的字段是列，其余部分整体存为一个 `json` 文档：
 
-后端选择：`storage_backend` 为空或等于 `"mongo"` 时全部走 mongo；显式设置为 `"memory"` 时全部用内存仓库，不连接 MongoDB，进程重启后数据丢失。`"postgres"` 时全部走 PostgreSQL（自动执行迁移），一次性的登录与安装状态放 Redis，会话图片、Skill 内容和 Agent 文件放 S3，缺少任一 bucket 配置则拒绝启动（配置、切换与运维见 [postgres.md](postgres.md)，决策见 [ADR-0021](adr/0021-postgresql-storage-backend.md)）。所有后端都需要 Redis（dashboard 登录会话、队列、租约）。
+- 会话：`adk_sessions` / `adk_events`；`adk_blobs` 记录会话图片在 S3 里的对象。会话 ID 按 workspace 区分。
+- 身份与租户：`users`（bcrypt password hash 与全局角色）、`workspaces`、`workspace_members`、`api_tokens`（`secret_hash` + `prefix` + `kind` + `scopes` + optional `expires_at` / `daemon_runtime_id`）。`workspace_deletions` 记录最近删除的 workspace，供清理任务补删。
+- 配置：`agents`，以及 `config_resources`（按 `kind` 区分 MCP Server、Remote Agent、Daemon Runtime、模型、模型组、通知组和 legacy Channel）。
+- 内容的元数据：`skills` / `skill_resources`、`agent_file_spaces` / `agent_files` / `agent_file_versions`；正文在 S3。
+- Automations / runs / step runs（`automations` / `automation_runs` / `automation_step_runs`，definition 按 workspace + name 唯一）。
+- `invocations`：runner 持久化的每次 ADK 调用（runner → `InvocationRecorder.Save`，RUNNING 起记，defer 写终态，附带 `workspace_id`，并记录 `agent_id` 与 `agent_display_name` 快照）。驱动 ActivityFeed + AgentRuntimeStatus + ListAgentInvocations。
+- 渠道：Telegram、Linear、Plane 的 App / Channel、安装和处理记录，`bark_destinations`，平台设置 `platform_settings`，数据库主密钥 `crypto_master_keys`。凭证加密后存在单独的列里，不进入 proto 响应。
+- `workspace_memory_configs`：每个 workspace 最多一份 mem0 连接配置。长期记忆本身存在各 workspace 的 mem0 OSS 服务端上（ADR-0013）。
+- Repository binding：`git_hosts`、`workspace_repo_bindings`、`repo_cache_*`、`agent_content_snapshots` 与 `agent_operations`。
+- Work Station：`work_station_*`。
+
+过期数据由 `internal/postgres` 的 `Janitor` 每分钟删除一次，同一时刻只有一个 Pod 执行；读取时会先滤掉已过期的行。
+
+**Redis** 保存短期数据和 Pod 之间的协调：dashboard 登录会话、一次性的登录与安装状态、队列、租约、Run Log。
+
+**S3** 保存内容：会话中超过 16 KiB 的图片、Skill 文件、Agent 文件正文。缺少任一 bucket 配置则拒绝启动。
+
+后端选择：`storage_backend` 为空或 `"postgres"` 时如上；`"memory"` 时全部用内存仓库，不需要数据库和 S3，进程重启后数据丢失，用于本地开发和测试。两者都需要 Redis。
 
 Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不可用时登录/session 校验会失败。
 
 ## 运维面板与可观测性
 
 - `DashboardService.GetOverview` 实时探活存储数据库 / Redis / Runner（带 latency），聚合所有 counts。
-- `GetActivityFeed` 从 `invocations` 集合派生最近活动。
+- `GetActivityFeed` 从 `invocations` 表派生最近活动。
 - `GetAutomationRunTimeseries` 用 `automation_runs` 的时间范围查询 + bucket 聚合（1D=1h / 7D=1d / 30D=1d）。
 - Automation list/detail 页直接读取 `automations`、`automation_runs` 和 `automation_step_runs`，展示 workflow 配置、手动 run 和 step 级历史。
 - `DaemonService.GetBridgeDiagnostics` 使用 `internal/runtime/daemon/metrics.go` 的 `Metrics` collector，记录每次 bridge 调用 latency 到 60 条 ring buffer，并按需读取 `runtime/metrics` 的 `/cpu/classes/total:cpu-seconds` 与 `runtime.MemStats.Sys` / `runtime.NumGoroutine()`。
@@ -682,7 +687,7 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 
 ## 仓库绑定与 Agent Content 生命周期（issue #210 系列）
 
-每个 workspace 可绑定零或一个 Git 仓库（`WorkspaceRepoBindingService`），把 Agent Content（`agents/{agent-id}/description.md`、`prompt.md`、可选 `global-prompt.md`）交给 Git 托管，而运行态仍由 DB 拥有的运营配置驱动。PAT 经 `internal/secretbox` 加密、走独立凭据 seam，绝不进入 proto/响应/日志（ADR-0005）。同步（`SyncWorkspaceRepository`）把仓库树读入 workspace 级 DB 缓存；发布（`publishActiveRevision`）先把校验通过的 Agent Content 按 `workspace_id + commit_sha` 持久化到 Mongo，再推进 binding 的 Active Revision 并 reload runner。读取和 runtime reload 始终用 `active_commit_sha` 精确选择快照，把 Content 叠加到 DB agent proto（`ConfigRuntime.applyActiveContent` → `agentcontent.ApplyToProto`）构建 Effective Agent；进程重启和多副本不会丢失或分叉 Effective Content。
+每个 workspace 可绑定零或一个 Git 仓库（`WorkspaceRepoBindingService`），把 Agent Content（`agents/{agent-id}/description.md`、`prompt.md`、可选 `global-prompt.md`）交给 Git 托管，而运行态仍由 DB 拥有的运营配置驱动。PAT 经 `internal/secretbox` 加密、走独立凭据 seam，绝不进入 proto/响应/日志（ADR-0005）。同步（`SyncWorkspaceRepository`）把仓库树读入 workspace 级 DB 缓存；发布（`publishActiveRevision`）先把校验通过的 Agent Content 按 `workspace_id + commit_sha` 持久化到数据库，再推进 binding 的 Active Revision 并 reload runner。读取和 runtime reload 始终用 `active_commit_sha` 精确选择快照，把 Content 叠加到 DB agent proto（`ConfigRuntime.applyActiveContent` → `agentcontent.ApplyToProto`）构建 Effective Agent；进程重启和多副本不会丢失或分叉 Effective Content。
 
 **上线/下线（issue #219，ADR-0007）：**
 
@@ -703,4 +708,4 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 
 ## Work Station（四平台只读预览）
 
-`application.WorkStationServiceServer` 从 Workspace context 与成员记录授权，调用 `internal/workstation` 的连接、选择、刷新和投影查询规则。只读 provider seam 不暴露写接口。Mongo 将配置/凭证/选中范围及 snapshot pointer 放在同一连接文档，逐事项 observation 独立存储；CAS version + attempt token + Mongo `$$NOW` lease fence 约束成功与错误发布。列表/详情通过 live connection/scope/snapshot join 重新授权后去重，旧来源撤权后回退到剩余来源正文。启动装配选择 memory/Mongo repo 并启动生命周期内的 reconciler，关闭时取消并等待退出。运行时根据每条连接的 provider、批准 Host 与租户选择四类 adapter，所有 HTTP 请求经过 DNS/HTTPS origin 约束和共享 Mongo 实例/账户预算。分页 cursor、注册 staging token 与 checkpoint/progress 和可见性位于同一 CAS 边界；未完成的大扫描可跨 worker 继续，GC 保护已注册 pending 引用。GitHub 使用重叠增量与有界隔离 ETag，其余平台仍以完整核对为主。独立 OS 进程的 Mongo 验证不等于实际两 Pod 验收。完整约束、索引查询与未完成的真实平台/规模门禁见 [Work Station](work-station.md)。
+`application.WorkStationServiceServer` 从 Workspace context 与成员记录授权，调用 `internal/workstation` 的连接、选择、刷新和投影查询规则。只读 provider seam 不暴露写接口。连接及其选中范围、snapshot pointer 在同一个事务里更新，逐事项 observation 独立存储；CAS version + attempt token + 以数据库时钟判断的 lease fence 约束成功与错误发布。列表/详情通过 live connection/scope/snapshot join 重新授权后去重，旧来源撤权后回退到剩余来源正文。启动装配选择 memory/PostgreSQL repo 并启动生命周期内的 reconciler，关闭时取消并等待退出。运行时根据每条连接的 provider、批准 Host 与租户选择四类 adapter，所有 HTTP 请求经过 DNS/HTTPS origin 约束和数据库中共享的实例/账户预算。分页 cursor、注册 staging token 与 checkpoint/progress 和可见性位于同一 CAS 边界；未完成的大扫描可跨 worker 继续，GC 保护已注册 pending 引用。GitHub 使用重叠增量与有界隔离 ETag，其余平台仍以完整核对为主。独立 OS 进程的验证不等于实际两 Pod 验收。完整约束、索引查询与未完成的真实平台/规模门禁见 [Work Station](work-station.md)。

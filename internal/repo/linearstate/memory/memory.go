@@ -19,8 +19,6 @@ var _ linearstate.Repository = (*Store)(nil)
 
 func New() *Store { return &Store{entries: map[string]linearstate.Entry{}} }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) Create(_ context.Context, entry *linearstate.Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

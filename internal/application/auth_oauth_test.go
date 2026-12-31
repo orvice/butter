@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+
 	"go.orx.me/apps/butter/internal/auth/provider"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	"go.orx.me/apps/butter/internal/repo/oauthstate"
@@ -78,7 +79,6 @@ func (f *fakeAuthRepo) GetUser(_ context.Context, id string) (*agentsv1.User, er
 }
 
 // Unused methods — panic so misuse is loud.
-func (f *fakeAuthRepo) EnsureIndexes(context.Context) error { panic("not implemented") }
 func (f *fakeAuthRepo) CountUsers(context.Context) (int64, error) {
 	panic("not implemented")
 }
@@ -146,8 +146,7 @@ func newServerWithOAuth(t *testing.T, stub provider.Provider) (*AuthServiceServe
 	return srv, repo
 }
 
-// oauthstateMemory wraps the in-memory store from the repo package so tests
-// don't depend on the mongo backend.
+// oauthstateMemory is a store of OAuth states for these tests.
 func oauthstateMemory() oauthstate.Repository {
 	return &memoryStateRepo{m: make(map[string]oauthstate.Entry)}
 }
@@ -157,7 +156,6 @@ type memoryStateRepo struct {
 	m  map[string]oauthstate.Entry
 }
 
-func (s *memoryStateRepo) EnsureIndexes(context.Context) error { return nil }
 func (s *memoryStateRepo) Create(_ context.Context, e *oauthstate.Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -63,8 +63,6 @@ type ChannelCredentials struct {
 
 // Repository persists Telegram Channels and Destinations.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// --- Channels -------------------------------------------------------
 
 	ListChannels(ctx context.Context, workspaceID string) ([]*agentsv1.TelegramChannel, error)

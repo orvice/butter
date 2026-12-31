@@ -36,9 +36,6 @@ func CleanupTasks(retention time.Duration) []postgres.CleanupTask {
 		`updated_at < now() - make_interval(secs => $1)`, retention.Seconds())}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) EmitProgress(ctx context.Context, e *plane.Event, p plane.ProgressEvent) error {
 	if e == nil {
 		return planeprogress.ErrNoEvent

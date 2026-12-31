@@ -29,9 +29,6 @@ var _ repocache.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func parentPath(entryPath string) string {
 	if dir := path.Dir(entryPath); dir != "." {
 		return dir

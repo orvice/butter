@@ -34,9 +34,6 @@ func New(client *ent.Client, content skillrepo.ContentStore) *Store {
 	return &Store{client: client, content: content}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func mapError(workspaceID, name string, err error) error {
 	if _, dup := postgres.UniqueViolation(err); dup {
 		err = skillrepo.ErrAlreadyExists

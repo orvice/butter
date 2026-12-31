@@ -4,18 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"go.orx.me/apps/butter/internal/config"
-	configmongo "go.orx.me/apps/butter/internal/repo/config/mongo"
+	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -41,7 +39,7 @@ type connectIntegrationFixture struct {
 	ctx     context.Context
 	cfg     *config.AppConfig
 	server  *httptest.Server
-	db      *mongo.Database
+	store   *configpostgres.Store
 	tracker *runtimeTracker
 }
 
@@ -68,27 +66,20 @@ func (fx *connectIntegrationFixture) clientOptions() []connect.ClientOption {
 func newConnectIntegrationFixture(t *testing.T) *connectIntegrationFixture {
 	t.Helper()
 
-	mongoURI := os.Getenv("MONGO_URI")
-	if mongoURI == "" {
-		t.Skip("MONGO_URI is required for integration test")
-	}
+	client, _ := pgtest.New(t)
+	store := configpostgres.New(client)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 	ctx = workspace.WithID(ctx, "ws-test")
 
 	cfg := &config.AppConfig{
-		StorageBackend: "mongo",
-		MongoURI:       mongoURI,
-		MongoDB:        "butter_connect_" + uuid.NewString(),
-		Auth:           config.AuthConfig{AllowUnauthenticated: true},
-		Outbound:       config.OutboundConfig{Allow: []string{"127.0.0.1"}},
+		Auth:     config.AuthConfig{AllowUnauthenticated: true},
+		Outbound: config.OutboundConfig{Allow: []string{"127.0.0.1"}},
 	}
 
 	routerFn, handlers := SetupRoutes(cfg, daemon.NewRegistry())
-	if err := handlers.SeedConfig(ctx, cfg); err != nil {
-		t.Fatalf("seed config: %v", err)
-	}
+	handlers.configStore.backend = store
 
 	tracker := &runtimeTracker{}
 	handlers.agentSvcServer.SetRuntime(tracker)
@@ -101,19 +92,11 @@ func newConnectIntegrationFixture(t *testing.T) *connectIntegrationFixture {
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)
 
-	db, err := connectMongo(ctx, cfg)
-	if err != nil {
-		t.Fatalf("connect mongo: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = db.Drop(context.Background())
-	})
-
 	return &connectIntegrationFixture{
 		ctx:     ctx,
 		cfg:     cfg,
 		server:  server,
-		db:      db,
+		store:   store,
 		tracker: tracker,
 	}
 }
@@ -146,8 +129,7 @@ func TestChannelService_ConnectIntegration(t *testing.T) {
 	}
 
 	// Nothing was persisted, and no runtime reload was triggered.
-	repo := configmongo.New(fx.db)
-	channels, err := repo.ListChannels(fx.ctx, "ws-test")
+	channels, err := fx.store.ListChannels(fx.ctx, "ws-test")
 	if err != nil {
 		t.Fatalf("list persisted channels: %v", err)
 	}
@@ -229,8 +211,7 @@ func TestConfigServices_ConnectIntegration(t *testing.T) {
 		t.Fatalf("expected persisted mcp reference mcp-1, got %+v", getResp.Msg.GetAgent().GetConfig().GetMcpServerIds())
 	}
 
-	repo := configmongo.New(fx.db)
-	agents, err := repo.ListAgents(fx.ctx, "ws-test")
+	agents, err := fx.store.ListAgents(fx.ctx, "ws-test")
 	if err != nil {
 		t.Fatalf("list persisted agents: %v", err)
 	}

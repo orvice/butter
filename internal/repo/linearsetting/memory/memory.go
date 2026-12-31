@@ -25,8 +25,6 @@ func New() *Store {
 	return &Store{settings: &agentsv1.LinearSettings{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) Get(context.Context) (*agentsv1.LinearSettings, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

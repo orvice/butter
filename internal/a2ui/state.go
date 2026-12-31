@@ -10,8 +10,7 @@ import (
 )
 
 // UI records live in one namespace of ADK session state. Values are JSON
-// strings: every session backend stores a string as-is, whereas nested
-// documents come back from Mongo as bson.D rather than maps.
+// strings, which every session backend stores as they are.
 const (
 	// StatePrefix namespaces every UI key. The AG-UI shared-state mirror
 	// never includes it: clients cannot read or overwrite UI state through
@@ -28,9 +27,8 @@ func CardKey(surfaceID string) string { return cardKeyPrefix + surfaceID }
 
 // Binding is the authoritative context a session's UI belongs to. The AG-UI
 // session key is (workspace, caller, thread) only — the same caller reusing a
-// threadId under another agent lands on the same session, and so does one under
-// another workspace on the MongoDB backend — so UI state is exposed and
-// accepted only when the request's full context matches the binding recorded
+// threadId under another agent lands on the same session — so UI state is exposed
+// and accepted only when the request's full context matches the binding recorded
 // when the session was created. A session without a binding predates A2UI and
 // exposes no UI at all.
 type Binding struct {

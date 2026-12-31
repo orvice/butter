@@ -30,8 +30,8 @@ func TestAGUIStateDiffOps(t *testing.T) {
 	}
 }
 
-// Numeric representation must not produce phantom diffs: bson decodes numbers
-// as int32/int64 where JSON uses float64.
+// Numeric representation must not produce phantom diffs: the stores return whole
+// numbers as int where JSON uses float64.
 func TestAGUIStateDiffNormalizesRepresentations(t *testing.T) {
 	prev := map[string]any{"count": int64(3)}
 	next := map[string]any{"count": float64(3)}

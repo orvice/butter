@@ -41,8 +41,6 @@ func New() *Store {
 	}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func updateKey(channelID string, updateID int64) string {
 	return fmt.Sprintf("%s:%d", channelID, updateID)
 }

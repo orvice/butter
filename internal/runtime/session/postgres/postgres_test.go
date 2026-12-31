@@ -27,7 +27,6 @@ func newStore(t *testing.T) *postgres.Store {
 
 func TestStoreConformance(t *testing.T) {
 	storetest.Run(t, func(t *testing.T) sessionstore.Store { return newStore(t) })
-	storetest.RunWorkspaces(t, func(t *testing.T) sessionstore.Store { return newStore(t) })
 }
 
 func say(text string) *session.Event {

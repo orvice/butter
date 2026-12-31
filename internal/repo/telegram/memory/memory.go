@@ -1,6 +1,6 @@
 // Package memory implements telegram.Repository in process memory for tests
 // and single-process development. It enforces the same uniqueness, revision,
-// and immutability rules as the Mongo store — those rules are the contract
+// and immutability rules as the PostgreSQL store — those rules are the contract
 // the service layer relies on, so a memory store that skipped them would let
 // tests pass on writes production rejects.
 package memory
@@ -46,8 +46,6 @@ func New() *Store {
 		destinations: make(map[string]*destinationRecord),
 	}
 }
-
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
 
 // --- Channels --------------------------------------------------------------
 

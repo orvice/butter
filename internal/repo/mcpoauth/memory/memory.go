@@ -18,10 +18,6 @@ func New() *Store {
 	return &Store{connections: make(map[string]map[string]*repo.Connection)}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error {
-	return nil
-}
-
 func (s *Store) Get(_ context.Context, workspaceID, serverID string) (*repo.Connection, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -17,7 +17,7 @@ const skillMDContentType = "text/markdown; charset=utf-8"
 
 // contentTypeForKey tags SKILL.md objects as markdown; resource files are
 // arbitrary binary, so they get the generic type. (The MIME type surfaced to
-// clients comes from the Mongo metadata, not the S3 object.)
+// clients comes from the stored metadata, not the S3 object.)
 func contentTypeForKey(key string) string {
 	if strings.HasSuffix(key, "/SKILL.md") {
 		return skillMDContentType

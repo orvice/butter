@@ -16,8 +16,6 @@ import (
 
 // Repository persists the singleton settings document.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// Get returns the current settings. A deployment that has never
 	// configured them gets a zero-valued message rather than an error.
 	Get(ctx context.Context) (*agentsv1.PlaneSettings, error)

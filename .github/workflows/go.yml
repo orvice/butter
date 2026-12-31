@@ -49,20 +49,8 @@ jobs:
       run: go test -v ./...
 
   integration:
-    # Temporary: mongo:8 refuses Linux kernels >=6.19 (SERVER-121912).
-    # Both ubuntu-latest (26.04) and 24.04 currently ship affected kernels;
-    # keep the Mongo-backed suite on 22.04's 6.8 kernel until that is resolved.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     services:
-      mongo:
-        image: mongo:8
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
       postgres:
         image: postgres:17
         env:
@@ -94,8 +82,6 @@ jobs:
 
     - name: Integration Test
       env:
-        MONGO_URI: mongodb://localhost:27017
-        BUTTER_TEST_MONGO_URI: mongodb://localhost:27017
         BUTTER_TEST_PG_URI: postgres://postgres:postgres@localhost:5432/butter_test?sslmode=disable
         REDIS_ADDR: localhost:6379
       run: go test -v ./...

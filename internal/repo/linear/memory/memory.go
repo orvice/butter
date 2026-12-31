@@ -41,8 +41,6 @@ func New() *Store {
 	return &Store{apps: map[string]*appRecord{}, installations: map[string]*installationRecord{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (r *appRecord) materialize() *agentsv1.LinearApp {
 	app := proto.Clone(r.app).(*agentsv1.LinearApp)
 	app.WorkspaceId = r.workspaceID

@@ -38,9 +38,6 @@ func New(client *ent.Client, content agentfile.ContentStore) *Store {
 	return &Store{client: client, content: content}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func mapError(entity, workspaceID, key string, err error) error {
 	if _, dup := postgres.UniqueViolation(err); dup {
 		err = agentfile.ErrAlreadyExists

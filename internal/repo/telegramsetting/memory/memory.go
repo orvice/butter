@@ -25,8 +25,6 @@ func New() *Store {
 	return &Store{settings: &agentsv1.TelegramSettings{}}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) Get(context.Context) (*agentsv1.TelegramSettings, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

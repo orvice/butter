@@ -1,6 +1,6 @@
 // Package memory provides an in-memory implementation of the repocache
 // repository (issue #215). Suitable for tests and single-instance
-// development; production deployments should use the Mongo implementation.
+// development; production uses the postgres implementation.
 package memory
 
 import (
@@ -11,9 +11,10 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
+
 	"go.orx.me/apps/butter/internal/repo/repocache"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/proto"
 )
 
 type snapshot struct {
@@ -32,8 +33,6 @@ type Store struct {
 func New() *Store {
 	return &Store{data: make(map[string]*snapshot)}
 }
-
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
 
 func (s *Store) PutSnapshot(_ context.Context, workspaceID string, metadata repocache.SnapshotMetadata, entries []*agentsv1.RepoCacheEntry, blobs []repocache.CachedBlob) error {
 	metadata.SnapshotID = uuid.NewString()

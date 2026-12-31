@@ -11,10 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"go.orx.me/apps/butter/internal/repo/invocation"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"go.orx.me/apps/butter/internal/repo/invocation"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // Store is a thread-safe in-memory implementation of invocation.Repository.
@@ -287,8 +288,8 @@ func (s *Store) FindLatestBySession(_ context.Context, workspaceID, sessionID st
 		if inv.GetWorkspaceId() != workspaceID || inv.GetSessionId() != sessionID {
 			continue
 		}
-		// Ties on started_at break by descending ID, matching the mongo
-		// implementation's (started_at desc, _id desc) sort; invocation IDs
+		// Ties on started_at break by descending ID, matching the
+		// PostgreSQL store's (started_at desc, id desc) sort; invocation IDs
 		// are v7 UUIDs, so a higher ID is the later-created record.
 		if latest == nil ||
 			inv.GetStartedAt().AsTime().After(latest.GetStartedAt().AsTime()) ||

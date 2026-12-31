@@ -7,7 +7,6 @@ import (
 	"iter"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -16,8 +15,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	mongooptions "go.mongodb.org/mongo-driver/v2/mongo/options"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
 	"google.golang.org/adk/v2/model"
@@ -27,7 +24,7 @@ import (
 	"google.golang.org/adk/v2/tool/toolsearch"
 	"google.golang.org/genai"
 
-	mongosession "go.orx.me/apps/butter/internal/runtime/session/mongo"
+	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -422,32 +419,17 @@ func TestMCPToolSearchQualifiesAToolNamedLikeTheSearchTool(t *testing.T) {
 	assertNames(t, "first-step tools", llm.declared[0], []string{toolsearch.ToolName, "docs__" + toolsearch.ToolName})
 }
 
-// The discovery state survives a session reload through MongoDB: each turn
-// reads the session back from the database, so a discovered tool whose name
-// holds dots must be declared and callable on the next turn. Needs
-// BUTTER_TEST_MONGO_URI, like the session service's own tests.
-func TestMCPToolSearchDiscoverySurvivesMongoReload(t *testing.T) {
-	uri := os.Getenv("BUTTER_TEST_MONGO_URI")
-	if uri == "" {
-		t.Skip("BUTTER_TEST_MONGO_URI not set; skipping mongo integration test")
-	}
-	client, err := mongo.Connect(mongooptions.Client().ApplyURI(uri).SetTimeout(10 * time.Second))
-	if err != nil {
-		t.Fatalf("connect mongo: %v", err)
-	}
-	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
-	db := client.Database(fmt.Sprintf("butter_toolsearch_test_%d", time.Now().UnixNano()))
-	t.Cleanup(func() { _ = db.Drop(context.Background()) })
-	svc, err := mongosession.New(context.Background(), db)
-	if err != nil {
-		t.Fatal(err)
-	}
+// The discovery state survives a reload of the session: each turn reads it back
+// from the store, so a discovered tool whose name holds dots must be declared and
+// callable on the next turn. The memory store keeps state encoded, as the
+// PostgreSQL store does.
+func TestMCPToolSearchDiscoverySurvivesAReload(t *testing.T) {
+	svc := sessionmemory.New()
 
 	docs := newToolSearchServer(t, "docs", "search", "read.page", "read", "list_pages")
 	llm := &scriptedLLM{next: func(step int, _ []string) []*genai.FunctionCall {
 		if step == 0 {
-			// "read" and "read.page" collide as paths when a dotted key is
-			// stored unescaped.
+			// "read" and "read.page" would collide if a dotted key were a path.
 			return []*genai.FunctionCall{
 				call("1", toolsearch.ToolName, map[string]any{"query": "select:read.page"}),
 				call("2", toolsearch.ToolName, map[string]any{"query": "select:read"}),
@@ -463,7 +445,7 @@ func TestMCPToolSearchDiscoverySurvivesMongoReload(t *testing.T) {
 	runTurn(t, r, "discover")
 	assertNames(t, "turn 1, after discovery", llm.declared[1], []string{toolsearch.ToolName, "search", "read.page", "read"})
 
-	// A new turn: the session comes back from MongoDB.
+	// A new turn: the session comes back from the store.
 	llm.step = 0
 	llm.next = func(step int, declared []string) []*genai.FunctionCall {
 		if step == 0 && slices.Contains(declared, "read.page") {

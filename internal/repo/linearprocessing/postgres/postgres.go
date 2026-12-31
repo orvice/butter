@@ -35,9 +35,6 @@ func CleanupTasks() []postgres.CleanupTask {
 	return []postgres.CleanupTask{postgres.DeleteWhere("expired linear processing records", "linear_processing_records", `expires_at <= now()`)}
 }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func recordError(id string, err error) error {
 	if ent.IsNotFound(err) {
 		err = linearprocessing.ErrNotFound

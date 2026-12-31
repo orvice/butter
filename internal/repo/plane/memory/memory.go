@@ -36,8 +36,6 @@ func New() *Store {
 	}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (s *Store) ListApps(_ context.Context, workspaceID string) ([]*agentsv1.PlaneApp, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

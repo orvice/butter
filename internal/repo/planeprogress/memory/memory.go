@@ -2,11 +2,12 @@ package planprogressmemory
 
 import (
 	"context"
-	"go.orx.me/apps/butter/internal/repo/planeprogress"
-	plane "go.orx.me/apps/butter/internal/runtime/plane"
 	"sort"
 	"sync"
 	"time"
+
+	"go.orx.me/apps/butter/internal/repo/planeprogress"
+	plane "go.orx.me/apps/butter/internal/runtime/plane"
 )
 
 type Store struct {
@@ -16,8 +17,7 @@ type Store struct {
 
 var _ planeprogress.Repository = (*Store)(nil)
 
-func New() *Store                                    { return &Store{rows: map[[2]string]planeprogress.Record{}} }
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
+func New() *Store { return &Store{rows: map[[2]string]planeprogress.Record{}} }
 func (s *Store) EmitProgress(_ context.Context, e *plane.Event, p plane.ProgressEvent) error {
 	if e == nil {
 		return planeprogress.ErrNoEvent

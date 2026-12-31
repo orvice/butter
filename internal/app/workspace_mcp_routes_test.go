@@ -44,7 +44,6 @@ type sessionAuthRepo struct {
 	session   *authrepo.Session
 }
 
-func (r *sessionAuthRepo) EnsureIndexes(context.Context) error { return nil }
 func (r *sessionAuthRepo) CountUsers(context.Context) (int64, error) {
 	if r.user == nil {
 		return 0, nil

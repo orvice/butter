@@ -1,9 +1,11 @@
 package app
 
 import (
-	"butterfly.orx.me/core/log"
 	"context"
 	"errors"
+
+	"butterfly.orx.me/core/log"
+
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/secretbox"

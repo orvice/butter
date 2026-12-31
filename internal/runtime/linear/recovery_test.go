@@ -33,7 +33,7 @@ func (f *flakyTokens) AccessToken(ctx context.Context, workspaceID, installation
 	fail := f.calls <= f.failures
 	f.mu.Unlock()
 	if fail {
-		return "", errors.New("mongo blip")
+		return "", errors.New("database blip")
 	}
 	return f.TokenProvider.AccessToken(ctx, workspaceID, installationID)
 }

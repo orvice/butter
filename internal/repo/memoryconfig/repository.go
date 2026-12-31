@@ -32,8 +32,6 @@ func (c Credential) Set() bool { return c.Ciphertext != "" }
 // fields `workspace_id`, `credential_set`, and `credential_updated_at` are
 // stamped on every read and ignored on writes.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// Get returns the workspace's config, or ErrNotFound.
 	Get(ctx context.Context, workspaceID string) (*agentsv1.WorkspaceMemoryConfig, error)
 	// Put creates or replaces the base URL and enabled flag. A nil cred

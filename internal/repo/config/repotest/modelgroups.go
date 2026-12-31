@@ -3,17 +3,17 @@ package repotest
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/proto"
 )
 
 // ModelGroupFactory returns a fresh, empty repository for one subtest.
 type ModelGroupFactory func(t *testing.T) configrepo.ModelGroupRepository
 
 // RunModelGroups exercises ModelGroup persistence through the shared
-// repository interface so memory and Mongo implementations keep the same wire
-// behavior.
+// repository interface so all implementations keep the same wire behavior.
 func RunModelGroups(t *testing.T, factory ModelGroupFactory) {
 	const workspaceID = "ws-groups"
 	const otherWorkspace = "ws-groups-other"

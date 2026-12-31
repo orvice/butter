@@ -1,5 +1,5 @@
 // Package repotest is a conformance suite for repobinding.Repository
-// implementations: the memory and mongo backends must behave identically
+// implementations: every backend must behave identically
 // through this seam (issue #214).
 package repotest
 

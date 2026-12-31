@@ -61,7 +61,7 @@ func (h *AGUIHandler) titleThread(ctx context.Context, ctxInfo *agentsv1.Context
 }
 
 // aguiThreadTitled reports whether the thread's session had a title when the
-// run started, as the Mongo store's sessions expose it. It only spares the
+// run started, as the stores' sessions expose it. It only spares the
 // titler a session read: the titler checks again, a legacy state["title"]
 // included, and never replaces a title.
 func aguiThreadTitled(sess session.Session) bool {

@@ -37,8 +37,6 @@ func New() *Store {
 	}
 }
 
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func cloneSkill(sk *agentsv1.Skill) *agentsv1.Skill {
 	return proto.Clone(sk).(*agentsv1.Skill)
 }

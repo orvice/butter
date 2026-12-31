@@ -21,9 +21,10 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"google.golang.org/adk/v2/session"
+
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
-	"go.orx.me/apps/butter/internal/repo/inputpart"
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/runtime/interrupt"
@@ -33,7 +34,6 @@ import (
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/adk/v2/session"
 )
 
 // sessionReplyRunner is the subset of *runner.Service that ReplySession
@@ -49,7 +49,7 @@ type sessionReplyRunner interface {
 var ErrSessionNotFound = errors.New("session not found")
 
 // SessionTitleStore is the narrow contract for Butter-owned session title
-// metadata. The Mongo session service implements it via an adapter wired in
+// metadata. The session stores implement it via an adapter in
 // internal/app; the ADK session.Service interface is not changed.
 type SessionTitleStore interface {
 	SetSessionTitle(ctx context.Context, appName, userID, sessionID, title string) (*agentsv1.SessionInfo, error)
@@ -72,7 +72,7 @@ type WorkspaceSessionStore interface {
 }
 
 // SessionReadStore persists and retrieves server-backed read state for a
-// session. The Mongo session service implements it.
+// session. The session stores implement it via an adapter in internal/app.
 type SessionReadStore interface {
 	MarkRead(ctx context.Context, appName, userID, sessionID string, readAt time.Time) (SessionReadResult, error)
 }
@@ -114,7 +114,6 @@ type SessionServiceServer struct {
 	users           auth.UserRepository
 	readStore       SessionReadStore
 	invRepo         invocation.Repository
-	inputPartRepo   inputpart.Repository
 	aguiThreads     AGUIThreads
 	langfuseHost    string
 	deleteListeners []SessionDeleteListener
@@ -239,23 +238,6 @@ func (s *SessionServiceServer) getInvRepo() invocation.Repository {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.invRepo
-}
-
-// SetInputPartRepo wires the input part repository for cleaning up stored
-// multimodal input parts during session deletion.
-func (s *SessionServiceServer) SetInputPartRepo(repo inputpart.Repository) {
-	if repo == nil {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.inputPartRepo = repo
-}
-
-func (s *SessionServiceServer) getInputPartRepo() inputpart.Repository {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.inputPartRepo
 }
 
 // SetAGUIThreads wires how DeleteSession deletes an AG-UI thread: stopping
@@ -738,23 +720,14 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 		ctx = holdCtx
 	}
 
-	// Step 2: Delete input parts and redact invocation content for all
-	// invocations associated with this session. Input parts are left only by
-	// the retired dashboard async chat (#410).
+	// Step 2: Redact the content of the session's invocations.
 	if invRepo != nil && wsID != "" {
 		invocations, listErr := invRepo.ListBySession(ctx, wsID, sessionID)
 		if listErr != nil {
 			logger.Warn("listing invocations for session deletion failed",
 				"session_id", sessionID, "err", listErr)
 		}
-		ipRepo := s.getInputPartRepo()
 		for _, inv := range invocations {
-			if ipRepo != nil {
-				if delErr := ipRepo.Delete(ctx, inv.GetId()); delErr != nil {
-					logger.Warn("deleting input parts failed",
-						"invocation_id", inv.GetId(), "err", delErr)
-				}
-			}
 			if redactErr := invRepo.RedactContent(ctx, wsID, inv.GetId()); redactErr != nil {
 				logger.Warn("redacting invocation content failed",
 					"invocation_id", inv.GetId(), "err", redactErr)
@@ -932,7 +905,7 @@ func (s *SessionServiceServer) UpdateSessionTitle(ctx context.Context, req *conn
 }
 
 // titleFromSession returns the Butter-owned first-class title if the
-// session implementation exposes one (mongoSession does).
+// session implementation exposes one (sessionstore.Session does).
 type titledSession interface {
 	Title() string
 }
@@ -994,10 +967,9 @@ func sessionToInfo(sess session.Session) *agentsv1.SessionInfo {
 	return info
 }
 
-// sessionStateToProto preserves state loaded from stores whose nested
-// documents use named map or slice types (for example MongoDB's bson.D).
-// structpb accepts only its fixed set of JSON-shaped Go types, while a JSON
-// round trip normalizes those store-specific representations.
+// sessionStateToProto preserves state whose nested values use named map or slice
+// types. structpb accepts only its fixed set of JSON-shaped Go types, while a JSON
+// round trip normalizes the others.
 func sessionStateToProto(stateMap map[string]any) *structpb.Struct {
 	if state, err := structpb.NewStruct(stateMap); err == nil {
 		return state

@@ -33,8 +33,6 @@ func New() *Store {
 	return &Store{byID: make(map[string]map[string]*entry)}
 }
 
-func (r *Store) EnsureIndexes(context.Context) error { return nil }
-
 func (r *Store) Create(_ context.Context, workspaceID string, op *agentsv1.AgentOperation) error {
 	if op.GetWorkspaceId() != workspaceID {
 		return fmt.Errorf("workspace mismatch: operation belongs to %q, create requested for %q", op.GetWorkspaceId(), workspaceID)

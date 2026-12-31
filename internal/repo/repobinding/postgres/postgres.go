@@ -24,9 +24,6 @@ var _ repobindingrepo.Repository = (*Store)(nil)
 
 func New(client *ent.Client) *Store { return &Store{client: client} }
 
-// EnsureIndexes is a no-op: migrations create the schema.
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
-
 func mapError(workspaceID string, err error) error {
 	if ent.IsNotFound(err) {
 		err = repobindingrepo.ErrNotFound

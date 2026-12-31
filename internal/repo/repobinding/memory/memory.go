@@ -20,7 +20,7 @@ type entry struct {
 	binding           *agentsv1.WorkspaceRepoBinding
 	credential        string
 	credentialUpdated *timestamppb.Timestamp
-	webhookSecret    string
+	webhookSecret     string
 }
 
 // Store implements repobinding.Repository.
@@ -34,8 +34,6 @@ var _ repobindingrepo.Repository = (*Store)(nil)
 func New() *Store {
 	return &Store{bindings: map[string]*entry{}}
 }
-
-func (s *Store) EnsureIndexes(context.Context) error { return nil }
 
 // view clones the stored binding and overlays the repo-owned credential
 // fields so callers always see the derived truth.

@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 const cleanupAttempts = 3
@@ -331,8 +332,8 @@ func (s *Service) RunOnce(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// Run belongs to the application lifecycle. Intents/claims remain in Mongo
-// across restarts; stopping this goroutine loses no accepted refresh request.
+// Run belongs to the application lifecycle. Intents/claims remain in the
+// database across restarts; stopping this goroutine loses no accepted refresh request.
 func (s *Service) Run(ctx context.Context, report func(error)) {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

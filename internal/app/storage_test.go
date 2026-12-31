@@ -32,17 +32,14 @@ func checkComplete(t *testing.T, st *storage, optional ...string) {
 	}
 }
 
-// The memory backend provides every store itself, so it starts without
-// MongoDB: the address here refuses connections.
-func TestMemoryStorageIsCompleteWithoutMongo(t *testing.T) {
-	st, err := openStorage(context.Background(), &config.AppConfig{
-		StorageBackend: "memory",
-		MongoURI:       "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200",
-	}, "owner", nil)
+// The memory backend provides every store itself, so it starts without a
+// database.
+func TestMemoryStorageIsComplete(t *testing.T) {
+	st, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "memory"}, "owner", nil)
 	if err != nil {
 		t.Fatalf("openStorage: %v", err)
 	}
-	checkComplete(t, st, "inputPartRepo", "probe", "eraseRows")
+	checkComplete(t, st, "probe", "eraseRows")
 }
 
 func TestPostgresStorageIsComplete(t *testing.T) {
@@ -50,7 +47,7 @@ func TestPostgresStorageIsComplete(t *testing.T) {
 	st, cleanup := newPostgresStorage(client, nil, "owner", &config.AppConfig{}, postgresContent{
 		sessions: objectstore.NewMemory(), skills: skillrepo.NewMemoryContentStore(), agentFiles: agentfile.NewMemoryContentStore(),
 	})
-	checkComplete(t, st, "inputPartRepo", "probe") // openPostgresStorage sets the probe
+	checkComplete(t, st, "probe") // openPostgresStorage sets the probe
 
 	if ran, err := postgres.NewJanitor(db, cleanup...).RunOnce(t.Context()); err != nil || !ran {
 		t.Errorf("the janitor's pass: ran = %v, err = %v", ran, err)
@@ -105,14 +102,20 @@ func TestPostgresCleanupFollowsTheRetentionSettings(t *testing.T) {
 }
 
 func TestOpenStorageRefusesUnknownBackends(t *testing.T) {
-	if _, err := openStorage(context.Background(), &config.AppConfig{StorageBackend: "sqlite"}, "owner", nil); err == nil {
-		t.Error("an unknown backend was accepted")
+	for _, backend := range []string{"sqlite", "mongo"} {
+		cfg := &config.AppConfig{StorageBackend: backend}
+		if _, err := openStorage(context.Background(), cfg, "owner", nil); err == nil || !strings.Contains(err.Error(), backend) {
+			t.Errorf("openStorage with %s: %v", backend, err)
+		}
+		if err := NewConfigStore().InitFromConfig(context.Background(), cfg); err == nil || !strings.Contains(err.Error(), backend) {
+			t.Errorf("InitFromConfig with %s: %v", backend, err)
+		}
 	}
 }
 
 func TestPostgresNeedsBuckets(t *testing.T) {
 	for name, bucket := range map[string]string{"none": "", "not configured": "nope"} {
-		err := checkPostgresBuckets(&config.AppConfig{
+		_, err := openPostgresContent(&config.AppConfig{
 			Sessions:   config.SessionsConfig{S3Bucket: bucket},
 			Skills:     config.SkillsConfig{S3Bucket: bucket},
 			AgentFiles: config.AgentFilesConfig{S3Bucket: bucket},

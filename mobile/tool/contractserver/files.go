@@ -18,7 +18,7 @@ import (
 
 // The file space fixture (#456): the production AgentFileService over the
 // in-memory repository the real one is backed by (the same Repository
-// contract the Mongo store implements), plus the file/skill/MCP backends the
+// contract the PostgreSQL store implements), plus the file/skill/MCP backends the
 // production runner mounts into an Agent's tools. Only persistence is in
 // memory and the model is a scripted double (see fakeModel); nothing here is a
 // production database, object store or language model.

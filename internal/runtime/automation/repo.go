@@ -27,7 +27,6 @@ const RunRetention = 30 * 24 * time.Hour
 
 // DefinitionRepo persists workspace-scoped automation definitions.
 type DefinitionRepo interface {
-	EnsureIndexes(ctx context.Context) error
 	List(ctx context.Context, workspaceID string) ([]*agentsv1.Automation, error)
 	ListAll(ctx context.Context) ([]*agentsv1.Automation, error)
 	Get(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error)
@@ -43,7 +42,6 @@ type DefinitionRepo interface {
 
 // RunRepo persists automation run records.
 type RunRepo interface {
-	EnsureIndexes(ctx context.Context) error
 	Save(ctx context.Context, run *agentsv1.AutomationRun) error
 	Get(ctx context.Context, workspaceID, id string) (*agentsv1.AutomationRun, error)
 	List(ctx context.Context, workspaceID, automationName string, pageSize int32, pageToken string) ([]*agentsv1.AutomationRun, string, error)
@@ -70,8 +68,7 @@ type RunRepo interface {
 const runPageTokenVersion = "v2"
 
 // EncodeRunPageToken builds the cursor for the next page after the given run.
-// started_at is millisecond-truncated to match BSON datetime precision, so
-// the token compares identically against stored values.
+// It holds started_at in whole milliseconds, so stores compare at that precision.
 func EncodeRunPageToken(startedAt time.Time, id string) string {
 	raw := fmt.Sprintf("%s:%d:%s", runPageTokenVersion, startedAt.UnixMilli(), id)
 	return base64.StdEncoding.EncodeToString([]byte(raw))
@@ -110,8 +107,10 @@ func ClampRunPageSize(pageSize int32) int32 {
 
 // StepRunRepo persists step-level run records. The run of a step is saved first.
 type StepRunRepo interface {
-	EnsureIndexes(ctx context.Context) error
 	Save(ctx context.Context, stepRun *agentsv1.AutomationStepRun) error
 	Get(ctx context.Context, workspaceID, id string) (*agentsv1.AutomationStepRun, error)
 	ListByRun(ctx context.Context, workspaceID, runID string) ([]*agentsv1.AutomationStepRun, error)
 }
+
+// automationID names an automation in the memory repo, the scheduler and leases.
+func automationID(workspaceID, name string) string { return workspaceID + ":" + name }

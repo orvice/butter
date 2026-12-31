@@ -15,8 +15,6 @@ var (
 
 // Repository stores workspace-scoped agent file spaces and text files.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	ListSpaces(ctx context.Context, workspaceID string) ([]*agentsv1.AgentFileSpace, error)
 	GetSpace(ctx context.Context, workspaceID, id string) (*agentsv1.AgentFileSpace, error)
 	CreateSpace(ctx context.Context, workspaceID string, space *agentsv1.AgentFileSpace) (*agentsv1.AgentFileSpace, error)

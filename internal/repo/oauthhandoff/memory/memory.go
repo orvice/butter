@@ -1,5 +1,5 @@
 // Package memory is an in-process OAuth handoff store for tests and local
-// development; production uses the mongo store so a handoff survives a
+// development; production uses the redis store so a handoff survives a
 // redeploy and is visible to every Pod.
 package memory
 
@@ -22,8 +22,6 @@ var _ oauthhandoff.Repository = (*Store)(nil)
 func New() *Store {
 	return &Store{entries: make(map[string]oauthhandoff.Entry)}
 }
-
-func (s *Store) EnsureIndexes(_ context.Context) error { return nil }
 
 func (s *Store) Create(_ context.Context, entry *oauthhandoff.Entry) error {
 	if entry == nil || entry.CodeHash == "" {

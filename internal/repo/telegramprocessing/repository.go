@@ -108,8 +108,6 @@ func HasSendingSegment(record *agentsv1.TelegramProcessingRecord) bool {
 
 // Repository persists processing records.
 type Repository interface {
-	EnsureIndexes(ctx context.Context) error
-
 	// Claim creates or re-claims the record for one accepted update and
 	// derives the only recovery action that is safe for its persisted state.
 	Claim(ctx context.Context, record *agentsv1.TelegramProcessingRecord, leaseToken string, claimedAt, leaseExpiresAt time.Time) (stored *agentsv1.TelegramProcessingRecord, action ClaimAction, err error)

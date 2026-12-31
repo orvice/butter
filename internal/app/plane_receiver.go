@@ -2,10 +2,11 @@ package app
 
 import (
 	"context"
-	planeruntime "go.orx.me/apps/butter/internal/runtime/plane"
-	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"net/http"
 	"sync/atomic"
+
+	planeruntime "go.orx.me/apps/butter/internal/runtime/plane"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 type planeReceiverHolder struct {

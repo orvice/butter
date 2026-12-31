@@ -8,10 +8,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	inputpartmemory "go.orx.me/apps/butter/internal/repo/inputpart/memory"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestDeleteSession_RedactsInvocationContent(t *testing.T) {
@@ -87,57 +87,6 @@ func TestDeleteSession_RedactsInvocationContent(t *testing.T) {
 	}
 }
 
-func TestDeleteSession_DeletesInputParts(t *testing.T) {
-	invRepo := invocationmemory.New()
-	ipRepo := inputpartmemory.New()
-	stub := &stubSessionService{}
-
-	svc := NewSessionServiceServer()
-	svc.SetSessionService(stub)
-	svc.SetInvocationRepo(invRepo)
-	svc.SetInputPartRepo(ipRepo)
-
-	wsID := "ws-test"
-	sessionID := "sess-1"
-
-	inv := &agentsv1.Invocation{
-		Id:          "inv-1",
-		AgentName:   "agent-1",
-		AppName:     "web-chat",
-		UserId:      "user-1",
-		SessionId:   sessionID,
-		Status:      agentsv1.InvocationStatus_INVOCATION_STATUS_FAILED,
-		Input:       "hello",
-		WorkspaceId: wsID,
-		StartedAt:   timestamppb.Now(),
-	}
-	if err := invRepo.Save(context.Background(), inv); err != nil {
-		t.Fatal(err)
-	}
-
-	parts := []*agentsv1.InputPart{
-		{Part: &agentsv1.InputPart_Text{Text: "hello"}},
-	}
-	if err := ipRepo.SaveAll(context.Background(), "inv-1", parts); err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := testContextWithUser(wsID, "user-1")
-	_, err := svc.DeleteSession(ctx, connect.NewRequest(&agentsv1.DeleteSessionRequest{
-		AppName:   "web-chat",
-		UserId:    "user-1",
-		SessionId: sessionID,
-	}))
-	if err != nil {
-		t.Fatalf("DeleteSession: %v", err)
-	}
-
-	_, loadErr := ipRepo.Load(context.Background(), "inv-1")
-	if loadErr == nil {
-		t.Fatal("expected input parts to be deleted")
-	}
-}
-
 func TestDeleteSession_NotifiesListenersAfterCleanup(t *testing.T) {
 	invRepo := invocationmemory.New()
 	stub := &stubSessionService{}
@@ -187,7 +136,7 @@ func TestDeleteSession_SessionDeleteFailure_NoListenerNotification(t *testing.T)
 	invRepo := invocationmemory.New()
 
 	svc := NewSessionServiceServer()
-	svc.SetSessionService(&stubSessionService{deleteErr: errors.New("mongo unavailable")})
+	svc.SetSessionService(&stubSessionService{deleteErr: errors.New("database unavailable")})
 	svc.SetInvocationRepo(invRepo)
 
 	wsID := "ws-test"
@@ -225,13 +174,11 @@ func TestDeleteSession_SessionDeleteFailure_NoListenerNotification(t *testing.T)
 
 func TestDeleteSession_MultipleInvocationsAllRedacted(t *testing.T) {
 	invRepo := invocationmemory.New()
-	ipRepo := inputpartmemory.New()
 	stub := &stubSessionService{}
 
 	svc := NewSessionServiceServer()
 	svc.SetSessionService(stub)
 	svc.SetInvocationRepo(invRepo)
-	svc.SetInputPartRepo(ipRepo)
 
 	wsID := "ws-test"
 	sessionID := "sess-1"
@@ -250,12 +197,6 @@ func TestDeleteSession_MultipleInvocationsAllRedacted(t *testing.T) {
 			StartedAt:   timestamppb.New(time.Now().Add(-time.Duration(3-i) * time.Minute)),
 		}
 		if err := invRepo.Save(context.Background(), inv); err != nil {
-			t.Fatal(err)
-		}
-		parts := []*agentsv1.InputPart{
-			{Part: &agentsv1.InputPart_Text{Text: "text-" + id}},
-		}
-		if err := ipRepo.SaveAll(context.Background(), id, parts); err != nil {
 			t.Fatal(err)
 		}
 	}

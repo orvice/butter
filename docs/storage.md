@@ -117,7 +117,7 @@ agent_files:
 
 | Field | Description |
 |-------|-------------|
-| `s3_bucket` | The `store.s3.<name>` entry to use for file contents. Empty falls back to in-memory content storage. |
+| `s3_bucket` | The `store.s3.<name>` entry to use for file contents. Required, except with `storage_backend: memory`, which keeps contents in memory. |
 | `key_prefix` | Prepended to every Agent Files object key. |
 | `max_file_bytes` | Maximum UTF-8 text size accepted by write/append tools and direct `WriteAgentFile` API calls. Default 256 KiB. |
 
@@ -125,10 +125,8 @@ Metadata for file spaces and files is stored in the database of the storage
 backend; file contents are versioned in S3. In memory mode,
 both metadata and contents are process-local.
 
-The S3 credentials must be allowed to delete objects. If S3 refuses, the MongoDB
-backend deletes the file, logs a warning and leaves its text in the bucket; the
-PostgreSQL backend fails the deletion and keeps the file. The same goes for the
-files of skills.
+The S3 credentials must be allowed to delete objects. If S3 refuses, the
+deletion fails and the file stays. The same goes for the files of skills.
 
 Agent mount example (the runtime Agent configuration is persisted through
 `AgentService`; the top-level YAML `agents` block is not a configuration input):
@@ -155,11 +153,10 @@ Agent mount example (the runtime Agent configuration is persisted through
 }
 ```
 
-## 5. Conversation images (`storage_backend: postgres`)
+## 5. Conversation images
 
-The PostgreSQL backend keeps
-images and other binary parts of messages over 16 KiB in S3, not in the
-database, so it needs a private bucket and does not start without one:
+Images and other binary parts of messages over 16 KiB are kept in S3, not in the
+database, so Butter needs a private bucket and does not start without one:
 
 ```yaml
 sessions:
@@ -168,7 +165,7 @@ sessions:
   retention_days: 90          # default; a negative value keeps sessions forever
 ```
 
-It also requires `skills.s3_bucket` and `agent_files.s3_bucket`, since content in
+Butter also requires `skills.s3_bucket` and `agent_files.s3_bucket`, since content in
 memory would be gone after a restart. All three may name the same
 `store.s3.<key>` if their `key_prefix` differs.
 

@@ -2,132 +2,87 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
-	"butterfly.orx.me/core/log"
 	"github.com/redis/go-redis/v9"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
 	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
 	agentcontentmemory "go.orx.me/apps/butter/internal/repo/agentcontent/memory"
-	agentcontentmongo "go.orx.me/apps/butter/internal/repo/agentcontent/mongo"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	agentfilememory "go.orx.me/apps/butter/internal/repo/agentfile/memory"
-	agentfilemongo "go.orx.me/apps/butter/internal/repo/agentfile/mongo"
 	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
 	agentopmemory "go.orx.me/apps/butter/internal/repo/agentop/memory"
-	agentopmongo "go.orx.me/apps/butter/internal/repo/agentop/mongo"
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	apitokenmemory "go.orx.me/apps/butter/internal/repo/apitoken/memory"
-	apitokenmongo "go.orx.me/apps/butter/internal/repo/apitoken/mongo"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
-	authmongo "go.orx.me/apps/butter/internal/repo/auth/mongo"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	barkmemory "go.orx.me/apps/butter/internal/repo/bark/memory"
-	barkmongo "go.orx.me/apps/butter/internal/repo/bark/mongo"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	butterboxmemory "go.orx.me/apps/butter/internal/repo/butterbox/memory"
-	butterboxmongo "go.orx.me/apps/butter/internal/repo/butterbox/mongo"
 	cryptokeyrepo "go.orx.me/apps/butter/internal/repo/cryptokey"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
-	cryptokeymongo "go.orx.me/apps/butter/internal/repo/cryptokey/mongo"
 	githostrepo "go.orx.me/apps/butter/internal/repo/githost"
 	githostmemory "go.orx.me/apps/butter/internal/repo/githost/memory"
-	githostmongo "go.orx.me/apps/butter/internal/repo/githost/mongo"
-	"go.orx.me/apps/butter/internal/repo/inputpart"
-	inputpartmongo "go.orx.me/apps/butter/internal/repo/inputpart/mongo"
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
-	invocationmongo "go.orx.me/apps/butter/internal/repo/invocation/mongo"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	linearmemory "go.orx.me/apps/butter/internal/repo/linear/memory"
-	linearmongo "go.orx.me/apps/butter/internal/repo/linear/mongo"
 	linearprocessingrepo "go.orx.me/apps/butter/internal/repo/linearprocessing"
 	linearprocessingmemory "go.orx.me/apps/butter/internal/repo/linearprocessing/memory"
-	linearprocessingmongo "go.orx.me/apps/butter/internal/repo/linearprocessing/mongo"
 	linearsettingrepo "go.orx.me/apps/butter/internal/repo/linearsetting"
 	linearsettingmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
-	linearsettingmongo "go.orx.me/apps/butter/internal/repo/linearsetting/mongo"
 	linearstaterepo "go.orx.me/apps/butter/internal/repo/linearstate"
 	linearstatememory "go.orx.me/apps/butter/internal/repo/linearstate/memory"
-	linearstatemongo "go.orx.me/apps/butter/internal/repo/linearstate/mongo"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	mcpoauthmemory "go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
-	mcpoauthmongo "go.orx.me/apps/butter/internal/repo/mcpoauth/mongo"
 	memoryconfigrepo "go.orx.me/apps/butter/internal/repo/memoryconfig"
 	memoryconfigmem "go.orx.me/apps/butter/internal/repo/memoryconfig/memory"
-	memoryconfigmongo "go.orx.me/apps/butter/internal/repo/memoryconfig/mongo"
 	"go.orx.me/apps/butter/internal/repo/oauthhandoff"
 	oauthhandoffmemory "go.orx.me/apps/butter/internal/repo/oauthhandoff/memory"
-	oauthhandoffmongo "go.orx.me/apps/butter/internal/repo/oauthhandoff/mongo"
 	"go.orx.me/apps/butter/internal/repo/oauthstate"
 	oauthstatememory "go.orx.me/apps/butter/internal/repo/oauthstate/memory"
-	oauthstatemongo "go.orx.me/apps/butter/internal/repo/oauthstate/mongo"
 	planerepo "go.orx.me/apps/butter/internal/repo/plane"
 	planememory "go.orx.me/apps/butter/internal/repo/plane/memory"
-	planemongo "go.orx.me/apps/butter/internal/repo/plane/mongo"
-	planedeliverymongo "go.orx.me/apps/butter/internal/repo/planedelivery/mongo"
-	planediagnosticmongo "go.orx.me/apps/butter/internal/repo/planediagnostic/mongo"
 	planeinstallationrepo "go.orx.me/apps/butter/internal/repo/planeinstallation"
 	planeinstallationmemory "go.orx.me/apps/butter/internal/repo/planeinstallation/memory"
-	planeinstallationmongo "go.orx.me/apps/butter/internal/repo/planeinstallation/mongo"
 	planeprocessingrepo "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	planeprocessingmemory "go.orx.me/apps/butter/internal/repo/planeprocessing/memory"
-	planeprocessingmongo "go.orx.me/apps/butter/internal/repo/planeprocessing/mongo"
 	"go.orx.me/apps/butter/internal/repo/planeprogress"
 	planeprogressmemory "go.orx.me/apps/butter/internal/repo/planeprogress/memory"
-	planeprogressmongo "go.orx.me/apps/butter/internal/repo/planeprogress/mongo"
 	planesettingrepo "go.orx.me/apps/butter/internal/repo/planesetting"
 	planesettingmemory "go.orx.me/apps/butter/internal/repo/planesetting/memory"
-	planesettingmongo "go.orx.me/apps/butter/internal/repo/planesetting/mongo"
 	planestaterepo "go.orx.me/apps/butter/internal/repo/planestate"
 	planestatememory "go.orx.me/apps/butter/internal/repo/planestate/memory"
-	planestatemongo "go.orx.me/apps/butter/internal/repo/planestate/mongo"
 	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
 	repobindingmemory "go.orx.me/apps/butter/internal/repo/repobinding/memory"
-	repobindingmongo "go.orx.me/apps/butter/internal/repo/repobinding/mongo"
 	"go.orx.me/apps/butter/internal/repo/repocache"
 	repocachememory "go.orx.me/apps/butter/internal/repo/repocache/memory"
-	repocachemongo "go.orx.me/apps/butter/internal/repo/repocache/mongo"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	skillmemory "go.orx.me/apps/butter/internal/repo/skill/memory"
-	skillmongo "go.orx.me/apps/butter/internal/repo/skill/mongo"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	telegrammemory "go.orx.me/apps/butter/internal/repo/telegram/memory"
-	telegrammongo "go.orx.me/apps/butter/internal/repo/telegram/mongo"
 	telegramprocessingrepo "go.orx.me/apps/butter/internal/repo/telegramprocessing"
 	telegramprocessingmemory "go.orx.me/apps/butter/internal/repo/telegramprocessing/memory"
-	telegramprocessingmongo "go.orx.me/apps/butter/internal/repo/telegramprocessing/mongo"
 	telegramsettingrepo "go.orx.me/apps/butter/internal/repo/telegramsetting"
 	telegramsettingmemory "go.orx.me/apps/butter/internal/repo/telegramsetting/memory"
-	telegramsettingmongo "go.orx.me/apps/butter/internal/repo/telegramsetting/mongo"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	workspacememory "go.orx.me/apps/butter/internal/repo/workspace/memory"
-	workspacemongo "go.orx.me/apps/butter/internal/repo/workspace/mongo"
 	internalautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/runtime/plane"
 	sessionmemory "go.orx.me/apps/butter/internal/runtime/session/memory"
-	mongosession "go.orx.me/apps/butter/internal/runtime/session/mongo"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
-	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/workstation"
 	workstationmemory "go.orx.me/apps/butter/internal/workstation/memory"
-	workstationmongo "go.orx.me/apps/butter/internal/workstation/mongostore"
 )
 
 // storage is everything the configured storage backend persists.
 type storage struct {
-	sessions  sessionstore.Store
-	userRepo  auth.UserRepository
-	tokenRepo apitoken.Repository
-	invRepo   invocation.Repository
-	// inputPartRepo is nil except on MongoDB: it only deletes the input parts the
-	// retired async chat left there (#410).
-	inputPartRepo          inputpart.Repository
+	sessions               sessionstore.Store
+	userRepo               auth.UserRepository
+	tokenRepo              apitoken.Repository
+	invRepo                invocation.Repository
 	wsRepo                 workspacerepo.Repository
 	oauthRepo              mcpoauthrepo.Repository
 	fileRepo               agentfile.Repository
@@ -175,115 +130,17 @@ type storage struct {
 }
 
 // openStorage opens the backend cfg selects. owner is stamped on the
-// Invocation records this process creates. Only the MongoDB backend connects
-// to MongoDB. rdb is for the PostgreSQL backend, which leaves short-lived states
-// to Redis.
+// Invocation records this process creates. rdb is for the PostgreSQL backend,
+// which leaves short-lived states to Redis.
 func openStorage(ctx context.Context, cfg *config.AppConfig, owner string, rdb *redis.Client) (*storage, error) {
-	switch backend := strings.ToLower(strings.TrimSpace(cfg.StorageBackend)); backend {
-	case "", "mongo":
-		return openMongoStorage(ctx, cfg, owner)
-	case "memory":
+	backend, err := cfg.Backend()
+	if err != nil {
+		return nil, err
+	}
+	if backend == config.BackendMemory {
 		return newMemoryStorage(owner), nil
-	case "postgres":
-		return openPostgresStorage(ctx, cfg, owner, rdb)
-	default:
-		return nil, fmt.Errorf("unsupported storage backend %q", cfg.StorageBackend)
 	}
-}
-
-// mongoProbe reports whether the MongoDB server answers.
-type mongoProbe struct{ db *mongo.Database }
-
-func (p mongoProbe) Name() string                   { return p.db.Name() }
-func (p mongoProbe) Ping(ctx context.Context) error { return p.db.Client().Ping(ctx, nil) }
-
-func openMongoStorage(ctx context.Context, cfg *config.AppConfig, owner string) (*storage, error) {
-	logger := log.FromContext(ctx)
-	db, err := connectMongo(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	st := &storage{probe: mongoProbe{db}, close: db.Client().Disconnect}
-	sessions, err := mongosession.New(ctx, db)
-	if err != nil {
-		logger.Error("failed to create mongo session service", "err", err)
-		return nil, err
-	}
-	st.sessions = sessions
-	st.userRepo = authmongo.New(db)
-	st.tokenRepo = apitokenmongo.New(db)
-	invMongo := invocationmongo.New(db).WithOwner(owner)
-	if err := invMongo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create invocation indexes", "err", err)
-		return nil, err
-	}
-	if n, err := invMongo.BackfillAccessFields(ctx); err != nil {
-		logger.Error("failed to backfill invocation access fields", "err", err)
-		return nil, err
-	} else if n > 0 {
-		logger.Info("backfilled invocation access fields", "records", n)
-	}
-	st.invRepo = invMongo
-	ipMongo := inputpartmongo.New(db)
-	if err := ipMongo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create input part indexes", "err", err)
-		return nil, err
-	}
-	st.inputPartRepo = ipMongo
-	workspaces := workspacemongo.New(db)
-	st.wsRepo, st.eraseRows = workspaces, workspaces.EraseWorkspace
-	st.oauthRepo = mcpoauthmongo.New(db)
-	st.fileRepo = agentfilemongo.New(db, setupAgentFileContentStore(ctx, cfg))
-	st.skillRepo = skillmongo.New(db, setupSkillContentStore(ctx, cfg))
-	st.oauthStateRepo = oauthstatemongo.New(db)
-	st.oauthHandoffRepo = oauthhandoffmongo.New(db)
-	st.gitHostRepo = githostmongo.New(db)
-	st.butterBoxRepo = butterboxmongo.New(db)
-	st.barkRepo = barkmongo.New(db)
-	st.memoryConfigRepo = memoryconfigmongo.New(db)
-	st.workStationRepo = workstationmongo.New(db)
-	st.bindingRepo = repobindingmongo.New(db)
-	st.cacheRepo = repocachemongo.New(db)
-	st.contentRepo = agentcontentmongo.New(db)
-	agentOpMongo := agentopmongo.New(db)
-	if err := agentOpMongo.EnsureIndexes(ctx); err != nil {
-		logger.Error("failed to create agent operation indexes", "err", err)
-		return nil, err
-	}
-	st.agentOpRepo = agentOpMongo
-	st.telegramRepo = telegrammongo.New(db)
-	st.cryptoKeyRepo = cryptokeymongo.New(db)
-	st.telegramSettingRepo = telegramsettingmongo.New(db)
-	st.telegramProcessingRepo = telegramprocessingmongo.New(db)
-	st.linearRepo = linearmongo.New(db)
-	st.linearSettingRepo = linearsettingmongo.New(db)
-	st.linearStateRepo = linearstatemongo.New(db)
-	st.linearProcessingRepo = linearprocessingmongo.New(db)
-	st.planeRepo = planemongo.New(db)
-	st.planeInstallationRepo = planeinstallationmongo.New(db, secretbox.NewKeyring(st.cryptoKeyRepo))
-	st.planeInstallStateRepo = planestatemongo.New(db)
-	st.planeProcessingRepo = planeprocessingmongo.New(db)
-	st.planeSettingRepo = planesettingmongo.New(db)
-	st.automationDefRepo = internalautomation.NewMongoDefinitionRepo(db)
-	st.automationRunRepo = internalautomation.NewMongoRunRepo(db)
-	st.automationStepRepo = internalautomation.NewMongoStepRunRepo(db)
-
-	deliveries := planedeliverymongo.New(db)
-	progress := planeprogressmongo.New(db)
-	diagnostics := planediagnosticmongo.New(db)
-	for name, store := range map[string]interface{ EnsureIndexes(context.Context) error }{
-		"plane delivery":   deliveries,
-		"plane progress":   progress,
-		"plane diagnostic": diagnostics,
-	} {
-		if err := store.EnsureIndexes(ctx); err != nil {
-			return nil, fmt.Errorf("%s indexes: %w", name, err)
-		}
-	}
-	st.planeDeliveryStore = deliveries
-	st.planeProgressStore = progress
-	st.planeDiagnosticStore = diagnostics
-	return st, nil
+	return openPostgresStorage(ctx, cfg, owner, rdb)
 }
 
 func newMemoryStorage(owner string) *storage {

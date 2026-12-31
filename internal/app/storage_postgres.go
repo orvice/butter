@@ -59,7 +59,8 @@ func openPostgres(ctx context.Context, cfg *config.AppConfig) (*ent.Client, *sql
 	if err != nil {
 		return nil, nil, err
 	}
-	return client, db, checkPostgresBuckets(cfg)
+	_, err = openPostgresContent(cfg)
+	return client, db, err
 }
 
 // postgresProbe reports whether the PostgreSQL server answers.
@@ -76,15 +77,11 @@ func openPostgresStorage(ctx context.Context, cfg *config.AppConfig, owner strin
 	if err != nil {
 		return nil, err
 	}
-	objects, err := setupSessionObjects(cfg)
+	content, err := openPostgresContent(cfg)
 	if err != nil {
 		return nil, err
 	}
-	st, cleanup := newPostgresStorage(client, rdb, owner, cfg, postgresContent{
-		sessions:   objects,
-		skills:     setupSkillContentStore(ctx, cfg),
-		agentFiles: setupAgentFileContentStore(ctx, cfg),
-	})
+	st, cleanup := newPostgresStorage(client, rdb, owner, cfg, content)
 	probe := postgresProbe{db: db}
 	if err := db.QueryRowContext(ctx, `SELECT current_database()`).Scan(&probe.name); err != nil {
 		return nil, fmt.Errorf("read the database's name: %w", err)

@@ -248,7 +248,7 @@ func TestBridge_SecondTurnReusesCursorSession(t *testing.T) {
 	}
 }
 
-func TestBridge_SecondTurnReusesSessionAfterBSONRoundTrip(t *testing.T) {
+func TestBridge_SecondTurnReusesSessionAfterJSONRoundTrip(t *testing.T) {
 	fake := newFakeCursor()
 	h := newHarness(t, NewBridge(cursorAgentProto("box-1", "projects/demo"), staticFactory{serveFake(t, fake)}))
 	if _, err := h.turn(t.Context(), textContent("first")); err != nil {
@@ -263,7 +263,7 @@ func TestBridge_SecondTurnReusesSessionAfterBSONRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get binding state: %v", err)
 	}
-	// A stored session comes back decoded from JSON or BSON, as plain maps.
+	// A stored session comes back decoded from JSON, as plain maps.
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		t.Fatalf("encode binding: %v", err)

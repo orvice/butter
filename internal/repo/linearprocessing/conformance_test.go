@@ -1,31 +1,21 @@
 package linearprocessing_test
 
 import (
-	"go.orx.me/apps/butter/internal/mongotest"
+	"testing"
+	"time"
+
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/repo/linearprocessing"
 	"go.orx.me/apps/butter/internal/repo/linearprocessing/memory"
-	"go.orx.me/apps/butter/internal/repo/linearprocessing/mongo"
 	pgstore "go.orx.me/apps/butter/internal/repo/linearprocessing/postgres"
 	"go.orx.me/apps/butter/internal/repo/linearprocessing/repotest"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
-	"testing"
-	"time"
 )
 
 func TestConformance(t *testing.T) {
 	t.Run("memory", func(t *testing.T) {
 		repotest.Run(t, func(*testing.T) linearprocessing.Repository { return memory.New() })
-	})
-	t.Run("mongo", func(t *testing.T) {
-		repotest.Run(t, func(t *testing.T) linearprocessing.Repository {
-			store := mongo.New(mongotest.New(t))
-			if err := store.EnsureIndexes(t.Context()); err != nil {
-				t.Fatalf("EnsureIndexes: %v", err)
-			}
-			return store
-		})
 	})
 	t.Run("postgres", func(t *testing.T) {
 		repotest.Run(t, func(t *testing.T) linearprocessing.Repository {

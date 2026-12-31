@@ -2,13 +2,11 @@ package app
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/google/uuid"
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
@@ -16,10 +14,13 @@ import (
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/channel"
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
+	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	"go.orx.me/apps/butter/internal/runtime/mem0memory"
 	"go.orx.me/apps/butter/internal/runtime/memoryconn"
 	"go.orx.me/apps/butter/internal/runtime/runner"
-	mongosession "go.orx.me/apps/butter/internal/runtime/session/mongo"
+	sessionpostgres "go.orx.me/apps/butter/internal/runtime/session/postgres"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -160,39 +161,16 @@ func configRuntimeContextInfo(sessionID string) *agentsv1.ContextInfo {
 	}
 }
 
-func TestMongoBackedConfigRuntimeIntegration(t *testing.T) {
-	mongoURI := os.Getenv("MONGO_URI")
-	if mongoURI == "" {
-		t.Skip("MONGO_URI is required for integration test")
-	}
+func TestPostgresBackedConfigRuntimeIntegration(t *testing.T) {
+	client, _ := pgtest.New(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	ctx = workspace.WithID(ctx, "ws-test")
 
-	cfg := &config.AppConfig{
-		StorageBackend: "mongo",
-		MongoURI:       mongoURI,
-		MongoDB:        "butter_integration_" + uuid.NewString(),
-	}
-
-	configStore := NewConfigStore()
-	if err := configStore.InitFromConfig(ctx, cfg); err != nil {
-		t.Fatalf("init config store: %v", err)
-	}
-
-	db, err := connectMongo(ctx, cfg)
-	if err != nil {
-		t.Fatalf("connect mongo: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = db.Drop(context.Background())
-	})
-
-	sessionSvc, err := mongosession.New(ctx, db)
-	if err != nil {
-		t.Fatalf("new session service: %v", err)
-	}
+	cfg := &config.AppConfig{}
+	configStore := &ConfigStore{backend: configpostgres.New(client)}
+	sessionSvc := sessionpostgres.New(client, objectstore.NewMemory())
 	// No memory config repository: every workspace runs without memory.
 	memorySvc := mem0memory.New(memoryconn.NewResolver(nil, nil))
 

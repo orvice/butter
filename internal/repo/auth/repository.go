@@ -34,7 +34,6 @@ type Repository interface {
 
 // UserRepository stores dashboard users.
 type UserRepository interface {
-	EnsureIndexes(ctx context.Context) error
 	CountUsers(ctx context.Context) (int64, error)
 	// ListUsers returns every user, oldest first.
 	ListUsers(ctx context.Context) ([]*agentsv1.User, error)
