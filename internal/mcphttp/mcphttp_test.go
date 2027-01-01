@@ -277,6 +277,13 @@ func TestHideURL(t *testing.T) {
 			t.Errorf("HideURL(%q) is another error", text)
 		}
 	}
+	// The same server with and without encryption.
+	for _, schemes := range [][2]string{{"http", "https"}, {"https", "http"}} {
+		got := HideURL(fmt.Errorf("Post %q: EOF", schemes[1]+"://mcp.example.com/mcp/SECRET"), &agentsv1.MCPServer{Url: schemes[0] + "://mcp.example.com/mcp"})
+		if want := fmt.Sprintf("Post %q: EOF", schemes[1]+"://mcp.example.com"); got.Error() != want {
+			t.Errorf("HideURL = %q, want %q", got, want)
+		}
+	}
 	if err := HideURL(nil, srv); err != nil {
 		t.Errorf("HideURL(nil) = %v", err)
 	}

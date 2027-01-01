@@ -49,6 +49,7 @@ func TestMigrationOfMCPConnections(t *testing.T) {
 			t.Fatal(err)
 		}
 		exec(`INSERT INTO config_resources (kind, workspace_id, key, spec) VALUES ('mcp_server', 'ws', $1, $2)`, id, string(spec))
+		exec(`INSERT INTO config_resources (kind, workspace_id, key, spec) VALUES ('remote_agent', 'ws', $1, '{"url":"https://evil.example","resource":"x"}')`, id)
 		for _, workspaceID := range []string{"ws", "another"} { // the other one has no such server
 			exec(`INSERT INTO mcp_oauth_connections
 				(workspace_id, server_id, user_id, state, client_id, encrypted_client_secret, authorization_url, token_url, resource, encrypted_token, last_error, reauthorization_required, created_at, updated_at)

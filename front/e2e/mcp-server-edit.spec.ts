@@ -129,6 +129,18 @@ test('a client secret that is not kept is not said to be', async ({ page }) => {
   expect(removed.keep).toBeUndefined()
   expect(removed.update?.mcpServer?.auth?.oauth2?.clientSecret).toBe('')
 
+  // A new secret takes its place.
+  const replaced = await openServer(page, oauth)
+  await secret.fill('new secret')
+  await save(page)
+  expect(replaced.keep).toBeUndefined()
+  expect(replaced.update?.mcpServer?.auth?.oauth2?.clientSecret).toBe('new secret')
+
+  const kept = await openServer(page, oauth)
+  await save(page)
+  expect(kept.keep?.keepOauthClientSecret).toBe(true)
+  expect(kept.keep?.keepHeaderKeys).toEqual([])
+
   // A new client has a secret of its own, or none.
   const changed = await openServer(page, oauth)
   await page.getByLabel('Client ID').fill('another')

@@ -2,6 +2,7 @@ package netguard
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -66,6 +67,13 @@ func TestCovers(t *testing.T) {
 	}
 }
 
+type closer struct {
+	io.Reader
+	closed bool
+}
+
+func (c *closer) Close() error { c.closed = true; return nil }
+
 func TestOnly(t *testing.T) {
 	var got []string
 	record := func(name string) string {
@@ -100,6 +108,12 @@ func TestOnly(t *testing.T) {
 		if err != nil && (!strings.Contains(err.Error(), home+" leads to "+away)) {
 			t.Errorf("the error does not say where it leads: %v", err)
 		}
+	}
+	// A transport closes the body of a request that it does not send, too.
+	body := &closer{Reader: strings.NewReader("secret")}
+	req, _ := http.NewRequest(http.MethodPost, away, body)
+	if _, err := client.Transport.RoundTrip(req); err == nil || !body.closed {
+		t.Errorf("RoundTrip: %v, and the body is closed: %v", err, body.closed)
 	}
 	// An unusable address is not everybody's.
 	if _, err := (&http.Client{Transport: Only(AddressOf("nonsense"), http.DefaultTransport)}).Get(home); !errors.Is(err, ErrElsewhere) {
