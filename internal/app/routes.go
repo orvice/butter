@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 	"go.orx.me/apps/butter/internal/barksend"
 	"go.orx.me/apps/butter/internal/config"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
+	"go.orx.me/apps/butter/internal/mcpgateway"
+	"go.orx.me/apps/butter/internal/mcpoauth"
 	workspacemcp "go.orx.me/apps/butter/internal/mcpserver"
 	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/repo"
@@ -60,6 +63,8 @@ type Handlers struct {
 	daemonSvcServer          *application.DaemonServiceServer
 	daemonConnectorHandler   *daemon.GRPCHandler
 	apiTokenSvcServer        *application.APITokenServiceServer
+	mcpGateway               *mcpgateway.Gateway
+	mcpGatewaySvcServer      *application.MCPGatewayServiceServer
 	authSvcServer            *application.AuthServiceServer
 	workspaceSvcServer       *application.WorkspaceServiceServer
 	gitHostSvcServer         *application.GitHostServiceServer
@@ -180,6 +185,28 @@ func (h *Handlers) StopTelegramRuntime() {
 	if h.tgReconciler != nil {
 		h.tgReconciler.Stop()
 	}
+}
+
+// gatewayPatience is how long a shutdown lets calls through the MCP Gateway go on
+// before it cuts them short. They need a moment more to be recorded.
+const gatewayPatience = 10 * time.Second
+
+// Drain ends what clients are still waiting for before the stores close: calls
+// through the MCP Gateway finish, or are cut short and recorded, and Detached
+// AG-UI runs end FAILED. Both wait on their own count, because the servers cannot
+// be relied on for it: one of them also holds the connections of the daemons,
+// which never end.
+func (h *Handlers) Drain(ctx context.Context) error {
+	var gateway, agui error
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		patient, cancel := context.WithTimeout(ctx, gatewayPatience)
+		defer cancel()
+		gateway = h.mcpGateway.Shutdown(patient)
+	})
+	wg.Go(func() { agui = h.ShutdownAGUI(ctx) })
+	wg.Wait()
+	return errors.Join(gateway, agui)
 }
 
 // ShutdownAGUI ends this process's Detached AG-UI runs for a graceful process
@@ -414,6 +441,17 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if h.repoBindingSvcServer != nil {
 			h.repoBindingSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
 		}
+		h.mcpSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
+		h.mcpGatewaySvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
+	}
+	if gateway := result.MCPGatewayRepo; gateway != nil {
+		h.mcpSvcServer.SetGatewayKeys(gateway)
+		h.mcpGatewaySvcServer.SetRepo(gateway, gateway)
+		h.mcpGateway.SetBackend(mcpgateway.Backend{
+			Keys: gateway, Servers: h.mcpServerRepo, Calls: gateway,
+			Client:             result.MCPAuthResolver.HTTPClientForMCP,
+			NeedsAuthorization: func(err error) bool { return errors.Is(err, mcpoauth.ErrAuthorizationRequired) },
+		})
 	}
 	// Consumer-record sources for the read-only VerifyAgentIDCutover RPC
 	// (issue #241).
@@ -822,6 +860,10 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	daemonConnectorConnectPath, daemonConnectorConnectHandler := agentsv1connect.NewDaemonConnectorServiceHandler(daemonConnectorHandler, connectOpts...)
 	apiTokenSvcServer := application.NewAPITokenServiceServer(nil)
 	apiTokenConnectPath, apiTokenConnectHandler := agentsv1connect.NewAPITokenServiceHandler(apiTokenSvcServer, connectOpts...)
+	mcpGatewaySvcServer := application.NewMCPGatewayServiceServer()
+	mcpGatewaySvcServer.SetMCPServers(configStore)
+	mcpGatewayConnectPath, mcpGatewayConnectHandler := agentsv1connect.NewMCPGatewayServiceHandler(mcpGatewaySvcServer, connectOpts...)
+	gateway := mcpgateway.New()
 	globalMCPSvcServer := application.NewGlobalMCPServerServiceServer(configStore, mcpSvcServer)
 	globalMCPConnectPath, globalMCPConnectHandler := agentsv1connect.NewGlobalMCPServerServiceHandler(globalMCPSvcServer, connectOpts...)
 	authSvcServer := application.NewAuthServiceServer(nil, 0) // SeedConfig applies cfg.Auth
@@ -898,6 +940,8 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		daemonSvcServer:          daemonSvcServer,
 		daemonConnectorHandler:   daemonConnectorHandler,
 		apiTokenSvcServer:        apiTokenSvcServer,
+		mcpGateway:               gateway,
+		mcpGatewaySvcServer:      mcpGatewaySvcServer,
 		authSvcServer:            authSvcServer,
 		workspaceSvcServer:       workspaceSvcServer,
 		gitHostSvcServer:         gitHostSvcServer,
@@ -939,6 +983,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		aguiHandler.Register(r)
 		uploadHandler.Register(r)
 		httpHandler.RegisterWorkspaceMCP(r, workspaceMCPSvc.Handler(), handlers.workspaceRepoFromHolder)
+		httpHandler.RegisterMCPGateway(r, gateway)
 		httpHandler.NewMCPOAuthCallbackHandler(mcpSvcServer, func() string { return cfg.MCPOAuth.DashboardBaseURL }).Register(r)
 
 		// Connect handlers mount at /agents.v1.XxxService/ by default; we
@@ -949,6 +994,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+workspaceConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", workspaceConnectHandler)))
 		r.Any("/api"+apiTokenConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", apiTokenConnectHandler)))
 		r.Any("/api"+agentConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", agentConnectHandler)))
+		r.Any("/api"+mcpGatewayConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", mcpGatewayConnectHandler)))
 		r.Any("/api"+mcpConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", mcpConnectHandler)))
 		r.Any("/api"+modelProviderConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", modelProviderConnectHandler)))
 		r.Any("/api"+modelGroupConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", modelGroupConnectHandler)))

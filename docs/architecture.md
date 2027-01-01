@@ -10,7 +10,7 @@ Butter 是基于 Butterfly 框架的 Agent 服务。系统把 HTTP/RPC/channel �
 
 - 多租户 Workspace：所有 Agent / Channel / MCP / Remote / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run 都归属于一个 workspace；客户端通过 `X-Workspace-ID` 选择工作区。
 - Agent 配置化：从配置仓库（数据库）加载 `agents.v1.Agent`，构建 LLM、Loop、Sequential、Parallel、Workflow agent。YAML 不是 Agent 的配置入口。
-- 多入口接入：Gin HTTP、ConnectRPC（同 endpoint 同时支持 Connect/gRPC-Web/gRPC）、Telegram、Automation schedule、A2A、daemon connector 与 opencode HTTP server 直连。
+- 多入口接入：Gin HTTP、ConnectRPC（同 endpoint 同时支持 Connect/gRPC-Web/gRPC）、Telegram、Automation schedule、A2A、daemon connector 与 opencode HTTP server 直连；另有 MCP Gateway，供外部 MCP 客户端用专用 key 访问 workspace 的 MCP Server。
 - 运行时热更新：Agent、MCP Server、Remote Agent、Channel 配置可通过 RPC 修改并触发 runner/channel reload；`AgentService.ReloadAgents` 公开触发。
 - 多执行面：本地 ADK agent、A2A 远程 agent、daemon 反向连接 agent、opencode HTTP server 直连 agent；A2A、opencode HTTP、MCP 都提供 live probing。
 - 持久化运行时：PostgreSQL 保存 ADK session、配置、automation run/step-run、invocation 历史、API tokens、workspaces 与 workspace_members；Redis 保存渠道内活跃 agent/model 选择。
@@ -47,12 +47,26 @@ cmd/butter/main.go
 
 `cmd/butter-daemon` 是 daemon client 进程，携带 workspace-scoped daemon credential 主动连接服务端 `DaemonConnectorService.Connect`，注册自身能力，接收任务并通过本地 executor 执行。coding agent 类工具优先通过通用 ACP executor 接入，例如 `opencode acp`；shell executor 仍作为独立能力保留。
 
+### 退出
+
+`cmd/butter` 收到第一个 SIGTERM 或 SIGINT 后执行 teardown，然后退出；第二个信号立即结束进程。teardown 总共最多 15 秒，部署的终止宽限期（Kubernetes 的 `terminationGracePeriodSeconds`，默认 30 秒）要比它长：
+
+1. 取消渠道和后台任务的 context。
+2. `Handlers.Drain` 同时做两件事：MCP Gateway 拒绝新请求（503），最多等 10 秒让进行中的调用结束并写完记录，再中断其余调用，另给 3 秒把它们记为“已中断”；进行中的 Detached AG-UI run 以 FAILED 结束并写明原因（`AGUIHandler.Shutdown`）。
+3. 停止 Work Station 的后台同步。
+4. 关闭 runner、Redis 和数据库。前面的记录都在这之前写完。
+
+Butterfly（v0.0.2）的 `App.Run` 也会执行 `TeardownFunc`，但要先等自己端口（`:8080`）上的请求全部结束，一个长时间的流就能拖到它 30 秒的上限。所以 `main` 收到信号时立即自己执行，两边用的是同一个 `sync.OnceValue`，只会执行一次。
+
+等待用的是 gateway 和 AG-UI 各自的计数，不依赖 HTTP server：调用记录在回答发完之后才写，HTTP server 不知道它们；`:8081` 上还有永远不会结束的 daemon 长连接。
+
 ## 分层结构
 
 ```text
 Access Layer
 ├── Gin HTTP handlers: /ping, /a2a/:agent_ref/..., /api/v1/* (OpenAI 兼容)
 ├── ConnectRPC: /api/agents.v1.*Service/*    # dashboard API + daemon connector
+├── MCP Gateway: /api/workspaces/:workspace_id/mcp-gateway/:server_id
 ├── Telegram poller
 └── Automation scheduler（leader 选举，从持久化定义对账 cron 条目）
 
@@ -499,6 +513,36 @@ installation 标为 `NEEDS_REINSTALL`，之后快速失败、不再联系 Linear
 [linear-agent-onboarding.md](linear-agent-onboarding.md)，未验证项清单见
 [docs/research/linear-protocol-validation.md](research/linear-protocol-validation.md)。
 
+## MCP Gateway 请求流（ADR-0023）
+
+外部 MCP 客户端（Claude Code、Cursor 等）用专用 key 访问 workspace 的 MCP Server，Butter 换上真实凭据转发，并记录每次工具调用。实现在 `internal/mcpgateway`，路由 `ANY /api/workspaces/:workspace_id/mcp-gateway/:server_id`（`internal/handler/http/mcp_gateway.go`），key 和记录的存储在 `internal/repo/mcpgateway`。
+
+```text
+MCP client
+  -> AuthMiddleware 放行（只比对这一个路由）
+  -> 取出 key，并从请求 header 里删掉所有凭据
+  -> 按哈希查 key（未吊销、未过期、属于地址里的 workspace），否则 401
+  -> 严格解析消息，核对 header 与内容
+  -> 查 MCP Server 与 key 的可用范围，否则 404
+  -> 检查方法和工具（key 的范围 ∩ tool_filter）
+  -> mcpoauth.Resolver.HTTPClientForMCP：带上 server 的凭据，经 netguard 出站
+  -> 过滤并转发回答
+  -> 回答发完后写调用记录
+```
+
+- **每次请求都查数据库**：key 和 Server 都不缓存，也不用 `AppConfig` 的运行时快照，因为快照只在发生修改的 Pod 上更新。Pod 里不保存会话状态，同一会话的请求可以落到不同的 Pod。
+- **严格解析**（`message.go`）：拒绝批量请求、重复或只有大小写不同的字段名、无效的 UTF-8、既是请求又是应答的消息、没有 ID 的调用，以及与内容不一致的 `Mcp-Method` / `Mcp-Name` / `MCP-Protocol-Version`。转发的是解析后重新编码的消息，不是收到的原文，避免检查的是一个工具、执行的是另一个。
+- **只放行工具相关的方法**（`filter.go`）：`initialize`、`server/discover`、`ping`、`tools/list`、`tools/call`，四种配套通知，以及客户端对 Server 提问的应答。GET 返回 405；DELETE 带会话 ID 时才转发。
+- **两代协议**：`2026-07-28` 及以后的版本没有会话，拒绝时同时用 HTTP 错误状态；更早的版本里 404 表示会话结束，所以用 200 加 JSON-RPC 错误。
+- **出站**（`forward.go`）：只发往 Server 配置的 URL，不带客户端的查询参数；只转发 `MCP-Protocol-Version`、`Mcp-Session-Id`、`Mcp-Method`、`Mcp-Name` 和 `Mcp-Param-*`。client 和 Agent 用的是同一个（`internal/mcphttp`、`netguard`），凭据不会随重定向发到别的地址。`Butter-Mcp-Gateway` header 用来识别指向 gateway 自己的地址，返回 508，避免无限循环。
+- **token 被拒绝**：上游对还没到期的 OAuth token 返回 401 时，`oauthTransport` 在刷新租约下换一个新 token（`Renew`）并重试一次。30 秒内刚保存的 token 不再刷新。Agent 也用这段逻辑。
+- **回答**：`tools/call` 的结果边收边转，`scanner`（`scan.go`）只从经过的字节里判断成功、工具报错还是等待输入；其他回答要整条读完再过滤（上限 8 MiB），解析不了就报错，不会原样返回。`initialize` 和 `server/discover` 的结果只保留工具能力，并去掉 `listChanged`；有 `cacheScope` 和 `ttlMs` 时改为 `private` 和 0。
+- **断开的流**（`sse.go`）：旧协议允许 Server 中途断开，再凭最后的事件 ID 取剩下的部分。gateway 自己去取（连续 5 次没有新事件就放弃），客户端始终只有一个流，一次调用只有一条记录。流空闲时每 15 秒发一行注释，防止中间的代理断开。
+- **超时**：`timeout_seconds` 限制一次调用的总时长；没有设置时，连续 5 分钟没有数据就断开。客户端断开时取消上游请求。
+- **错误**：上游的网络错误、错误页面和重定向地址可能带有含密钥的 URL，所以都不转发、不写日志，只返回固定的文字和简短的错误码。只有 400 和 404 的状态保留，其中的 JSON-RPC 错误如果重复了 URL 的内容，也会去掉文字。上游的 401 和 403 不转发，否则客户端会自己去登录。
+- **记录**：`tools/call` 和 `tools/list` 各一条（`mcp_gateway_calls`），在回答发完后由另一个 goroutine 写入，失败只写警告。参数经 `redact.JSON` 按字段名脱敏，截断到 4096 字节；过期时间在写入时按 Server 的 `gateway_log_retention_days` 算好，由 `Janitor` 删除。用无效 key 的请求不留记录，最多在进程日志里写一行。
+- **Server 重建**：创建 Server 时，把同一个 ID 从所有旧 key 里去掉（`MCPServerServiceServer.create`）。不在删除时做，因为删除可能因为仍有 Agent 使用而被撤回，key 却已经丢了权限。
+
 ## HTTP 与 RPC
 
 HTTP handler 位于 `internal/handler/http`：
@@ -510,6 +554,7 @@ HTTP handler 位于 `internal/handler/http`：
 - `GET /api/v1/models` / `POST /api/v1/chat/completions`：OpenAI 兼容 API，`model` 字段**即** agent_id（legacy name 查找已移除），仅对 `enable_openai_api: true` 的 agent 开放；`/v1/models` 只列出有 agent_id 的 agent。
 - `POST /api/uploads/*`：头像与静态资源 multipart 上传（见 `docs/storage.md`）；不走 ConnectRPC。
 - `ANY /api/workspaces/:workspace_id/mcp`：工作区范围的 MCP HTTP 端点，转发给工作区 MCP service。
+- `ANY /api/workspaces/:workspace_id/mcp-gateway/:server_id`：MCP Gateway，只认 gateway key，见上文 “MCP Gateway 请求流”。
 - `GET /api/mcp/oauth/callback`：MCP OAuth2 授权码回调，由 `MCPServerService.CompleteMCPServerOAuthCallback` 处理后重定向。
 - `POST /api/agui/:agent_id`：AG-UI 入口（登录用户可访问任何 runner 能运行的 Agent；API token 与 root token 需要 `enable_agui`），SSE 流式事件；`GET /api/agui/:agent_id/threads/:thread_id/ui`：A2UI UI 快照；`GET /api/agui/:agent_id/threads/:thread_id/messages`：thread 历史（见下文 “AG-UI 上的 A2UI”）；`POST …/threads/:thread_id/stop`：Stop；`GET …/threads/:thread_id/run`：attach，重放 Detached Run 的 Run Log（见下文 “AG-UI 的 Detached Run”）。
 
@@ -519,7 +564,7 @@ HTTP handler 位于 `internal/handler/http`：
 - **Run state**：每次运行（无论是否 detached）都在租约旁记录 run state（`internal/runtime/runstate`：`runId`、Invocation ID、运行前 session 的事件数、是否 detached）。`runstate.Keep` 只在运行持有租约期间按租约节奏续期，续期与删除都以 Invocation ID 隔离，且只延长仍属于本次运行的 state，绝不重建已过期或已结束的 state；运行丢失租约或 Pod 挂掉时，它随租约一起过期。thread 读取用它在运行起点处截断（#403）。Detached Run 结束时，其 run state 标记为 ended（`End` 带保留时长），与其 Run Log 保留同样久，之后的 attach 仍能找到这次运行；读取、续期与 Stop 都把它当作不在运行，同一 thread 的下一次运行的 `Begin` 会替换它。
 - **Detached Run**：客户端带 `forwardedProps.butterRun = {"detach": true}` 时，租约在脱离请求的 context 上获取（上限 `agui.max_run_duration`，默认 30 分钟），由运行 goroutine 持有到终态落库、且终止事件写进其 Run Log 为止；没有 UI 绑定的 thread 在打开流之前以 400 拒绝。事件只写入 Run Log（见下一条），POST 响应只是第一个观察者，带 SSE 注释心跳；断开只摘掉这个观察者。
 - **Run Log 与 attach（issue #404，决定 5、6、7）**：每个 Detached Run 有一条 Run Log（`internal/runtime/runlog`），按 thread 租约的方式以 workspace、调用者与 thread 为键、再加上本次运行的 Invocation ID（`butter:agui:log:session:{workspace}:{user}:{session}:{invocation}`）：有 Redis 时是一条 Redis Stream，否则是进程内实现，两者共用一套契约测试。写入方 `aguiLogWriter`（`agui_runlog.go`）就是运行的 `aguiEmitter`：只编码并入队，由自己的 goroutine 在后台批量追加，所以存储永远拖不慢模型循环；同一条消息相邻的 `TEXT_MESSAGE_CONTENT` 增量会合并（每段最多压 50 ms）。每次追加都带上写入方已知的条目数，丢失应答后的重试不会重复写入，也绝不会让已过期或已删除的日志复活。日志上限为 50,000 条、8 MiB；写入方积压超过 8 MiB（存储跟不上）同样截断：日志以截断标记结束，运行照常进行。运行存活期间由写入方续期（Pod 挂掉后随 TTL 过期，与 run state 一致），结束后保留 5 分钟；运行最多等 10 秒让最后的事件写进日志，然后才释放 thread 租约。Detached Run 总以 `STATE_SNAPSHOT` 开头，重放可以自成一体。每个观察者都从 `RUN_STARTED` 重放日志并跟随到运行结束：POST 响应，以及 `GET /api/agui/:agent_id/threads/:thread_id/run`（`AttachRun`，与 thread 读取相同的检查；没有日志时答 204：thread 空闲、结束已超过保留期、运行未 opt-in 或 thread 已删除）。读取永不阻塞，等待在每个进程内经一条 `XREAD` 复用（`tailer`），观察者不各自占用 Redis 连接。无法从头跟到尾的观察者（日志被截断或已不在、run state 已结束或消失且宽限期内没等到结束事件）以 `CUSTOM butter.fallback` 标记结束（`reason`：`truncated` / `expired` / `lost`），客户端改为读取 thread。删除 thread 时连同 run state 一起删掉这次运行的日志，复用的 `threadId` 不会重放已删除的对话。
-- **Invocation 记录**：Detached Run 自己写记录（`source = agui-detached`，`request_id` 为按 thread 限定的 `runId`，重复则 409 `run_exists`），runner 不再记录（`runner.WithoutInvocationRecording`）。状态 QUEUED → RUNNING → SUCCEEDED / FAILED / CANCELLED。终态优先级：被接受的 Stop 优先（CANCELLED）；其次 runner 正常返回即 SUCCEEDED，即使停机或超时同时发生；之后依次是停机、超时、丢失租约与运行自身的错误，都记为 FAILED；超时、优雅关闭（`AGUIHandler.Shutdown`；Butterfly 不会调用 `TeardownFunc`，所以 `cmd/butter` 在收到 SIGTERM/SIGINT 时自己执行 teardown 再退出）、丢失租约都记为 FAILED 并写明原因。sink 先扣住 `RUN_FINISHED`，等记录和 run state 落定后再发出。
+- **Invocation 记录**：Detached Run 自己写记录（`source = agui-detached`，`request_id` 为按 thread 限定的 `runId`，重复则 409 `run_exists`），runner 不再记录（`runner.WithoutInvocationRecording`）。状态 QUEUED → RUNNING → SUCCEEDED / FAILED / CANCELLED。终态优先级：被接受的 Stop 优先（CANCELLED）；其次 runner 正常返回即 SUCCEEDED，即使停机或超时同时发生；之后依次是停机、超时、丢失租约与运行自身的错误，都记为 FAILED；超时、优雅关闭（`AGUIHandler.Shutdown`，由 teardown 调用，见上文 “退出”）、丢失租约都记为 FAILED 并写明原因。sink 先扣住 `RUN_FINISHED`，等记录和 run state 落定后再发出。
 - **默认运行**：不带 opt-in 的运行仍活在请求里，断开即取消，记录仍由 runner 写入。
 - **Stop（issue #402，决定 3、4、7）**：`POST /api/agui/:agent_id/threads/:thread_id/stop`（`agui_stop.go`）做与 thread 读取相同的鉴权、工作区与绑定检查，从不拿租约：`runstate.Store.Stop` 一步之内在仍未认领终态的 Detached Run 的 run state 上写入绑定其租约 token 的标记，并在该 thread 的频道上发布 nudge（Redis 为 Lua 脚本 + `PUBLISH`，每个进程用一条 pattern 订阅分发给本进程的运行；进程内实现直接唤醒）。运行在 run state 存在之前就订阅 nudge，并在每次续期时检查标记，兜底丢失的 nudge；`sessionguard.Token` 暴露租约获取 token，所以标记永远到不了同一 thread 的后续运行。运行收到后取消本轮（Pi/Cursor 走 `AbortSession`），在同一 run state 上一步认领终态：认领前已接受的 Stop 一律记为 CANCELLED，`RUN_ERROR` 带 `code: "stopped"`；认领后的 Stop 什么也找不到（204）。`CancelAgentInvocation` 把 `agui-detached` 记录交给同一个 Stop；`DeleteSession` 删除 AG-UI thread 时先 Stop，再自己限时（10 秒）拿 thread 租约并在租约下删除、清掉 run state 和这次运行的 Run Log，拿不到（例如未 opt-in 的运行占着 thread）就以 `unavailable` 失败且什么都不删。
 - **运行中的读取（#403）**：thread 历史与 UI 快照不拿 lease，也不等运行结束（`agui_read.go`）。运行中立即返回 `running: {runId, invocationId}`，并按 run state 记下的事件数截断：保留运行之前的事件和启动这次运行的那一轮（用户消息、Human Input 回答或工具结果），运行已写入的其余事件不返回；卡片按截断点之前事件的 state delta 还原，因为 session state 已含本次运行写入的卡片。读取不加锁：读 session 前后各读一次 run state，不一致就重读；没有运行时再比较该 session 最新的 Invocation 记录（运行在写第一个事件之前写记录：Detached Run 总会，runner 除非写入失败），以发现在读取期间开始又结束的运行。运行刚开始、还没写入第一轮时，读取稍等片刻（合计不到一秒）。没有运行时，若该 thread 最近一次运行为 FAILED 或 CANCELLED，历史附带取自 Invocation 记录的 `lastRun: {status, error, input}`；只认本 app、本调用者的记录。
@@ -556,7 +601,8 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 配置 / 执行：
 
 - `AgentService`：Agent 配置 CRUD（分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation`，以及只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC 已退役，恒返回 `Unimplemented`）。`SubmitAgentInvocation` / `WatchAgentInvocation` 已在 #410 移除（见上文 “已移除的异步 Invocation API”）。`GetAgentInvocation` 只按 ID 查询；Get/Cancel 同时校验 Workspace 与 private Session owner（旧聊天的 `web-chat` 记录仅提交者本人可见），`CancelAgentInvocation` 把 `agui-detached` 记录交给 AG-UI Stop，其余交给 runner。interactive RPC 以 `agent_id` 为**唯一引用**（必填，未知直接 NotFound，不回退 name）；runtime-status 查询仅接受 `agent_id`（携带 legacy `names` 过滤会被拒绝）；invocation 查询以 `agent_id` 为主，仅历史记录过滤仍兼容 `agent_name` 快照。
-- `MCPServerService`：共享 MCP server CRUD + `GetMCPServerStatus`（live probing）+ `ListMCPTools` + MCP OAuth2 流程（`StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`）。
+- `MCPServerService`：共享 MCP server CRUD + `GetMCPServerStatus`（live probing）+ `ListMCPTools` + MCP OAuth2 流程（`StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`）。所有返回 MCP server 的方法都把 header 的值和 `client_secret` 换成 `***`（`hideMCPCredentials`），不分角色；`UpdateMCPServerKeepingCredentials` 保留没有重新填写的凭据。
+- `MCPGatewayService`：MCP Gateway 的 key 与调用日志。成员可以列出 key，其余方法需要 owner、admin 或全局管理员。
 - `RemoteAgentService`：远程 agent CRUD + `GetRemoteAgentStatus`（A2A / Daemon / OpenCode HTTP live probing）。
 - `ChannelService`：**已废弃**的 generic `AgentChannel` 兼容 API，仅保留读取、状态查看和删除；创建/更新/重启/暂停/恢复均返回 `Unimplemented`。当前 Telegram 使用 `TelegramChannelService`、`TelegramDestinationService`、`TelegramAdminService` 与 `TelegramProcessingService`。
 - `SessionService`：`Create` / `Get`（含 duration + trace_url）/ `List`（filter + page）/ `Delete` / `Reply` / `UpdateSessionTitle` / `GenerateSessionTitle`。Title 存为 Butter-owned 元数据（`adk_sessions.title`），不经由 ADK state；有效标题优先级：first-class title → legacy `state["title"]` → agent name → shortened session ID。`GenerateSessionTitle` 在首轮对话后尝试 LLM 标题（可选 YAML `chat_title_model`，按 agent workspace 解析 provider），失败则确定性截断；见上文 Session 标题生成。重命名与自动生成均不影响 `last_update_time` 和排序。
@@ -575,7 +621,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 - `AuthService`：登录、OAuth 登录（原生 App 走 PKCE 绑定的一次性 handoff，`RedeemOAuthHandoff` 才签发会话，见 `docs/api.md` “Native App sign-in”；`internal/repo/oauthhandoff` 存哈希后的 handoff，2 分钟 TTL、单次消费）、当前用户、用户管理、资料更新与 `ChangePassword`。
 - `GitHostService` / `WorkspaceRepoBindingService`：Git endpoint allowlist、workspace repository binding、Agent Content onboarding/sync/publish/commit/rollback 和安全 detach。
 
-除 `/ping`、OPTIONS 预检、MCP OAuth 回调、Telegram webhook、daemon connector 方法以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 之外，所有 HTTP/RPC 请求经过 `AuthMiddleware`。Telegram webhook 和 daemon connector 会在各自 handler 内执行专用鉴权：
+除 `/ping`、OPTIONS 预检、MCP OAuth 回调、Telegram webhook、MCP Gateway、daemon connector 方法以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 之外，所有 HTTP/RPC 请求经过 `AuthMiddleware`。Telegram webhook、MCP Gateway 和 daemon connector 会在各自 handler 内执行专用鉴权。`AuthMiddleware` 的步骤：
 
 1. 优先解析 `Authorization: Bearer <token>` 中的 user session（Redis `butter:auth:session:<sha256(token)>`，命中后异步 `TouchSession`）。
 2. 不匹配则用 `subtle.ConstantTimeCompare` 比对配置的 root token (`cfg.apiToken`)。
@@ -654,6 +700,7 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 - Automations / runs / step runs（`automations` / `automation_runs` / `automation_step_runs`，definition 按 workspace + name 唯一）。
 - `invocations`：runner 持久化的每次 ADK 调用（runner → `InvocationRecorder.Save`，RUNNING 起记，defer 写终态，附带 `workspace_id`，并记录 `agent_id` 与 `agent_display_name` 快照）。驱动 ActivityFeed + AgentRuntimeStatus + ListAgentInvocations。
 - 渠道：Telegram、Linear、Plane 的 App / Channel、安装和处理记录，`bark_destinations`，平台设置 `platform_settings`，数据库主密钥 `crypto_master_keys`。凭证加密后存在单独的列里，不进入 proto 响应。
+- MCP Gateway：`mcp_gateway_keys`（`secret_hash`、`prefix`、可用范围 `grants`、`expires_at`、`revoked`）与 `mcp_gateway_calls`（每次调用一条，自带 `expires_at`）。
 - `workspace_memory_configs`：每个 workspace 最多一份 mem0 连接配置。长期记忆本身存在各 workspace 的 mem0 OSS 服务端上（ADR-0013）。
 - Repository binding：`git_hosts`、`workspace_repo_bindings`、`repo_cache_*`、`agent_content_snapshots` 与 `agent_operations`。
 - Work Station：`work_station_*`。
@@ -679,7 +726,7 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 
 ## 前端 Dashboard 与镜像
 
-- `front/`：Vite + React 19 + shadcn/ui + TanStack Query。TanStack Router 路由位于 `front/src/routes/`，资源实现位于 `front/src/features/`；一级页包含 Login、Chat、Dashboard、Agents、MCP Servers、Remote Agents、Daemons、Telegram Channels/Destinations、Sessions、Automations、API Tokens、Model Providers、Notify Groups、Agent Files、Workspaces、Users、Profile、Integrations、Admin 等。
+- `front/`：Vite + React 19 + shadcn/ui + TanStack Query。TanStack Router 路由位于 `front/src/routes/`，资源实现位于 `front/src/features/`；一级页包含 Login、Chat、Dashboard、Agents、MCP Servers、MCP Gateway keys、MCP Gateway log、Remote Agents、Daemons、Telegram Channels/Destinations、Sessions、Automations、API Tokens、Model Providers、Notify Groups、Agent Files、Workspaces、Users、Profile、Integrations、Admin 等。
 - Proto TS 绑定通过 `buf.build/bufbuild/es`（`include_imports: true`）生成到 `front/src/gen/`，运行时类型走 `@bufbuild/protobuf`。
 - 后端镜像：`ghcr.io/<owner>/<repo>`（根 `Dockerfile`，distroless static + cosign 签名）。
 - 前端镜像：`ghcr.io/<owner>/<repo>-front`（`front/Dockerfile`，node:22-alpine 编译 + nginx:1.27-alpine 运行 + SPA fallback + `/healthz`）。
@@ -700,7 +747,7 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 
 - `pkg/proto/agents/v1` 是生成代码，手动改动应在 `proto/agents/v1` 中完成后重新生成。
 - `runner.Service.Run` 当前仍以同步返回最终文本为主，长时间 daemon 任务会占用调用链。
-- MCP toolset 当前支持 streamable HTTP 和 SSE transport。
+- MCP toolset 当前支持 streamable HTTP 和 SSE transport；MCP Gateway 只支持 streamable HTTP。
 - A2A remote agent 需要 `url`；daemon remote agent 需要 `daemon_runtime_id`、`acp_runtime` 和在线 daemon runtime 连接。
 - 跨 workspace 共享同一个 runner / channel manager / automation scheduler，runner 按 workspace 和名字区分 agent，名字只需在 workspace 内唯一；引用 agent 的 channel 与 automation step 通过 `ResolveAgentRef` **仅按 `agent_id`** 解析（无 legacy name 解析路径）。启动时的 Agent-ID verifier 只读检查违规记录并记录 warning，不自动回填或修复；全局管理员可通过 `VerifyAgentIDCutover` 手动运行同一诊断。
 - Automation v1 是线性有序 step，不包含 DAG、人工审批 gate 或持久化 worker queue；webhook/channel/daemon event trigger 已在 proto 中预留，但当前运行时只执行 manual 和 schedule trigger。

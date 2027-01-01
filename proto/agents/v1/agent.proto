@@ -544,6 +544,13 @@ message MCPServer {
   // @gotags: json:"eager_tools,omitempty" yaml:"eager_tools,omitempty"
   repeated string eager_tools = 13;
 
+  // How many days the MCP Gateway keeps its records of calls to this server:
+  // 1 to 365, or 0 for the default of 30. A change applies to later calls. An
+  // update without the field keeps what is stored, and so does one by somebody
+  // who is neither owner nor admin of the workspace.
+  // @gotags: json:"gateway_log_retention_days,omitempty" yaml:"gateway_log_retention_days,omitempty"
+  optional int32 gateway_log_retention_days = 14;
+
   // ID of the workspace this server config belongs to.
   // @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
   string workspace_id = 100;

@@ -96,7 +96,7 @@ class McpServerFake extends AgentServer {
       // answer is a stale one.
       switch (method) {
         case 'ListMCPServers':
-          final snapshot = [for (final s in bucket.values) _view(s)];
+          final snapshot = [for (final s in bucket.values) _masked(s)];
           await before?.call(method);
           if (refused != null) {
             return _fail(r, refused.$1, refused.$2, refused.$3);
@@ -104,7 +104,7 @@ class McpServerFake extends AgentServer {
           write(r, ListMCPServersResponse(mcpServers: snapshot));
         case 'GetMCPServer':
           final id = GetMCPServerRequest.fromBuffer(bytes).id;
-          final found = bucket[id] == null ? null : _view(bucket[id]!);
+          final found = bucket[id] == null ? null : _masked(bucket[id]!);
           await before?.call(method);
           if (refused != null) {
             return _fail(r, refused.$1, refused.$2, refused.$3);
@@ -115,22 +115,25 @@ class McpServerFake extends AgentServer {
           write(r, GetMCPServerResponse(mcpServer: found));
         case 'CreateMCPServer':
           final s = CreateMCPServerRequest.fromBuffer(bytes).mcpServer;
+          if (_hasMask(s)) return _refuseMask(r);
           if (bucket.containsKey(s.id)) {
             return _fail(r, 409, 'already_exists', 'mcp server already exists');
           }
           final stored = s.deepCopy()..workspaceId = ws!;
           bucket[s.id] = stored;
-          _answer(r, CreateMCPServerResponse(mcpServer: stored));
+          _answer(r, CreateMCPServerResponse(mcpServer: _masked(stored)));
         case 'UpdateMCPServer':
           // Whole-object, as it always was: what is sent is what is stored.
           final s = UpdateMCPServerRequest.fromBuffer(
             bytes,
           ).mcpServer.deepCopy();
+          if (_hasMask(s)) return _refuseMask(r);
           if (bucket[s.id] == null) {
             return _fail(r, 404, 'not_found', 'mcp server not found');
           }
+          _keepRetention(bucket[s.id]!, s);
           bucket[s.id] = s.deepCopy();
-          _answer(r, UpdateMCPServerResponse(mcpServer: s));
+          _answer(r, UpdateMCPServerResponse(mcpServer: _masked(s)));
         case 'UpdateMCPServerKeepingCredentials':
           if (!supportsKeeping) {
             // What an unknown path gets from an older router.
@@ -143,6 +146,7 @@ class McpServerFake extends AgentServer {
             bytes,
           );
           final s = req.mcpServer.deepCopy();
+          if (_hasMask(s)) return _refuseMask(r);
           final prev = bucket[s.id];
           if (prev == null) {
             return _fail(r, 404, 'not_found', 'mcp server not found');
@@ -155,6 +159,7 @@ class McpServerFake extends AgentServer {
             s.ensureAuth().ensureOauth2().clientSecret =
                 prev.auth.oauth2.clientSecret;
           }
+          _keepRetention(prev, s);
           final marker = prev.metadata[presetKey];
           if (marker != null) s.metadata[presetKey] = marker;
           bucket[s.id] = s.deepCopy();
@@ -347,19 +352,35 @@ class McpServerFake extends AgentServer {
 
   static const presetKey = 'butter.global_mcp_preset_id';
 
-  /// What a read of the server shows: an installed preset hides its
-  /// credentials, as the server does.
-  MCPServer _view(MCPServer s) =>
-      (s.metadata[presetKey] ?? '').isEmpty ? s.deepCopy() : _masked(s);
-
+  /// What the server returns: nobody reads a stored credential back.
   MCPServer _masked(MCPServer s) {
     final c = s.deepCopy();
     for (final k in c.headers.keys.toList()) {
       c.headers[k] = '***';
     }
-    if (c.hasAuth() && c.auth.hasOauth2()) c.auth.oauth2.clearClientSecret();
+    if (c.auth.oauth2.clientSecret.isNotEmpty) {
+      c.auth.oauth2.clientSecret = '***';
+    }
     return c;
   }
+
+  /// An update without the field keeps what is stored.
+  void _keepRetention(MCPServer prev, MCPServer next) {
+    if (prev.hasGatewayLogRetentionDays() &&
+        !next.hasGatewayLogRetentionDays()) {
+      next.gatewayLogRetentionDays = prev.gatewayLogRetentionDays;
+    }
+  }
+
+  bool _hasMask(MCPServer s) =>
+      s.headers.values.contains('***') || s.auth.oauth2.clientSecret == '***';
+
+  bool _refuseMask(HttpRequest r) => _fail(
+    r,
+    400,
+    'invalid_argument',
+    'mcp_server.headers is ***, which stands for a value that is not shown',
+  );
 
   void _answer(HttpRequest r, dynamic message) {
     if (loseReply) {

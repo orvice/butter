@@ -25,6 +25,8 @@ import { Route as AuthenticatedDaemonsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLinearDeliveriesRouteImport } from './routes/_authenticated/linear-deliveries'
 import { Route as AuthenticatedManageRouteImport } from './routes/_authenticated/manage'
+import { Route as AuthenticatedMcpGatewayKeysRouteImport } from './routes/_authenticated/mcp-gateway-keys'
+import { Route as AuthenticatedMcpGatewayLogRouteImport } from './routes/_authenticated/mcp-gateway-log'
 import { Route as AuthenticatedMemoryRouteImport } from './routes/_authenticated/memory'
 import { Route as AuthenticatedOperationsRouteImport } from './routes/_authenticated/operations'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -169,6 +171,18 @@ const AuthenticatedManageRoute = AuthenticatedManageRouteImport.update({
   path: '/manage',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMcpGatewayKeysRoute =
+  AuthenticatedMcpGatewayKeysRouteImport.update({
+    id: '/mcp-gateway-keys',
+    path: '/mcp-gateway-keys',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMcpGatewayLogRoute =
+  AuthenticatedMcpGatewayLogRouteImport.update({
+    id: '/mcp-gateway-log',
+    path: '/mcp-gateway-log',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMemoryRoute = AuthenticatedMemoryRouteImport.update({
   id: '/memory',
   path: '/memory',
@@ -553,6 +567,8 @@ export interface FileRoutesByFullPath {
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/linear-deliveries': typeof AuthenticatedLinearDeliveriesRoute
   '/manage': typeof AuthenticatedManageRoute
+  '/mcp-gateway-keys': typeof AuthenticatedMcpGatewayKeysRoute
+  '/mcp-gateway-log': typeof AuthenticatedMcpGatewayLogRoute
   '/memory': typeof AuthenticatedMemoryRoute
   '/operations': typeof AuthenticatedOperationsRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -630,6 +646,8 @@ export interface FileRoutesByTo {
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/linear-deliveries': typeof AuthenticatedLinearDeliveriesRoute
   '/manage': typeof AuthenticatedManageRoute
+  '/mcp-gateway-keys': typeof AuthenticatedMcpGatewayKeysRoute
+  '/mcp-gateway-log': typeof AuthenticatedMcpGatewayLogRoute
   '/memory': typeof AuthenticatedMemoryRoute
   '/operations': typeof AuthenticatedOperationsRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -711,6 +729,8 @@ export interface FileRoutesById {
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/linear-deliveries': typeof AuthenticatedLinearDeliveriesRoute
   '/_authenticated/manage': typeof AuthenticatedManageRoute
+  '/_authenticated/mcp-gateway-keys': typeof AuthenticatedMcpGatewayKeysRoute
+  '/_authenticated/mcp-gateway-log': typeof AuthenticatedMcpGatewayLogRoute
   '/_authenticated/memory': typeof AuthenticatedMemoryRoute
   '/_authenticated/operations': typeof AuthenticatedOperationsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -793,6 +813,8 @@ export interface FileRouteTypes {
     | '/integrations'
     | '/linear-deliveries'
     | '/manage'
+    | '/mcp-gateway-keys'
+    | '/mcp-gateway-log'
     | '/memory'
     | '/operations'
     | '/profile'
@@ -870,6 +892,8 @@ export interface FileRouteTypes {
     | '/integrations'
     | '/linear-deliveries'
     | '/manage'
+    | '/mcp-gateway-keys'
+    | '/mcp-gateway-log'
     | '/memory'
     | '/operations'
     | '/profile'
@@ -950,6 +974,8 @@ export interface FileRouteTypes {
     | '/_authenticated/integrations'
     | '/_authenticated/linear-deliveries'
     | '/_authenticated/manage'
+    | '/_authenticated/mcp-gateway-keys'
+    | '/_authenticated/mcp-gateway-log'
     | '/_authenticated/memory'
     | '/_authenticated/operations'
     | '/_authenticated/profile'
@@ -1137,6 +1163,20 @@ declare module '@tanstack/react-router' {
       path: '/manage'
       fullPath: '/manage'
       preLoaderRoute: typeof AuthenticatedManageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mcp-gateway-keys': {
+      id: '/_authenticated/mcp-gateway-keys'
+      path: '/mcp-gateway-keys'
+      fullPath: '/mcp-gateway-keys'
+      preLoaderRoute: typeof AuthenticatedMcpGatewayKeysRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mcp-gateway-log': {
+      id: '/_authenticated/mcp-gateway-log'
+      path: '/mcp-gateway-log'
+      fullPath: '/mcp-gateway-log'
+      preLoaderRoute: typeof AuthenticatedMcpGatewayLogRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/memory': {
@@ -1604,6 +1644,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLinearDeliveriesRoute: typeof AuthenticatedLinearDeliveriesRoute
   AuthenticatedManageRoute: typeof AuthenticatedManageRoute
+  AuthenticatedMcpGatewayKeysRoute: typeof AuthenticatedMcpGatewayKeysRoute
+  AuthenticatedMcpGatewayLogRoute: typeof AuthenticatedMcpGatewayLogRoute
   AuthenticatedMemoryRoute: typeof AuthenticatedMemoryRoute
   AuthenticatedOperationsRoute: typeof AuthenticatedOperationsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -1674,6 +1716,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLinearDeliveriesRoute: AuthenticatedLinearDeliveriesRoute,
   AuthenticatedManageRoute: AuthenticatedManageRoute,
+  AuthenticatedMcpGatewayKeysRoute: AuthenticatedMcpGatewayKeysRoute,
+  AuthenticatedMcpGatewayLogRoute: AuthenticatedMcpGatewayLogRoute,
   AuthenticatedMemoryRoute: AuthenticatedMemoryRoute,
   AuthenticatedOperationsRoute: AuthenticatedOperationsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,

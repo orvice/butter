@@ -155,6 +155,11 @@ var tenantRPCs = map[string]string{
 	"LinearProcessingService/ListLinearProcessingRecords": `{"app_id":"$linear"}`,
 	"LinearProcessingService/ResendLinearReply":           `{"id":"$linear_record"}`,
 
+	"MCPGatewayService/CreateMCPGatewayKey":              `{"name":"$mark","grants":[{"server_id":"$mcp","all_tools":true}]}`,
+	"MCPGatewayService/ListMCPGatewayCalls":              `{"server_id":"$mcp"}`,
+	"MCPGatewayService/ListMCPGatewayKeys":               `{}`,
+	"MCPGatewayService/RevokeMCPGatewayKey":              `{"id":"$gateway_key"}`,
+	"MCPGatewayService/UpdateMCPGatewayKey":              `{"id":"$gateway_key","grants":[]}`,
 	"MCPServerService/CreateMCPServer":                   `{"mcp_server":{"id":"$mcp","name":"$mark","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere","workspace_id":"$workspace"}}`,
 	"MCPServerService/DeleteMCPServer":                   `{"id":"$mcp"}`,
 	"MCPServerService/DisconnectMCPServerOAuth":          `{"server_id":"$mcp"}`,
@@ -428,15 +433,16 @@ var openRoutes = map[string]string{
 	"GET /ping":                "says that the server is up",
 	"GET /status":              "says which database is in use, and tells only global admins more",
 	"POST /api/uploads/avatar": "of the caller",
-	"POST /api/uploads/avatar/:owner_kind/:owner_id": "always stores a new file, which nothing refers to yet",
-	"POST /api/uploads/static":                       "only for global admins",
-	"GET /api/mcp/oauth/callback":                    "takes the state of the flow a member began",
-	"GET /api/linear/oauth/callback":                 "takes the state of the flow a member began",
-	"GET /api/plane/oauth/callback":                  "takes the state of the flow a member began",
-	"POST /api/linear/webhook/:app_id":               "signed by Linear",
-	"POST /api/plane/webhook/:app_id":                "signed by Plane",
-	"POST /api/telegram/webhook/:channel_id":         "carries the secret of the channel",
-	"POST /api/webhooks/repository/:workspace_id":    "signed by the Git host",
+	"POST /api/uploads/avatar/:owner_kind/:owner_id":           "always stores a new file, which nothing refers to yet",
+	"POST /api/uploads/static":                                 "only for global admins",
+	"GET /api/mcp/oauth/callback":                              "takes the state of the flow a member began",
+	"ANY /api/workspaces/:workspace_id/mcp-gateway/:server_id": "takes only keys made for that workspace, with which TestMCPGateway tries others",
+	"GET /api/linear/oauth/callback":                           "takes the state of the flow a member began",
+	"GET /api/plane/oauth/callback":                            "takes the state of the flow a member began",
+	"POST /api/linear/webhook/:app_id":                         "signed by Linear",
+	"POST /api/plane/webhook/:app_id":                          "signed by Plane",
+	"POST /api/telegram/webhook/:channel_id":                   "carries the secret of the channel",
+	"POST /api/webhooks/repository/:workspace_id":              "signed by the Git host",
 }
 
 // party is one user with a workspace of their own.
@@ -506,6 +512,12 @@ func (p *party) tool(t *testing.T, name, arguments string) string {
 	}
 	return s.send(t, http.MethodPost, "/api/workspaces/"+p.workspace+"/mcp",
 		fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, arguments), "application/json")
+}
+
+// gateway sends a message to one of the party's MCP servers with a gateway key.
+func (p *party) gateway(t *testing.T, key, server, message string) string {
+	t.Helper()
+	return p.as(key, "").send(t, http.MethodPost, "/api/workspaces/"+p.workspace+"/mcp-gateway/"+server, message, "application/json")
 }
 
 // must sends a request of the setup and returns the answer.
@@ -582,6 +594,11 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 	runtime.must(t, "DaemonConnectorService/Register", `{"daemon":{"name":"`+mark+`"}}`)
 	create("RemoteAgentService/CreateRemoteAgent")
 	p.must(t, "MCPServerService/CreateMCPServer", p.expand(t, `{"mcp_server":{"id":"$mcp","name":"$mark","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere","headers":{"Authorization":"$mark"}}}`))
+	key := create("MCPGatewayService/CreateMCPGatewayKey")
+	p.ids["gateway_key"] = at(t, key, "key", "id")
+	if got := p.gateway(t, at(t, key, "secret"), p.ids["mcp"], `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"q":"`+mark+`"}}}`); !strings.Contains(got, "cannot be reached") {
+		t.Fatalf("the gateway answers %s", got)
+	}
 	p.ids["box"] = at(t, create("ButterBoxService/CreateButterBox"), "butter_box", "id")
 	p.must(t, "AgentService/CreateAgent", p.expand(t, `{"agent":{"name":"$agent","agent_id":"$agent","description":"$mark","type":"AGENT_TYPE_LLM","enable_a2a":true,"enable_openai_api":true,"enable_agui":true,"config":{"model":"model-a","instruction":"$mark","skills":["$skill"],"file_mounts":[{"space_id":"$space","mount_path":"/notes"}]}},"operation_id":"$operation"}`))
 	p.ids["other agent"] = "agent-only-alice-has"
@@ -971,7 +988,7 @@ func allCovered(t *testing.T) {
 	router(engine)
 	for _, r := range engine.Routes() {
 		name := r.Method + " " + r.Path
-		if r.Path == "/api/workspaces/:workspace_id/mcp" {
+		if r.Path == "/api/workspaces/:workspace_id/mcp" || r.Path == "/api/workspaces/:workspace_id/mcp-gateway/:server_id" {
 			name = "ANY " + r.Path
 		}
 		_, tenant := tenantRoutes[name]

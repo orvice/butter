@@ -10,15 +10,13 @@ const mcpPresetMetadataKey = 'butter.global_mcp_preset_id';
 bool isInstalledPreset(MCPServer server) =>
     (server.metadata[mcpPresetMetadataKey] ?? '').isNotEmpty;
 
-/// Whether reads of [server] hide its credentials: a server installed from a
-/// global preset is returned with header values masked and its client secret
-/// empty, so what the App holds is not what is stored. Saving such a server
-/// never sends the masks back; kept credentials are named to the server
-/// instead (`keep_header_keys`, `keep_oauth_client_secret`).
-bool mcpHidesCredentials(MCPServer server) =>
-    isInstalledPreset(server) &&
-    (server.headers.isNotEmpty ||
-        (server.hasAuth() && server.auth.oauth2.clientId.isNotEmpty));
+/// What the server returns in place of every stored header value and client
+/// secret. It is never sent: a save names what it keeps instead
+/// (`keep_header_keys`, `keep_oauth_client_secret`).
+const mcpHiddenValue = '***';
+
+const _hiddenValueTyped =
+    '$mcpHiddenValue only stands for a value that is not shown. Enter the value itself.';
 
 McpAuthKind mcpAuthKindOf(MCPServer server) {
   final type = server.hasAuth()
@@ -40,35 +38,26 @@ McpAuthKind mcpAuthKindOf(MCPServer server) {
   }
 }
 
-/// One header of a static-header server. A header that came from the server
-/// carries its stored value; the form never shows it, only offers to keep,
-/// replace or remove it.
+/// One header of a server. The value of a stored one is not known to the App:
+/// it can only be kept by name, replaced or removed.
 class McpHeaderRow {
-  McpHeaderRow.stored(this.key, String stored, {this.hidden = false})
-    : original = stored;
-  McpHeaderRow.added({this.key = '', this.replacement = ''})
-    : original = null,
-      hidden = false;
+  McpHeaderRow.stored(this.key) : isStored = true;
+  McpHeaderRow.added({this.key = '', this.replacement = ''}) : isStored = false;
 
   String key;
-  final String? original;
+  final bool isStored;
   bool removed = false;
 
   /// A new value for a stored header, or the value of an added one.
   String? replacement;
 
-  bool get isStored => original != null;
-
-  /// The stored value is not known to the App (a preset's masked value): it can
-  /// only be kept by name, replaced or removed.
-  final bool hidden;
-
   /// A stored header whose value is left as it is.
   bool get kept => isStored && !removed && replacement == null;
-
-  /// The value that will be sent, or null for a removed header.
-  String? get value => removed ? null : (replacement ?? original);
 }
+
+/// IDs of new servers, which are part of the address of the MCP Gateway.
+/// Servers stored before this rule may have others.
+final _newServerId = RegExp(r'^[a-z0-9-]{1,64}$');
 
 final _headerName = RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
 
@@ -101,7 +90,8 @@ class McpSave {
 /// The editable form of an MCP server. It is built from the stored message and
 /// builds the complete message back: every field the form does not edit
 /// (`metadata`, `workspace_id`, fields this App does not know yet) is carried
-/// over from the copy it started from.
+/// over from the copy it started from. Only `gateway_log_retention_days` is left
+/// out, which the server then keeps.
 class McpDraft {
   McpDraft.create()
     : base = null,
@@ -121,12 +111,7 @@ class McpDraft {
       transport = server.transport,
       authKind = mcpAuthKindOf(server),
       headers = [
-        for (final e in server.headers.entries)
-          McpHeaderRow.stored(
-            e.key,
-            e.value,
-            hidden: isInstalledPreset(server),
-          ),
+        for (final key in server.headers.keys) McpHeaderRow.stored(key),
       ],
       toolFilter = server.toolFilter.join('\n'),
       timeout = server.timeoutSeconds > 0 ? '${server.timeoutSeconds}' : '',
@@ -175,16 +160,52 @@ class McpDraft {
 
   late final String _initial;
 
-  /// Whether the server's credentials are hidden from this form.
-  bool get hidesCredentials => base != null && mcpHidesCredentials(base!);
-
-  /// Whether a stored client secret exists to keep, replace or clear. When the
-  /// secret is hidden, a stored client ID means one may exist.
+  /// Whether a stored client secret exists to keep, replace or clear.
   bool get hasStoredSecret =>
-      base != null &&
-      base!.hasAuth() &&
-      (base!.auth.oauth2.clientSecret.isNotEmpty ||
-          (hidesCredentials && base!.auth.oauth2.clientId.isNotEmpty));
+      (base?.auth.oauth2.clientSecret.isNotEmpty ?? false) || mayHaveSecret;
+
+  /// Whether it is not known if there is a client secret: an older server
+  /// returns that of an installed preset as empty, so there a client ID means
+  /// one may exist. Keeping one that does not is harmless.
+  bool get mayHaveSecret {
+    final b = base;
+    if (b == null || !isInstalledPreset(b)) return false;
+    final o = b.auth.oauth2;
+    return o.clientId.isNotEmpty && o.clientSecret.isEmpty;
+  }
+
+  /// Whether the save asks the server to keep the client secret it has.
+  bool get _keepsSecret =>
+      authKind == McpAuthKind.oauth2 &&
+      !dynamicRegistration &&
+      secretEdit == SecretEdit.keep &&
+      hasStoredSecret;
+
+  /// Whether the URL now leads to another address than the stored one. The
+  /// server sends stored credentials only to the scheme, host and port they
+  /// were entered for, or from http to https there, and refuses to keep them
+  /// for any other. A URL that is not valid yet has an error of its own.
+  bool get _movesAway {
+    final b = base;
+    if (b == null || validateUrl() != null) return false;
+    final from = Uri.tryParse(b.url.trim()), to = Uri.tryParse(url.trim());
+    if (from == null || to == null) return false;
+    if (from.host != to.host) return true;
+    if (from.scheme == to.scheme) return from.port != to.port;
+    return !(from.scheme == 'http' &&
+        to.scheme == 'https' &&
+        (from.port == to.port || (from.port == 80 && to.port == 443)));
+  }
+
+  /// Whether an OAuth URL that can name another authorization server changed.
+  bool get _changesOAuthEndpoint {
+    final o = base?.auth.oauth2;
+    return o != null &&
+        (authorizationUrl.trim() != o.authorizationUrl ||
+            tokenUrl.trim() != o.tokenUrl ||
+            resourceMetadataUrl.trim() != o.resourceMetadataUrl ||
+            authorizationServerUrl.trim() != o.authorizationServerUrl);
+  }
 
   String snapshot() => [
     id,
@@ -222,7 +243,9 @@ class McpDraft {
     if (!isCreate) return null;
     final t = id.trim();
     if (t.isEmpty) return 'Enter an ID.';
-    if (t.contains(RegExp(r'\s'))) return 'An ID cannot contain spaces.';
+    if (!_newServerId.hasMatch(t)) {
+      return 'Use 1 to 64 lower-case letters, digits and hyphens.';
+    }
     return null;
   }
 
@@ -254,8 +277,14 @@ class McpDraft {
 
   String? validateHeaderValue(McpHeaderRow row) {
     if (row.removed) return null;
-    final v = row.value;
-    if (v == null || v.isEmpty) return 'Enter a value, or remove the header.';
+    if (row.kept) {
+      return _movesAway
+          ? 'The stored value of "${row.key}" is only for the address it was entered for. Choose Replace and enter it again, or remove the header.'
+          : null;
+    }
+    final v = row.replacement ?? '';
+    if (v.isEmpty) return 'Enter a value, or remove the header.';
+    if (v.trim() == mcpHiddenValue) return _hiddenValueTyped;
     if (v.contains(RegExp(r'[\r\n\u0000]'))) {
       return 'A header value cannot contain line breaks.';
     }
@@ -269,14 +298,18 @@ class McpDraft {
 
   String? validateSecret() {
     if (authKind != McpAuthKind.oauth2 || dynamicRegistration) return null;
-    if (hidesCredentials &&
-        secretEdit == SecretEdit.keep &&
-        originalClientId.isNotEmpty &&
-        clientId.trim() != originalClientId) {
+    if (_keepsSecret && clientId.trim() != originalClientId) {
       return 'A client secret belongs to its client ID. Choose Replace and enter the new one, or Clear.';
+    }
+    if (_keepsSecret && (_movesAway || _changesOAuthEndpoint)) {
+      return 'The stored client secret is only for the server and OAuth addresses it was entered for. Choose Replace and enter it again, or Clear.';
     }
     if (secretEdit == SecretEdit.replace && newSecret.isEmpty) {
       return 'Enter the new client secret, or choose Keep or Clear.';
+    }
+    if (secretEdit == SecretEdit.replace &&
+        newSecret.trim() == mcpHiddenValue) {
+      return _hiddenValueTyped;
     }
     return null;
   }
@@ -348,6 +381,9 @@ class McpDraft {
           'Register the client automatically: the stored client ID${hadSecret ? ' and client secret are' : ' is'} discarded.',
         );
       }
+    } else if (hadSecret &&
+        (authKind != McpAuthKind.oauth2 || dynamicRegistration)) {
+      out.add('Discard a stored client secret that only OAuth 2.0 can keep.');
     }
     return out;
   }
@@ -362,22 +398,16 @@ class McpDraft {
     }
   }
 
-  /// The complete message to store. Call only after [firstError] is null.
-  /// For a server whose credentials are hidden, use [buildSave]: kept headers
-  /// and a kept client secret are named there, not in this message.
+  /// The complete message of a new server. Call only after [firstError] is
+  /// null. An edit saves [buildSave]: credentials it keeps are named there, not
+  /// in this message.
   MCPServer build() => buildSave().server;
 
   /// Whether saving this draft would rely on the server keeping credentials
   /// the form cannot read. Always agrees with [buildSave]'s keep fields.
-  bool get needsKeep =>
-      !isCreate &&
-      (headers.any((h) => !h.removed && h.hidden && h.kept) ||
-          (authKind == McpAuthKind.oauth2 &&
-              !dynamicRegistration &&
-              secretEdit == SecretEdit.keep &&
-              hidesCredentials &&
-              originalClientId.isNotEmpty));
+  bool get needsKeep => headers.any((h) => h.kept) || _keepsSecret;
 
+  /// What to send to store this draft. Call only after [firstError] is null.
   McpSave buildSave() {
     final s = base?.deepCopy() ?? MCPServer();
     if (isCreate) s.id = id.trim();
@@ -387,6 +417,8 @@ class McpDraft {
       ..transport = transport;
     final seconds = int.tryParse(timeout.trim()) ?? 0;
     if (s.timeoutSeconds != seconds) s.timeoutSeconds = seconds;
+    // It may have been changed since this was read.
+    s.clearGatewayLogRetentionDays();
     s.toolFilter
       ..clear()
       ..addAll(splitList(toolFilter));
@@ -397,17 +429,19 @@ class McpDraft {
     s.headers.clear();
     for (final h in headers) {
       if (h.removed) continue;
-      if (h.hidden && h.kept) {
-        keepHeaderKeys.add(h.key.trim());
-        continue;
+      if (h.kept) {
+        // Exactly as stored: the server looks it up.
+        keepHeaderKeys.add(h.key);
+      } else {
+        s.headers[h.key.trim()] = h.replacement ?? '';
       }
-      s.headers[h.key.trim()] = h.value!;
     }
+    // What was read is a mask, whatever the sign-in.
+    if (s.hasAuth() && s.auth.hasOauth2()) s.auth.oauth2.clearClientSecret();
 
     // The sign-in type is only rewritten when the person changed it, so an
     // unspecified type that behaves like another stays as stored.
     final kindChanged = base == null || mcpAuthKindOf(base!) != authKind;
-    var keepClientSecret = false;
     switch (authKind) {
       case McpAuthKind.none:
         if (kindChanged) {
@@ -426,22 +460,10 @@ class McpDraft {
           ..type = MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2;
         final o = auth.ensureOauth2();
         if (dynamicRegistration) {
-          o
-            ..clearClientId()
-            ..clearClientSecret();
+          o.clearClientId();
         } else {
           o.clientId = clientId.trim();
-          if (secretEdit == SecretEdit.keep && hidesCredentials) {
-            // The secret is not known here: name it, never send a mask.
-            o.clearClientSecret();
-            keepClientSecret = originalClientId.isNotEmpty;
-          } else {
-            o.clientSecret = switch (secretEdit) {
-              SecretEdit.keep => base?.auth.oauth2.clientSecret ?? '',
-              SecretEdit.replace => newSecret,
-              SecretEdit.clear => '',
-            };
-          }
+          if (secretEdit == SecretEdit.replace) o.clientSecret = newSecret;
         }
         o.scopes
           ..clear()
@@ -456,7 +478,7 @@ class McpDraft {
     return McpSave(
       s,
       keepHeaderKeys: keepHeaderKeys,
-      keepClientSecret: keepClientSecret,
+      keepClientSecret: _keepsSecret,
     );
   }
 }

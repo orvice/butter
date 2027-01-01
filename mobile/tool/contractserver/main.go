@@ -421,7 +421,7 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 		return nil, nil, err
 	}
 	agentSvc.SetLinearGuard(application.NewLinearReferenceGuard(linearFx.repo))
-	mcpFx := newMCPFixture(agentRepo)
+	mcpFx := newMCPFixture(agentRepo, wsRepo)
 	mux := http.NewServeMux()
 	mcpFx.register(r, mux, opts)
 	mcpFx.remoteSvc.SetDaemonRegistry(dfx.registry)

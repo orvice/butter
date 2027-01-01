@@ -89,7 +89,7 @@ func TestUpdateMCPServer_KeepsHiddenCredentialsOfAnInstalledPreset(t *testing.T)
 			t.Fatalf("response leaks header %q = %q", k, v)
 		}
 	}
-	if got.GetAuth().GetOauth2().GetClientSecret() != "" {
+	if got.GetAuth().GetOauth2().GetClientSecret() != "***" {
 		t.Fatalf("response leaks the client secret")
 	}
 }
@@ -99,6 +99,7 @@ func TestUpdateMCPServer_KeepCannotBeUsedToStripTheMarkerAndReadSecretsBack(t *t
 	edited := hidden
 	edited.Metadata = nil // a hostile or careless client drops the marker
 	edited.Headers = nil
+	edited.Auth.Oauth2.ClientSecret = ""
 	if _, err := svc.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{
 		McpServer: edited, KeepHeaderKeys: []string{"Authorization", "X-Team"},
 	})); err != nil {
@@ -263,7 +264,7 @@ func TestUpdateMCPServer_KeepingAMask(t *testing.T) {
 	if _, err := svc.repo.UpdateMCPServer(ctx, wsTest, stored); err != nil {
 		t.Fatal(err)
 	}
-	hidden.Headers = nil
+	hidden.Headers, hidden.Auth.Oauth2.ClientSecret = nil, ""
 	_, err := svc.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: hidden, KeepHeaderKeys: []string{"Authorization"}}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "install the preset again") {
 		t.Errorf("keeping a mask: %v, want to be told what to do", err)
@@ -333,7 +334,7 @@ func TestUpdateMCPServer_KeepRefusals(t *testing.T) {
 
 func TestUpdateMCPServer_KeepNeverReadsAnotherWorkspace(t *testing.T) {
 	svc, _, hidden := installedPreset(t)
-	hidden.Headers = nil
+	hidden.Headers, hidden.Auth.Oauth2.ClientSecret = nil, ""
 	other := workspace.WithID(context.Background(), "ws-other")
 	_, err := svc.UpdateMCPServerKeepingCredentials(other, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{
 		McpServer: hidden, KeepHeaderKeys: []string{"Authorization"},

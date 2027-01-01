@@ -137,6 +137,10 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 | Agent 运行记录、Plane 的处理与回复记录 | 90 天 | `invocations.retention_days`，负数为永久 |
 | 自动化运行及步骤 | 结束后 30 天 | 固定 |
 | Telegram、Linear 处理记录 | 30 天 | 固定 |
+| MCP Gateway 的调用记录（`mcp_gateway_calls`） | 30 天 | 每个 MCP Server 的 `gateway_log_retention_days`，1–365 天 |
+
+MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏后的参数最多占 4 KiB；过期时间在写入时就
+算好，修改保留天数只影响之后的记录。`mcp_gateway_keys` 保存 key 的哈希和可用范围，吊销或过期后也不会自动删除。
 
 不要给桶里的会话图片设置自动过期规则：仍在使用的会话可以比任何固定期限都老。
 

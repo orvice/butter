@@ -10,6 +10,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/ent"
 	entapitoken "go.orx.me/apps/butter/internal/ent/apitoken"
+	entmcpgatewaykey "go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	entworkspace "go.orx.me/apps/butter/internal/ent/workspace"
 	entmember "go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/postgres"
@@ -129,6 +130,9 @@ func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
 			return err
 		}
 		if _, err := tx.APIToken.Delete().Where(entapitoken.WorkspaceID(id)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.MCPGatewayKey.Delete().Where(entmcpgatewaykey.WorkspaceID(id)).Exec(ctx); err != nil {
 			return err
 		}
 		return tx.WorkspaceDeletion.Create().SetID(id).SetDeletedAt(time.Now()).Exec(ctx)

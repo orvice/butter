@@ -146,7 +146,7 @@ func TestGlobalMCPServerServiceServer_HidesHeaderValuesFromNonAdmins(t *testing.
 	if len(got) != 1 || got[0].GetHeaders()["Authorization"] != redactedHeaderValue {
 		t.Fatalf("member listing headers = %v", got)
 	}
-	if got[0].GetAuth().GetOauth2().GetClientSecret() != "" || got[0].GetAuth().GetOauth2().GetClientId() != "cid" {
+	if got[0].GetAuth().GetOauth2().GetClientSecret() != "***" || got[0].GetAuth().GetOauth2().GetClientId() != "cid" {
 		t.Fatalf("member listing oauth = %v", got[0].GetAuth())
 	}
 

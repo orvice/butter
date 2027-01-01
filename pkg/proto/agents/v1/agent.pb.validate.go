@@ -2082,6 +2082,10 @@ func (m *MCPServer) validate(all bool) error {
 
 	// no validation rules for WorkspaceId
 
+	if m.GatewayLogRetentionDays != nil {
+		// no validation rules for GatewayLogRetentionDays
+	}
+
 	if len(errors) > 0 {
 		return MCPServerMultiError(errors)
 	}

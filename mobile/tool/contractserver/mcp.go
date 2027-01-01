@@ -22,6 +22,7 @@ import (
 	"go.orx.me/apps/butter/internal/mcpoauth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	mcpoauthmemory "go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
+	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
 )
@@ -54,6 +55,7 @@ import (
 // endpoint refuse the code.
 const (
 	mcpWorkspace       = "mcp"
+	mcpOwnerWorkspace  = "mcp-owner"
 	mcpDeniedWorkspace = "mcp-denied"
 	mcpStaticToken     = "mcp-static-secret"
 	mcpAccessToken     = "mcp-oauth-access-token"
@@ -80,7 +82,7 @@ type mcpFixture struct {
 	as         *fakeAuthServer
 }
 
-func newMCPFixture(agentRepo *configmemory.Store) *mcpFixture {
+func newMCPFixture(agentRepo *configmemory.Store, wsRepo workspacerepo.Repository) *mcpFixture {
 	f := &mcpFixture{agentRepo: agentRepo, as: newFakeAuthServer()}
 	f.publicBase.Store("")
 	config := func() mcpoauth.Config {
@@ -92,6 +94,7 @@ func newMCPFixture(agentRepo *configmemory.Store) *mcpFixture {
 	}
 	connections := mcpoauthmemory.New()
 	f.mcpSvc = application.NewMCPServerServiceServer(agentRepo)
+	f.mcpSvc.SetWorkspaceRepo(wsRepo)
 	f.mcpSvc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), config))
 	f.mcpSvc.SetMCPHTTPClientFactory(mcpoauth.NewResolver(connections, config))
 	f.globalSvc = application.NewGlobalMCPServerServiceServer(agentRepo, f.mcpSvc)
@@ -379,5 +382,6 @@ func (a *fakeAuthServer) token(w http.ResponseWriter, r *http.Request) {
 func init() {
 	registerFixtureWorkspaces(
 		fixtureWorkspace{ID: mcpWorkspace, NoSeedAgent: true},
+		fixtureWorkspace{ID: mcpOwnerWorkspace, Owner: true, NoSeedAgent: true},
 	)
 }

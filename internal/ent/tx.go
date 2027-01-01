@@ -52,6 +52,10 @@ type Tx struct {
 	LinearInstallation *LinearInstallationClient
 	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
 	LinearProcessingRecord *LinearProcessingRecordClient
+	// MCPGatewayCall is the client for interacting with the MCPGatewayCall builders.
+	MCPGatewayCall *MCPGatewayCallClient
+	// MCPGatewayKey is the client for interacting with the MCPGatewayKey builders.
+	MCPGatewayKey *MCPGatewayKeyClient
 	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
 	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneApp is the client for interacting with the PlaneApp builders.
@@ -264,6 +268,8 @@ func (tx *Tx) init() {
 	tx.LinearApp = NewLinearAppClient(tx.config)
 	tx.LinearInstallation = NewLinearInstallationClient(tx.config)
 	tx.LinearProcessingRecord = NewLinearProcessingRecordClient(tx.config)
+	tx.MCPGatewayCall = NewMCPGatewayCallClient(tx.config)
+	tx.MCPGatewayKey = NewMCPGatewayKeyClient(tx.config)
 	tx.MCPOAuthConnection = NewMCPOAuthConnectionClient(tx.config)
 	tx.PlaneApp = NewPlaneAppClient(tx.config)
 	tx.PlaneDelivery = NewPlaneDeliveryClient(tx.config)

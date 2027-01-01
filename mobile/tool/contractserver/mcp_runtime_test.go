@@ -232,9 +232,9 @@ func TestMCPStaticHeaderCredentialsAreTheOnesTheServerSends(t *testing.T) {
 	if st := h.status(t, "secured"); st.GetState() != agentsv1.MCPServerStatus_STATE_CONNECTED {
 		t.Fatalf("fixed status = %v", st)
 	}
-	// A workspace server returns its own headers: the App may keep them.
+	// Nobody reads the value back: the App names the header to keep it.
 	got, err := h.mcp.GetMCPServer(ctx, connect.NewRequest(&agentsv1.GetMCPServerRequest{Id: "secured"}))
-	if err != nil || got.Msg.GetMcpServer().GetHeaders()["Authorization"] != "Bearer "+mcpStaticToken {
+	if err != nil || got.Msg.GetMcpServer().GetHeaders()["Authorization"] != "***" {
 		t.Fatalf("get = %v, %v", got, err)
 	}
 
@@ -383,7 +383,7 @@ func TestGlobalMCPPresetsAreReadOnlyAndRedactedForMembers(t *testing.T) {
 		t.Fatalf("a member's preset listing leaks headers: %v", secret)
 	}
 	oauth := byID["preset-oauth"].GetAuth().GetOauth2()
-	if oauth.GetClientSecret() != "" || strings.Contains(byID["preset-oauth"].String(), mcpClientSecret) {
+	if oauth.GetClientSecret() != "***" || strings.Contains(byID["preset-oauth"].String(), mcpClientSecret) {
 		t.Fatalf("a member's preset listing leaks the client secret: %v", byID["preset-oauth"])
 	}
 
@@ -521,15 +521,16 @@ func TestEditingAnInstalledPresetKeepsItsHiddenCredentials(t *testing.T) {
 			return browse(t, start.Msg.GetAuthorizationUrl()).Query().Get("mcp_oauth")
 		}
 		edit := install("preset-oauth")
-		if edit.GetAuth().GetOauth2().GetClientSecret() != "" {
-			t.Fatalf("the install answer leaks the client secret: %v", edit)
+		if edit.GetAuth().GetOauth2().GetClientSecret() != "***" {
+			t.Fatalf("the install answer leaks or drops the client secret: %v", edit)
 		}
 		edit.Name = "Renamed OAuth"
+		edit.Auth.Oauth2.ClientSecret = ""
 		answer, err := keep(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: edit, KeepOauthClientSecret: true})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if answer.GetAuth().GetOauth2().GetClientSecret() != "" || strings.Contains(answer.String(), mcpClientSecret) {
+		if answer.GetAuth().GetOauth2().GetClientSecret() != "***" || strings.Contains(answer.String(), mcpClientSecret) {
 			t.Fatalf("the answer leaks the client secret: %v", answer)
 		}
 		if got := complete(); got != "success" {
@@ -580,6 +581,80 @@ func TestEditingAnInstalledPresetKeepsItsHiddenCredentials(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Every stored server is edited the same way, whoever asks: an owner cannot read
+// its credentials either, keeps them by name, and loses them only to an address
+// they were not entered for.
+func TestEditingAnOrdinaryServerKeepsItsHiddenCredentials(t *testing.T) {
+	h := newMCPHarness(t, mcpOwnerWorkspace)
+	ctx := context.Background()
+	keep := func(req *agentsv1.UpdateMCPServerKeepingCredentialsRequest) (*agentsv1.MCPServer, error) {
+		resp, err := h.mcp.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg.GetMcpServer(), nil
+	}
+
+	secured := h.at(httpServer("secured", "Secured", "/fake-mcp/bearer"))
+	secured.Headers = map[string]string{"Authorization": "Bearer " + mcpStaticToken}
+	secured.Auth = &agentsv1.MCPServerAuth{Type: agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_STATIC_HEADERS}
+	secured.GatewayLogRetentionDays = proto.Int32(90)
+	shown := h.create(t, secured)
+	if shown.GetHeaders()["Authorization"] != "***" || shown.GetGatewayLogRetentionDays() != 90 {
+		t.Fatalf("created = %v", shown)
+	}
+
+	// An app from before this change sends the whole server back.
+	old := proto.Clone(shown).(*agentsv1.MCPServer)
+	old.Name = "Never applied"
+	_, err := h.mcp.UpdateMCPServer(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerRequest{McpServer: old}))
+	wantCode(t, err, connect.CodeInvalidArgument)
+
+	edit := proto.Clone(shown).(*agentsv1.MCPServer)
+	edit.Name, edit.Headers = "Renamed", nil
+	moved := proto.Clone(edit).(*agentsv1.MCPServer)
+	moved.Url = strings.Replace(moved.Url, "127.0.0.1", "localhost", 1)
+	_, err = keep(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: moved, KeepHeaderKeys: []string{"Authorization"}})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	// The App tells this refusal from others by the name of the field.
+	if !strings.Contains(err.Error(), "keep_header_keys") {
+		t.Fatalf("refusal = %v", err)
+	}
+
+	answer, err := keep(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: edit, KeepHeaderKeys: []string{"Authorization"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer.GetName() != "Renamed" || answer.GetHeaders()["Authorization"] != "***" || answer.GetGatewayLogRetentionDays() != 90 {
+		t.Fatalf("answer = %v", answer)
+	}
+	if st := h.status(t, "secured"); st.GetState() != agentsv1.MCPServerStatus_STATE_CONNECTED {
+		t.Fatalf("the real server no longer accepts the kept header: %v", st)
+	}
+
+	oauth := oauthServer(h, "oa")
+	authorized := h.create(t, oauth)
+	authorized.Name = "Renamed OAuth"
+	authorized.Auth.Oauth2.ClientSecret = ""
+	other := proto.Clone(authorized).(*agentsv1.MCPServer)
+	other.Auth.Oauth2.TokenUrl += "-elsewhere"
+	_, err = keep(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: other, KeepOauthClientSecret: true})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	if !strings.Contains(err.Error(), "keep_oauth_client_secret") {
+		t.Fatalf("refusal = %v", err)
+	}
+	if _, err := keep(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: authorized, KeepOauthClientSecret: true}); err != nil {
+		t.Fatal(err)
+	}
+	start, err := h.mcp.StartMCPServerOAuth(ctx, connect.NewRequest(&agentsv1.StartMCPServerOAuthRequest{ServerId: "oa"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := browse(t, start.Msg.GetAuthorizationUrl()).Query().Get("mcp_oauth"); got != "success" {
+		t.Fatalf("the kept secret must still authorize, callback = %s", got)
+	}
 }
 
 // A server without UpdateMCPServerKeepingCredentials answers it as an unknown

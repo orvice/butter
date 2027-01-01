@@ -35,6 +35,8 @@ import (
 	linearsettingmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
 	linearstaterepo "go.orx.me/apps/butter/internal/repo/linearstate"
 	linearstatememory "go.orx.me/apps/butter/internal/repo/linearstate/memory"
+	mcpgatewayrepo "go.orx.me/apps/butter/internal/repo/mcpgateway"
+	mcpgatewaymemory "go.orx.me/apps/butter/internal/repo/mcpgateway/memory"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	mcpoauthmemory "go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
 	memoryconfigrepo "go.orx.me/apps/butter/internal/repo/memoryconfig"
@@ -85,6 +87,7 @@ type storage struct {
 	invRepo                invocation.Repository
 	wsRepo                 workspacerepo.Repository
 	oauthRepo              mcpoauthrepo.Repository
+	mcpGatewayRepo         mcpgatewayrepo.Repository
 	fileRepo               agentfile.Repository
 	skillRepo              skillrepo.Repository
 	oauthStateRepo         oauthstate.Repository
@@ -151,6 +154,7 @@ func newMemoryStorage(owner string) *storage {
 	st.invRepo = invocationmemory.New().WithOwner(owner)
 	st.wsRepo = workspacememory.New()
 	st.oauthRepo = mcpoauthmemory.New()
+	st.mcpGatewayRepo = mcpgatewaymemory.New()
 	st.fileRepo = agentfilememory.New()
 	st.skillRepo = skillmemory.New()
 	st.oauthStateRepo = oauthstatememory.New()

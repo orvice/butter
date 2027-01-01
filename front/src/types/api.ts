@@ -301,6 +301,8 @@ export interface MCPServer {
   eager_tools?: string[]
   metadata?: Record<string, string>
   timeout_seconds?: number
+  /** 1 to 365, or 0 for the default of 30. An update without it changes nothing. */
+  gateway_log_retention_days?: number
   auth?: MCPServerAuth
 }
 

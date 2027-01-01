@@ -29,6 +29,7 @@ import {
   Plane,
   Plug,
   Satellite,
+  ScrollText,
   Send,
   Server,
   Settings2,
@@ -83,6 +84,19 @@ const CONNECTION_SECTIONS: ManageSection[] = [
           'Configure workspace-scoped MCP endpoints and credentials.',
         to: '/mcp-servers',
         icon: Server,
+      },
+      {
+        title: 'MCP Gateway keys',
+        description:
+          'Let MCP clients use these servers with a key of their own.',
+        to: '/mcp-gateway-keys',
+        icon: KeyRound,
+      },
+      {
+        title: 'MCP Gateway log',
+        description: 'Review the tool calls that came through the gateway.',
+        to: '/mcp-gateway-log',
+        icon: ScrollText,
       },
       {
         title: 'Agent Files',

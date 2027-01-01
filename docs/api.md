@@ -26,7 +26,9 @@ POST https://butter.example.com/api/agents.v1.AgentService/StreamAgent
 ```
 
 REST-only endpoints (`/ping`, `/status`, `/a2a/*`, `/api/uploads/*`,
-`/api/workspaces/:workspace_id/mcp`) are documented separately below.
+`/api/workspaces/:workspace_id/mcp`,
+`/api/workspaces/:workspace_id/mcp-gateway/:server_id`) are documented separately
+below.
 
 ### Minimum app flow
 
@@ -489,7 +491,7 @@ If you received a `started.invocation_id`, you can also call
 All endpoints require Bearer token authentication except `GET /ping`,
 `OPTIONS` preflights, the MCP OAuth callback, the Telegram webhook callback,
 the daemon connector methods (which authenticate daemon credentials inside the
-connector), and the public `AuthService.Login` /
+connector), the [MCP Gateway](#mcp-gateway) (which takes only its own keys), and the public `AuthService.Login` /
 `AuthService.ListOAuthProviders` / `AuthService.BeginOAuthFlow` /
 `AuthService.CompleteOAuthFlow` RPCs.
 
@@ -522,6 +524,7 @@ The header is required for most methods on these app-facing services:
 | `AgentFileService` | Agent file spaces and files |
 | `SkillService` | Workspace Skills and Skill resources |
 | `MCPServerService` | Workspace MCP server config, status, OAuth, tool listing |
+| `MCPGatewayService` | Keys of the MCP Gateway, and the log of what was called with them |
 | `GlobalMCPServerService` | Global MCP presets and workspace installation |
 | `ModelProviderService` | Workspace model provider config |
 | `ModelGroupService` | Workspace model failover groups |
@@ -1722,6 +1725,167 @@ each existing Webhook step by its name and type when sending the step list.
 You can move it or replace its execution policy. Use Dashboard to add, remove,
 or configure a Webhook step or trigger.
 
+### MCP Gateway
+
+```
+POST   /api/workspaces/:workspace_id/mcp-gateway/:server_id
+DELETE /api/workspaces/:workspace_id/mcp-gateway/:server_id
+```
+
+Lets an MCP client such as Claude Code or Cursor use an MCP server of a workspace
+with a gateway key. Butter adds the server's own credentials, lets through only the
+tools that the key may use, and [records each call](#mcpgatewayservice). The client
+never sees the credentials. The reasons behind the design are in
+[ADR-0023](adr/0023-mcp-gateway.md).
+
+Each server has an address of its own and keeps its tool names. It has to belong to
+the workspace (install a global preset first) and to have the transport
+`MCP_SERVER_TRANSPORT_STREAMABLE_HTTP`. `:server_id` is the `id` of the
+[MCPServer](#mcpserver-object), percent-encoded if an older ID needs it. One with a
+`/` in it cannot be reached.
+
+#### Sending the key
+
+Owners and admins create keys with
+[`CreateMCPGatewayKey`](#createmcpgatewaykey) or in the dashboard. A client sends its
+key in either header:
+
+```
+Authorization: Bearer mgw_...
+X-MCP-Key: mgw_...
+```
+
+When `X-MCP-Key` is there, only it counts, even if it is wrong and the other one is
+right. Nothing but a gateway key works here, and a gateway key works nowhere else:
+sessions, the root token and API tokens are answered with `401`, also with
+`auth.allow_unauthenticated`. The answers have no CORS headers, so pages of other
+websites cannot read them.
+
+#### Configuring clients
+
+**Claude Code** ([documentation](https://code.claude.com/docs/en/mcp)):
+
+```bash
+claude mcp add --transport http butter-notion \
+  "https://butter.example.com/api/workspaces/<workspace_id>/mcp-gateway/notion" \
+  --header "Authorization: Bearer mgw_..."
+```
+
+This adds the server to the current project; `--scope user` adds it to all of yours.
+In a `.mcp.json` that a team shares, leave the key to an environment variable. The
+entry needs its `type`:
+
+```json
+{
+  "mcpServers": {
+    "butter-notion": {
+      "type": "http",
+      "url": "https://butter.example.com/api/workspaces/<workspace_id>/mcp-gateway/notion",
+      "headers": { "Authorization": "Bearer ${BUTTER_MCP_KEY}" }
+    }
+  }
+}
+```
+
+Prefer `Authorization` here: Claude Code reports a refused key as a failed
+connection, whereas it takes a `401` after any other header for a server to sign in
+to. It gives a server 60 seconds to begin an answer. For slower tools, set `timeout`
+(in milliseconds) in the entry, or `MCP_TIMEOUT`.
+
+**Cursor** ([documentation](https://cursor.com/docs/mcp)), in `~/.cursor/mcp.json`, or
+in `.cursor/mcp.json` for one project:
+
+```json
+{
+  "mcpServers": {
+    "butter-notion": {
+      "url": "https://butter.example.com/api/workspaces/<workspace_id>/mcp-gateway/notion",
+      "headers": { "Authorization": "Bearer mgw_..." }
+    }
+  }
+}
+```
+
+Cursor also replaces `${env:NAME}` in `headers`.
+
+Both clients were tried with both headers against Butter (Claude Code 2.1.358 and the
+Cursor CLI 2026.07.16): they connect, and Cursor listed only the tools that the key may
+use.
+
+#### What is passed on
+
+- **Requests**: `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`.
+- **Notifications**: `notifications/initialized`, `notifications/cancelled`,
+  `notifications/progress`, `notifications/roots/list_changed`.
+- **Responses** of the client to what the server asks during a call.
+- **`DELETE`** with an `Mcp-Session-Id`, which ends a session.
+
+Everything else is refused, `resources/*` and `prompts/*` included. So are batches,
+fields that are repeated, unknown to JSON-RPC or another spelling of a known one, text
+that is not valid UTF-8, calls without an `id`, and `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` headers that
+contradict the body.
+
+The server gets the message, its own credentials, and of the client's headers only
+`MCP-Protocol-Version`, `Mcp-Session-Id`, `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*`.
+A query in the client's address is dropped.
+
+In the answers, `tools/list` has only the tools that both the key and the server's
+`tool_filter` allow, and `initialize` and `server/discover` offer no capability but
+`tools`, without `listChanged`. Where the newer protocol says how long an answer may be
+cached, it becomes `cacheScope: "private"` and `ttlMs: 0`.
+
+#### Status codes
+
+Clients are told about a refusal in the way of their protocol. The newer one is
+version `2026-07-28` and later, named in the `MCP-Protocol-Version` header or in the
+message. Everything else counts as the older one, where a `404` would end the
+session.
+
+| Case | Newer | Older | JSON-RPC error |
+|------|-------|-------|----------------|
+| The key is missing, unknown, expired, revoked or of another workspace | 401 | 401 | none: `{"error":"invalid MCP gateway key"}` |
+| The key may not use the server, or there is none | 404 | 404 | `-32600` |
+| The message is not accepted | 400 | 400 | `-32700`, `-32600`, `-32602`, or `-32020` for a header that contradicts the body |
+| The message is larger than 4 MiB | 413 | 413 | `-32600` |
+| The method is not passed on | 404 | 200 | `-32601` |
+| The key may not use the tool, or there is none | 400 | 200 | `-32602` |
+| The server cannot be reached, takes too long, refuses its credentials, has another transport, or gives an answer that cannot be used | 200 | 200 | `-32603` |
+| The server answers 400 or 404 | as the server | as the server | the server's |
+| A notification or a response was taken | 202 | 202 | |
+| Any method but `POST` and `DELETE` | 405 | 405 | |
+| The server's `url` leads back to the gateway | 508 | 508 | |
+| Butter is starting or stopping, or cannot check the key | 503 | 503 | |
+
+- A message without an `id` has nothing to answer to. It is refused with `400`, and
+  with `502` if the server fails.
+- When an answer breaks off after it has begun, a stream ends with the JSON-RPC error as
+  its last event. A JSON answer, or a stream that is cut in the middle of an event, just
+  ends.
+- Of a `400` or `404` of the server, its JSON-RPC error is passed on, without the text if
+  that repeats a part of the `url`. Clients need these two: by the first they tell the
+  versions of the protocol apart, and the second ends a session.
+- The texts of `-32603` are Butter's own, and never what the server said: that can
+  repeat its `url` with a key in it. A server that has to be authorized again is
+  reported like this too, since a `401` would make clients try to sign in themselves.
+- `DELETE` answers `204`, `404` or `405` as the server does, `405` without an
+  `Mcp-Session-Id`, and `502` for anything else.
+
+#### Limits and times
+
+| What | Limit |
+|------|-------|
+| A message of the client | 4 MiB |
+| An answer, or one event of it, to anything but `tools/call` | 8 MiB |
+| A result of `tools/call` | none; it is passed on as it arrives |
+| A whole call, when the server has `timeout_seconds` | `timeout_seconds` |
+| A call without it | 5 minutes without any data |
+| The client, for its request and for taking each 32 KiB of an answer | 30 seconds |
+| An idle stream | a comment every 15 seconds keeps proxies from closing it |
+| When Butter stops | calls get 10 seconds to end |
+
+When a server of the older protocol drops the stream of an answer, the gateway fetches
+the rest with `Last-Event-ID`. The client keeps its one stream and sees no event IDs.
+
 ---
 
 ## RPC Endpoints
@@ -2886,6 +3050,12 @@ Removes exactly one resource.
 
 Manages MCP (Model Context Protocol) server configurations.
 
+Credentials are written and never read back. Every response of this service shows the
+values of `headers` and a `client_secret` that is set as `***`, to owners, admins and
+API tokens too; the names of the headers stay. To change a server without entering
+them again, use [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials).
+The `url` is shown in full, so do not put a secret there.
+
 #### ListMCPServers
 
 ```
@@ -2928,7 +3098,12 @@ POST /api/agents.v1.MCPServerService/CreateMCPServer
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `mcp_server` | MCPServer | MCP server to create |
+| `mcp_server` | MCPServer | MCP server to create. Its `id` must be 1 to 64 lower-case letters, digits and hyphens |
+
+An `id` that was made under an older rule stays valid. If an earlier server had the same
+`id`, [gateway keys](#mcpgatewayservice) that still name it lose that access: it was not
+given for the new one. `gateway_log_retention_days` from somebody who is neither owner
+nor admin is left out without an error.
 
 **Response:**
 
@@ -2948,7 +3123,9 @@ POST /api/agents.v1.MCPServerService/UpdateMCPServer
 |-------|------|-------------|
 | `mcp_server` | MCPServer | MCP server to update (whole-object replacement) |
 
-The request is whole-object replacement and carries only `mcp_server`: a header or client secret that the message omits is deleted. An installed Workspace preset is returned with its headers redacted (`***`) and its client secret empty, so a client must not send that view back through this call; it uses [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials) instead. A header or client secret of `***` is refused with `InvalidArgument`, by every call of `MCPServerService` and `GlobalMCPServerService` that stores a server. So are two header names that differ only in upper and lower case.
+The request is whole-object replacement and carries only `mcp_server`: a header or client secret that the message omits is deleted. Since reads show both as `***`, a client cannot send a server back as it got it; it uses [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials) instead. A header or client secret of `***` is refused with `InvalidArgument`, by every call of `MCPServerService` and `GlobalMCPServerService` that stores a server. So are two header names that differ only in upper and lower case.
+
+`gateway_log_retention_days` is the exception to the replacement: an update without it keeps what is stored, and so does one by somebody who is neither owner nor admin. Neither is an error.
 
 **Response:**
 
@@ -2970,9 +3147,9 @@ Like `UpdateMCPServer`, but names the stored credentials the message does not ca
 |-------|------|-------------|
 | `mcp_server` | MCPServer | MCP server to update (whole-object replacement apart from the kept credentials) |
 | `keep_header_keys` | string[] | Names of stored headers to keep when `mcp_server.headers` does not carry them. Each must be stored, and none may also be given a value in `headers`; otherwise the call is `InvalidArgument`. |
-| `keep_oauth_client_secret` | bool | Keep the stored OAuth client secret when `mcp_server.auth.oauth2.client_secret` is empty. Requires OAuth 2.0, an empty `client_secret` in the message and the same `client_id`, `token_url`, `authorization_url`, `authorization_server_url` and `resource_metadata_url` as the stored ones, otherwise `InvalidArgument`. |
+| `keep_oauth_client_secret` | bool | Keep the stored OAuth client secret. Requires OAuth 2.0, a `client_secret` in the message that is empty or `***`, and the same `client_id`, `token_url`, `authorization_url`, `authorization_server_url` and `resource_metadata_url` as the stored ones, otherwise `InvalidArgument`. |
 
-Neither can be kept when the server's [address](#mcpserver-object) changes, other than from `http` to `https` on the same host: the call is `InvalidArgument`, and the credentials have to be given again. Keep is never inferred from a mask or an empty value. The preset marker (`metadata["butter.global_mcp_preset_id"]`) is taken from the stored record, so an edit can neither strip nor forge it. The response is always redacted like a read.
+Neither can be kept when the server's [address](#mcpserver-object) changes, other than from `http` to `https` on the same host: the call is `InvalidArgument`, and the credentials have to be given again. Keep is never inferred from a mask or an empty value, and a header of `***` is refused here too: name it in `keep_header_keys` and leave it out of `headers`. The preset marker (`metadata["butter.global_mcp_preset_id"]`) is taken from the stored record, so an edit can neither strip nor forge it. The response is always redacted like a read.
 
 **Response:**
 
@@ -2994,7 +3171,7 @@ POST /api/agents.v1.MCPServerService/DeleteMCPServer
 
 **Response:** `{}`
 
-The server's OAuth connection is deleted with it. If the call fails, for example because an agent still uses the server, both stay.
+The server's OAuth connection is deleted with it. If the call fails, for example because an agent still uses the server, both stay. [Gateway keys](#mcpgatewayservice) go on naming the server, which is then answered like one that does not exist; a new server with the same `id` does not get their access.
 
 #### GetMCPServerStatus
 
@@ -3115,12 +3292,15 @@ Revokes and deletes the stored OAuth token for the server.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | Unique identifier within a workspace |
+| `id` | string | Unique identifier within a workspace, and part of the server's [MCP Gateway](#mcp-gateway) address. It cannot be changed |
 | `name` | string | Server name (required) |
 | `transport` | enum | `MCP_SERVER_TRANSPORT_STREAMABLE_HTTP`, `MCP_SERVER_TRANSPORT_SSE` |
 | `url` | string | URL for HTTP/SSE transports |
-| `headers` | map\<string,string\> | HTTP headers |
-| `tool_filter` | string[] | Allowlist of exposed tools |
+| `headers` | map\<string,string\> | HTTP headers. Values read as `***` |
+| `auth` | MCPServerAuth | How Butter signs in to the server. `auth.oauth2.client_secret` reads as `***` when it is set |
+| `timeout_seconds` | int32 | Time for a whole call to the server, by an agent or through the [MCP Gateway](#mcp-gateway). 0 = no such limit, except for the status check and the tool list, which then get 5 seconds |
+| `tool_filter` | string[] | Allowlist of exposed tools. Empty allows every tool |
+| `gateway_log_retention_days` | int32 (optional) | Days that the MCP Gateway keeps its records of calls to this server: 1 to 365, or 0 for the default of 30. A change applies to later calls. Only owners and admins may change it |
 | `eager_tools` | string[] | Tools (by the name the server reports) an agent with `mcp_tool_search` declares on the first turn; the rest are found with `search_tools`. Ignored while `mcp_tool_search` is off; entries must not be empty |
 | `metadata` | map\<string,string\> | Custom metadata |
 | `workspace_id` | string | Owning workspace |
@@ -3128,6 +3308,174 @@ Revokes and deletes the stored OAuth token for the server.
 The **address** of a server is the scheme, host and port of its `url`. Headers and OAuth tokens are sent there and nowhere else: Butter does not follow a redirect, or the message endpoint of an SSE server, to another address, except from `http` to `https` on the same host. Enter the address where the server really is. Errors (`MCPServerStatus.detail`, `ListMCPToolsResponse.errors`, failed tool calls) show the address instead of the `url`, which can have a key in its path or query; what a tool itself answers is passed on as it is. Unless `auth.oauth2.resource` is set, the authorization server is told the `url` without user information and query as the resource, so a key belongs in the query or a header rather than in the path.
 
 With the PostgreSQL backend, `url`, `headers`, `auth.oauth2.client_secret` and `auth.oauth2.resource` are stored encrypted. Those of the servers in an agent's own `mcp_servers` are not yet; refer to a server by `mcp_server_ids` instead. Should they become unreadable because the key is lost, the server is returned without them, its status says so, and they have to be entered again.
+
+---
+
+### MCPGatewayService
+
+Manages the keys with which MCP clients use the [MCP Gateway](#mcp-gateway), and reads
+the log of what they called. Requires `X-Workspace-ID`.
+
+Everybody in the workspace may list keys. The other methods need an owner or admin of the
+workspace, or a global admin: members get `permission_denied`, and API tokens
+`unauthenticated`.
+
+#### ListMCPGatewayKeys
+
+```
+POST /api/agents.v1.MCPGatewayService/ListMCPGatewayKeys
+```
+
+**Request:** `{}`
+
+**Response:** `{ "keys": MCPGatewayKey[] }`, newest first, with revoked and expired ones.
+
+#### CreateMCPGatewayKey
+
+```
+POST /api/agents.v1.MCPGatewayService/CreateMCPGatewayKey
+```
+
+Creates a key of the form `mgw_<48 hex chars>`. The hash is stored; the secret is
+returned **once**.
+
+```json
+{
+  "name": "claude-code on my laptop",
+  "grants": [
+    { "server_id": "notion", "tools": ["notion-search", "notion-fetch"] },
+    { "server_id": "docs", "all_tools": true }
+  ],
+  "expires_at": "2027-06-30T00:00:00Z"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | 1 to 100 characters, no control characters |
+| `grants` | MCPGatewayGrant[] | What the key may use, at most 100 servers. Without grants it may use nothing |
+| `expires_at` | timestamp | Optional, and in the future. Without it the key does not expire |
+
+**Response:** `{ "key": MCPGatewayKey, "secret": string }`
+
+#### UpdateMCPGatewayKey
+
+```
+POST /api/agents.v1.MCPGatewayService/UpdateMCPGatewayKey
+```
+
+Replaces all grants of a key; name and expiry cannot be changed. The next request with
+the key is held to the new ones. A revoked key is `not_found`.
+
+**Request:** `{ "id": "<key-id>", "grants": MCPGatewayGrant[] }`
+
+**Response:** `{ "key": MCPGatewayKey }`
+
+#### RevokeMCPGatewayKey
+
+```
+POST /api/agents.v1.MCPGatewayService/RevokeMCPGatewayKey
+```
+
+Revokes a key at once and for good. Revoking it again is no error.
+
+**Request:** `{ "id": "<key-id>" }`
+
+**Response:** `{ "key": MCPGatewayKey }` with `revoked: true`.
+
+#### ListMCPGatewayCalls
+
+```
+POST /api/agents.v1.MCPGatewayService/ListMCPGatewayCalls
+```
+
+**Request:** every filter is optional, and all that are set apply.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `key_id` | string | Calls with this key |
+| `server_id` | string | Calls to this server |
+| `tool` | string | Calls of this tool, by its exact name |
+| `result` | enum | Calls with this result |
+| `from` | timestamp | Calls that started at or after this time |
+| `to` | timestamp | Calls that started before this time |
+| `page_size` | int32 | 50 when not set, at most 200 |
+| `page_token` | string | `next_page_token` of the page before. Keep the filters the same |
+
+**Response:** `{ "calls": MCPGatewayCall[], "next_page_token": string }`, newest first.
+Calls that are recorded while you read neither repeat nor hide others.
+
+#### MCPGatewayKey Object
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Server-assigned identifier |
+| `name` | string | Label |
+| `prefix` | string | First 12 characters of the secret, to tell keys apart |
+| `grants` | MCPGatewayGrant[] | What the key may use |
+| `created_by` | string | User ID of who created it. Empty for the root token |
+| `created_at` | timestamp | |
+| `expires_at` | timestamp | Empty means the key does not expire |
+| `last_used_at` | timestamp | When the key was last accepted. It can lag behind by a minute |
+| `revoked` | bool | Revoked keys do not work any more |
+| `workspace_id` | string | Owning workspace |
+
+#### MCPGatewayGrant Object
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `server_id` | string | An MCP server of the workspace. Each may be named once |
+| `all_tools` | bool | Every tool of the server, those it gets later included |
+| `tools` | string[] | Tools by the names the server gives them, at most 500. Not together with `all_tools` |
+
+A grant with neither `all_tools` nor `tools` grants nothing, unlike an empty
+`tool_filter` of the server, which lets every tool through. Both apply. Names of tools
+are not checked with the server, which may be down. A server that does not exist is
+`invalid_argument`, also when the key named it before, so leave deleted ones out of an
+update.
+
+#### MCPGatewayCall Object
+
+One `tools/call` or `tools/list` with a valid key, refused ones included. What the server
+returned is not in it. It is written after the client has its answer, so it can take a
+moment to appear. A call leaves no record if Butter is killed or cannot reach its
+database, or if it did not come in one valid message, such as in a batch or with a name
+that is repeated.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | |
+| `started_at` | timestamp | |
+| `duration_ms` | int64 | |
+| `key_id`, `key_name` | string | The key, and its name at the time. They outlive the key |
+| `server_id` | string | The ID the client asked for, even if there is no such server |
+| `method` | string | `tools/call` or `tools/list` |
+| `tool` | string | Empty for `tools/list` |
+| `result` | enum | See below |
+| `error_code` | string | A short code for what went wrong, never the server's own words |
+| `arguments` | string | The arguments as JSON without secrets, cut to 4096 bytes |
+| `arguments_size` | int64 | Their length in bytes before |
+| `arguments_truncated` | bool | Whether they were cut. They may then not be valid JSON |
+| `expires_at` | timestamp | When the record is deleted, fixed when it was written |
+| `workspace_id` | string | Owning workspace |
+
+Secrets are found by name: the value of a field that is called something like
+`password`, `token`, `secret` or `api_key` becomes `[REDACTED]` as a whole. Known shapes
+of keys are also removed from other texts. **A secret in a field with another name, and
+in no known shape, stays in the log.**
+
+| `MCP_GATEWAY_CALL_RESULT_…` | Meaning | `error_code` |
+|-------|------|-------------|
+| `SUCCESS` | The server answered | |
+| `TOOL_ERROR` | The server answered with `isError` or a JSON-RPC error | `tool_error`, `http_400`, `http_404` |
+| `UPSTREAM_FAILURE` | There was no usable answer | `unreachable`, `timeout`, `needs_authorization`, `no_response`, `malformed_answer`, `too_large`, `redirect`, `http_<status>`, `unsupported_transport`, `internal` |
+| `DENIED` | Butter refused the call | `unknown_server`, `tool_not_allowed`, `method_not_allowed`, `invalid_request` |
+| `INPUT_REQUIRED` | The server asked for more input. The client's next attempt is a call of its own | |
+| `INTERRUPTED` | The client went away, or Butter stopped, before the call ended | `interrupted` |
+
+`needs_authorization` stands for every `401` and `403` of the server, and for an OAuth
+connection that somebody has to authorize again. A server that redirects to another
+address is `unreachable`: nothing is sent there.
 
 ---
 
@@ -3139,9 +3487,10 @@ authenticated user can install into their workspace. List and install do
 header if present, or from the request body for admin cross-workspace
 installs). Create / Update / Delete require role `admin`.
 
-For non-admin callers the `auth.oauth2.client_secret` field is zeroed in
-responses; the secret is still persisted server-side so the OAuth flow
-can complete when the preset is installed into a workspace.
+Callers who are not global admins see the values of `headers` and a
+`client_secret` that is set as `***`. The credentials are still there, and are
+copied when the preset is installed into a workspace. Global admins see them in
+full, because an update replaces the whole preset.
 
 #### ListGlobalMCPServers
 
@@ -3160,7 +3509,9 @@ POST /api/agents.v1.GlobalMCPServerService/CreateGlobalMCPServer
 ```
 
 **Request:** `{ "mcp_server": MCPServer }` — `workspace_id` on the body
-is ignored (presets are workspace-agnostic).
+is ignored (presets are workspace-agnostic). `mcp_server.id` must be 1 to 64
+lower-case letters, digits and hyphens; presets with an older `id` can still be
+updated and installed.
 
 **Response:** `{ "mcp_server": MCPServer }`
 
@@ -3202,8 +3553,12 @@ installs.
 | `id` | string | Preset id (required) |
 | `workspace_id` | string | Optional. Defaults to the `X-Workspace-ID` header. Admin only when it differs from the active workspace. |
 
-**Response:** `{ "mcp_server": MCPServer }` — workspace-scoped clone with
-`client_secret` redacted in the response.
+Installing a preset again replaces the server it was installed as, credentials
+included, but the workspace keeps its own `gateway_log_retention_days`. The first
+installation takes that of the preset.
+
+**Response:** `{ "mcp_server": MCPServer }` — workspace-scoped clone with header
+values and `client_secret` shown as `***`.
 
 ---
 
@@ -4993,8 +5348,8 @@ POST /api/agents.v1.WorkspaceService/DeleteWorkspace
 
 Permanently deletes a workspace with everything in it: members, agents,
 sessions and their messages, skills, files, automations and their runs,
-channels, connections with their credentials, model providers, invocations and
-API and daemon tokens, including what of it is in S3. Only an owner or a global
+channels, connections with their credentials, model providers, invocations, API and
+daemon tokens, and MCP Gateway keys and their log, including what of it is in S3. Only an owner or a global
 admin may. There is no way back.
 
 The workspace and its tokens are gone when the RPC returns, and usually all its

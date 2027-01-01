@@ -41,15 +41,27 @@ void main() {
       expect(s.headers, isEmpty);
     });
 
-    test('an ID cannot hold spaces and is trimmed', () {
+    test('a new ID fits the address of the MCP Gateway and is trimmed', () {
       final d = McpDraft.create()
-        ..id = 'a b'
         ..name = 'n'
         ..url = 'https://x.example';
-      expect(d.validateId(), isNotNull);
+      for (final bad in ['a b', 'Docs', 'a_b', 'a.b', 'é', 'a/b', 'a' * 65]) {
+        d.id = bad;
+        expect(d.validateId(), contains('lower-case'), reason: bad);
+      }
+      for (final good in ['a', 'docs-2', '-', 'a' * 64]) {
+        d.id = good;
+        expect(d.validateId(), isNull, reason: good);
+      }
       d.id = '  ok  ';
       expect(d.validateId(), isNull);
       expect(d.build().id, 'ok');
+    });
+
+    test('a server with an ID from before that rule stays editable', () {
+      final d = McpDraft.edit(_stored()..id = 'Old ID_1')..name = 'Renamed';
+      expect(d.firstError(), isNull);
+      expect(d.build().id, 'Old ID_1');
     });
 
     test('is dirty only once something is entered', () {
@@ -124,28 +136,29 @@ void main() {
     test('keep, replace and remove a stored header', () {
       final stored =
           _stored(type: MCPServerAuthType.MCP_SERVER_AUTH_TYPE_STATIC_HEADERS)
-            ..headers['Authorization'] = 'Bearer old'
-            ..headers['X-Keep'] = 'kept-value'
-            ..headers['X-Drop'] = 'gone';
+            ..headers['Authorization'] = '***'
+            ..headers['X-Keep'] = '***'
+            ..headers['X-Drop'] = '***';
       final d = McpDraft.edit(stored);
       expect(d.authKind, McpAuthKind.staticHeaders);
       final byKey = {for (final h in d.headers) h.key: h};
       byKey['Authorization']!.replacement = 'Bearer new';
       byKey['X-Drop']!.removed = true;
       expect(d.firstError(), isNull);
-      expect(d.build().headers, {
-        'Authorization': 'Bearer new',
-        'X-Keep': 'kept-value',
-      });
+      final save = d.buildSave();
+      expect(save.server.headers, {'Authorization': 'Bearer new'});
+      expect(save.keepHeaderKeys, ['X-Keep']);
     });
 
     test('an unchanged edit keeps every stored value and is not dirty', () {
       final stored = _stored(
         type: MCPServerAuthType.MCP_SERVER_AUTH_TYPE_STATIC_HEADERS,
-      )..headers['Authorization'] = 'Bearer old';
+      )..headers['Authorization'] = '***';
       final d = McpDraft.edit(stored);
       expect(d.dirty, isFalse);
-      expect(d.build(), stored);
+      final save = d.buildSave();
+      expect(save.keepHeaderKeys, ['Authorization']);
+      expect(save.server, stored.deepCopy()..headers.clear());
     });
 
     test('cleartext transport with credentials is flagged', () {
@@ -161,7 +174,7 @@ void main() {
       final s = _stored(type: MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2);
       s.auth.ensureOauth2()
         ..clientId = 'cid'
-        ..clientSecret = 'csecret'
+        ..clientSecret = '***'
         ..scopes.addAll(['read', 'write'])
         ..tokenUrl = 'https://as.example/token';
       return s;
@@ -181,13 +194,16 @@ void main() {
         final d = McpDraft.edit(oauthStored());
         expect(d.dynamicRegistration, isFalse);
         expect(d.hasStoredSecret, isTrue);
-        expect(d.build().auth.oauth2.clientSecret, 'csecret');
+        expect(d.buildSave().keepClientSecret, isTrue);
+        expect(d.build().auth.oauth2.clientSecret, '');
         d.secretEdit = SecretEdit.replace;
         expect(d.validateSecret(), isNotNull);
         d.newSecret = 'fresh';
         expect(d.validateSecret(), isNull);
+        expect(d.buildSave().keepClientSecret, isFalse);
         expect(d.build().auth.oauth2.clientSecret, 'fresh');
         d.secretEdit = SecretEdit.clear;
+        expect(d.buildSave().keepClientSecret, isFalse);
         expect(d.build().auth.oauth2.clientSecret, '');
         expect(d.build().auth.oauth2.clientId, 'cid');
       },
@@ -206,7 +222,9 @@ void main() {
     });
 
     test('the endpoint overrides must be absolute http(s) URLs', () {
-      final d = McpDraft.edit(oauthStored())..tokenUrl = 'ftp://as';
+      final d = McpDraft.edit(oauthStored())
+        ..secretEdit = SecretEdit.clear
+        ..tokenUrl = 'ftp://as';
       expect(d.firstError(), contains('http'));
       d.tokenUrl = '';
       expect(d.firstError(), isNull);
@@ -236,6 +254,14 @@ void main() {
       expect(s.auth.unknownFields.getField(98)?.varints.single.toInt(), 8);
     });
 
+    test('the log retention of the MCP Gateway is left to the server', () {
+      for (final days in [0, 90]) {
+        final d = McpDraft.edit(_stored()..gatewayLogRetentionDays = days)
+          ..name = 'Renamed';
+        expect(d.build().hasGatewayLogRetentionDays(), isFalse);
+      }
+    });
+
     test('the ID of a stored server cannot be changed', () {
       final d = McpDraft.edit(_stored())..id = 'other';
       expect(d.build().id, 'srv');
@@ -244,8 +270,8 @@ void main() {
 
   group('headers under every sign-in', () {
     MCPServer withHeaders(MCPServerAuthType type) => _stored(type: type)
-      ..headers['Authorization'] = 'Bearer old'
-      ..headers['X-Team'] = 'alpha';
+      ..headers['Authorization'] = '***'
+      ..headers['X-Team'] = '***';
 
     for (final type in [
       MCPServerAuthType.MCP_SERVER_AUTH_TYPE_NONE,
@@ -258,13 +284,11 @@ void main() {
         }
         final d = McpDraft.edit(stored)..name = 'Renamed';
         expect(d.firstError(), isNull);
-        final built = d.build();
-        expect(built.name, 'Renamed');
-        expect(built.headers, {
-          'Authorization': 'Bearer old',
-          'X-Team': 'alpha',
-        });
-        expect(built.auth.type, type);
+        final save = d.buildSave();
+        expect(save.server.name, 'Renamed');
+        expect(save.server.headers, isEmpty);
+        expect(save.keepHeaderKeys, ['Authorization', 'X-Team']);
+        expect(save.server.auth.type, type);
       });
     }
 
@@ -276,7 +300,8 @@ void main() {
       byKey['X-Team']!.removed = true;
       d.headers.add(McpHeaderRow.added(key: 'X-New', replacement: 'n'));
       expect(d.firstError(), isNull);
-      expect(d.build().headers, {'Authorization': 'Bearer old', 'X-New': 'n'});
+      expect(d.buildSave().keepHeaderKeys, ['Authorization']);
+      expect(d.build().headers, {'X-New': 'n'});
     });
 
     test('they are validated even when the sign-in is not Headers', () {
@@ -292,7 +317,7 @@ void main() {
       final d = McpDraft.edit(
         withHeaders(MCPServerAuthType.MCP_SERVER_AUTH_TYPE_STATIC_HEADERS),
       )..authKind = McpAuthKind.none;
-      expect(d.build().headers, hasLength(2));
+      expect(d.buildSave().keepHeaderKeys, hasLength(2));
       expect(d.discards(), isEmpty);
     });
 
@@ -309,31 +334,48 @@ void main() {
     });
   });
 
-  group('installed presets keep what they hide', () {
+  group('stored credentials are kept by name', () {
     MCPServer hidden({bool oauth = true}) {
       final s = _stored(
         type: oauth
             ? MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2
             : MCPServerAuthType.MCP_SERVER_AUTH_TYPE_STATIC_HEADERS,
       );
-      s.metadata[mcpPresetMetadataKey] = 'preset-x';
       s.headers['Authorization'] = '***';
       s.headers['X-Team'] = '***';
-      if (oauth) s.ensureAuth().ensureOauth2().clientId = 'cid';
+      if (oauth) {
+        s.ensureAuth().ensureOauth2()
+          ..clientId = 'cid'
+          ..clientSecret = '***'
+          ..tokenUrl = 'https://as.example/token';
+      }
       return s;
     }
 
-    test('are recognised by the marker and their credentials', () {
-      expect(isInstalledPreset(hidden()), isTrue);
-      expect(mcpHidesCredentials(hidden()), isTrue);
-      expect(mcpHidesCredentials(_stored()), isFalse);
-      final plain = _stored()..metadata[mcpPresetMetadataKey] = 'p';
-      expect(mcpHidesCredentials(plain), isFalse);
+    test('an installed preset is recognised by its marker', () {
+      expect(isInstalledPreset(_stored()), isFalse);
       expect(
-        mcpHidesCredentials(_stored()..headers['A'] = 'b'),
-        isFalse,
-        reason: 'an ordinary server returns what it stores',
+        isInstalledPreset(_stored()..metadata[mcpPresetMetadataKey] = 'p'),
+        isTrue,
       );
+    });
+
+    test('an older server hides the secret of a preset as empty: it is still '
+        'kept, where an ordinary server has none', () {
+      final plain = hidden()..headers.clear();
+      plain.auth.oauth2.clearClientSecret();
+      expect(McpDraft.edit(plain).hasStoredSecret, isFalse);
+      expect(McpDraft.edit(plain).needsKeep, isFalse);
+
+      final preset = plain.deepCopy()..metadata[mcpPresetMetadataKey] = 'p';
+      final d = McpDraft.edit(preset)..name = 'Renamed';
+      expect(d.hasStoredSecret, isTrue);
+      expect(d.mayHaveSecret, isTrue);
+      expect(d.buildSave().keepClientSecret, isTrue);
+
+      preset.auth.oauth2.clientSecret = '***';
+      expect(McpDraft.edit(preset).hasStoredSecret, isTrue);
+      expect(McpDraft.edit(preset).mayHaveSecret, isFalse);
     });
 
     test('a name-only edit sends no mask and names every kept credential', () {
@@ -345,9 +387,44 @@ void main() {
       expect(save.keepHeaderKeys, unorderedEquals(['Authorization', 'X-Team']));
       expect(save.keepClientSecret, isTrue);
       expect(save.server.auth.oauth2.clientSecret, '');
-      expect(save.server.metadata[mcpPresetMetadataKey], 'preset-x');
-      expect(save.server.writeToBuffer().toString(), isNot(contains('***')));
+      expect(save.server.toString(), isNot(contains('***')));
       expect(d.discards(), isEmpty);
+    });
+
+    test('a mask is never sent, whatever the edit', () {
+      // A sign-in other than OAuth cannot keep a client secret that is stored
+      // beside it, so saving says that it goes.
+      final unused = hidden()
+        ..auth.type = MCPServerAuthType.MCP_SERVER_AUTH_TYPE_NONE;
+      final d = McpDraft.edit(unused)..name = 'Renamed';
+      expect(d.discards().single, contains('client secret'));
+      for (final draft in [
+        d,
+        McpDraft.edit(hidden())..authKind = McpAuthKind.none,
+        McpDraft.edit(hidden())..authKind = McpAuthKind.staticHeaders,
+        McpDraft.edit(hidden())..dynamicRegistration = true,
+        McpDraft.edit(hidden())..secretEdit = SecretEdit.clear,
+      ]) {
+        expect(draft.build().toString(), isNot(contains('***')));
+        // The server would refuse to keep a secret that nothing uses.
+        expect(draft.buildSave().keepClientSecret, isFalse);
+      }
+    });
+
+    test('a header is kept under its exact stored name', () {
+      final d = McpDraft.edit(_stored()..headers[' X-Team'] = '***');
+      expect(d.firstError(), isNull);
+      expect(d.buildSave().keepHeaderKeys, [' X-Team']);
+    });
+
+    test('a mask that is typed is refused', () {
+      final header = McpDraft.edit(hidden());
+      header.headers.first.replacement = ' *** ';
+      expect(header.firstError(), contains('not shown'));
+      final secret = McpDraft.edit(hidden())
+        ..secretEdit = SecretEdit.replace
+        ..newSecret = '***';
+      expect(secret.firstError(), contains('not shown'));
     });
 
     test('needsKeep always agrees with the keep fields of the save', () {
@@ -365,7 +442,10 @@ void main() {
       }
       agrees(replaced);
       expect(replaced.needsKeep, isFalse);
-      agrees(McpDraft.edit(_stored()..headers['A'] = 'b'));
+      agrees(McpDraft.edit(_stored()));
+      final secretOnly = McpDraft.edit(hidden()..headers.clear());
+      agrees(secretOnly);
+      expect(secretOnly.needsKeep, isTrue);
       expect(McpDraft.create().needsKeep, isFalse);
     });
 
@@ -382,7 +462,7 @@ void main() {
 
     test('a replaced or cleared client secret is explicit', () {
       final d = McpDraft.edit(hidden());
-      expect(d.hasStoredSecret, isTrue, reason: 'one may exist, unseen');
+      expect(d.hasStoredSecret, isTrue);
       d.secretEdit = SecretEdit.replace;
       d.newSecret = 'fresh';
       var save = d.buildSave();
@@ -407,15 +487,73 @@ void main() {
     test('name, filter, timeout and endpoints edit with credentials kept', () {
       final d = McpDraft.edit(hidden(oauth: false))
         ..name = 'Renamed'
-        ..url = 'https://other.example/mcp'
+        ..url = 'https://MCP.example.com:443/v2/mcp'
         ..toolFilter = 'echo'
         ..timeout = '30';
+      expect(d.firstError(), isNull, reason: 'it is the same address');
       final save = d.buildSave();
-      expect(save.server.url, 'https://other.example/mcp');
+      expect(save.server.url, 'https://MCP.example.com:443/v2/mcp');
       expect(save.server.toolFilter, ['echo']);
       expect(save.server.timeoutSeconds, 30);
       expect(save.keepHeaderKeys, hasLength(2));
       expect(save.keepClientSecret, isFalse);
+    });
+
+    test('another address needs every credential again', () {
+      for (final (from, to, kept) in [
+        ('https://a.example/mcp', 'https://b.example/mcp', false),
+        ('https://a.example/mcp', 'https://a.example:8443/mcp', false),
+        ('https://a.example/mcp', 'http://a.example/mcp', false),
+        ('http://a.example/mcp', 'https://a.example/mcp', true),
+        ('http://a.example:81/mcp', 'https://a.example:81/mcp', true),
+        ('http://a.example:81/mcp', 'https://a.example/mcp', false),
+      ]) {
+        final d = McpDraft.edit(hidden()..url = from)..url = to;
+        final reason = '$from to $to';
+        if (kept) {
+          expect(d.firstError(), isNull, reason: reason);
+          continue;
+        }
+        expect(d.firstError(), contains('"Authorization"'), reason: reason);
+        expect(d.validateSecret(), contains('enter it again'), reason: reason);
+        for (final h in d.headers) {
+          h.replacement = 'again';
+        }
+        d
+          ..secretEdit = SecretEdit.replace
+          ..newSecret = 'again';
+        expect(d.firstError(), isNull, reason: reason);
+      }
+    });
+
+    test('a URL that is not valid yet asks for no credential', () {
+      for (final url in ['', 'ftp://b.example', 'https://']) {
+        final d = McpDraft.edit(hidden())..url = url;
+        expect(d.firstError(), contains('URL'), reason: url);
+        expect(d.headers.map(d.validateHeaderValue), everyElement(isNull));
+        expect(d.validateSecret(), isNull, reason: url);
+      }
+    });
+
+    test('another OAuth endpoint needs the client secret again', () {
+      for (final change in <void Function(McpDraft)>[
+        (d) => d.tokenUrl = 'https://other.example/token',
+        (d) => d.tokenUrl = '',
+        (d) => d.authorizationUrl = 'https://other.example/authorize',
+        (d) => d.authorizationServerUrl = 'https://other.example',
+        (d) => d.resourceMetadataUrl = 'https://other.example/meta',
+      ]) {
+        final d = McpDraft.edit(hidden());
+        change(d);
+        expect(d.firstError(), contains('OAuth addresses'));
+        d.secretEdit = SecretEdit.clear;
+        expect(d.firstError(), isNull, reason: 'the headers are not affected');
+      }
+      // The scopes and the resource do not say where the secret goes.
+      final d = McpDraft.edit(hidden())
+        ..scopes = 'read'
+        ..resource = 'https://other.example/mcp';
+      expect(d.firstError(), isNull);
     });
 
     test(
@@ -429,30 +567,16 @@ void main() {
         expect(dynamicRegistration.buildSave().keepClientSecret, isFalse);
       },
     );
-
-    test('an ordinary server still sends and keeps its own values', () {
-      final stored = _stored(
-        type: MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2,
-      )..headers['X'] = 'real';
-      stored.auth.ensureOauth2()
-        ..clientId = 'cid'
-        ..clientSecret = 'csecret';
-      final save = (McpDraft.edit(stored)..name = 'n2').buildSave();
-      expect(save.keepHeaderKeys, isEmpty);
-      expect(save.keepClientSecret, isFalse);
-      expect(save.server.headers, {'X': 'real'});
-      expect(save.server.auth.oauth2.clientSecret, 'csecret');
-    });
   });
 
   group('credential-destructive changes name their target', () {
     test('only discarding edits ask; ordinary ones do not', () {
       final stored = _stored(
         type: MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2,
-      )..headers['X-Key'] = 'real';
+      )..headers['X-Key'] = '***';
       stored.auth.ensureOauth2()
         ..clientId = 'cid'
-        ..clientSecret = 'csecret';
+        ..clientSecret = '***';
 
       expect((McpDraft.edit(stored)..name = 'n').discards(), isEmpty);
       expect(
@@ -481,10 +605,10 @@ void main() {
     test('typed secrets are forgotten once submitted, replacements remain', () {
       final stored = _stored(
         type: MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2,
-      )..headers['X-Key'] = 'real';
+      )..headers['X-Key'] = '***';
       stored.auth.ensureOauth2()
         ..clientId = 'cid'
-        ..clientSecret = 'csecret';
+        ..clientSecret = '***';
       final d = McpDraft.edit(stored)
         ..secretEdit = SecretEdit.replace
         ..newSecret = 'typed-secret'

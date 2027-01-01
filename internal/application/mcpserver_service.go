@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
+	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
@@ -29,6 +31,13 @@ type MCPServerServiceServer struct {
 	runtime      ConfigRuntime
 	oauthService *mcpoauth.Service
 	httpFactory  internalagent.MCPHTTPClientFactory
+	wsRepo       workspacerepo.Repository
+	gatewayKeys  gatewayKeyCleaner
+}
+
+// gatewayKeyCleaner takes a server out of the gateway keys of its workspace.
+type gatewayKeyCleaner interface {
+	RemoveServer(ctx context.Context, workspaceID, serverID string) error
 }
 
 const globalMCPPresetMetadataKey = "butter.global_mcp_preset_id"
@@ -39,6 +48,17 @@ func NewMCPServerServiceServer(repo configrepo.MCPServerRepository) *MCPServerSe
 
 func (s *MCPServerServiceServer) SetRuntime(runtime ConfigRuntime) {
 	s.runtime = runtime
+}
+
+// SetWorkspaceRepo wires workspace memberships: only owners and admins may change
+// how long the MCP Gateway keeps its records.
+func (s *MCPServerServiceServer) SetWorkspaceRepo(repo workspacerepo.Repository) { s.wsRepo = repo }
+
+// SetGatewayKeys wires the keys that may name a server.
+func (s *MCPServerServiceServer) SetGatewayKeys(keys gatewayKeyCleaner) { s.gatewayKeys = keys }
+
+func (s *MCPServerServiceServer) managesWorkspace(ctx context.Context, workspaceID string) bool {
+	return requireWorkspaceManageRole(ctx, s.wsRepo, workspaceID, "mcp_server") == nil
 }
 
 func (s *MCPServerServiceServer) SetOAuthService(service *mcpoauth.Service) {
@@ -67,6 +87,9 @@ func validateMCPServerConfig(server *agentsv1.MCPServer) error {
 			return connectx.InvalidArgument(fmt.Sprintf("mcp_server.eager_tools[%d]", i), "tool name must not be empty")
 		}
 	}
+	if days := server.GetGatewayLogRetentionDays(); days < 0 || days > 365 {
+		return connectx.InvalidArgument("mcp_server.gateway_log_retention_days", "must be from 1 to 365, or 0 for the default")
+	}
 	authType := mcpoauth.AuthType(server)
 	if authType != agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_OAUTH2 {
 		return nil
@@ -91,6 +114,17 @@ func validateMCPServerConfig(server *agentsv1.MCPServer) error {
 		if err := validateHTTPURL(field, value); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+var newMCPServerID = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
+
+// validateNewMCPServerID keeps IDs fit for the address of the MCP Gateway. Servers
+// that have another one stay as they are.
+func validateNewMCPServerID(id string) error {
+	if !newMCPServerID.MatchString(id) {
+		return connectx.InvalidArgument("mcp_server.id", "must be 1 to 64 lower-case letters, digits and hyphens")
 	}
 	return nil
 }
@@ -147,7 +181,11 @@ func (s *MCPServerServiceServer) ListMCPServers(ctx context.Context, _ *connect.
 	if err != nil {
 		return nil, toConnectError(err)
 	}
-	return connect.NewResponse(&agentsv1.ListMCPServersResponse{McpServers: redactInstalledGlobalMCPSecrets(servers)}), nil
+	shown := make([]*agentsv1.MCPServer, 0, len(servers))
+	for _, server := range servers {
+		shown = append(shown, hideMCPCredentials(server))
+	}
+	return connect.NewResponse(&agentsv1.ListMCPServersResponse{McpServers: shown}), nil
 }
 
 func (s *MCPServerServiceServer) GetMCPServer(ctx context.Context, req *connect.Request[agentsv1.GetMCPServerRequest]) (*connect.Response[agentsv1.GetMCPServerResponse], error) {
@@ -159,7 +197,7 @@ func (s *MCPServerServiceServer) GetMCPServer(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, toConnectError(err)
 	}
-	return connect.NewResponse(&agentsv1.GetMCPServerResponse{McpServer: redactInstalledGlobalMCPSecret(m)}), nil
+	return connect.NewResponse(&agentsv1.GetMCPServerResponse{McpServer: hideMCPCredentials(m)}), nil
 }
 
 func MarkInstalledGlobalMCPPreset(server *agentsv1.MCPServer, presetID string) {
@@ -172,33 +210,24 @@ func MarkInstalledGlobalMCPPreset(server *agentsv1.MCPServer, presetID string) {
 	server.Metadata[globalMCPPresetMetadataKey] = presetID
 }
 
-func redactInstalledGlobalMCPSecrets(servers []*agentsv1.MCPServer) []*agentsv1.MCPServer {
-	out := make([]*agentsv1.MCPServer, 0, len(servers))
-	for _, server := range servers {
-		out = append(out, redactInstalledGlobalMCPSecret(server))
-	}
-	return out
-}
-
-// redactedHeaderValue replaces secret-bearing header values returned to
-// installed-preset consumers. Header keys are kept so users can still see
-// which headers the preset configures.
+// redactedHeaderValue stands for a stored credential in what the API returns. The
+// names of headers stay, so users see what is configured.
 const redactedHeaderValue = "***"
 
-func redactInstalledGlobalMCPSecret(server *agentsv1.MCPServer) *agentsv1.MCPServer {
-	if server == nil || server.GetMetadata()[globalMCPPresetMetadataKey] == "" {
-		return server
+// hideMCPCredentials returns the server as the API shows it: nobody reads a stored
+// credential back, whatever their role, since with it they could go to the server
+// past the MCP Gateway. A client_secret is shown as ***, not as empty: older apps
+// send the whole server back, and would delete the secret.
+func hideMCPCredentials(server *agentsv1.MCPServer) *agentsv1.MCPServer {
+	if server == nil {
+		return nil
 	}
 	clone := proto.Clone(server).(*agentsv1.MCPServer)
-	if oauth := clone.GetAuth().GetOauth2(); oauth != nil {
-		oauth.ClientSecret = ""
+	if oauth := clone.GetAuth().GetOauth2(); oauth.GetClientSecret() != "" {
+		oauth.ClientSecret = redactedHeaderValue
 	}
-	// STATIC_HEADERS auth puts secrets directly in the headers map (e.g.
-	// "Authorization: Bearer …"). The OAuth2 client_secret was already
-	// covered above; mask the headers map too so installed presets do not
-	// leak whatever the admin set on the global record.
-	for k := range clone.Headers {
-		clone.Headers[k] = redactedHeaderValue
+	for name := range clone.Headers {
+		clone.Headers[name] = redactedHeaderValue
 	}
 	return clone
 }
@@ -208,24 +237,39 @@ func (s *MCPServerServiceServer) CreateMCPServer(ctx context.Context, req *conne
 	if err != nil {
 		return nil, err
 	}
-	if err := validateMCPServerInput(req.Msg.GetMcpServer()); err != nil {
+	server := req.Msg.GetMcpServer()
+	if err := validateMCPServerInput(server); err != nil {
 		return nil, err
 	}
+	if err := validateNewMCPServerID(server.GetId()); err != nil {
+		return nil, err
+	}
+	if server.GatewayLogRetentionDays != nil && !s.managesWorkspace(ctx, wsID) {
+		server.GatewayLogRetentionDays = nil
+	}
+	m, err := s.create(ctx, wsID, server)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentsv1.CreateMCPServerResponse{McpServer: hideMCPCredentials(m)}), nil
+}
+
+// create stores a new server. Presets keep the ID they have, and come with the
+// retention that a global admin chose.
+func (s *MCPServerServiceServer) create(ctx context.Context, wsID string, server *agentsv1.MCPServer) (*agentsv1.MCPServer, error) {
 	logger := log.FromContext(ctx)
 	logger.Info("creating mcp server",
 		"workspace_id", wsID,
-		"name", req.Msg.GetMcpServer().GetName(),
-		"transport", req.Msg.GetMcpServer().GetTransport().String(),
+		"name", server.GetName(),
+		"transport", server.GetTransport().String(),
 	)
 	m, err := mutateWithRuntime(
 		func() (*agentsv1.MCPServer, error) {
-			m, err := s.repo.CreateMCPServer(ctx, wsID, req.Msg.GetMcpServer())
-			if err != nil || s.oauthService == nil {
-				return m, err
+			m, err := s.repo.CreateMCPServer(ctx, wsID, server)
+			if err != nil {
+				return nil, err
 			}
-			// A user can finish an authorization after its server was deleted. It was not
-			// for this one.
-			if err := s.oauthService.Disconnect(ctx, wsID, m.GetId()); err != nil {
+			if err := s.endEarlierAccess(ctx, wsID, m.GetId()); err != nil {
 				return nil, errors.Join(err, s.repo.DeleteMCPServer(ctx, wsID, m.GetId()))
 			}
 			return m, nil
@@ -234,18 +278,34 @@ func (s *MCPServerServiceServer) CreateMCPServer(ctx context.Context, req *conne
 			return s.reloadRuntime(ctx)
 		},
 		func() error {
-			if err := s.repo.DeleteMCPServer(ctx, wsID, req.Msg.GetMcpServer().GetId()); err != nil {
+			if err := s.repo.DeleteMCPServer(ctx, wsID, server.GetId()); err != nil {
 				return err
 			}
 			return s.reloadRuntime(ctx)
 		},
 	)
 	if err != nil {
-		logger.Error("create mcp server failed", "workspace_id", wsID, "name", req.Msg.GetMcpServer().GetName(), "err", err)
+		logger.Error("create mcp server failed", "workspace_id", wsID, "name", server.GetName(), "err", err)
 		return nil, toConnectError(err)
 	}
 	logger.Info("mcp server created", "workspace_id", wsID, "id", m.GetId(), "name", m.GetName())
-	return connect.NewResponse(&agentsv1.CreateMCPServerResponse{McpServer: m}), nil
+	return m, nil
+}
+
+// endEarlierAccess ends what was given for an earlier server with the ID of one
+// that was just created, for which it was not meant: an authorization that a user
+// finished after that server was deleted, and the grants of gateway keys. The ID
+// was free a moment ago, so nothing there is for the new server.
+func (s *MCPServerServiceServer) endEarlierAccess(ctx context.Context, wsID, id string) error {
+	if s.oauthService != nil {
+		if err := s.oauthService.Disconnect(ctx, wsID, id); err != nil {
+			return err
+		}
+	}
+	if s.gatewayKeys != nil {
+		return s.gatewayKeys.RemoveServer(ctx, wsID, id)
+	}
+	return nil
 }
 
 func (s *MCPServerServiceServer) UpdateMCPServer(ctx context.Context, req *connect.Request[agentsv1.UpdateMCPServerRequest]) (*connect.Response[agentsv1.UpdateMCPServerResponse], error) {
@@ -260,7 +320,7 @@ func (s *MCPServerServiceServer) UpdateMCPServer(ctx context.Context, req *conne
 	if err != nil {
 		return nil, toConnectError(err)
 	}
-	m, err := s.applyMCPServerUpdate(ctx, wsID, prev, req.Msg.GetMcpServer(), false)
+	m, err := s.applyMCPServerUpdate(ctx, wsID, prev, req.Msg.GetMcpServer())
 	if err != nil {
 		return nil, err
 	}
@@ -277,6 +337,11 @@ func (s *MCPServerServiceServer) UpdateMCPServerKeepingCredentials(ctx context.C
 	if err != nil {
 		return nil, err
 	}
+	if oauth := req.Msg.GetMcpServer().GetAuth().GetOauth2(); req.Msg.GetKeepOauthClientSecret() && oauth.GetClientSecret() == redactedHeaderValue {
+		// The caller sends the server back as it was shown, and says in so many
+		// words that it does not mean to change the secret.
+		oauth.ClientSecret = ""
+	}
 	if err := validateMCPServerInput(req.Msg.GetMcpServer()); err != nil {
 		return nil, err
 	}
@@ -291,7 +356,7 @@ func (s *MCPServerServiceServer) UpdateMCPServerKeepingCredentials(ctx context.C
 	if err := validateMCPServerConfig(next); err != nil {
 		return nil, err
 	}
-	m, err := s.applyMCPServerUpdate(ctx, wsID, prev, next, true)
+	m, err := s.applyMCPServerUpdate(ctx, wsID, prev, next)
 	if err != nil {
 		return nil, err
 	}
@@ -299,11 +364,16 @@ func (s *MCPServerServiceServer) UpdateMCPServerKeepingCredentials(ctx context.C
 }
 
 // applyMCPServerUpdate stores next over prev and reloads the runtime, undoing
-// the store when the reload fails. With redact the result hides credentials the
-// way reads of an installed preset do.
-func (s *MCPServerServiceServer) applyMCPServerUpdate(ctx context.Context, wsID string, prev, next *agentsv1.MCPServer, redact bool) (*agentsv1.MCPServer, error) {
+// the store when the reload fails.
+func (s *MCPServerServiceServer) applyMCPServerUpdate(ctx context.Context, wsID string, prev, next *agentsv1.MCPServer) (*agentsv1.MCPServer, error) {
 	logger := log.FromContext(ctx)
-	logger.Info("updating mcp server", "workspace_id", wsID, "id", next.GetId(), "name", next.GetName(), "keeps_credentials", redact)
+	// Who could shorten the retention could shorten the record of their own calls.
+	if next.GatewayLogRetentionDays == nil ||
+		next.GetGatewayLogRetentionDays() != prev.GetGatewayLogRetentionDays() && !s.managesWorkspace(ctx, wsID) {
+		next = proto.Clone(next).(*agentsv1.MCPServer)
+		next.GatewayLogRetentionDays = prev.GatewayLogRetentionDays
+	}
+	logger.Info("updating mcp server", "workspace_id", wsID, "id", next.GetId(), "name", next.GetName())
 	m, err := mutateWithRuntime(
 		func() (*agentsv1.MCPServer, error) {
 			return s.repo.UpdateMCPServer(ctx, wsID, next)
@@ -323,12 +393,7 @@ func (s *MCPServerServiceServer) applyMCPServerUpdate(ctx context.Context, wsID 
 		return nil, toConnectError(err)
 	}
 	logger.Info("mcp server updated", "workspace_id", wsID, "id", m.GetId(), "name", m.GetName())
-	if redact {
-		// The caller asked to keep credentials it cannot read, so it must
-		// not be handed them back by the response either.
-		m = redactStoredMCPCredentials(m)
-	}
-	return m, nil
+	return hideMCPCredentials(m), nil
 }
 
 // keepStoredMCPCredentials builds the server an update stores when it keeps
@@ -402,12 +467,6 @@ func sameOAuthEndpoints(a, b *agentsv1.MCPServerOAuth2Config) bool {
 		a.GetResourceMetadataUrl() == b.GetResourceMetadataUrl()
 }
 
-// redactStoredMCPCredentials hides header values and the OAuth client secret
-// the way reads of an installed preset do, whether or not the server is one.
-func redactStoredMCPCredentials(server *agentsv1.MCPServer) *agentsv1.MCPServer {
-	return mcpServerForResponseClone(server, true)
-}
-
 func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *connect.Request[agentsv1.DeleteMCPServerRequest]) (*connect.Response[agentsv1.DeleteMCPServerResponse], error) {
 	wsID, err := requireWorkspace(ctx)
 	if err != nil {
@@ -442,6 +501,13 @@ func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *conne
 	if err != nil {
 		logger.Error("delete mcp server failed", "workspace_id", wsID, "id", req.Msg.GetId(), "err", err)
 		return nil, toConnectError(err)
+	}
+	if s.gatewayKeys != nil {
+		// Only now, since a deletion that is undone must not cost the keys their
+		// access. What is left after a failure ends when a server takes the ID.
+		if err := s.gatewayKeys.RemoveServer(ctx, wsID, req.Msg.GetId()); err != nil {
+			logger.Warn("gateway keys still name a deleted mcp server", "workspace_id", wsID, "id", req.Msg.GetId(), "err", err)
+		}
 	}
 	logger.Info("mcp server deleted", "workspace_id", wsID, "id", req.Msg.GetId(), "name", prev.GetName())
 	return connect.NewResponse(&agentsv1.DeleteMCPServerResponse{}), nil

@@ -176,6 +176,110 @@ void main() {
     expect(stored.headers['Authorization'], 'Bearer very-secret-token');
   });
 
+  testWidgets('moving a server to another address asks for its credentials '
+      'again before anything is sent', (tester) async {
+    final h = await signedIn(
+      tester,
+      seed: (s) => s.seed('alpha', headerServer('a1')),
+    );
+    await openDetail(tester, h, 'a1');
+    await tapScreen(tester, find.byKey(const Key('edit-mcp')));
+    await enter(tester, const Key('mcp-url'), 'https://new.example.com/mcp');
+    expect(find.text('Value kept (hidden)'), findsNothing);
+    await tapScreen(tester, find.byKey(const Key('save-mcp')));
+    // Beside the header and beside Save.
+    expect(find.textContaining('enter it again'), findsNWidgets(2));
+    expect(h.server.writes, 0);
+
+    await tapScreen(tester, find.byKey(const Key('header-replace-0')));
+    await enter(tester, const Key('header-value-0'), 'Bearer new-token');
+    await tapReal(tester, find.byKey(const Key('save-mcp')));
+    await waitFor(tester, () => h.server.count('UpdateMCPServer') == 1);
+    final stored = h.server.servers['alpha']!['a1']!;
+    expect(stored.url, 'https://new.example.com/mcp');
+    expect(stored.headers, {'Authorization': 'Bearer new-token'});
+  });
+
+  testWidgets('another client ID or OAuth endpoint asks for the client secret '
+      'again before anything is sent', (tester) async {
+    final secured = oauthServer('a1');
+    secured.auth.oauth2
+      ..clientId = 'cid'
+      ..clientSecret = 'stored-secret';
+    final h = await signedIn(tester, seed: (s) => s.seed('alpha', secured));
+    await openDetail(tester, h, 'a1');
+    await tapScreen(tester, find.byKey(const Key('edit-mcp')));
+    await enter(tester, const Key('mcp-client-id'), 'other');
+    expect(find.textContaining('belongs to its client ID'), findsOneWidget);
+    await enter(tester, const Key('mcp-client-id'), 'cid');
+    expect(find.textContaining('belongs to its client ID'), findsNothing);
+
+    await tapScreen(tester, find.text('Advanced endpoints'));
+    await tester.pumpAndSettle();
+    await enter(tester, const Key('mcp-token-url'), 'https://as.example/token');
+    expect(find.textContaining('enter it again'), findsOneWidget);
+    await tapScreen(tester, find.byKey(const Key('save-mcp')));
+    // Beside the secret and beside Save.
+    expect(find.textContaining('enter it again'), findsNWidgets(2));
+    expect(h.server.writes, 0);
+  });
+
+  testWidgets('the page of a server says that its credentials are not shown', (
+    tester,
+  ) async {
+    final secured = oauthServer('a2');
+    secured.auth.oauth2
+      ..clientId = 'cid'
+      ..clientSecret = 'stored-secret';
+    final h = await signedIn(
+      tester,
+      seed: (s) {
+        s.seed('alpha', headerServer('a1'));
+        s.seed('alpha', secured);
+        s.seed('alpha', server('a3'));
+      },
+    );
+    for (final (id, found) in [
+      ('a1', findsOneWidget),
+      ('a2', findsOneWidget),
+      ('a3', findsNothing),
+    ]) {
+      await openDetail(tester, h, id);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Stored credentials are never shown'),
+        found,
+        reason: id,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the form tells a stored client secret from one that the server '
+      'does not say exists', (tester) async {
+    final h = await signedIn(
+      tester,
+      seed: (s) {
+        for (final (id, secret) in [('a1', 'stored-secret'), ('a2', '')]) {
+          final preset = oauthServer(id)
+            ..metadata[mcpPresetMetadataKey] = id
+            ..auth.oauth2.clientId = 'cid';
+          if (secret.isNotEmpty) preset.auth.oauth2.clientSecret = secret;
+          s.seed('alpha', preset);
+        }
+      },
+    );
+    for (final (id, text) in [
+      ('a1', 'A value is stored and is never shown.'),
+      ('a2', 'A value may be stored; it is never shown.'),
+    ]) {
+      await openDetail(tester, h, id);
+      await tapScreen(tester, find.byKey(const Key('edit-mcp')));
+      expect(find.text(text), findsOneWidget, reason: id);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('the connection test classifies the failure and hides the '
       'server text', (tester) async {
     final h = await signedIn(
@@ -391,9 +495,8 @@ void main() {
 
   group('an older server that cannot keep hidden credentials', () {
     // Headers beside no sign-in, so removing them leaves a valid server.
-    MCPServer installed() => server('p1')
-      ..headers['Authorization'] = 'Bearer preset-secret'
-      ..metadata[mcpPresetMetadataKey] = 'p1';
+    MCPServer secured() =>
+        server('p1')..headers['Authorization'] = 'Bearer stored-secret';
 
     testWidgets('blocks the save with an upgrade explanation and changes '
         'nothing; removing the hidden credential explicitly still works', (
@@ -402,7 +505,7 @@ void main() {
       final h = await signedIn(
         tester,
         seed: (s) {
-          s.seed('alpha', installed());
+          s.seed('alpha', secured());
           s.supportsKeeping = false;
         },
       );
@@ -426,7 +529,7 @@ void main() {
       expect(h.server.count('UpdateMCPServer'), 0);
       expect(
         h.server.servers['alpha']!['p1']!.headers['Authorization'],
-        'Bearer preset-secret',
+        'Bearer stored-secret',
       );
       expect(h.server.servers['alpha']!['p1']!.name, 'Server p1');
 
@@ -666,7 +769,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Discard stored credentials?'), findsNothing);
-      await waitFor(tester, () => h.server.count('UpdateMCPServer') == 1);
+      await waitFor(
+        tester,
+        () => h.server.count('UpdateMCPServerKeepingCredentials') == 1,
+      );
       final stored = h.server.servers['alpha']!['a1']!;
       expect(stored.headers, {'X-Team': 'alpha'});
       expect(stored.auth.type, MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2);

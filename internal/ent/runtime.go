@@ -13,6 +13,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
@@ -129,6 +130,12 @@ func init() {
 	linearprocessingrecordDescLeaseToken := linearprocessingrecordFields[9].Descriptor()
 	// linearprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	linearprocessingrecord.DefaultLeaseToken = linearprocessingrecordDescLeaseToken.Default.(string)
+	mcpgatewaykeyFields := schema.MCPGatewayKey{}.Fields()
+	_ = mcpgatewaykeyFields
+	// mcpgatewaykeyDescRevoked is the schema descriptor for revoked field.
+	mcpgatewaykeyDescRevoked := mcpgatewaykeyFields[10].Descriptor()
+	// mcpgatewaykey.DefaultRevoked holds the default value on creation for the revoked field.
+	mcpgatewaykey.DefaultRevoked = mcpgatewaykeyDescRevoked.Default.(bool)
 	mcpoauthconnectionFields := schema.MCPOAuthConnection{}.Fields()
 	_ = mcpoauthconnectionFields
 	// mcpoauthconnectionDescServerAddress is the schema descriptor for server_address field.

@@ -54,6 +54,13 @@ func AuthMiddleware(cfg *config.AppConfig, authProvider AuthRepoProvider, apiTok
 	allowUnauthenticated := cfg.Auth.AllowUnauthenticated
 
 	return func(c *gin.Context) {
+		// The MCP Gateway checks its own keys. The route is compared, not the path,
+		// so that nothing beside it is let through. Without CORS headers, other
+		// websites cannot read its answers.
+		if c.FullPath() == mcpGatewayPath {
+			c.Next()
+			return
+		}
 		applyCORSHeaders(c)
 		// CORS preflight: Connect-Web clients issue OPTIONS before the
 		// actual RPC POST. Preflight carries no credentials, so answer it

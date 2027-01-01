@@ -90,7 +90,7 @@ func (s *Service) registerTools(server *mcp.Server, editor bool) {
 	}, s.getAgent)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_mcp_servers",
-		Description: "List external MCP server configs in the current workspace with secrets redacted.",
+		Description: "List external MCP server configs in the current workspace without secrets: of each URL only the address, and of the headers the names.",
 	}, s.listMCPServers)
 	if s.automations != nil {
 		s.registerAutomationTools(server, editor)

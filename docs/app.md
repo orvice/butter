@@ -122,7 +122,9 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
   - `MCP_SERVER_TRANSPORT_STREAMABLE_HTTP`
   - `MCP_SERVER_TRANSPORT_SSE`
 - **工具白名单**：`tool_filter` 控制对外暴露的 MCP 工具。
-- **凭据只发给 Server 自己的地址**：地址指 `url` 的协议、主机和端口。Header 和 OAuth token 不会随重定向（或 SSE Server 给出的消息端点）发到别的地址，唯一的例外是同一主机从 `http` 升级到 `https`；Server 换了域名时，要把 `url` 改成新地址。OAuth 授权绑定授权时的地址，`url` 改到别的地址后需要重新授权。看不到凭据的人（例如编辑从预设安装的 Server）改地址时，不能沿用已保存的凭据，要重新填写。连接错误里只显示地址，不显示完整的 `url`，因为路径和参数里可能有密钥；工具自己返回的错误原样保留。早期版本的 Web 可能已经把预设的 Header 覆盖成 `***`，重新安装预设或重新填写即可恢复。
+- **凭据只发给 Server 自己的地址**：地址指 `url` 的协议、主机和端口。Header 和 OAuth token 不会随重定向（或 SSE Server 给出的消息端点）发到别的地址，唯一的例外是同一主机从 `http` 升级到 `https`；Server 换了域名时，要把 `url` 改成新地址。OAuth 授权绑定授权时的地址，`url` 改到别的地址后需要重新授权。改到别的地址时不能沿用已保存的凭据，要重新填写。连接错误里只显示地址，不显示完整的 `url`，因为路径和参数里可能有密钥；工具自己返回的错误原样保留。早期版本的 Web 可能已经把预设的 Header 覆盖成 `***`，重新安装预设或重新填写即可恢复。
+- **凭据只写不读**：保存后，Header 的值和 OAuth `client_secret` 在任何接口里都只显示 `***`，owner、admin 和 API token 也一样，Header 的名称照常显示。编辑时不填就保留原值（`UpdateMCPServerKeepingCredentials`）；把 `***` 当成值提交会被拒绝。需要在别处使用的 token 请自己另外保存。`url` 因为要编辑，仍会完整显示，所以不要把密钥写在 URL 里。例外是全局预设：全局管理员仍能看到里面的凭据。直接写在 Agent 配置里的 Server（`mcp_servers`）也不在此列，其中的凭据仍会显示。
+- **Server ID**：新建时只能用 1–64 个小写字母、数字和连字符，因为它会出现在 MCP Gateway 的地址里。已有的其他 ID 仍然有效。
 - **单点故障降级**：某个 MCP Server 连不上（连接被拒、握手失败、OAuth 令牌需重新授权等）时不会让整轮 Agent 运行失败：该 Server 的工具被跳过并记一条 warning，其余 Server 的工具照常提供给模型；Server 恢复后其工具在下次列取时重新出现。ADK 在每次模型调用前都会重新列取工具集，列取报错会导致整轮失败，因此降级发生在列取阶段。
 - **同名工具去重**：ADK 不允许两个工具同名，多个 MCP Server 暴露同名工具时运行时会确定性重命名冲突项：冲突的工具改为 `<server>__<tool>`（server 名按提供商要求清洗），仍重复时再追加 `__2`、`__3`…；未冲突的工具保持原名。命名只取决于 Agent 的 server 顺序与各 server 的工具列表，同一配置每次结果一致。
 - **Agent 关联方式**：Agent 可通过 `mcp_servers`（内联）或 `mcp_server_ids`（引用共享配置）挂载 MCP 工具集。
@@ -138,6 +140,45 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
   - **权限**：`search_tools` 只在已经过 `tool_filter` 过滤的列表里搜索，被过滤的工具既不会被发现，也不会被声明；即使它的名字被写进会话的发现状态，或模型直接按名字调用，也只会得到“没有该工具”。一个 MCP 工具若恰好叫 `search_tools`，会被改名为 `<server>__search_tools`，不会与搜索工具冲突。
   - **发现状态与下线**：发现记录保存在会话 state（键为 `tool_search:discovered:<agent>:<tool>`，按 Agent 区分）。某个 Server 不再列出的工具（下线、Server 不可达）即使曾被发现也不再声明，恢复列出后重新出现。已发现的工具按发现顺序追加在固定的 Eager 工具之后，列表只在尾部增长，尽量保住提供商的 prompt cache。
 - **连接生命周期**：MCP 工具的 streamable HTTP / SSE 会话由构建该 Agent 树时返回的 `agent.Resources` 持有，一棵树的 resources 只有一个 owner。registry reload、`RegisterAgent` / `RegisterAgentWithBuilder` 覆盖同名 Agent、model override 缓存被替换、以及服务关闭都会关闭旧连接；正在运行的一轮持有引用，连接等该轮结束后才真正关闭，因此 reload 不会掐断进行中的 turn。构建中途失败时，已建立的 MCP toolset 也会回滚关闭。
+
+### 3.1 MCP Gateway（客户端用专用 key 访问，ADR-0023）
+
+Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token：它们用一个专用 key 连接 Butter，由 Butter 带上真实凭据转发到 workspace 的 MCP Server，并记录每次工具调用。需要 OAuth 的 Server（例如 Notion）只要在 Dashboard 授权一次，所有客户端都能用，token 到期由 Butter 刷新。
+
+**设置步骤**
+
+1. 在 MCP Servers 里添加 Server，传输方式选 Streamable HTTP；需要 OAuth 的先完成授权。全局预设要先安装到 workspace。
+2. 由 owner 或 admin 在 Manage 的 **MCP Gateway keys** 创建 key，选择它能用的 Server 和工具。建议每个客户端一个 key，方便单独吊销和在日志里区分。
+3. 把 key 填进客户端。key 只在创建时显示一次，页面会同时给出 Claude Code 的命令和 Cursor 的配置，复制即可。手动配置见 [api.md](api.md#mcp-gateway)。
+
+每个 Server 一个地址：`/api/workspaces/<workspace_id>/mcp-gateway/<server_id>`，工具名保持不变。key 放在 `Authorization: Bearer <key>` 或 `X-MCP-Key: <key>` 里，两个都有时只认后者。
+
+**key 能做什么**
+
+- 逐个 Server 指定工具，或明确选择“全部工具”（以后新增的工具也包含在内）。什么都不选就什么都不能用，这和 `tool_filter` 相反：后者留空表示全部允许。两者同时生效，只有都允许的工具才能用。
+- 未授权的工具不会出现在列表里，直接调用会被拒绝，和不存在的工具得到同样的回答。
+- key 只能访问 gateway；登录会话、root token 和 API token 也不能用在 gateway 上。
+- 可以设置过期时间，也可以随时吊销，吊销后不能恢复。吊销、修改范围和修改 `tool_filter` 都从下一个请求起生效，在所有 Pod 上都一样。
+- 任何成员都能查看 key 的列表（只有前 12 个字符），创建、修改和吊销需要 owner 或 admin。
+- 删除 Server 后，用过这个 ID 的 key 就连不上它了；以后再建同一个 ID 的 Server，旧 key 也不会自动获得权限，需要重新授权。
+
+**记录什么，不记录什么**
+
+- 每次 `tools/call` 和 `tools/list` 一条：时间、耗时、key、Server、工具、结果和脱敏后的参数。被拒绝的调用也会记录，格式本身无效的消息（批量请求、重复的字段名等）除外。owner 和 admin 可以在 **MCP Gateway log** 里按 key、Server、工具、结果和时间筛选。
+- 结果有六种：成功、工具报错、上游失败（连不上、超时、凭据失效等）、被拒绝、等待补充输入、已中断。
+- **不记录**：工具返回的内容、上游的错误原文（只有简短的错误码），以及用无效 key 发来的请求（最多在进程日志里留一行）。
+- **参数脱敏有限**：名称像 `password`、`token`、`secret` 的字段会整个去掉，其他文本里能认出的密钥格式也会去掉，然后截断到 4096 字节。写在普通字段里、又认不出格式的敏感内容仍会留下。
+- 保留天数在每个 MCP Server 上单独设置（`gateway_log_retention_days`，1–365 天，默认 30），在它的编辑页填写，那里也显示 gateway 地址。修改只影响之后的记录，只有 owner 和 admin 能改。
+- 记录在回答发出之后才写入，写入失败不影响调用，只在进程日志里警告；进程被强行终止时，进行中的调用没有记录。所以它适合排查和了解用量，不能当作完整的审计证据。
+
+**限制**
+
+- 只支持 Streamable HTTP 的 Server，不支持 SSE 和 stdio；只转发工具相关的方法，`resources`、`prompts` 和工具列表变化的通知都不转发。多个 Server 不会合并成一个地址。
+- 请求最大 4 MiB。Server 设置了 `timeout_seconds` 时，它限制一次调用的总时长；没有设置时，连续 5 分钟没有数据才断开。
+- 同一个 Server 的所有 key 在上游共用一个身份，上游分不出是哪个客户端，只能看 Butter 的日志。
+- 普通成员仍然可以修改 MCP Server，因此能影响已有 key 连到哪里、能用哪些工具。需要严格限制的 key 请逐个列出工具，不要选“全部工具”。
+- Butter 自己的 Agent 不经过 gateway，它们的 MCP 调用不在这份日志里。
+- Flutter App 没有 key 管理和日志页面。
 
 ## 4. Skills（技能）
 
@@ -196,7 +237,8 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 配置类：
 
 - `AgentService`：Agent 配置 CRUD（含 `page_size`/`page_token` 分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，以及 Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation` 和只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役，恒返回 `Unimplemented`）。旧 Chat 的异步 Invocation API（`SubmitAgentInvocation` / `WatchAgentInvocation` 与 `asyncrun`）已在 #410 移除，属破坏性变更、没有弃用期，仍调用它们的客户端得到 `unimplemented`；`GetAgentInvocation` 只按 ID 查询。Get/Cancel 校验 Workspace 与 private Session owner。interactive 调用以 `agent_id` 为**唯一引用**（必填，缺失 InvalidArgument，未知直接 NotFound，不回退 name）。
-- `MCPServerService`：共享 MCP Server CRUD + `GetMCPServerStatus`（live 探活）+ `ListMCPTools`（聚合工具列表）+ `StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`（MCP OAuth2 授权流程）。
+- `MCPServerService`：共享 MCP Server CRUD + `GetMCPServerStatus`（live 探活）+ `ListMCPTools`（聚合工具列表）+ `StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`（MCP OAuth2 授权流程）。已保存的凭据只显示 `***`。
+- `MCPGatewayService`：MCP Gateway 的 key（查询、创建、修改范围、吊销）和调用日志 `ListMCPGatewayCalls`，见 3.1。
 - `RemoteAgentService`：远程 Agent CRUD + `GetRemoteAgentStatus`（A2A `/.well-known/agent.json` 探测 / Daemon 注册表查找 / OpenCode HTTP `/global/health` 探测）。
 - `TelegramChannelService` / `TelegramDestinationService` / `TelegramAdminService` / `TelegramProcessingService`：Telegram 的配置、状态、投递与恢复。
 - `ChannelService`：**已废弃**的通用渠道 API，仅保留读取与删除；创建/更新/重启/暂停/恢复返回 `Unimplemented`。
@@ -215,7 +257,7 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 - `WorkspaceService`：workspace 与成员 CRUD。
 - `AuthService`：登录、OAuth 登录（网页直接登录；原生 App 经 PKCE 绑定的一次性 handoff：`BeginOAuthFlow(native)` → 系统浏览器 → `CompleteOAuthFlow` 返回 `native_handoff.return_url` → App 调 `RedeemOAuthHandoff`，会话令牌从不出现在 URL；回跳地址须精确匹配 `auth.native_return_uris`，默认空即关闭；首次登录会新建账号，仅限已验证邮箱在 `auth.oauth_signup_emails` 中的人，默认空即不允许新建，已有账号不受影响）、当前用户、用户管理、资料更新与 `ChangePassword`。
 
-除 `/ping`、`OPTIONS` 预检、MCP OAuth 回调以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 外，所有 HTTP/RPC 请求统一经过 `AuthMiddleware`：先查 Redis auth session（key `butter:auth:session:<sha256(token)>`），再 root token（`cfg.apiToken`，constant-time），再 `api_tokens` 集合中的 sha256 哈希；命中均会异步更新 `last_used_at`。鉴权通过后再解析 `X-Workspace-ID`：user session 走成员校验，API token 用其绑定的 workspace，root token 接受 header 原值。
+除 `/ping`、`OPTIONS` 预检、MCP OAuth 回调、自己校验 key 的 MCP Gateway（见 3.1）以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 外，所有 HTTP/RPC 请求统一经过 `AuthMiddleware`：先查 Redis auth session（key `butter:auth:session:<sha256(token)>`），再 root token（`cfg.apiToken`，constant-time），再 `api_tokens` 集合中的 sha256 哈希；命中均会异步更新 `last_used_at`。鉴权通过后再解析 `X-Workspace-ID`：user session 走成员校验，API token 用其绑定的 workspace，root token 接受 header 原值。
 
 ### gRPC
 
@@ -453,6 +495,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
   - `automations` / `automation_runs` / `automation_step_runs`，分别保存 workflow 定义、run 历史和 step-run 历史；definition `name` 在 workspace 内唯一
   - `invocations`：runner 持久化的每次调用记录（`agent_id` + `agent_display_name` 快照 / legacy `agent_name` / app / user / session / status / input / output / latency / workspace_id）
   - `api_tokens`：DB-stored API tokens（哈希 + prefix + workspace_id + kind + scopes + optional expires_at / daemon_runtime_id）
+  - `mcp_gateway_keys` / `mcp_gateway_calls`：MCP Gateway 的 key（哈希 + prefix + 可用范围）和调用记录
 - **S3**：会话中超过 16 KiB 的图片、Skill 文件、Agent File 正文
 - **内存**（`storage_backend: memory`）：不需要数据库和 S3，停止后数据全部丢失，只用于试用和测试
 - **Redis**（默认 `localhost:6379`）：dashboard auth sessions（key `butter:auth:session:<hash>`）、Telegram Destination/session subject 维度的 Agent/Model/Debug 选择、Telegram Streams、租约和 Long Polling offsets。
@@ -468,7 +511,8 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
   - Daemon runtime token 为 `API_TOKEN_KIND_DAEMON` + `daemon:connect` scope，只能由 `DaemonService.CreateDaemonRuntimeToken` 为已有 runtime 签发。
   - 命中后异步更新 `last_used_at`。`RevokeAPIToken` 直接失效。
   - 用 API token 鉴权时自动覆盖请求 workspace，忽略客户端 header。
-- **作用范围**：普通 API token 只能进入 HTTP/RPC API；daemon runtime token 只能进入 `DaemonConnectorService.Connect`，且必须匹配 daemon_runtime_id 与 workspace。
+- **MCP Gateway key**：格式 `mgw_<48 hex>`，单独存表，只能访问 MCP Gateway，见 3.1。
+- **作用范围**：普通 API token 只能进入 HTTP/RPC API，不能访问 MCP Gateway；daemon runtime token 只能进入 `DaemonConnectorService.Connect`，且必须匹配 daemon_runtime_id 与 workspace。
 
 ## 14. Invocation 追踪与活动流
 
@@ -510,7 +554,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 
 - `front/` 是 Vite + React 19 + shadcn/ui 应用，TanStack Query 做数据层。
 - Proto TS 绑定通过 `buf.build/bufbuild/es`（`include_imports: true`）输出到 `front/src/gen/`，service 定义和 message 类型都包含在内（connect-es v2 直接消费 `GenService`）。每个 service 一个 `front/src/api/*.ts`，用 `makeClient(XxxService)` 拿到类型化 client；共享 `transport.ts` 注入 `Authorization` / `X-Workspace-ID`，默认 **binary protobuf**（`useBinaryFormat: true`），并处理 401 跳登录。手写 `front/src/types/api.ts` 仍保留 snake_case 形状作为 route/feature 层 boundary。Chat 走 AG-UI 端点（`POST /api/agui/:agent_id`，见下文）；同步兼容入口仍可使用 `AgentService.StreamAgent`。头像上传走 REST multipart（`uploads.ts`），上传后再调 `AuthService.UpdateProfile` 写 `avatar_url`。
-- 一级路由（`front/src/routes/`）和资源实现（`front/src/features/`）包含 Login / Chat / Dashboard / Agents / MCP Servers / Remote Agents / Daemons / Telegram Channels/Destinations / Sessions / Automations / API Tokens / Model Providers / Notify Groups / Agent Files / Workspaces / Memory / Users / Profile / Integrations / Admin。
+- 一级路由（`front/src/routes/`）和资源实现（`front/src/features/`）包含 Login / Chat / Dashboard / Agents / MCP Servers / MCP Gateway keys / MCP Gateway log / Remote Agents / Daemons / Telegram Channels/Destinations / Sessions / Automations / API Tokens / Model Providers / Notify Groups / Agent Files / Workspaces / Memory / Users / Profile / Integrations / Admin。
 - Chat 的消息渲染在 `front/src/components/chat`：同一个 Markdown 渲染器（GFM，链接在新标签页打开，行内代码、代码块和表格有样式），用户消息也按 Markdown 显示并保留输入的换行；每条回答带 Agent 的头像和名称；工具调用默认折叠成名称和状态，展开后显示参数和结果。`render_ui` 调用不单独显示，回答里显示它画出的卡片，调用失败时才显示这次调用；`adk_request_input` 显示为 Human Input 问题卡。这两个工具通过 assistant-ui toolkit 的 `backend` 条目注册，只负责渲染，不会作为前端工具发给 agent。AG-UI 不会把 `adk_request_input` 作为工具调用发出（问题以 Interrupt 到达），所以这张问题卡已不会出现：只有 AG-UI 之前的 Chat 收到过这个调用。加载历史时显示骨架，没有消息的 thread 显示 Agent 介绍，composer 下方提示 “Butter can make mistakes”。某条消息渲染失败时，只有这条换成一行提示，其余对话照常；整段对话渲染失败时显示 “Try again”，composer 仍可用。
 - 全部页面消费上面 12-16 节描述的 RPC；细节见 `docs/api.md`。
 - 仓库绑定页（`/repo-binding`）的 Webhook 卡片生成或替换仓库 webhook 的密钥，只有 workspace 的 owner、admin 和全局管理员可以操作。密钥只在生成后的对话框里显示一次，旁边是要填到 GitHub 或 GitLab 的地址；没有配置 `git.webhook_base_url` 时用当前页面的地址，并提示核对。替换前需要确认，因为旧密钥立即失效。
@@ -563,6 +607,7 @@ cmd/butter (服务端)
   ├── HTTP / ConnectRPC / A2A     (:8080)
   ├── h2c ConnectRPC              (:8081 /api)
   ├── DaemonConnectorService      (:8081 /api)
+  ├── MCP Gateway                 (:8080, :8081)
   ├── Telegram receiver / poller / worker
   ├── Automation scheduler
   └── Runner + Invocation recorder
@@ -574,7 +619,7 @@ cmd/butter-daemon (客户端)
 ## 21. 当前限制
 
 - `runner.Service.Run` 仍以同步返回最终文本为主，长耗时 daemon 任务会占用调用链。
-- MCP toolset 当前支持 streamable HTTP 与 SSE transport。
+- MCP toolset 当前支持 streamable HTTP 与 SSE transport；MCP Gateway 只支持 streamable HTTP（见 3.1）。
 - A2A remote agent 需要 `url`；daemon remote agent 需要 `daemon_runtime_id`、`acp_runtime` 与在线 daemon runtime。
 - `BridgeDiagnostics.memory_limit_bytes` 当前总是 0（未读 cgroup）。
 - 当前普通 API token 在所属 workspace 内拥有 `api:*` 权限；daemon token 只有 `daemon:connect`，并可设置 `expires_at`。

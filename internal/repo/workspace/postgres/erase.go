@@ -18,6 +18,7 @@ import (
 // together with what they keep in S3.
 var erasedTables = []string{
 	"api_tokens",
+	"mcp_gateway_keys",
 	"automations",
 	"telegram_destinations", // before the channels they refer to
 	"telegram_channels",
@@ -35,6 +36,7 @@ var erasedTables = []string{
 	"agent_operations",
 	"automation_runs",
 	"invocations",
+	"mcp_gateway_calls",
 	"linear_processing_records",
 	"plane_deliveries",
 	"plane_diagnostics",

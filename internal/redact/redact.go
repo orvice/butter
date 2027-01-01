@@ -42,8 +42,8 @@ var secretPatterns = []*regexp.Regexp{
 var bearerPattern = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{16,}`)
 
 // assignmentPattern keeps a secret-named key and redacts its value, e.g.
-// `api_key: abc123` or `PASSWORD=hunter2`.
-var assignmentPattern = regexp.MustCompile(`(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|secret|password|passwd|token|access[_-]?key)[A-Za-z0-9_-]*)(\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)`)
+// `api_key: abc123`, `PASSWORD=hunter2` or `"token": "x"`.
+var assignmentPattern = regexp.MustCompile(`(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|secret|password|passwd|token|access[_-]?key)[A-Za-z0-9_-]*)(\\*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)`)
 
 // Text removes common secret shapes from text before it leaves Butter.
 func Text(text string) string {

@@ -94,12 +94,12 @@ func TestGlobalMCPListRedactsSecretsForNonAdmins(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	// Non-admin sees the preset but with the secret zeroed.
+	// Non-admin sees the preset but with the secret hidden.
 	res, err := svc.ListGlobalMCPServers(context.Background(), connect.NewRequest(&agentsv1.ListGlobalMCPServersRequest{}))
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if got := res.Msg.GetMcpServers()[0].GetAuth().GetOauth2().GetClientSecret(); got != "" {
+	if got := res.Msg.GetMcpServers()[0].GetAuth().GetOauth2().GetClientSecret(); got != "***" {
 		t.Fatalf("non-admin list leaked client_secret: %q", got)
 	}
 
@@ -124,7 +124,7 @@ func TestGlobalMCPInstallRedactsAndStoresSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if got := res.Msg.GetMcpServer().GetAuth().GetOauth2().GetClientSecret(); got != "" {
+	if got := res.Msg.GetMcpServer().GetAuth().GetOauth2().GetClientSecret(); got != "***" {
 		t.Fatalf("install response leaked client_secret: %q", got)
 	}
 

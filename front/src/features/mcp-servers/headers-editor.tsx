@@ -1,92 +1,102 @@
-/* eslint-disable react-refresh/only-export-components */
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
+import type { MCPServer } from '@/types/api'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/password-input'
+import { headersReentry, type ServerFormValues } from './form-state'
+import { StoredCredential } from './stored-credential'
 
-export interface HeaderEntry {
-  key: string
-  value: string
-  /** The stored value is not shown. It is kept as long as `value` is empty. */
-  hidden?: boolean
-}
-
-export const HIDDEN_PLACEHOLDER = 'Hidden. Leave empty to keep it.'
-
-interface HeadersEditorProps {
-  value: HeaderEntry[]
-  onChange: (next: HeaderEntry[]) => void
-}
-
-export function HeadersEditor({ value, onChange }: HeadersEditorProps) {
-  function update(index: number, patch: Partial<HeaderEntry>) {
-    onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)))
-  }
-  function remove(index: number) {
-    onChange(value.filter((_, i) => i !== index))
-  }
-  function add() {
-    onChange([...value, { key: '', value: '' }])
-  }
+export function HeadersEditor({ stored }: { stored?: MCPServer }) {
+  const { control } = useFormContext<ServerFormValues>()
+  const { fields, append, remove } = useFieldArray({ control, name: 'headers' })
+  const url = useWatch({ control, name: 'url' })
+  const reentry = headersReentry({ url }, stored)
 
   return (
-    <div className='space-y-2'>
-      {value.length === 0 ? (
-        <p className='text-xs text-muted-foreground'>No headers configured.</p>
-      ) : (
-        value.map((row, i) => (
-          <div key={i} className='flex items-center gap-2'>
-            <Input
-              placeholder='Header name (e.g. Authorization)'
-              value={row.key}
-              readOnly={row.hidden}
-              onChange={(e) => update(i, { key: e.target.value })}
-              className='flex-1'
+    <div role='group' aria-labelledby='mcp-headers' className='space-y-2'>
+      <div id='mcp-headers' className='text-sm font-medium'>
+        Headers
+      </div>
+      <p className='text-sm text-muted-foreground'>
+        Sent with every request, whatever the authentication. Stored values are
+        never shown.
+      </p>
+      {fields.map((header, i) =>
+        header.edit ? (
+          <StoredCredential
+            key={header.id}
+            label={header.name}
+            editName={`headers.${i}.edit`}
+            valueName={`headers.${i}.value`}
+            reentry={reentry}
+            removeLabel='Remove'
+          />
+        ) : (
+          <div key={header.id} className='flex items-start gap-2'>
+            <FormField
+              control={control}
+              name={`headers.${i}.name`}
+              render={({ field }) => (
+                <FormItem className='flex-1'>
+                  <FormLabel className='sr-only'>Header name</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder='Header name (e.g. Authorization)'
+                      autoCapitalize='none'
+                      autoCorrect='off'
+                      spellCheck={false}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-            <Input
-              placeholder={row.hidden ? HIDDEN_PLACEHOLDER : 'Value'}
-              value={row.value}
-              onChange={(e) => update(i, { value: e.target.value })}
-              className='flex-1'
+            <FormField
+              control={control}
+              name={`headers.${i}.value`}
+              render={({ field }) => (
+                <FormItem className='flex-1'>
+                  <FormLabel className='sr-only'>Header value</FormLabel>
+                  <FormControl>
+                    <PasswordInput
+                      placeholder='Value'
+                      autoComplete='new-password'
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
             <Button
               type='button'
               variant='ghost'
               size='icon'
-              onClick={() => remove(i)}
               aria-label='Remove header'
+              onClick={() => remove(i)}
             >
-              <Trash2 className='h-3 w-3' />
+              <Trash2 />
             </Button>
           </div>
-        ))
+        )
       )}
-      <Button type='button' variant='outline' size='sm' onClick={add}>
-        <Plus className='mr-1 h-3 w-3' /> Add header
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        onClick={() => append({ name: '', value: '' })}
+      >
+        <Plus /> Add header
       </Button>
     </div>
   )
-}
-
-export function entriesToRecord(entries: HeaderEntry[]): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const { key, value } of entries) {
-    const k = key.trim()
-    if (!k) continue
-    out[k] = value
-  }
-  return out
-}
-
-export function recordToEntries(
-  rec: Record<string, string> | undefined,
-  hidden: boolean
-): HeaderEntry[] {
-  if (!rec) return []
-  return Object.entries(rec).map(([key, value]) =>
-    hidden ? { key, value: '', hidden } : { key, value }
-  )
-}
-
-export function isKept(entry: HeaderEntry): boolean {
-  return !!entry.hidden && !entry.value
 }

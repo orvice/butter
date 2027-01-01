@@ -270,7 +270,7 @@ func (s *Service) Status(ctx context.Context, workspaceID string, srv *agentsv1.
 	return conn, nil
 }
 
-var errMoved = errors.New("mcp oauth connection requires authorization for the address the server has now")
+var errMoved = fmt.Errorf("%w for the address the server has now", ErrAuthorizationRequired)
 
 // isFor reports whether the connection's token may be sent to address. The
 // server can have moved since the user authorized it, or while they did.

@@ -294,7 +294,12 @@ class _McpDetailPageState extends State<McpDetailPage> {
               Text(mcpAuthSummary(server), key: const Key('mcp-auth')),
               if (isInstalledPreset(server))
                 const Text(
-                  'Installed from a global preset. Its credentials, if any, are never shown here; editing keeps them unless you replace or remove them. The preset itself is not changed.',
+                  'Installed from a global preset. Edits here do not change the preset itself.',
+                ),
+              if (server.headers.isNotEmpty ||
+                  server.auth.oauth2.clientSecret.isNotEmpty)
+                const Text(
+                  'Stored credentials are never shown. Editing keeps them unless you replace or remove them.',
                 ),
               Text(
                 server.toolFilter.isEmpty
@@ -710,8 +715,8 @@ class _McpFormPageState extends State<McpFormPage> {
                         decoration: const InputDecoration(
                           labelText: 'ID',
                           helperText:
-                              'Agents refer to the server by this ID. It cannot be changed later.',
-                          helperMaxLines: 2,
+                              'Lower-case letters, digits and hyphens. Agents refer to the server by this ID. It cannot be changed later.',
+                          helperMaxLines: 3,
                         ),
                         validator: (_) => d.validateId(),
                         onChanged: (v) => _change(() => d.id = v),
@@ -735,8 +740,8 @@ class _McpFormPageState extends State<McpFormPage> {
                       decoration: const InputDecoration(
                         labelText: 'Server URL',
                         helperText:
-                            'The MCP endpoint, e.g. https://mcp.example.com/mcp. The Butter server connects to it.',
-                        helperMaxLines: 3,
+                            'The MCP endpoint, e.g. https://mcp.example.com/mcp. The Butter server connects to it. Everyone in the Workspace can read it: put keys in a header, not in the URL.',
+                        helperMaxLines: 4,
                       ),
                       validator: (_) => d.validateUrl(),
                       onChanged: (v) => _change(() => d.url = v),
@@ -825,7 +830,9 @@ class _McpFormPageState extends State<McpFormPage> {
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
                         labelText: 'Connection timeout in seconds (optional)',
-                        helperText: 'Empty uses the server default.',
+                        helperText:
+                            'Empty uses the server default. Also limits a whole call through the MCP Gateway.',
+                        helperMaxLines: 2,
                       ),
                       validator: (_) => d.validateTimeout(),
                       onChanged: (v) => _change(() => d.timeout = v),
@@ -919,7 +926,11 @@ class _McpFormPageState extends State<McpFormPage> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(row.key),
-            subtitle: Text(replacing ? 'New value' : 'Value kept (hidden)'),
+            subtitle: Text(
+              replacing
+                  ? 'New value'
+                  : d.validateHeaderValue(row) ?? 'Value kept (hidden)',
+            ),
             trailing: Wrap(
               children: [
                 TextButton(
@@ -1029,6 +1040,7 @@ class _McpFormPageState extends State<McpFormPage> {
           SecretField(
             label: 'Client secret',
             stored: d.hasStoredSecret,
+            uncertain: d.mayHaveSecret,
             edit: d.secretEdit,
             value: d.newSecret,
             generation: _secretGeneration,
