@@ -2614,7 +2614,7 @@ when they mutate state:
 | `RestoreAgent` | `POST /api/agents.v1.AgentService/RestoreAgent` | Reactivates a deleted Agent. Like a creation, it needs a place among the agents the workspace may have: otherwise `resource_exhausted` with a [`QuotaExceeded`](#quotas) detail |
 | `GetAgentOperation` | `POST /api/agents.v1.AgentService/GetAgentOperation` | Reads one durable operation |
 | `ListAgentOperations` | `POST /api/agents.v1.AgentService/ListAgentOperations` | Lists operations in the current workspace |
-| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step. Limited like `RestoreAgent` where a deleted agent comes back |
+| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step. Limited like `RestoreAgent` where a deleted agent comes back. Has `agent_id_reused` like `CreateAgent`. `already_exists` if it would create an agent whose ID another one has by now |
 
 The operation ID is the idempotency key. A failed operation is not silently
 replayed; clients must call `RetryAgentOperation` explicitly.
@@ -5787,7 +5787,7 @@ is there: with more in use than it allows, everything goes on working.
 
 | `QuotaResource` | Counts |
 |------|------|
-| `QUOTA_RESOURCE_WORKSPACES_PER_USER` | Workspaces the user created and still owns, or that nobody owns any more, and those deleted in the last 24 hours. Workspaces from before this feature do not count. The only one that is per user |
+| `QUOTA_RESOURCE_WORKSPACES_PER_USER` | Workspaces the user created, also for 24 hours after their deletion. One stops counting when another owner removes the creator or takes the role of owner from them, but not when the creator steps down or leaves. Workspaces from before this feature do not count. The only one that is per user |
 | `QUOTA_RESOURCE_AGENTS` | Agents of the workspace, without the deleted ones |
 | `QUOTA_RESOURCE_AUTOMATIONS` | Automations of the workspace, enabled or not |
 | `QUOTA_RESOURCE_SKILLS` | Skills of the workspace |
@@ -5840,7 +5840,8 @@ Only for global admins; everybody else gets `permission_denied`. It needs no wor
 
 With `proposed_limits`, `ListWorkspaceUsage` answers as if these were the global limits
 already, and only with the workspaces that use more than one of them allows. Use it to
-warn before a limit is lowered. Nothing is saved.
+warn before a limit is lowered. Nothing is saved. `QUOTA_RESOURCE_WORKSPACES_PER_USER`
+says nothing about a workspace and lists none.
 
 Each change of a limit is written to the log of the program with the user (empty for the
 root token), the workspace, the resource, and the old and the new value.

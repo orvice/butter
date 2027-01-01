@@ -107,8 +107,8 @@ func (s *Store) CountCreated(_ context.Context, userID string) (int64, error) {
 
 func (s *Store) countCreated(userID string) int {
 	n := 0
-	for id, creator := range s.creators {
-		if creator == userID && s.counts(id) {
+	for _, creator := range s.creators {
+		if creator == userID {
 			n++
 		}
 	}
@@ -120,18 +120,12 @@ func (s *Store) countCreated(userID string) int {
 	return n
 }
 
-// counts reports whether a workspace that exists counts for its creator.
-func (s *Store) counts(id string) bool {
-	owned := false
-	for userID, member := range s.members[id] {
-		if member.GetRole() == "owner" {
-			if userID == s.creators[id] {
-				return true
-			}
-			owned = true
-		}
+// takeOver has the workspace not count for the user any more. Callers must hold
+// s.mu.
+func (s *Store) takeOver(workspaceID, userID string) {
+	if s.creators[workspaceID] == userID {
+		delete(s.creators, workspaceID)
 	}
-	return !owned
 }
 
 // create stores a workspace if its ID and slug are free and check agrees.
@@ -179,7 +173,7 @@ func (s *Store) DeleteWorkspace(_ context.Context, id string) error {
 	if !ok {
 		return workspacerepo.ErrNotFound
 	}
-	if creator, ok := s.creators[id]; ok && s.counts(id) {
+	if creator, ok := s.creators[id]; ok {
 		s.deletions[creator] = append(s.deletions[creator], time.Now())
 	}
 	delete(s.workspaces, id)
@@ -267,7 +261,7 @@ func (s *Store) AddMember(_ context.Context, member *agentsv1.WorkspaceMember) (
 	return proto.Clone(stored).(*agentsv1.WorkspaceMember), nil
 }
 
-func (s *Store) UpdateMember(_ context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
+func (s *Store) UpdateMember(_ context.Context, member *agentsv1.WorkspaceMember, takeover bool) (*agentsv1.WorkspaceMember, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored, ok := s.members[member.GetWorkspaceId()][member.GetUserId()]
@@ -275,10 +269,13 @@ func (s *Store) UpdateMember(_ context.Context, member *agentsv1.WorkspaceMember
 		return nil, workspacerepo.ErrNotFound
 	}
 	stored.Role = member.GetRole()
+	if takeover && member.GetRole() != "owner" {
+		s.takeOver(member.GetWorkspaceId(), member.GetUserId())
+	}
 	return proto.Clone(stored).(*agentsv1.WorkspaceMember), nil
 }
 
-func (s *Store) RemoveMember(_ context.Context, workspaceID, userID string) error {
+func (s *Store) RemoveMember(_ context.Context, workspaceID, userID string, takeover bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bucket, ok := s.members[workspaceID]
@@ -289,5 +286,8 @@ func (s *Store) RemoveMember(_ context.Context, workspaceID, userID string) erro
 		return workspacerepo.ErrNotFound
 	}
 	delete(bucket, userID)
+	if takeover {
+		s.takeOver(workspaceID, userID)
+	}
 	return nil
 }

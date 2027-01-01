@@ -42,6 +42,11 @@ its count sees what they did. The lock is held for one count and the commit. A S
 uploads its `SKILL.md` between 1 and 3, so nobody waits for the upload of another
 with a database connection in hand.
 
+Creating and restoring an agent in a workspace with a Git repository begins an
+operation, which can be retried. Whether there is room is asked before that, too, so
+a refusal leaves none: a script could cause any number of them, and a retry weeks
+later could find another agent under the ID.
+
 The memory backend does the same under its mutex, and one suite runs against both
 (`internal/repo/quota/repotest`).
 
@@ -53,10 +58,11 @@ is. Other refusals have the same code, so clients have to look for the detail.
 make somebody else an owner. The creator is a column and not in the `Workspace`
 message, which owners can write. It counts
 
-- while the creator is an owner of it, or it has no owner at all. Who was removed by
-  another owner cannot delete it, and so gets the place back. Leaving a workspace
-  that nobody else owns does not give it back, or one could create any number and
-  leave each;
+- until another owner takes it over, by removing the creator or taking the role of
+  owner from them. The creator cannot delete it any more then, and gets the place
+  back. Stepping down or leaving alone does not give it back. Otherwise one user
+  could make anybody an owner, become an admin, and go on using any number of
+  workspaces. Who hands a workspace over has the new owner do it;
 - for 24 hours after its deletion, as its data takes time to go.
 
 Workspaces from before this have no creator and count for nobody. Global admins are
@@ -82,9 +88,11 @@ deletion that failed does not.
 
 ## Consequences
 
-- Two users who work together can pass the limit on workspaces, by making each other
-  owners and leaving. That is accepted: the alternative is a place that its user can
-  never get back.
+- Two users who work together can pass the limit on workspaces, by taking over each
+  other's. That is accepted: the alternative is a place that its user can never get
+  back.
+- With 50 deleted agents in a full workspace, deleting one more to make room purges the
+  oldest, which then cannot be restored.
 - After an upgrade, `agents.deleted_at` is filled in at the start and by the janitor,
   as Pods of the earlier version go on writing without it for a while.
 - Who changed a limit is in the log of the program (`audit=quota_limit_update`, with

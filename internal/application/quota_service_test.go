@@ -242,6 +242,7 @@ func TestListWorkspaceUsage(t *testing.T) {
 		"in pages": {&agentsv1.ListWorkspaceUsageRequest{PageSize: 2}, []string{"a 10/100 b 5/100", "c 6/100 d 20/0", "e 30/100"}},
 		// b has exactly that many, and d a limit of its own.
 		"over a proposed limit": {&agentsv1.ListWorkspaceUsageRequest{PageSize: 2, ProposedLimits: []*agentsv1.QuotaLimit{atMost(quotaAgents, 5)}}, []string{"a 10/5 c 6/5", "e 30/5"}},
+		"per user":              {&agentsv1.ListWorkspaceUsageRequest{ProposedLimits: []*agentsv1.QuotaLimit{atMost(workspacesPerUser, 0)}}, []string{""}},
 		"without a limit":       {&agentsv1.ListWorkspaceUsageRequest{ProposedLimits: []*agentsv1.QuotaLimit{unlimited(quotaAgents)}}, []string{""}},
 	} {
 		if got := list(tc.req); !slices.Equal(got, tc.want) {
@@ -312,6 +313,28 @@ func TestWorkspacesPerUser(t *testing.T) {
 	wantExceeded(t, create(user, "second"), &agentsv1.QuotaExceeded{Resource: workspacesPerUser, Used: 1, Max: 1})
 	mine(user, &agentsv1.QuotaUsage{Limit: atMost(workspacesPerUser, 1), Used: 1})
 
+	// Whom she makes an owner does not matter while she does the rest alone.
+	all, err := f.workspaces.ListMembershipsForUser(t.Context(), "ann")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := all[0].GetWorkspaceId()
+	change := func(ctx context.Context, id, role string) {
+		t.Helper()
+		if _, err := svc.UpdateWorkspaceMember(ctx, connect.NewRequest(&agentsv1.UpdateWorkspaceMemberRequest{WorkspaceId: first, UserId: id, Role: role})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc.AddWorkspaceMember(user, connect.NewRequest(&agentsv1.AddWorkspaceMemberRequest{WorkspaceId: first, UserId: "bob", Role: "owner"})); err != nil {
+		t.Fatal(err)
+	}
+	change(user, "ann", "admin")
+	wantCode(t, create(user, "third"), connect.CodeResourceExhausted)
+	change(ctxAsUser("user", "bob"), "ann", "member")
+	if err := create(user, "fourth"); err != nil {
+		t.Errorf("after bob took the first over: %v", err)
+	}
+
 	// Global admins are not limited, with an account or with the root token.
 	for ctx, slug := range map[context.Context]string{admin: "of an admin", auth.WithAdmin(t.Context()): "of the root token"} {
 		for i := range 2 {
@@ -325,7 +348,7 @@ func TestWorkspacesPerUser(t *testing.T) {
 	// An API token has no user that the workspace could count for.
 	token := auth.WithAPIToken(workspace.WithID(t.Context(), "first"), "token")
 	wantCode(t, create(token, "of a token"), connect.CodePermissionDenied)
-	_, err := f.GetMyUsage(token, connect.NewRequest(&agentsv1.GetMyUsageRequest{}))
+	_, err = f.GetMyUsage(token, connect.NewRequest(&agentsv1.GetMyUsageRequest{}))
 	wantCode(t, err, connect.CodePermissionDenied)
 }
 

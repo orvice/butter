@@ -121,7 +121,7 @@ func TestWorkStationRechecksMembershipAndWorkspaceEveryRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := workspaces.RemoveMember(context.Background(), "A", "member"); err != nil {
+	if err := workspaces.RemoveMember(context.Background(), "A", "member", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ListItems(stationContext("member"), connect.NewRequest(&v1.WorkStationServiceListItemsRequest{})); connect.CodeOf(err) != connect.CodeNotFound {

@@ -62,13 +62,6 @@ func (s *Store) Create(ctx context.Context, workspaceID string, op *agentsv1.Age
 	return nil
 }
 
-func (s *Store) DeleteForAgent(ctx context.Context, workspaceID, agentID string) error {
-	if _, err := s.client.AgentOperation.Delete().Where(entop.WorkspaceID(workspaceID), entop.AgentID(agentID)).Exec(ctx); err != nil {
-		return fmt.Errorf("delete the operations of agent %q: %w", agentID, err)
-	}
-	return nil
-}
-
 func (s *Store) Claim(ctx context.Context, workspaceID, id, leaseToken string, claimedAt, leaseExpiresAt time.Time) (*agentsv1.AgentOperation, error) {
 	var op *agentsv1.AgentOperation
 	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {

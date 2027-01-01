@@ -210,10 +210,10 @@ async function getAgentOperation(operationId: string): Promise<AgentOperation> {
   return res.operation;
 }
 
-async function retryAgentOperation(operationId: string): Promise<AgentOperation> {
+async function retryAgentOperation(operationId: string): Promise<{ operation: AgentOperation; id_reused: boolean }> {
   const res = await client.retryAgentOperation({ operationId });
   if (!res.operation) throw new Error("retry returned no operation");
-  return res.operation;
+  return { operation: res.operation, id_reused: res.agentIdReused };
 }
 
 interface InvokeAgentParams {
@@ -391,7 +391,7 @@ export function useRetryAgentOperation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: retryAgentOperation,
-    onSuccess: (operation) => {
+    onSuccess: ({ operation }) => {
       qc.setQueryData(["agent-operations", operation.id], operation);
       qc.invalidateQueries({ queryKey: ["agent-operations"] });
       qc.invalidateQueries({ queryKey: ["agents"] });

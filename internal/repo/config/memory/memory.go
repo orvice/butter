@@ -24,6 +24,7 @@ type Store struct {
 	agents         map[string]map[string]*agentsv1.Agent
 	purged         map[[2]string]bool // workspace_id and agent_id
 	limits         quota.Source       // nil: nothing is limited
+	operations     Operations         // nil: there are none
 	globalMCP      map[string]*agentsv1.MCPServer
 	mcpServers     map[string]map[string]*agentsv1.MCPServer
 	remoteAgents   map[string]map[string]*agentsv1.RemoteAgent
@@ -54,6 +55,18 @@ func (s *Store) SetLimits(limits quota.Source) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.limits = limits
+}
+
+// Operations is the store of the operations on agents.
+type Operations interface {
+	DeleteForAgent(workspaceID, agentID string)
+}
+
+// SetOperations has the store delete the operations of the agents it purges.
+func (s *Store) SetOperations(operations Operations) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.operations = operations
 }
 
 func cloneAgent(a *agentsv1.Agent) *agentsv1.Agent { return proto.Clone(a).(*agentsv1.Agent) }
@@ -256,6 +269,12 @@ func (s *Store) DeleteAgent(_ context.Context, workspaceID, agentID string) erro
 	return nil
 }
 
+func (s *Store) RoomForAgent(ctx context.Context, workspaceID string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.oneMoreAgent(ctx, workspaceID)
+}
+
 func (s *Store) CountAgents(_ context.Context, workspaceID string) (map[string]int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -283,6 +302,9 @@ func (s *Store) PurgeDeletedAgents(_ context.Context, workspaceID string) ([]str
 	var purged []string
 	for _, a := range deleted[min(configrepo.DeletedAgentsKept, len(deleted)):] {
 		delete(s.agents[workspaceID], a.GetAgentId())
+		if s.operations != nil {
+			s.operations.DeleteForAgent(workspaceID, a.GetAgentId())
+		}
 		s.purged[[2]string{workspaceID, a.GetAgentId()}] = true
 		purged = append(purged, a.GetAgentId())
 	}

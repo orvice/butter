@@ -2715,12 +2715,14 @@ class RetryAgentOperationResponse extends $pb.GeneratedMessage {
     $0.Agent? agent,
     $3.AgentOperation? operation,
     $core.Iterable<$core.String>? validationErrors,
+    $core.bool? agentIdReused,
   }) {
     final result = RetryAgentOperationResponse._();
     if (agent != null) result.agent = agent;
     if (operation != null) result.operation = operation;
     if (validationErrors != null)
       result.validationErrors.addAll(validationErrors);
+    if (agentIdReused != null) result.agentIdReused = agentIdReused;
     return result;
   }
 
@@ -2742,6 +2744,7 @@ class RetryAgentOperationResponse extends $pb.GeneratedMessage {
     ..aOM<$3.AgentOperation>(2, _omitFieldNames ? '' : 'operation',
         subBuilder: $3.AgentOperation.$_createMessage)
     ..pPS(3, _omitFieldNames ? '' : 'validationErrors')
+    ..aOB(4, _omitFieldNames ? '' : 'agentIdReused')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2796,6 +2799,16 @@ class RetryAgentOperationResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbList<$core.String> get validationErrors => $_getList(2);
+
+  /// As in CreateAgentResponse, if the operation created the agent.
+  @$pb.TagNumber(4)
+  $core.bool get agentIdReused => $_getBF(3);
+  @$pb.TagNumber(4)
+  set agentIdReused($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAgentIdReused() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAgentIdReused() => $_clearField(4);
 }
 
 class UpdateAgentRequest extends $pb.GeneratedMessage {

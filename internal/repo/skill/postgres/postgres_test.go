@@ -260,3 +260,30 @@ func TestARefusedSkillLeavesNoContent(t *testing.T) {
 		t.Errorf("Create without a place = %v", err)
 	}
 }
+
+// When the transaction breaks, somebody else can have the name by the time that is
+// noticed. Their content stays.
+func TestABrokenTransactionDeletesNoContent(t *testing.T) {
+	client, db := pgtest.New(t)
+	c := &meanwhile{contents: newContents()}
+	s := postgres.New(client, c)
+	if _, err := quotapostgres.New(client).Change(t.Context(), "ws", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS: {Max: 9}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	c.during = func() {
+		// Ends the connection that is in the middle of creating the skill.
+		if _, err := db.ExecContext(t.Context(), `SELECT pg_terminate_backend(a.pid) FROM pg_stat_activity a JOIN pg_locks l USING (pid)
+			WHERE l.relation = 'skills'::regclass AND a.pid <> pg_backend_pid() AND a.state = 'idle in transaction'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Create(t.Context(), "ws", skill("v2"), "body v2"); err != nil {
+			t.Errorf("creating the same skill meanwhile: %v", err)
+		}
+	}
+	if _, err := s.Create(t.Context(), "ws", skill("v1"), "body v1"); err == nil {
+		t.Error("the broken creation succeeded")
+	}
+	if _, err := s.GetSkillMD(t.Context(), "ws", "pdf"); err != nil {
+		t.Errorf("the other's content: %v", err)
+	}
+}

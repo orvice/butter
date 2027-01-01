@@ -33,9 +33,8 @@ type Repository interface {
 	// *quota.ExceededError if the user has as many as allowed.
 	CreateWorkspaceFor(ctx context.Context, ws *agentsv1.Workspace, ownerID string, unlimited bool) (*agentsv1.Workspace, error)
 	// CountCreated returns how many workspaces count for the user: those the user
-	// created and is still an owner of, or that have no owner left, and those
-	// deleted while that was so within DeletedCountsFor. Who was removed from a
-	// workspace by another owner cannot delete it, so it does not count.
+	// created, except for those that somebody else took over, and those of them that
+	// were deleted within DeletedCountsFor.
 	CountCreated(ctx context.Context, userID string) (int64, error)
 	// UpdateWorkspace replaces everything but the creation time.
 	UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error)
@@ -50,7 +49,9 @@ type Repository interface {
 	GetMember(ctx context.Context, workspaceID, userID string) (*agentsv1.WorkspaceMember, error)
 	// AddMember returns ErrNotFound when the workspace does not exist.
 	AddMember(ctx context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error)
-	// UpdateMember changes the role.
-	UpdateMember(ctx context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error)
-	RemoveMember(ctx context.Context, workspaceID, userID string) error
+	// UpdateMember changes the role. With takeover, and a role other than owner, the
+	// workspace does not count any more for this user if they created it.
+	UpdateMember(ctx context.Context, member *agentsv1.WorkspaceMember, takeover bool) (*agentsv1.WorkspaceMember, error)
+	// RemoveMember removes the user, with takeover as in UpdateMember.
+	RemoveMember(ctx context.Context, workspaceID, userID string, takeover bool) error
 }

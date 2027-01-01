@@ -63,12 +63,17 @@ Only the ID is kept, in `purged_agent_ids`. It is free again, and a new agent ma
 take it. That agent then continues what is stored under the ID elsewhere: the Agent
 Content in Git (a purge does not touch it; `PurgeAgentContent` does), Agent Memory
 in mem0, and the run history. So `CreateAgent` answers with `agent_id_reused`, and
-the dashboard and the app tell the user.
+the dashboard and the app tell the user. `RetryAgentOperation` does the same when it
+completes a creation.
 
 Restoring a tombstone needs a place among the agents the workspace may have
 (ADR-0024). The check is where the status changes, `setLifecycle`, because there are
 three ways back: a restoration, its retry, and the retry of the agent's creation.
 Undoing a deletion whose reload failed is not a restoration and always works.
+
+Retrying a creation takes an agent that exists for its own only while that is
+PROVISIONING or ERROR. Otherwise another request has created it meanwhile, and the
+retry answers `already_exists` instead of committing its content over that agent's.
 
 ## Consequences
 

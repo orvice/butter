@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"butterfly.orx.me/core/log"
 	entsql "entgo.io/ent/dialect/sql"
 
 	"go.orx.me/apps/butter/internal/ent"
@@ -16,15 +17,24 @@ import (
 // purgeBatch is how many agents one call deletes at most.
 const purgeBatch = 500
 
+// saysDeleted is whether the spec of an agent says that it is deleted. That is
+// only a hint, since metadata can have a field of that name. But none of
+// PostgreSQL's JSON functions reads a document with a \u0000 in it.
+const saysDeleted = `spec::text ~ '"lifecycleStatus"\s*:\s*"AGENT_LIFECYCLE_STATUS_DELETED"'`
+
 // PurgeDeletedAgents keeps an agent that is restored while it runs: the deletion
-// waits for that, and then finds that it is not a deleted one any more.
+// waits for that, and then finds that it is not a deleted one any more. It looks at
+// the spec, too, as a Pod of the earlier version restores an agent without clearing
+// deleted_at.
 func (s *Store) PurgeDeletedAgents(ctx context.Context, workspaceID string) ([]string, error) {
 	rows, err := s.client.QueryContext(ctx, `
 		WITH gone AS (
-			DELETE FROM agents WHERE deleted_at IS NOT NULL AND id IN (
-				SELECT id FROM agents WHERE workspace_id = $1 AND deleted_at IS NOT NULL
+			DELETE FROM agents WHERE deleted_at IS NOT NULL AND `+saysDeleted+` AND id IN (
+				SELECT id FROM agents WHERE workspace_id = $1 AND deleted_at IS NOT NULL AND `+saysDeleted+`
 				ORDER BY deleted_at DESC, id DESC OFFSET $2 LIMIT $3)
 			RETURNING workspace_id, agent_id
+		), operations AS (
+			DELETE FROM agent_operations o USING gone WHERE o.workspace_id = gone.workspace_id AND o.agent_id = gone.agent_id
 		), remembered AS (
 			INSERT INTO purged_agent_ids (workspace_id, agent_id) SELECT workspace_id, agent_id FROM gone ON CONFLICT DO NOTHING
 		)
@@ -44,16 +54,17 @@ func (s *Store) PurgeDeletedAgents(ctx context.Context, workspaceID string) ([]s
 	return ids, rows.Err()
 }
 
-// RecordDeletions sets deleted_at where a version without the column wrote the
-// agent, so that it counts, or does not, and can be purged. Any number of Pods may
-// do it, at any time.
+// RecordDeletions fills in the columns that a version without them leaves empty:
+// deleted_at of agents, so that they count, or do not, and can be purged, and
+// agent_id of their operations. Any number of Pods may do it, at any time.
 func (s *Store) RecordDeletions(ctx context.Context) error {
 	return postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
-		// The text can only hint at the status: metadata can have a field of that
-		// name. And none of PostgreSQL's JSON functions reads a document with a
-		// \u0000 in it.
+		if _, err := tx.ExecContext(ctx, `UPDATE agent_operations SET agent_id = substring(spec::text from '"agentId"\s*:\s*"([^"]+)"')
+			WHERE agent_id = '' AND spec::text ~ '"agentId"\s*:\s*"[^"]'`); err != nil {
+			return fmt.Errorf("record the agents of operations: %w", err)
+		}
 		rows, err := tx.Agent.Query().Where(func(q *entsql.Selector) {
-			q.Where(entsql.ExprP(`(deleted_at IS NULL) = (spec::text ~ '"lifecycleStatus"\s*:\s*"AGENT_LIFECYCLE_STATUS_DELETED"')`))
+			q.Where(entsql.ExprP(`(deleted_at IS NULL) = (` + saysDeleted + `)`))
 		}).ForUpdate().All(ctx)
 		if err != nil {
 			return fmt.Errorf("find agents whose deletion is not recorded: %w", err)
@@ -80,9 +91,9 @@ func (s *Store) RecordDeletions(ctx context.Context) error {
 }
 
 // DeletedAgentsTask has the janitor do that, too, as Pods of the earlier version
-// go on writing during an upgrade. Then it calls purge for the workspaces with
-// more deleted agents than are kept.
-func (s *Store) DeletedAgentsTask(purge func(ctx context.Context, workspaceID string) error) postgres.CleanupTask {
+// go on writing during an upgrade. Then it purges what a deletion has not purged
+// already.
+func (s *Store) DeletedAgentsTask() postgres.CleanupTask {
 	return postgres.CleanupTask{Name: "deleted agents", Run: func(ctx context.Context, _ *sql.Conn) (int64, error) {
 		if err := s.RecordDeletions(ctx); err != nil {
 			return 0, err
@@ -97,11 +108,13 @@ func (s *Store) DeletedAgentsTask(purge func(ctx context.Context, workspaceID st
 			if n <= configrepo.DeletedAgentsKept {
 				continue
 			}
-			if err := purge(ctx, workspaceID); err != nil {
+			purged, err := s.PurgeDeletedAgents(ctx, workspaceID)
+			if err != nil {
 				errs = append(errs, fmt.Errorf("workspace %s: %w", workspaceID, err))
 				continue
 			}
-			done += min(n-configrepo.DeletedAgentsKept, purgeBatch)
+			log.FromContext(ctx).Info("purged deleted agents", "workspace_id", workspaceID, "agent_ids", purged)
+			done += int64(len(purged))
 		}
 		return done, errors.Join(errs...)
 	}}

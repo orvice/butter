@@ -96,34 +96,41 @@ func RunLimits(t *testing.T, factory func(t *testing.T) Limited) {
 		counts(t, l, "ann", 1)
 	})
 
-	t.Run("ACreatorWhoIsNoOwnerAnyMore", func(t *testing.T) {
-		l := start(t, 1)
-		must(t, create(t, l, "a", "ann", false))
-		role := func(user, role string) {
+	t.Run("UntilSomebodyElseTakesItOver", func(t *testing.T) {
+		role := func(t *testing.T, l Limited, id, role string, takeover bool) {
 			t.Helper()
-			_, err := l.Repo.UpdateMember(t.Context(), &agentsv1.WorkspaceMember{WorkspaceId: "a", UserId: user, Role: role})
+			_, err := l.Repo.UpdateMember(t.Context(), &agentsv1.WorkspaceMember{WorkspaceId: id, UserId: "ann", Role: role}, takeover)
 			must(t, err)
 		}
-		// Alone in it, leaving or stepping down does not free the place.
-		role("ann", "admin")
-		counts(t, l, "ann", 1)
-		must(t, l.Repo.RemoveMember(t.Context(), "a", "ann"))
-		counts(t, l, "ann", 1)
+		l := start(t, 3)
+		for _, id := range []string{"a", "b", "c"} {
+			must(t, create(t, l, id, "ann", false))
+			_, err := l.Repo.AddMember(t.Context(), &agentsv1.WorkspaceMember{WorkspaceId: id, UserId: "bob", Role: "owner"})
+			must(t, err)
+		}
+		// Ann cannot make room by herself, whoever she makes an owner.
+		role(t, l, "a", "admin", false)
+		must(t, l.Repo.RemoveMember(t.Context(), "a", "ann", false))
+		counts(t, l, "ann", 3)
+		// Nor is it a takeover when nothing is taken from her.
+		role(t, l, "b", "owner", true)
+		counts(t, l, "ann", 3)
 
-		// With another owner it does.
-		for user, role := range map[string]string{"ann": "owner", "bob": "owner"} {
-			_, err := l.Repo.AddMember(t.Context(), &agentsv1.WorkspaceMember{WorkspaceId: "a", UserId: user, Role: role})
-			must(t, err)
-		}
-		counts(t, l, "ann", 1)
-		role("ann", "admin")
-		counts(t, l, "ann", 0)
-		must(t, l.Repo.RemoveMember(t.Context(), "a", "ann"))
-		must(t, create(t, l, "b", "ann", false))
-		// And its deletion by that owner does not take the place again.
-		must(t, l.Repo.DeleteWorkspace(t.Context(), "a"))
+		role(t, l, "b", "admin", true)
+		counts(t, l, "ann", 2)
+		must(t, l.Repo.RemoveMember(t.Context(), "c", "bob", true)) // who did not create it
+		counts(t, l, "ann", 2)
+		must(t, l.Repo.RemoveMember(t.Context(), "c", "ann", true))
 		counts(t, l, "ann", 1)
 		counts(t, l, "bob", 0)
+
+		// It stays that way when she is an owner again, and when it is deleted.
+		role(t, l, "b", "owner", true)
+		must(t, l.Repo.DeleteWorkspace(t.Context(), "b"))
+		must(t, l.Repo.DeleteWorkspace(t.Context(), "c"))
+		counts(t, l, "ann", 1)
+		must(t, l.Repo.DeleteWorkspace(t.Context(), "a"))
+		counts(t, l, "ann", 1)
 	})
 
 	t.Run("ADeletedOneCountsForADay", func(t *testing.T) {

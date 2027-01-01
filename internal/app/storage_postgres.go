@@ -8,7 +8,6 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/ent"
 	"go.orx.me/apps/butter/internal/objectstore"
@@ -170,9 +169,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		[]postgres.CleanupTask{
 			workspaces.CleanupTask(st.eraseWorkspace),
 			configs.SealTask(),
-			configs.DeletedAgentsTask(func(ctx context.Context, workspaceID string) error {
-				return application.PurgeDeletedAgents(ctx, configs, st.agentOpRepo, workspaceID)
-			}),
+			configs.DeletedAgentsTask(),
 		},
 	)
 }

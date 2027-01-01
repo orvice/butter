@@ -52,11 +52,12 @@ func (r *Store) Create(_ context.Context, workspaceID string, op *agentsv1.Agent
 	return nil
 }
 
-func (r *Store) DeleteForAgent(_ context.Context, workspaceID, agentID string) error {
+// DeleteForAgent deletes the operations of an agent that is purged. The other
+// backend does that where it purges.
+func (r *Store) DeleteForAgent(workspaceID, agentID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	maps.DeleteFunc(r.byID[workspaceID], func(_ string, e *entry) bool { return e.op.GetAgentId() == agentID })
-	return nil
 }
 
 func (r *Store) Claim(_ context.Context, workspaceID, id, leaseToken string, claimedAt, leaseExpiresAt time.Time) (*agentsv1.AgentOperation, error) {

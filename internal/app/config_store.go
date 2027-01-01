@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/config"
+	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
@@ -224,12 +225,21 @@ func hasTransitiveMigrationRequired(agent *agentsv1.Agent, blocked map[string]bo
 	return false
 }
 
-// SetLimits has the memory backend keep to the limits. The other one reads them
-// from its database.
-func (s *ConfigStore) SetLimits(limits quota.Source) {
-	if store, ok := s.current().(*configmemory.Store); ok {
-		store.SetLimits(limits)
+// Connect has the memory backend keep to the limits, and delete the operations of
+// the agents it purges. The other one has both in its database.
+func (s *ConfigStore) Connect(limits quota.Source, operations agentoprepo.Repository) {
+	store, ok := s.current().(*configmemory.Store)
+	if !ok {
+		return
 	}
+	store.SetLimits(limits)
+	if operations, ok := operations.(configmemory.Operations); ok {
+		store.SetOperations(operations)
+	}
+}
+
+func (s *ConfigStore) RoomForAgent(ctx context.Context, workspaceID string) error {
+	return s.current().RoomForAgent(ctx, workspaceID)
 }
 
 func (s *ConfigStore) SyncToConfig(ctx context.Context, cfg *config.AppConfig) error {

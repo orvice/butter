@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAgentOperations, useRetryAgentOperation } from '@/api/agents'
+import { toastReusedId } from '@/features/agents/reused-id'
 import { cn } from '@/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -216,7 +217,10 @@ function RetryButton({ operation }: { operation: AgentOperation }) {
       disabled={retry.isPending}
       onClick={() =>
         retry.mutate(operation.id, {
-          onSuccess: () => toast.success('Operation retry completed'),
+          onSuccess: ({ id_reused }) => {
+            if (id_reused) toastReusedId(operation.agentId)
+            else toast.success('Operation retry completed')
+          },
           onError: (error) => toast.error(error.message),
         })
       }

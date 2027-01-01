@@ -343,10 +343,12 @@ func (s *QuotaServiceServer) ListWorkspaceUsage(ctx context.Context, req *connec
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	proposed, err := limitsFromProto("proposed_limits", req.Msg.GetProposedLimits(), s.perWorkspace())
+	proposed, err := limitsFromProto("proposed_limits", req.Msg.GetProposedLimits(), append(s.perWorkspace(), workspacesPerUser))
 	if err != nil {
 		return nil, err
 	}
+	delete(proposed, workspacesPerUser) // says nothing about a workspace
+	onlyExceeding := len(req.Msg.GetProposedLimits()) > 0
 	after, err := base64.RawURLEncoding.DecodeString(req.Msg.GetPageToken())
 	if err != nil {
 		return nil, connectx.InvalidArgument("page_token", "is not one of this list")
@@ -379,7 +381,7 @@ func (s *QuotaServiceServer) ListWorkspaceUsage(ctx context.Context, req *connec
 			continue
 		}
 		own := limits[ws.GetId()]
-		if len(proposed) > 0 && !exceeds(ws.GetId(), proposed, own, used) {
+		if onlyExceeding && !exceeds(ws.GetId(), proposed, own, used) {
 			continue
 		}
 		if len(resp.Workspaces) == size {

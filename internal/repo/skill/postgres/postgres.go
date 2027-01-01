@@ -19,6 +19,7 @@ import (
 	entskill "go.orx.me/apps/butter/internal/ent/skill"
 	entresource "go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/postgres"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -136,11 +137,13 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 		if err := s.content.Put(ctx, key, skillMD); err != nil {
 			return err
 		}
-		if err := quotapostgres.Check(ctx, tx, workspaceID, resource, workspaceID, count); err != nil {
-			// Not after the transaction: another may have the name by then.
+		err := quotapostgres.Check(ctx, tx, workspaceID, resource, workspaceID, count)
+		if exceeded := new(quota.ExceededError); errors.As(err, &exceeded) {
+			// Not after the transaction, nor if it has failed: another may have the
+			// name by then.
 			return errors.Join(err, s.content.Delete(ctx, []string{key}))
 		}
-		return nil
+		return err
 	})
 	if err != nil {
 		return nil, mapError(workspaceID, sk.GetName(), err)

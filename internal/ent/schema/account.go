@@ -50,9 +50,9 @@ func (Workspace) Fields() []ent.Field {
 		field.String("name"),
 		field.String("slug").Unique().Annotations(byteOrder),
 		field.String("description"),
-		// The user whose limit it counts for. It is not in the Workspace message,
-		// which owners can write.
-		field.String("created_by").Default("").Immutable(),
+		// The user whose limit it counts for, until another owner takes it over. It
+		// is not in the Workspace message, which owners can write.
+		field.String("created_by").Default(""),
 		field.Time("created_at").Immutable(),
 		field.Time("updated_at"),
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,6 +28,14 @@ func TestQuotasAcrossProcesses(t *testing.T) {
 		"SKILLS":              "SkillService/CreateSkill " + `{"name":"%[1]s","skill_md":"---\nname: %[1]s\ndescription: x\n---\n"}`,
 		"WORKSPACES_PER_USER": "WorkspaceService/CreateWorkspace " + `{"workspace":{"name":"%[1]s","slug":"%[1]s"}}`,
 	}
+	// What is there can still be changed when a limit is lowered below it.
+	change := map[string]string{
+		"AGENTS":              "AgentService/UpdateAgent " + `{"agent":{"agent_id":"one-more","type":"AGENT_TYPE_LOOP","description":"changed"}}`,
+		"AUTOMATIONS":         "AutomationService/UpdateAutomation " + `{"automation":{"name":"one-more","enabled":true,"trigger":{"type":"AUTOMATION_TRIGGER_TYPE_MANUAL"},"steps":[{"name":"call","type":"AUTOMATION_STEP_TYPE_CALL_WEBHOOK","call_webhook":{"url":"https://example.com/changed"}}]}}`,
+		"SKILLS":              "SkillService/UpdateSkill " + `{"name":"one-more","skill_md":"---\nname: one-more\ndescription: changed\n---\n"}`,
+		"WORKSPACES_PER_USER": "WorkspaceService/UpdateWorkspace " + fmt.Sprintf(`{"workspace":{"id":%q,"name":"changed","slug":"ann"}}`, user.workspace),
+	}
+	more := map[string]int{"AGENTS": 1, "AUTOMATIONS": 2, "SKILLS": 3, "WORKSPACES_PER_USER": 4} // so that each has another number
 	for resource, request := range create {
 		t.Run(resource, func(t *testing.T) {
 			name, body, _ := strings.Cut(request, " ")
@@ -61,15 +70,27 @@ func TestQuotasAcrossProcesses(t *testing.T) {
 			if fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Errorf("there are the answers %v, want %v", got, want)
 			}
-			limit(5)
-			if got := try(elsewhere, "one-more"); !strings.HasPrefix(got, "200 ") {
-				t.Errorf("after the limit was raised: %s", got)
+			limit(4 + more[resource])
+			for i := range more[resource] {
+				if got := try(elsewhere, "one-more"+strings.Repeat("-more", i)); !strings.HasPrefix(got, "200 ") {
+					t.Errorf("after the limit was raised: %s", got)
+				}
+			}
+			limit(1)
+			name, body, _ = strings.Cut(change[resource], " ")
+			if got := elsewhere.rpc(t, name, body); !strings.HasPrefix(got, "200 ") {
+				t.Errorf("changing one with more than the limit: %s", got)
 			}
 		})
 	}
-	usage := elsewhere.rpc(t, "QuotaService/GetWorkspaceUsage", `{}`)
-	mine := elsewhere.rpc(t, "QuotaService/GetMyUsage", `{}`)
-	if strings.Count(strings.ReplaceAll(usage+mine, " ", ""), `"used":"5"`) != 4 {
-		t.Errorf("the usage is %s, %s", usage, mine)
+	var got []string
+	for _, name := range []string{"QuotaService/GetMyUsage", "QuotaService/GetWorkspaceUsage"} {
+		for _, usage := range elsewhere.must(t, name, `{}`)["usage"].([]any) {
+			got = append(got, at(t, usage, "limit", "resource")+" "+at(t, usage, "used"))
+		}
+	}
+	want := []string{"QUOTA_RESOURCE_WORKSPACES_PER_USER 8", "QUOTA_RESOURCE_AGENTS 5", "QUOTA_RESOURCE_AUTOMATIONS 6", "QUOTA_RESOURCE_SKILLS 7"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the usage is %q, want %q", got, want)
 	}
 }

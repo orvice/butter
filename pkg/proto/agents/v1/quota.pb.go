@@ -26,8 +26,9 @@ type QuotaResource int32
 
 const (
 	QuotaResource_QUOTA_RESOURCE_UNSPECIFIED QuotaResource = 0
-	// Workspaces a user created and still owns, and those deleted less than 24
-	// hours ago. The only limit for a user: a workspace has none of its own.
+	// Workspaces a user created, also for 24 hours after their deletion, but not
+	// those that another owner took over by removing the creator or taking the role
+	// of owner from them. The only limit for a user: a workspace has none of its own.
 	QuotaResource_QUOTA_RESOURCE_WORKSPACES_PER_USER QuotaResource = 1
 	// Agents of a workspace. Deleted ones do not count.
 	QuotaResource_QUOTA_RESOURCE_AGENTS QuotaResource = 2
@@ -906,7 +907,8 @@ type ListWorkspaceUsageRequest struct {
 	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Global limits that are not set yet. The answer then is what it would be with
 	// them, and has only the workspaces that use more than one of them allows.
-	// Workspaces with a limit of their own are not affected by the global one.
+	// Workspaces with a limit of their own are not affected by the global one, and
+	// none is by QUOTA_RESOURCE_WORKSPACES_PER_USER.
 	ProposedLimits []*QuotaLimit `protobuf:"bytes,3,rep,name=proposed_limits,json=proposedLimits,proto3" json:"proposed_limits,omitempty"`
 }
 

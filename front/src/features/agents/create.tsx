@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { useCreateAgent } from '@/api/agents'
+import { toastReusedId } from '@/features/agents/reused-id'
 import { useMCPServers } from '@/api/mcp-servers'
 import { useRemoteAgents } from '@/api/remote-agents'
 import { Button } from '@/components/ui/button'
@@ -221,14 +222,8 @@ export function AgentCreate() {
       },
       {
         onSuccess: ({ agent, id_reused }) => {
-          if (id_reused) {
-            toast.warning('Agent created with the ID of a deleted agent', {
-              description: `It continues the run history and memories of the earlier "${agent.agent_id}", and its content in Git if there is any.`,
-              duration: 15_000,
-            })
-          } else {
-            toast.success('Agent created')
-          }
+          if (id_reused) toastReusedId(agent.agent_id ?? '')
+          else toast.success('Agent created')
           navigate({ to: '/agents' })
         },
         onError: (err) => toast.error(err.message),

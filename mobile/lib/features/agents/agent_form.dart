@@ -8,6 +8,7 @@ import '../../gen/agents/v1/agent.pb.dart';
 import 'agent_draft.dart';
 import 'associations.dart';
 import 'box_leaf_fields.dart';
+import 'reused_id.dart';
 import 'structured_fields.dart';
 import 'workflow_draft.dart';
 import 'workflow_editor.dart';
@@ -84,16 +85,7 @@ class _AgentFormPageState extends State<AgentFormPage> {
       _saved = true;
       _dirty = false;
     });
-    if (widget.client.reusedAgentId case final id?) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 15),
-          content: Text(
-            'A deleted Agent had the ID "$id". The new Agent continues its run history and memories, and its content in Git if there is any.',
-          ),
-        ),
-      );
-    }
+    if (widget.client.reusedAgentId case final id?) showReusedId(context, id);
     if (Navigator.canPop(context)) Navigator.pop(context);
   }
 

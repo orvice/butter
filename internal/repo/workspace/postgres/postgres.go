@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent"
 	entapitoken "go.orx.me/apps/butter/internal/ent/apitoken"
 	entmcpgatewaykey "go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
-	"go.orx.me/apps/butter/internal/ent/predicate"
 	entworkspace "go.orx.me/apps/butter/internal/ent/workspace"
 	entdeletion "go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	entmember "go.orx.me/apps/butter/internal/ent/workspacemember"
@@ -135,7 +135,7 @@ func (s *Store) CountCreated(ctx context.Context, userID string) (int64, error) 
 }
 
 func countCreated(ctx context.Context, workspaces *ent.WorkspaceClient, deletions *ent.WorkspaceDeletionClient, userID string) (int, error) {
-	n, err := workspaces.Query().Where(countsFor(userID)).Count(ctx)
+	n, err := workspaces.Query().Where(entworkspace.CreatedBy(userID)).Count(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("count the workspaces of a user: %w", err)
 	}
@@ -146,15 +146,6 @@ func countCreated(ctx context.Context, workspaces *ent.WorkspaceClient, deletion
 		return 0, fmt.Errorf("count the deleted workspaces of a user: %w", err)
 	}
 	return n + deleted, nil
-}
-
-// countsFor matches the workspaces that exist and count for the user.
-func countsFor(userID string) predicate.Workspace {
-	owner := entmember.Role("owner")
-	return entworkspace.And(entworkspace.CreatedBy(userID), entworkspace.Or(
-		entworkspace.HasMembersWith(owner, entmember.UserID(userID)),
-		entworkspace.Not(entworkspace.HasMembersWith(owner)),
-	))
 }
 
 func create(ctx context.Context, workspaces *ent.WorkspaceClient, ws *agentsv1.Workspace, creatorID string) (*ent.Workspace, error) {
@@ -187,23 +178,17 @@ func (s *Store) UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*a
 // erases the rest if the caller does not get to it.
 func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
 	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
-		ws, err := tx.Workspace.Get(ctx, id)
+		// The row first: who renames the workspace has it, and may wait for somebody
+		// who creates one and waits for the other lock.
+		ws, err := tx.Workspace.Query().Where(entworkspace.ID(id)).ForUpdate().Only(ctx)
 		if err != nil {
 			return err
 		}
-		creator := ws.CreatedBy
-		if creator != "" {
+		if ws.CreatedBy != "" {
 			// It moves from one table to the other, which nobody may see halfway who
 			// counts both.
-			if err := quotapostgres.Lock(ctx, tx, agentsv1.QuotaResource_QUOTA_RESOURCE_WORKSPACES_PER_USER, creator); err != nil {
+			if err := quotapostgres.Lock(ctx, tx, agentsv1.QuotaResource_QUOTA_RESOURCE_WORKSPACES_PER_USER, ws.CreatedBy); err != nil {
 				return err
-			}
-			counts, err := tx.Workspace.Query().Where(entworkspace.ID(id), countsFor(creator)).Exist(ctx)
-			if err != nil {
-				return err
-			}
-			if !counts {
-				creator = ""
 			}
 		}
 		if err := tx.Workspace.DeleteOneID(id).Exec(ctx); err != nil {
@@ -215,7 +200,7 @@ func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
 		if _, err := tx.MCPGatewayKey.Delete().Where(entmcpgatewaykey.WorkspaceID(id)).Exec(ctx); err != nil {
 			return err
 		}
-		return tx.WorkspaceDeletion.Create().SetID(id).SetDeletedAt(time.Now()).SetCreatedBy(creator).Exec(ctx)
+		return tx.WorkspaceDeletion.Create().SetID(id).SetDeletedAt(time.Now()).SetCreatedBy(ws.CreatedBy).Exec(ctx)
 	})
 	if err != nil {
 		return mapError("delete workspace", err)
@@ -286,26 +271,54 @@ func (s *Store) AddMember(ctx context.Context, member *agentsv1.WorkspaceMember)
 	return toMember(row), nil
 }
 
-func (s *Store) UpdateMember(ctx context.Context, member *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
-	// Updating nothing is not an error here: GetMember then finds nothing.
-	if err := s.client.WorkspaceMember.Update().
-		Where(entmember.WorkspaceID(member.GetWorkspaceId()), entmember.UserID(member.GetUserId())).
-		SetRole(member.GetRole()).
-		Exec(ctx); err != nil {
+func (s *Store) UpdateMember(ctx context.Context, member *agentsv1.WorkspaceMember, takeover bool) (*agentsv1.WorkspaceMember, error) {
+	var row *ent.WorkspaceMember
+	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) (err error) {
+		if takeover && member.GetRole() != "owner" {
+			if err := takeOver(ctx, tx, member.GetWorkspaceId(), member.GetUserId()); err != nil {
+				return err
+			}
+		}
+		of := entmember.And(entmember.WorkspaceID(member.GetWorkspaceId()), entmember.UserID(member.GetUserId()))
+		// Updating nothing is not an error here: the query then finds nothing.
+		if err := tx.WorkspaceMember.Update().Where(of).SetRole(member.GetRole()).Exec(ctx); err != nil {
+			return err
+		}
+		row, err = tx.WorkspaceMember.Query().Where(of).Only(ctx)
+		return err
+	})
+	if err != nil {
 		return nil, mapError("update member", err)
 	}
-	return s.GetMember(ctx, member.GetWorkspaceId(), member.GetUserId())
+	return toMember(row), nil
 }
 
-func (s *Store) RemoveMember(ctx context.Context, workspaceID, userID string) error {
-	n, err := s.client.WorkspaceMember.Delete().
-		Where(entmember.WorkspaceID(workspaceID), entmember.UserID(userID)).
-		Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("remove member: %w", err)
+func (s *Store) RemoveMember(ctx context.Context, workspaceID, userID string, takeover bool) error {
+	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+		if takeover {
+			if err := takeOver(ctx, tx, workspaceID, userID); err != nil {
+				return err
+			}
+		}
+		n, err := tx.WorkspaceMember.Delete().
+			Where(entmember.WorkspaceID(workspaceID), entmember.UserID(userID)).
+			Exec(ctx)
+		if err == nil && n == 0 {
+			err = workspacerepo.ErrNotFound
+		}
+		return err
+	})
+	if errors.Is(err, workspacerepo.ErrNotFound) {
+		return err
 	}
-	if n == 0 {
-		return workspacerepo.ErrNotFound
+	if err != nil {
+		return mapError("remove member", err)
 	}
 	return nil
+}
+
+// takeOver has the workspace not count for the user any more. It comes before a
+// change of the member: DeleteWorkspace locks the workspace first, too.
+func takeOver(ctx context.Context, tx *ent.Tx, workspaceID, userID string) error {
+	return tx.Workspace.Update().Where(entworkspace.ID(workspaceID), entworkspace.CreatedBy(userID)).SetCreatedBy("").Exec(ctx)
 }

@@ -8,8 +8,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"go.orx.me/apps/butter/internal/repo/agentop"
+	agentopmemory "go.orx.me/apps/butter/internal/repo/agentop/memory"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/quota"
 	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
@@ -42,6 +45,9 @@ func newBoundAgents(t *testing.T, most int64) boundAgents {
 		t.Fatal(err)
 	}
 	fx.agentRepo.SetLimits(limits)
+	operations := agentopmemory.New()
+	fx.agentRepo.SetOperations(operations)
+	svc.SetOperationRepo(operations)
 	return boundAgents{t, svc, fx, rt}
 }
 
@@ -92,8 +98,7 @@ func (b boundAgents) status(id string, want agentsv1.AgentLifecycleStatus) {
 	}
 }
 
-// refused checks that the limit refused the request. The error also has the
-// operation, which can be retried when there is room again.
+// refused checks that the limit refused the request.
 func (b boundAgents) refused(err error) {
 	b.t.Helper()
 	have, countErr := b.fx.agentRepo.CountAgents(b.t.Context(), "ws-a")
@@ -101,33 +106,80 @@ func (b boundAgents) refused(err error) {
 	wantExceeded(b.t, err, &agentsv1.QuotaExceeded{Resource: quotaAgents, Used: have["ws-a"], Max: have["ws-a"]})
 }
 
-func TestARefusedCreationCanBeRetried(t *testing.T) {
+// What is refused leaves no operation: there could be any number of them, and a
+// later retry could hit another agent with the ID.
+func TestARefusalLeavesNoOperation(t *testing.T) {
 	b := newBoundAgents(t, 1)
+	b.mustCreate("old")
+	b.must(b.delete("old", ""))
 	b.mustCreate("first")
-	_, err := b.create("second", "op")
+	commits := len(b.fx.fake.commits)
+	_, err := b.create("second", "create")
 	b.refused(err)
-	if _, err := b.fx.agentRepo.GetAgent(t.Context(), "ws-a", "second"); !errors.Is(err, configrepo.ErrNotFound) {
-		t.Errorf("the refused agent: %v", err)
+	b.refused(b.restore("old", "restore"))
+	for _, op := range []string{"create", "restore"} {
+		if _, err := b.svc.opRepo.Get(t.Context(), "ws-a", op); !errors.Is(err, agentop.ErrNotFound) {
+			t.Errorf("the operation %s is there: %v", op, err)
+		}
 	}
-	b.refused(b.retry("op"))
+	if _, err := b.fx.agentRepo.GetAgent(t.Context(), "ws-a", "second"); !errors.Is(err, configrepo.ErrNotFound) || len(b.fx.fake.commits) != commits {
+		t.Errorf("the refused agent: %v, with %d new commits", err, len(b.fx.fake.commits)-commits)
+	}
+	// With room again, the same request succeeds.
 	b.must(b.delete("first", ""))
-	b.must(b.retry("op"))
+	if _, err := b.create("second", "create"); err != nil {
+		t.Fatal(err)
+	}
 	b.status("second", agentActive)
+}
+
+// Two requests at once can both find room. The one that is refused afterwards has
+// an operation. Retrying that must not give its content to a later agent with the ID.
+func TestRetryingACreationSparesAnotherAgentWithTheID(t *testing.T) {
+	b := newBoundAgents(t, 1)
+	request := connect.NewRequest(&agentsv1.CreateAgentRequest{
+		Agent:          &agentsv1.Agent{Name: "writer", AgentId: "writer", Type: agentsv1.AgentType_AGENT_TYPE_LLM},
+		InitialContent: &agentsv1.AgentContentInput{Prompt: "old"},
+	})
+	b.rt.reloadErr = errors.New("out of reach")
+	_, _, _, err := b.svc.coordinator().RunCreate(ownerCtx(), "ws-a", request.Msg.GetAgent(), request.Msg.GetInitialContent(), "op")
+	if err == nil {
+		t.Fatal("the creation did not fail")
+	}
+	b.rt.reloadErr = nil
+	b.mustCreate("writer")
+	commits := len(b.fx.fake.commits)
+	wantCode(t, b.retry("op"), connect.CodeAlreadyExists)
+	if len(b.fx.fake.commits) != commits {
+		t.Error("the retry committed the content of the old request")
+	}
+	b.status("writer", agentActive)
 }
 
 // The agent that takes the last place exists already when its creation is retried.
 func TestRetryingTheCreationOfTheLastAgent(t *testing.T) {
 	b := newBoundAgents(t, 1)
+	b.svc.repo = purged{b.fx.agentRepo}
 	b.fx.fake.treeErr = errors.New("tree unavailable")
 	if _, err := b.create("last", "op"); err == nil {
 		t.Fatal("the creation did not fail")
 	}
 	b.fx.fake.treeErr = nil
-	if _, err := b.create("last", "op"); err != nil {
-		t.Fatal(err)
+	retried, err := b.svc.RetryAgentOperation(ownerCtx(), connect.NewRequest(&agentsv1.RetryAgentOperationRequest{OperationId: "op"}))
+	if err != nil || !retried.Msg.GetAgentIdReused() {
+		t.Errorf("RetryAgentOperation = %v, %v", retried, err)
 	}
 	b.status("last", agentActive)
+	again, err := b.create("last", "op")
+	if err != nil || !again.GetAgentIdReused() {
+		t.Errorf("the same request again = %v, %v", again, err)
+	}
 }
+
+// purged says of every ID that it was purged.
+type purged struct{ configrepo.AgentRepository }
+
+func (purged) AgentIDPurged(context.Context, string, string) (bool, error) { return true, nil }
 
 func TestADeletedAgentNeedsAPlaceToComeBack(t *testing.T) {
 	// failing runs a request that one of the boundaries of the service breaks.
@@ -198,6 +250,27 @@ func TestAFailedDeletionIsUndoneWhateverTheLimit(t *testing.T) {
 				t.Errorf("the agent is %v, %v", agent.GetLifecycleStatus(), err)
 			}
 		})
+	}
+}
+
+// Retrying a deletion that another one has completed does nothing, and needs no
+// place for the agent.
+func TestRetryingADeletionThatIsDone(t *testing.T) {
+	b := newBoundAgents(t, 1)
+	b.mustCreate("old")
+	b.rt.reloadErr = errors.New("out of reach")
+	if err := b.delete("old", "op"); err == nil {
+		t.Fatal("the deletion did not fail")
+	}
+	b.rt.reloadErr = nil
+	b.must(b.delete("old", ""))
+	before, err := b.fx.agentRepo.GetAgent(t.Context(), "ws-a", "old")
+	b.must(err)
+	b.mustCreate("newer")
+	b.must(b.retry("op"))
+	after, err := b.fx.agentRepo.GetAgent(t.Context(), "ws-a", "old")
+	if err != nil || !proto.Equal(before, after) {
+		t.Errorf("the agent is %v, %v, want %v", after, err, before)
 	}
 }
 

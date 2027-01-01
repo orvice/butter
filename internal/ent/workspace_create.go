@@ -314,6 +314,18 @@ func (u *WorkspaceUpsert) UpdateDescription() *WorkspaceUpsert {
 	return u
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (u *WorkspaceUpsert) SetCreatedBy(v string) *WorkspaceUpsert {
+	u.Set(workspace.FieldCreatedBy, v)
+	return u
+}
+
+// UpdateCreatedBy sets the "created_by" field to the value that was provided on create.
+func (u *WorkspaceUpsert) UpdateCreatedBy() *WorkspaceUpsert {
+	u.SetExcluded(workspace.FieldCreatedBy)
+	return u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (u *WorkspaceUpsert) SetUpdatedAt(v time.Time) *WorkspaceUpsert {
 	u.Set(workspace.FieldUpdatedAt, v)
@@ -342,9 +354,6 @@ func (u *WorkspaceUpsertOne) UpdateNewValues() *WorkspaceUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(workspace.FieldID)
-		}
-		if _, exists := u.create.mutation.CreatedBy(); exists {
-			s.SetIgnore(workspace.FieldCreatedBy)
 		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(workspace.FieldCreatedAt)
@@ -419,6 +428,20 @@ func (u *WorkspaceUpsertOne) SetDescription(v string) *WorkspaceUpsertOne {
 func (u *WorkspaceUpsertOne) UpdateDescription() *WorkspaceUpsertOne {
 	return u.Update(func(s *WorkspaceUpsert) {
 		s.UpdateDescription()
+	})
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (u *WorkspaceUpsertOne) SetCreatedBy(v string) *WorkspaceUpsertOne {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.SetCreatedBy(v)
+	})
+}
+
+// UpdateCreatedBy sets the "created_by" field to the value that was provided on create.
+func (u *WorkspaceUpsertOne) UpdateCreatedBy() *WorkspaceUpsertOne {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.UpdateCreatedBy()
 	})
 }
 
@@ -619,9 +642,6 @@ func (u *WorkspaceUpsertBulk) UpdateNewValues() *WorkspaceUpsertBulk {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(workspace.FieldID)
 			}
-			if _, exists := b.mutation.CreatedBy(); exists {
-				s.SetIgnore(workspace.FieldCreatedBy)
-			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(workspace.FieldCreatedAt)
 			}
@@ -696,6 +716,20 @@ func (u *WorkspaceUpsertBulk) SetDescription(v string) *WorkspaceUpsertBulk {
 func (u *WorkspaceUpsertBulk) UpdateDescription() *WorkspaceUpsertBulk {
 	return u.Update(func(s *WorkspaceUpsert) {
 		s.UpdateDescription()
+	})
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (u *WorkspaceUpsertBulk) SetCreatedBy(v string) *WorkspaceUpsertBulk {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.SetCreatedBy(v)
+	})
+}
+
+// UpdateCreatedBy sets the "created_by" field to the value that was provided on create.
+func (u *WorkspaceUpsertBulk) UpdateCreatedBy() *WorkspaceUpsertBulk {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.UpdateCreatedBy()
 	})
 }
 

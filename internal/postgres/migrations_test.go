@@ -8,7 +8,6 @@ import (
 
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
-	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
 	mcpoauthpostgres "go.orx.me/apps/butter/internal/repo/mcpoauth/postgres"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -109,12 +108,8 @@ func TestMigrationOfAgentOperations(t *testing.T) {
 	if err := postgres.Migrate(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
-	operations := agentoppostgres.New(postgres.NewClient(db))
-	if err := operations.DeleteForAgent(t.Context(), "ws", "agent one"); err != nil {
-		t.Fatal(err)
-	}
-	left, _, err := operations.List(t.Context(), "ws", 0, 0, "")
-	if err != nil || len(left) != 1 || left[0].GetId() != "two" {
-		t.Errorf("the operations left are %v, %v", left, err)
+	var found int
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM agent_operations WHERE agent_id = 'agent ' || operation_id`).Scan(&found); err != nil || found != 2 {
+		t.Errorf("%d operations know their agent, %v, want 2", found, err)
 	}
 }

@@ -161,8 +161,13 @@ class AgentLifecycleController extends ChangeNotifier {
     _emit();
   }
 
+  /// The ID of the Agent that [retryOperation] just created, if an Agent that
+  /// was deleted for good had it.
+  String? reusedAgentId;
+
   Future<bool> retryOperation(String id) async {
     if (_disposed || writing || !canManage()) return false;
+    reusedAgentId = null;
     final epoch = _epoch;
     _writeStarted();
     var ok = false;
@@ -184,6 +189,7 @@ class AgentLifecycleController extends ChangeNotifier {
           reply.hasOperation() &&
           reply.operation.status ==
               AgentOperationStatus.AGENT_OPERATION_STATUS_SUCCEEDED;
+      if (reply.agentIdReused) reusedAgentId = reply.agent.agentId;
       onAgentsChanged?.call();
       onBindingChanged?.call();
       unawaited(loadOperations());

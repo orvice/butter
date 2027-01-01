@@ -895,6 +895,7 @@ const RetryAgentOperationResponse$json = {
       '5': 9,
       '10': 'validationErrors'
     },
+    {'1': 'agent_id_reused', '3': 4, '4': 1, '5': 8, '10': 'agentIdReused'},
   ],
 };
 
@@ -903,7 +904,7 @@ final $typed_data.Uint8List retryAgentOperationResponseDescriptor = $convert.bas
     'ChtSZXRyeUFnZW50T3BlcmF0aW9uUmVzcG9uc2USJgoFYWdlbnQYASABKAsyEC5hZ2VudHMudj'
     'EuQWdlbnRSBWFnZW50EjcKCW9wZXJhdGlvbhgCIAEoCzIZLmFnZW50cy52MS5BZ2VudE9wZXJh'
     'dGlvblIJb3BlcmF0aW9uEisKEXZhbGlkYXRpb25fZXJyb3JzGAMgAygJUhB2YWxpZGF0aW9uRX'
-    'Jyb3Jz');
+    'Jyb3JzEiYKD2FnZW50X2lkX3JldXNlZBgEIAEoCFINYWdlbnRJZFJldXNlZA==');
 
 @$core.Deprecated('Use updateAgentRequestDescriptor instead')
 const UpdateAgentRequest$json = {

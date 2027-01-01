@@ -706,7 +706,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	// and the Git content seam (satisfied by the repo-binding service). Only
 	// when both are present does CreateAgent/DeleteAgent take the Saga path.
 	if result.QuotaRepo != nil {
-		h.configStore.SetLimits(result.QuotaRepo)
+		h.configStore.Connect(result.QuotaRepo, result.AgentOperationRepo)
 		h.quotaSvcServer.SetRepos(result.QuotaRepo, result.WorkspaceRepo, map[agentsv1.QuotaResource]application.CountByWorkspace{
 			agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS:      h.configStore.CountAgents,
 			agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS: result.AutomationDefRepo.Count,

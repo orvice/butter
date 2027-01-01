@@ -350,7 +350,8 @@ export type ListWorkspaceUsageRequest = Message<"agents.v1.ListWorkspaceUsageReq
   /**
    * Global limits that are not set yet. The answer then is what it would be with
    * them, and has only the workspaces that use more than one of them allows.
-   * Workspaces with a limit of their own are not affected by the global one.
+   * Workspaces with a limit of their own are not affected by the global one, and
+   * none is by QUOTA_RESOURCE_WORKSPACES_PER_USER.
    *
    * @generated from field: repeated agents.v1.QuotaLimit proposed_limits = 3;
    */
@@ -398,8 +399,9 @@ export enum QuotaResource {
   UNSPECIFIED = 0,
 
   /**
-   * Workspaces a user created and still owns, and those deleted less than 24
-   * hours ago. The only limit for a user: a workspace has none of its own.
+   * Workspaces a user created, also for 24 hours after their deletion, but not
+   * those that another owner took over by removing the creator or taking the role
+   * of owner from them. The only limit for a user: a workspace has none of its own.
    *
    * @generated from enum value: QUOTA_RESOURCE_WORKSPACES_PER_USER = 1;
    */

@@ -472,6 +472,9 @@ message RetryAgentOperationResponse {
   Agent agent = 1;
   AgentOperation operation = 2;
   repeated string validation_errors = 3;
+
+  // As in CreateAgentResponse, if the operation created the agent.
+  bool agent_id_reused = 4;
 }
 
 message UpdateAgentRequest {

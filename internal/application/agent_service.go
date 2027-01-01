@@ -519,6 +519,11 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 	// lifecycle Saga (PROVISIONING → commit content → publish → ACTIVE).
 	if coord != nil {
 		if bound {
+			// Before there is an operation: one that is refused would stay forever,
+			// and could be retried when the ID has long been taken by another agent.
+			if err := s.repo.RoomForAgent(ctx, wsID); err != nil {
+				return nil, toConnectError(err)
+			}
 			initial := req.Msg.GetInitialContent()
 			logger.Info("creating bound agent via saga", "workspace_id", wsID, "agent", agent.GetName())
 			created, op, vErrs, err := coord.RunCreate(ctx, wsID, agent, initial, req.Msg.GetOperationId())
@@ -548,7 +553,7 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 		},
 	)
 	if err != nil {
-		logger.Error("create agent failed", "workspace_id", wsID, "agent", agent.GetName(), "err", err)
+		logFailure(ctx, "create agent failed", err, "workspace_id", wsID, "agent", agent.GetName())
 		return nil, toConnectError(err)
 	}
 	logger.Info("agent created", "workspace_id", wsID, "agent", a.GetName(), "type", a.GetType().String())
@@ -809,7 +814,7 @@ func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Reque
 		}
 		return nil, toConnectError(err)
 	}
-	purgeAfterDeletion(ctx, s.repo, s.opRepo, wsID)
+	purgeDeletedAgents(ctx, s.repo, wsID)
 	logger.Info("agent tombstoned", "workspace_id", wsID, "agent", agentName)
 	return connect.NewResponse(&agentsv1.DeleteAgentResponse{}), nil
 }
@@ -1342,6 +1347,9 @@ func (s *AgentServiceServer) RestoreAgent(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("agent is not deleted; nothing to restore"))
 	}
+	if err := s.repo.RoomForAgent(ctx, wsID); err != nil { // as in CreateAgent
+		return nil, toConnectError(err)
+	}
 	agent, op, vErrs, err = coord.RunRestore(ctx, wsID, prev, req.Msg.GetOperationId())
 	if err != nil {
 		return nil, operationError(err, op)
@@ -1403,8 +1411,10 @@ func (s *AgentServiceServer) RetryAgentOperation(ctx context.Context, req *conne
 	if err != nil {
 		return nil, operationError(err, op)
 	}
+	created := op.GetType() == agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_CREATE && agent != nil
 	return connect.NewResponse(&agentsv1.RetryAgentOperationResponse{
 		Agent: agent, Operation: op, ValidationErrors: vErrs,
+		AgentIdReused: created && s.agentIDReused(ctx, wsID, agent.GetAgentId()),
 	}), nil
 }
 

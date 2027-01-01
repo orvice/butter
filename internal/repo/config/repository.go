@@ -59,14 +59,21 @@ type AgentRepository interface {
 	// the runtime to (re)build runners across all configured tenants.
 	ListAgentsAcrossWorkspaces(ctx context.Context) ([]*agentsv1.Agent, error)
 
+	// RoomForAgent returns the error with which CreateAgent and RestoreAgentCAS
+	// would refuse one more agent now. It is for before work that would have to be
+	// undone; they check again.
+	RoomForAgent(ctx context.Context, workspaceID string) error
+
 	// CountAgents returns how many agents each workspace has, without the
 	// deleted ones. An empty workspaceID counts those of every workspace.
 	CountAgents(ctx context.Context, workspaceID string) (map[string]int64, error)
 
 	// PurgeDeletedAgents deletes the agents of a workspace with the lifecycle
 	// status DELETED for good, except for the DeletedAgentsKept that were deleted
-	// last, and returns their IDs. Only the IDs are kept. If there are very many
-	// it deletes some, and the next call goes on.
+	// last, and returns their IDs. Their operations go with them, all or nothing:
+	// they hold the configuration, and retrying one would act on a new agent with
+	// the same ID. Only the IDs are kept. If there are very many it deletes some,
+	// and the next call goes on.
 	PurgeDeletedAgents(ctx context.Context, workspaceID string) ([]string, error)
 
 	// AgentIDPurged reports whether PurgeDeletedAgents ever deleted an agent

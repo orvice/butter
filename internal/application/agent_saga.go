@@ -481,7 +481,13 @@ func (c *agentOperationCoordinator) createSteps(ws string, agent *agentsv1.Agent
 					},
 				)
 				if errors.Is(err, configrepo.ErrAlreadyExists) {
-					return nil, nil // idempotent resume: row already provisioned
+					// Created by this operation before it was cut short. Any other agent
+					// with the ID is not to be given this one's content.
+					existing, _ := c.agents.GetAgent(ctx, ws, toCreate.GetAgentId())
+					switch existing.GetLifecycleStatus() {
+					case agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_PROVISIONING, agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ERROR:
+						return nil, nil
+					}
 				}
 				return nil, err
 			},
@@ -654,44 +660,34 @@ func (c *agentOperationCoordinator) deleteSteps(ws, agentID string) []sagaStep {
 		{
 			kind: agentsv1.AgentOperationStepKind_AGENT_OPERATION_STEP_KIND_TOMBSTONE,
 			fn: func(ctx context.Context, _ *agentsv1.AgentOperation) ([]string, error) {
+				agent, err := c.agents.GetAgent(ctx, ws, agentID)
+				if err != nil {
+					return nil, err
+				}
+				if configrepo.IsDeleted(agent) {
+					return nil, nil // by another operation, or by this one before it was cut short
+				}
 				if err := c.setLifecycle(ctx, ws, agentID, agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETING); err != nil {
 					return nil, err
 				}
 				if err := c.setLifecycle(ctx, ws, agentID, agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED); err != nil {
 					return nil, err
 				}
-				purgeAfterDeletion(ctx, c.agents, c.ops, ws)
+				purgeDeletedAgents(ctx, c.agents, ws)
 				return nil, nil
 			},
 		},
 	}
 }
 
-// PurgeDeletedAgents deletes all but the agents that were deleted last for good,
-// with their operations. Of each only its ID is kept (ADR-0006).
-func PurgeDeletedAgents(ctx context.Context, agents configrepo.AgentRepository, ops agentoprepo.Repository, workspaceID string) error {
-	purged, err := agents.PurgeDeletedAgents(ctx, workspaceID)
-	if err != nil {
-		return err
-	}
-	if len(purged) > 0 {
-		log.FromContext(ctx).Info("purged deleted agents", "workspace_id", workspaceID, "agent_ids", purged)
-	}
-	if ops == nil {
-		return nil
-	}
-	var errs []error
-	for _, agentID := range purged {
-		errs = append(errs, ops.DeleteForAgent(ctx, workspaceID, agentID))
-	}
-	return errors.Join(errs...)
-}
-
-// purgeAfterDeletion makes room for the agent that was just deleted. That agent is
+// purgeDeletedAgents makes room for the agent that was just deleted. That agent is
 // deleted whatever comes of it, and a later deletion, or the janitor, goes on.
-func purgeAfterDeletion(ctx context.Context, agents configrepo.AgentRepository, ops agentoprepo.Repository, workspaceID string) {
-	if err := PurgeDeletedAgents(context.WithoutCancel(ctx), agents, ops, workspaceID); err != nil {
+func purgeDeletedAgents(ctx context.Context, agents configrepo.AgentRepository, workspaceID string) {
+	purged, err := agents.PurgeDeletedAgents(context.WithoutCancel(ctx), workspaceID)
+	if err != nil {
 		log.FromContext(ctx).Warn("deleted agents could not be purged", "workspace_id", workspaceID, "err", err)
+	} else if len(purged) > 0 {
+		log.FromContext(ctx).Info("purged deleted agents", "workspace_id", workspaceID, "agent_ids", purged)
 	}
 }
 

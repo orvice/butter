@@ -137,7 +137,7 @@ func (s *WorkspaceServiceServer) CreateWorkspace(ctx context.Context, req *conne
 		created, err = s.repo.CreateWorkspace(ctx, ws)
 	}
 	if err != nil {
-		logger.Error("create workspace failed", "name", name, "slug", slug, "err", err)
+		logFailure(ctx, "create workspace failed", err, "name", name, "slug", slug)
 		return nil, mapWorkspaceErr(err)
 	}
 
@@ -301,7 +301,7 @@ func (s *WorkspaceServiceServer) UpdateWorkspaceMember(ctx context.Context, req 
 		Role:        req.Msg.GetRole(),
 	}
 	logger := log.FromContext(ctx)
-	updated, err := s.repo.UpdateMember(ctx, m)
+	updated, err := s.repo.UpdateMember(ctx, m, !isCaller(ctx, m.GetUserId()))
 	if err != nil {
 		logger.Error("update workspace member failed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId(), "role", req.Msg.GetRole(), "err", err)
 		return nil, mapWorkspaceErr(err)
@@ -324,12 +324,20 @@ func (s *WorkspaceServiceServer) RemoveWorkspaceMember(ctx context.Context, req 
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
-	if err := s.repo.RemoveMember(ctx, req.Msg.GetWorkspaceId(), req.Msg.GetUserId()); err != nil {
+	if err := s.repo.RemoveMember(ctx, req.Msg.GetWorkspaceId(), req.Msg.GetUserId(), !isCaller(ctx, req.Msg.GetUserId())); err != nil {
 		logger.Error("remove workspace member failed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId(), "err", err)
 		return nil, mapWorkspaceErr(err)
 	}
 	logger.Info("workspace member removed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId())
 	return connect.NewResponse(&agentsv1.RemoveWorkspaceMemberResponse{}), nil
+}
+
+// isCaller reports whether the user sent the request. Creators who step down or leave
+// by themselves do not make room for another workspace: each could go on using any
+// number of them that way. Who wants to hand one over has the new owner do it.
+func isCaller(ctx context.Context, userID string) bool {
+	user, ok := auth.UserFromContext(ctx)
+	return ok && user.GetId() == userID
 }
 
 // requireMembership returns nil if the caller is an admin or a member of the

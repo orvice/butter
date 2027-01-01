@@ -212,11 +212,28 @@ func (s *Store) CreateAgent(ctx context.Context, workspaceID string, agent *agen
 	return clone, nil
 }
 
+const limitOfAgents = agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS
+
+func countAgents(agents *ent.AgentClient, workspaceID string) func(context.Context) (int, error) {
+	return agents.Query().Where(entagent.WorkspaceID(workspaceID), entagent.DeletedAtIsNil()).Count
+}
+
 // checkAgents refuses what the transaction did if the workspace has too many
 // agents now.
 func checkAgents(ctx context.Context, tx *ent.Tx, workspaceID string) error {
-	return quotapostgres.Check(ctx, tx, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS, workspaceID,
-		tx.Agent.Query().Where(entagent.WorkspaceID(workspaceID), entagent.DeletedAtIsNil()).Count)
+	return quotapostgres.Check(ctx, tx, workspaceID, limitOfAgents, workspaceID, countAgents(tx.Agent, workspaceID))
+}
+
+func (s *Store) RoomForAgent(ctx context.Context, workspaceID string) error {
+	limit, err := quotapostgres.New(s.client).Limit(ctx, workspaceID, limitOfAgents)
+	if err != nil || limit.Unlimited {
+		return err
+	}
+	n, err := countAgents(s.client.Agent, workspaceID)(ctx)
+	if err != nil {
+		return fmt.Errorf("count agents: %w", err)
+	}
+	return limit.Check(limitOfAgents, int64(n))
 }
 
 // deletedAt is the value of the column for an agent.
