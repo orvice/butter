@@ -14,7 +14,9 @@ import (
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
+	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
+	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
@@ -67,7 +69,7 @@ func newConnectIntegrationFixture(t *testing.T) *connectIntegrationFixture {
 	t.Helper()
 
 	client, _ := pgtest.New(t)
-	store := configpostgres.New(client)
+	store := configpostgres.New(client, secretbox.NewKeyring(cryptokeypostgres.New(client)))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)

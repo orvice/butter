@@ -19,6 +19,10 @@ const (
 	FieldKey = "key"
 	// FieldSpec holds the string denoting the spec field in the database.
 	FieldSpec = "spec"
+	// FieldCredential holds the string denoting the credential field in the database.
+	FieldCredential = "credential"
+	// FieldCredentialKeyID holds the string denoting the credential_key_id field in the database.
+	FieldCredentialKeyID = "credential_key_id"
 	// Table holds the table name of the configresource in the database.
 	Table = "config_resources"
 )
@@ -30,6 +34,8 @@ var Columns = []string{
 	FieldWorkspaceID,
 	FieldKey,
 	FieldSpec,
+	FieldCredential,
+	FieldCredentialKeyID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -41,6 +47,13 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultCredential holds the default value on creation for the "credential" field.
+	DefaultCredential string
+	// DefaultCredentialKeyID holds the default value on creation for the "credential_key_id" field.
+	DefaultCredentialKeyID string
+)
 
 // OrderOption defines the ordering options for the ConfigResource queries.
 type OrderOption func(*sql.Selector)
@@ -63,4 +76,14 @@ func ByWorkspaceID(opts ...sql.OrderTermOption) OrderOption {
 // ByKey orders the results by the key field.
 func ByKey(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldKey, opts...).ToFunc()
+}
+
+// ByCredential orders the results by the credential field.
+func ByCredential(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCredential, opts...).ToFunc()
+}
+
+// ByCredentialKeyID orders the results by the credential_key_id field.
+func ByCredentialKeyID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCredentialKeyID, opts...).ToFunc()
 }

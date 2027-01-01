@@ -238,6 +238,24 @@ func TestUpdateMCPServer_KeepsCredentialsForTheSameAddressOnly(t *testing.T) {
 	}
 }
 
+func TestUpdateMCPServer_KeepsCredentialsWhenHTTPSComes(t *testing.T) {
+	svc, ctx, hidden := installedPreset(t)
+	before := storedServer(t, svc, hidden.GetId())
+	before.Url = "http://mcp.example.com/mcp"
+	if _, err := svc.repo.UpdateMCPServer(ctx, wsTest, before); err != nil {
+		t.Fatal(err)
+	}
+	hidden.Url, hidden.Headers, hidden.Auth.Oauth2.ClientSecret = "https://mcp.example.com/mcp", nil, ""
+	if _, err := svc.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{
+		McpServer: hidden, KeepHeaderKeys: []string{"Authorization"}, KeepOauthClientSecret: true,
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if got := storedServer(t, svc, hidden.GetId()); got.GetHeaders()["Authorization"] != "Bearer top-secret" || got.GetAuth().GetOauth2().GetClientSecret() != "csecret" {
+		t.Errorf("stored %v", got)
+	}
+}
+
 // Earlier versions let clients overwrite a header with its mask.
 func TestUpdateMCPServer_KeepingAMask(t *testing.T) {
 	svc, ctx, hidden := installedPreset(t)

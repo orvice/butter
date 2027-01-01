@@ -46,19 +46,21 @@ func (Agent) Indexes() []ent.Index {
 
 // ConfigResource is any other runtime configuration: MCP servers, model
 // providers and the like. They differ only in their payload, so they share a
-// table; one that needs a column of its own gets its own table.
+// table; one that needs a column of its own gets its own table. The credential is
+// for all of them: it is the part of the payload that must not be readable, which
+// only MCP servers have sealed so far.
 type ConfigResource struct{ ent.Schema }
 
 func (ConfigResource) Annotations() []schema.Annotation { return table("config_resources") }
 
 func (ConfigResource) Fields() []ent.Field {
-	return []ent.Field{
+	return append([]ent.Field{
 		field.String("kind").Immutable(),
 		// Empty for a resource of the whole platform.
 		field.String("workspace_id").Immutable(),
 		field.String("key").Immutable(),
 		payload("spec"),
-	}
+	}, secret("credential")...)
 }
 
 func (ConfigResource) Indexes() []ent.Index {

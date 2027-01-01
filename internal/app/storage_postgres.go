@@ -20,6 +20,7 @@ import (
 	authpostgres "go.orx.me/apps/butter/internal/repo/auth/postgres"
 	barkpostgres "go.orx.me/apps/butter/internal/repo/bark/postgres"
 	butterboxpostgres "go.orx.me/apps/butter/internal/repo/butterbox/postgres"
+	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
 	githostpostgres "go.orx.me/apps/butter/internal/repo/githost/postgres"
 	invocationpostgres "go.orx.me/apps/butter/internal/repo/invocation/postgres"
@@ -161,6 +162,6 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		telegramprocessingpostgres.CleanupTasks(),
 		linearprocessingpostgres.CleanupTasks(),
 		automationpostgres.CleanupTasks(),
-		[]postgres.CleanupTask{workspaces.CleanupTask(st.eraseWorkspace)},
+		[]postgres.CleanupTask{workspaces.CleanupTask(st.eraseWorkspace), configpostgres.New(client, secretbox.NewKeyring(cryptoKeys)).SealTask()},
 	)
 }

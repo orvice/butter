@@ -79,7 +79,7 @@ func TestPostgresCleanupFollowsTheRetentionSettings(t *testing.T) {
 	}
 	always := []string{
 		"expired automation runs", "expired linear processing records", "expired plane diagnostics",
-		"expired telegram processing records", "session attachments", "data of deleted workspaces", "expired mcp gateway calls",
+		"expired telegram processing records", "session attachments", "data of deleted workspaces", "expired mcp gateway calls", "credentials that are not sealed",
 	}
 	ofRuns := []string{
 		"expired invocations", "expired plane deliveries", "expired plane processing records", "expired plane progress", "expired plane run claims",

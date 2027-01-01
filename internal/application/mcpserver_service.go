@@ -401,6 +401,9 @@ func (s *MCPServerServiceServer) applyMCPServerUpdate(ctx context.Context, wsID 
 // address of its own: they are kept only as long as they go where they went.
 func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPServerKeepingCredentialsRequest) (*agentsv1.MCPServer, error) {
 	next := proto.Clone(req.GetMcpServer()).(*agentsv1.MCPServer)
+	if prev.GetUrl() == "" && (len(req.GetKeepHeaderKeys()) > 0 || req.GetKeepOauthClientSecret()) {
+		return nil, connectx.InvalidArgument("keep_header_keys", "the stored credentials cannot be read any more; enter them again")
+	}
 	address := netguard.AddressOf(prev.GetUrl())
 	moved := !address.Covers(netguard.AddressOf(next.GetUrl()))
 	if moved && len(req.GetKeepHeaderKeys()) > 0 {

@@ -1,4 +1,4 @@
-h1:9qQHJxBPtGy9IP0uFCo018OUhQaLckSX/BfkrONdfto=
+h1:CbQwyTF4E8y+tlNQm9LnJZ6vfnvx6nIcAyJRoovUtzI=
 20261227125108_init.sql h1:y1XgOl0xiT8P+axNI0ofApEdvouIZPvNGZUfWweC038=
 20261227162606_accounts.sql h1:9Jwxfl87Wp3C5f4+DekRAIQuWocyip0PqEBW9Pcl7dY=
 20261227163931_runtime_config.sql h1:+N7Azj02Jy7Z3nVxcCEgecFyfCna2NzwedRh7A4weZc=
@@ -15,4 +15,5 @@ h1:9qQHJxBPtGy9IP0uFCo018OUhQaLckSX/BfkrONdfto=
 20261229155858_session_workspaces.sql h1:UTREiN/GFZRNao6kVeLOSQWazBMQldJY19GtMEbs4fc=
 20261230045639_plane_delivery_workspace.sql h1:v+lUAuuI2o1wJsP9ZhMD4N5uyiL0nH7m++cMUq7zHog=
 20270101141932_mcp_connection_address.sql h1:q5l3WNi8LYwSi2reJMyXuI0mZ/Yu81pLfSA+HNzl3kk=
-20270101150159_mcp_gateway.sql h1:PR6P29Z2pG++6xD14iGXNvXi1l1xQYc121oKXdHnoCU=
+20270101143500_sealed_config_credentials.sql h1:rDZBfWWHvbSnJo89bQWrgOuvFJ3a9jEcwOTea2l6HZc=
+20270101151108_mcp_gateway.sql h1:eTW5UTk+gt+vQILhO/3OTcZI3h1xd+0+PGLH0NkESjA=

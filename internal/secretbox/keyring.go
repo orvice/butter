@@ -32,6 +32,10 @@ type Keyring struct {
 
 var errKeyringUnavailable = errors.New("credential encryption is not available")
 
+// ErrUnreadable is wrapped by an error of Decrypt that will not pass: the key is
+// gone, or the ciphertext is damaged or was sealed under another one.
+var ErrUnreadable = errors.New("the sealed credential cannot be read")
+
 // NewKeyring returns a keyring backed by store. No I/O happens until the
 // first Encrypt or Decrypt.
 func NewKeyring(store cryptokey.Repository) *Keyring {
@@ -73,10 +77,17 @@ func (k *Keyring) Decrypt(ctx context.Context, ciphertext, keyID string) ([]byte
 		return nil, errors.New("ciphertext has no key id")
 	}
 	cipher, err := k.cipherFor(ctx, keyID)
+	if errors.Is(err, cryptokey.ErrNotFound) {
+		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return cipher.Decrypt(ciphertext)
+	plaintext, err := cipher.Decrypt(ciphertext)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
+	}
+	return plaintext, nil
 }
 
 // active returns the active key ID and its cipher, initializing the master

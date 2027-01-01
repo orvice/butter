@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -111,5 +112,27 @@ func TestErrorsDoNotShowTheURLOfAServer(t *testing.T) {
 				t.Errorf("logged: %s", logged.String())
 			}
 		})
+	}
+}
+
+// With a timeout, the requests go through a transport of this package, too.
+func TestHeadersDoNotFollowARedirect(t *testing.T) {
+	for _, timeout := range []int32{0, 5} {
+		for _, transport := range []agentsv1.MCPServerTransport{
+			agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_STREAMABLE_HTTP,
+			agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_SSE,
+		} {
+			var sent atomic.Int32
+			away := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent.Add(1) }))
+			defer away.Close()
+			home := httptest.NewServer(http.RedirectHandler(away.URL, http.StatusTemporaryRedirect))
+			defer home.Close()
+			_, err := ProbeMCPServer(t.Context(), &agentsv1.MCPServer{
+				Url: home.URL, Transport: transport, TimeoutSeconds: timeout, Headers: map[string]string{"X-Key": "key"},
+			})
+			if err == nil || sent.Load() > 0 {
+				t.Errorf("%v with a timeout of %d: %v, and the other address got %d requests", transport, timeout, err, sent.Load())
+			}
+		}
 	}
 }

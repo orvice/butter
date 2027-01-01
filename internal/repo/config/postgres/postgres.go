@@ -3,6 +3,8 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -13,6 +15,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/predicate"
 	"go.orx.me/apps/butter/internal/postgres"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
+	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -42,18 +45,33 @@ var (
 	_ configrepo.NotifyGroupRepository     = (*Store)(nil)
 )
 
-func New(client *ent.Client) *Store {
+// cutMCPServer takes out the URL, whose path and query can be a key as much as the
+// headers can, the OAuth client secret, and the resource, which often is the URL.
+func cutMCPServer(srv *agentsv1.MCPServer) *agentsv1.MCPServer {
+	secret := &agentsv1.MCPServer{Url: srv.GetUrl(), Headers: srv.GetHeaders()}
+	srv.Url, srv.Headers = "", nil
+	if oauth := srv.GetAuth().GetOauth2(); oauth.GetClientSecret() != "" || oauth.GetResource() != "" {
+		secret.Auth = &agentsv1.MCPServerAuth{Oauth2: &agentsv1.MCPServerOAuth2Config{ClientSecret: oauth.GetClientSecret(), Resource: oauth.GetResource()}}
+		oauth.ClientSecret, oauth.Resource = "", ""
+	}
+	return secret
+}
+
+// New returns a store that seals the credentials of MCP servers with keyring.
+func New(client *ent.Client, keyring *secretbox.Keyring) *Store {
 	return &Store{
 		client: client,
 		globalMCP: resource[agentsv1.MCPServer, *agentsv1.MCPServer]{
 			client: client, kind: "global_mcp_server", label: "global mcp server",
 			key: (*agentsv1.MCPServer).GetId,
 			own: func(m *agentsv1.MCPServer, ws string) { m.WorkspaceId = ws },
+			cut: cutMCPServer, keyring: keyring,
 		},
 		mcpServers: resource[agentsv1.MCPServer, *agentsv1.MCPServer]{
 			client: client, kind: "mcp_server", label: "mcp server",
 			key: (*agentsv1.MCPServer).GetId,
 			own: func(m *agentsv1.MCPServer, ws string) { m.WorkspaceId = ws },
+			cut: cutMCPServer, keyring: keyring,
 		},
 		remoteAgents: resource[agentsv1.RemoteAgent, *agentsv1.RemoteAgent]{
 			client: client, kind: "remote_agent", label: "remote agent",
@@ -86,6 +104,20 @@ func New(client *ent.Client) *Store {
 			own: func(m *agentsv1.NotifyGroup, ws string) { m.WorkspaceId = ws },
 		},
 	}
+}
+
+// SealCredentials seals what versions without sealing stored. Any number of Pods
+// may do it, at any time.
+func (s *Store) SealCredentials(ctx context.Context) error {
+	return errors.Join(s.globalMCP.seal(ctx), s.mcpServers.seal(ctx))
+}
+
+// SealTask has the janitor do it, too: during an upgrade, Pods of the earlier
+// version go on storing after the last of the new ones has started.
+func (s *Store) SealTask() postgres.CleanupTask {
+	return postgres.CleanupTask{Name: "credentials that are not sealed", Run: func(ctx context.Context, _ *sql.Conn) (int64, error) {
+		return 0, s.SealCredentials(ctx)
+	}}
 }
 
 func mapError(label, workspaceID, key string, err error) error {

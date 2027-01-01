@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go.orx.me/apps/butter/internal/netguard"
+	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -48,6 +49,20 @@ func (f *flowFixture) use(srv *agentsv1.MCPServer) error {
 		f.t.Fatal(err)
 	}
 	resp, err := client.Get(srv.GetUrl())
+	if err == nil {
+		resp.Body.Close()
+	}
+	return err
+}
+
+// post is use with a POST, which carries the messages.
+func (f *flowFixture) post(srv *agentsv1.MCPServer) error {
+	f.t.Helper()
+	client, err := NewResolver(f.store, func() Config { return Config{EncryptionKey: testKey} }).HTTPClientForMCP(f.t.Context(), srv)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	resp, err := client.Post(srv.GetUrl(), "application/json", strings.NewReader("{}"))
 	if err == nil {
 		resp.Body.Close()
 	}
@@ -110,6 +125,27 @@ func TestATokenIsForOneAddress(t *testing.T) {
 	}
 }
 
+func TestIsFor(t *testing.T) {
+	const plain, encrypted = "http://mcp.example.com", "https://mcp.example.com"
+	for _, tc := range []struct {
+		authorized, now string
+		want            bool
+	}{
+		{encrypted, encrypted, true},
+		{plain, encrypted, true},
+		{encrypted, plain, false}, // anybody on the way could read the token
+		{encrypted, encrypted + ":8443", false},
+		{encrypted, "https://example.com", false},
+		{"", encrypted, false},
+		{encrypted, "", false},
+		{"", "", false},
+	} {
+		if got := isFor(&repo.Connection{ServerAddress: tc.authorized}, netguard.AddressOf(tc.now)); got != tc.want {
+			t.Errorf("a token for %q at %q: %v, want %v", tc.authorized, tc.now, got, tc.want)
+		}
+	}
+}
+
 func TestATokenDoesNotFollowARedirect(t *testing.T) {
 	for name, start := range map[string]func(http.Handler) *httptest.Server{"to another port": httptest.NewServer, "to https elsewhere": httptest.NewTLSServer} {
 		t.Run(name, func(t *testing.T) {
@@ -123,12 +159,13 @@ func TestATokenDoesNotFollowARedirect(t *testing.T) {
 			defer home.Close()
 			srv := f.at(home.URL)
 			f.authorize(f.pod(NewMemoryFlowStore()), srv)()
-			client, err := NewResolver(f.store, func() Config { return Config{EncryptionKey: testKey} }).HTTPClientForMCP(t.Context(), srv)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := client.Post(srv.GetUrl(), "application/json", strings.NewReader("{}")); !errors.Is(err, netguard.ErrElsewhere) || len(away) > 0 {
+			if err := f.post(srv); !errors.Is(err, netguard.ErrElsewhere) || len(away) > 0 {
 				t.Errorf("POST: %v, and the other address got %q", err, away)
+			}
+			// Nor do the headers of a server without OAuth.
+			srv.Auth, srv.Headers = nil, map[string]string{"Authorization": "Bearer header"}
+			if err := f.post(srv); !errors.Is(err, netguard.ErrElsewhere) || len(away) > 0 {
+				t.Errorf("POST with a header: %v, and the other address got %q", err, away)
 			}
 		})
 	}
