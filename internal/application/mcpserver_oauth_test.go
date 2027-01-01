@@ -3,6 +3,10 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -209,6 +213,73 @@ func TestTheStatusAsksForAuthorizationAfterAMove(t *testing.T) {
 		got, err := svc.GetMCPServerOAuthStatus(testCtx(), connect.NewRequest(&agentsv1.GetMCPServerOAuthStatusRequest{ServerId: "srv"}))
 		if err != nil || got.Msg.GetStatus().GetState() != tc.want {
 			t.Errorf("status at %s = %v, %v, want %v", tc.url, got, err, tc.want)
+		}
+	}
+}
+
+// Between the start of an authorization and its end, the server can move or go.
+func TestTheEndOfAnAuthorization(t *testing.T) {
+	token := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"access","expires_in":3600}`))
+	}))
+	defer token.Close()
+	const connected, reauthorize = agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED, agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED
+	for name, tc := range map[string]struct {
+		meanwhile func(*MCPServerServiceServer, *agentsv1.MCPServer) error
+		want      agentsv1.MCPOAuthConnectionState // none if the server is gone
+	}{
+		"nothing happens": {func(*MCPServerServiceServer, *agentsv1.MCPServer) error { return nil }, connected},
+		"it moves": {func(svc *MCPServerServiceServer, srv *agentsv1.MCPServer) error {
+			srv.Url = "https://elsewhere.example/mcp"
+			_, err := svc.UpdateMCPServer(testCtx(), connect.NewRequest(&agentsv1.UpdateMCPServerRequest{McpServer: srv}))
+			return err
+		}, reauthorize},
+		"it is deleted": {func(svc *MCPServerServiceServer, srv *agentsv1.MCPServer) error {
+			_, err := svc.DeleteMCPServer(testCtx(), connect.NewRequest(&agentsv1.DeleteMCPServerRequest{Id: srv.GetId()}))
+			return err
+		}, 0},
+	} {
+		for _, callback := range []bool{false, true} {
+			t.Run(fmt.Sprint(name, ", callback: ", callback), func(t *testing.T) {
+				svc, connections := NewMCPServerServiceServer(memory.New()), mcpoauthmemory.New()
+				svc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), func() mcpoauth.Config {
+					return mcpoauth.Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: "0123456789abcdef0123456789abcdef"}
+				}))
+				srv := testMCPServer("srv", "srv")
+				srv.Auth = oauthAuth("https://issuer.example.com/authorize", token.URL)
+				if _, err := svc.CreateMCPServer(testCtx(), connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: srv})); err != nil {
+					t.Fatal(err)
+				}
+				flow, err := svc.StartMCPServerOAuth(testCtx(), connect.NewRequest(&agentsv1.StartMCPServerOAuthRequest{ServerId: "srv"}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				login, _ := url.Parse(flow.Msg.GetAuthorizationUrl())
+				if err := tc.meanwhile(svc, srv); err != nil {
+					t.Fatal(err)
+				}
+				var got *agentsv1.MCPOAuthConnectionStatus
+				if callback {
+					_, got, err = svc.CompleteMCPServerOAuthCallback(t.Context(), login.Query().Get("state"), "code")
+				} else {
+					var resp *connect.Response[agentsv1.CompleteMCPServerOAuthResponse]
+					resp, err = svc.CompleteMCPServerOAuth(testCtx(), connect.NewRequest(&agentsv1.CompleteMCPServerOAuthRequest{FlowId: flow.Msg.GetFlowId(), Code: "code", State: login.Query().Get("state")}))
+					if err == nil {
+						got = resp.Msg.GetStatus()
+					}
+				}
+				if got.GetState() != tc.want {
+					t.Errorf("the state is %v, %v, want %v", got.GetState(), err, tc.want)
+				}
+				// The page the browser comes back to only knows success and failure.
+				if fails := tc.want == 0 || callback && tc.want != connected; fails != (err != nil) {
+					t.Errorf("err = %v, want one: %v", err, fails)
+				}
+				if _, err := connections.Get(t.Context(), wsTest, "srv"); errors.Is(err, mcpoauthrepo.ErrNotFound) != (tc.want == 0) {
+					t.Errorf("the connection: %v", err)
+				}
+			})
 		}
 	}
 }

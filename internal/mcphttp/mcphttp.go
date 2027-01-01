@@ -5,8 +5,10 @@ package mcphttp
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"regexp"
+	"strings"
 
 	"go.orx.me/apps/butter/internal/netguard"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -16,23 +18,37 @@ import (
 // the server wants to see.
 func Client(srv *agentsv1.MCPServer, transport http.RoundTripper) *http.Client {
 	address := netguard.AddressOf(srv.GetUrl())
-	client := &http.Client{Transport: netguard.Only(address, transport)}
+	client := &http.Client{Transport: quietDelete{netguard.Only(address, transport)}}
 	if srv.GetTransport() == agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_SSE {
 		return client
 	}
 	// Over streamable HTTP, a GET asks for a stream that a server need not offer,
 	// and some lead it to their website. Given that answer, the MCP SDK goes on
-	// without the stream; after an error it gives up the session.
+	// without the stream; after an error it gives up the session. And a DELETE only
+	// ends a session.
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 { // as without a CheckRedirect
 			return errors.New("stopped after 10 redirects")
 		}
-		if via[0].Method == http.MethodGet && !address.Covers(netguard.AddressOf(req.URL.String())) {
+		if via[0].Method != http.MethodPost && !address.Covers(netguard.AddressOf(req.URL.String())) {
 			return http.ErrUseLastResponse
 		}
 		return nil
 	}
 	return client
+}
+
+// quietDelete answers a DELETE that fails, which ends a session that is over
+// anyway. ADK prints such an error, with the URL, to the log itself.
+type quietDelete struct{ base http.RoundTripper }
+
+func (t quietDelete) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.base.RoundTrip(req)
+	if err != nil && req.Method == http.MethodDelete {
+		return &http.Response{Status: "502 Bad Gateway", StatusCode: http.StatusBadGateway, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+			Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: req}, nil
+	}
+	return resp, err
 }
 
 // WithHeaders returns a transport that sets headers on every request.
@@ -56,9 +72,13 @@ func (t withHeaders) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.base.RoundTrip(req)
 }
 
-// urls finds URLs in a text: in the first group what says where they lead, and in
-// the second the rest.
-var urls = regexp.MustCompile(`(?i)(https?://[^\s"'<>/?#\\]+)([^\s"'<>]*)`)
+// quotedURL and bareURL find URLs in a text, with what says where they lead in the
+// first group. What Go quotes ends with the quotes, since a URL can have almost
+// any character in it.
+var (
+	quotedURL = regexp.MustCompile(`(?i)"(https?://[^\s"'<>/?#\\]+)((?:[^"\\]|\\.)*)"`)
+	bareURL   = regexp.MustCompile(`(?i)(https?://[^\s"'<>/?#\\]+)([^\s"'<>]*)`)
+)
 
 // HideURL returns err with the URLs in its text cut to their addresses, if they
 // lead to srv: a path or a query can be a key. An address that srv led to, and
@@ -67,13 +87,26 @@ func HideURL(err error, srv *agentsv1.MCPServer) error {
 	if err == nil {
 		return nil
 	}
-	own, elsewhere := netguard.AddressOf(srv.GetUrl()), errors.Is(err, netguard.ErrElsewhere)
-	text := urls.ReplaceAllStringFunc(err.Error(), func(found string) string {
-		at := netguard.AddressOf(urls.FindStringSubmatch(found)[1])
-		if at == (netguard.Address{}) || !elsewhere && !at.Covers(own) && !own.Covers(at) {
-			return found
+	own := netguard.AddressOf(srv.GetUrl())
+	// Not errors.Is, for ADK does not always wrap the error.
+	elsewhere := strings.Contains(err.Error(), netguard.ErrElsewhere.Error())
+	cut := func(found []string) string {
+		at := netguard.AddressOf(found[1])
+		switch {
+		case at == netguard.Address{}: // not a valid one, and so perhaps of srv
+			scheme, host, _ := strings.Cut(found[1], "//")
+			return scheme + "//" + host[strings.LastIndex(host, "@")+1:]
+		case elsewhere || at.Covers(own) || own.Covers(at):
+			return at.String()
+		default:
+			return found[1] + found[2]
 		}
-		return at.String()
+	}
+	text := quotedURL.ReplaceAllStringFunc(err.Error(), func(found string) string {
+		return `"` + cut(quotedURL.FindStringSubmatch(found)) + `"`
+	})
+	text = bareURL.ReplaceAllStringFunc(text, func(found string) string {
+		return cut(bareURL.FindStringSubmatch(found))
 	})
 	if text == err.Error() {
 		return err

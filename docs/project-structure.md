@@ -113,6 +113,7 @@ butter/
 │   ├── linearapi/               # Linear OAuth + GraphQL client; lineartest/ fake
 │   ├── redact/                  # best-effort credential redaction for outgoing text
 │   ├── gitprovider/             # provider-neutral Git hosting API seam (GitHub, GitLab REST)
+│   ├── mcphttp/                 # The HTTP client for MCP servers: credentials go to the server's address only
 │   ├── mcpoauth/                # OAuth2 for MCP servers: discovery, authorization flow, tokens
 │   ├── mcpserver/               # MCP server exposing read-only workspace tools
 │   ├── mem0/                    # minimal mem0 OSS REST client (ADR-0013)

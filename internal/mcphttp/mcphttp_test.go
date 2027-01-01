@@ -77,10 +77,10 @@ func TestARedirectTakesNothingToAnotherAddress(t *testing.T) {
 						WithHeaders(map[string]string{"X-Key": "k"}, home.Client().Transport))
 					req, _ := http.NewRequestWithContext(t.Context(), method, home.URL+"/mcp", strings.NewReader("{}"))
 					resp, err := client.Do(req)
-					if method == http.MethodGet {
+					if method != http.MethodPost {
 						// The MCP SDK does without a stream if that is the answer.
 						if err != nil || resp.StatusCode != status {
-							t.Fatalf("GET = %v, %v, want the redirect itself", resp, err)
+							t.Fatalf("%s = %v, %v, want the redirect itself", method, resp, err)
 						}
 						resp.Body.Close()
 					} else if !errors.Is(err, netguard.ErrElsewhere) {
@@ -205,6 +205,22 @@ func TestAnSSEServerCannotSendMessagesElsewhere(t *testing.T) {
 	}
 }
 
+// ADK logs an error of the DELETE that ends a session, with the URL in it.
+func TestAFailedDELETEIsNotAnError(t *testing.T) {
+	gone := newSite(t, httptest.NewServer, func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	client := Client(&agentsv1.MCPServer{Url: gone.URL, Transport: streamable}, http.DefaultTransport)
+	for method, failed := range map[string]bool{http.MethodDelete: false, http.MethodPost: true} {
+		req, _ := http.NewRequestWithContext(t.Context(), method, gone.URL, nil)
+		resp, err := client.Do(req)
+		if (err != nil) != failed || !failed && resp.StatusCode != http.StatusBadGateway {
+			t.Errorf("%s = %v, %v", method, resp, err)
+		}
+		if err == nil {
+			resp.Body.Close()
+		}
+	}
+}
+
 func TestHeadersStayOffTheCallersRequest(t *testing.T) {
 	home := newSite(t, httptest.NewServer, nil)
 	req, _ := http.NewRequest(http.MethodGet, home.URL, nil)
@@ -222,6 +238,9 @@ func TestHideURL(t *testing.T) {
 		`parse "https://mcp.example.com/%zz": invalid URL escape "%zz"`:                        `parse "https://mcp.example.com": invalid URL escape "%zz"`,
 		`see https://docs.example.com/errors/42?x=1`:                                           `see https://docs.example.com/errors/42?x=1`,
 		`context deadline exceeded`:                                                            `context deadline exceeded`,
+		`Post "https://mcp.example.com/mcp?a='b'&k=<SECRET> \"SECRET\"": EOF`:                  `Post "https://mcp.example.com": EOF`,
+		`see "https://docs.example.com/it's <here>"`:                                           `see "https://docs.example.com/it's <here>"`,
+		`parse "https://key@mcp.example.com:x/messages?k=SECRET": invalid port`:                `parse "https://mcp.example.com:x": invalid port`,
 	} {
 		err := errors.New(text)
 		got := HideURL(fmt.Errorf("connect: %w", err), srv)
@@ -237,7 +256,9 @@ func TestHideURL(t *testing.T) {
 	}
 	// The address a server led to can have its keys in it, too.
 	left := fmt.Errorf(`Post "https://www.example.com/mcp/SECRET?api_key=SECRET": %w`, fmt.Errorf("https://mcp.example.com leads to https://www.example.com, which %w", netguard.ErrElsewhere))
-	if got := HideURL(left, srv); strings.Contains(got.Error(), "SECRET") || !strings.HasPrefix(got.Error(), `Post "https://www.example.com": https://mcp.example.com leads to https://www.example.com,`) {
-		t.Errorf("HideURL = %q", got)
+	for _, err := range []error{left, errors.New(left.Error())} { // ADK does not always wrap it
+		if got := HideURL(err, srv); strings.Contains(got.Error(), "SECRET") || !strings.HasPrefix(got.Error(), `Post "https://www.example.com": https://mcp.example.com leads to https://www.example.com,`) {
+			t.Errorf("HideURL = %q", got)
+		}
 	}
 }

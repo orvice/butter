@@ -274,6 +274,14 @@ func TestUpdateMCPServer_KeepRefusals(t *testing.T) {
 			s.Headers = map[string]string{"Authorization": "Bearer new"}
 			return &agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: s, KeepHeaderKeys: []string{"Authorization"}}
 		},
+		"a header both kept and given in other letters": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
+			s.Headers = map[string]string{"authorization": "Bearer new"}
+			return &agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: s, KeepHeaderKeys: []string{"Authorization"}}
+		},
+		"a header given twice": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
+			s.Headers = map[string]string{"x-key": "1", "X-Key": "2"}
+			return &agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: s}
+		},
 		"a secret kept for a changed client": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
 			s.Auth.Oauth2.ClientId = "other"
 			s.Auth.Oauth2.ClientSecret = ""

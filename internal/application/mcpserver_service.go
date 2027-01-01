@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -100,6 +101,14 @@ func validateMCPServerConfig(server *agentsv1.MCPServer) error {
 func validateMCPServerInput(server *agentsv1.MCPServer) error {
 	if err := validateMCPServerConfig(server); err != nil {
 		return err
+	}
+	names := map[string]string{}
+	for name := range server.GetHeaders() {
+		same := http.CanonicalHeaderKey(name)
+		if other, ok := names[same]; ok {
+			return connectx.InvalidArgument("mcp_server.headers", fmt.Sprintf("%q and %q are the same header", min(name, other), max(name, other)))
+		}
+		names[same] = name
 	}
 	const masked = "is ***, which stands for a value that is not shown; give the value itself, or keep the stored one with UpdateMCPServerKeepingCredentials"
 	for name, value := range server.GetHeaders() {
@@ -344,8 +353,10 @@ func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPS
 		if stored == redactedHeaderValue {
 			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q was overwritten with *** by an earlier version; give its value again, or install the preset again", key))
 		}
-		if _, dup := next.GetHeaders()[key]; dup {
-			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is both kept and given a value", key))
+		for given := range req.GetMcpServer().GetHeaders() {
+			if http.CanonicalHeaderKey(given) == http.CanonicalHeaderKey(key) {
+				return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is both kept and given a value", key))
+			}
 		}
 		if next.Headers == nil {
 			next.Headers = map[string]string{}
@@ -565,7 +576,25 @@ func (s *MCPServerServiceServer) CompleteMCPServerOAuth(ctx context.Context, req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(err.Error()))
 	}
-	return connect.NewResponse(&agentsv1.CompleteMCPServerOAuthResponse{Status: oauthStatusFromConnection(conn.ServerID, conn, nil)}), nil
+	status, err := s.statusAfterOAuth(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentsv1.CompleteMCPServerOAuthResponse{Status: status}), nil
+}
+
+// statusAfterOAuth returns the status of a connection that was made just now. Its
+// server can have moved, or be gone, since the user began to authorize it.
+func (s *MCPServerServiceServer) statusAfterOAuth(ctx context.Context, conn *mcpoauthrepo.Connection) (*agentsv1.MCPOAuthConnectionStatus, error) {
+	srv, err := s.repo.GetMCPServer(ctx, conn.WorkspaceID, conn.ServerID)
+	if errors.Is(err, configrepo.ErrNotFound) {
+		err = errors.Join(err, s.oauthService.Disconnect(ctx, conn.WorkspaceID, conn.ServerID))
+	}
+	if err != nil {
+		return nil, toConnectError(err)
+	}
+	now, err := s.oauthService.Status(ctx, conn.WorkspaceID, srv)
+	return oauthStatusFromConnection(conn.ServerID, now, err), nil
 }
 
 func (s *MCPServerServiceServer) GetMCPServerOAuthStatus(ctx context.Context, req *connect.Request[agentsv1.GetMCPServerOAuthStatusRequest]) (*connect.Response[agentsv1.GetMCPServerOAuthStatusResponse], error) {
@@ -614,7 +643,11 @@ func (s *MCPServerServiceServer) CompleteMCPServerOAuthCallback(ctx context.Cont
 	if err != nil {
 		return "", nil, err
 	}
-	return result.ReturnURL, oauthStatusFromConnection(result.Connection.ServerID, result.Connection, nil), nil
+	status, err := s.statusAfterOAuth(ctx, result.Connection)
+	if err == nil && status.GetState() != agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED {
+		err = errors.New(status.GetDetail())
+	}
+	return result.ReturnURL, status, err
 }
 
 func (s *MCPServerServiceServer) mcpHTTPClientFactory() internalagent.MCPHTTPClientFactory {

@@ -110,6 +110,62 @@ func TestATokenIsForOneAddress(t *testing.T) {
 	}
 }
 
+func TestATokenDoesNotFollowARedirect(t *testing.T) {
+	for name, start := range map[string]func(http.Handler) *httptest.Server{"to another port": httptest.NewServer, "to https elsewhere": httptest.NewTLSServer} {
+		t.Run(name, func(t *testing.T) {
+			f := newFlowFixture(t)
+			var away []string
+			elsewhere := start(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { away = append(away, r.Header.Get("Authorization")) }))
+			defer elsewhere.Close()
+			home := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, elsewhere.URL+"/mcp", http.StatusTemporaryRedirect)
+			}))
+			defer home.Close()
+			srv := f.at(home.URL)
+			f.authorize(f.pod(NewMemoryFlowStore()), srv)()
+			client, err := NewResolver(f.store, func() Config { return Config{EncryptionKey: testKey} }).HTTPClientForMCP(t.Context(), srv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := client.Post(srv.GetUrl(), "application/json", strings.NewReader("{}")); !errors.Is(err, netguard.ErrElsewhere) || len(away) > 0 {
+				t.Errorf("POST: %v, and the other address got %q", err, away)
+			}
+		})
+	}
+}
+
+// A key in the URL is for the server, not for the authorization server.
+func TestTheAuthorizationServerDoesNotSeeTheKey(t *testing.T) {
+	f := newFlowFixture(t)
+	s := f.pod(NewMemoryFlowStore())
+	srv := f.at("https://user:SECRET@mcp.example.com")
+	srv.Url += "?api_key=SECRET#SECRET"
+	started, err := s.Start(t.Context(), "ws", "user", srv, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, _ := url.Parse(started.AuthorizationURL)
+	if _, err := s.CompleteByState(t.Context(), login.Query().Get("state"), "code"); err != nil {
+		t.Fatal(err)
+	}
+	for what, got := range map[string]url.Values{"authorization": login.Query(), "token": f.exchanges[0]} {
+		if got.Get("resource") != "https://mcp.example.com/mcp" || strings.Contains(got.Encode(), "SECRET") {
+			t.Errorf("the %s request has %v", what, got)
+		}
+	}
+}
+
+func TestAHeaderDoesNotReplaceTheToken(t *testing.T) {
+	f := newFlowFixture(t)
+	home := newTarget(t)
+	srv := f.at(home.URL)
+	srv.Headers = map[string]string{"authorization": "Bearer header"}
+	f.authorize(f.pod(NewMemoryFlowStore()), srv)()
+	if err := f.use(srv); err != nil || !slices.Equal(home.tokens, []string{"access-1"}) {
+		t.Errorf("use: %v, and the server got %q", err, home.tokens)
+	}
+}
+
 func TestAServerThatMovesDuringTheAuthorization(t *testing.T) {
 	f := newFlowFixture(t)
 	s := f.pod(NewMemoryFlowStore())

@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
@@ -276,7 +277,7 @@ func (s *Service) listMCPServers(ctx context.Context, _ *mcp.CallToolRequest, _ 
 			ID:          server.GetId(),
 			Name:        server.GetName(),
 			Transport:   server.GetTransport().String(),
-			URL:         server.GetUrl(),
+			URL:         netguard.AddressOf(server.GetUrl()).String(),
 			ToolFilter:  server.GetToolFilter(),
 			Metadata:    redactMap(server.GetMetadata()),
 			AuthType:    server.GetAuth().GetType().String(),
@@ -535,6 +536,8 @@ func redactMCPServer(server *agentsv1.MCPServer) {
 		oauth.ClientSecret = ""
 	}
 	server.Metadata = redactMap(server.GetMetadata())
+	// Its path and query can be a key.
+	server.Url = netguard.AddressOf(server.GetUrl()).String()
 }
 
 func redactMap(in map[string]string) map[string]string {

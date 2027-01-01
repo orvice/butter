@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"butterfly.orx.me/core/log"
@@ -62,11 +61,11 @@ func (r *Resolver) HTTPClientForMCP(ctx context.Context, srv *agentsv1.MCPServer
 		if srv.GetWorkspaceId() == "" || srv.GetId() == "" {
 			return nil, fmt.Errorf("oauth2 mcp server requires workspace_id and id")
 		}
-		return mcphttp.Client(srv, &oauthTransport{
-			base:    netguard.Transport,
-			headers: srv.GetHeaders(),
-			source:  r.tokenSource(ctx, srv),
-		}), nil
+		// The token comes last, so that no header takes its place.
+		return mcphttp.Client(srv, mcphttp.WithHeaders(srv.GetHeaders(), &oauthTransport{
+			base:   netguard.Transport,
+			source: r.tokenSource(ctx, srv),
+		})), nil
 	default:
 		return nil, fmt.Errorf("unsupported mcp auth type %v", authType)
 	}
@@ -317,9 +316,8 @@ func (s *persistentTokenSource) markReauth(ctx context.Context, conn *repo.Conne
 }
 
 type oauthTransport struct {
-	base    http.RoundTripper
-	headers map[string]string
-	source  *persistentTokenSource
+	base   http.RoundTripper
+	source *persistentTokenSource
 }
 
 func (t *oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -328,12 +326,6 @@ func (t *oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	clone := req.Clone(req.Context())
-	for k, v := range t.headers {
-		if strings.EqualFold(k, "Authorization") {
-			continue
-		}
-		clone.Header.Set(k, v)
-	}
 	clone.Header.Set("Authorization", "Bearer "+token)
 	base := t.base
 	if base == nil {
