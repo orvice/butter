@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { z } from 'zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { hidesCredentials, type KeptCredentials } from '@/api/mcp-servers'
 import type { MCPServer, MCPServerAuthType, MCPServerTransport } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,8 +12,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageActions } from '@/components/butter/page-parts'
 import {
+  HIDDEN_PLACEHOLDER,
   HeadersEditor,
   entriesToRecord,
+  isKept,
   recordToEntries,
   type HeaderEntry,
 } from './headers-editor'
@@ -44,7 +47,7 @@ type MCPServerFormProps = {
   loading?: boolean
   submitLabel: string
   onCancel: () => void
-  onSubmit: (server: MCPServer) => void
+  onSubmit: (server: MCPServer, kept: KeptCredentials) => void
 }
 
 function isRemoteTransport(t: string): boolean {
@@ -70,7 +73,11 @@ export function MCPServerForm({
 
   const authType = useWatch({ control: form.control, name: 'auth_type' }) ?? 'MCP_SERVER_AUTH_TYPE_NONE'
   const registrationMode = useWatch({ control: form.control, name: 'oauth_registration_mode' }) ?? 'preconfigured'
-  const initialHeaders = useMemo(() => recordToEntries(initialValue?.headers), [initialValue])
+  const hidden = hidesCredentials(initialValue)
+  const initialHeaders = useMemo(
+    () => recordToEntries(initialValue?.headers, hidden),
+    [initialValue, hidden]
+  )
   const [headersDraft, setHeadersDraft] = useState<HeaderEntry[] | null>(null)
   const headers = headersDraft ?? initialHeaders
 
@@ -78,16 +85,33 @@ export function MCPServerForm({
     const remote = isRemoteTransport(values.transport)
     const timeoutSeconds = Number(values.timeout_seconds || 0)
     const auth = remote ? buildAuth(values) : undefined
-    onSubmit({
-      id: values.id,
-      name: values.name,
-      transport: values.transport as MCPServerTransport,
-      url: values.url,
-      headers: remote && authType === 'MCP_SERVER_AUTH_TYPE_STATIC_HEADERS' ? entriesToRecord(headers) : undefined,
-      timeout_seconds: timeoutSeconds > 0 ? timeoutSeconds : undefined,
-      eager_tools: splitToolNames(values.eager_tools),
-      auth,
-    })
+    const showsHeaders = remote && authType === 'MCP_SERVER_AUTH_TYPE_STATIC_HEADERS'
+    const clientID = auth?.oauth2?.client_id
+    onSubmit(
+      {
+        id: values.id,
+        name: values.name,
+        transport: values.transport as MCPServerTransport,
+        url: values.url,
+        headers: showsHeaders ? entriesToRecord(headers.filter((h) => !isKept(h))) : undefined,
+        timeout_seconds: timeoutSeconds > 0 ? timeoutSeconds : undefined,
+        eager_tools: splitToolNames(values.eager_tools),
+        auth,
+      },
+      {
+        // The other kinds of authentication can have headers, too. Nobody saw them
+        // here, so they stay until somebody changes the kind.
+        header_keys:
+          showsHeaders || authType === formValuesFromServer(initialValue).auth_type
+            ? headers.filter(isKept).map((h) => h.key)
+            : [],
+        client_secret:
+          hidden &&
+          !!clientID &&
+          clientID === initialValue?.auth?.oauth2?.client_id &&
+          !auth?.oauth2?.client_secret,
+      }
+    )
   }
 
   return (
@@ -171,7 +195,7 @@ export function MCPServerForm({
                       <FormItem><FormLabel>Client ID</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={form.control} name='oauth_client_secret' render={({ field }) => (
-                      <FormItem><FormLabel>Client Secret</FormLabel><FormControl><Input type='password' autoComplete='new-password' {...field} /></FormControl></FormItem>
+                      <FormItem><FormLabel>Client Secret</FormLabel><FormControl><Input type='password' autoComplete='new-password' placeholder={hidden ? HIDDEN_PLACEHOLDER : undefined} {...field} /></FormControl></FormItem>
                     )} />
                   </>
                 )}

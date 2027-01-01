@@ -96,6 +96,9 @@ func newResolverFixture(t *testing.T) *resolverFixture {
 	return &resolverFixture{t: t, store: memory.New(), server: newRotatingServer(t), cipher: cipher}
 }
 
+// server is what the connections of these tests are for.
+var server = &agentsv1.MCPServer{Id: "srv", WorkspaceId: "ws", Url: "https://mcp.example.com/mcp"}
+
 // connect stores what a user who authorizes the server leaves behind.
 func (f *resolverFixture) connect(access, refresh string, left time.Duration) {
 	f.t.Helper()
@@ -104,7 +107,7 @@ func (f *resolverFixture) connect(access, refresh string, left time.Duration) {
 		f.t.Fatal(err)
 	}
 	if err := f.store.Save(f.t.Context(), &repo.Connection{
-		WorkspaceID: "ws", ServerID: "srv", State: connected, ClientID: "client", TokenURL: f.server.URL, EncryptedToken: encrypted,
+		WorkspaceID: "ws", ServerID: "srv", ServerAddress: "https://mcp.example.com", State: connected, ClientID: "client", TokenURL: f.server.URL, EncryptedToken: encrypted,
 	}); err != nil {
 		f.t.Fatal(err)
 	}
@@ -116,7 +119,7 @@ func (f *resolverFixture) pod(guard sessionguard.Guard) *persistentTokenSource {
 	if guard != nil {
 		r.SetRefreshGuard(guard)
 	}
-	return r.tokenSource(context.Background(), "ws", "srv")
+	return r.tokenSource(context.Background(), server)
 }
 
 func (f *resolverFixture) stored(state agentsv1.MCPOAuthConnectionState, access, refresh string) {

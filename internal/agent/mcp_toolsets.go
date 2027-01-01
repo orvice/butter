@@ -13,6 +13,9 @@ import (
 	"google.golang.org/adk/v2/tool"
 	"google.golang.org/adk/v2/tool/toolutils"
 	"google.golang.org/genai"
+
+	"go.orx.me/apps/butter/internal/mcphttp"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // maxMCPToolNameRunes bounds a qualified name to what model providers accept
@@ -254,7 +257,7 @@ type renamedTool struct {
 
 var _ tool.Tool = (*renamedTool)(nil)
 
-func renameMCPTool(t tool.Tool, name string) (tool.Tool, error) {
+func renameMCPTool(t tool.Tool, name string) (*renamedTool, error) {
 	declared, ok := t.(interface {
 		Declaration() *genai.FunctionDeclaration
 	})
@@ -293,4 +296,46 @@ func (t *renamedTool) ProcessRequest(_ agent.Context, req *model.LLMRequest) err
 
 func (t *renamedTool) Run(ctx agent.Context, args any) (map[string]any, error) {
 	return t.run(ctx, args)
+}
+
+// urlHidingToolset is the toolset of srv without the server's URL in its errors,
+// which can have a key in it. They go to the log, the model and the conversation.
+type urlHidingToolset struct {
+	tool.Toolset
+	srv *agentsv1.MCPServer
+}
+
+func (s urlHidingToolset) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
+	tools, err := s.Toolset.Tools(ctx)
+	if err != nil {
+		return nil, mcphttp.HideURL(err, s.srv)
+	}
+	out := make([]tool.Tool, len(tools))
+	for i, t := range tools {
+		same, err := renameMCPTool(t, t.Name())
+		if err != nil {
+			return nil, err
+		}
+		run := same.run
+		same.run = func(ctx agent.Context, args any) (map[string]any, error) {
+			result, err := run(ctx, args)
+			if err != nil && !strings.HasPrefix(err.Error(), mcpToolFailed) {
+				err = mcphttp.HideURL(err, s.srv)
+			}
+			return result, err
+		}
+		out[i] = same
+	}
+	return out, nil
+}
+
+// mcpToolFailed is how ADK begins the error of a call that reached its tool. What
+// follows is the tool's own answer, and the model may need the URLs in it.
+const mcpToolFailed = "Tool execution failed."
+
+func (s urlHidingToolset) Close() error {
+	if c, ok := s.Toolset.(io.Closer); ok {
+		return mcphttp.HideURL(c.Close(), s.srv)
+	}
+	return nil
 }

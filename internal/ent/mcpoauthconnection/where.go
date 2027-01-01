@@ -64,6 +64,11 @@ func ServerID(v string) predicate.MCPOAuthConnection {
 	return predicate.MCPOAuthConnection(sql.FieldEQ(FieldServerID, v))
 }
 
+// ServerAddress applies equality check predicate on the "server_address" field. It's identical to ServerAddressEQ.
+func ServerAddress(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldEQ(FieldServerAddress, v))
+}
+
 // UserID applies equality check predicate on the "user_id" field. It's identical to UserIDEQ.
 func UserID(v string) predicate.MCPOAuthConnection {
 	return predicate.MCPOAuthConnection(sql.FieldEQ(FieldUserID, v))
@@ -267,6 +272,71 @@ func ServerIDEqualFold(v string) predicate.MCPOAuthConnection {
 // ServerIDContainsFold applies the ContainsFold predicate on the "server_id" field.
 func ServerIDContainsFold(v string) predicate.MCPOAuthConnection {
 	return predicate.MCPOAuthConnection(sql.FieldContainsFold(FieldServerID, v))
+}
+
+// ServerAddressEQ applies the EQ predicate on the "server_address" field.
+func ServerAddressEQ(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldEQ(FieldServerAddress, v))
+}
+
+// ServerAddressNEQ applies the NEQ predicate on the "server_address" field.
+func ServerAddressNEQ(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldNEQ(FieldServerAddress, v))
+}
+
+// ServerAddressIn applies the In predicate on the "server_address" field.
+func ServerAddressIn(vs ...string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldIn(FieldServerAddress, vs...))
+}
+
+// ServerAddressNotIn applies the NotIn predicate on the "server_address" field.
+func ServerAddressNotIn(vs ...string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldNotIn(FieldServerAddress, vs...))
+}
+
+// ServerAddressGT applies the GT predicate on the "server_address" field.
+func ServerAddressGT(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldGT(FieldServerAddress, v))
+}
+
+// ServerAddressGTE applies the GTE predicate on the "server_address" field.
+func ServerAddressGTE(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldGTE(FieldServerAddress, v))
+}
+
+// ServerAddressLT applies the LT predicate on the "server_address" field.
+func ServerAddressLT(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldLT(FieldServerAddress, v))
+}
+
+// ServerAddressLTE applies the LTE predicate on the "server_address" field.
+func ServerAddressLTE(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldLTE(FieldServerAddress, v))
+}
+
+// ServerAddressContains applies the Contains predicate on the "server_address" field.
+func ServerAddressContains(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldContains(FieldServerAddress, v))
+}
+
+// ServerAddressHasPrefix applies the HasPrefix predicate on the "server_address" field.
+func ServerAddressHasPrefix(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldHasPrefix(FieldServerAddress, v))
+}
+
+// ServerAddressHasSuffix applies the HasSuffix predicate on the "server_address" field.
+func ServerAddressHasSuffix(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldHasSuffix(FieldServerAddress, v))
+}
+
+// ServerAddressEqualFold applies the EqualFold predicate on the "server_address" field.
+func ServerAddressEqualFold(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldEqualFold(FieldServerAddress, v))
+}
+
+// ServerAddressContainsFold applies the ContainsFold predicate on the "server_address" field.
+func ServerAddressContainsFold(v string) predicate.MCPOAuthConnection {
+	return predicate.MCPOAuthConnection(sql.FieldContainsFold(FieldServerAddress, v))
 }
 
 // UserIDEQ applies the EQ predicate on the "user_id" field.

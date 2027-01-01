@@ -1,6 +1,10 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { useMCPServer, useUpdateMCPServer } from '@/api/mcp-servers'
+import {
+  useMCPServer,
+  useUpdateMCPServer,
+  type KeptCredentials,
+} from '@/api/mcp-servers'
 import type { MCPServer } from '@/types/api'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -12,9 +16,9 @@ export function MCPServerEdit() {
   const { data, isLoading } = useMCPServer(id ?? '')
   const updateMutation = useUpdateMCPServer()
 
-  function onSubmit(server: MCPServer) {
+  function onSubmit(server: MCPServer, kept: KeptCredentials) {
     updateMutation.mutate(
-      { ...data?.mcp_server, ...server },
+      { server: { ...data?.mcp_server, ...server }, kept },
       {
         onSuccess: () => {
           toast.success('MCP server updated')

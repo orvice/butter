@@ -48,6 +48,7 @@ func (s *Store) Get(ctx context.Context, workspaceID, serverID string) (*repo.Co
 	return &repo.Connection{
 		WorkspaceID:             row.WorkspaceID,
 		ServerID:                row.ServerID,
+		ServerAddress:           row.ServerAddress,
 		UserID:                  row.UserID,
 		State:                   agentsv1.MCPOAuthConnectionState(row.State),
 		ClientID:                row.ClientID,
@@ -79,6 +80,7 @@ func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
 	err := s.client.MCPOAuthConnection.Create().
 		SetWorkspaceID(conn.WorkspaceID).
 		SetServerID(conn.ServerID).
+		SetServerAddress(conn.ServerAddress).
 		SetUserID(conn.UserID).
 		SetState(int32(conn.State)).
 		SetClientID(conn.ClientID).
@@ -98,7 +100,7 @@ func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
 		OnConflictColumns(entconn.FieldWorkspaceID, entconn.FieldServerID).
 		Update(func(u *ent.MCPOAuthConnectionUpsert) {
 			// Everything but created_at. A time left out above is set to NULL.
-			u.UpdateUserID().UpdateState().UpdateClientID().UpdateEncryptedClientSecret().
+			u.UpdateServerAddress().UpdateUserID().UpdateState().UpdateClientID().UpdateEncryptedClientSecret().
 				UpdateAuthorizationURL().UpdateTokenURL().UpdateResource().UpdateScopes().UpdateEncryptedToken().
 				UpdateConnectedAt().UpdateExpiresAt().UpdateLastCheckedAt().UpdateLastError().
 				UpdateReauthorizationRequired().UpdateUpdatedAt()
@@ -120,6 +122,7 @@ func (s *Store) Delete(ctx context.Context, workspaceID, serverID string) error 
 func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedToken string) error {
 	update := s.client.MCPOAuthConnection.Update().
 		Where(entconn.WorkspaceID(conn.WorkspaceID), entconn.ServerID(conn.ServerID), entconn.EncryptedToken(encryptedToken)).
+		SetServerAddress(conn.ServerAddress).
 		SetUserID(conn.UserID).
 		SetState(int32(conn.State)).
 		SetClientID(conn.ClientID).

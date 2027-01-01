@@ -13,6 +13,7 @@ import (
 
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	"go.orx.me/apps/butter/internal/mcpoauth"
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
@@ -89,6 +90,25 @@ func validateMCPServerConfig(server *agentsv1.MCPServer) error {
 		if err := validateHTTPURL(field, value); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// validateMCPServerInput is validateMCPServerConfig for a server that is going to
+// be stored. A hidden credential that a client sends back as it was shown must not
+// replace the real one.
+func validateMCPServerInput(server *agentsv1.MCPServer) error {
+	if err := validateMCPServerConfig(server); err != nil {
+		return err
+	}
+	const masked = "is ***, which stands for a value that is not shown; give the value itself, or keep the stored one with UpdateMCPServerKeepingCredentials"
+	for name, value := range server.GetHeaders() {
+		if strings.TrimSpace(value) == redactedHeaderValue {
+			return connectx.InvalidArgument("mcp_server.headers", fmt.Sprintf("%q %s", name, masked))
+		}
+	}
+	if strings.TrimSpace(server.GetAuth().GetOauth2().GetClientSecret()) == redactedHeaderValue {
+		return connectx.InvalidArgument("mcp_server.auth.oauth2.client_secret", masked)
 	}
 	return nil
 }
@@ -179,7 +199,7 @@ func (s *MCPServerServiceServer) CreateMCPServer(ctx context.Context, req *conne
 	if err != nil {
 		return nil, err
 	}
-	if err := validateMCPServerConfig(req.Msg.GetMcpServer()); err != nil {
+	if err := validateMCPServerInput(req.Msg.GetMcpServer()); err != nil {
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
@@ -215,7 +235,7 @@ func (s *MCPServerServiceServer) UpdateMCPServer(ctx context.Context, req *conne
 	if err != nil {
 		return nil, err
 	}
-	if err := validateMCPServerConfig(req.Msg.GetMcpServer()); err != nil {
+	if err := validateMCPServerInput(req.Msg.GetMcpServer()); err != nil {
 		return nil, err
 	}
 	prev, err := s.repo.GetMCPServer(ctx, wsID, req.Msg.GetMcpServer().GetId())
@@ -239,8 +259,8 @@ func (s *MCPServerServiceServer) UpdateMCPServerKeepingCredentials(ctx context.C
 	if err != nil {
 		return nil, err
 	}
-	if req.Msg.GetMcpServer() == nil {
-		return nil, connectx.RequiredArgument("mcp_server")
+	if err := validateMCPServerInput(req.Msg.GetMcpServer()); err != nil {
+		return nil, err
 	}
 	prev, err := s.repo.GetMCPServer(ctx, wsID, req.Msg.GetMcpServer().GetId())
 	if err != nil {
@@ -298,9 +318,15 @@ func (s *MCPServerServiceServer) applyMCPServerUpdate(ctx context.Context, wsID 
 // them). It is the request's whole server plus the named stored credentials;
 // nothing is inferred from mask values. The installed-preset marker is carried
 // over from the stored server, so a caller cannot strip it to read the kept
-// credentials back through an unredacted read.
+// credentials back through an unredacted read. Nor can it have them sent to an
+// address of its own: they are kept only as long as they go where they went.
 func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPServerKeepingCredentialsRequest) (*agentsv1.MCPServer, error) {
 	next := proto.Clone(req.GetMcpServer()).(*agentsv1.MCPServer)
+	address := netguard.AddressOf(prev.GetUrl())
+	moved := !address.Covers(netguard.AddressOf(next.GetUrl()))
+	if moved && len(req.GetKeepHeaderKeys()) > 0 {
+		return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("the stored headers are for %s; give them again for another address", address))
+	}
 	for _, key := range req.GetKeepHeaderKeys() {
 		stored, ok := prev.GetHeaders()[key]
 		if !ok {
@@ -326,6 +352,8 @@ func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPS
 			// Nothing stored: keeping it is a no-op, never an error.
 		} else if oauth.GetClientId() != storedClient.GetClientId() {
 			return nil, connectx.InvalidArgument("keep_oauth_client_secret", "a client secret belongs to its client_id; give the new secret when the client_id changes")
+		} else if moved || !sameOAuthEndpoints(oauth, storedClient) {
+			return nil, connectx.InvalidArgument("keep_oauth_client_secret", "the stored client secret is for the authorization server it was entered for; give it again when the address of the server or an OAuth URL changes")
 		} else {
 			oauth.ClientSecret = storedClient.GetClientSecret()
 		}
@@ -337,6 +365,15 @@ func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPS
 		next.Metadata[globalMCPPresetMetadataKey] = marker
 	}
 	return next, nil
+}
+
+// sameOAuthEndpoints reports whether both lead to the same authorization server.
+// Any of these URLs can name another one.
+func sameOAuthEndpoints(a, b *agentsv1.MCPServerOAuth2Config) bool {
+	return a.GetTokenUrl() == b.GetTokenUrl() &&
+		a.GetAuthorizationUrl() == b.GetAuthorizationUrl() &&
+		a.GetAuthorizationServerUrl() == b.GetAuthorizationServerUrl() &&
+		a.GetResourceMetadataUrl() == b.GetResourceMetadataUrl()
 }
 
 // redactStoredMCPCredentials hides header values and the OAuth client secret
@@ -359,6 +396,13 @@ func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *conne
 
 	err = deleteWithRuntime(
 		func() error {
+			// Before the server, for if this fails, the user can try again. A token
+			// left behind would be there for the next server with this ID.
+			if s.oauthService != nil {
+				if err := s.oauthService.Disconnect(ctx, wsID, req.Msg.GetId()); err != nil {
+					return err
+				}
+			}
 			return s.repo.DeleteMCPServer(ctx, wsID, req.Msg.GetId())
 		},
 		func() error {
@@ -376,9 +420,6 @@ func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *conne
 		return nil, toConnectError(err)
 	}
 	logger.Info("mcp server deleted", "workspace_id", wsID, "id", req.Msg.GetId(), "name", prev.GetName())
-	if s.oauthService != nil {
-		_ = s.oauthService.Disconnect(ctx, wsID, req.Msg.GetId())
-	}
 	return connect.NewResponse(&agentsv1.DeleteMCPServerResponse{}), nil
 }
 
@@ -530,7 +571,7 @@ func (s *MCPServerServiceServer) GetMCPServerOAuthStatus(ctx context.Context, re
 	if s.oauthService == nil {
 		return connect.NewResponse(&agentsv1.GetMCPServerOAuthStatusResponse{Status: disconnectedOAuthStatus(srv.GetId(), "mcp oauth service is not configured")}), nil
 	}
-	conn, err := s.oauthService.Status(ctx, wsID, srv.GetId())
+	conn, err := s.oauthService.Status(ctx, wsID, srv)
 	return connect.NewResponse(&agentsv1.GetMCPServerOAuthStatusResponse{Status: oauthStatusFromConnection(srv.GetId(), conn, err)}), nil
 }
 

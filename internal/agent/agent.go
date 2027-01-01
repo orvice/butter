@@ -20,11 +20,13 @@ import (
 	"google.golang.org/adk/v2/agent/workflowagents/sequentialagent"
 	"google.golang.org/adk/v2/tool"
 	"google.golang.org/adk/v2/tool/mcptoolset"
+	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/a2ui"
 	"go.orx.me/apps/butter/internal/a2uitool"
 	"go.orx.me/apps/butter/internal/aguitool"
 	"go.orx.me/apps/butter/internal/mcpcodemode"
+	"go.orx.me/apps/butter/internal/mcphttp"
 	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/runtime/opencode"
@@ -33,8 +35,8 @@ import (
 
 const defaultMCPTimeout = 5 * time.Second
 
-// MCPHTTPClientFactory creates the HTTP client used by MCP transports. A nil
-// client means the MCP SDK should use its default client.
+// MCPHTTPClientFactory creates the HTTP client used by MCP transports, which has
+// to keep to the server (see mcphttp.Client).
 type MCPHTTPClientFactory interface {
 	HTTPClientForMCP(ctx context.Context, srv *agentsv1.MCPServer) (*http.Client, error)
 }
@@ -313,12 +315,17 @@ func newParallelAgent(pb *agentsv1.Agent, subAgents []agent.Agent) (agent.Agent,
 // with the same name win. The agent proto is never mutated.
 func resolveMCPServers(pb *agentsv1.Agent, registry []agentsv1.MCPServer) ([]*agentsv1.MCPServer, error) {
 	cfg := pb.GetConfig()
-	merged := cfg.GetMcpServers()
+	var merged []*agentsv1.MCPServer
+	for _, inline := range cfg.GetMcpServers() {
+		// An OAuth connection is found by workspace and server ID. Whoever wrote the
+		// agent chose the ID, but the workspace is the agent's.
+		srv := proto.Clone(inline).(*agentsv1.MCPServer)
+		srv.WorkspaceId = pb.GetWorkspaceId()
+		merged = append(merged, srv)
+	}
 	if cfg == nil || len(cfg.GetMcpServerIds()) == 0 {
 		return merged, nil
 	}
-	// Copy so appends never write into the proto's backing array.
-	merged = append([]*agentsv1.MCPServer(nil), merged...)
 
 	// Build lookup from registry.
 	byID := make(map[string]*agentsv1.MCPServer, len(registry))
@@ -391,7 +398,7 @@ func buildMCPToolsets(ctx context.Context, servers []*agentsv1.MCPServer, httpFa
 		if err != nil {
 			return nil, closeMCPToolsets(entries, fmt.Errorf("mcp server %q: %w", srv.GetName(), err))
 		}
-		entries = append(entries, mcpToolsetEntry{server: srv.GetName(), toolset: ts, eager: srv.GetEagerTools()})
+		entries = append(entries, mcpToolsetEntry{server: srv.GetName(), toolset: urlHidingToolset{ts, srv}, eager: srv.GetEagerTools()})
 	}
 	return newMCPToolsets(entries), nil
 }
@@ -442,10 +449,11 @@ func ProbeMCPServer(ctx context.Context, srv *agentsv1.MCPServer) (*MCPProbeResu
 
 // ProbeMCPServerWithFactory connects using the same HTTP client factory used
 // by runtime MCP toolsets.
-func ProbeMCPServerWithFactory(ctx context.Context, srv *agentsv1.MCPServer, httpFactory MCPHTTPClientFactory) (*MCPProbeResult, error) {
+func ProbeMCPServerWithFactory(ctx context.Context, srv *agentsv1.MCPServer, httpFactory MCPHTTPClientFactory) (_ *MCPProbeResult, err error) {
 	if srv == nil {
 		return nil, fmt.Errorf("nil mcp server")
 	}
+	defer func() { err = mcphttp.HideURL(err, srv) }()
 	transport, err := mcpTransport(ctx, srv, httpFactory)
 	if err != nil {
 		return nil, err
@@ -492,17 +500,13 @@ func ProbeMCPServerWithFactory(ctx context.Context, srv *agentsv1.MCPServer, htt
 
 // mcpTransport builds an MCP transport from the proto config.
 func mcpTransport(ctx context.Context, srv *agentsv1.MCPServer, httpFactory MCPHTTPClientFactory) (mcp.Transport, error) {
-	httpClient := netguard.Client(0)
+	httpClient := mcphttp.Client(srv, mcphttp.WithHeaders(srv.GetHeaders(), netguard.Transport))
 	if httpFactory != nil {
 		client, err := httpFactory.HTTPClientForMCP(ctx, srv)
 		if err != nil {
 			return nil, err
 		}
-		if client != nil {
-			httpClient = client
-		}
-	} else if len(srv.GetHeaders()) > 0 {
-		httpClient.Transport = &headerTransport{base: netguard.Transport, headers: srv.GetHeaders()}
+		httpClient = client
 	}
 
 	// An explicitly configured timeout_seconds bounds runtime calls: a server
@@ -515,12 +519,8 @@ func mcpTransport(ctx context.Context, srv *agentsv1.MCPServer, httpFactory MCPH
 	// SSE listener (a GET) is exempted so server-initiated messages keep
 	// flowing for the agent's lifetime.
 	if secs := srv.GetTimeoutSeconds(); secs > 0 {
-		base := httpClient.Transport
-		if base == nil {
-			base = netguard.Transport
-		}
 		httpClient.Transport = &responseHeaderTimeoutTransport{
-			base:      base,
+			base:      httpClient.Transport,
 			timeout:   time.Duration(secs) * time.Second,
 			transport: srv.GetTransport(),
 		}
@@ -661,19 +661,6 @@ func (b *stopTimerOnSSEEventBody) Close() error {
 	b.once.Do(b.stop)
 	b.cancel()
 	return err
-}
-
-// headerTransport is an http.RoundTripper that injects custom headers.
-type headerTransport struct {
-	base    http.RoundTripper
-	headers map[string]string
-}
-
-func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	for k, v := range t.headers {
-		req.Header.Set(k, v)
-	}
-	return t.base.RoundTrip(req)
 }
 
 // resolveRemoteAgents looks up remote_agent_ids in the registry and creates

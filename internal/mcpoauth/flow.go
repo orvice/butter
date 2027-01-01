@@ -8,22 +8,23 @@ import (
 
 // Flow is an authorization between its start and the server's callback.
 type Flow struct {
-	ID           string
-	State        string
-	CodeVerifier string
-	WorkspaceID  string
-	UserID       string
-	ServerID     string
-	ReturnURL    string
-	RedirectURI  string
-	ClientID     string
-	ClientSecret string
-	AuthURL      string
-	TokenURL     string
-	Resource     string
-	Scopes       []string
-	CreatedAt    time.Time
-	ExpiresAt    time.Time
+	ID            string
+	State         string
+	CodeVerifier  string
+	WorkspaceID   string
+	UserID        string
+	ServerID      string
+	ServerAddress string
+	ReturnURL     string
+	RedirectURI   string
+	ClientID      string
+	ClientSecret  string
+	AuthURL       string
+	TokenURL      string
+	Resource      string
+	Scopes        []string
+	CreatedAt     time.Time
+	ExpiresAt     time.Time
 }
 
 // FlowStore keeps flows, encrypted, by their state. The callback can reach any

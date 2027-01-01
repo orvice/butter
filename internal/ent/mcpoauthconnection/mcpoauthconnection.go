@@ -15,6 +15,8 @@ const (
 	FieldWorkspaceID = "workspace_id"
 	// FieldServerID holds the string denoting the server_id field in the database.
 	FieldServerID = "server_id"
+	// FieldServerAddress holds the string denoting the server_address field in the database.
+	FieldServerAddress = "server_address"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
 	// FieldState holds the string denoting the state field in the database.
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldID,
 	FieldWorkspaceID,
 	FieldServerID,
+	FieldServerAddress,
 	FieldUserID,
 	FieldState,
 	FieldClientID,
@@ -84,6 +87,11 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+var (
+	// DefaultServerAddress holds the default value on creation for the "server_address" field.
+	DefaultServerAddress string
+)
+
 // OrderOption defines the ordering options for the MCPOAuthConnection queries.
 type OrderOption func(*sql.Selector)
 
@@ -100,6 +108,11 @@ func ByWorkspaceID(opts ...sql.OrderTermOption) OrderOption {
 // ByServerID orders the results by the server_id field.
 func ByServerID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldServerID, opts...).ToFunc()
+}
+
+// ByServerAddress orders the results by the server_address field.
+func ByServerAddress(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldServerAddress, opts...).ToFunc()
 }
 
 // ByUserID orders the results by the user_id field.

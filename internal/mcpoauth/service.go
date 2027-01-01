@@ -118,22 +118,23 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 	}
 	createdAt := s.now()
 	flow := &Flow{
-		ID:           flowID,
-		State:        state,
-		CodeVerifier: verifier,
-		WorkspaceID:  workspaceID,
-		UserID:       userID,
-		ServerID:     srv.GetId(),
-		ReturnURL:    sanitizeReturnURL(returnURL, cfg),
-		RedirectURI:  redirectURI,
-		ClientID:     clientID,
-		ClientSecret: clientSecret,
-		AuthURL:      endpoints.AuthorizationURL,
-		TokenURL:     endpoints.TokenURL,
-		Resource:     endpoints.Resource,
-		Scopes:       uniqueStrings(endpoints.Scopes),
-		CreatedAt:    createdAt,
-		ExpiresAt:    createdAt.Add(s.flowTTL),
+		ID:            flowID,
+		State:         state,
+		CodeVerifier:  verifier,
+		WorkspaceID:   workspaceID,
+		UserID:        userID,
+		ServerID:      srv.GetId(),
+		ServerAddress: netguard.AddressOf(srv.GetUrl()).String(),
+		ReturnURL:     sanitizeReturnURL(returnURL, cfg),
+		RedirectURI:   redirectURI,
+		ClientID:      clientID,
+		ClientSecret:  clientSecret,
+		AuthURL:       endpoints.AuthorizationURL,
+		TokenURL:      endpoints.TokenURL,
+		Resource:      endpoints.Resource,
+		Scopes:        uniqueStrings(endpoints.Scopes),
+		CreatedAt:     createdAt,
+		ExpiresAt:     createdAt.Add(s.flowTTL),
 	}
 	if err := s.putFlow(ctx, cipher, flow); err != nil {
 		return nil, err
@@ -247,16 +248,40 @@ func (s *Service) CompleteByState(ctx context.Context, state, code string) (*Cal
 	return &CallbackResult{Connection: conn, ReturnURL: flow.ReturnURL}, nil
 }
 
-func (s *Service) Status(ctx context.Context, workspaceID, serverID string) (*repo.Connection, error) {
+// Status returns the connection of srv as it is for srv: one for another address
+// has to be authorized again.
+func (s *Service) Status(ctx context.Context, workspaceID string, srv *agentsv1.MCPServer) (*repo.Connection, error) {
 	if s == nil || s.repo == nil {
 		return nil, fmt.Errorf("mcp oauth service is not configured")
 	}
-	conn, err := s.repo.Get(ctx, workspaceID, serverID)
+	conn, err := s.repo.Get(ctx, workspaceID, srv.GetId())
 	if err != nil {
 		return nil, err
 	}
 	conn.LastCheckedAt = s.now()
+	if conn.State == agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED && !isFor(conn, netguard.AddressOf(srv.GetUrl())) {
+		conn.State = agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED
+		conn.ReauthorizationRequired = true
+		conn.LastError = errMoved.Error()
+	}
 	return conn, nil
+}
+
+var errMoved = errors.New("mcp oauth connection requires authorization, since the address of the server has changed")
+
+// isFor reports whether the connection's token may be sent to address. The
+// server can have moved since the user authorized it, or while they did.
+func isFor(conn *repo.Connection, address netguard.Address) bool {
+	return netguard.AddressOf(conn.ServerAddress).Covers(address)
+}
+
+// tokenClient returns the client for the token endpoint at tokenURL, which is
+// sent the client secret, the code and the refresh token.
+func tokenClient(tokenURL string) *http.Client {
+	return &http.Client{
+		Transport: netguard.Only(netguard.AddressOf(tokenURL), netguard.Transport),
+		Timeout:   defaultDiscoveryTimeout,
+	}
 }
 
 func (s *Service) Disconnect(ctx context.Context, workspaceID, serverID string) error {
@@ -282,7 +307,7 @@ func (s *Service) exchangeAndSave(ctx context.Context, flow *Flow, code string) 
 			TokenURL: flow.TokenURL,
 		},
 	}
-	ctx = context.WithValue(ctx, oauth2.HTTPClient, s.client)
+	ctx = context.WithValue(ctx, oauth2.HTTPClient, tokenClient(flow.TokenURL))
 	tok, err := oauthCfg.Exchange(ctx, code,
 		oauth2.SetAuthURLParam("code_verifier", flow.CodeVerifier),
 		oauth2.SetAuthURLParam("resource", flow.Resource),
@@ -309,6 +334,7 @@ func (s *Service) exchangeAndSave(ctx context.Context, flow *Flow, code string) 
 	conn := &repo.Connection{
 		WorkspaceID:           flow.WorkspaceID,
 		ServerID:              flow.ServerID,
+		ServerAddress:         flow.ServerAddress,
 		UserID:                flow.UserID,
 		State:                 agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED,
 		ClientID:              flow.ClientID,

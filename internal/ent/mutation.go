@@ -16046,6 +16046,7 @@ type MCPOAuthConnectionMutation struct {
 	id                       *int
 	workspace_id             *string
 	server_id                *string
+	server_address           *string
 	user_id                  *string
 	state                    *int32
 	addstate                 *int32
@@ -16238,6 +16239,42 @@ func (m *MCPOAuthConnectionMutation) OldServerID(ctx context.Context) (v string,
 // ResetServerID resets all changes to the "server_id" field.
 func (m *MCPOAuthConnectionMutation) ResetServerID() {
 	m.server_id = nil
+}
+
+// SetServerAddress sets the "server_address" field.
+func (m *MCPOAuthConnectionMutation) SetServerAddress(s string) {
+	m.server_address = &s
+}
+
+// ServerAddress returns the value of the "server_address" field in the mutation.
+func (m *MCPOAuthConnectionMutation) ServerAddress() (r string, exists bool) {
+	v := m.server_address
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldServerAddress returns the old "server_address" field's value of the MCPOAuthConnection entity.
+// If the MCPOAuthConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPOAuthConnectionMutation) OldServerAddress(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldServerAddress is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldServerAddress requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldServerAddress: %w", err)
+	}
+	return oldValue.ServerAddress, nil
+}
+
+// ResetServerAddress resets all changes to the "server_address" field.
+func (m *MCPOAuthConnectionMutation) ResetServerAddress() {
+	m.server_address = nil
 }
 
 // SetUserID sets the "user_id" field.
@@ -16938,12 +16975,15 @@ func (m *MCPOAuthConnectionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MCPOAuthConnectionMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 19)
 	if m.workspace_id != nil {
 		fields = append(fields, mcpoauthconnection.FieldWorkspaceID)
 	}
 	if m.server_id != nil {
 		fields = append(fields, mcpoauthconnection.FieldServerID)
+	}
+	if m.server_address != nil {
+		fields = append(fields, mcpoauthconnection.FieldServerAddress)
 	}
 	if m.user_id != nil {
 		fields = append(fields, mcpoauthconnection.FieldUserID)
@@ -17005,6 +17045,8 @@ func (m *MCPOAuthConnectionMutation) Field(name string) (ent.Value, bool) {
 		return m.WorkspaceID()
 	case mcpoauthconnection.FieldServerID:
 		return m.ServerID()
+	case mcpoauthconnection.FieldServerAddress:
+		return m.ServerAddress()
 	case mcpoauthconnection.FieldUserID:
 		return m.UserID()
 	case mcpoauthconnection.FieldState:
@@ -17050,6 +17092,8 @@ func (m *MCPOAuthConnectionMutation) OldField(ctx context.Context, name string) 
 		return m.OldWorkspaceID(ctx)
 	case mcpoauthconnection.FieldServerID:
 		return m.OldServerID(ctx)
+	case mcpoauthconnection.FieldServerAddress:
+		return m.OldServerAddress(ctx)
 	case mcpoauthconnection.FieldUserID:
 		return m.OldUserID(ctx)
 	case mcpoauthconnection.FieldState:
@@ -17104,6 +17148,13 @@ func (m *MCPOAuthConnectionMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetServerID(v)
+		return nil
+	case mcpoauthconnection.FieldServerAddress:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetServerAddress(v)
 		return nil
 	case mcpoauthconnection.FieldUserID:
 		v, ok := value.(string)
@@ -17313,6 +17364,9 @@ func (m *MCPOAuthConnectionMutation) ResetField(name string) error {
 		return nil
 	case mcpoauthconnection.FieldServerID:
 		m.ResetServerID()
+		return nil
+	case mcpoauthconnection.FieldServerAddress:
+		m.ResetServerAddress()
 		return nil
 	case mcpoauthconnection.FieldUserID:
 		m.ResetUserID()
