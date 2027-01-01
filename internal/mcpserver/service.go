@@ -536,6 +536,8 @@ func redactMCPServer(server *agentsv1.MCPServer) {
 		oauth.ClientSecret = ""
 	}
 	server.Metadata = redactMap(server.GetMetadata())
+	// Its path and query can be a key.
+	server.Url = netguard.AddressOf(server.GetUrl()).String()
 }
 
 func redactMap(in map[string]string) map[string]string {

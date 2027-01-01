@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"butterfly.orx.me/core/log"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/tool"
@@ -319,7 +320,7 @@ func (s urlHidingToolset) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) 
 		run := same.run
 		same.run = func(ctx agent.Context, args any) (map[string]any, error) {
 			result, err := run(ctx, args)
-			if err != nil && !strings.HasPrefix(err.Error(), mcpToolFailed) {
+			if err != nil && !isToolsAnswer(err) {
 				err = mcphttp.HideURL(err, s.srv)
 			}
 			return result, err
@@ -329,9 +330,17 @@ func (s urlHidingToolset) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) 
 	return out, nil
 }
 
-// mcpToolFailed is how ADK begins the error of a call that reached its tool. What
-// follows is the tool's own answer, and the model may need the URLs in it.
-const mcpToolFailed = "Tool execution failed."
+// isToolsAnswer reports whether err is what a tool or its server answered, and not
+// what went wrong on the way there. The model may need the URLs in it.
+func isToolsAnswer(err error) bool {
+	if strings.HasPrefix(err.Error(), "Tool execution failed.") { // how ADK begins it
+		return true
+	}
+	// The MCP SDK has such an error, too, for what it could not send.
+	const rejectedByTransport = -32005
+	answer, ok := errors.AsType[*jsonrpc.Error](err)
+	return ok && answer.Code != rejectedByTransport
+}
 
 func (s urlHidingToolset) Close() error {
 	if c, ok := s.Toolset.(io.Closer); ok {

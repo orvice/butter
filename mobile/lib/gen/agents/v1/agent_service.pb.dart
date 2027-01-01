@@ -5202,7 +5202,7 @@ class UpdateMCPServerResponse extends $pb.GeneratedMessage {
 ///
 /// Reads of a server installed from a global preset hide header values and the
 /// OAuth client secret, so a whole-object UpdateMCPServer built from such a read
-/// overwrites them with the masks. This is a separate method, not extra fields
+/// is refused, or deletes the secret. This is a separate method, not extra fields
 /// on UpdateMCPServerRequest, on purpose: a server that predates it answers an
 /// unknown method with Unimplemented, which a client can tell apart before
 /// anything is stored, whereas an older UpdateMCPServer silently ignores unknown

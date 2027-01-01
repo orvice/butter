@@ -18,7 +18,7 @@ export function MCPServerEdit() {
 
   function onSubmit(server: MCPServer, kept: KeptCredentials) {
     updateMutation.mutate(
-      { server: { ...data?.mcp_server, ...server }, kept },
+      { server, kept },
       {
         onSuccess: () => {
           toast.success('MCP server updated')

@@ -238,6 +238,21 @@ func TestUpdateMCPServer_KeepsCredentialsForTheSameAddressOnly(t *testing.T) {
 	}
 }
 
+// Earlier versions let clients overwrite a header with its mask.
+func TestUpdateMCPServer_KeepingAMask(t *testing.T) {
+	svc, ctx, hidden := installedPreset(t)
+	stored := storedServer(t, svc, hidden.GetId())
+	stored.Headers["Authorization"] = "***"
+	if _, err := svc.repo.UpdateMCPServer(ctx, wsTest, stored); err != nil {
+		t.Fatal(err)
+	}
+	hidden.Headers, hidden.Auth.Oauth2.ClientSecret = nil, ""
+	_, err := svc.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: hidden, KeepHeaderKeys: []string{"Authorization"}}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "install the preset again") {
+		t.Errorf("keeping a mask: %v, want to be told what to do", err)
+	}
+}
+
 func TestUpdateMCPServer_KeepingASecretThatIsNotThere(t *testing.T) {
 	svc, ctx, hidden := installedPreset(t)
 	stored := storedServer(t, svc, hidden.GetId())
@@ -259,6 +274,14 @@ func TestUpdateMCPServer_KeepRefusals(t *testing.T) {
 		"a header both kept and given": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
 			s.Headers = map[string]string{"Authorization": "Bearer new"}
 			return &agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: s, KeepHeaderKeys: []string{"Authorization"}}
+		},
+		"a header both kept and given in other letters": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
+			s.Headers = map[string]string{"authorization": "Bearer new"}
+			return &agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: s, KeepHeaderKeys: []string{"Authorization"}}
+		},
+		"a header given twice": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
+			s.Headers = map[string]string{"x-key": "1", "X-Key": "2"}
+			return &agentsv1.UpdateMCPServerKeepingCredentialsRequest{McpServer: s}
 		},
 		"a secret kept for a changed client": func(s *agentsv1.MCPServer) *agentsv1.UpdateMCPServerKeepingCredentialsRequest {
 			s.Auth.Oauth2.ClientId = "other"
@@ -293,7 +316,7 @@ func TestUpdateMCPServer_KeepRefusals(t *testing.T) {
 
 func TestUpdateMCPServer_KeepNeverReadsAnotherWorkspace(t *testing.T) {
 	svc, _, hidden := installedPreset(t)
-	hidden.Headers = nil
+	hidden.Headers, hidden.Auth.Oauth2.ClientSecret = nil, ""
 	other := workspace.WithID(context.Background(), "ws-other")
 	_, err := svc.UpdateMCPServerKeepingCredentials(other, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{
 		McpServer: hidden, KeepHeaderKeys: []string{"Authorization"},

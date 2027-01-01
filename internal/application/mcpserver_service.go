@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -134,6 +135,14 @@ func validateNewMCPServerID(id string) error {
 func validateMCPServerInput(server *agentsv1.MCPServer) error {
 	if err := validateMCPServerConfig(server); err != nil {
 		return err
+	}
+	names := map[string]string{}
+	for name := range server.GetHeaders() {
+		same := http.CanonicalHeaderKey(name)
+		if other, ok := names[same]; ok {
+			return connectx.InvalidArgument("mcp_server.headers", fmt.Sprintf("%q and %q are the same header", min(name, other), max(name, other)))
+		}
+		names[same] = name
 	}
 	const masked = "is ***, which stands for a value that is not shown; give the value itself, or keep the stored one with UpdateMCPServerKeepingCredentials"
 	for name, value := range server.GetHeaders() {
@@ -266,7 +275,16 @@ func (s *MCPServerServiceServer) create(ctx context.Context, wsID string, server
 	}
 	m, err := mutateWithRuntime(
 		func() (*agentsv1.MCPServer, error) {
-			return s.repo.CreateMCPServer(ctx, wsID, server)
+			m, err := s.repo.CreateMCPServer(ctx, wsID, server)
+			if err != nil || s.oauthService == nil {
+				return m, err
+			}
+			// A user can finish an authorization after its server was deleted. It was not
+			// for this one.
+			if err := s.oauthService.Disconnect(ctx, wsID, m.GetId()); err != nil {
+				return nil, errors.Join(err, s.repo.DeleteMCPServer(ctx, wsID, m.GetId()))
+			}
+			return m, nil
 		},
 		func() error {
 			return s.reloadRuntime(ctx)
@@ -393,8 +411,13 @@ func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPS
 		if !ok {
 			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is not stored on this server", key))
 		}
-		if _, dup := next.GetHeaders()[key]; dup {
-			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is both kept and given a value", key))
+		if stored == redactedHeaderValue {
+			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q was overwritten with *** by an earlier version; give its value again, or install the preset again", key))
+		}
+		for given := range req.GetMcpServer().GetHeaders() {
+			if http.CanonicalHeaderKey(given) == http.CanonicalHeaderKey(key) {
+				return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is both kept and given a value", key))
+			}
 		}
 		if next.Headers == nil {
 			next.Headers = map[string]string{}
@@ -451,17 +474,15 @@ func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *conne
 
 	err = deleteWithRuntime(
 		func() error {
-			// Before the server, for if this fails, the user can try again. A token
-			// left behind would be there for the next server with this ID.
-			if s.oauthService != nil {
-				if err := s.oauthService.Disconnect(ctx, wsID, req.Msg.GetId()); err != nil {
-					return err
-				}
-			}
 			return s.repo.DeleteMCPServer(ctx, wsID, req.Msg.GetId())
 		},
 		func() error {
-			return s.reloadRuntime(ctx)
+			if err := s.reloadRuntime(ctx); err != nil || s.oauthService == nil {
+				return err
+			}
+			// A token left behind would be there for the next server with this ID. If this
+			// fails, the server comes back, and the user can try again.
+			return s.oauthService.Disconnect(ctx, wsID, req.Msg.GetId())
 		},
 		func() error {
 			if _, err := s.repo.CreateMCPServer(ctx, wsID, proto.Clone(prev).(*agentsv1.MCPServer)); err != nil {
@@ -608,7 +629,25 @@ func (s *MCPServerServiceServer) CompleteMCPServerOAuth(ctx context.Context, req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(err.Error()))
 	}
-	return connect.NewResponse(&agentsv1.CompleteMCPServerOAuthResponse{Status: oauthStatusFromConnection(conn.ServerID, conn, nil)}), nil
+	status, err := s.statusAfterOAuth(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentsv1.CompleteMCPServerOAuthResponse{Status: status}), nil
+}
+
+// statusAfterOAuth returns the status of a connection that was made just now. Its
+// server can have moved, or be gone, since the user began to authorize it.
+func (s *MCPServerServiceServer) statusAfterOAuth(ctx context.Context, conn *mcpoauthrepo.Connection) (*agentsv1.MCPOAuthConnectionStatus, error) {
+	srv, err := s.repo.GetMCPServer(ctx, conn.WorkspaceID, conn.ServerID)
+	if errors.Is(err, configrepo.ErrNotFound) {
+		err = errors.Join(err, s.oauthService.Disconnect(ctx, conn.WorkspaceID, conn.ServerID))
+	}
+	if err != nil {
+		return nil, toConnectError(err)
+	}
+	now, err := s.oauthService.Status(ctx, conn.WorkspaceID, srv)
+	return oauthStatusFromConnection(conn.ServerID, now, err), nil
 }
 
 func (s *MCPServerServiceServer) GetMCPServerOAuthStatus(ctx context.Context, req *connect.Request[agentsv1.GetMCPServerOAuthStatusRequest]) (*connect.Response[agentsv1.GetMCPServerOAuthStatusResponse], error) {
@@ -657,7 +696,11 @@ func (s *MCPServerServiceServer) CompleteMCPServerOAuthCallback(ctx context.Cont
 	if err != nil {
 		return "", nil, err
 	}
-	return result.ReturnURL, oauthStatusFromConnection(result.Connection.ServerID, result.Connection, nil), nil
+	status, err := s.statusAfterOAuth(ctx, result.Connection)
+	if err == nil && status.GetState() != agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED {
+		err = errors.New(status.GetDetail())
+	}
+	return result.ReturnURL, status, err
 }
 
 func (s *MCPServerServiceServer) mcpHTTPClientFactory() internalagent.MCPHTTPClientFactory {

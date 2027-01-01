@@ -203,6 +203,9 @@ func (s *Service) takeFlow(ctx context.Context, state string) (*Flow, error) {
 	if flow.State != state || !s.now().Before(flow.ExpiresAt) {
 		return nil, errInvalidState
 	}
+	if flow.ServerAddress == "" { // began before an upgrade
+		return nil, errors.New("the authorization does not say for which address it is; begin it again")
+	}
 	return flow, nil
 }
 
@@ -267,7 +270,7 @@ func (s *Service) Status(ctx context.Context, workspaceID string, srv *agentsv1.
 	return conn, nil
 }
 
-var errMoved = fmt.Errorf("%w, since the address of the server has changed", ErrAuthorizationRequired)
+var errMoved = fmt.Errorf("%w for the address the server has now", ErrAuthorizationRequired)
 
 // isFor reports whether the connection's token may be sent to address. The
 // server can have moved since the user authorized it, or while they did.

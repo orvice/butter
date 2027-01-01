@@ -122,7 +122,7 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
   - `MCP_SERVER_TRANSPORT_STREAMABLE_HTTP`
   - `MCP_SERVER_TRANSPORT_SSE`
 - **工具白名单**：`tool_filter` 控制对外暴露的 MCP 工具。
-- **凭据只发给 Server 自己的地址**：地址指 `url` 的协议、主机和端口。Header 和 OAuth token 不会随重定向（或 SSE Server 给出的消息端点）发到别的地址，唯一的例外是同一主机从 `http` 升级到 `https`；Server 换了域名时，要把 `url` 改成新地址。OAuth 授权绑定授权时的地址，`url` 改到别的地址后需要重新授权。看不到凭据的人（例如编辑从预设安装的 Server）改地址时，不能沿用已保存的凭据，要重新填写。错误信息里只显示地址，不显示完整的 `url`，因为路径和参数里可能有密钥。
+- **凭据只发给 Server 自己的地址**：地址指 `url` 的协议、主机和端口。Header 和 OAuth token 不会随重定向（或 SSE Server 给出的消息端点）发到别的地址，唯一的例外是同一主机从 `http` 升级到 `https`；Server 换了域名时，要把 `url` 改成新地址。OAuth 授权绑定授权时的地址，`url` 改到别的地址后需要重新授权。看不到凭据的人（例如编辑从预设安装的 Server）改地址时，不能沿用已保存的凭据，要重新填写。连接错误里只显示地址，不显示完整的 `url`，因为路径和参数里可能有密钥；工具自己返回的错误原样保留。早期版本的 Web 可能已经把预设的 Header 覆盖成 `***`，重新安装预设或重新填写即可恢复。
 - **单点故障降级**：某个 MCP Server 连不上（连接被拒、握手失败、OAuth 令牌需重新授权等）时不会让整轮 Agent 运行失败：该 Server 的工具被跳过并记一条 warning，其余 Server 的工具照常提供给模型；Server 恢复后其工具在下次列取时重新出现。ADK 在每次模型调用前都会重新列取工具集，列取报错会导致整轮失败，因此降级发生在列取阶段。
 - **同名工具去重**：ADK 不允许两个工具同名，多个 MCP Server 暴露同名工具时运行时会确定性重命名冲突项：冲突的工具改为 `<server>__<tool>`（server 名按提供商要求清洗），仍重复时再追加 `__2`、`__3`…；未冲突的工具保持原名。命名只取决于 Agent 的 server 顺序与各 server 的工具列表，同一配置每次结果一致。
 - **Agent 关联方式**：Agent 可通过 `mcp_servers`（内联）或 `mcp_server_ids`（引用共享配置）挂载 MCP 工具集。
