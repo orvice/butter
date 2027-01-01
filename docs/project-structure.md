@@ -92,6 +92,7 @@ butter/
 │   │   ├── linear_references.go        # Agent reference guard
 │   │   ├── linear_admin_service.go     # platform Linear base URL
 │   │   ├── linear_processing_service.go
+│   │   ├── mcpgateway_service.go       # MCP Gateway keys and call log (ADR-0023)
 │   │   ├── mcpserver_service.go
 │   │   ├── modelprovider_service.go
 │   │   ├── notifygroup_service.go
@@ -111,8 +112,9 @@ butter/
 │   │   └── provider/            # dashboard sign-in OAuth providers (GitHub, Google)
 │   ├── eventqueue/              # protocol-neutral Redis Streams hand-off (Telegram + Linear)
 │   ├── linearapi/               # Linear OAuth + GraphQL client; lineartest/ fake
-│   ├── redact/                  # best-effort credential redaction for outgoing text
+│   ├── redact/                  # best-effort credential redaction for outgoing text and logged tool arguments
 │   ├── gitprovider/             # provider-neutral Git hosting API seam (GitHub, GitLab REST)
+│   ├── mcpgateway/              # MCP Gateway: passes requests of MCP clients on to a workspace's servers (ADR-0023)
 │   ├── mcphttp/                 # The HTTP client for MCP servers: credentials go to the server's address only
 │   ├── mcpoauth/                # OAuth2 for MCP servers: discovery, authorization flow, tokens
 │   ├── mcpserver/               # MCP server exposing read-only workspace tools
@@ -141,7 +143,7 @@ butter/
 │   │   └── http/                # /ping, /status, /a2a, /api/uploads/*, auth middleware,
 │   │                            # AG-UI (agui*.go: run, detached runs + Run Log + attach,
 │   │                            # stop, A2UI, UI snapshot, thread history),
-│   │                            # OpenAI-compatible API, repository webhook, workspace MCP,
+│   │                            # OpenAI-compatible API, repository webhook, workspace MCP, MCP Gateway,
 │   │                            # Telegram + Linear webhooks, Linear OAuth callback
 │   ├── repo/
 │   │   ├── agentcontent/        # validated Agent Content snapshots by repository revision
@@ -177,6 +179,10 @@ butter/
 │   │   ├── linearprocessing/    # Linear processing records, ADR-0009 claim (repotest/)
 │   │   ├── linearsetting/       # platform Linear settings
 │   │   ├── linearstate/         # single-use Linear install states (hashed, TTL)
+│   │   ├── mcpgateway/          # MCP Gateway keys + call records (repotest/)
+│   │   │   ├── memory/
+│   │   │   ├── postgres/
+│   │   │   └── repository.go
 │   │   ├── mcpoauth/            # MCP OAuth2 token store
 │   │   │   └── repository.go
 │   │   ├── memoryconfig/        # per-workspace mem0 connection (WorkspaceMemoryConfig)
@@ -249,6 +255,7 @@ butter/
 │       ├── butterbox.proto
 │       ├── githost.proto
 │       ├── linear.proto
+│       ├── mcp_gateway.proto
 │       ├── repobinding.proto
 │       ├── skill.proto
 │       ├── telegram.proto
@@ -283,16 +290,16 @@ butter/
 
 - `cmd/`：进程入口。`butter` 是服务端；`butter-daemon` 是通过 `/api` ConnectRPC 反连服务端的 daemon client（自报 version / os / executors）。
 - `internal/app/`：应用装配与初始化（路由、运行时、配置仓库、渠道、系统 Agent、token / workspace 仓库选择、初始 admin 与 default workspace bootstrap、Langfuse host 透传）。
-- `internal/application/`：RPC 服务实现（Agent/lifecycle、AgentFile、Skill、MCPServer、GlobalMCPServer、ModelProvider、NotifyGroup、RemoteAgent、legacy Channel、Telegram、Linear、Session、Automation、Dashboard、Daemon、APIToken、Auth、Workspace、GitHost、ButterBox、WorkspaceRepoBinding）。每个服务一个 `*_service.go`，方法签名是原生 ConnectRPC 形式 `(ctx, *connect.Request[Req]) (*connect.Response[Res], error)`，直接满足 `agentsv1connect.XxxServiceHandler` 接口，由 `routes.go` 通过 `agentsv1connect.NewXxxServiceHandler(svc, ...)` 挂载。错误用 `connect.NewError` 或 `connectx` helper 构造。
+- `internal/application/`：RPC 服务实现（Agent/lifecycle、AgentFile、Skill、MCPServer、GlobalMCPServer、MCPGateway、ModelProvider、NotifyGroup、RemoteAgent、legacy Channel、Telegram、Linear、Session、Automation、Dashboard、Daemon、APIToken、Auth、Workspace、GitHost、ButterBox、WorkspaceRepoBinding）。每个服务一个 `*_service.go`，方法签名是原生 ConnectRPC 形式 `(ctx, *connect.Request[Req]) (*connect.Response[Res], error)`，直接满足 `agentsv1connect.XxxServiceHandler` 接口，由 `routes.go` 通过 `agentsv1connect.NewXxxServiceHandler(svc, ...)` 挂载。错误用 `connect.NewError` 或 `connectx` helper 构造。
 - `internal/transport/connectx/`：ConnectRPC 共享 plumbing。`RequiredArgument` / `InvalidArgument` / `NotFound` / `Internal` / `InternalWith` 是 `connect.Error` 的常用构造短手；`HandlerOptions()` 含 snake_case JSON codec（`UseProtoNames=true`）供 curl/非浏览器调用；dashboard 浏览器默认 binary protobuf（`front/src/api/transport.ts`）。
 - `internal/workspace/`：workspace context 包，提供 `WithID` / `FromContext` / `HeaderName="X-Workspace-ID"` / `DefaultSlug="default"`。
 - `internal/repo/workspace/`：`workspaces` + `workspace_members` 仓库（memory + postgres），支撑 `WorkspaceService` 和 auth middleware 的成员校验。
 - `internal/channel/`：只保留 legacy `AgentChannel` 报告器；Telegram 适配与运行时位于 `internal/runtime/telegram/`。
 - `internal/runtime/`：运行时能力 —— `runner`（含 invocation 记录与 cancel 注册）、`daemon`（registry / connection / bridge / grpc_handler / metrics）、`session`、`interrupt`、`streamorch`、`automation`、`telegram`、`linear` / `linearconn`、`sessionguard`、`liveness`（进程存活键，供 invocation 遗留清理判断 owner 是否已退出）、`runstate`（AG-UI 运行在 thread 租约旁记录的 run state，只在持有租约期间续期；结束的 Detached Run 标记为 ended，与其 Run Log 保留同样久）、`runlog`（Detached Run 的 Run Log：每次运行一条有上限的 Redis Stream，观察者从 `RUN_STARTED` 重放；每个进程用一条 `XREAD` 复用等待），Workspace Memory 的 `memoryhook` / `mem0memory` / `memoryconn`，`tracing`（由 invocation id 派生 OTel trace id，见 ADR-0018），以及 ButterBox 的 `pibox` / `cursorbox` / `butterboxconn`。
 - Agent 工具：`a2uitool`（`render_ui`）、`aguitool`（AG-UI 客户端工具）、`agentfiletool`、`mcpcodemode`（MCP Code Mode 的 `codemode`）、`memorytool`、`skilltool`；A2UI 的 catalog、卡片与表单逻辑在 `internal/a2ui/`。
-- `internal/repo/`：仓库层。除 `config/`、`apitoken/`、`invocation/` 外，还包含 Agent Content/lifecycle operation、Agent Files、Skills、Telegram resources/processing/settings、Linear Apps/installations/processing/settings/install states、ButterBoxes、Git hosts/repo bindings/cache、OAuth、workspace、auth、cryptokey 等 memory/postgres 实现。
+- `internal/repo/`：仓库层。除 `config/`、`apitoken/`、`invocation/` 外，还包含 Agent Content/lifecycle operation、Agent Files、Skills、Telegram resources/processing/settings、Linear Apps/installations/processing/settings/install states、ButterBoxes、MCP Gateway 的 key 与调用记录、Git hosts/repo bindings/cache、OAuth、workspace、auth、cryptokey 等 memory/postgres 实现。
 - `front/`：Vite + React 19 dashboard。TanStack Router 路由在 `src/routes/`，资源实现位于 `src/features/`；`src/api/` 是类型化的 ConnectRPC 客户端，`uploads.ts` 是唯一仍用裸 `fetch` + multipart 的 API 模块。`src/gen/` 是 buf 生成的 TS proto 类型。
-- `proto/`：Proto 定义源文件，包含 Agent/lifecycle、Telegram、Linear、Automation、Skills、Git binding、Daemon、Dashboard、Workspace、Content 等服务和消息。
+- `proto/`：Proto 定义源文件，包含 Agent/lifecycle、MCP Gateway、Telegram、Linear、Automation、Skills、Git binding、Daemon、Dashboard、Workspace、Content 等服务和消息。
 - `pkg/proto/`：Proto 生成代码（Go + Connect + grpc + grpc-gateway + validate）；不要手改。Twirp 生成产物已在 ConnectRPC Phase 3 移除。
 - `.github/workflows/`：CI。后端走 `docker-publish.yml`，前端独立 `front-publish.yml`（`paths: front/**` 过滤），均推 ghcr 并 cosign 签名。
 - `docs/`：项目文档。系统架构见 `architecture.md`；API 契约与外部 App 开发接入说明见 `api.md`；功能总览见 `app.md`。
