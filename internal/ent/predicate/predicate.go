@@ -63,6 +63,12 @@ type LinearInstallation func(*sql.Selector)
 // LinearProcessingRecord is the predicate function for linearprocessingrecord builders.
 type LinearProcessingRecord func(*sql.Selector)
 
+// MCPGatewayCall is the predicate function for mcpgatewaycall builders.
+type MCPGatewayCall func(*sql.Selector)
+
+// MCPGatewayKey is the predicate function for mcpgatewaykey builders.
+type MCPGatewayKey func(*sql.Selector)
+
 // MCPOAuthConnection is the predicate function for mcpoauthconnection builders.
 type MCPOAuthConnection func(*sql.Selector)
 

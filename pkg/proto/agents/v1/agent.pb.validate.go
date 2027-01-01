@@ -2080,6 +2080,8 @@ func (m *MCPServer) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for GatewayLogRetentionDays
+
 	// no validation rules for WorkspaceId
 
 	if len(errors) > 0 {

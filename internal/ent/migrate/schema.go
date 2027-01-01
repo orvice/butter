@@ -579,6 +579,79 @@ var (
 			},
 		},
 	}
+	// McpGatewayCallsColumns holds the columns for the "mcp_gateway_calls" table.
+	McpGatewayCallsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "started_at", Type: field.TypeTime},
+		{Name: "duration_ms", Type: field.TypeInt64},
+		{Name: "key_id", Type: field.TypeString},
+		{Name: "key_name", Type: field.TypeString},
+		{Name: "server_id", Type: field.TypeString},
+		{Name: "method", Type: field.TypeString},
+		{Name: "tool", Type: field.TypeString},
+		{Name: "result", Type: field.TypeInt32},
+		{Name: "error_code", Type: field.TypeString},
+		{Name: "arguments", Type: field.TypeString, Size: 2147483647},
+		{Name: "arguments_size", Type: field.TypeInt64},
+		{Name: "arguments_truncated", Type: field.TypeBool},
+		{Name: "expires_at", Type: field.TypeTime},
+	}
+	// McpGatewayCallsTable holds the schema information for the "mcp_gateway_calls" table.
+	McpGatewayCallsTable = &schema.Table{
+		Name:       "mcp_gateway_calls",
+		Columns:    McpGatewayCallsColumns,
+		PrimaryKey: []*schema.Column{McpGatewayCallsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "mcpgatewaycall_workspace_id_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{McpGatewayCallsColumns[1], McpGatewayCallsColumns[2], McpGatewayCallsColumns[0]},
+			},
+			{
+				Name:    "mcpgatewaycall_workspace_id_key_id_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{McpGatewayCallsColumns[1], McpGatewayCallsColumns[4], McpGatewayCallsColumns[2], McpGatewayCallsColumns[0]},
+			},
+			{
+				Name:    "mcpgatewaycall_workspace_id_server_id_started_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{McpGatewayCallsColumns[1], McpGatewayCallsColumns[6], McpGatewayCallsColumns[2], McpGatewayCallsColumns[0]},
+			},
+			{
+				Name:    "mcpgatewaycall_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{McpGatewayCallsColumns[14]},
+			},
+		},
+	}
+	// McpGatewayKeysColumns holds the columns for the "mcp_gateway_keys" table.
+	McpGatewayKeysColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Collation: "C"},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "prefix", Type: field.TypeString},
+		{Name: "secret_hash", Type: field.TypeString, Unique: true},
+		{Name: "grants", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "created_by", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked", Type: field.TypeBool, Default: false},
+	}
+	// McpGatewayKeysTable holds the schema information for the "mcp_gateway_keys" table.
+	McpGatewayKeysTable = &schema.Table{
+		Name:       "mcp_gateway_keys",
+		Columns:    McpGatewayKeysColumns,
+		PrimaryKey: []*schema.Column{McpGatewayKeysColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "mcpgatewaykey_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{McpGatewayKeysColumns[1], McpGatewayKeysColumns[7]},
+			},
+		},
+	}
 	// McpOauthConnectionsColumns holds the columns for the "mcp_oauth_connections" table.
 	McpOauthConnectionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1459,6 +1532,8 @@ var (
 		LinearAppsTable,
 		LinearInstallationsTable,
 		LinearProcessingRecordsTable,
+		McpGatewayCallsTable,
+		McpGatewayKeysTable,
 		McpOauthConnectionsTable,
 		PlaneAppsTable,
 		PlaneDeliveriesTable,
@@ -1554,6 +1629,12 @@ func init() {
 	}
 	LinearProcessingRecordsTable.Annotation = &entsql.Annotation{
 		Table: "linear_processing_records",
+	}
+	McpGatewayCallsTable.Annotation = &entsql.Annotation{
+		Table: "mcp_gateway_calls",
+	}
+	McpGatewayKeysTable.Annotation = &entsql.Annotation{
+		Table: "mcp_gateway_keys",
 	}
 	McpOauthConnectionsTable.Annotation = &entsql.Annotation{
 		Table: "mcp_oauth_connections",

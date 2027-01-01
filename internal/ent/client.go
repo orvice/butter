@@ -34,6 +34,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/mcpgatewaycall"
+	"go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planedelivery"
@@ -112,6 +114,10 @@ type Client struct {
 	LinearInstallation *LinearInstallationClient
 	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
 	LinearProcessingRecord *LinearProcessingRecordClient
+	// MCPGatewayCall is the client for interacting with the MCPGatewayCall builders.
+	MCPGatewayCall *MCPGatewayCallClient
+	// MCPGatewayKey is the client for interacting with the MCPGatewayKey builders.
+	MCPGatewayKey *MCPGatewayKeyClient
 	// MCPOAuthConnection is the client for interacting with the MCPOAuthConnection builders.
 	MCPOAuthConnection *MCPOAuthConnectionClient
 	// PlaneApp is the client for interacting with the PlaneApp builders.
@@ -204,6 +210,8 @@ func (c *Client) init() {
 	c.LinearApp = NewLinearAppClient(c.config)
 	c.LinearInstallation = NewLinearInstallationClient(c.config)
 	c.LinearProcessingRecord = NewLinearProcessingRecordClient(c.config)
+	c.MCPGatewayCall = NewMCPGatewayCallClient(c.config)
+	c.MCPGatewayKey = NewMCPGatewayKeyClient(c.config)
 	c.MCPOAuthConnection = NewMCPOAuthConnectionClient(c.config)
 	c.PlaneApp = NewPlaneAppClient(c.config)
 	c.PlaneDelivery = NewPlaneDeliveryClient(c.config)
@@ -346,6 +354,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LinearApp:                NewLinearAppClient(cfg),
 		LinearInstallation:       NewLinearInstallationClient(cfg),
 		LinearProcessingRecord:   NewLinearProcessingRecordClient(cfg),
+		MCPGatewayCall:           NewMCPGatewayCallClient(cfg),
+		MCPGatewayKey:            NewMCPGatewayKeyClient(cfg),
 		MCPOAuthConnection:       NewMCPOAuthConnectionClient(cfg),
 		PlaneApp:                 NewPlaneAppClient(cfg),
 		PlaneDelivery:            NewPlaneDeliveryClient(cfg),
@@ -415,6 +425,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LinearApp:                NewLinearAppClient(cfg),
 		LinearInstallation:       NewLinearInstallationClient(cfg),
 		LinearProcessingRecord:   NewLinearProcessingRecordClient(cfg),
+		MCPGatewayCall:           NewMCPGatewayCallClient(cfg),
+		MCPGatewayKey:            NewMCPGatewayKeyClient(cfg),
 		MCPOAuthConnection:       NewMCPOAuthConnectionClient(cfg),
 		PlaneApp:                 NewPlaneAppClient(cfg),
 		PlaneDelivery:            NewPlaneDeliveryClient(cfg),
@@ -479,12 +491,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
 		c.AutomationStepRun, c.BarkDestination, c.ButterBox, c.ConfigResource,
 		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.LinearProcessingRecord, c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery,
-		c.PlaneDiagnostic, c.PlaneInstallation, c.PlaneProcessingRecord,
-		c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting, c.RepoCacheFile,
-		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
-		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
-		c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
+		c.LinearProcessingRecord, c.MCPGatewayCall, c.MCPGatewayKey,
+		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
+		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
+		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
+		c.TelegramDestination, c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
 		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
 		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
 		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
@@ -501,12 +513,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
 		c.AutomationStepRun, c.BarkDestination, c.ButterBox, c.ConfigResource,
 		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.LinearProcessingRecord, c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery,
-		c.PlaneDiagnostic, c.PlaneInstallation, c.PlaneProcessingRecord,
-		c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting, c.RepoCacheFile,
-		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
-		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
-		c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
+		c.LinearProcessingRecord, c.MCPGatewayCall, c.MCPGatewayKey,
+		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
+		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
+		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
+		c.TelegramDestination, c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
 		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
 		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
 		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
@@ -556,6 +568,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LinearInstallation.mutate(ctx, m)
 	case *LinearProcessingRecordMutation:
 		return c.LinearProcessingRecord.mutate(ctx, m)
+	case *MCPGatewayCallMutation:
+		return c.MCPGatewayCall.mutate(ctx, m)
+	case *MCPGatewayKeyMutation:
+		return c.MCPGatewayKey.mutate(ctx, m)
 	case *MCPOAuthConnectionMutation:
 		return c.MCPOAuthConnection.mutate(ctx, m)
 	case *PlaneAppMutation:
@@ -3275,6 +3291,272 @@ func (c *LinearProcessingRecordClient) mutate(ctx context.Context, m *LinearProc
 		return (&LinearProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LinearProcessingRecord mutation op: %q", m.Op())
+	}
+}
+
+// MCPGatewayCallClient is a client for the MCPGatewayCall schema.
+type MCPGatewayCallClient struct {
+	config
+}
+
+// NewMCPGatewayCallClient returns a client for the MCPGatewayCall from the given config.
+func NewMCPGatewayCallClient(c config) *MCPGatewayCallClient {
+	return &MCPGatewayCallClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mcpgatewaycall.Hooks(f(g(h())))`.
+func (c *MCPGatewayCallClient) Use(hooks ...Hook) {
+	c.hooks.MCPGatewayCall = append(c.hooks.MCPGatewayCall, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mcpgatewaycall.Intercept(f(g(h())))`.
+func (c *MCPGatewayCallClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MCPGatewayCall = append(c.inters.MCPGatewayCall, interceptors...)
+}
+
+// Create returns a builder for creating a MCPGatewayCall entity.
+func (c *MCPGatewayCallClient) Create() *MCPGatewayCallCreate {
+	mutation := newMCPGatewayCallMutation(c.config, OpCreate)
+	return &MCPGatewayCallCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MCPGatewayCall entities.
+func (c *MCPGatewayCallClient) CreateBulk(builders ...*MCPGatewayCallCreate) *MCPGatewayCallCreateBulk {
+	return &MCPGatewayCallCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MCPGatewayCallClient) MapCreateBulk(slice any, setFunc func(*MCPGatewayCallCreate, int)) *MCPGatewayCallCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MCPGatewayCallCreateBulk{err: fmt.Errorf("calling to MCPGatewayCallClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MCPGatewayCallCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MCPGatewayCallCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MCPGatewayCall.
+func (c *MCPGatewayCallClient) Update() *MCPGatewayCallUpdate {
+	mutation := newMCPGatewayCallMutation(c.config, OpUpdate)
+	return &MCPGatewayCallUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MCPGatewayCallClient) UpdateOne(_m *MCPGatewayCall) *MCPGatewayCallUpdateOne {
+	mutation := newMCPGatewayCallMutation(c.config, OpUpdateOne, withMCPGatewayCall(_m))
+	return &MCPGatewayCallUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MCPGatewayCallClient) UpdateOneID(id string) *MCPGatewayCallUpdateOne {
+	mutation := newMCPGatewayCallMutation(c.config, OpUpdateOne, withMCPGatewayCallID(id))
+	return &MCPGatewayCallUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MCPGatewayCall.
+func (c *MCPGatewayCallClient) Delete() *MCPGatewayCallDelete {
+	mutation := newMCPGatewayCallMutation(c.config, OpDelete)
+	return &MCPGatewayCallDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MCPGatewayCallClient) DeleteOne(_m *MCPGatewayCall) *MCPGatewayCallDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MCPGatewayCallClient) DeleteOneID(id string) *MCPGatewayCallDeleteOne {
+	builder := c.Delete().Where(mcpgatewaycall.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MCPGatewayCallDeleteOne{builder}
+}
+
+// Query returns a query builder for MCPGatewayCall.
+func (c *MCPGatewayCallClient) Query() *MCPGatewayCallQuery {
+	return &MCPGatewayCallQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMCPGatewayCall},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MCPGatewayCall entity by its id.
+func (c *MCPGatewayCallClient) Get(ctx context.Context, id string) (*MCPGatewayCall, error) {
+	return c.Query().Where(mcpgatewaycall.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MCPGatewayCallClient) GetX(ctx context.Context, id string) *MCPGatewayCall {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MCPGatewayCallClient) Hooks() []Hook {
+	return c.hooks.MCPGatewayCall
+}
+
+// Interceptors returns the client interceptors.
+func (c *MCPGatewayCallClient) Interceptors() []Interceptor {
+	return c.inters.MCPGatewayCall
+}
+
+func (c *MCPGatewayCallClient) mutate(ctx context.Context, m *MCPGatewayCallMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MCPGatewayCallCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MCPGatewayCallUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MCPGatewayCallUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MCPGatewayCallDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MCPGatewayCall mutation op: %q", m.Op())
+	}
+}
+
+// MCPGatewayKeyClient is a client for the MCPGatewayKey schema.
+type MCPGatewayKeyClient struct {
+	config
+}
+
+// NewMCPGatewayKeyClient returns a client for the MCPGatewayKey from the given config.
+func NewMCPGatewayKeyClient(c config) *MCPGatewayKeyClient {
+	return &MCPGatewayKeyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mcpgatewaykey.Hooks(f(g(h())))`.
+func (c *MCPGatewayKeyClient) Use(hooks ...Hook) {
+	c.hooks.MCPGatewayKey = append(c.hooks.MCPGatewayKey, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mcpgatewaykey.Intercept(f(g(h())))`.
+func (c *MCPGatewayKeyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MCPGatewayKey = append(c.inters.MCPGatewayKey, interceptors...)
+}
+
+// Create returns a builder for creating a MCPGatewayKey entity.
+func (c *MCPGatewayKeyClient) Create() *MCPGatewayKeyCreate {
+	mutation := newMCPGatewayKeyMutation(c.config, OpCreate)
+	return &MCPGatewayKeyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MCPGatewayKey entities.
+func (c *MCPGatewayKeyClient) CreateBulk(builders ...*MCPGatewayKeyCreate) *MCPGatewayKeyCreateBulk {
+	return &MCPGatewayKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MCPGatewayKeyClient) MapCreateBulk(slice any, setFunc func(*MCPGatewayKeyCreate, int)) *MCPGatewayKeyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MCPGatewayKeyCreateBulk{err: fmt.Errorf("calling to MCPGatewayKeyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MCPGatewayKeyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MCPGatewayKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MCPGatewayKey.
+func (c *MCPGatewayKeyClient) Update() *MCPGatewayKeyUpdate {
+	mutation := newMCPGatewayKeyMutation(c.config, OpUpdate)
+	return &MCPGatewayKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MCPGatewayKeyClient) UpdateOne(_m *MCPGatewayKey) *MCPGatewayKeyUpdateOne {
+	mutation := newMCPGatewayKeyMutation(c.config, OpUpdateOne, withMCPGatewayKey(_m))
+	return &MCPGatewayKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MCPGatewayKeyClient) UpdateOneID(id string) *MCPGatewayKeyUpdateOne {
+	mutation := newMCPGatewayKeyMutation(c.config, OpUpdateOne, withMCPGatewayKeyID(id))
+	return &MCPGatewayKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MCPGatewayKey.
+func (c *MCPGatewayKeyClient) Delete() *MCPGatewayKeyDelete {
+	mutation := newMCPGatewayKeyMutation(c.config, OpDelete)
+	return &MCPGatewayKeyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MCPGatewayKeyClient) DeleteOne(_m *MCPGatewayKey) *MCPGatewayKeyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MCPGatewayKeyClient) DeleteOneID(id string) *MCPGatewayKeyDeleteOne {
+	builder := c.Delete().Where(mcpgatewaykey.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MCPGatewayKeyDeleteOne{builder}
+}
+
+// Query returns a query builder for MCPGatewayKey.
+func (c *MCPGatewayKeyClient) Query() *MCPGatewayKeyQuery {
+	return &MCPGatewayKeyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMCPGatewayKey},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MCPGatewayKey entity by its id.
+func (c *MCPGatewayKeyClient) Get(ctx context.Context, id string) (*MCPGatewayKey, error) {
+	return c.Query().Where(mcpgatewaykey.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MCPGatewayKeyClient) GetX(ctx context.Context, id string) *MCPGatewayKey {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MCPGatewayKeyClient) Hooks() []Hook {
+	return c.hooks.MCPGatewayKey
+}
+
+// Interceptors returns the client interceptors.
+func (c *MCPGatewayKeyClient) Interceptors() []Interceptor {
+	return c.inters.MCPGatewayKey
+}
+
+func (c *MCPGatewayKeyClient) mutate(ctx context.Context, m *MCPGatewayKeyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MCPGatewayKeyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MCPGatewayKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MCPGatewayKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MCPGatewayKeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MCPGatewayKey mutation op: %q", m.Op())
 	}
 }
 
@@ -7632,28 +7914,28 @@ type (
 		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
 		BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
-		MCPOAuthConnection, PlaneApp, PlaneDelivery, PlaneDiagnostic,
-		PlaneInstallation, PlaneProcessingRecord, PlaneProgress, PlaneRunClaim,
-		PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob,
-		SessionEvent, Skill, SkillResource, TelegramChannel, TelegramDestination,
-		TelegramProcessingRecord, User, WorkStationBudget, WorkStationConnection,
-		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
-		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
-		WorkspaceRepoBinding []ent.Hook
+		MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp, PlaneDelivery,
+		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
+		PlaneRunClaim, PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session,
+		SessionBlob, SessionEvent, Skill, SkillResource, TelegramChannel,
+		TelegramDestination, TelegramProcessingRecord, User, WorkStationBudget,
+		WorkStationConnection, WorkStationHost, WorkStationObservation,
+		WorkStationScope, WorkStationSnapshot, Workspace, WorkspaceDeletion,
+		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
 		BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
-		MCPOAuthConnection, PlaneApp, PlaneDelivery, PlaneDiagnostic,
-		PlaneInstallation, PlaneProcessingRecord, PlaneProgress, PlaneRunClaim,
-		PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob,
-		SessionEvent, Skill, SkillResource, TelegramChannel, TelegramDestination,
-		TelegramProcessingRecord, User, WorkStationBudget, WorkStationConnection,
-		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
-		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
-		WorkspaceRepoBinding []ent.Interceptor
+		MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp, PlaneDelivery,
+		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
+		PlaneRunClaim, PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session,
+		SessionBlob, SessionEvent, Skill, SkillResource, TelegramChannel,
+		TelegramDestination, TelegramProcessingRecord, User, WorkStationBudget,
+		WorkStationConnection, WorkStationHost, WorkStationObservation,
+		WorkStationScope, WorkStationSnapshot, Workspace, WorkspaceDeletion,
+		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
 	}
 )
 

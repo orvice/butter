@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+package agents.v1;
+
+import "google/protobuf/timestamp.proto";
+import "validate/validate.proto";
+
+option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
+
+// =============================================================================
+// MCPGatewayService manages the keys with which MCP clients reach a workspace's
+// MCP servers through Butter, and reads the log of what they called.
+//
+// Clients do not use this service. They speak MCP to
+// /api/workspaces/<workspace_id>/mcp-gateway/<server_id>.
+// =============================================================================
+
+service MCPGatewayService {
+  // Members may list keys. Only owners and admins may change them.
+  rpc ListMCPGatewayKeys(ListMCPGatewayKeysRequest) returns (ListMCPGatewayKeysResponse);
+  rpc CreateMCPGatewayKey(CreateMCPGatewayKeyRequest) returns (CreateMCPGatewayKeyResponse);
+  // Replaces what a key may use. The next request with the key is held to it.
+  rpc UpdateMCPGatewayKey(UpdateMCPGatewayKeyRequest) returns (UpdateMCPGatewayKeyResponse);
+  // Revoking cannot be undone.
+  rpc RevokeMCPGatewayKey(RevokeMCPGatewayKeyRequest) returns (RevokeMCPGatewayKeyResponse);
+
+  // Only for owners and admins.
+  rpc ListMCPGatewayCalls(ListMCPGatewayCallsRequest) returns (ListMCPGatewayCallsResponse);
+}
+
+// MCPGatewayKey is one key. Its secret is returned only when it is created.
+message MCPGatewayKey {
+  string id = 1;
+  string name = 2;
+
+  // The first characters of the secret, to tell keys apart.
+  string prefix = 3;
+
+  // What the key may use. Without grants it may use nothing.
+  repeated MCPGatewayGrant grants = 4;
+
+  // User ID of who created the key. Empty for the root token.
+  string created_by = 5;
+
+  google.protobuf.Timestamp created_at = 6;
+
+  // Empty means the key does not expire.
+  google.protobuf.Timestamp expires_at = 7;
+
+  // When the key was last accepted. It can lag behind by a minute.
+  google.protobuf.Timestamp last_used_at = 8;
+
+  bool revoked = 9;
+
+  string workspace_id = 100;
+}
+
+// MCPGatewayGrant lets a key use tools of one MCP server. The server's own
+// tool_filter still applies.
+message MCPGatewayGrant {
+  string server_id = 1;
+
+  // Every tool of the server, those it gets later included.
+  bool all_tools = 2;
+
+  // The tools by the names the server gives them. Without all_tools, an empty
+  // list grants nothing, unlike an empty tool_filter.
+  repeated string tools = 3;
+}
+
+message ListMCPGatewayKeysRequest {}
+
+message ListMCPGatewayKeysResponse {
+  // Newest first, revoked and expired ones included.
+  repeated MCPGatewayKey keys = 1;
+}
+
+message CreateMCPGatewayKeyRequest {
+  string name = 1 [(validate.rules).string.min_len = 1];
+  repeated MCPGatewayGrant grants = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message CreateMCPGatewayKeyResponse {
+  MCPGatewayKey key = 1;
+  // The plaintext. It is never returned again.
+  string secret = 2;
+}
+
+message UpdateMCPGatewayKeyRequest {
+  string id = 1 [(validate.rules).string.min_len = 1];
+  // Replaces all grants.
+  repeated MCPGatewayGrant grants = 2;
+}
+
+message UpdateMCPGatewayKeyResponse {
+  MCPGatewayKey key = 1;
+}
+
+message RevokeMCPGatewayKeyRequest {
+  string id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message RevokeMCPGatewayKeyResponse {
+  MCPGatewayKey key = 1;
+}
+
+enum MCPGatewayCallResult {
+  MCP_GATEWAY_CALL_RESULT_UNSPECIFIED = 0;
+  MCP_GATEWAY_CALL_RESULT_SUCCESS = 1;
+  // The server answered with isError or a JSON-RPC error.
+  MCP_GATEWAY_CALL_RESULT_TOOL_ERROR = 2;
+  // The server could not be reached, timed out or refused its credentials.
+  MCP_GATEWAY_CALL_RESULT_UPSTREAM_FAILURE = 3;
+  // The key may not use the tool or the server, or there is no such server.
+  MCP_GATEWAY_CALL_RESULT_DENIED = 4;
+  // The server asked for more input. The client's next attempt is a call of
+  // its own.
+  MCP_GATEWAY_CALL_RESULT_INPUT_REQUIRED = 5;
+  // The client went away, or Butter stopped, before the call ended.
+  MCP_GATEWAY_CALL_RESULT_INTERRUPTED = 6;
+}
+
+// MCPGatewayCall is the record of one tools/call or tools/list. What the server
+// returned is not in it.
+message MCPGatewayCall {
+  string id = 1;
+  google.protobuf.Timestamp started_at = 2;
+  int64 duration_ms = 3;
+
+  string key_id = 4;
+  // As it was at the time of the call, like server_id: both outlive the key and
+  // the server.
+  string key_name = 5;
+  string server_id = 6;
+
+  // tools/call or tools/list.
+  string method = 7;
+  // Empty for tools/list.
+  string tool = 8;
+
+  MCPGatewayCallResult result = 9;
+  // A short code for what went wrong, never the server's own words.
+  string error_code = 10;
+
+  // The arguments as JSON with secrets removed, cut to 4096 bytes. What is
+  // secret is told by the names of the fields, so others can still hold one.
+  string arguments = 11;
+  // How long the arguments were before.
+  int64 arguments_size = 12;
+  bool arguments_truncated = 13;
+
+  // When the record is deleted.
+  google.protobuf.Timestamp expires_at = 14;
+
+  string workspace_id = 100;
+}
+
+message ListMCPGatewayCallsRequest {
+  // Each filter applies when it is set.
+  string key_id = 1;
+  string server_id = 2;
+  string tool = 3;
+  MCPGatewayCallResult result = 4;
+  // started_at from this time on.
+  google.protobuf.Timestamp from = 5;
+  // started_at before this time.
+  google.protobuf.Timestamp to = 6;
+
+  // 50 when not set, at most 200.
+  int32 page_size = 7;
+  string page_token = 8;
+}
+
+message ListMCPGatewayCallsResponse {
+  // Newest first.
+  repeated MCPGatewayCall calls = 1;
+  string next_page_token = 2;
+}

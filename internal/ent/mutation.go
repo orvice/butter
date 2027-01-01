@@ -31,6 +31,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/mcpgatewaycall"
+	"go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planedelivery"
@@ -94,6 +96,8 @@ const (
 	TypeLinearApp                = "LinearApp"
 	TypeLinearInstallation       = "LinearInstallation"
 	TypeLinearProcessingRecord   = "LinearProcessingRecord"
+	TypeMCPGatewayCall           = "MCPGatewayCall"
+	TypeMCPGatewayKey            = "MCPGatewayKey"
 	TypeMCPOAuthConnection       = "MCPOAuthConnection"
 	TypePlaneApp                 = "PlaneApp"
 	TypePlaneDelivery            = "PlaneDelivery"
@@ -14021,6 +14025,2017 @@ func (m *LinearProcessingRecordMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *LinearProcessingRecordMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown LinearProcessingRecord edge %s", name)
+}
+
+// MCPGatewayCallMutation represents an operation that mutates the MCPGatewayCall nodes in the graph.
+type MCPGatewayCallMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	workspace_id        *string
+	started_at          *time.Time
+	duration_ms         *int64
+	addduration_ms      *int64
+	key_id              *string
+	key_name            *string
+	server_id           *string
+	method              *string
+	tool                *string
+	result              *int32
+	addresult           *int32
+	error_code          *string
+	arguments           *string
+	arguments_size      *int64
+	addarguments_size   *int64
+	arguments_truncated *bool
+	expires_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*MCPGatewayCall, error)
+	predicates          []predicate.MCPGatewayCall
+}
+
+var _ ent.Mutation = (*MCPGatewayCallMutation)(nil)
+
+// mcpgatewaycallOption allows management of the mutation configuration using functional options.
+type mcpgatewaycallOption func(*MCPGatewayCallMutation)
+
+// newMCPGatewayCallMutation creates new mutation for the MCPGatewayCall entity.
+func newMCPGatewayCallMutation(c config, op Op, opts ...mcpgatewaycallOption) *MCPGatewayCallMutation {
+	m := &MCPGatewayCallMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMCPGatewayCall,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMCPGatewayCallID sets the ID field of the mutation.
+func withMCPGatewayCallID(id string) mcpgatewaycallOption {
+	return func(m *MCPGatewayCallMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MCPGatewayCall
+		)
+		m.oldValue = func(ctx context.Context) (*MCPGatewayCall, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MCPGatewayCall.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMCPGatewayCall sets the old MCPGatewayCall of the mutation.
+func withMCPGatewayCall(node *MCPGatewayCall) mcpgatewaycallOption {
+	return func(m *MCPGatewayCallMutation) {
+		m.oldValue = func(context.Context) (*MCPGatewayCall, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MCPGatewayCallMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MCPGatewayCallMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MCPGatewayCall entities.
+func (m *MCPGatewayCallMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MCPGatewayCallMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MCPGatewayCallMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MCPGatewayCall.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *MCPGatewayCallMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *MCPGatewayCallMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *MCPGatewayCallMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetStartedAt sets the "started_at" field.
+func (m *MCPGatewayCallMutation) SetStartedAt(t time.Time) {
+	m.started_at = &t
+}
+
+// StartedAt returns the value of the "started_at" field in the mutation.
+func (m *MCPGatewayCallMutation) StartedAt() (r time.Time, exists bool) {
+	v := m.started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAt returns the old "started_at" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldStartedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAt: %w", err)
+	}
+	return oldValue.StartedAt, nil
+}
+
+// ResetStartedAt resets all changes to the "started_at" field.
+func (m *MCPGatewayCallMutation) ResetStartedAt() {
+	m.started_at = nil
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (m *MCPGatewayCallMutation) SetDurationMs(i int64) {
+	m.duration_ms = &i
+	m.addduration_ms = nil
+}
+
+// DurationMs returns the value of the "duration_ms" field in the mutation.
+func (m *MCPGatewayCallMutation) DurationMs() (r int64, exists bool) {
+	v := m.duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDurationMs returns the old "duration_ms" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldDurationMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDurationMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDurationMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDurationMs: %w", err)
+	}
+	return oldValue.DurationMs, nil
+}
+
+// AddDurationMs adds i to the "duration_ms" field.
+func (m *MCPGatewayCallMutation) AddDurationMs(i int64) {
+	if m.addduration_ms != nil {
+		*m.addduration_ms += i
+	} else {
+		m.addduration_ms = &i
+	}
+}
+
+// AddedDurationMs returns the value that was added to the "duration_ms" field in this mutation.
+func (m *MCPGatewayCallMutation) AddedDurationMs() (r int64, exists bool) {
+	v := m.addduration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDurationMs resets all changes to the "duration_ms" field.
+func (m *MCPGatewayCallMutation) ResetDurationMs() {
+	m.duration_ms = nil
+	m.addduration_ms = nil
+}
+
+// SetKeyID sets the "key_id" field.
+func (m *MCPGatewayCallMutation) SetKeyID(s string) {
+	m.key_id = &s
+}
+
+// KeyID returns the value of the "key_id" field in the mutation.
+func (m *MCPGatewayCallMutation) KeyID() (r string, exists bool) {
+	v := m.key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKeyID returns the old "key_id" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKeyID: %w", err)
+	}
+	return oldValue.KeyID, nil
+}
+
+// ResetKeyID resets all changes to the "key_id" field.
+func (m *MCPGatewayCallMutation) ResetKeyID() {
+	m.key_id = nil
+}
+
+// SetKeyName sets the "key_name" field.
+func (m *MCPGatewayCallMutation) SetKeyName(s string) {
+	m.key_name = &s
+}
+
+// KeyName returns the value of the "key_name" field in the mutation.
+func (m *MCPGatewayCallMutation) KeyName() (r string, exists bool) {
+	v := m.key_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKeyName returns the old "key_name" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldKeyName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKeyName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKeyName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKeyName: %w", err)
+	}
+	return oldValue.KeyName, nil
+}
+
+// ResetKeyName resets all changes to the "key_name" field.
+func (m *MCPGatewayCallMutation) ResetKeyName() {
+	m.key_name = nil
+}
+
+// SetServerID sets the "server_id" field.
+func (m *MCPGatewayCallMutation) SetServerID(s string) {
+	m.server_id = &s
+}
+
+// ServerID returns the value of the "server_id" field in the mutation.
+func (m *MCPGatewayCallMutation) ServerID() (r string, exists bool) {
+	v := m.server_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldServerID returns the old "server_id" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldServerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldServerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldServerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldServerID: %w", err)
+	}
+	return oldValue.ServerID, nil
+}
+
+// ResetServerID resets all changes to the "server_id" field.
+func (m *MCPGatewayCallMutation) ResetServerID() {
+	m.server_id = nil
+}
+
+// SetMethod sets the "method" field.
+func (m *MCPGatewayCallMutation) SetMethod(s string) {
+	m.method = &s
+}
+
+// Method returns the value of the "method" field in the mutation.
+func (m *MCPGatewayCallMutation) Method() (r string, exists bool) {
+	v := m.method
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMethod returns the old "method" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldMethod(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMethod is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMethod requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMethod: %w", err)
+	}
+	return oldValue.Method, nil
+}
+
+// ResetMethod resets all changes to the "method" field.
+func (m *MCPGatewayCallMutation) ResetMethod() {
+	m.method = nil
+}
+
+// SetTool sets the "tool" field.
+func (m *MCPGatewayCallMutation) SetTool(s string) {
+	m.tool = &s
+}
+
+// Tool returns the value of the "tool" field in the mutation.
+func (m *MCPGatewayCallMutation) Tool() (r string, exists bool) {
+	v := m.tool
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTool returns the old "tool" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldTool(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTool is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTool requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTool: %w", err)
+	}
+	return oldValue.Tool, nil
+}
+
+// ResetTool resets all changes to the "tool" field.
+func (m *MCPGatewayCallMutation) ResetTool() {
+	m.tool = nil
+}
+
+// SetResult sets the "result" field.
+func (m *MCPGatewayCallMutation) SetResult(i int32) {
+	m.result = &i
+	m.addresult = nil
+}
+
+// Result returns the value of the "result" field in the mutation.
+func (m *MCPGatewayCallMutation) Result() (r int32, exists bool) {
+	v := m.result
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResult returns the old "result" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldResult(ctx context.Context) (v int32, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResult is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResult requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResult: %w", err)
+	}
+	return oldValue.Result, nil
+}
+
+// AddResult adds i to the "result" field.
+func (m *MCPGatewayCallMutation) AddResult(i int32) {
+	if m.addresult != nil {
+		*m.addresult += i
+	} else {
+		m.addresult = &i
+	}
+}
+
+// AddedResult returns the value that was added to the "result" field in this mutation.
+func (m *MCPGatewayCallMutation) AddedResult() (r int32, exists bool) {
+	v := m.addresult
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetResult resets all changes to the "result" field.
+func (m *MCPGatewayCallMutation) ResetResult() {
+	m.result = nil
+	m.addresult = nil
+}
+
+// SetErrorCode sets the "error_code" field.
+func (m *MCPGatewayCallMutation) SetErrorCode(s string) {
+	m.error_code = &s
+}
+
+// ErrorCode returns the value of the "error_code" field in the mutation.
+func (m *MCPGatewayCallMutation) ErrorCode() (r string, exists bool) {
+	v := m.error_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldErrorCode returns the old "error_code" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldErrorCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldErrorCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldErrorCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldErrorCode: %w", err)
+	}
+	return oldValue.ErrorCode, nil
+}
+
+// ResetErrorCode resets all changes to the "error_code" field.
+func (m *MCPGatewayCallMutation) ResetErrorCode() {
+	m.error_code = nil
+}
+
+// SetArguments sets the "arguments" field.
+func (m *MCPGatewayCallMutation) SetArguments(s string) {
+	m.arguments = &s
+}
+
+// Arguments returns the value of the "arguments" field in the mutation.
+func (m *MCPGatewayCallMutation) Arguments() (r string, exists bool) {
+	v := m.arguments
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArguments returns the old "arguments" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldArguments(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArguments is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArguments requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArguments: %w", err)
+	}
+	return oldValue.Arguments, nil
+}
+
+// ResetArguments resets all changes to the "arguments" field.
+func (m *MCPGatewayCallMutation) ResetArguments() {
+	m.arguments = nil
+}
+
+// SetArgumentsSize sets the "arguments_size" field.
+func (m *MCPGatewayCallMutation) SetArgumentsSize(i int64) {
+	m.arguments_size = &i
+	m.addarguments_size = nil
+}
+
+// ArgumentsSize returns the value of the "arguments_size" field in the mutation.
+func (m *MCPGatewayCallMutation) ArgumentsSize() (r int64, exists bool) {
+	v := m.arguments_size
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArgumentsSize returns the old "arguments_size" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldArgumentsSize(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArgumentsSize is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArgumentsSize requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArgumentsSize: %w", err)
+	}
+	return oldValue.ArgumentsSize, nil
+}
+
+// AddArgumentsSize adds i to the "arguments_size" field.
+func (m *MCPGatewayCallMutation) AddArgumentsSize(i int64) {
+	if m.addarguments_size != nil {
+		*m.addarguments_size += i
+	} else {
+		m.addarguments_size = &i
+	}
+}
+
+// AddedArgumentsSize returns the value that was added to the "arguments_size" field in this mutation.
+func (m *MCPGatewayCallMutation) AddedArgumentsSize() (r int64, exists bool) {
+	v := m.addarguments_size
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetArgumentsSize resets all changes to the "arguments_size" field.
+func (m *MCPGatewayCallMutation) ResetArgumentsSize() {
+	m.arguments_size = nil
+	m.addarguments_size = nil
+}
+
+// SetArgumentsTruncated sets the "arguments_truncated" field.
+func (m *MCPGatewayCallMutation) SetArgumentsTruncated(b bool) {
+	m.arguments_truncated = &b
+}
+
+// ArgumentsTruncated returns the value of the "arguments_truncated" field in the mutation.
+func (m *MCPGatewayCallMutation) ArgumentsTruncated() (r bool, exists bool) {
+	v := m.arguments_truncated
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArgumentsTruncated returns the old "arguments_truncated" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldArgumentsTruncated(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArgumentsTruncated is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArgumentsTruncated requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArgumentsTruncated: %w", err)
+	}
+	return oldValue.ArgumentsTruncated, nil
+}
+
+// ResetArgumentsTruncated resets all changes to the "arguments_truncated" field.
+func (m *MCPGatewayCallMutation) ResetArgumentsTruncated() {
+	m.arguments_truncated = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *MCPGatewayCallMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *MCPGatewayCallMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the MCPGatewayCall entity.
+// If the MCPGatewayCall object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayCallMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *MCPGatewayCallMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// Where appends a list predicates to the MCPGatewayCallMutation builder.
+func (m *MCPGatewayCallMutation) Where(ps ...predicate.MCPGatewayCall) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MCPGatewayCallMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MCPGatewayCallMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MCPGatewayCall, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MCPGatewayCallMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MCPGatewayCallMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MCPGatewayCall).
+func (m *MCPGatewayCallMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MCPGatewayCallMutation) Fields() []string {
+	fields := make([]string, 0, 14)
+	if m.workspace_id != nil {
+		fields = append(fields, mcpgatewaycall.FieldWorkspaceID)
+	}
+	if m.started_at != nil {
+		fields = append(fields, mcpgatewaycall.FieldStartedAt)
+	}
+	if m.duration_ms != nil {
+		fields = append(fields, mcpgatewaycall.FieldDurationMs)
+	}
+	if m.key_id != nil {
+		fields = append(fields, mcpgatewaycall.FieldKeyID)
+	}
+	if m.key_name != nil {
+		fields = append(fields, mcpgatewaycall.FieldKeyName)
+	}
+	if m.server_id != nil {
+		fields = append(fields, mcpgatewaycall.FieldServerID)
+	}
+	if m.method != nil {
+		fields = append(fields, mcpgatewaycall.FieldMethod)
+	}
+	if m.tool != nil {
+		fields = append(fields, mcpgatewaycall.FieldTool)
+	}
+	if m.result != nil {
+		fields = append(fields, mcpgatewaycall.FieldResult)
+	}
+	if m.error_code != nil {
+		fields = append(fields, mcpgatewaycall.FieldErrorCode)
+	}
+	if m.arguments != nil {
+		fields = append(fields, mcpgatewaycall.FieldArguments)
+	}
+	if m.arguments_size != nil {
+		fields = append(fields, mcpgatewaycall.FieldArgumentsSize)
+	}
+	if m.arguments_truncated != nil {
+		fields = append(fields, mcpgatewaycall.FieldArgumentsTruncated)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, mcpgatewaycall.FieldExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MCPGatewayCallMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case mcpgatewaycall.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case mcpgatewaycall.FieldStartedAt:
+		return m.StartedAt()
+	case mcpgatewaycall.FieldDurationMs:
+		return m.DurationMs()
+	case mcpgatewaycall.FieldKeyID:
+		return m.KeyID()
+	case mcpgatewaycall.FieldKeyName:
+		return m.KeyName()
+	case mcpgatewaycall.FieldServerID:
+		return m.ServerID()
+	case mcpgatewaycall.FieldMethod:
+		return m.Method()
+	case mcpgatewaycall.FieldTool:
+		return m.Tool()
+	case mcpgatewaycall.FieldResult:
+		return m.Result()
+	case mcpgatewaycall.FieldErrorCode:
+		return m.ErrorCode()
+	case mcpgatewaycall.FieldArguments:
+		return m.Arguments()
+	case mcpgatewaycall.FieldArgumentsSize:
+		return m.ArgumentsSize()
+	case mcpgatewaycall.FieldArgumentsTruncated:
+		return m.ArgumentsTruncated()
+	case mcpgatewaycall.FieldExpiresAt:
+		return m.ExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MCPGatewayCallMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case mcpgatewaycall.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case mcpgatewaycall.FieldStartedAt:
+		return m.OldStartedAt(ctx)
+	case mcpgatewaycall.FieldDurationMs:
+		return m.OldDurationMs(ctx)
+	case mcpgatewaycall.FieldKeyID:
+		return m.OldKeyID(ctx)
+	case mcpgatewaycall.FieldKeyName:
+		return m.OldKeyName(ctx)
+	case mcpgatewaycall.FieldServerID:
+		return m.OldServerID(ctx)
+	case mcpgatewaycall.FieldMethod:
+		return m.OldMethod(ctx)
+	case mcpgatewaycall.FieldTool:
+		return m.OldTool(ctx)
+	case mcpgatewaycall.FieldResult:
+		return m.OldResult(ctx)
+	case mcpgatewaycall.FieldErrorCode:
+		return m.OldErrorCode(ctx)
+	case mcpgatewaycall.FieldArguments:
+		return m.OldArguments(ctx)
+	case mcpgatewaycall.FieldArgumentsSize:
+		return m.OldArgumentsSize(ctx)
+	case mcpgatewaycall.FieldArgumentsTruncated:
+		return m.OldArgumentsTruncated(ctx)
+	case mcpgatewaycall.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown MCPGatewayCall field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MCPGatewayCallMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case mcpgatewaycall.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case mcpgatewaycall.FieldStartedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAt(v)
+		return nil
+	case mcpgatewaycall.FieldDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDurationMs(v)
+		return nil
+	case mcpgatewaycall.FieldKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKeyID(v)
+		return nil
+	case mcpgatewaycall.FieldKeyName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKeyName(v)
+		return nil
+	case mcpgatewaycall.FieldServerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetServerID(v)
+		return nil
+	case mcpgatewaycall.FieldMethod:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMethod(v)
+		return nil
+	case mcpgatewaycall.FieldTool:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTool(v)
+		return nil
+	case mcpgatewaycall.FieldResult:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResult(v)
+		return nil
+	case mcpgatewaycall.FieldErrorCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetErrorCode(v)
+		return nil
+	case mcpgatewaycall.FieldArguments:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArguments(v)
+		return nil
+	case mcpgatewaycall.FieldArgumentsSize:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArgumentsSize(v)
+		return nil
+	case mcpgatewaycall.FieldArgumentsTruncated:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArgumentsTruncated(v)
+		return nil
+	case mcpgatewaycall.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MCPGatewayCall field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MCPGatewayCallMutation) AddedFields() []string {
+	var fields []string
+	if m.addduration_ms != nil {
+		fields = append(fields, mcpgatewaycall.FieldDurationMs)
+	}
+	if m.addresult != nil {
+		fields = append(fields, mcpgatewaycall.FieldResult)
+	}
+	if m.addarguments_size != nil {
+		fields = append(fields, mcpgatewaycall.FieldArgumentsSize)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MCPGatewayCallMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case mcpgatewaycall.FieldDurationMs:
+		return m.AddedDurationMs()
+	case mcpgatewaycall.FieldResult:
+		return m.AddedResult()
+	case mcpgatewaycall.FieldArgumentsSize:
+		return m.AddedArgumentsSize()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MCPGatewayCallMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case mcpgatewaycall.FieldDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDurationMs(v)
+		return nil
+	case mcpgatewaycall.FieldResult:
+		v, ok := value.(int32)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddResult(v)
+		return nil
+	case mcpgatewaycall.FieldArgumentsSize:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddArgumentsSize(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MCPGatewayCall numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MCPGatewayCallMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MCPGatewayCallMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MCPGatewayCallMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown MCPGatewayCall nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MCPGatewayCallMutation) ResetField(name string) error {
+	switch name {
+	case mcpgatewaycall.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case mcpgatewaycall.FieldStartedAt:
+		m.ResetStartedAt()
+		return nil
+	case mcpgatewaycall.FieldDurationMs:
+		m.ResetDurationMs()
+		return nil
+	case mcpgatewaycall.FieldKeyID:
+		m.ResetKeyID()
+		return nil
+	case mcpgatewaycall.FieldKeyName:
+		m.ResetKeyName()
+		return nil
+	case mcpgatewaycall.FieldServerID:
+		m.ResetServerID()
+		return nil
+	case mcpgatewaycall.FieldMethod:
+		m.ResetMethod()
+		return nil
+	case mcpgatewaycall.FieldTool:
+		m.ResetTool()
+		return nil
+	case mcpgatewaycall.FieldResult:
+		m.ResetResult()
+		return nil
+	case mcpgatewaycall.FieldErrorCode:
+		m.ResetErrorCode()
+		return nil
+	case mcpgatewaycall.FieldArguments:
+		m.ResetArguments()
+		return nil
+	case mcpgatewaycall.FieldArgumentsSize:
+		m.ResetArgumentsSize()
+		return nil
+	case mcpgatewaycall.FieldArgumentsTruncated:
+		m.ResetArgumentsTruncated()
+		return nil
+	case mcpgatewaycall.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MCPGatewayCall field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MCPGatewayCallMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MCPGatewayCallMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MCPGatewayCallMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MCPGatewayCallMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MCPGatewayCallMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MCPGatewayCallMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MCPGatewayCallMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MCPGatewayCall unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MCPGatewayCallMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MCPGatewayCall edge %s", name)
+}
+
+// MCPGatewayKeyMutation represents an operation that mutates the MCPGatewayKey nodes in the graph.
+type MCPGatewayKeyMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	workspace_id  *string
+	name          *string
+	prefix        *string
+	secret_hash   *string
+	grants        *jsontext.Value
+	appendgrants  jsontext.Value
+	created_by    *string
+	created_at    *time.Time
+	expires_at    *time.Time
+	last_used_at  *time.Time
+	revoked       *bool
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*MCPGatewayKey, error)
+	predicates    []predicate.MCPGatewayKey
+}
+
+var _ ent.Mutation = (*MCPGatewayKeyMutation)(nil)
+
+// mcpgatewaykeyOption allows management of the mutation configuration using functional options.
+type mcpgatewaykeyOption func(*MCPGatewayKeyMutation)
+
+// newMCPGatewayKeyMutation creates new mutation for the MCPGatewayKey entity.
+func newMCPGatewayKeyMutation(c config, op Op, opts ...mcpgatewaykeyOption) *MCPGatewayKeyMutation {
+	m := &MCPGatewayKeyMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMCPGatewayKey,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMCPGatewayKeyID sets the ID field of the mutation.
+func withMCPGatewayKeyID(id string) mcpgatewaykeyOption {
+	return func(m *MCPGatewayKeyMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MCPGatewayKey
+		)
+		m.oldValue = func(ctx context.Context) (*MCPGatewayKey, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MCPGatewayKey.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMCPGatewayKey sets the old MCPGatewayKey of the mutation.
+func withMCPGatewayKey(node *MCPGatewayKey) mcpgatewaykeyOption {
+	return func(m *MCPGatewayKeyMutation) {
+		m.oldValue = func(context.Context) (*MCPGatewayKey, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MCPGatewayKeyMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MCPGatewayKeyMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MCPGatewayKey entities.
+func (m *MCPGatewayKeyMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MCPGatewayKeyMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MCPGatewayKeyMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MCPGatewayKey.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *MCPGatewayKeyMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *MCPGatewayKeyMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *MCPGatewayKeyMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetName sets the "name" field.
+func (m *MCPGatewayKeyMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *MCPGatewayKeyMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *MCPGatewayKeyMutation) ResetName() {
+	m.name = nil
+}
+
+// SetPrefix sets the "prefix" field.
+func (m *MCPGatewayKeyMutation) SetPrefix(s string) {
+	m.prefix = &s
+}
+
+// Prefix returns the value of the "prefix" field in the mutation.
+func (m *MCPGatewayKeyMutation) Prefix() (r string, exists bool) {
+	v := m.prefix
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrefix returns the old "prefix" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldPrefix(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrefix is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrefix requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrefix: %w", err)
+	}
+	return oldValue.Prefix, nil
+}
+
+// ResetPrefix resets all changes to the "prefix" field.
+func (m *MCPGatewayKeyMutation) ResetPrefix() {
+	m.prefix = nil
+}
+
+// SetSecretHash sets the "secret_hash" field.
+func (m *MCPGatewayKeyMutation) SetSecretHash(s string) {
+	m.secret_hash = &s
+}
+
+// SecretHash returns the value of the "secret_hash" field in the mutation.
+func (m *MCPGatewayKeyMutation) SecretHash() (r string, exists bool) {
+	v := m.secret_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSecretHash returns the old "secret_hash" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldSecretHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSecretHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSecretHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecretHash: %w", err)
+	}
+	return oldValue.SecretHash, nil
+}
+
+// ResetSecretHash resets all changes to the "secret_hash" field.
+func (m *MCPGatewayKeyMutation) ResetSecretHash() {
+	m.secret_hash = nil
+}
+
+// SetGrants sets the "grants" field.
+func (m *MCPGatewayKeyMutation) SetGrants(j jsontext.Value) {
+	m.grants = &j
+	m.appendgrants = nil
+}
+
+// Grants returns the value of the "grants" field in the mutation.
+func (m *MCPGatewayKeyMutation) Grants() (r jsontext.Value, exists bool) {
+	v := m.grants
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGrants returns the old "grants" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldGrants(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGrants is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGrants requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGrants: %w", err)
+	}
+	return oldValue.Grants, nil
+}
+
+// AppendGrants adds j to the "grants" field.
+func (m *MCPGatewayKeyMutation) AppendGrants(j jsontext.Value) {
+	m.appendgrants = append(m.appendgrants, j...)
+}
+
+// AppendedGrants returns the list of values that were appended to the "grants" field in this mutation.
+func (m *MCPGatewayKeyMutation) AppendedGrants() (jsontext.Value, bool) {
+	if len(m.appendgrants) == 0 {
+		return nil, false
+	}
+	return m.appendgrants, true
+}
+
+// ResetGrants resets all changes to the "grants" field.
+func (m *MCPGatewayKeyMutation) ResetGrants() {
+	m.grants = nil
+	m.appendgrants = nil
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (m *MCPGatewayKeyMutation) SetCreatedBy(s string) {
+	m.created_by = &s
+}
+
+// CreatedBy returns the value of the "created_by" field in the mutation.
+func (m *MCPGatewayKeyMutation) CreatedBy() (r string, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedBy returns the old "created_by" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldCreatedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
+	}
+	return oldValue.CreatedBy, nil
+}
+
+// ResetCreatedBy resets all changes to the "created_by" field.
+func (m *MCPGatewayKeyMutation) ResetCreatedBy() {
+	m.created_by = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MCPGatewayKeyMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MCPGatewayKeyMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MCPGatewayKeyMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *MCPGatewayKeyMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *MCPGatewayKeyMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (m *MCPGatewayKeyMutation) ClearExpiresAt() {
+	m.expires_at = nil
+	m.clearedFields[mcpgatewaykey.FieldExpiresAt] = struct{}{}
+}
+
+// ExpiresAtCleared returns if the "expires_at" field was cleared in this mutation.
+func (m *MCPGatewayKeyMutation) ExpiresAtCleared() bool {
+	_, ok := m.clearedFields[mcpgatewaykey.FieldExpiresAt]
+	return ok
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *MCPGatewayKeyMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	delete(m.clearedFields, mcpgatewaykey.FieldExpiresAt)
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (m *MCPGatewayKeyMutation) SetLastUsedAt(t time.Time) {
+	m.last_used_at = &t
+}
+
+// LastUsedAt returns the value of the "last_used_at" field in the mutation.
+func (m *MCPGatewayKeyMutation) LastUsedAt() (r time.Time, exists bool) {
+	v := m.last_used_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastUsedAt returns the old "last_used_at" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldLastUsedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastUsedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastUsedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastUsedAt: %w", err)
+	}
+	return oldValue.LastUsedAt, nil
+}
+
+// ClearLastUsedAt clears the value of the "last_used_at" field.
+func (m *MCPGatewayKeyMutation) ClearLastUsedAt() {
+	m.last_used_at = nil
+	m.clearedFields[mcpgatewaykey.FieldLastUsedAt] = struct{}{}
+}
+
+// LastUsedAtCleared returns if the "last_used_at" field was cleared in this mutation.
+func (m *MCPGatewayKeyMutation) LastUsedAtCleared() bool {
+	_, ok := m.clearedFields[mcpgatewaykey.FieldLastUsedAt]
+	return ok
+}
+
+// ResetLastUsedAt resets all changes to the "last_used_at" field.
+func (m *MCPGatewayKeyMutation) ResetLastUsedAt() {
+	m.last_used_at = nil
+	delete(m.clearedFields, mcpgatewaykey.FieldLastUsedAt)
+}
+
+// SetRevoked sets the "revoked" field.
+func (m *MCPGatewayKeyMutation) SetRevoked(b bool) {
+	m.revoked = &b
+}
+
+// Revoked returns the value of the "revoked" field in the mutation.
+func (m *MCPGatewayKeyMutation) Revoked() (r bool, exists bool) {
+	v := m.revoked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevoked returns the old "revoked" field's value of the MCPGatewayKey entity.
+// If the MCPGatewayKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPGatewayKeyMutation) OldRevoked(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevoked is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevoked requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevoked: %w", err)
+	}
+	return oldValue.Revoked, nil
+}
+
+// ResetRevoked resets all changes to the "revoked" field.
+func (m *MCPGatewayKeyMutation) ResetRevoked() {
+	m.revoked = nil
+}
+
+// Where appends a list predicates to the MCPGatewayKeyMutation builder.
+func (m *MCPGatewayKeyMutation) Where(ps ...predicate.MCPGatewayKey) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MCPGatewayKeyMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MCPGatewayKeyMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MCPGatewayKey, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MCPGatewayKeyMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MCPGatewayKeyMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MCPGatewayKey).
+func (m *MCPGatewayKeyMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MCPGatewayKeyMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.workspace_id != nil {
+		fields = append(fields, mcpgatewaykey.FieldWorkspaceID)
+	}
+	if m.name != nil {
+		fields = append(fields, mcpgatewaykey.FieldName)
+	}
+	if m.prefix != nil {
+		fields = append(fields, mcpgatewaykey.FieldPrefix)
+	}
+	if m.secret_hash != nil {
+		fields = append(fields, mcpgatewaykey.FieldSecretHash)
+	}
+	if m.grants != nil {
+		fields = append(fields, mcpgatewaykey.FieldGrants)
+	}
+	if m.created_by != nil {
+		fields = append(fields, mcpgatewaykey.FieldCreatedBy)
+	}
+	if m.created_at != nil {
+		fields = append(fields, mcpgatewaykey.FieldCreatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, mcpgatewaykey.FieldExpiresAt)
+	}
+	if m.last_used_at != nil {
+		fields = append(fields, mcpgatewaykey.FieldLastUsedAt)
+	}
+	if m.revoked != nil {
+		fields = append(fields, mcpgatewaykey.FieldRevoked)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MCPGatewayKeyMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case mcpgatewaykey.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case mcpgatewaykey.FieldName:
+		return m.Name()
+	case mcpgatewaykey.FieldPrefix:
+		return m.Prefix()
+	case mcpgatewaykey.FieldSecretHash:
+		return m.SecretHash()
+	case mcpgatewaykey.FieldGrants:
+		return m.Grants()
+	case mcpgatewaykey.FieldCreatedBy:
+		return m.CreatedBy()
+	case mcpgatewaykey.FieldCreatedAt:
+		return m.CreatedAt()
+	case mcpgatewaykey.FieldExpiresAt:
+		return m.ExpiresAt()
+	case mcpgatewaykey.FieldLastUsedAt:
+		return m.LastUsedAt()
+	case mcpgatewaykey.FieldRevoked:
+		return m.Revoked()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MCPGatewayKeyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case mcpgatewaykey.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case mcpgatewaykey.FieldName:
+		return m.OldName(ctx)
+	case mcpgatewaykey.FieldPrefix:
+		return m.OldPrefix(ctx)
+	case mcpgatewaykey.FieldSecretHash:
+		return m.OldSecretHash(ctx)
+	case mcpgatewaykey.FieldGrants:
+		return m.OldGrants(ctx)
+	case mcpgatewaykey.FieldCreatedBy:
+		return m.OldCreatedBy(ctx)
+	case mcpgatewaykey.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case mcpgatewaykey.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case mcpgatewaykey.FieldLastUsedAt:
+		return m.OldLastUsedAt(ctx)
+	case mcpgatewaykey.FieldRevoked:
+		return m.OldRevoked(ctx)
+	}
+	return nil, fmt.Errorf("unknown MCPGatewayKey field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MCPGatewayKeyMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case mcpgatewaykey.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case mcpgatewaykey.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case mcpgatewaykey.FieldPrefix:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrefix(v)
+		return nil
+	case mcpgatewaykey.FieldSecretHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecretHash(v)
+		return nil
+	case mcpgatewaykey.FieldGrants:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGrants(v)
+		return nil
+	case mcpgatewaykey.FieldCreatedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedBy(v)
+		return nil
+	case mcpgatewaykey.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case mcpgatewaykey.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case mcpgatewaykey.FieldLastUsedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastUsedAt(v)
+		return nil
+	case mcpgatewaykey.FieldRevoked:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevoked(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MCPGatewayKey field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MCPGatewayKeyMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MCPGatewayKeyMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MCPGatewayKeyMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown MCPGatewayKey numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MCPGatewayKeyMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(mcpgatewaykey.FieldExpiresAt) {
+		fields = append(fields, mcpgatewaykey.FieldExpiresAt)
+	}
+	if m.FieldCleared(mcpgatewaykey.FieldLastUsedAt) {
+		fields = append(fields, mcpgatewaykey.FieldLastUsedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MCPGatewayKeyMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MCPGatewayKeyMutation) ClearField(name string) error {
+	switch name {
+	case mcpgatewaykey.FieldExpiresAt:
+		m.ClearExpiresAt()
+		return nil
+	case mcpgatewaykey.FieldLastUsedAt:
+		m.ClearLastUsedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MCPGatewayKey nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MCPGatewayKeyMutation) ResetField(name string) error {
+	switch name {
+	case mcpgatewaykey.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case mcpgatewaykey.FieldName:
+		m.ResetName()
+		return nil
+	case mcpgatewaykey.FieldPrefix:
+		m.ResetPrefix()
+		return nil
+	case mcpgatewaykey.FieldSecretHash:
+		m.ResetSecretHash()
+		return nil
+	case mcpgatewaykey.FieldGrants:
+		m.ResetGrants()
+		return nil
+	case mcpgatewaykey.FieldCreatedBy:
+		m.ResetCreatedBy()
+		return nil
+	case mcpgatewaykey.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case mcpgatewaykey.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case mcpgatewaykey.FieldLastUsedAt:
+		m.ResetLastUsedAt()
+		return nil
+	case mcpgatewaykey.FieldRevoked:
+		m.ResetRevoked()
+		return nil
+	}
+	return fmt.Errorf("unknown MCPGatewayKey field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MCPGatewayKeyMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MCPGatewayKeyMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MCPGatewayKeyMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MCPGatewayKeyMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MCPGatewayKeyMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MCPGatewayKeyMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MCPGatewayKeyMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MCPGatewayKey unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MCPGatewayKeyMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MCPGatewayKey edge %s", name)
 }
 
 // MCPOAuthConnectionMutation represents an operation that mutates the MCPOAuthConnection nodes in the graph.

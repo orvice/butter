@@ -237,6 +237,30 @@ func (f LinearProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearProcessingRecordMutation", m)
 }
 
+// The MCPGatewayCallFunc type is an adapter to allow the use of ordinary
+// function as MCPGatewayCall mutator.
+type MCPGatewayCallFunc func(context.Context, *ent.MCPGatewayCallMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MCPGatewayCallFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MCPGatewayCallMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MCPGatewayCallMutation", m)
+}
+
+// The MCPGatewayKeyFunc type is an adapter to allow the use of ordinary
+// function as MCPGatewayKey mutator.
+type MCPGatewayKeyFunc func(context.Context, *ent.MCPGatewayKeyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MCPGatewayKeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MCPGatewayKeyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MCPGatewayKeyMutation", m)
+}
+
 // The MCPOAuthConnectionFunc type is an adapter to allow the use of ordinary
 // function as MCPOAuthConnection mutator.
 type MCPOAuthConnectionFunc func(context.Context, *ent.MCPOAuthConnectionMutation) (ent.Value, error)
