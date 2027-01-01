@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { setupAGUI } from './support/agui'
+import { setupAuthenticatedConnectRoutes } from './support/connect'
 
 const mockUser = {
   user: {
@@ -87,6 +88,12 @@ async function setupAuth(page: Page) {
       }),
     })
   })
+}
+
+// Answers the calls of a page with empty messages it can read.
+async function setupEmptyWorkspace(page: Page) {
+  await page.unroute('**/api/**')
+  await setupAuthenticatedConnectRoutes(page, async () => false)
 }
 
 async function checkPageLoads(page: Page, path: string, name: string) {
@@ -195,6 +202,18 @@ test.describe('Authenticated pages smoke test', () => {
     },
     { path: '/mcp-servers', name: 'MCP Servers' },
     { path: '/mcp-servers/create', name: 'Create MCP Server' },
+    {
+      path: '/mcp-gateway-keys',
+      name: 'MCP Gateway Keys',
+      setup: setupEmptyWorkspace,
+      shows: (page) => page.getByText('No gateway keys yet'),
+    },
+    {
+      path: '/mcp-gateway-log',
+      name: 'MCP Gateway Log',
+      setup: setupEmptyWorkspace,
+      shows: (page) => page.getByText('No calls on record'),
+    },
     { path: '/model-providers', name: 'Model Providers' },
     { path: '/model-providers/create', name: 'Create Model Provider' },
     { path: '/model-groups', name: 'Model Groups' },
