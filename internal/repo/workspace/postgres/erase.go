@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.orx.me/apps/butter/internal/postgres"
+	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 )
 
 // erasedTables hold the data of workspaces, in an order in which it can be
@@ -27,6 +28,8 @@ var erasedTables = []string{
 	"work_station_connections",
 	"workspace_repo_bindings",
 	"agents",
+	"purged_agent_ids",
+	"quota_limits",
 	"config_resources",
 	"butter_boxes",
 	"bark_destinations",
@@ -59,8 +62,9 @@ func (s *Store) EraseWorkspace(ctx context.Context, id string) error {
 
 // erasePeriod is how long after its deletion a workspace is erased again and
 // again. A turn that ran when it was deleted may still write something, and
-// nothing runs for as long as this.
-const erasePeriod = 24 * time.Hour
+// nothing runs for as long as this. The record also has to be there for as long as
+// the workspace counts for its creator.
+const erasePeriod = max(24*time.Hour, workspacerepo.DeletedCountsFor)
 
 // CleanupTask is the janitor's work on deleted workspaces: it erases what an
 // earlier attempt could not, and what was written since.

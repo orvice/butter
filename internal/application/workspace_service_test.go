@@ -5,11 +5,9 @@ import (
 	"errors"
 	"maps"
 	"strings"
-	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
@@ -18,169 +16,21 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// fakeWorkspaceRepo is a minimal in-memory workspacerepo.Repository for tests.
-type fakeWorkspaceRepo struct {
-	mu       sync.Mutex
-	wsByID   map[string]*agentsv1.Workspace
-	wsBySlug map[string]string
-	members  map[string]map[string]*agentsv1.WorkspaceMember // workspaceID → userID → member
-}
-
-func newFakeWorkspaceRepo() *fakeWorkspaceRepo {
-	return &fakeWorkspaceRepo{
-		wsByID:   map[string]*agentsv1.Workspace{},
-		wsBySlug: map[string]string{},
-		members:  map[string]map[string]*agentsv1.WorkspaceMember{},
+// seededWorkspaceRepo returns a repository with the workspace ws-a, which has an
+// owner and a member, and ws-other, which has neither.
+func seededWorkspaceRepo(t *testing.T) *workspacememory.Store {
+	t.Helper()
+	repo := workspacememory.New()
+	if _, err := repo.CreateWorkspaceFor(t.Context(), &agentsv1.Workspace{Id: "ws-a", Name: "A", Slug: "ws-a"}, "u-owner", false); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func (f *fakeWorkspaceRepo) ListWorkspaces(context.Context) ([]*agentsv1.Workspace, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]*agentsv1.Workspace, 0, len(f.wsByID))
-	for _, ws := range f.wsByID {
-		out = append(out, proto.Clone(ws).(*agentsv1.Workspace))
+	if _, err := repo.AddMember(t.Context(), &agentsv1.WorkspaceMember{WorkspaceId: "ws-a", UserId: "u-member", Role: "member"}); err != nil {
+		t.Fatal(err)
 	}
-	return out, nil
-}
-
-func (f *fakeWorkspaceRepo) GetWorkspace(_ context.Context, id string) (*agentsv1.Workspace, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	ws, ok := f.wsByID[id]
-	if !ok {
-		return nil, workspacerepo.ErrNotFound
+	if _, err := repo.CreateWorkspace(t.Context(), &agentsv1.Workspace{Id: "ws-other", Name: "Other", Slug: "ws-other"}); err != nil {
+		t.Fatal(err)
 	}
-	return proto.Clone(ws).(*agentsv1.Workspace), nil
-}
-
-func (f *fakeWorkspaceRepo) GetWorkspaceBySlug(_ context.Context, slug string) (*agentsv1.Workspace, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	id, ok := f.wsBySlug[slug]
-	if !ok {
-		return nil, workspacerepo.ErrNotFound
-	}
-	return proto.Clone(f.wsByID[id]).(*agentsv1.Workspace), nil
-}
-
-func (f *fakeWorkspaceRepo) CreateWorkspace(_ context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.wsBySlug[ws.GetSlug()]; ok {
-		return nil, workspacerepo.ErrAlreadyExists
-	}
-	f.wsByID[ws.GetId()] = proto.Clone(ws).(*agentsv1.Workspace)
-	f.wsBySlug[ws.GetSlug()] = ws.GetId()
-	return proto.Clone(ws).(*agentsv1.Workspace), nil
-}
-
-func (f *fakeWorkspaceRepo) UpdateWorkspace(_ context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.wsByID[ws.GetId()]; !ok {
-		return nil, workspacerepo.ErrNotFound
-	}
-	f.wsByID[ws.GetId()] = proto.Clone(ws).(*agentsv1.Workspace)
-	return proto.Clone(ws).(*agentsv1.Workspace), nil
-}
-
-func (f *fakeWorkspaceRepo) DeleteWorkspace(_ context.Context, id string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	ws, ok := f.wsByID[id]
-	if !ok {
-		return workspacerepo.ErrNotFound
-	}
-	delete(f.wsBySlug, ws.GetSlug())
-	delete(f.wsByID, id)
-	delete(f.members, id)
-	return nil
-}
-
-func (f *fakeWorkspaceRepo) CountWorkspaces(context.Context) (int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return int64(len(f.wsByID)), nil
-}
-
-func (f *fakeWorkspaceRepo) ListMembers(_ context.Context, workspaceID string) ([]*agentsv1.WorkspaceMember, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := []*agentsv1.WorkspaceMember{}
-	for _, m := range f.members[workspaceID] {
-		out = append(out, proto.Clone(m).(*agentsv1.WorkspaceMember))
-	}
-	return out, nil
-}
-
-func (f *fakeWorkspaceRepo) ListMembershipsForUser(_ context.Context, userID string) ([]*agentsv1.WorkspaceMember, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var out []*agentsv1.WorkspaceMember
-	for _, byUser := range f.members {
-		if m, ok := byUser[userID]; ok {
-			out = append(out, proto.Clone(m).(*agentsv1.WorkspaceMember))
-		}
-	}
-	return out, nil
-}
-
-func (f *fakeWorkspaceRepo) IsMember(_ context.Context, workspaceID, userID string) (bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	_, ok := f.members[workspaceID][userID]
-	return ok, nil
-}
-
-func (f *fakeWorkspaceRepo) GetMember(_ context.Context, workspaceID, userID string) (*agentsv1.WorkspaceMember, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	m, ok := f.members[workspaceID][userID]
-	if !ok {
-		return nil, workspacerepo.ErrNotFound
-	}
-	return proto.Clone(m).(*agentsv1.WorkspaceMember), nil
-}
-
-func (f *fakeWorkspaceRepo) AddMember(_ context.Context, m *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.members[m.GetWorkspaceId()] == nil {
-		f.members[m.GetWorkspaceId()] = map[string]*agentsv1.WorkspaceMember{}
-	}
-	f.members[m.GetWorkspaceId()][m.GetUserId()] = proto.Clone(m).(*agentsv1.WorkspaceMember)
-	return proto.Clone(m).(*agentsv1.WorkspaceMember), nil
-}
-
-func (f *fakeWorkspaceRepo) UpdateMember(_ context.Context, m *agentsv1.WorkspaceMember) (*agentsv1.WorkspaceMember, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.members[m.GetWorkspaceId()][m.GetUserId()]; !ok {
-		return nil, workspacerepo.ErrNotFound
-	}
-	f.members[m.GetWorkspaceId()][m.GetUserId()] = proto.Clone(m).(*agentsv1.WorkspaceMember)
-	return proto.Clone(m).(*agentsv1.WorkspaceMember), nil
-}
-
-func (f *fakeWorkspaceRepo) RemoveMember(_ context.Context, workspaceID, userID string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.members[workspaceID][userID]; !ok {
-		return workspacerepo.ErrNotFound
-	}
-	delete(f.members[workspaceID], userID)
-	return nil
-}
-
-// seed prepares one workspace ("ws-a") with one owner ("u-owner") and one
-// regular member ("u-member"), plus an outsider workspace ("ws-other").
-func (f *fakeWorkspaceRepo) seed() {
-	ctx := context.Background()
-	_, _ = f.CreateWorkspace(ctx, &agentsv1.Workspace{Id: "ws-a", Slug: "ws-a", Name: "A"})
-	_, _ = f.CreateWorkspace(ctx, &agentsv1.Workspace{Id: "ws-other", Slug: "ws-other", Name: "Other"})
-	_, _ = f.AddMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "ws-a", UserId: "u-owner", Role: "owner"})
-	_, _ = f.AddMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "ws-a", UserId: "u-member", Role: "member"})
+	return repo
 }
 
 func ctxAsUser(role, id string) context.Context {
@@ -192,8 +42,7 @@ func ctxAsUser(role, id string) context.Context {
 }
 
 func TestWorkspaceService_GetWorkspace_NonMemberDenied(t *testing.T) {
-	repo := newFakeWorkspaceRepo()
-	repo.seed()
+	repo := seededWorkspaceRepo(t)
 	svc := NewWorkspaceServiceServer(repo)
 
 	// Outsider user is not a member of ws-a.
@@ -206,8 +55,7 @@ func TestWorkspaceService_GetWorkspace_NonMemberDenied(t *testing.T) {
 }
 
 func TestWorkspaceService_GetWorkspace_MemberAllowed(t *testing.T) {
-	repo := newFakeWorkspaceRepo()
-	repo.seed()
+	repo := seededWorkspaceRepo(t)
 	svc := NewWorkspaceServiceServer(repo)
 
 	resp, err := svc.GetWorkspace(ctxAsUser("user", "u-member"), connect.NewRequest(&agentsv1.GetWorkspaceRequest{Id: "ws-a"}))
@@ -220,8 +68,7 @@ func TestWorkspaceService_GetWorkspace_MemberAllowed(t *testing.T) {
 }
 
 func TestWorkspaceService_DeleteWorkspace_MemberDenied(t *testing.T) {
-	repo := newFakeWorkspaceRepo()
-	repo.seed()
+	repo := seededWorkspaceRepo(t)
 	svc := NewWorkspaceServiceServer(repo)
 
 	// "member" role is in the workspace but lacks owner privileges.
@@ -247,8 +94,7 @@ func TestWorkspaceService_DeleteWorkspace_MemberDenied(t *testing.T) {
 func TestWorkspaceService_DeleteWorkspaceErasesIt(t *testing.T) {
 	for name, failure := range map[string]error{"completely": nil, "in part": errors.New("a store is out of reach")} {
 		t.Run(name, func(t *testing.T) {
-			repo := newFakeWorkspaceRepo()
-			repo.seed()
+			repo := seededWorkspaceRepo(t)
 			svc := NewWorkspaceServiceServer(repo)
 			var erased []string
 			svc.SetEraser(func(ctx context.Context, id string) error {
@@ -280,8 +126,7 @@ func TestWorkspaceService_DeleteWorkspaceErasesIt(t *testing.T) {
 }
 
 func TestWorkspaceService_AddMember_NonOwnerDenied(t *testing.T) {
-	repo := newFakeWorkspaceRepo()
-	repo.seed()
+	repo := seededWorkspaceRepo(t)
 	svc := NewWorkspaceServiceServer(repo)
 
 	_, err := svc.AddWorkspaceMember(ctxAsUser("user", "u-member"), connect.NewRequest(&agentsv1.AddWorkspaceMemberRequest{
@@ -299,8 +144,7 @@ func TestWorkspaceService_AddMember_NonOwnerDenied(t *testing.T) {
 }
 
 func TestWorkspaceService_OwnerCanManage(t *testing.T) {
-	repo := newFakeWorkspaceRepo()
-	repo.seed()
+	repo := seededWorkspaceRepo(t)
 	svc := NewWorkspaceServiceServer(repo)
 
 	_, err := svc.AddWorkspaceMember(ctxAsUser("user", "u-owner"), connect.NewRequest(&agentsv1.AddWorkspaceMemberRequest{
@@ -317,8 +161,7 @@ func TestWorkspaceService_OwnerCanManage(t *testing.T) {
 }
 
 func TestWorkspaceService_AdminBypassesMembership(t *testing.T) {
-	repo := newFakeWorkspaceRepo()
-	repo.seed()
+	repo := seededWorkspaceRepo(t)
 	svc := NewWorkspaceServiceServer(repo)
 
 	// Admin has no membership in ws-a but should still be allowed.

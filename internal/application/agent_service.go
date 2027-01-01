@@ -493,7 +493,7 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 				if len(vErrs) > 0 {
 					return nil, operationError(contentValidationError(vErrs), op)
 				}
-				return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op}), nil
+				return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op, AgentIdReused: s.agentIDReused(ctx, wsID, agent.GetAgentId())}), nil
 			}
 		}
 	}
@@ -528,7 +528,7 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 			if len(vErrs) > 0 {
 				return nil, operationError(contentValidationError(vErrs), op)
 			}
-			return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op}), nil
+			return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op, AgentIdReused: s.agentIDReused(ctx, wsID, agent.GetAgentId())}), nil
 		}
 	}
 
@@ -552,7 +552,17 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 		return nil, toConnectError(err)
 	}
 	logger.Info("agent created", "workspace_id", wsID, "agent", a.GetName(), "type", a.GetType().String())
-	return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: a}), nil
+	return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: a, AgentIdReused: s.agentIDReused(ctx, wsID, a.GetAgentId())}), nil
+}
+
+// agentIDReused reports whether the ID of a new agent was that of another one. The
+// agent exists by now, so without an answer the client is only not told.
+func (s *AgentServiceServer) agentIDReused(ctx context.Context, workspaceID, agentID string) bool {
+	reused, err := s.repo.AgentIDPurged(ctx, workspaceID, agentID)
+	if err != nil {
+		log.FromContext(ctx).Warn("could not find out whether an agent ID was used before", "workspace_id", workspaceID, "agent_id", agentID, "err", err)
+	}
+	return reused
 }
 
 func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Request[agentsv1.UpdateAgentRequest]) (*connect.Response[agentsv1.UpdateAgentResponse], error) {
@@ -799,6 +809,7 @@ func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Reque
 		}
 		return nil, toConnectError(err)
 	}
+	purgeAfterDeletion(ctx, s.repo, s.opRepo, wsID)
 	logger.Info("agent tombstoned", "workspace_id", wsID, "agent", agentName)
 	return connect.NewResponse(&agentsv1.DeleteAgentResponse{}), nil
 }

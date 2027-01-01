@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/repo/skill/postgres"
 	"go.orx.me/apps/butter/internal/repo/skill/repotest"
@@ -213,5 +215,48 @@ func TestDeletingWhileFilesAreAdded(t *testing.T) {
 		if len(c.keys) != 0 {
 			t.Fatalf("objects left: %v", c.keys)
 		}
+	}
+}
+
+// meanwhile is a content store that lets something happen during an upload.
+type meanwhile struct {
+	*contents
+	during func()
+}
+
+func (m *meanwhile) Put(ctx context.Context, key, content string) error {
+	if during := m.during; during != nil {
+		m.during = nil
+		during()
+	}
+	return m.contents.Put(ctx, key, content)
+}
+
+func TestARefusedSkillLeavesNoContent(t *testing.T) {
+	client, _ := pgtest.New(t)
+	c := &meanwhile{contents: newContents()}
+	s := postgres.New(client, c)
+	if _, err := quotapostgres.New(client).Change(t.Context(), "ws", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS: {Max: 1}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Another creation takes the last place while this one uploads. It does not
+	// have to wait for that.
+	c.during = func() {
+		if _, err := s.Create(t.Context(), "ws", &agentsv1.Skill{Name: "other"}, "other"); err != nil {
+			t.Errorf("creating another: %v", err)
+		}
+	}
+	var exceeded *quota.ExceededError
+	if _, err := s.Create(t.Context(), "ws", skill("v1"), "body v1"); !errors.As(err, &exceeded) {
+		t.Errorf("Create = %v", err)
+	}
+	if want := skillrepo.ContentKey("ws", "other"); len(c.keys) != 1 || !c.keys[want] {
+		t.Errorf("there is the content of %v, want only %s", c.keys, want)
+	}
+
+	// Without a place nothing is uploaded, so this needs no object store.
+	c.err = errors.New("object store down")
+	if _, err := s.Create(t.Context(), "ws", skill("v1"), "body v1"); !errors.As(err, &exceeded) || errors.Is(err, c.err) {
+		t.Errorf("Create without a place = %v", err)
 	}
 }

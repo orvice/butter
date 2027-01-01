@@ -5,6 +5,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -48,6 +49,13 @@ func (r *Store) Create(_ context.Context, workspaceID string, op *agentsv1.Agent
 		return agentoprepo.ErrAlreadyExists
 	}
 	bucket[op.GetId()] = &entry{op: proto.Clone(op).(*agentsv1.AgentOperation)}
+	return nil
+}
+
+func (r *Store) DeleteForAgent(_ context.Context, workspaceID, agentID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	maps.DeleteFunc(r.byID[workspaceID], func(_ string, e *entry) bool { return e.op.GetAgentId() == agentID })
 	return nil
 }
 

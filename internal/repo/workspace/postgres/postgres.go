@@ -11,9 +11,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent"
 	entapitoken "go.orx.me/apps/butter/internal/ent/apitoken"
 	entmcpgatewaykey "go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
+	"go.orx.me/apps/butter/internal/ent/predicate"
 	entworkspace "go.orx.me/apps/butter/internal/ent/workspace"
+	entdeletion "go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	entmember "go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/postgres"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -94,18 +97,76 @@ func (s *Store) GetWorkspaceBySlug(ctx context.Context, slug string) (*agentsv1.
 }
 
 func (s *Store) CreateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
-	row, err := s.client.Workspace.Create().
-		SetID(ws.GetId()).
-		SetName(ws.GetName()).
-		SetSlug(ws.GetSlug()).
-		SetDescription(ws.GetDescription()).
-		SetCreatedAt(ws.GetCreatedAt().AsTime()).
-		SetUpdatedAt(ws.GetUpdatedAt().AsTime()).
-		Save(ctx)
+	row, err := create(ctx, s.client.Workspace, ws, "")
 	if err != nil {
 		return nil, mapError("create workspace", err)
 	}
 	return toWorkspace(row), nil
+}
+
+func (s *Store) CreateWorkspaceFor(ctx context.Context, ws *agentsv1.Workspace, ownerID string, unlimited bool) (*agentsv1.Workspace, error) {
+	var row *ent.Workspace
+	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) (err error) {
+		if row, err = create(ctx, tx.Workspace, ws, ownerID); err != nil {
+			return err
+		}
+		if err := tx.WorkspaceMember.Create().
+			SetWorkspaceID(ws.GetId()).SetUserID(ownerID).SetRole("owner").SetCreatedAt(ws.GetCreatedAt().AsTime()).
+			Exec(ctx); err != nil {
+			return err
+		}
+		if unlimited {
+			return nil
+		}
+		return quotapostgres.Check(ctx, tx, "", agentsv1.QuotaResource_QUOTA_RESOURCE_WORKSPACES_PER_USER, ownerID,
+			func(ctx context.Context) (int, error) {
+				return countCreated(ctx, tx.Workspace, tx.WorkspaceDeletion, ownerID)
+			})
+	})
+	if err != nil {
+		return nil, mapError("create workspace", err)
+	}
+	return toWorkspace(row), nil
+}
+
+func (s *Store) CountCreated(ctx context.Context, userID string) (int64, error) {
+	n, err := countCreated(ctx, s.client.Workspace, s.client.WorkspaceDeletion, userID)
+	return int64(n), err
+}
+
+func countCreated(ctx context.Context, workspaces *ent.WorkspaceClient, deletions *ent.WorkspaceDeletionClient, userID string) (int, error) {
+	n, err := workspaces.Query().Where(countsFor(userID)).Count(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count the workspaces of a user: %w", err)
+	}
+	deleted, err := deletions.Query().
+		Where(entdeletion.CreatedBy(userID), entdeletion.DeletedAtGT(time.Now().Add(-workspacerepo.DeletedCountsFor))).
+		Count(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count the deleted workspaces of a user: %w", err)
+	}
+	return n + deleted, nil
+}
+
+// countsFor matches the workspaces that exist and count for the user.
+func countsFor(userID string) predicate.Workspace {
+	owner := entmember.Role("owner")
+	return entworkspace.And(entworkspace.CreatedBy(userID), entworkspace.Or(
+		entworkspace.HasMembersWith(owner, entmember.UserID(userID)),
+		entworkspace.Not(entworkspace.HasMembersWith(owner)),
+	))
+}
+
+func create(ctx context.Context, workspaces *ent.WorkspaceClient, ws *agentsv1.Workspace, creatorID string) (*ent.Workspace, error) {
+	return workspaces.Create().
+		SetID(ws.GetId()).
+		SetName(ws.GetName()).
+		SetSlug(ws.GetSlug()).
+		SetDescription(ws.GetDescription()).
+		SetCreatedBy(creatorID).
+		SetCreatedAt(ws.GetCreatedAt().AsTime()).
+		SetUpdatedAt(ws.GetUpdatedAt().AsTime()).
+		Save(ctx)
 }
 
 func (s *Store) UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*agentsv1.Workspace, error) {
@@ -126,6 +187,25 @@ func (s *Store) UpdateWorkspace(ctx context.Context, ws *agentsv1.Workspace) (*a
 // erases the rest if the caller does not get to it.
 func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
 	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+		ws, err := tx.Workspace.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		creator := ws.CreatedBy
+		if creator != "" {
+			// It moves from one table to the other, which nobody may see halfway who
+			// counts both.
+			if err := quotapostgres.Lock(ctx, tx, agentsv1.QuotaResource_QUOTA_RESOURCE_WORKSPACES_PER_USER, creator); err != nil {
+				return err
+			}
+			counts, err := tx.Workspace.Query().Where(entworkspace.ID(id), countsFor(creator)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !counts {
+				creator = ""
+			}
+		}
 		if err := tx.Workspace.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
@@ -135,7 +215,7 @@ func (s *Store) DeleteWorkspace(ctx context.Context, id string) error {
 		if _, err := tx.MCPGatewayKey.Delete().Where(entmcpgatewaykey.WorkspaceID(id)).Exec(ctx); err != nil {
 			return err
 		}
-		return tx.WorkspaceDeletion.Create().SetID(id).SetDeletedAt(time.Now()).Exec(ctx)
+		return tx.WorkspaceDeletion.Create().SetID(id).SetDeletedAt(time.Now()).SetCreatedBy(creator).Exec(ctx)
 	})
 	if err != nil {
 		return mapError("delete workspace", err)

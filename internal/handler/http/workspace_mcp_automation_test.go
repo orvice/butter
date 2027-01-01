@@ -18,6 +18,8 @@ import (
 	"go.orx.me/apps/butter/internal/mcpserver"
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	apitokenmemory "go.orx.me/apps/butter/internal/repo/apitoken/memory"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	"go.orx.me/apps/butter/internal/runtime/automation"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -175,5 +177,18 @@ func TestWorkspaceMCPAutomationEditor(t *testing.T) {
 	if steps[0].GetInvokeAgent().GetInput() != "Dashboard prompt" ||
 		!proto.Equal(steps[1].GetCallWebhook(), webhook) || steps[1].GetPolicy().GetTimeout().GetSeconds() != 5 {
 		t.Fatal("step reorder did not preserve the prompt and webhook configuration")
+	}
+
+	// The agent has to learn which limit refuses the automation, and that trying
+	// again does not help.
+	limits := quotamemory.New()
+	if _, err := limits.Change(ctx, "", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS: {Max: 1}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	repo.SetLimits(limits)
+	result = call("create_automation", json.RawMessage(`{"name":"one too many","trigger":{"type":"AUTOMATION_TRIGGER_TYPE_MANUAL"},
+		"steps":[{"name":"summarize","type":"AUTOMATION_STEP_TYPE_INVOKE_AGENT","invoke_agent":{"agent_id":"agent-1","input":"x"}}]}`), true)
+	if text := result.Content[0].(*mcp.TextContent).Text; text != "limit reached: at most 1 automations per workspace, and 1 are in use" {
+		t.Errorf("create_automation at the limit: %s", text)
 	}
 }

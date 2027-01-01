@@ -35,6 +35,20 @@ func (_c *AgentOperationCreate) SetOperationID(v string) *AgentOperationCreate {
 	return _c
 }
 
+// SetAgentID sets the "agent_id" field.
+func (_c *AgentOperationCreate) SetAgentID(v string) *AgentOperationCreate {
+	_c.mutation.SetAgentID(v)
+	return _c
+}
+
+// SetNillableAgentID sets the "agent_id" field if the given value is not nil.
+func (_c *AgentOperationCreate) SetNillableAgentID(v *string) *AgentOperationCreate {
+	if v != nil {
+		_c.SetAgentID(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *AgentOperationCreate) SetStatus(v int32) *AgentOperationCreate {
 	_c.mutation.SetStatus(v)
@@ -116,6 +130,10 @@ func (_c *AgentOperationCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *AgentOperationCreate) defaults() {
+	if _, ok := _c.mutation.AgentID(); !ok {
+		v := agentoperation.DefaultAgentID
+		_c.mutation.SetAgentID(v)
+	}
 	if _, ok := _c.mutation.LeaseToken(); !ok {
 		v := agentoperation.DefaultLeaseToken
 		_c.mutation.SetLeaseToken(v)
@@ -129,6 +147,9 @@ func (_c *AgentOperationCreate) check() error {
 	}
 	if _, ok := _c.mutation.OperationID(); !ok {
 		return &ValidationError{Name: "operation_id", err: errors.New(`ent: missing required field "AgentOperation.operation_id"`)}
+	}
+	if _, ok := _c.mutation.AgentID(); !ok {
+		return &ValidationError{Name: "agent_id", err: errors.New(`ent: missing required field "AgentOperation.agent_id"`)}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "AgentOperation.status"`)}
@@ -176,6 +197,10 @@ func (_c *AgentOperationCreate) createSpec() (*AgentOperation, *sqlgraph.CreateS
 	if value, ok := _c.mutation.OperationID(); ok {
 		_spec.SetField(agentoperation.FieldOperationID, field.TypeString, value)
 		_node.OperationID = value
+	}
+	if value, ok := _c.mutation.AgentID(); ok {
+		_spec.SetField(agentoperation.FieldAgentID, field.TypeString, value)
+		_node.AgentID = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(agentoperation.FieldStatus, field.TypeInt32, value)
@@ -337,6 +362,9 @@ func (u *AgentOperationUpsertOne) UpdateNewValues() *AgentOperationUpsertOne {
 		}
 		if _, exists := u.create.mutation.OperationID(); exists {
 			s.SetIgnore(agentoperation.FieldOperationID)
+		}
+		if _, exists := u.create.mutation.AgentID(); exists {
+			s.SetIgnore(agentoperation.FieldAgentID)
 		}
 	}))
 	return u
@@ -634,6 +662,9 @@ func (u *AgentOperationUpsertBulk) UpdateNewValues() *AgentOperationUpsertBulk {
 			}
 			if _, exists := b.mutation.OperationID(); exists {
 				s.SetIgnore(agentoperation.FieldOperationID)
+			}
+			if _, exists := b.mutation.AgentID(); exists {
+				s.SetIgnore(agentoperation.FieldAgentID)
 			}
 		}
 	}))

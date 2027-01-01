@@ -14,6 +14,9 @@ func toConnectError(err error) *connect.Error {
 	if errors.As(err, &cerr) {
 		return cerr
 	}
+	if exceeded := quotaExceeded(err); exceeded != nil {
+		return exceeded
+	}
 	if errors.Is(err, configrepo.ErrNotFound) {
 		return connectx.NotFound(err.Error())
 	}

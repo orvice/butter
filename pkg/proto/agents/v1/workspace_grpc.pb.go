@@ -43,7 +43,9 @@ type WorkspaceServiceClient interface {
 	// GetWorkspace returns a single workspace by id.
 	GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, opts ...grpc.CallOption) (*GetWorkspaceResponse, error)
 	// CreateWorkspace creates a new workspace. The caller is added as the
-	// initial owner.
+	// initial owner. Without a user only global admins can call it: API tokens
+	// cannot. resource_exhausted with a QuotaExceeded detail when the user has
+	// created as many as allowed, which does not apply to global admins.
 	CreateWorkspace(ctx context.Context, in *CreateWorkspaceRequest, opts ...grpc.CallOption) (*CreateWorkspaceResponse, error)
 	// UpdateWorkspace updates workspace metadata.
 	UpdateWorkspace(ctx context.Context, in *UpdateWorkspaceRequest, opts ...grpc.CallOption) (*UpdateWorkspaceResponse, error)
@@ -172,7 +174,9 @@ type WorkspaceServiceServer interface {
 	// GetWorkspace returns a single workspace by id.
 	GetWorkspace(context.Context, *GetWorkspaceRequest) (*GetWorkspaceResponse, error)
 	// CreateWorkspace creates a new workspace. The caller is added as the
-	// initial owner.
+	// initial owner. Without a user only global admins can call it: API tokens
+	// cannot. resource_exhausted with a QuotaExceeded detail when the user has
+	// created as many as allowed, which does not apply to global admins.
 	CreateWorkspace(context.Context, *CreateWorkspaceRequest) (*CreateWorkspaceResponse, error)
 	// UpdateWorkspace updates workspace metadata.
 	UpdateWorkspace(context.Context, *UpdateWorkspaceRequest) (*UpdateWorkspaceResponse, error)

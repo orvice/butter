@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package agents.v1;
+
+import "validate/validate.proto";
+
+option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
+
+// =============================================================================
+// Quotas (BUTTER-33, ADR-0024) limit how much of the platform one workspace or
+// one user takes. Without a limit set there is none.
+//
+// A limit refuses what is new and never touches what is there: with more in use
+// than a limit allows, everything goes on working, and nothing can be added.
+// =============================================================================
+
+// QuotaResource is what a limit is for.
+enum QuotaResource {
+  QUOTA_RESOURCE_UNSPECIFIED = 0;
+  // Workspaces a user created and still owns, and those deleted less than 24
+  // hours ago. The only limit for a user: a workspace has none of its own.
+  QUOTA_RESOURCE_WORKSPACES_PER_USER = 1;
+  // Agents of a workspace. Deleted ones do not count.
+  QUOTA_RESOURCE_AGENTS = 2;
+  // Automations of a workspace, enabled or not.
+  QUOTA_RESOURCE_AUTOMATIONS = 3;
+  // Skills of a workspace.
+  QUOTA_RESOURCE_SKILLS = 4;
+}
+
+// QuotaLimit is the limit on one resource.
+message QuotaLimit {
+  QuotaResource resource = 1;
+  // One of them is always set.
+  oneof limit {
+    // 0 or more. With 0 nothing can be added at all.
+    int64 max = 2;
+    // Only true is valid.
+    bool unlimited = 3;
+  }
+}
+
+// QuotaLimitSource is where the limit of a workspace comes from.
+enum QuotaLimitSource {
+  QUOTA_LIMIT_SOURCE_UNSPECIFIED = 0;
+  // The limit for every workspace, or for every user.
+  QUOTA_LIMIT_SOURCE_GLOBAL = 1;
+  // The workspace has one of its own, which comes before the global one.
+  QUOTA_LIMIT_SOURCE_WORKSPACE = 2;
+}
+
+// QuotaUsage is how much of one resource is in use.
+message QuotaUsage {
+  // The limit that holds, and for what.
+  QuotaLimit limit = 1;
+  QuotaLimitSource source = 2;
+  // Can be more than the limit, if that was lowered.
+  int64 used = 3;
+}
+
+// QuotaExceeded is the error detail of a request that a limit refused, with the
+// code resource_exhausted. Other refusals have the same code, such as that of a
+// ButterBox that is full, so clients have to look for this detail.
+message QuotaExceeded {
+  QuotaResource resource = 1;
+  // How much was in use.
+  int64 used = 2;
+  int64 max = 3;
+}
+
+// QuotaService shows a workspace, and a user, what they use.
+service QuotaService {
+  // GetWorkspaceUsage returns every resource of the workspace in X-Workspace-ID.
+  // Every member may see it.
+  rpc GetWorkspaceUsage(GetWorkspaceUsageRequest) returns (GetWorkspaceUsageResponse);
+
+  // GetMyUsage returns what is limited per user, for the signed-in user. It
+  // needs no workspace.
+  rpc GetMyUsage(GetMyUsageRequest) returns (GetMyUsageResponse);
+}
+
+message GetWorkspaceUsageRequest {}
+
+message GetWorkspaceUsageResponse {
+  repeated QuotaUsage usage = 1;
+}
+
+message GetMyUsageRequest {}
+
+message GetMyUsageResponse {
+  repeated QuotaUsage usage = 1;
+}
+
+// QuotaAdminService sets the limits. Only global admins can call it. A change
+// holds from the next request on, on every Pod.
+service QuotaAdminService {
+  // GetQuotaLimits returns the global limits, one for every resource.
+  rpc GetQuotaLimits(GetQuotaLimitsRequest) returns (GetQuotaLimitsResponse);
+
+  // UpdateQuotaLimits changes global limits.
+  rpc UpdateQuotaLimits(UpdateQuotaLimitsRequest) returns (UpdateQuotaLimitsResponse);
+
+  // UpdateWorkspaceQuotaLimits changes the limits a workspace has of its own.
+  rpc UpdateWorkspaceQuotaLimits(UpdateWorkspaceQuotaLimitsRequest) returns (UpdateWorkspaceQuotaLimitsResponse);
+
+  // ListWorkspaceUsage returns the usage of all workspaces, ordered by slug.
+  rpc ListWorkspaceUsage(ListWorkspaceUsageRequest) returns (ListWorkspaceUsageResponse);
+}
+
+message GetQuotaLimitsRequest {}
+
+message GetQuotaLimitsResponse {
+  repeated QuotaLimit limits = 1;
+}
+
+message UpdateQuotaLimitsRequest {
+  // The limits to change, each resource once. The others stay as they are.
+  repeated QuotaLimit limits = 1 [(validate.rules).repeated.min_items = 1];
+}
+
+message UpdateQuotaLimitsResponse {
+  // All global limits.
+  repeated QuotaLimit limits = 1;
+}
+
+message UpdateWorkspaceQuotaLimitsRequest {
+  string workspace_id = 1 [(validate.rules).string.min_len = 1];
+  // The limits to change, each resource once. The others stay as they are.
+  repeated QuotaLimit limits = 2;
+  // These follow the global limit again.
+  repeated QuotaResource follow_global = 3;
+}
+
+message UpdateWorkspaceQuotaLimitsResponse {
+  WorkspaceUsage workspace = 1;
+}
+
+// WorkspaceUsage is what one workspace uses.
+message WorkspaceUsage {
+  string workspace_id = 1;
+  string workspace_name = 2;
+  string workspace_slug = 3;
+  repeated QuotaUsage usage = 4;
+}
+
+message ListWorkspaceUsageRequest {
+  // 1 to 200, 0 = 50.
+  int32 page_size = 1;
+  string page_token = 2;
+  // Global limits that are not set yet. The answer then is what it would be with
+  // them, and has only the workspaces that use more than one of them allows.
+  // Workspaces with a limit of their own are not affected by the global one.
+  repeated QuotaLimit proposed_limits = 3;
+}
+
+message ListWorkspaceUsageResponse {
+  repeated WorkspaceUsage workspaces = 1;
+  string next_page_token = 2;
+}

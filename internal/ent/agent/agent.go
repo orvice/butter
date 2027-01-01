@@ -19,6 +19,8 @@ const (
 	FieldName = "name"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
 	// FieldSpec holds the string denoting the spec field in the database.
 	FieldSpec = "spec"
 	// Table holds the table name of the agent in the database.
@@ -32,6 +34,7 @@ var Columns = []string{
 	FieldAgentID,
 	FieldName,
 	FieldVersion,
+	FieldDeletedAt,
 	FieldSpec,
 }
 
@@ -71,4 +74,9 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
 }

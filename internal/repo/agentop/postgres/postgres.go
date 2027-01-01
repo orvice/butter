@@ -50,7 +50,7 @@ func (s *Store) Create(ctx context.Context, workspaceID string, op *agentsv1.Age
 		return err
 	}
 	err = s.client.AgentOperation.Create().
-		SetWorkspaceID(workspaceID).SetOperationID(op.GetId()).SetStatus(int32(op.GetStatus())).
+		SetWorkspaceID(workspaceID).SetOperationID(op.GetId()).SetAgentID(op.GetAgentId()).SetStatus(int32(op.GetStatus())).
 		SetCreatedAt(op.GetCreatedAt().AsTime()).SetSpec(spec).
 		Exec(ctx)
 	if _, dup := postgres.UniqueViolation(err); dup {
@@ -58,6 +58,13 @@ func (s *Store) Create(ctx context.Context, workspaceID string, op *agentsv1.Age
 	}
 	if err != nil {
 		return fmt.Errorf("create agent operation: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) DeleteForAgent(ctx context.Context, workspaceID, agentID string) error {
+	if _, err := s.client.AgentOperation.Delete().Where(entop.WorkspaceID(workspaceID), entop.AgentID(agentID)).Exec(ctx); err != nil {
+		return fmt.Errorf("delete the operations of agent %q: %w", agentID, err)
 	}
 	return nil
 }

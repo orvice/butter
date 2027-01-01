@@ -69,6 +69,11 @@ func DeletedAt(v time.Time) predicate.WorkspaceDeletion {
 	return predicate.WorkspaceDeletion(sql.FieldEQ(FieldDeletedAt, v))
 }
 
+// CreatedBy applies equality check predicate on the "created_by" field. It's identical to CreatedByEQ.
+func CreatedBy(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldEQ(FieldCreatedBy, v))
+}
+
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
 func DeletedAtEQ(v time.Time) predicate.WorkspaceDeletion {
 	return predicate.WorkspaceDeletion(sql.FieldEQ(FieldDeletedAt, v))
@@ -107,6 +112,71 @@ func DeletedAtLT(v time.Time) predicate.WorkspaceDeletion {
 // DeletedAtLTE applies the LTE predicate on the "deleted_at" field.
 func DeletedAtLTE(v time.Time) predicate.WorkspaceDeletion {
 	return predicate.WorkspaceDeletion(sql.FieldLTE(FieldDeletedAt, v))
+}
+
+// CreatedByEQ applies the EQ predicate on the "created_by" field.
+func CreatedByEQ(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldEQ(FieldCreatedBy, v))
+}
+
+// CreatedByNEQ applies the NEQ predicate on the "created_by" field.
+func CreatedByNEQ(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldNEQ(FieldCreatedBy, v))
+}
+
+// CreatedByIn applies the In predicate on the "created_by" field.
+func CreatedByIn(vs ...string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldIn(FieldCreatedBy, vs...))
+}
+
+// CreatedByNotIn applies the NotIn predicate on the "created_by" field.
+func CreatedByNotIn(vs ...string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldNotIn(FieldCreatedBy, vs...))
+}
+
+// CreatedByGT applies the GT predicate on the "created_by" field.
+func CreatedByGT(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldGT(FieldCreatedBy, v))
+}
+
+// CreatedByGTE applies the GTE predicate on the "created_by" field.
+func CreatedByGTE(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldGTE(FieldCreatedBy, v))
+}
+
+// CreatedByLT applies the LT predicate on the "created_by" field.
+func CreatedByLT(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldLT(FieldCreatedBy, v))
+}
+
+// CreatedByLTE applies the LTE predicate on the "created_by" field.
+func CreatedByLTE(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldLTE(FieldCreatedBy, v))
+}
+
+// CreatedByContains applies the Contains predicate on the "created_by" field.
+func CreatedByContains(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldContains(FieldCreatedBy, v))
+}
+
+// CreatedByHasPrefix applies the HasPrefix predicate on the "created_by" field.
+func CreatedByHasPrefix(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldHasPrefix(FieldCreatedBy, v))
+}
+
+// CreatedByHasSuffix applies the HasSuffix predicate on the "created_by" field.
+func CreatedByHasSuffix(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldHasSuffix(FieldCreatedBy, v))
+}
+
+// CreatedByEqualFold applies the EqualFold predicate on the "created_by" field.
+func CreatedByEqualFold(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldEqualFold(FieldCreatedBy, v))
+}
+
+// CreatedByContainsFold applies the ContainsFold predicate on the "created_by" field.
+func CreatedByContainsFold(v string) predicate.WorkspaceDeletion {
+	return predicate.WorkspaceDeletion(sql.FieldContainsFold(FieldCreatedBy, v))
 }
 
 // And groups predicates with the AND operator between them.

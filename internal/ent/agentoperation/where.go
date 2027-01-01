@@ -64,6 +64,11 @@ func OperationID(v string) predicate.AgentOperation {
 	return predicate.AgentOperation(sql.FieldEQ(FieldOperationID, v))
 }
 
+// AgentID applies equality check predicate on the "agent_id" field. It's identical to AgentIDEQ.
+func AgentID(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldEQ(FieldAgentID, v))
+}
+
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v int32) predicate.AgentOperation {
 	return predicate.AgentOperation(sql.FieldEQ(FieldStatus, v))
@@ -212,6 +217,71 @@ func OperationIDEqualFold(v string) predicate.AgentOperation {
 // OperationIDContainsFold applies the ContainsFold predicate on the "operation_id" field.
 func OperationIDContainsFold(v string) predicate.AgentOperation {
 	return predicate.AgentOperation(sql.FieldContainsFold(FieldOperationID, v))
+}
+
+// AgentIDEQ applies the EQ predicate on the "agent_id" field.
+func AgentIDEQ(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldEQ(FieldAgentID, v))
+}
+
+// AgentIDNEQ applies the NEQ predicate on the "agent_id" field.
+func AgentIDNEQ(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldNEQ(FieldAgentID, v))
+}
+
+// AgentIDIn applies the In predicate on the "agent_id" field.
+func AgentIDIn(vs ...string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldIn(FieldAgentID, vs...))
+}
+
+// AgentIDNotIn applies the NotIn predicate on the "agent_id" field.
+func AgentIDNotIn(vs ...string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldNotIn(FieldAgentID, vs...))
+}
+
+// AgentIDGT applies the GT predicate on the "agent_id" field.
+func AgentIDGT(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldGT(FieldAgentID, v))
+}
+
+// AgentIDGTE applies the GTE predicate on the "agent_id" field.
+func AgentIDGTE(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldGTE(FieldAgentID, v))
+}
+
+// AgentIDLT applies the LT predicate on the "agent_id" field.
+func AgentIDLT(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldLT(FieldAgentID, v))
+}
+
+// AgentIDLTE applies the LTE predicate on the "agent_id" field.
+func AgentIDLTE(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldLTE(FieldAgentID, v))
+}
+
+// AgentIDContains applies the Contains predicate on the "agent_id" field.
+func AgentIDContains(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldContains(FieldAgentID, v))
+}
+
+// AgentIDHasPrefix applies the HasPrefix predicate on the "agent_id" field.
+func AgentIDHasPrefix(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldHasPrefix(FieldAgentID, v))
+}
+
+// AgentIDHasSuffix applies the HasSuffix predicate on the "agent_id" field.
+func AgentIDHasSuffix(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldHasSuffix(FieldAgentID, v))
+}
+
+// AgentIDEqualFold applies the EqualFold predicate on the "agent_id" field.
+func AgentIDEqualFold(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldEqualFold(FieldAgentID, v))
+}
+
+// AgentIDContainsFold applies the ContainsFold predicate on the "agent_id" field.
+func AgentIDContainsFold(v string) predicate.AgentOperation {
+	return predicate.AgentOperation(sql.FieldContainsFold(FieldAgentID, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.

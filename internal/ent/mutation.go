@@ -43,6 +43,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/predicate"
+	"go.orx.me/apps/butter/internal/ent/purgedagentid"
+	"go.orx.me/apps/butter/internal/ent/quotalimit"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/schema"
@@ -107,6 +109,8 @@ const (
 	TypePlaneProgress            = "PlaneProgress"
 	TypePlaneRunClaim            = "PlaneRunClaim"
 	TypePlatformSetting          = "PlatformSetting"
+	TypePurgedAgentID            = "PurgedAgentID"
+	TypeQuotaLimit               = "QuotaLimit"
 	TypeRepoCacheFile            = "RepoCacheFile"
 	TypeRepoCacheSnapshot        = "RepoCacheSnapshot"
 	TypeSession                  = "Session"
@@ -1107,6 +1111,7 @@ type AgentMutation struct {
 	name          *string
 	version       *int64
 	addversion    *int64
+	deleted_at    *time.Time
 	spec          *jsontext.Value
 	appendspec    jsontext.Value
 	clearedFields map[string]struct{}
@@ -1377,6 +1382,55 @@ func (m *AgentMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *AgentMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *AgentMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Agent entity.
+// If the Agent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *AgentMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[agent.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *AgentMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[agent.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *AgentMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, agent.FieldDeletedAt)
+}
+
 // SetSpec sets the "spec" field.
 func (m *AgentMutation) SetSpec(j jsontext.Value) {
 	m.spec = &j
@@ -1462,7 +1516,7 @@ func (m *AgentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AgentMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.workspace_id != nil {
 		fields = append(fields, agent.FieldWorkspaceID)
 	}
@@ -1474,6 +1528,9 @@ func (m *AgentMutation) Fields() []string {
 	}
 	if m.version != nil {
 		fields = append(fields, agent.FieldVersion)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, agent.FieldDeletedAt)
 	}
 	if m.spec != nil {
 		fields = append(fields, agent.FieldSpec)
@@ -1494,6 +1551,8 @@ func (m *AgentMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case agent.FieldVersion:
 		return m.Version()
+	case agent.FieldDeletedAt:
+		return m.DeletedAt()
 	case agent.FieldSpec:
 		return m.Spec()
 	}
@@ -1513,6 +1572,8 @@ func (m *AgentMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldName(ctx)
 	case agent.FieldVersion:
 		return m.OldVersion(ctx)
+	case agent.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	case agent.FieldSpec:
 		return m.OldSpec(ctx)
 	}
@@ -1551,6 +1612,13 @@ func (m *AgentMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetVersion(v)
+		return nil
+	case agent.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
 		return nil
 	case agent.FieldSpec:
 		v, ok := value.(jsontext.Value)
@@ -1603,7 +1671,11 @@ func (m *AgentMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *AgentMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(agent.FieldDeletedAt) {
+		fields = append(fields, agent.FieldDeletedAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -1616,6 +1688,11 @@ func (m *AgentMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *AgentMutation) ClearField(name string) error {
+	switch name {
+	case agent.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	}
 	return fmt.Errorf("unknown Agent nullable field %s", name)
 }
 
@@ -1634,6 +1711,9 @@ func (m *AgentMutation) ResetField(name string) error {
 		return nil
 	case agent.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case agent.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	case agent.FieldSpec:
 		m.ResetSpec()
@@ -4496,6 +4576,7 @@ type AgentOperationMutation struct {
 	id               *int
 	workspace_id     *string
 	operation_id     *string
+	agent_id         *string
 	status           *int32
 	addstatus        *int32
 	created_at       *time.Time
@@ -4677,6 +4758,42 @@ func (m *AgentOperationMutation) OldOperationID(ctx context.Context) (v string, 
 // ResetOperationID resets all changes to the "operation_id" field.
 func (m *AgentOperationMutation) ResetOperationID() {
 	m.operation_id = nil
+}
+
+// SetAgentID sets the "agent_id" field.
+func (m *AgentOperationMutation) SetAgentID(s string) {
+	m.agent_id = &s
+}
+
+// AgentID returns the value of the "agent_id" field in the mutation.
+func (m *AgentOperationMutation) AgentID() (r string, exists bool) {
+	v := m.agent_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentID returns the old "agent_id" field's value of the AgentOperation entity.
+// If the AgentOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentOperationMutation) OldAgentID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentID: %w", err)
+	}
+	return oldValue.AgentID, nil
+}
+
+// ResetAgentID resets all changes to the "agent_id" field.
+func (m *AgentOperationMutation) ResetAgentID() {
+	m.agent_id = nil
 }
 
 // SetStatus sets the "status" field.
@@ -4941,12 +5058,15 @@ func (m *AgentOperationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AgentOperationMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.workspace_id != nil {
 		fields = append(fields, agentoperation.FieldWorkspaceID)
 	}
 	if m.operation_id != nil {
 		fields = append(fields, agentoperation.FieldOperationID)
+	}
+	if m.agent_id != nil {
+		fields = append(fields, agentoperation.FieldAgentID)
 	}
 	if m.status != nil {
 		fields = append(fields, agentoperation.FieldStatus)
@@ -4975,6 +5095,8 @@ func (m *AgentOperationMutation) Field(name string) (ent.Value, bool) {
 		return m.WorkspaceID()
 	case agentoperation.FieldOperationID:
 		return m.OperationID()
+	case agentoperation.FieldAgentID:
+		return m.AgentID()
 	case agentoperation.FieldStatus:
 		return m.Status()
 	case agentoperation.FieldCreatedAt:
@@ -4998,6 +5120,8 @@ func (m *AgentOperationMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldWorkspaceID(ctx)
 	case agentoperation.FieldOperationID:
 		return m.OldOperationID(ctx)
+	case agentoperation.FieldAgentID:
+		return m.OldAgentID(ctx)
 	case agentoperation.FieldStatus:
 		return m.OldStatus(ctx)
 	case agentoperation.FieldCreatedAt:
@@ -5030,6 +5154,13 @@ func (m *AgentOperationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOperationID(v)
+		return nil
+	case agentoperation.FieldAgentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentID(v)
 		return nil
 	case agentoperation.FieldStatus:
 		v, ok := value.(int32)
@@ -5144,6 +5275,9 @@ func (m *AgentOperationMutation) ResetField(name string) error {
 		return nil
 	case agentoperation.FieldOperationID:
 		m.ResetOperationID()
+		return nil
+	case agentoperation.FieldAgentID:
+		m.ResetAgentID()
 		return nil
 	case agentoperation.FieldStatus:
 		m.ResetStatus()
@@ -23609,6 +23743,879 @@ func (m *PlatformSettingMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown PlatformSetting edge %s", name)
 }
 
+// PurgedAgentIDMutation represents an operation that mutates the PurgedAgentID nodes in the graph.
+type PurgedAgentIDMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	workspace_id  *string
+	agent_id      *string
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PurgedAgentID, error)
+	predicates    []predicate.PurgedAgentID
+}
+
+var _ ent.Mutation = (*PurgedAgentIDMutation)(nil)
+
+// purgedagentidOption allows management of the mutation configuration using functional options.
+type purgedagentidOption func(*PurgedAgentIDMutation)
+
+// newPurgedAgentIDMutation creates new mutation for the PurgedAgentID entity.
+func newPurgedAgentIDMutation(c config, op Op, opts ...purgedagentidOption) *PurgedAgentIDMutation {
+	m := &PurgedAgentIDMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePurgedAgentID,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPurgedAgentIDID sets the ID field of the mutation.
+func withPurgedAgentIDID(id int) purgedagentidOption {
+	return func(m *PurgedAgentIDMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PurgedAgentID
+		)
+		m.oldValue = func(ctx context.Context) (*PurgedAgentID, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PurgedAgentID.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPurgedAgentID sets the old PurgedAgentID of the mutation.
+func withPurgedAgentID(node *PurgedAgentID) purgedagentidOption {
+	return func(m *PurgedAgentIDMutation) {
+		m.oldValue = func(context.Context) (*PurgedAgentID, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PurgedAgentIDMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PurgedAgentIDMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PurgedAgentIDMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PurgedAgentIDMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PurgedAgentID.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *PurgedAgentIDMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *PurgedAgentIDMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the PurgedAgentID entity.
+// If the PurgedAgentID object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedAgentIDMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *PurgedAgentIDMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetAgentID sets the "agent_id" field.
+func (m *PurgedAgentIDMutation) SetAgentID(s string) {
+	m.agent_id = &s
+}
+
+// AgentID returns the value of the "agent_id" field in the mutation.
+func (m *PurgedAgentIDMutation) AgentID() (r string, exists bool) {
+	v := m.agent_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentID returns the old "agent_id" field's value of the PurgedAgentID entity.
+// If the PurgedAgentID object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PurgedAgentIDMutation) OldAgentID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentID: %w", err)
+	}
+	return oldValue.AgentID, nil
+}
+
+// ResetAgentID resets all changes to the "agent_id" field.
+func (m *PurgedAgentIDMutation) ResetAgentID() {
+	m.agent_id = nil
+}
+
+// Where appends a list predicates to the PurgedAgentIDMutation builder.
+func (m *PurgedAgentIDMutation) Where(ps ...predicate.PurgedAgentID) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PurgedAgentIDMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PurgedAgentIDMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PurgedAgentID, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PurgedAgentIDMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PurgedAgentIDMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PurgedAgentID).
+func (m *PurgedAgentIDMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PurgedAgentIDMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.workspace_id != nil {
+		fields = append(fields, purgedagentid.FieldWorkspaceID)
+	}
+	if m.agent_id != nil {
+		fields = append(fields, purgedagentid.FieldAgentID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PurgedAgentIDMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case purgedagentid.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case purgedagentid.FieldAgentID:
+		return m.AgentID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PurgedAgentIDMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case purgedagentid.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case purgedagentid.FieldAgentID:
+		return m.OldAgentID(ctx)
+	}
+	return nil, fmt.Errorf("unknown PurgedAgentID field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PurgedAgentIDMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case purgedagentid.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case purgedagentid.FieldAgentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PurgedAgentID field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PurgedAgentIDMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PurgedAgentIDMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PurgedAgentIDMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PurgedAgentID numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PurgedAgentIDMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PurgedAgentIDMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PurgedAgentIDMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PurgedAgentID nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PurgedAgentIDMutation) ResetField(name string) error {
+	switch name {
+	case purgedagentid.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case purgedagentid.FieldAgentID:
+		m.ResetAgentID()
+		return nil
+	}
+	return fmt.Errorf("unknown PurgedAgentID field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PurgedAgentIDMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PurgedAgentIDMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PurgedAgentIDMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PurgedAgentIDMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PurgedAgentIDMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PurgedAgentIDMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PurgedAgentIDMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PurgedAgentID unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PurgedAgentIDMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PurgedAgentID edge %s", name)
+}
+
+// QuotaLimitMutation represents an operation that mutates the QuotaLimit nodes in the graph.
+type QuotaLimitMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	workspace_id  *string
+	resource      *string
+	max           *int64
+	addmax        *int64
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*QuotaLimit, error)
+	predicates    []predicate.QuotaLimit
+}
+
+var _ ent.Mutation = (*QuotaLimitMutation)(nil)
+
+// quotalimitOption allows management of the mutation configuration using functional options.
+type quotalimitOption func(*QuotaLimitMutation)
+
+// newQuotaLimitMutation creates new mutation for the QuotaLimit entity.
+func newQuotaLimitMutation(c config, op Op, opts ...quotalimitOption) *QuotaLimitMutation {
+	m := &QuotaLimitMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeQuotaLimit,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withQuotaLimitID sets the ID field of the mutation.
+func withQuotaLimitID(id int) quotalimitOption {
+	return func(m *QuotaLimitMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *QuotaLimit
+		)
+		m.oldValue = func(ctx context.Context) (*QuotaLimit, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().QuotaLimit.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withQuotaLimit sets the old QuotaLimit of the mutation.
+func withQuotaLimit(node *QuotaLimit) quotalimitOption {
+	return func(m *QuotaLimitMutation) {
+		m.oldValue = func(context.Context) (*QuotaLimit, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m QuotaLimitMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m QuotaLimitMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *QuotaLimitMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *QuotaLimitMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().QuotaLimit.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *QuotaLimitMutation) SetWorkspaceID(s string) {
+	m.workspace_id = &s
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *QuotaLimitMutation) WorkspaceID() (r string, exists bool) {
+	v := m.workspace_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the QuotaLimit entity.
+// If the QuotaLimit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QuotaLimitMutation) OldWorkspaceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *QuotaLimitMutation) ResetWorkspaceID() {
+	m.workspace_id = nil
+}
+
+// SetResource sets the "resource" field.
+func (m *QuotaLimitMutation) SetResource(s string) {
+	m.resource = &s
+}
+
+// Resource returns the value of the "resource" field in the mutation.
+func (m *QuotaLimitMutation) Resource() (r string, exists bool) {
+	v := m.resource
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResource returns the old "resource" field's value of the QuotaLimit entity.
+// If the QuotaLimit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QuotaLimitMutation) OldResource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResource: %w", err)
+	}
+	return oldValue.Resource, nil
+}
+
+// ResetResource resets all changes to the "resource" field.
+func (m *QuotaLimitMutation) ResetResource() {
+	m.resource = nil
+}
+
+// SetMax sets the "max" field.
+func (m *QuotaLimitMutation) SetMax(i int64) {
+	m.max = &i
+	m.addmax = nil
+}
+
+// Max returns the value of the "max" field in the mutation.
+func (m *QuotaLimitMutation) Max() (r int64, exists bool) {
+	v := m.max
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMax returns the old "max" field's value of the QuotaLimit entity.
+// If the QuotaLimit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QuotaLimitMutation) OldMax(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMax is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMax requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMax: %w", err)
+	}
+	return oldValue.Max, nil
+}
+
+// AddMax adds i to the "max" field.
+func (m *QuotaLimitMutation) AddMax(i int64) {
+	if m.addmax != nil {
+		*m.addmax += i
+	} else {
+		m.addmax = &i
+	}
+}
+
+// AddedMax returns the value that was added to the "max" field in this mutation.
+func (m *QuotaLimitMutation) AddedMax() (r int64, exists bool) {
+	v := m.addmax
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMax clears the value of the "max" field.
+func (m *QuotaLimitMutation) ClearMax() {
+	m.max = nil
+	m.addmax = nil
+	m.clearedFields[quotalimit.FieldMax] = struct{}{}
+}
+
+// MaxCleared returns if the "max" field was cleared in this mutation.
+func (m *QuotaLimitMutation) MaxCleared() bool {
+	_, ok := m.clearedFields[quotalimit.FieldMax]
+	return ok
+}
+
+// ResetMax resets all changes to the "max" field.
+func (m *QuotaLimitMutation) ResetMax() {
+	m.max = nil
+	m.addmax = nil
+	delete(m.clearedFields, quotalimit.FieldMax)
+}
+
+// Where appends a list predicates to the QuotaLimitMutation builder.
+func (m *QuotaLimitMutation) Where(ps ...predicate.QuotaLimit) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the QuotaLimitMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *QuotaLimitMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.QuotaLimit, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *QuotaLimitMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *QuotaLimitMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (QuotaLimit).
+func (m *QuotaLimitMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *QuotaLimitMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.workspace_id != nil {
+		fields = append(fields, quotalimit.FieldWorkspaceID)
+	}
+	if m.resource != nil {
+		fields = append(fields, quotalimit.FieldResource)
+	}
+	if m.max != nil {
+		fields = append(fields, quotalimit.FieldMax)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *QuotaLimitMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case quotalimit.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case quotalimit.FieldResource:
+		return m.Resource()
+	case quotalimit.FieldMax:
+		return m.Max()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *QuotaLimitMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case quotalimit.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case quotalimit.FieldResource:
+		return m.OldResource(ctx)
+	case quotalimit.FieldMax:
+		return m.OldMax(ctx)
+	}
+	return nil, fmt.Errorf("unknown QuotaLimit field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *QuotaLimitMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case quotalimit.FieldWorkspaceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case quotalimit.FieldResource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResource(v)
+		return nil
+	case quotalimit.FieldMax:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMax(v)
+		return nil
+	}
+	return fmt.Errorf("unknown QuotaLimit field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *QuotaLimitMutation) AddedFields() []string {
+	var fields []string
+	if m.addmax != nil {
+		fields = append(fields, quotalimit.FieldMax)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *QuotaLimitMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case quotalimit.FieldMax:
+		return m.AddedMax()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *QuotaLimitMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case quotalimit.FieldMax:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMax(v)
+		return nil
+	}
+	return fmt.Errorf("unknown QuotaLimit numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *QuotaLimitMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(quotalimit.FieldMax) {
+		fields = append(fields, quotalimit.FieldMax)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *QuotaLimitMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *QuotaLimitMutation) ClearField(name string) error {
+	switch name {
+	case quotalimit.FieldMax:
+		m.ClearMax()
+		return nil
+	}
+	return fmt.Errorf("unknown QuotaLimit nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *QuotaLimitMutation) ResetField(name string) error {
+	switch name {
+	case quotalimit.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case quotalimit.FieldResource:
+		m.ResetResource()
+		return nil
+	case quotalimit.FieldMax:
+		m.ResetMax()
+		return nil
+	}
+	return fmt.Errorf("unknown QuotaLimit field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *QuotaLimitMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *QuotaLimitMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *QuotaLimitMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *QuotaLimitMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *QuotaLimitMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *QuotaLimitMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *QuotaLimitMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown QuotaLimit unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *QuotaLimitMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown QuotaLimit edge %s", name)
+}
+
 // RepoCacheFileMutation represents an operation that mutates the RepoCacheFile nodes in the graph.
 type RepoCacheFileMutation struct {
 	config
@@ -36484,6 +37491,7 @@ type WorkspaceMutation struct {
 	name           *string
 	slug           *string
 	description    *string
+	created_by     *string
 	created_at     *time.Time
 	updated_at     *time.Time
 	clearedFields  map[string]struct{}
@@ -36707,6 +37715,42 @@ func (m *WorkspaceMutation) ResetDescription() {
 	m.description = nil
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (m *WorkspaceMutation) SetCreatedBy(s string) {
+	m.created_by = &s
+}
+
+// CreatedBy returns the value of the "created_by" field in the mutation.
+func (m *WorkspaceMutation) CreatedBy() (r string, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedBy returns the old "created_by" field's value of the Workspace entity.
+// If the Workspace object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkspaceMutation) OldCreatedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
+	}
+	return oldValue.CreatedBy, nil
+}
+
+// ResetCreatedBy resets all changes to the "created_by" field.
+func (m *WorkspaceMutation) ResetCreatedBy() {
+	m.created_by = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *WorkspaceMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -36867,7 +37911,7 @@ func (m *WorkspaceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WorkspaceMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.name != nil {
 		fields = append(fields, workspace.FieldName)
 	}
@@ -36876,6 +37920,9 @@ func (m *WorkspaceMutation) Fields() []string {
 	}
 	if m.description != nil {
 		fields = append(fields, workspace.FieldDescription)
+	}
+	if m.created_by != nil {
+		fields = append(fields, workspace.FieldCreatedBy)
 	}
 	if m.created_at != nil {
 		fields = append(fields, workspace.FieldCreatedAt)
@@ -36897,6 +37944,8 @@ func (m *WorkspaceMutation) Field(name string) (ent.Value, bool) {
 		return m.Slug()
 	case workspace.FieldDescription:
 		return m.Description()
+	case workspace.FieldCreatedBy:
+		return m.CreatedBy()
 	case workspace.FieldCreatedAt:
 		return m.CreatedAt()
 	case workspace.FieldUpdatedAt:
@@ -36916,6 +37965,8 @@ func (m *WorkspaceMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldSlug(ctx)
 	case workspace.FieldDescription:
 		return m.OldDescription(ctx)
+	case workspace.FieldCreatedBy:
+		return m.OldCreatedBy(ctx)
 	case workspace.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case workspace.FieldUpdatedAt:
@@ -36949,6 +38000,13 @@ func (m *WorkspaceMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDescription(v)
+		return nil
+	case workspace.FieldCreatedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedBy(v)
 		return nil
 	case workspace.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -37021,6 +38079,9 @@ func (m *WorkspaceMutation) ResetField(name string) error {
 		return nil
 	case workspace.FieldDescription:
 		m.ResetDescription()
+		return nil
+	case workspace.FieldCreatedBy:
+		m.ResetCreatedBy()
 		return nil
 	case workspace.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -37123,6 +38184,7 @@ type WorkspaceDeletionMutation struct {
 	typ           string
 	id            *string
 	deleted_at    *time.Time
+	created_by    *string
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*WorkspaceDeletion, error)
@@ -37269,6 +38331,42 @@ func (m *WorkspaceDeletionMutation) ResetDeletedAt() {
 	m.deleted_at = nil
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (m *WorkspaceDeletionMutation) SetCreatedBy(s string) {
+	m.created_by = &s
+}
+
+// CreatedBy returns the value of the "created_by" field in the mutation.
+func (m *WorkspaceDeletionMutation) CreatedBy() (r string, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedBy returns the old "created_by" field's value of the WorkspaceDeletion entity.
+// If the WorkspaceDeletion object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkspaceDeletionMutation) OldCreatedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
+	}
+	return oldValue.CreatedBy, nil
+}
+
+// ResetCreatedBy resets all changes to the "created_by" field.
+func (m *WorkspaceDeletionMutation) ResetCreatedBy() {
+	m.created_by = nil
+}
+
 // Where appends a list predicates to the WorkspaceDeletionMutation builder.
 func (m *WorkspaceDeletionMutation) Where(ps ...predicate.WorkspaceDeletion) {
 	m.predicates = append(m.predicates, ps...)
@@ -37303,9 +38401,12 @@ func (m *WorkspaceDeletionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WorkspaceDeletionMutation) Fields() []string {
-	fields := make([]string, 0, 1)
+	fields := make([]string, 0, 2)
 	if m.deleted_at != nil {
 		fields = append(fields, workspacedeletion.FieldDeletedAt)
+	}
+	if m.created_by != nil {
+		fields = append(fields, workspacedeletion.FieldCreatedBy)
 	}
 	return fields
 }
@@ -37317,6 +38418,8 @@ func (m *WorkspaceDeletionMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case workspacedeletion.FieldDeletedAt:
 		return m.DeletedAt()
+	case workspacedeletion.FieldCreatedBy:
+		return m.CreatedBy()
 	}
 	return nil, false
 }
@@ -37328,6 +38431,8 @@ func (m *WorkspaceDeletionMutation) OldField(ctx context.Context, name string) (
 	switch name {
 	case workspacedeletion.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
+	case workspacedeletion.FieldCreatedBy:
+		return m.OldCreatedBy(ctx)
 	}
 	return nil, fmt.Errorf("unknown WorkspaceDeletion field %s", name)
 }
@@ -37343,6 +38448,13 @@ func (m *WorkspaceDeletionMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDeletedAt(v)
+		return nil
+	case workspacedeletion.FieldCreatedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedBy(v)
 		return nil
 	}
 	return fmt.Errorf("unknown WorkspaceDeletion field %s", name)
@@ -37395,6 +38507,9 @@ func (m *WorkspaceDeletionMutation) ResetField(name string) error {
 	switch name {
 	case workspacedeletion.FieldDeletedAt:
 		m.ResetDeletedAt()
+		return nil
+	case workspacedeletion.FieldCreatedBy:
+		m.ResetCreatedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown WorkspaceDeletion field %s", name)

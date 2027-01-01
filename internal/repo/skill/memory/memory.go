@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"go.orx.me/apps/butter/internal/repo/quota"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -27,6 +28,7 @@ type Store struct {
 	skills    map[string]map[string]*agentsv1.Skill
 	skillMDs  map[string]map[string]string
 	resources map[string]map[string]map[string]resourceEntry // ws → skill → path
+	limits    quota.Source                                   // nil: nothing is limited
 }
 
 func New() *Store {
@@ -35,6 +37,13 @@ func New() *Store {
 		skillMDs:  make(map[string]map[string]string),
 		resources: make(map[string]map[string]map[string]resourceEntry),
 	}
+}
+
+// SetLimits has the store keep to the limits on what it creates.
+func (s *Store) SetLimits(limits quota.Source) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limits = limits
 }
 
 func cloneSkill(sk *agentsv1.Skill) *agentsv1.Skill {
@@ -81,11 +90,14 @@ func (s *Store) GetSkillMD(_ context.Context, workspaceID, name string) (string,
 	return md, nil
 }
 
-func (s *Store) Create(_ context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
+func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.skills[workspaceID][sk.GetName()]; ok {
 		return nil, alreadyExists(workspaceID, sk.GetName())
+	}
+	if err := quota.Check(ctx, s.limits, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS, len(s.skills[workspaceID])); err != nil {
+		return nil, err
 	}
 	if s.skills[workspaceID] == nil {
 		s.skills[workspaceID] = make(map[string]*agentsv1.Skill)
@@ -127,6 +139,18 @@ func (s *Store) Delete(_ context.Context, workspaceID, name string) error {
 	delete(s.skillMDs[workspaceID], name)
 	delete(s.resources[workspaceID], name)
 	return nil
+}
+
+func (s *Store) Count(_ context.Context, workspaceID string) (map[string]int64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]int64{}
+	for id, skills := range s.skills {
+		if len(skills) > 0 && (workspaceID == "" || workspaceID == id) {
+			out[id] = int64(len(skills))
+		}
+	}
+	return out, nil
 }
 
 func cloneResource(res *agentsv1.SkillResource) *agentsv1.SkillResource {

@@ -111,6 +111,12 @@ func (s *WorkspaceServiceServer) CreateWorkspace(ctx context.Context, req *conne
 	if slug == "" {
 		return nil, connectx.RequiredArgument("slug")
 	}
+	// A workspace that an API token creates would have no owner and count for
+	// nobody, so there could be any number of them.
+	user, hasUser := auth.UserFromContext(ctx)
+	if !hasUser && !auth.IsAdmin(ctx) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a signed-in user can create a workspace"))
+	}
 
 	logger := log.FromContext(ctx)
 	now := time.Now().UTC()
@@ -122,23 +128,17 @@ func (s *WorkspaceServiceServer) CreateWorkspace(ctx context.Context, req *conne
 		CreatedAt:   timestamppb.New(now),
 		UpdatedAt:   timestamppb.New(now),
 	}
-	created, err := s.repo.CreateWorkspace(ctx, ws)
+	var created *agentsv1.Workspace
+	var err error
+	if hasUser {
+		// Global admins set the limit, so it is not for them.
+		created, err = s.repo.CreateWorkspaceFor(ctx, ws, user.GetId(), auth.IsAdmin(ctx))
+	} else {
+		created, err = s.repo.CreateWorkspace(ctx, ws)
+	}
 	if err != nil {
 		logger.Error("create workspace failed", "name", name, "slug", slug, "err", err)
 		return nil, mapWorkspaceErr(err)
-	}
-
-	// Add the caller as the initial owner.
-	if user, ok := auth.UserFromContext(ctx); ok {
-		if _, err := s.repo.AddMember(ctx, &agentsv1.WorkspaceMember{
-			WorkspaceId: created.GetId(),
-			UserId:      user.GetId(),
-			Role:        "owner",
-			CreatedAt:   timestamppb.New(now),
-		}); err != nil {
-			logger.Warn("create workspace: failed to add caller as owner",
-				"workspace_id", created.GetId(), "user_id", user.GetId(), "err", err)
-		}
 	}
 
 	logger.Info("workspace created", "workspace_id", created.GetId(), "name", created.GetName(), "slug", created.GetSlug())
@@ -382,6 +382,9 @@ func requireWorkspaceRole(ctx context.Context, repo workspacerepo.Repository, wo
 func mapWorkspaceErr(err error) *connect.Error {
 	if err == nil {
 		return nil
+	}
+	if exceeded := quotaExceeded(err); exceeded != nil {
+		return exceeded
 	}
 	if errors.Is(err, workspacerepo.ErrNotFound) {
 		return connectx.NotFound(err.Error())

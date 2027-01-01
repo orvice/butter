@@ -11,12 +11,14 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
+	"go.orx.me/apps/butter/internal/repo/quota"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 type MemoryDefinitionRepo struct {
-	mu   sync.RWMutex
-	byID map[string]versionedDefinition
+	mu     sync.RWMutex
+	byID   map[string]versionedDefinition
+	limits quota.Source // nil: nothing is limited
 }
 
 type versionedDefinition struct {
@@ -33,6 +35,29 @@ func (d versionedDefinition) snapshot() *agentsv1.Automation {
 
 func NewMemoryDefinitionRepo() *MemoryDefinitionRepo {
 	return &MemoryDefinitionRepo{byID: make(map[string]versionedDefinition)}
+}
+
+// SetLimits has the repo keep to the limits on what it creates.
+func (r *MemoryDefinitionRepo) SetLimits(limits quota.Source) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.limits = limits
+}
+
+func (r *MemoryDefinitionRepo) Count(_ context.Context, workspaceID string) (map[string]int64, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.count(workspaceID), nil
+}
+
+func (r *MemoryDefinitionRepo) count(workspaceID string) map[string]int64 {
+	out := map[string]int64{}
+	for _, definition := range r.byID {
+		if id := definition.automation.GetWorkspaceId(); workspaceID == "" || workspaceID == id {
+			out[id]++
+		}
+	}
+	return out
 }
 
 func (r *MemoryDefinitionRepo) List(_ context.Context, workspaceID string) ([]*agentsv1.Automation, error) {
@@ -80,12 +105,16 @@ func (r *MemoryDefinitionRepo) GetVersioned(_ context.Context, workspaceID, name
 	return definition.snapshot(), definition.version, nil
 }
 
-func (r *MemoryDefinitionRepo) Create(_ context.Context, automation *agentsv1.Automation) error {
+func (r *MemoryDefinitionRepo) Create(ctx context.Context, automation *agentsv1.Automation) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	id := automationID(automation.GetWorkspaceId(), automation.GetName())
 	if _, exists := r.byID[id]; exists {
 		return ErrAutomationAlreadyExists
+	}
+	workspaceID := automation.GetWorkspaceId()
+	if err := quota.Check(ctx, r.limits, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS, int(r.count(workspaceID)[workspaceID])); err != nil {
+		return err
 	}
 	r.byID[id] = versionedDefinition{proto.Clone(automation).(*agentsv1.Automation), uuid.NewString()}
 	return nil

@@ -33,6 +33,8 @@ func (Agent) Fields() []ent.Field {
 		field.String("agent_id").Immutable(),
 		field.String("name"),
 		field.Int64("version"),
+		// Set while the agent's lifecycle status is DELETED, and only then.
+		field.Time("deleted_at").Optional().Nillable(),
 		payload("spec"),
 	}
 }
@@ -42,6 +44,23 @@ func (Agent) Indexes() []ent.Index {
 		index.Fields("workspace_id", "agent_id").Unique(),
 		index.Fields("workspace_id", "name").Unique(),
 	}
+}
+
+// PurgedAgentID is the ID of an agent that was deleted for good. Nothing else is
+// kept of it. A new agent may take the ID, and its creator is told.
+type PurgedAgentID struct{ ent.Schema }
+
+func (PurgedAgentID) Annotations() []schema.Annotation { return table("purged_agent_ids") }
+
+func (PurgedAgentID) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("workspace_id").Immutable(),
+		field.String("agent_id").Immutable(),
+	}
+}
+
+func (PurgedAgentID) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("workspace_id", "agent_id").Unique()}
 }
 
 // ConfigResource is any other runtime configuration: MCP servers, model

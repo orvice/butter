@@ -18,7 +18,9 @@ type WorkspaceDeletion struct {
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt    time.Time `json:"deleted_at,omitempty"`
+	DeletedAt time.Time `json:"deleted_at,omitempty"`
+	// CreatedBy holds the value of the "created_by" field.
+	CreatedBy    string `json:"created_by,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -27,7 +29,7 @@ func (*WorkspaceDeletion) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case workspacedeletion.FieldID:
+		case workspacedeletion.FieldID, workspacedeletion.FieldCreatedBy:
 			values[i] = new(sql.NullString)
 		case workspacedeletion.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -57,6 +59,12 @@ func (_m *WorkspaceDeletion) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
 			} else if value.Valid {
 				_m.DeletedAt = value.Time
+			}
+		case workspacedeletion.FieldCreatedBy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field created_by", values[i])
+			} else if value.Valid {
+				_m.CreatedBy = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -96,6 +104,9 @@ func (_m *WorkspaceDeletion) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("deleted_at=")
 	builder.WriteString(_m.DeletedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("created_by=")
+	builder.WriteString(_m.CreatedBy)
 	builder.WriteByte(')')
 	return builder.String()
 }

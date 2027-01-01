@@ -1,12 +1,15 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/google/uuid"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -19,6 +22,8 @@ type Store struct {
 	// Per-workspace runtime-name (Agent.name) uniqueness is enforced
 	// explicitly on create/update because the map key no longer implies it.
 	agents         map[string]map[string]*agentsv1.Agent
+	purged         map[[2]string]bool // workspace_id and agent_id
+	limits         quota.Source       // nil: nothing is limited
 	globalMCP      map[string]*agentsv1.MCPServer
 	mcpServers     map[string]map[string]*agentsv1.MCPServer
 	remoteAgents   map[string]map[string]*agentsv1.RemoteAgent
@@ -32,6 +37,7 @@ type Store struct {
 func New() *Store {
 	return &Store{
 		agents:         make(map[string]map[string]*agentsv1.Agent),
+		purged:         make(map[[2]string]bool),
 		globalMCP:      make(map[string]*agentsv1.MCPServer),
 		mcpServers:     make(map[string]map[string]*agentsv1.MCPServer),
 		remoteAgents:   make(map[string]map[string]*agentsv1.RemoteAgent),
@@ -41,6 +47,13 @@ func New() *Store {
 		modelGroups:    make(map[string]map[string]*agentsv1.ModelGroup),
 		notifyGroups:   make(map[string]map[string]*agentsv1.NotifyGroup),
 	}
+}
+
+// SetLimits has the store keep to the limits on what it creates.
+func (s *Store) SetLimits(limits quota.Source) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limits = limits
 }
 
 func cloneAgent(a *agentsv1.Agent) *agentsv1.Agent { return proto.Clone(a).(*agentsv1.Agent) }
@@ -123,7 +136,22 @@ func (s *Store) runtimeNameTaken(workspaceID, agentID, name string) bool {
 	return false
 }
 
-func (s *Store) CreateAgent(_ context.Context, workspaceID string, agent *agentsv1.Agent) (*agentsv1.Agent, error) {
+// oneMoreAgent checks the limit. Callers must hold s.mu.
+func (s *Store) oneMoreAgent(ctx context.Context, workspaceID string) error {
+	return quota.Check(ctx, s.limits, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS, s.countAgents(workspaceID))
+}
+
+func (s *Store) countAgents(workspaceID string) int {
+	n := 0
+	for _, a := range s.agents[workspaceID] {
+		if !configrepo.IsDeleted(a) {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *Store) CreateAgent(ctx context.Context, workspaceID string, agent *agentsv1.Agent) (*agentsv1.Agent, error) {
 	if agent.GetAgentId() == "" {
 		return nil, configrepo.ErrMissingAgentID
 	}
@@ -139,6 +167,9 @@ func (s *Store) CreateAgent(_ context.Context, workspaceID string, agent *agents
 	}
 	if s.runtimeNameTaken(workspaceID, agent.GetAgentId(), agent.GetName()) {
 		return nil, alreadyExists("agent", workspaceID, agent.GetName())
+	}
+	if err := s.oneMoreAgent(ctx, workspaceID); err != nil {
+		return nil, err
 	}
 	stored := cloneAgent(agent)
 	stored.WorkspaceId = workspaceID
@@ -168,7 +199,15 @@ func (s *Store) UpdateAgent(_ context.Context, workspaceID string, agent *agents
 	return cloneAgent(stored), nil
 }
 
-func (s *Store) UpdateAgentCAS(_ context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
+func (s *Store) UpdateAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
+	return s.updateAgentCAS(ctx, workspaceID, agent, expectedVersion, false)
+}
+
+func (s *Store) RestoreAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
+	return s.updateAgentCAS(ctx, workspaceID, agent, expectedVersion, true)
+}
+
+func (s *Store) updateAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64, restore bool) (*agentsv1.Agent, error) {
 	if agent.GetAgentId() == "" {
 		return nil, configrepo.ErrMissingAgentID
 	}
@@ -187,6 +226,11 @@ func (s *Store) UpdateAgentCAS(_ context.Context, workspaceID string, agent *age
 	}
 	if s.runtimeNameTaken(workspaceID, agent.GetAgentId(), agent.GetName()) {
 		return nil, alreadyExists("agent", workspaceID, agent.GetName())
+	}
+	if restore {
+		if err := s.oneMoreAgent(ctx, workspaceID); err != nil {
+			return nil, err
+		}
 	}
 	stored := cloneAgent(agent)
 	stored.WorkspaceId = workspaceID
@@ -210,6 +254,45 @@ func (s *Store) DeleteAgent(_ context.Context, workspaceID, agentID string) erro
 	}
 	delete(bucket, agentID)
 	return nil
+}
+
+func (s *Store) CountAgents(_ context.Context, workspaceID string) (map[string]int64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]int64{}
+	for id := range s.agents {
+		if n := s.countAgents(id); n > 0 && (workspaceID == "" || workspaceID == id) {
+			out[id] = int64(n)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) PurgeDeletedAgents(_ context.Context, workspaceID string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var deleted []*agentsv1.Agent
+	for _, a := range s.agents[workspaceID] {
+		if configrepo.IsDeleted(a) {
+			deleted = append(deleted, a)
+		}
+	}
+	slices.SortFunc(deleted, func(a, b *agentsv1.Agent) int { // the last first
+		return cmp.Or(b.GetDeletedAt().AsTime().Compare(a.GetDeletedAt().AsTime()), cmp.Compare(a.GetAgentId(), b.GetAgentId()))
+	})
+	var purged []string
+	for _, a := range deleted[min(configrepo.DeletedAgentsKept, len(deleted)):] {
+		delete(s.agents[workspaceID], a.GetAgentId())
+		s.purged[[2]string{workspaceID, a.GetAgentId()}] = true
+		purged = append(purged, a.GetAgentId())
+	}
+	return purged, nil
+}
+
+func (s *Store) AgentIDPurged(_ context.Context, workspaceID, agentID string) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.purged[[2]string{workspaceID, agentID}], nil
 }
 
 // --- MCP Servers ---

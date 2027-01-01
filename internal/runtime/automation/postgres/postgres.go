@@ -16,6 +16,7 @@ import (
 	entrun "go.orx.me/apps/butter/internal/ent/automationrun"
 	entstep "go.orx.me/apps/butter/internal/ent/automationsteprun"
 	"go.orx.me/apps/butter/internal/postgres"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	"go.orx.me/apps/butter/internal/runtime/automation"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -112,9 +113,16 @@ func (r *DefinitionRepo) Create(ctx context.Context, a *agentsv1.Automation) err
 	if err != nil {
 		return err
 	}
-	err = r.client.Automation.Create().
-		SetWorkspaceID(a.GetWorkspaceId()).SetName(a.GetName()).SetVersion(uuid.NewString()).SetSpec(spec).
-		Exec(ctx)
+	workspaceID := a.GetWorkspaceId()
+	err = postgres.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		if err := tx.Automation.Create().
+			SetWorkspaceID(workspaceID).SetName(a.GetName()).SetVersion(uuid.NewString()).SetSpec(spec).
+			Exec(ctx); err != nil {
+			return err
+		}
+		return quotapostgres.Check(ctx, tx, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS, workspaceID,
+			tx.Automation.Query().Where(entdef.WorkspaceID(workspaceID)).Count)
+	})
 	if _, dup := postgres.UniqueViolation(err); dup {
 		return fmt.Errorf("automation %q already exists in workspace %q: %w", a.GetName(), a.GetWorkspaceId(), automation.ErrAutomationAlreadyExists)
 	}
@@ -122,6 +130,10 @@ func (r *DefinitionRepo) Create(ctx context.Context, a *agentsv1.Automation) err
 		return fmt.Errorf("create automation: %w", err)
 	}
 	return nil
+}
+
+func (r *DefinitionRepo) Count(ctx context.Context, workspaceID string) (map[string]int64, error) {
+	return postgres.CountByWorkspace(ctx, r.client, "automations", "true", workspaceID)
 }
 
 func (r *DefinitionRepo) update(ctx context.Context, a *agentsv1.Automation, change *ent.AutomationUpdate) (string, bool, error) {

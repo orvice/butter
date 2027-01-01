@@ -50,9 +50,16 @@ func (Workspace) Fields() []ent.Field {
 		field.String("name"),
 		field.String("slug").Unique().Annotations(byteOrder),
 		field.String("description"),
+		// The user whose limit it counts for. It is not in the Workspace message,
+		// which owners can write.
+		field.String("created_by").Default("").Immutable(),
 		field.Time("created_at").Immutable(),
 		field.Time("updated_at"),
 	}
+}
+
+func (Workspace) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("created_by")}
 }
 
 func (Workspace) Edges() []ent.Edge {
@@ -71,6 +78,8 @@ func (WorkspaceDeletion) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(), // of the workspace
 		field.Time("deleted_at").Immutable(),
+		// The user whose limit it still counts for, if any.
+		field.String("created_by").Default("").Immutable(),
 	}
 }
 

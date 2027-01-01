@@ -36,6 +36,7 @@ func Run(t *testing.T, factory func(t *testing.T) agentoprepo.Repository) {
 		{"OnlyTheHolderSaves", testOnlyTheHolderSaves},
 		{"ClaimingByState", testClaimingByState},
 		{"TiesAreOrderedByID", testTiesAreOrderedByID},
+		{"DeleteForAgent", testDeleteForAgent},
 	} {
 		t.Run(tc.name, func(t *testing.T) { tc.test(t, factory(t)) })
 	}
@@ -376,5 +377,25 @@ func testTiesAreOrderedByID(t *testing.T, r agentoprepo.Repository) {
 	}
 	if !slices.Equal(got, []string{"c", "b", "a", "B"}) {
 		t.Errorf("List = %q", got)
+	}
+}
+
+func testDeleteForAgent(t *testing.T, r agentoprepo.Repository) {
+	const failed = agentsv1.AgentOperationStatus_AGENT_OPERATION_STATUS_FAILED
+	again := op("3", "ws-a", failed, 3)
+	again.AgentId = "agent-1"
+	for _, o := range []*agentsv1.AgentOperation{op("1", "ws-a", failed, 1), op("2", "ws-a", failed, 2), again, op("1", "ws-b", failed, 1)} {
+		create(t, r, o)
+	}
+	for range 2 { // the second time there is nothing left
+		if err := r.DeleteForAgent(t.Context(), "ws-a", "agent-1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for ws, want := range map[string][]string{"ws-a": {"2"}, "ws-b": {"1"}} {
+		left, _, err := r.List(t.Context(), ws, 0, 0, "")
+		if err != nil || !slices.Equal(ids(left), want) {
+			t.Errorf("%s has %v, %v, want %v", ws, ids(left), err, want)
+		}
 	}
 }

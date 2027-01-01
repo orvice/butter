@@ -15,6 +15,8 @@ const (
 	FieldWorkspaceID = "workspace_id"
 	// FieldOperationID holds the string denoting the operation_id field in the database.
 	FieldOperationID = "operation_id"
+	// FieldAgentID holds the string denoting the agent_id field in the database.
+	FieldAgentID = "agent_id"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -34,6 +36,7 @@ var Columns = []string{
 	FieldID,
 	FieldWorkspaceID,
 	FieldOperationID,
+	FieldAgentID,
 	FieldStatus,
 	FieldCreatedAt,
 	FieldSpec,
@@ -52,6 +55,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultAgentID holds the default value on creation for the "agent_id" field.
+	DefaultAgentID string
 	// DefaultLeaseToken holds the default value on creation for the "lease_token" field.
 	DefaultLeaseToken string
 )
@@ -72,6 +77,11 @@ func ByWorkspaceID(opts ...sql.OrderTermOption) OrderOption {
 // ByOperationID orders the results by the operation_id field.
 func ByOperationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOperationID, opts...).ToFunc()
+}
+
+// ByAgentID orders the results by the agent_id field.
+func ByAgentID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAgentID, opts...).ToFunc()
 }
 
 // ByStatus orders the results by the status field.

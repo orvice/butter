@@ -8,6 +8,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
 	mcpoauthpostgres "go.orx.me/apps/butter/internal/repo/mcpoauth/postgres"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -83,5 +84,37 @@ func TestMigrationOfMCPConnections(t *testing.T) {
 		if c, err := connections.Get(t.Context(), "another", id); err != nil || c.ServerAddress != "" {
 			t.Errorf("a connection without a server = %+v, %v", c, err)
 		}
+	}
+}
+
+// Operations from before agent_id have to be found when their agent is purged.
+func TestMigrationOfAgentOperations(t *testing.T) {
+	db := pgtest.NewDB(t)
+	before, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := before.UpTo(t.Context(), 20270101153502); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"one", "two"} {
+		spec, err := postgres.EncodeSpec(&agentsv1.AgentOperation{Id: id, WorkspaceId: "ws", AgentId: "agent " + id, AgentName: `"agentId":"x"`, Error: "\x00", RequestJson: `{"agentId":"y"}`})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO agent_operations (workspace_id, operation_id, status, created_at, spec) VALUES ('ws', $1, 1, now(), $2)`, id, string(spec)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := postgres.Migrate(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	operations := agentoppostgres.New(postgres.NewClient(db))
+	if err := operations.DeleteForAgent(t.Context(), "ws", "agent one"); err != nil {
+		t.Fatal(err)
+	}
+	left, _, err := operations.List(t.Context(), "ws", 0, 0, "")
+	if err != nil || len(left) != 1 || left[0].GetId() != "two" {
+		t.Errorf("the operations left are %v, %v", left, err)
 	}
 }

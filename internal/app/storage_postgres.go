@@ -8,6 +8,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/ent"
 	"go.orx.me/apps/butter/internal/objectstore"
@@ -40,6 +41,7 @@ import (
 	planeprogresspostgres "go.orx.me/apps/butter/internal/repo/planeprogress/postgres"
 	planestateredis "go.orx.me/apps/butter/internal/repo/planestate/redis"
 	platformsettingpostgres "go.orx.me/apps/butter/internal/repo/platformsetting/postgres"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	repobindingpostgres "go.orx.me/apps/butter/internal/repo/repobinding/postgres"
 	repocachepostgres "go.orx.me/apps/butter/internal/repo/repocache/postgres"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
@@ -107,12 +109,14 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 	sessions := sessionpostgres.New(client, content.sessions)
 	cryptoKeys := cryptokeypostgres.New(client)
 	workspaces := workspacepostgres.New(client)
+	configs := configpostgres.New(client, secretbox.NewKeyring(cryptoKeys))
 	st := &storage{
 		sessions:               sessions,
 		userRepo:               authpostgres.New(client),
 		tokenRepo:              apitokenpostgres.New(client),
 		invRepo:                invocationpostgres.New(client).WithOwner(owner),
 		wsRepo:                 workspaces,
+		quotaRepo:              quotapostgres.New(client),
 		eraseRows:              workspaces.EraseWorkspace,
 		oauthRepo:              mcpoauthpostgres.New(client),
 		mcpGatewayRepo:         mcpgatewaypostgres.New(client),
@@ -163,6 +167,12 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		linearprocessingpostgres.CleanupTasks(),
 		automationpostgres.CleanupTasks(),
 		mcpoauthpostgres.CleanupTasks(),
-		[]postgres.CleanupTask{workspaces.CleanupTask(st.eraseWorkspace), configpostgres.New(client, secretbox.NewKeyring(cryptoKeys)).SealTask()},
+		[]postgres.CleanupTask{
+			workspaces.CleanupTask(st.eraseWorkspace),
+			configs.SealTask(),
+			configs.DeletedAgentsTask(func(ctx context.Context, workspaceID string) error {
+				return application.PurgeDeletedAgents(ctx, configs, st.agentOpRepo, workspaceID)
+			}),
+		},
 	)
 }

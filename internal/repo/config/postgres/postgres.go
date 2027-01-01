@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
@@ -13,8 +14,10 @@ import (
 	"go.orx.me/apps/butter/internal/ent"
 	entagent "go.orx.me/apps/butter/internal/ent/agent"
 	"go.orx.me/apps/butter/internal/ent/predicate"
+	entpurged "go.orx.me/apps/butter/internal/ent/purgedagentid"
 	"go.orx.me/apps/butter/internal/postgres"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -169,10 +172,14 @@ func (s *Store) ListAgentsAcrossWorkspaces(ctx context.Context) ([]*agentsv1.Age
 }
 
 func (s *Store) GetAgent(ctx context.Context, workspaceID, agentID string) (*agentsv1.Agent, error) {
+	return getAgent(ctx, s.client.Agent, workspaceID, agentID)
+}
+
+func getAgent(ctx context.Context, agents *ent.AgentClient, workspaceID, agentID string) (*agentsv1.Agent, error) {
 	if agentID == "" {
 		return nil, configrepo.ErrMissingAgentID
 	}
-	row, err := s.client.Agent.Query().Where(entagent.WorkspaceID(workspaceID), entagent.AgentID(agentID)).Only(ctx)
+	row, err := agents.Query().Where(entagent.WorkspaceID(workspaceID), entagent.AgentID(agentID)).Only(ctx)
 	if err != nil {
 		return nil, agentError(workspaceID, agentID, err)
 	}
@@ -190,26 +197,56 @@ func (s *Store) CreateAgent(ctx context.Context, workspaceID string, agent *agen
 	if err != nil {
 		return nil, agentError(workspaceID, id, err)
 	}
-	if err := s.client.Agent.Create().
-		SetWorkspaceID(workspaceID).SetAgentID(id).
-		SetName(clone.GetName()).SetVersion(clone.GetVersion()).SetSpec(spec).
-		Exec(ctx); err != nil {
+	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+		if err := tx.Agent.Create().
+			SetWorkspaceID(workspaceID).SetAgentID(id).
+			SetName(clone.GetName()).SetVersion(clone.GetVersion()).SetNillableDeletedAt(deletedAt(clone)).SetSpec(spec).
+			Exec(ctx); err != nil {
+			return err
+		}
+		return checkAgents(ctx, tx, workspaceID)
+	})
+	if err != nil {
 		return nil, agentError(workspaceID, id, err)
 	}
 	return clone, nil
 }
 
+// checkAgents refuses what the transaction did if the workspace has too many
+// agents now.
+func checkAgents(ctx context.Context, tx *ent.Tx, workspaceID string) error {
+	return quotapostgres.Check(ctx, tx, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS, workspaceID,
+		tx.Agent.Query().Where(entagent.WorkspaceID(workspaceID), entagent.DeletedAtIsNil()).Count)
+}
+
+// deletedAt is the value of the column for an agent.
+func deletedAt(agent *agentsv1.Agent) *time.Time {
+	if !configrepo.IsDeleted(agent) {
+		return nil
+	}
+	at := postgres.Now()
+	if agent.GetDeletedAt() != nil {
+		at = agent.GetDeletedAt().AsTime()
+	}
+	return &at
+}
+
 // replaceAgent stores clone over the agent with its ID that also matches
 // where, and reports whether there was one.
-func (s *Store) replaceAgent(ctx context.Context, workspaceID string, clone *agentsv1.Agent, where ...predicate.Agent) (bool, error) {
+func replaceAgent(ctx context.Context, agents *ent.AgentClient, workspaceID string, clone *agentsv1.Agent, where ...predicate.Agent) (bool, error) {
 	spec, err := postgres.EncodeSpec(clone)
 	if err != nil {
 		return false, agentError(workspaceID, clone.GetAgentId(), err)
 	}
-	n, err := s.client.Agent.Update().
+	update := agents.Update().
 		Where(entagent.WorkspaceID(workspaceID), entagent.AgentID(clone.GetAgentId())).Where(where...).
-		SetName(clone.GetName()).SetVersion(clone.GetVersion()).SetSpec(spec).
-		Save(ctx)
+		SetName(clone.GetName()).SetVersion(clone.GetVersion()).SetSpec(spec)
+	if at := deletedAt(clone); at != nil {
+		update.SetDeletedAt(*at)
+	} else {
+		update.ClearDeletedAt()
+	}
+	n, err := update.Save(ctx)
 	if err != nil {
 		return false, agentError(workspaceID, clone.GetAgentId(), err)
 	}
@@ -222,7 +259,7 @@ func (s *Store) UpdateAgent(ctx context.Context, workspaceID string, agent *agen
 	}
 	clone := proto.Clone(agent).(*agentsv1.Agent)
 	clone.WorkspaceId = workspaceID
-	found, err := s.replaceAgent(ctx, workspaceID, clone)
+	found, err := replaceAgent(ctx, s.client.Agent, workspaceID, clone)
 	if err != nil {
 		return nil, err
 	}
@@ -233,19 +270,37 @@ func (s *Store) UpdateAgent(ctx context.Context, workspaceID string, agent *agen
 }
 
 func (s *Store) UpdateAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
+	return updateAgentCAS(ctx, s.client.Agent, workspaceID, agent, expectedVersion)
+}
+
+func (s *Store) RestoreAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
+	var restored *agentsv1.Agent
+	err := postgres.WithTx(ctx, s.client, func(tx *ent.Tx) (err error) {
+		if restored, err = updateAgentCAS(ctx, tx.Agent, workspaceID, agent, expectedVersion); err != nil {
+			return err
+		}
+		return checkAgents(ctx, tx, workspaceID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return restored, nil
+}
+
+func updateAgentCAS(ctx context.Context, agents *ent.AgentClient, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
 	if agent.GetAgentId() == "" {
 		return nil, configrepo.ErrMissingAgentID
 	}
 	clone := proto.Clone(agent).(*agentsv1.Agent)
 	clone.WorkspaceId = workspaceID
 	clone.Version = expectedVersion + 1
-	found, err := s.replaceAgent(ctx, workspaceID, clone, entagent.Version(expectedVersion))
+	found, err := replaceAgent(ctx, agents, workspaceID, clone, entagent.Version(expectedVersion))
 	if err != nil {
 		return nil, err
 	}
 	if !found {
 		// Another version, or no agent at all.
-		if _, err := s.GetAgent(ctx, workspaceID, clone.GetAgentId()); err != nil {
+		if _, err := getAgent(ctx, agents, workspaceID, clone.GetAgentId()); err != nil {
 			return nil, err
 		}
 		return nil, configrepo.ErrVersionConflict
@@ -265,6 +320,14 @@ func (s *Store) DeleteAgent(ctx context.Context, workspaceID, agentID string) er
 		return agentError(workspaceID, agentID, err)
 	}
 	return nil
+}
+
+func (s *Store) CountAgents(ctx context.Context, workspaceID string) (map[string]int64, error) {
+	return postgres.CountByWorkspace(ctx, s.client, "agents", "deleted_at IS NULL", workspaceID)
+}
+
+func (s *Store) AgentIDPurged(ctx context.Context, workspaceID, agentID string) (bool, error) {
+	return s.client.PurgedAgentID.Query().Where(entpurged.WorkspaceID(workspaceID), entpurged.AgentID(agentID)).Exist(ctx)
 }
 
 // --- Global MCP servers: resources without a workspace ---

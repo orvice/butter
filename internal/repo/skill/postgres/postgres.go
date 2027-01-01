@@ -8,6 +8,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	entskill "go.orx.me/apps/butter/internal/ent/skill"
 	entresource "go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/postgres"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -112,6 +114,8 @@ func (s *Store) GetSkillMD(ctx context.Context, workspaceID, name string) (strin
 	return s.content.Get(ctx, skillrepo.ContentKey(workspaceID, name))
 }
 
+// Create uploads before it takes the lock of the limit, so that nobody who creates
+// a skill waits, with a database connection, for the upload of another.
 func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
 	now := postgres.Now()
 	spec, err := encodeSkill(sk, now)
@@ -123,7 +127,20 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 		if row, err = tx.Skill.Create().SetWorkspaceID(workspaceID).SetName(sk.GetName()).SetSpec(spec).SetCreatedAt(now).Save(ctx); err != nil {
 			return err
 		}
-		return s.content.Put(ctx, skillrepo.ContentKey(workspaceID, sk.GetName()), skillMD)
+		const resource = agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS
+		count := tx.Skill.Query().Where(entskill.WorkspaceID(workspaceID)).Count
+		if err := quotapostgres.Precheck(ctx, tx, workspaceID, resource, count); err != nil {
+			return err
+		}
+		key := skillrepo.ContentKey(workspaceID, sk.GetName())
+		if err := s.content.Put(ctx, key, skillMD); err != nil {
+			return err
+		}
+		if err := quotapostgres.Check(ctx, tx, workspaceID, resource, workspaceID, count); err != nil {
+			// Not after the transaction: another may have the name by then.
+			return errors.Join(err, s.content.Delete(ctx, []string{key}))
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, mapError(workspaceID, sk.GetName(), err)
@@ -177,6 +194,10 @@ func (s *Store) Delete(ctx context.Context, workspaceID, name string) error {
 		return mapError(workspaceID, name, err)
 	}
 	return nil
+}
+
+func (s *Store) Count(ctx context.Context, workspaceID string) (map[string]int64, error) {
+	return postgres.CountByWorkspace(ctx, s.client, "skills", "true", workspaceID)
 }
 
 func decodeResource(row *ent.SkillResource) (*agentsv1.SkillResource, error) {

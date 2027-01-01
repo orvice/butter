@@ -356,7 +356,13 @@ func (c *agentOperationCoordinator) setLifecycle(ctx context.Context, ws, agentI
 		} else {
 			updated.DeletedAt = nil
 		}
-		stored, err := c.agents.UpdateAgentCAS(ctx, ws, updated, prev.GetVersion())
+		// However a deleted agent comes back, it counts again: when it is restored,
+		// when that is retried, and when a retry completes its creation.
+		update := c.agents.UpdateAgentCAS
+		if configrepo.IsDeleted(prev) {
+			update = c.agents.RestoreAgentCAS
+		}
+		stored, err := update(ctx, ws, updated, prev.GetVersion())
 		if errors.Is(err, configrepo.ErrVersionConflict) {
 			continue
 		}
@@ -651,9 +657,41 @@ func (c *agentOperationCoordinator) deleteSteps(ws, agentID string) []sagaStep {
 				if err := c.setLifecycle(ctx, ws, agentID, agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETING); err != nil {
 					return nil, err
 				}
-				return nil, c.setLifecycle(ctx, ws, agentID, agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED)
+				if err := c.setLifecycle(ctx, ws, agentID, agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED); err != nil {
+					return nil, err
+				}
+				purgeAfterDeletion(ctx, c.agents, c.ops, ws)
+				return nil, nil
 			},
 		},
+	}
+}
+
+// PurgeDeletedAgents deletes all but the agents that were deleted last for good,
+// with their operations. Of each only its ID is kept (ADR-0006).
+func PurgeDeletedAgents(ctx context.Context, agents configrepo.AgentRepository, ops agentoprepo.Repository, workspaceID string) error {
+	purged, err := agents.PurgeDeletedAgents(ctx, workspaceID)
+	if err != nil {
+		return err
+	}
+	if len(purged) > 0 {
+		log.FromContext(ctx).Info("purged deleted agents", "workspace_id", workspaceID, "agent_ids", purged)
+	}
+	if ops == nil {
+		return nil
+	}
+	var errs []error
+	for _, agentID := range purged {
+		errs = append(errs, ops.DeleteForAgent(ctx, workspaceID, agentID))
+	}
+	return errors.Join(errs...)
+}
+
+// purgeAfterDeletion makes room for the agent that was just deleted. That agent is
+// deleted whatever comes of it, and a later deletion, or the janitor, goes on.
+func purgeAfterDeletion(ctx context.Context, agents configrepo.AgentRepository, ops agentoprepo.Repository, workspaceID string) {
+	if err := PurgeDeletedAgents(context.WithoutCancel(ctx), agents, ops, workspaceID); err != nil {
+		log.FromContext(ctx).Warn("deleted agents could not be purged", "workspace_id", workspaceID, "err", err)
 	}
 }
 

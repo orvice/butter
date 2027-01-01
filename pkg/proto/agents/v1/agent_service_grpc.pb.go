@@ -51,6 +51,8 @@ const (
 type AgentServiceClient interface {
 	ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error)
 	GetAgent(ctx context.Context, in *GetAgentRequest, opts ...grpc.CallOption) (*GetAgentResponse, error)
+	// resource_exhausted with a QuotaExceeded detail when the workspace has as many
+	// agents as it may. RestoreAgent and RetryAgentOperation are limited, too.
 	CreateAgent(ctx context.Context, in *CreateAgentRequest, opts ...grpc.CallOption) (*CreateAgentResponse, error)
 	UpdateAgent(ctx context.Context, in *UpdateAgentRequest, opts ...grpc.CallOption) (*UpdateAgentResponse, error)
 	DeleteAgent(ctx context.Context, in *DeleteAgentRequest, opts ...grpc.CallOption) (*DeleteAgentResponse, error)
@@ -377,6 +379,8 @@ func (c *agentServiceClient) RetryAgentOperation(ctx context.Context, in *RetryA
 type AgentServiceServer interface {
 	ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error)
 	GetAgent(context.Context, *GetAgentRequest) (*GetAgentResponse, error)
+	// resource_exhausted with a QuotaExceeded detail when the workspace has as many
+	// agents as it may. RestoreAgent and RetryAgentOperation are limited, too.
 	CreateAgent(context.Context, *CreateAgentRequest) (*CreateAgentResponse, error)
 	UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error)
 	DeleteAgent(context.Context, *DeleteAgentRequest) (*DeleteAgentResponse, error)

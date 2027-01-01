@@ -47,6 +47,7 @@ import (
 	planeprocessingrepo "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	planesettingrepo "go.orx.me/apps/butter/internal/repo/planesetting"
 	planestaterepo "go.orx.me/apps/butter/internal/repo/planestate"
+	quotarepo "go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/repo/redisonce"
 	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
 	"go.orx.me/apps/butter/internal/repo/repocache"
@@ -93,6 +94,7 @@ type BootstrapResult struct {
 	APITokenRepo           apitoken.Repository
 	InvocationRepo         invocation.Repository
 	WorkspaceRepo          workspacerepo.Repository
+	QuotaRepo              quotarepo.Repository
 	MCPOAuthRepo           mcpoauthrepo.Repository
 	MCPGatewayRepo         mcpgatewayrepo.Repository
 	MCPOAuthSvc            *mcpoauth.Service
@@ -402,6 +404,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		APITokenRepo:           st.tokenRepo,
 		InvocationRepo:         st.invRepo,
 		WorkspaceRepo:          st.wsRepo,
+		QuotaRepo:              st.quotaRepo,
 		MCPOAuthRepo:           st.oauthRepo,
 		MCPGatewayRepo:         st.mcpGatewayRepo,
 		MCPOAuthSvc:            oauthSvc,

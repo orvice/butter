@@ -40,6 +40,7 @@ import (
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	"go.orx.me/apps/butter/internal/telegramsend"
 	"go.orx.me/apps/butter/internal/transport/connectx"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
 )
 
@@ -83,6 +84,7 @@ type Handlers struct {
 	tgProcessingSvcServer    *application.TelegramProcessingServiceServer
 	linearAppSvcServer       *application.LinearAppServiceServer
 	linearAdminSvcServer     *application.LinearAdminServiceServer
+	quotaSvcServer           *application.QuotaServiceServer
 	linearProcSvcServer      *application.LinearProcessingServiceServer
 	planeAppSvcServer        *application.PlaneAppServiceServer
 	planeReceiver            *planeReceiverHolder
@@ -703,6 +705,14 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	// Wire the Agent lifecycle Saga (issue #218): the durable operation store
 	// and the Git content seam (satisfied by the repo-binding service). Only
 	// when both are present does CreateAgent/DeleteAgent take the Saga path.
+	if result.QuotaRepo != nil {
+		h.configStore.SetLimits(result.QuotaRepo)
+		h.quotaSvcServer.SetRepos(result.QuotaRepo, result.WorkspaceRepo, map[agentsv1.QuotaResource]application.CountByWorkspace{
+			agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS:      h.configStore.CountAgents,
+			agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS: result.AutomationDefRepo.Count,
+			agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS:      result.SkillRepo.Count,
+		})
+	}
 	if result.AgentOperationRepo != nil {
 		h.agentSvcServer.SetOperationRepo(result.AgentOperationRepo)
 	}
@@ -910,6 +920,9 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	linearAppConnectPath, linearAppConnectHandler := agentsv1connect.NewLinearAppServiceHandler(linearAppSvcServer, connectOpts...)
 	linearAdminSvcServer := application.NewLinearAdminServiceServer(nil)
 	linearAdminConnectPath, linearAdminConnectHandler := agentsv1connect.NewLinearAdminServiceHandler(linearAdminSvcServer, connectOpts...)
+	quotaSvcServer := application.NewQuotaServiceServer()
+	quotaConnectPath, quotaConnectHandler := agentsv1connect.NewQuotaServiceHandler(quotaSvcServer, connectOpts...)
+	quotaAdminConnectPath, quotaAdminConnectHandler := agentsv1connect.NewQuotaAdminServiceHandler(quotaSvcServer, connectOpts...)
 	linearProcSvcServer := application.NewLinearProcessingServiceServer(nil)
 	linearProcConnectPath, linearProcConnectHandler := agentsv1connect.NewLinearProcessingServiceHandler(linearProcSvcServer, connectOpts...)
 	planeAppSvcServer := application.NewPlaneAppServiceServer(nil)
@@ -958,6 +971,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		tgProcessingSvcServer:    tgProcessingSvcServer,
 		linearAppSvcServer:       linearAppSvcServer,
 		linearAdminSvcServer:     linearAdminSvcServer,
+		quotaSvcServer:           quotaSvcServer,
 		linearProcSvcServer:      linearProcSvcServer,
 		planeAppSvcServer:        planeAppSvcServer,
 		planeReceiver:            &planeReceiverHolder{},
@@ -1023,6 +1037,8 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+tgProcessingConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgProcessingConnectHandler)))
 		r.Any("/api"+linearAppConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearAppConnectHandler)))
 		r.Any("/api"+linearAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearAdminConnectHandler)))
+		r.Any("/api"+quotaConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", quotaConnectHandler)))
+		r.Any("/api"+quotaAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", quotaAdminConnectHandler)))
 		r.Any("/api"+linearProcConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearProcConnectHandler)))
 		r.Any("/api"+planeAppConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", planeAppConnectHandler)))
 		r.Any("/api"+planeAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", planeAdminConnectHandler)))

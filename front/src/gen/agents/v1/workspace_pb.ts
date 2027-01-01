@@ -498,7 +498,9 @@ export const WorkspaceService: GenService<{
   },
   /**
    * CreateWorkspace creates a new workspace. The caller is added as the
-   * initial owner.
+   * initial owner. Without a user only global admins can call it: API tokens
+   * cannot. resource_exhausted with a QuotaExceeded detail when the user has
+   * created as many as allowed, which does not apply to global admins.
    *
    * @generated from rpc agents.v1.WorkspaceService.CreateWorkspace
    */

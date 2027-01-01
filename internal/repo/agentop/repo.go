@@ -89,4 +89,9 @@ type Repository interface {
 	// filtered by status (UNSPECIFIED returns all), with opaque-token
 	// pagination.
 	List(ctx context.Context, workspaceID string, status agentsv1.AgentOperationStatus, pageSize int32, pageToken string) ([]*agentsv1.AgentOperation, string, error)
+
+	// DeleteForAgent deletes the operations of an agent that is gone for good.
+	// They hold its configuration, and retrying one would act on a new agent with
+	// the same ID.
+	DeleteForAgent(ctx context.Context, workspaceID, agentID string) error
 }
