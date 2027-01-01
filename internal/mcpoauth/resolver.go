@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"butterfly.orx.me/core/log"
 	"golang.org/x/oauth2"
 
+	"go.orx.me/apps/butter/internal/mcphttp"
 	"go.orx.me/apps/butter/internal/netguard"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
@@ -31,7 +31,6 @@ const (
 type Resolver struct {
 	repo   repo.Repository
 	config ConfigProvider
-	client *http.Client
 	guard  sessionguard.Guard
 }
 
@@ -41,7 +40,6 @@ func NewResolver(connectionRepo repo.Repository, config ConfigProvider) *Resolve
 	return &Resolver{
 		repo:   connectionRepo,
 		config: config,
-		client: netguard.Client(defaultDiscoveryTimeout),
 		guard:  sessionguard.NewMemory(),
 	}
 }
@@ -50,16 +48,12 @@ func NewResolver(connectionRepo repo.Repository, config ConfigProvider) *Resolve
 // token of a connection.
 func (r *Resolver) SetRefreshGuard(guard sessionguard.Guard) { r.guard = guard }
 
+// HTTPClientForMCP returns a client that authenticates to srv, and to nobody else.
 func (r *Resolver) HTTPClientForMCP(ctx context.Context, srv *agentsv1.MCPServer) (*http.Client, error) {
 	authType := AuthType(srv)
 	switch authType {
-	case agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_NONE:
-		if len(srv.GetHeaders()) == 0 {
-			return nil, nil
-		}
-		return staticHeaderClient(srv.GetHeaders()), nil
-	case agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_STATIC_HEADERS:
-		return staticHeaderClient(srv.GetHeaders()), nil
+	case agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_NONE, agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_STATIC_HEADERS:
+		return mcphttp.Client(srv, mcphttp.WithHeaders(srv.GetHeaders(), netguard.Transport)), nil
 	case agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_OAUTH2:
 		if r == nil || r.repo == nil {
 			return nil, fmt.Errorf("mcp oauth resolver is not configured")
@@ -67,26 +61,24 @@ func (r *Resolver) HTTPClientForMCP(ctx context.Context, srv *agentsv1.MCPServer
 		if srv.GetWorkspaceId() == "" || srv.GetId() == "" {
 			return nil, fmt.Errorf("oauth2 mcp server requires workspace_id and id")
 		}
-		return &http.Client{
-			Transport: &oauthTransport{
-				base:    netguard.Transport,
-				headers: srv.GetHeaders(),
-				source:  r.tokenSource(ctx, srv.GetWorkspaceId(), srv.GetId()),
-			},
-		}, nil
+		// The token comes last, so that no header takes its place.
+		return mcphttp.Client(srv, mcphttp.WithHeaders(srv.GetHeaders(), &oauthTransport{
+			base:   netguard.Transport,
+			source: r.tokenSource(ctx, srv),
+		})), nil
 	default:
 		return nil, fmt.Errorf("unsupported mcp auth type %v", authType)
 	}
 }
 
-func (r *Resolver) tokenSource(ctx context.Context, workspaceID, serverID string) *persistentTokenSource {
+func (r *Resolver) tokenSource(ctx context.Context, srv *agentsv1.MCPServer) *persistentTokenSource {
 	return &persistentTokenSource{
 		repo:        r.repo,
 		config:      r.config,
-		httpClient:  r.client,
 		guard:       r.guard,
-		workspaceID: workspaceID,
-		serverID:    serverID,
+		workspaceID: srv.GetWorkspaceId(),
+		serverID:    srv.GetId(),
+		address:     netguard.AddressOf(srv.GetUrl()),
 		now:         func() time.Time { return time.Now().UTC() },
 		baseCtx:     ctx,
 	}
@@ -95,10 +87,10 @@ func (r *Resolver) tokenSource(ctx context.Context, workspaceID, serverID string
 type persistentTokenSource struct {
 	repo        repo.Repository
 	config      ConfigProvider
-	httpClient  *http.Client
 	guard       sessionguard.Guard
 	workspaceID string
 	serverID    string
+	address     netguard.Address // where the token is going to be sent
 	now         func() time.Time
 	baseCtx     context.Context
 }
@@ -170,6 +162,9 @@ func (s *persistentTokenSource) read(ctx context.Context) (credentials, error) {
 	if err != nil || conn.State != agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED {
 		return credentials{}, errors.New("mcp oauth connection requires authorization")
 	}
+	if !isFor(conn, s.address) {
+		return credentials{}, errMoved
+	}
 	cfg := Config{}
 	if s.config != nil {
 		cfg = s.config()
@@ -228,7 +223,7 @@ func (s *persistentTokenSource) refresh(ctx context.Context) (string, error) {
 	// Given the access token as well, oauth2 would hand it back until ten seconds
 	// before it expires.
 	refreshed, err := oauthCfg.TokenSource(
-		context.WithValue(ctx, oauth2.HTTPClient, s.httpClient),
+		context.WithValue(ctx, oauth2.HTTPClient, tokenClient(conn.TokenURL)),
 		&oauth2.Token{RefreshToken: stored.token.RefreshToken},
 	).Token()
 	if err != nil {
@@ -321,9 +316,8 @@ func (s *persistentTokenSource) markReauth(ctx context.Context, conn *repo.Conne
 }
 
 type oauthTransport struct {
-	base    http.RoundTripper
-	headers map[string]string
-	source  *persistentTokenSource
+	base   http.RoundTripper
+	source *persistentTokenSource
 }
 
 func (t *oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -332,42 +326,7 @@ func (t *oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	clone := req.Clone(req.Context())
-	for k, v := range t.headers {
-		if strings.EqualFold(k, "Authorization") {
-			continue
-		}
-		clone.Header.Set(k, v)
-	}
 	clone.Header.Set("Authorization", "Bearer "+token)
-	base := t.base
-	if base == nil {
-		base = netguard.Transport
-	}
-	return base.RoundTrip(clone)
-}
-
-func staticHeaderClient(headers map[string]string) *http.Client {
-	if len(headers) == 0 {
-		return nil
-	}
-	return &http.Client{
-		Transport: &staticHeaderTransport{
-			base:    netguard.Transport,
-			headers: headers,
-		},
-	}
-}
-
-type staticHeaderTransport struct {
-	base    http.RoundTripper
-	headers map[string]string
-}
-
-func (t *staticHeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	clone := req.Clone(req.Context())
-	for k, v := range t.headers {
-		clone.Header.Set(k, v)
-	}
 	base := t.base
 	if base == nil {
 		base = netguard.Transport

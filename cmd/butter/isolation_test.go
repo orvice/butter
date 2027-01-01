@@ -629,7 +629,7 @@ func (p *party) receive(t *testing.T, db *sql.DB) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
 	check(t, agentoppostgres.New(client).Create(ctx, p.workspace, &agentsv1.AgentOperation{WorkspaceId: p.workspace, Id: p.ids["operation"], AgentId: p.ids["agent"], RequestJson: mark, Status: agentsv1.AgentOperationStatus_AGENT_OPERATION_STATUS_FAILED}))
-	_, err := configpostgres.New(client).CreateChannel(ctx, p.workspace, &agentsv1.AgentChannel{Name: p.ids["channel"], AgentId: p.ids["agent"], Metadata: map[string]string{"note": mark}})
+	_, err := configpostgres.New(client, nil).CreateChannel(ctx, p.workspace, &agentsv1.AgentChannel{Name: p.ids["channel"], AgentId: p.ids["agent"], Metadata: map[string]string{"note": mark}})
 	check(t, err)
 
 	telegram := telegrampostgres.New(client)

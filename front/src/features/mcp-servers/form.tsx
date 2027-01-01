@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { z } from 'zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { hidesCredentials, type KeptCredentials } from '@/api/mcp-servers'
 import type { MCPServer, MCPServerAuthType, MCPServerTransport } from '@/types/api'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -11,8 +13,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageActions } from '@/components/butter/page-parts'
 import {
+  HIDDEN_PLACEHOLDER,
   HeadersEditor,
   entriesToRecord,
+  isKept,
   recordToEntries,
   type HeaderEntry,
 } from './headers-editor'
@@ -44,7 +48,7 @@ type MCPServerFormProps = {
   loading?: boolean
   submitLabel: string
   onCancel: () => void
-  onSubmit: (server: MCPServer) => void
+  onSubmit: (server: MCPServer, kept: KeptCredentials) => void
 }
 
 function isRemoteTransport(t: string): boolean {
@@ -63,31 +67,46 @@ export function MCPServerForm({
   onSubmit,
 }: MCPServerFormProps) {
   const isEdit = mode === 'edit'
+  // The server as it was when the form was opened. What arrives later belongs to
+  // values that the form does not show.
+  const [stored] = useState(initialValue)
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: formValuesFromServer(initialValue),
+    defaultValues: formValuesFromServer(stored),
   })
 
   const authType = useWatch({ control: form.control, name: 'auth_type' }) ?? 'MCP_SERVER_AUTH_TYPE_NONE'
   const registrationMode = useWatch({ control: form.control, name: 'oauth_registration_mode' }) ?? 'preconfigured'
-  const initialHeaders = useMemo(() => recordToEntries(initialValue?.headers), [initialValue])
-  const [headersDraft, setHeadersDraft] = useState<HeaderEntry[] | null>(null)
-  const headers = headersDraft ?? initialHeaders
+  const hidden = hidesCredentials(stored)
+  const [headers, setHeaders] = useState<HeaderEntry[]>(() => recordToEntries(stored?.headers, hidden))
+  const [removesSecret, setRemovesSecret] = useState(false)
+  // A secret belongs to its client, and only a client with an ID can have one.
+  const storedClientID = stored?.auth?.oauth2?.client_id
+  const clientID = useWatch({ control: form.control, name: 'oauth_client_id' })
+  const hidesSecret = hidden && !!storedClientID && clientID?.trim() === storedClientID
 
   function handleSubmit(values: FormValues) {
     const remote = isRemoteTransport(values.transport)
     const timeoutSeconds = Number(values.timeout_seconds || 0)
     const auth = remote ? buildAuth(values) : undefined
-    onSubmit({
-      id: values.id,
-      name: values.name,
-      transport: values.transport as MCPServerTransport,
-      url: values.url,
-      headers: remote && authType === 'MCP_SERVER_AUTH_TYPE_STATIC_HEADERS' ? entriesToRecord(headers) : undefined,
-      timeout_seconds: timeoutSeconds > 0 ? timeoutSeconds : undefined,
-      eager_tools: splitToolNames(values.eager_tools),
-      auth,
-    })
+    onSubmit(
+      {
+        ...stored,
+        id: values.id,
+        name: values.name,
+        transport: values.transport as MCPServerTransport,
+        url: values.url,
+        headers: entriesToRecord(headers.filter((h) => !isKept(h))),
+        timeout_seconds: timeoutSeconds > 0 ? timeoutSeconds : undefined,
+        eager_tools: splitToolNames(values.eager_tools),
+        auth,
+      },
+      {
+        header_keys: headers.filter(isKept).map((h) => h.key),
+        client_secret:
+          hidesSecret && !removesSecret && !!auth?.oauth2?.client_id && !auth.oauth2.client_secret,
+      }
+    )
   }
 
   return (
@@ -171,7 +190,14 @@ export function MCPServerForm({
                       <FormItem><FormLabel>Client ID</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={form.control} name='oauth_client_secret' render={({ field }) => (
-                      <FormItem><FormLabel>Client Secret</FormLabel><FormControl><Input type='password' autoComplete='new-password' {...field} /></FormControl></FormItem>
+                      <FormItem><FormLabel>Client Secret</FormLabel><FormControl><Input type='password' autoComplete='new-password' placeholder={hidesSecret && !removesSecret ? HIDDEN_PLACEHOLDER : undefined} {...field} /></FormControl>
+                        {hidesSecret && (
+                          <label className='flex items-center gap-2 text-sm text-muted-foreground'>
+                            <Checkbox checked={removesSecret} onCheckedChange={(checked) => setRemovesSecret(checked === true)} />
+                            Remove the stored secret
+                          </label>
+                        )}
+                      </FormItem>
                     )} />
                   </>
                 )}
@@ -197,11 +223,8 @@ export function MCPServerForm({
             )}
             <div className='space-y-2'>
               <FormLabel>Headers</FormLabel>
-              {authType === 'MCP_SERVER_AUTH_TYPE_STATIC_HEADERS' ? (
-                <HeadersEditor value={headers} onChange={setHeadersDraft} />
-              ) : (
-                <p className='text-sm text-muted-foreground'>Static headers are only sent when static header auth is selected.</p>
-              )}
+              <HeadersEditor value={headers} onChange={setHeaders} />
+              <p className='text-sm text-muted-foreground'>Sent with every request, whatever the authentication.</p>
             </div>
             <FormField control={form.control} name='timeout_seconds' render={({ field }) => (
               <FormItem>

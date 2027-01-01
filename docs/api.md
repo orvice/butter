@@ -1684,7 +1684,7 @@ membership or global admin status.
 |------|--------|
 | `workspace_info` | Current workspace |
 | `list_agents`, `get_agent` | Configured agents and agent details |
-| `list_mcp_servers` | Configured external MCP servers with credentials redacted |
+| `list_mcp_servers` | Configured external MCP servers with credentials redacted; `url` is the address only, without path and query |
 | `list_automations` | Names, enabled states, and trigger types of automation definitions |
 | `get_automation` | One automation definition and its opaque `version` |
 | `list_automation_runs`, `get_automation_run` | Runs (newest first) and one run with each step's status; the run id is the same one Dashboard and the mobile app show |
@@ -2473,7 +2473,7 @@ replayed; clients must call `RetryAgentOperation` explicitly.
 | `model` | string | Model alias, actual model name, or `group:<group_id>` (LLM agents; validated on write) |
 | `instruction` | string | Agent behavior instruction |
 | `global_instruction` | string | Root-level instruction for entire agent tree |
-| `mcp_servers` | MCPServer[] | Inline MCP server configs |
+| `mcp_servers` | MCPServer[] | Inline MCP server configs. They belong to the agent's workspace, whatever their `workspace_id` says |
 | `mcp_server_ids` | string[] | References to shared MCP servers |
 | `mcp_code_mode` | bool | MCP Code Mode: offer the agent's MCP tools through one `codemode` tool (a sandboxed JavaScript snippet that discovers and calls them) instead of one tool each. LLM agents only; rejected on PI and CURSOR agents. See `docs/app.md` §3 |
 | `mcp_tool_search` | bool | MCP Tool Search (lazy loading), default `false`: declare only each MCP server's `eager_tools` plus ADK's `search_tools` on the first turn; discovered tools become native from the next model step. Mutually exclusive with `mcp_code_mode`; LLM agents only, rejected on PI and CURSOR agents. See `docs/app.md` §3 |
@@ -2948,7 +2948,7 @@ POST /api/agents.v1.MCPServerService/UpdateMCPServer
 |-------|------|-------------|
 | `mcp_server` | MCPServer | MCP server to update (whole-object replacement) |
 
-The request is whole-object replacement and carries only `mcp_server`: a header or client secret that the message omits is deleted. An installed Workspace preset is returned with its headers redacted (`***`) and its client secret empty, so a client must not send that view back through this call; it uses [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials) instead. The request shape is unchanged, so every existing client (the Web console) behaves exactly as before.
+The request is whole-object replacement and carries only `mcp_server`: a header or client secret that the message omits is deleted. An installed Workspace preset is returned with its headers redacted (`***`) and its client secret empty, so a client must not send that view back through this call; it uses [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials) instead. A header or client secret of `***` is refused with `InvalidArgument`, by every call of `MCPServerService` and `GlobalMCPServerService` that stores a server. So are two header names that differ only in upper and lower case.
 
 **Response:**
 
@@ -2970,9 +2970,9 @@ Like `UpdateMCPServer`, but names the stored credentials the message does not ca
 |-------|------|-------------|
 | `mcp_server` | MCPServer | MCP server to update (whole-object replacement apart from the kept credentials) |
 | `keep_header_keys` | string[] | Names of stored headers to keep when `mcp_server.headers` does not carry them. Each must be stored, and none may also be given a value in `headers`; otherwise the call is `InvalidArgument`. |
-| `keep_oauth_client_secret` | bool | Keep the stored OAuth client secret when `mcp_server.auth.oauth2.client_secret` is empty. Requires OAuth 2.0, an empty `client_secret` in the message and the same `client_id` as the stored one, otherwise `InvalidArgument`. |
+| `keep_oauth_client_secret` | bool | Keep the stored OAuth client secret when `mcp_server.auth.oauth2.client_secret` is empty. Requires OAuth 2.0, an empty `client_secret` in the message and the same `client_id`, `token_url`, `authorization_url`, `authorization_server_url` and `resource_metadata_url` as the stored ones, otherwise `InvalidArgument`. |
 
-Keep is never inferred from a mask or an empty value. The preset marker (`metadata["butter.global_mcp_preset_id"]`) is taken from the stored record, so an edit can neither strip nor forge it. The response is always redacted like a read.
+Neither can be kept when the server's [address](#mcpserver-object) changes, other than from `http` to `https` on the same host: the call is `InvalidArgument`, and the credentials have to be given again. Keep is never inferred from a mask or an empty value. The preset marker (`metadata["butter.global_mcp_preset_id"]`) is taken from the stored record, so an edit can neither strip nor forge it. The response is always redacted like a read.
 
 **Response:**
 
@@ -2993,6 +2993,8 @@ POST /api/agents.v1.MCPServerService/DeleteMCPServer
 | `id` | string | MCP server ID to delete |
 
 **Response:** `{}`
+
+The server's OAuth connection is deleted with it. If the call fails, for example because an agent still uses the server, both stay.
 
 #### GetMCPServerStatus
 
@@ -3079,16 +3081,21 @@ good for one attempt within ten minutes; after a failed one, start again.
 POST /api/agents.v1.MCPServerService/GetMCPServerOAuthStatus
 ```
 
-**Request:** `{ "mcp_server_id": "<server-id>" }`
+**Request:** `{ "server_id": "<server-id>" }`
 
 **Response:** `{ "status": MCPOAuthConnectionStatus }`
 
 | MCPOAuthConnectionStatus | Type | Description |
 |-------|------|-------------|
 | `server_id` | string | |
-| `connected` | bool | Whether a valid token is stored |
-| `expires_at` | timestamp | Token expiry if known |
+| `state` | enum | `MCPO_AUTH_CONNECTION_STATE_DISCONNECTED`, `_CONNECTED`, `_REAUTHORIZATION_REQUIRED`, `_ERROR` |
 | `detail` | string | Error or status message |
+| `scopes` | string[] | Scopes the token was asked for |
+| `connected_at` | timestamp | When the user authorized the server |
+| `expires_at` | timestamp | Token expiry if known |
+| `checked_at` | timestamp | |
+
+A connection is for the [address](#mcpserver-object) the server had when the user authorized it. At another one, other than the same host with `https` instead of `http`, the state is `MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED`, and no token is sent there until somebody authorizes again.
 
 #### DisconnectMCPServerOAuth
 
@@ -3098,7 +3105,7 @@ POST /api/agents.v1.MCPServerService/DisconnectMCPServerOAuth
 
 Revokes and deletes the stored OAuth token for the server.
 
-**Request:** `{ "mcp_server_id": "<server-id>" }`
+**Request:** `{ "server_id": "<server-id>" }`
 
 **Response:** `{}`
 
@@ -3117,6 +3124,10 @@ Revokes and deletes the stored OAuth token for the server.
 | `eager_tools` | string[] | Tools (by the name the server reports) an agent with `mcp_tool_search` declares on the first turn; the rest are found with `search_tools`. Ignored while `mcp_tool_search` is off; entries must not be empty |
 | `metadata` | map\<string,string\> | Custom metadata |
 | `workspace_id` | string | Owning workspace |
+
+The **address** of a server is the scheme, host and port of its `url`. Headers and OAuth tokens are sent there and nowhere else: Butter does not follow a redirect, or the message endpoint of an SSE server, to another address, except from `http` to `https` on the same host. Enter the address where the server really is. Errors (`MCPServerStatus.detail`, `ListMCPToolsResponse.errors`, failed tool calls) show the address instead of the `url`, which can have a key in its path or query; what a tool itself answers is passed on as it is. Unless `auth.oauth2.resource` is set, the authorization server is told the `url` without user information and query as the resource, so a key belongs in the query or a header rather than in the path.
+
+With the PostgreSQL backend, `url`, `headers`, `auth.oauth2.client_secret` and `auth.oauth2.resource` are stored encrypted. Those of the servers in an agent's own `mcp_servers` are not yet; refer to a server by `mcp_server_ids` instead. Should they become unreadable because the key is lost, the server is returned without them, its status says so, and they have to be entered again.
 
 ---
 

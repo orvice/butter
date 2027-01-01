@@ -1875,13 +1875,17 @@ export const UpdateMCPServerResponseSchema: GenMessage<UpdateMCPServerResponse> 
  *
  * Reads of a server installed from a global preset hide header values and the
  * OAuth client secret, so a whole-object UpdateMCPServer built from such a read
- * overwrites them with the masks. This is a separate method, not extra fields
+ * is refused, or deletes the secret. This is a separate method, not extra fields
  * on UpdateMCPServerRequest, on purpose: a server that predates it answers an
  * unknown method with Unimplemented, which a client can tell apart before
  * anything is stored, whereas an older UpdateMCPServer silently ignores unknown
  * fields and would delete every credential the client left out. A client that
  * needs to keep credentials must call this method and must not fall back to
  * UpdateMCPServer when it is Unimplemented.
+ *
+ * Kept credentials go where they went before: they cannot be kept when the
+ * address of the server (the scheme, host and port of its URL) changes, other
+ * than from http to https.
  *
  * @generated from message agents.v1.UpdateMCPServerKeepingCredentialsRequest
  */
@@ -1906,8 +1910,9 @@ export type UpdateMCPServerKeepingCredentialsRequest = Message<"agents.v1.Update
 
   /**
    * Keeps the stored OAuth client secret. Requires oauth2 auth, the same
-   * client_id as the stored server (a secret belongs to its client) and an empty
-   * client_secret in mcp_server.
+   * client_id as the stored server (a secret belongs to its client), the same
+   * token_url, authorization_url, authorization_server_url and
+   * resource_metadata_url, and an empty client_secret in mcp_server.
    *
    * @generated from field: bool keep_oauth_client_secret = 3;
    */

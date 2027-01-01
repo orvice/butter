@@ -216,6 +216,7 @@ func TestResolverInjectsBearerAndPersistsRotatedRefreshToken(t *testing.T) {
 	if err := store.Save(context.Background(), &repo.Connection{
 		WorkspaceID:    "ws",
 		ServerID:       "srv",
+		ServerAddress:  target.URL,
 		State:          agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED,
 		ClientID:       "client",
 		TokenURL:       authServer.URL,
@@ -281,6 +282,7 @@ func TestResolverMarksReauthorizationRequiredOnRefreshFailure(t *testing.T) {
 	if err := store.Save(context.Background(), &repo.Connection{
 		WorkspaceID:    "ws",
 		ServerID:       "srv",
+		ServerAddress:  "http://127.0.0.1",
 		State:          agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED,
 		ClientID:       "client",
 		TokenURL:       authServer.URL,
@@ -292,6 +294,7 @@ func TestResolverMarksReauthorizationRequiredOnRefreshFailure(t *testing.T) {
 	client, err := resolver.HTTPClientForMCP(context.Background(), &agentsv1.MCPServer{
 		Id:          "srv",
 		WorkspaceId: "ws",
+		Url:         "http://127.0.0.1/",
 		Auth:        &agentsv1.MCPServerAuth{Type: agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_OAUTH2},
 	})
 	if err != nil {
@@ -320,6 +323,7 @@ func TestResolverPreservesStaticHeaders(t *testing.T) {
 	defer target.Close()
 	resolver := NewResolver(nil, nil)
 	client, err := resolver.HTTPClientForMCP(context.Background(), &agentsv1.MCPServer{
+		Url:     target.URL,
 		Headers: map[string]string{"X-Test": "ok"},
 		Auth:    &agentsv1.MCPServerAuth{Type: agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_STATIC_HEADERS},
 	})

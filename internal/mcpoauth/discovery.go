@@ -49,7 +49,7 @@ func Discover(ctx context.Context, client *http.Client, srv *agentsv1.MCPServer,
 	}
 	resource := strings.TrimSpace(oauth.GetResource())
 	if resource == "" {
-		resource = strings.TrimSpace(srv.GetUrl())
+		resource = resourceOf(srv.GetUrl())
 	}
 	if err := validateEndpointURL(resource, allowInsecureHTTP); err != nil {
 		return nil, fmt.Errorf("resource: %w", err)
@@ -166,6 +166,17 @@ func fetchJSON[T any](ctx context.Context, client *http.Client, raw string, allo
 		return nil, fmt.Errorf("decode %s: %w", raw, err)
 	}
 	return &out, nil
+}
+
+// resourceOf returns what identifies the server at raw to an authorization server.
+// User information and a query can be keys, and are for the server alone.
+func resourceOf(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	u.User, u.RawQuery, u.ForceQuery, u.Fragment, u.RawFragment = nil, "", false, "", ""
+	return u.String()
 }
 
 func protectedResourceMetadataURL(raw string) string {

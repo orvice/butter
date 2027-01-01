@@ -8580,18 +8580,20 @@ func (m *ButterBoxMutation) ResetEdge(name string) error {
 // ConfigResourceMutation represents an operation that mutates the ConfigResource nodes in the graph.
 type ConfigResourceMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *int
-	kind          *string
-	workspace_id  *string
-	key           *string
-	spec          *jsontext.Value
-	appendspec    jsontext.Value
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*ConfigResource, error)
-	predicates    []predicate.ConfigResource
+	op                Op
+	typ               string
+	id                *int
+	kind              *string
+	workspace_id      *string
+	key               *string
+	spec              *jsontext.Value
+	appendspec        jsontext.Value
+	credential        *string
+	credential_key_id *string
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*ConfigResource, error)
+	predicates        []predicate.ConfigResource
 }
 
 var _ ent.Mutation = (*ConfigResourceMutation)(nil)
@@ -8851,6 +8853,78 @@ func (m *ConfigResourceMutation) ResetSpec() {
 	m.appendspec = nil
 }
 
+// SetCredential sets the "credential" field.
+func (m *ConfigResourceMutation) SetCredential(s string) {
+	m.credential = &s
+}
+
+// Credential returns the value of the "credential" field in the mutation.
+func (m *ConfigResourceMutation) Credential() (r string, exists bool) {
+	v := m.credential
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredential returns the old "credential" field's value of the ConfigResource entity.
+// If the ConfigResource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConfigResourceMutation) OldCredential(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredential is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredential requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredential: %w", err)
+	}
+	return oldValue.Credential, nil
+}
+
+// ResetCredential resets all changes to the "credential" field.
+func (m *ConfigResourceMutation) ResetCredential() {
+	m.credential = nil
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (m *ConfigResourceMutation) SetCredentialKeyID(s string) {
+	m.credential_key_id = &s
+}
+
+// CredentialKeyID returns the value of the "credential_key_id" field in the mutation.
+func (m *ConfigResourceMutation) CredentialKeyID() (r string, exists bool) {
+	v := m.credential_key_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialKeyID returns the old "credential_key_id" field's value of the ConfigResource entity.
+// If the ConfigResource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConfigResourceMutation) OldCredentialKeyID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialKeyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialKeyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialKeyID: %w", err)
+	}
+	return oldValue.CredentialKeyID, nil
+}
+
+// ResetCredentialKeyID resets all changes to the "credential_key_id" field.
+func (m *ConfigResourceMutation) ResetCredentialKeyID() {
+	m.credential_key_id = nil
+}
+
 // Where appends a list predicates to the ConfigResourceMutation builder.
 func (m *ConfigResourceMutation) Where(ps ...predicate.ConfigResource) {
 	m.predicates = append(m.predicates, ps...)
@@ -8885,7 +8959,7 @@ func (m *ConfigResourceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConfigResourceMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 6)
 	if m.kind != nil {
 		fields = append(fields, configresource.FieldKind)
 	}
@@ -8897,6 +8971,12 @@ func (m *ConfigResourceMutation) Fields() []string {
 	}
 	if m.spec != nil {
 		fields = append(fields, configresource.FieldSpec)
+	}
+	if m.credential != nil {
+		fields = append(fields, configresource.FieldCredential)
+	}
+	if m.credential_key_id != nil {
+		fields = append(fields, configresource.FieldCredentialKeyID)
 	}
 	return fields
 }
@@ -8914,6 +8994,10 @@ func (m *ConfigResourceMutation) Field(name string) (ent.Value, bool) {
 		return m.Key()
 	case configresource.FieldSpec:
 		return m.Spec()
+	case configresource.FieldCredential:
+		return m.Credential()
+	case configresource.FieldCredentialKeyID:
+		return m.CredentialKeyID()
 	}
 	return nil, false
 }
@@ -8931,6 +9015,10 @@ func (m *ConfigResourceMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldKey(ctx)
 	case configresource.FieldSpec:
 		return m.OldSpec(ctx)
+	case configresource.FieldCredential:
+		return m.OldCredential(ctx)
+	case configresource.FieldCredentialKeyID:
+		return m.OldCredentialKeyID(ctx)
 	}
 	return nil, fmt.Errorf("unknown ConfigResource field %s", name)
 }
@@ -8967,6 +9055,20 @@ func (m *ConfigResourceMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSpec(v)
+		return nil
+	case configresource.FieldCredential:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredential(v)
+		return nil
+	case configresource.FieldCredentialKeyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialKeyID(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ConfigResource field %s", name)
@@ -9028,6 +9130,12 @@ func (m *ConfigResourceMutation) ResetField(name string) error {
 		return nil
 	case configresource.FieldSpec:
 		m.ResetSpec()
+		return nil
+	case configresource.FieldCredential:
+		m.ResetCredential()
+		return nil
+	case configresource.FieldCredentialKeyID:
+		m.ResetCredentialKeyID()
 		return nil
 	}
 	return fmt.Errorf("unknown ConfigResource field %s", name)
@@ -14031,6 +14139,7 @@ type MCPOAuthConnectionMutation struct {
 	id                       *int
 	workspace_id             *string
 	server_id                *string
+	server_address           *string
 	user_id                  *string
 	state                    *int32
 	addstate                 *int32
@@ -14223,6 +14332,42 @@ func (m *MCPOAuthConnectionMutation) OldServerID(ctx context.Context) (v string,
 // ResetServerID resets all changes to the "server_id" field.
 func (m *MCPOAuthConnectionMutation) ResetServerID() {
 	m.server_id = nil
+}
+
+// SetServerAddress sets the "server_address" field.
+func (m *MCPOAuthConnectionMutation) SetServerAddress(s string) {
+	m.server_address = &s
+}
+
+// ServerAddress returns the value of the "server_address" field in the mutation.
+func (m *MCPOAuthConnectionMutation) ServerAddress() (r string, exists bool) {
+	v := m.server_address
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldServerAddress returns the old "server_address" field's value of the MCPOAuthConnection entity.
+// If the MCPOAuthConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MCPOAuthConnectionMutation) OldServerAddress(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldServerAddress is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldServerAddress requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldServerAddress: %w", err)
+	}
+	return oldValue.ServerAddress, nil
+}
+
+// ResetServerAddress resets all changes to the "server_address" field.
+func (m *MCPOAuthConnectionMutation) ResetServerAddress() {
+	m.server_address = nil
 }
 
 // SetUserID sets the "user_id" field.
@@ -14923,12 +15068,15 @@ func (m *MCPOAuthConnectionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MCPOAuthConnectionMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 19)
 	if m.workspace_id != nil {
 		fields = append(fields, mcpoauthconnection.FieldWorkspaceID)
 	}
 	if m.server_id != nil {
 		fields = append(fields, mcpoauthconnection.FieldServerID)
+	}
+	if m.server_address != nil {
+		fields = append(fields, mcpoauthconnection.FieldServerAddress)
 	}
 	if m.user_id != nil {
 		fields = append(fields, mcpoauthconnection.FieldUserID)
@@ -14990,6 +15138,8 @@ func (m *MCPOAuthConnectionMutation) Field(name string) (ent.Value, bool) {
 		return m.WorkspaceID()
 	case mcpoauthconnection.FieldServerID:
 		return m.ServerID()
+	case mcpoauthconnection.FieldServerAddress:
+		return m.ServerAddress()
 	case mcpoauthconnection.FieldUserID:
 		return m.UserID()
 	case mcpoauthconnection.FieldState:
@@ -15035,6 +15185,8 @@ func (m *MCPOAuthConnectionMutation) OldField(ctx context.Context, name string) 
 		return m.OldWorkspaceID(ctx)
 	case mcpoauthconnection.FieldServerID:
 		return m.OldServerID(ctx)
+	case mcpoauthconnection.FieldServerAddress:
+		return m.OldServerAddress(ctx)
 	case mcpoauthconnection.FieldUserID:
 		return m.OldUserID(ctx)
 	case mcpoauthconnection.FieldState:
@@ -15089,6 +15241,13 @@ func (m *MCPOAuthConnectionMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetServerID(v)
+		return nil
+	case mcpoauthconnection.FieldServerAddress:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetServerAddress(v)
 		return nil
 	case mcpoauthconnection.FieldUserID:
 		v, ok := value.(string)
@@ -15298,6 +15457,9 @@ func (m *MCPOAuthConnectionMutation) ResetField(name string) error {
 		return nil
 	case mcpoauthconnection.FieldServerID:
 		m.ResetServerID()
+		return nil
+	case mcpoauthconnection.FieldServerAddress:
+		m.ResetServerAddress()
 		return nil
 	case mcpoauthconnection.FieldUserID:
 		m.ResetUserID()

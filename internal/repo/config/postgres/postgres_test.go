@@ -8,12 +8,14 @@ import (
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/config/postgres"
 	"go.orx.me/apps/butter/internal/repo/config/repotest"
+	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
+	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 func newStore(t *testing.T) *postgres.Store {
 	client, _ := pgtest.New(t)
-	return postgres.New(client)
+	return postgres.New(client, secretbox.NewKeyring(cryptokeypostgres.New(client)))
 }
 
 func TestAgentRepositoryConformance(t *testing.T) {

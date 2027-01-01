@@ -18,12 +18,16 @@ func (MCPOAuthConnection) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("workspace_id").Immutable(),
 		field.String("server_id").Immutable(),
+		// A version that does not know the column leaves it empty, or as it was if the
+		// user authorizes again. Either way they have to do it once more.
+		field.String("server_address").Default(""),
 		field.String("user_id"),
 		field.Int32("state"),
 		field.String("client_id"),
 		field.String("encrypted_client_secret").Sensitive(),
 		field.String("authorization_url"),
 		field.String("token_url"),
+		// Only filled by earlier versions. Nothing reads it, and it can have a key.
 		field.String("resource"),
 		field.JSON("scopes", []string{}).Optional().SchemaType(map[string]string{dialect.Postgres: "json"}),
 		field.String("encrypted_token").Sensitive(),

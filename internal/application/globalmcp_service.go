@@ -60,7 +60,7 @@ func (s *GlobalMCPServerServiceServer) CreateGlobalMCPServer(ctx context.Context
 		return nil, connectx.RequiredArgument("mcp_server")
 	}
 	server.WorkspaceId = ""
-	if err := validateMCPServerConfig(server); err != nil {
+	if err := validateMCPServerInput(server); err != nil {
 		return nil, err
 	}
 	created, err := s.repo.CreateGlobalMCPServer(ctx, server)
@@ -85,7 +85,7 @@ func (s *GlobalMCPServerServiceServer) UpdateGlobalMCPServer(ctx context.Context
 		return nil, connectx.RequiredArgument("mcp_server.id")
 	}
 	server.WorkspaceId = ""
-	if err := validateMCPServerConfig(server); err != nil {
+	if err := validateMCPServerInput(server); err != nil {
 		return nil, err
 	}
 	updated, err := s.repo.UpdateGlobalMCPServer(ctx, server)
@@ -143,6 +143,9 @@ func (s *GlobalMCPServerServiceServer) InstallGlobalMCPServer(ctx context.Contex
 		// internal failure: the caller must be able to tell "nothing was
 		// installed" from "the server broke".
 		return nil, toConnectError(err)
+	}
+	if preset.GetUrl() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the stored URL and credentials of this preset cannot be read any more; an administrator has to enter them again"))
 	}
 	server := proto.Clone(preset).(*agentsv1.MCPServer)
 	server.WorkspaceId = ""

@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -48,13 +49,13 @@ func (s *Store) Get(ctx context.Context, workspaceID, serverID string) (*repo.Co
 	return &repo.Connection{
 		WorkspaceID:             row.WorkspaceID,
 		ServerID:                row.ServerID,
+		ServerAddress:           row.ServerAddress,
 		UserID:                  row.UserID,
 		State:                   agentsv1.MCPOAuthConnectionState(row.State),
 		ClientID:                row.ClientID,
 		EncryptedClientSecret:   row.EncryptedClientSecret,
 		AuthorizationURL:        row.AuthorizationURL,
 		TokenURL:                row.TokenURL,
-		Resource:                row.Resource,
 		Scopes:                  row.Scopes,
 		EncryptedToken:          row.EncryptedToken,
 		ConnectedAt:             value(row.ConnectedAt),
@@ -79,13 +80,14 @@ func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
 	err := s.client.MCPOAuthConnection.Create().
 		SetWorkspaceID(conn.WorkspaceID).
 		SetServerID(conn.ServerID).
+		SetServerAddress(conn.ServerAddress).
 		SetUserID(conn.UserID).
 		SetState(int32(conn.State)).
 		SetClientID(conn.ClientID).
 		SetEncryptedClientSecret(conn.EncryptedClientSecret).
 		SetAuthorizationURL(conn.AuthorizationURL).
 		SetTokenURL(conn.TokenURL).
-		SetResource(conn.Resource).
+		SetResource("").
 		SetScopes(conn.Scopes).
 		SetEncryptedToken(conn.EncryptedToken).
 		SetNillableConnectedAt(optional(conn.ConnectedAt)).
@@ -98,7 +100,7 @@ func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
 		OnConflictColumns(entconn.FieldWorkspaceID, entconn.FieldServerID).
 		Update(func(u *ent.MCPOAuthConnectionUpsert) {
 			// Everything but created_at. A time left out above is set to NULL.
-			u.UpdateUserID().UpdateState().UpdateClientID().UpdateEncryptedClientSecret().
+			u.UpdateServerAddress().UpdateUserID().UpdateState().UpdateClientID().UpdateEncryptedClientSecret().
 				UpdateAuthorizationURL().UpdateTokenURL().UpdateResource().UpdateScopes().UpdateEncryptedToken().
 				UpdateConnectedAt().UpdateExpiresAt().UpdateLastCheckedAt().UpdateLastError().
 				UpdateReauthorizationRequired().UpdateUpdatedAt()
@@ -120,13 +122,14 @@ func (s *Store) Delete(ctx context.Context, workspaceID, serverID string) error 
 func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedToken string) error {
 	update := s.client.MCPOAuthConnection.Update().
 		Where(entconn.WorkspaceID(conn.WorkspaceID), entconn.ServerID(conn.ServerID), entconn.EncryptedToken(encryptedToken)).
+		SetServerAddress(conn.ServerAddress).
 		SetUserID(conn.UserID).
 		SetState(int32(conn.State)).
 		SetClientID(conn.ClientID).
 		SetEncryptedClientSecret(conn.EncryptedClientSecret).
 		SetAuthorizationURL(conn.AuthorizationURL).
 		SetTokenURL(conn.TokenURL).
-		SetResource(conn.Resource).
+		SetResource("").
 		SetScopes(conn.Scopes).
 		SetEncryptedToken(conn.EncryptedToken).
 		SetLastError(conn.LastError).
@@ -153,4 +156,13 @@ func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedTok
 		return repo.ErrChanged
 	}
 	return nil
+}
+
+// CleanupTasks empty a column that only earlier versions fill, as their Pods still
+// do during an upgrade: it has the URL of the server, and so perhaps a key.
+func CleanupTasks() []postgres.CleanupTask {
+	return []postgres.CleanupTask{{Name: "resources of mcp connections", Run: func(ctx context.Context, conn *sql.Conn) (int64, error) {
+		_, err := conn.ExecContext(ctx, `UPDATE mcp_oauth_connections SET resource = '' WHERE resource <> ''`)
+		return 0, err
+	}}}
 }

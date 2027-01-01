@@ -8,10 +8,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
+	"go.orx.me/apps/butter/internal/ent/configresource"
 	"go.orx.me/apps/butter/internal/ent/invocation"
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
 	"go.orx.me/apps/butter/internal/ent/schema"
@@ -69,6 +71,16 @@ func init() {
 	butterboxDescCredentialKeyID := butterboxFields[5].Descriptor()
 	// butterbox.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
 	butterbox.DefaultCredentialKeyID = butterboxDescCredentialKeyID.Default.(string)
+	configresourceFields := schema.ConfigResource{}.Fields()
+	_ = configresourceFields
+	// configresourceDescCredential is the schema descriptor for credential field.
+	configresourceDescCredential := configresourceFields[4].Descriptor()
+	// configresource.DefaultCredential holds the default value on creation for the credential field.
+	configresource.DefaultCredential = configresourceDescCredential.Default.(string)
+	// configresourceDescCredentialKeyID is the schema descriptor for credential_key_id field.
+	configresourceDescCredentialKeyID := configresourceFields[5].Descriptor()
+	// configresource.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
+	configresource.DefaultCredentialKeyID = configresourceDescCredentialKeyID.Default.(string)
 	invocationFields := schema.Invocation{}.Fields()
 	_ = invocationFields
 	// invocationDescPlaneRecovered is the schema descriptor for plane_recovered field.
@@ -117,6 +129,12 @@ func init() {
 	linearprocessingrecordDescLeaseToken := linearprocessingrecordFields[9].Descriptor()
 	// linearprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	linearprocessingrecord.DefaultLeaseToken = linearprocessingrecordDescLeaseToken.Default.(string)
+	mcpoauthconnectionFields := schema.MCPOAuthConnection{}.Fields()
+	_ = mcpoauthconnectionFields
+	// mcpoauthconnectionDescServerAddress is the schema descriptor for server_address field.
+	mcpoauthconnectionDescServerAddress := mcpoauthconnectionFields[2].Descriptor()
+	// mcpoauthconnection.DefaultServerAddress holds the default value on creation for the server_address field.
+	mcpoauthconnection.DefaultServerAddress = mcpoauthconnectionDescServerAddress.Default.(string)
 	planeappFields := schema.PlaneApp{}.Fields()
 	_ = planeappFields
 	// planeappDescClientSecret is the schema descriptor for client_secret field.

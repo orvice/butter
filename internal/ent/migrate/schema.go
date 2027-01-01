@@ -350,6 +350,8 @@ var (
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "key", Type: field.TypeString},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "credential", Type: field.TypeString, Default: ""},
+		{Name: "credential_key_id", Type: field.TypeString, Default: ""},
 	}
 	// ConfigResourcesTable holds the schema information for the "config_resources" table.
 	ConfigResourcesTable = &schema.Table{
@@ -584,6 +586,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "server_id", Type: field.TypeString},
+		{Name: "server_address", Type: field.TypeString, Default: ""},
 		{Name: "user_id", Type: field.TypeString},
 		{Name: "state", Type: field.TypeInt32},
 		{Name: "client_id", Type: field.TypeString},

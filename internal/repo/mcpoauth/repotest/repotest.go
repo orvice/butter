@@ -45,9 +45,9 @@ func Run(t *testing.T, factory func(t *testing.T) repo.Repository) {
 	}
 	full := func() *repo.Connection {
 		return &repo.Connection{
-			WorkspaceID: "ws", ServerID: "srv", UserID: "user", State: connected,
+			WorkspaceID: "ws", ServerID: "srv", ServerAddress: "https://mcp.example.com", UserID: "user", State: connected,
 			ClientID: "client", EncryptedClientSecret: "sealed-secret", AuthorizationURL: "https://auth", TokenURL: "https://token",
-			Resource: "https://mcp", Scopes: []string{"read", "write"}, EncryptedToken: "sealed-token",
+			Scopes: []string{"read", "write"}, EncryptedToken: "sealed-token",
 			ConnectedAt: now, ExpiresAt: now.Add(time.Hour), LastCheckedAt: now.Add(time.Minute), LastError: "过期",
 			ReauthorizationRequired: true, CreatedAt: now.Add(-time.Hour), UpdatedAt: now.Add(time.Second),
 		}
@@ -90,8 +90,9 @@ func Run(t *testing.T, factory func(t *testing.T) repo.Repository) {
 		r := factory(t)
 		save(t, r, full())
 		next := get(t, r, "ws", "srv")
+		next.ServerAddress = "https://mcp-2.example.com"
 		next.UserID, next.State, next.ClientID, next.EncryptedClientSecret, next.AuthorizationURL = "user-2", reauth, "client-2", "sealed-2", "https://auth-2"
-		next.TokenURL, next.Resource, next.Scopes, next.EncryptedToken = "https://token-2", "https://mcp-2", []string{"all"}, "sealed-token-2"
+		next.TokenURL, next.Scopes, next.EncryptedToken = "https://token-2", []string{"all"}, "sealed-token-2"
 		next.LastError, next.ReauthorizationRequired, next.UpdatedAt = "", false, now.Add(time.Hour)
 		next.ConnectedAt, next.ExpiresAt, next.LastCheckedAt = time.Time{}, now.Add(2*time.Hour), time.Time{}
 		if err := r.Replace(t.Context(), next, "another token"); !errors.Is(err, repo.ErrChanged) {

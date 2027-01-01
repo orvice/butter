@@ -4,12 +4,15 @@ import (
 	"context"
 	"sync"
 
+	"butterfly.orx.me/core/log"
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/config"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
+	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
+	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -75,7 +78,12 @@ func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (co
 	if err != nil {
 		return nil, err
 	}
-	return configpostgres.New(client), nil
+	store := configpostgres.New(client, secretbox.NewKeyring(cryptokeypostgres.New(client)))
+	if err := store.SealCredentials(ctx); err != nil {
+		// They work as they are, and the janitor tries again every minute.
+		log.FromContext(ctx).Error("credentials of MCP servers could not be sealed", "err", err)
+	}
+	return store, nil
 }
 
 // loadIntoConfig flattens the persisted configs from all workspaces into

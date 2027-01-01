@@ -4270,13 +4270,17 @@ func (x *UpdateMCPServerResponse) GetMcpServer() *MCPServer {
 //
 // Reads of a server installed from a global preset hide header values and the
 // OAuth client secret, so a whole-object UpdateMCPServer built from such a read
-// overwrites them with the masks. This is a separate method, not extra fields
+// is refused, or deletes the secret. This is a separate method, not extra fields
 // on UpdateMCPServerRequest, on purpose: a server that predates it answers an
 // unknown method with Unimplemented, which a client can tell apart before
 // anything is stored, whereas an older UpdateMCPServer silently ignores unknown
 // fields and would delete every credential the client left out. A client that
 // needs to keep credentials must call this method and must not fall back to
 // UpdateMCPServer when it is Unimplemented.
+//
+// Kept credentials go where they went before: they cannot be kept when the
+// address of the server (the scheme, host and port of its URL) changes, other
+// than from http to https.
 type UpdateMCPServerKeepingCredentialsRequest struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -4291,8 +4295,9 @@ type UpdateMCPServerKeepingCredentialsRequest struct {
 	// UpdateMCPServer. Nothing is inferred from mask values.
 	KeepHeaderKeys []string `protobuf:"bytes,2,rep,name=keep_header_keys,json=keepHeaderKeys,proto3" json:"keep_header_keys,omitempty"`
 	// Keeps the stored OAuth client secret. Requires oauth2 auth, the same
-	// client_id as the stored server (a secret belongs to its client) and an empty
-	// client_secret in mcp_server.
+	// client_id as the stored server (a secret belongs to its client), the same
+	// token_url, authorization_url, authorization_server_url and
+	// resource_metadata_url, and an empty client_secret in mcp_server.
 	KeepOauthClientSecret bool `protobuf:"varint,3,opt,name=keep_oauth_client_secret,json=keepOauthClientSecret,proto3" json:"keep_oauth_client_secret,omitempty"`
 }
 

@@ -46,6 +46,34 @@ func (_c *ConfigResourceCreate) SetSpec(v jsontext.Value) *ConfigResourceCreate 
 	return _c
 }
 
+// SetCredential sets the "credential" field.
+func (_c *ConfigResourceCreate) SetCredential(v string) *ConfigResourceCreate {
+	_c.mutation.SetCredential(v)
+	return _c
+}
+
+// SetNillableCredential sets the "credential" field if the given value is not nil.
+func (_c *ConfigResourceCreate) SetNillableCredential(v *string) *ConfigResourceCreate {
+	if v != nil {
+		_c.SetCredential(*v)
+	}
+	return _c
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (_c *ConfigResourceCreate) SetCredentialKeyID(v string) *ConfigResourceCreate {
+	_c.mutation.SetCredentialKeyID(v)
+	return _c
+}
+
+// SetNillableCredentialKeyID sets the "credential_key_id" field if the given value is not nil.
+func (_c *ConfigResourceCreate) SetNillableCredentialKeyID(v *string) *ConfigResourceCreate {
+	if v != nil {
+		_c.SetCredentialKeyID(*v)
+	}
+	return _c
+}
+
 // Mutation returns the ConfigResourceMutation object of the builder.
 func (_c *ConfigResourceCreate) Mutation() *ConfigResourceMutation {
 	return _c.mutation
@@ -53,6 +81,7 @@ func (_c *ConfigResourceCreate) Mutation() *ConfigResourceMutation {
 
 // Save creates the ConfigResource in the database.
 func (_c *ConfigResourceCreate) Save(ctx context.Context) (*ConfigResource, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -78,6 +107,18 @@ func (_c *ConfigResourceCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *ConfigResourceCreate) defaults() {
+	if _, ok := _c.mutation.Credential(); !ok {
+		v := configresource.DefaultCredential
+		_c.mutation.SetCredential(v)
+	}
+	if _, ok := _c.mutation.CredentialKeyID(); !ok {
+		v := configresource.DefaultCredentialKeyID
+		_c.mutation.SetCredentialKeyID(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *ConfigResourceCreate) check() error {
 	if _, ok := _c.mutation.Kind(); !ok {
@@ -91,6 +132,12 @@ func (_c *ConfigResourceCreate) check() error {
 	}
 	if _, ok := _c.mutation.Spec(); !ok {
 		return &ValidationError{Name: "spec", err: errors.New(`ent: missing required field "ConfigResource.spec"`)}
+	}
+	if _, ok := _c.mutation.Credential(); !ok {
+		return &ValidationError{Name: "credential", err: errors.New(`ent: missing required field "ConfigResource.credential"`)}
+	}
+	if _, ok := _c.mutation.CredentialKeyID(); !ok {
+		return &ValidationError{Name: "credential_key_id", err: errors.New(`ent: missing required field "ConfigResource.credential_key_id"`)}
 	}
 	return nil
 }
@@ -134,6 +181,14 @@ func (_c *ConfigResourceCreate) createSpec() (*ConfigResource, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Spec(); ok {
 		_spec.SetField(configresource.FieldSpec, field.TypeJSON, value)
 		_node.Spec = value
+	}
+	if value, ok := _c.mutation.Credential(); ok {
+		_spec.SetField(configresource.FieldCredential, field.TypeString, value)
+		_node.Credential = value
+	}
+	if value, ok := _c.mutation.CredentialKeyID(); ok {
+		_spec.SetField(configresource.FieldCredentialKeyID, field.TypeString, value)
+		_node.CredentialKeyID = value
 	}
 	return _node, _spec
 }
@@ -196,6 +251,30 @@ func (u *ConfigResourceUpsert) SetSpec(v jsontext.Value) *ConfigResourceUpsert {
 // UpdateSpec sets the "spec" field to the value that was provided on create.
 func (u *ConfigResourceUpsert) UpdateSpec() *ConfigResourceUpsert {
 	u.SetExcluded(configresource.FieldSpec)
+	return u
+}
+
+// SetCredential sets the "credential" field.
+func (u *ConfigResourceUpsert) SetCredential(v string) *ConfigResourceUpsert {
+	u.Set(configresource.FieldCredential, v)
+	return u
+}
+
+// UpdateCredential sets the "credential" field to the value that was provided on create.
+func (u *ConfigResourceUpsert) UpdateCredential() *ConfigResourceUpsert {
+	u.SetExcluded(configresource.FieldCredential)
+	return u
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (u *ConfigResourceUpsert) SetCredentialKeyID(v string) *ConfigResourceUpsert {
+	u.Set(configresource.FieldCredentialKeyID, v)
+	return u
+}
+
+// UpdateCredentialKeyID sets the "credential_key_id" field to the value that was provided on create.
+func (u *ConfigResourceUpsert) UpdateCredentialKeyID() *ConfigResourceUpsert {
+	u.SetExcluded(configresource.FieldCredentialKeyID)
 	return u
 }
 
@@ -264,6 +343,34 @@ func (u *ConfigResourceUpsertOne) UpdateSpec() *ConfigResourceUpsertOne {
 	})
 }
 
+// SetCredential sets the "credential" field.
+func (u *ConfigResourceUpsertOne) SetCredential(v string) *ConfigResourceUpsertOne {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.SetCredential(v)
+	})
+}
+
+// UpdateCredential sets the "credential" field to the value that was provided on create.
+func (u *ConfigResourceUpsertOne) UpdateCredential() *ConfigResourceUpsertOne {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.UpdateCredential()
+	})
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (u *ConfigResourceUpsertOne) SetCredentialKeyID(v string) *ConfigResourceUpsertOne {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.SetCredentialKeyID(v)
+	})
+}
+
+// UpdateCredentialKeyID sets the "credential_key_id" field to the value that was provided on create.
+func (u *ConfigResourceUpsertOne) UpdateCredentialKeyID() *ConfigResourceUpsertOne {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.UpdateCredentialKeyID()
+	})
+}
+
 // Exec executes the query.
 func (u *ConfigResourceUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -316,6 +423,7 @@ func (_c *ConfigResourceCreateBulk) Save(ctx context.Context) ([]*ConfigResource
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*ConfigResourceMutation)
 				if !ok {
@@ -491,6 +599,34 @@ func (u *ConfigResourceUpsertBulk) SetSpec(v jsontext.Value) *ConfigResourceUpse
 func (u *ConfigResourceUpsertBulk) UpdateSpec() *ConfigResourceUpsertBulk {
 	return u.Update(func(s *ConfigResourceUpsert) {
 		s.UpdateSpec()
+	})
+}
+
+// SetCredential sets the "credential" field.
+func (u *ConfigResourceUpsertBulk) SetCredential(v string) *ConfigResourceUpsertBulk {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.SetCredential(v)
+	})
+}
+
+// UpdateCredential sets the "credential" field to the value that was provided on create.
+func (u *ConfigResourceUpsertBulk) UpdateCredential() *ConfigResourceUpsertBulk {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.UpdateCredential()
+	})
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (u *ConfigResourceUpsertBulk) SetCredentialKeyID(v string) *ConfigResourceUpsertBulk {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.SetCredentialKeyID(v)
+	})
+}
+
+// UpdateCredentialKeyID sets the "credential_key_id" field to the value that was provided on create.
+func (u *ConfigResourceUpsertBulk) UpdateCredentialKeyID() *ConfigResourceUpsertBulk {
+	return u.Update(func(s *ConfigResourceUpsert) {
+		s.UpdateCredentialKeyID()
 	})
 }
 

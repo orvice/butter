@@ -49,6 +49,41 @@ func RunResources(t *testing.T, factory func(t *testing.T) Resources) {
 			}, (*agentsv1.MCPServer).GetId,
 		})
 	})
+	t.Run("MCPServerCredentials", func(t *testing.T) {
+		r := factory(t)
+		server := func(url, secret string, headers map[string]string) *agentsv1.MCPServer {
+			return &agentsv1.MCPServer{
+				Id: "srv", WorkspaceId: "ws", Name: "Server", Url: url, Headers: headers, Metadata: map[string]string{"note": "x"},
+				Auth: &agentsv1.MCPServerAuth{Type: agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_OAUTH2, Oauth2: &agentsv1.MCPServerOAuth2Config{
+					ClientId: "client", ClientSecret: secret, TokenUrl: "https://auth.example.com/token",
+				}},
+			}
+		}
+		for i, want := range []*agentsv1.MCPServer{
+			server("https://mcp.example.com/mcp/KEY?key=KEY", "SECRET", map[string]string{"Authorization": "Bearer TOKEN", "X-Empty": ""}),
+			server("https://mcp.example.com/v2", "ANOTHER", map[string]string{"X-Key": "KEY"}),
+			server("https://mcp.example.com/v3", "", nil),
+			{Id: "srv", WorkspaceId: "ws", Name: "Plain", Url: "https://mcp.example.com/v4"},
+		} {
+			given := proto.Clone(want).(*agentsv1.MCPServer)
+			store := r.UpdateMCPServer
+			if i == 0 {
+				store = r.CreateMCPServer
+			}
+			stored, err := store(t.Context(), "ws", given)
+			if err != nil || !proto.Equal(stored, want) || !proto.Equal(given, want) {
+				t.Fatalf("stored %v, %v, and left %v, want %v", stored, err, given, want)
+			}
+			got, err := r.GetMCPServer(t.Context(), "ws", "srv")
+			if err != nil || !proto.Equal(got, want) {
+				t.Errorf("Get = %v, %v, want %v", got, err, want)
+			}
+			all, err := r.ListMCPServersAcrossWorkspaces(t.Context())
+			if err != nil || len(all) != 1 || !proto.Equal(all[0], want) {
+				t.Errorf("List = %v, %v, want %v", all, err, want)
+			}
+		}
+	})
 	t.Run("RemoteAgents", func(t *testing.T) {
 		r := factory(t)
 		runCRUD(t, crud[*agentsv1.RemoteAgent]{

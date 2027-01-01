@@ -17,10 +17,12 @@ import (
 	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
+	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
 	"go.orx.me/apps/butter/internal/runtime/mem0memory"
 	"go.orx.me/apps/butter/internal/runtime/memoryconn"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	sessionpostgres "go.orx.me/apps/butter/internal/runtime/session/postgres"
+	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -169,7 +171,7 @@ func TestPostgresBackedConfigRuntimeIntegration(t *testing.T) {
 	ctx = workspace.WithID(ctx, "ws-test")
 
 	cfg := &config.AppConfig{}
-	configStore := &ConfigStore{backend: configpostgres.New(client)}
+	configStore := &ConfigStore{backend: configpostgres.New(client, secretbox.NewKeyring(cryptokeypostgres.New(client)))}
 	sessionSvc := sessionpostgres.New(client, objectstore.NewMemory())
 	// No memory config repository: every workspace runs without memory.
 	memorySvc := mem0memory.New(memoryconn.NewResolver(nil, nil))
