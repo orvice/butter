@@ -16,7 +16,6 @@ import (
 	entkey "go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/repo/mcpgateway"
-	"go.orx.me/apps/butter/internal/repo/mcpgateway/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -230,7 +229,7 @@ func (s *Store) RemoveServer(ctx context.Context, workspaceID, serverID string) 
 // --- Calls -----------------------------------------------------------------
 
 func (s *Store) RecordCall(ctx context.Context, call *agentsv1.MCPGatewayCall) error {
-	stored := memory.CleanCall(call)
+	stored := mcpgateway.CleanCall(call)
 	err := s.client.MCPGatewayCall.Create().
 		SetID(stored.GetId()).
 		SetWorkspaceID(stored.GetWorkspaceId()).
@@ -280,7 +279,7 @@ func (s *Store) ListCalls(ctx context.Context, workspaceID string, filter mcpgat
 		Where(entcall.WorkspaceID(workspaceID), entcall.ExpiresAtGT(now)).
 		Order(entcall.ByStartedAt(sql.OrderDesc()), entcall.ByID(sql.OrderDesc())).
 		Limit(size + 1)
-	filter = memory.CleanFilter(filter)
+	filter = mcpgateway.CleanFilter(filter)
 	if filter.KeyID != "" {
 		query.Where(entcall.KeyID(filter.KeyID))
 	}
@@ -300,7 +299,7 @@ func (s *Store) ListCalls(ctx context.Context, workspaceID string, filter mcpgat
 		query.Where(entcall.StartedAtLT(filter.To))
 	}
 	if pageToken != "" {
-		before, beforeID, err := memory.DecodePageToken(pageToken)
+		before, beforeID, err := mcpgateway.DecodePageToken(pageToken)
 		if err != nil {
 			return nil, "", err
 		}
@@ -317,7 +316,7 @@ func (s *Store) ListCalls(ctx context.Context, workspaceID string, filter mcpgat
 	}
 	if len(out) > size {
 		out = out[:size]
-		return out, memory.EncodePageToken(out[size-1]), nil
+		return out, mcpgateway.EncodePageToken(out[size-1]), nil
 	}
 	return out, "", nil
 }

@@ -86,7 +86,7 @@ type Backend struct {
 // Gateway serves the requests of MCP clients.
 type Gateway struct {
 	// Times that tests shorten.
-	idle, heartbeat, resumeDelay time.Duration
+	idle, heartbeat, resumeDelay, patience time.Duration
 
 	mu      sync.Mutex
 	backend *Backend
@@ -99,7 +99,7 @@ type Gateway struct {
 
 // New returns a Gateway that answers 503 until SetBackend.
 func New() *Gateway {
-	g := &Gateway{idle: 5 * time.Minute, heartbeat: 15 * time.Second, resumeDelay: time.Second}
+	g := &Gateway{idle: 5 * time.Minute, heartbeat: 15 * time.Second, resumeDelay: time.Second, patience: 30 * time.Second}
 	g.stop, g.stopCall = context.WithCancelCause(context.Background())
 	return g
 }
@@ -154,7 +154,7 @@ func (g *Gateway) Shutdown(ctx context.Context) error {
 type call struct {
 	*Gateway
 	*Backend
-	w           http.ResponseWriter
+	w           *connection
 	r           *http.Request
 	workspaceID string
 	serverID    string
@@ -184,7 +184,11 @@ func (g *Gateway) Serve(w http.ResponseWriter, r *http.Request, workspaceID, ser
 		http.Error(w, "The MCP gateway is not available right now", http.StatusServiceUnavailable)
 		return
 	}
-	c := &call{Gateway: g, Backend: backend, w: w, r: r, workspaceID: workspaceID, serverID: serverID, started: time.Now()}
+	conn := newConnection(w, g.patience)
+	defer conn.release()
+	defer context.AfterFunc(g.stop, conn.hurryUp)()
+	w = conn
+	c := &call{Gateway: g, Backend: backend, w: conn, r: r, workspaceID: workspaceID, serverID: serverID, started: time.Now()}
 	defer c.finish()
 
 	if !given || !strings.HasPrefix(secret, KeyPrefix) {
@@ -264,7 +268,9 @@ func (c *call) denied(code string) {
 }
 
 func (c *call) post() {
-	body, err := io.ReadAll(http.MaxBytesReader(c.w, c.r.Body, maxRequest))
+	var body []byte
+	var err error
+	c.w.read(func() { body, err = io.ReadAll(http.MaxBytesReader(c.w.ResponseWriter, c.r.Body, maxRequest)) })
 	if err != nil {
 		if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
 			c.reply(http.StatusRequestEntityTooLarge, errorBody(nil, codeInvalidRequest, "The request is larger than 4 MiB"))
@@ -285,17 +291,19 @@ func (c *call) post() {
 		return
 	}
 
-	grant := c.grant()
+	// A server that the key may not use is answered like one that does not exist.
+	if c.grant() == nil {
+		c.unknownServer()
+		return
+	}
 	server, err := c.Servers.GetMCPServer(c.r.Context(), c.workspaceID, c.serverID)
 	if err != nil && !errors.Is(err, configrepo.ErrNotFound) {
 		log.FromContext(c.r.Context()).Error("mcp gateway server lookup failed", "workspace_id", c.workspaceID, "server_id", c.serverID, "err", err)
 		c.fail("internal", "The MCP server cannot be looked up right now")
 		return
 	}
-	// A server that the key may not use is answered like one that does not exist.
-	if err != nil || grant == nil {
-		c.denied("unknown_server")
-		c.reply(http.StatusNotFound, errorBody(msg.id, codeInvalidRequest, "There is no such MCP server for this key"))
+	if err != nil {
+		c.unknownServer()
 		return
 	}
 	c.server = server
@@ -314,6 +322,11 @@ func (c *call) post() {
 		return
 	}
 	c.forward()
+}
+
+func (c *call) unknownServer() {
+	c.denied("unknown_server")
+	c.reply(http.StatusNotFound, errorBody(c.msg.id, codeInvalidRequest, "There is no such MCP server for this key"))
 }
 
 // permitted reports whether the message is of a kind that is passed on. Calls need
@@ -409,31 +422,31 @@ func (c *call) finish() {
 	if !c.recorded() {
 		return
 	}
-	record, arguments := c.record(time.Since(c.started)), c.msg.arguments
-	calls, logger := c.Calls, log.FromContext(c.r.Context())
+	took, logger := time.Since(c.started), log.FromContext(c.r.Context())
 	c.serving.Add(1)
 	go func() {
 		defer c.serving.Done()
-		// Only the arguments: a second attempt of a call also brings along what the
-		// server sent in answer to the first.
-		if arguments != nil {
-			record.ArgumentsSize = int64(len(arguments))
-			record.Arguments, record.ArgumentsTruncated = redact.JSON(arguments, maxArguments)
-		}
 		ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
 		defer cancel()
-		if err := calls.RecordCall(ctx, record); err != nil {
+		record := c.record(ctx, took)
+		if err := c.Calls.RecordCall(ctx, record); err != nil {
 			logger.Warn("mcp gateway call is not on record", "workspace_id", record.GetWorkspaceId(), "server_id", record.GetServerId(), "key_id", record.GetKeyId(), "err", err)
 		}
 	}()
 }
 
-func (c *call) record(took time.Duration) *agentsv1.MCPGatewayCall {
+// record must not touch the request or the response any more.
+func (c *call) record(ctx context.Context, took time.Duration) *agentsv1.MCPGatewayCall {
+	if c.server == nil {
+		// Refused before the server was asked for. If it exists, its retention holds
+		// all the same.
+		c.server, _ = c.Servers.GetMCPServer(ctx, c.workspaceID, c.serverID)
+	}
 	days := int(c.server.GetGatewayLogRetentionDays())
 	if days <= 0 {
 		days = DefaultRetentionDays
 	}
-	return &agentsv1.MCPGatewayCall{
+	record := &agentsv1.MCPGatewayCall{
 		Id:          uuid.NewString(),
 		StartedAt:   timestamppb.New(c.started.UTC().Truncate(time.Millisecond)),
 		DurationMs:  took.Milliseconds(),
@@ -447,6 +460,13 @@ func (c *call) record(took time.Duration) *agentsv1.MCPGatewayCall {
 		ExpiresAt:   timestamppb.New(c.started.UTC().AddDate(0, 0, min(days, maxRetentionDays))),
 		WorkspaceId: c.workspaceID,
 	}
+	// Only the arguments: a second attempt of a call also brings along what the
+	// server sent in answer to the first.
+	if arguments := c.msg.arguments; arguments != nil {
+		record.ArgumentsSize = int64(len(arguments))
+		record.Arguments, record.ArgumentsTruncated = redact.JSON(arguments, maxArguments)
+	}
+	return record
 }
 
 // requestHeaders are the headers that go to the server, and nothing else of what

@@ -263,25 +263,13 @@ func (s *MCPServerServiceServer) create(ctx context.Context, wsID string, server
 		"name", server.GetName(),
 		"transport", server.GetTransport().String(),
 	)
-	if s.gatewayKeys != nil && server.GetId() != "" {
-		// Gateway keys may still name an earlier server with this ID. They lose
-		// that access here and not when a server is deleted: a delete that is
-		// undone, because an agent needs the server, must not cost it.
-		if _, err := s.repo.GetMCPServer(ctx, wsID, server.GetId()); errors.Is(err, configrepo.ErrNotFound) {
-			if err := s.gatewayKeys.RemoveServer(ctx, wsID, server.GetId()); err != nil {
-				return nil, connectx.InternalWith(err)
-			}
-		}
-	}
 	m, err := mutateWithRuntime(
 		func() (*agentsv1.MCPServer, error) {
 			m, err := s.repo.CreateMCPServer(ctx, wsID, server)
-			if err != nil || s.oauthService == nil {
-				return m, err
+			if err != nil {
+				return nil, err
 			}
-			// A user can finish an authorization after its server was deleted. It was not
-			// for this one.
-			if err := s.oauthService.Disconnect(ctx, wsID, m.GetId()); err != nil {
+			if err := s.endEarlierAccess(ctx, wsID, m.GetId()); err != nil {
 				return nil, errors.Join(err, s.repo.DeleteMCPServer(ctx, wsID, m.GetId()))
 			}
 			return m, nil
@@ -302,6 +290,22 @@ func (s *MCPServerServiceServer) create(ctx context.Context, wsID string, server
 	}
 	logger.Info("mcp server created", "workspace_id", wsID, "id", m.GetId(), "name", m.GetName())
 	return m, nil
+}
+
+// endEarlierAccess ends what was given for an earlier server with the ID of one
+// that was just created, for which it was not meant: an authorization that a user
+// finished after that server was deleted, and the grants of gateway keys. The ID
+// was free a moment ago, so nothing there is for the new server.
+func (s *MCPServerServiceServer) endEarlierAccess(ctx context.Context, wsID, id string) error {
+	if s.oauthService != nil {
+		if err := s.oauthService.Disconnect(ctx, wsID, id); err != nil {
+			return err
+		}
+	}
+	if s.gatewayKeys != nil {
+		return s.gatewayKeys.RemoveServer(ctx, wsID, id)
+	}
+	return nil
 }
 
 func (s *MCPServerServiceServer) UpdateMCPServer(ctx context.Context, req *connect.Request[agentsv1.UpdateMCPServerRequest]) (*connect.Response[agentsv1.UpdateMCPServerResponse], error) {
@@ -497,6 +501,13 @@ func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *conne
 	if err != nil {
 		logger.Error("delete mcp server failed", "workspace_id", wsID, "id", req.Msg.GetId(), "err", err)
 		return nil, toConnectError(err)
+	}
+	if s.gatewayKeys != nil {
+		// Only now, since a deletion that is undone must not cost the keys their
+		// access. What is left after a failure ends when a server takes the ID.
+		if err := s.gatewayKeys.RemoveServer(ctx, wsID, req.Msg.GetId()); err != nil {
+			logger.Warn("gateway keys still name a deleted mcp server", "workspace_id", wsID, "id", req.Msg.GetId(), "err", err)
+		}
 	}
 	logger.Info("mcp server deleted", "workspace_id", wsID, "id", req.Msg.GetId(), "name", prev.GetName())
 	return connect.NewResponse(&agentsv1.DeleteMCPServerResponse{}), nil

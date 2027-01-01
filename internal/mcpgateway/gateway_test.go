@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +19,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/hpack"
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/mcphttp"
@@ -138,8 +142,15 @@ func (w *world) serve(t *testing.T) (*Gateway, string) {
 	mux.HandleFunc("/gw/{workspace}/{server}", func(rw http.ResponseWriter, r *http.Request) {
 		g.Serve(rw, r, r.PathValue("workspace"), r.PathValue("server"))
 	})
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
+	server := httptest.NewUnstartedServer(mux)
+	server.Config.Protocols = new(http.Protocols)
+	server.Config.Protocols.SetHTTP1(true)
+	server.Config.Protocols.SetUnencryptedHTTP2(true)
+	server.Start()
+	t.Cleanup(func() {
+		server.CloseClientConnections()
+		server.Close()
+	})
 	return g, server.URL + "/gw/ws/srv"
 }
 
@@ -968,5 +979,143 @@ func TestAResponseThatIsNotDelivered(t *testing.T) {
 	status = http.StatusAccepted
 	if got := request(t, http.MethodPost, url, response); got.status != http.StatusAccepted || got.body != "" {
 		t.Errorf("answer = %d %s", got.status, got.body)
+	}
+}
+
+func TestRetentionOfDeniedCalls(t *testing.T) {
+	w := newWorld("http://127.0.0.1:1", "read")
+	w.server.GatewayLogRetentionDays = proto.Int32(365)
+	_, url := w.serve(t)
+	request(t, http.MethodPost, url, callBody("read"), "Mcp-Name", "write") // refused before the server is looked up
+	w.change(func() { w.key.Grants = nil })
+	request(t, http.MethodPost, url, callBody("read"))
+	request(t, http.MethodPost, strings.Replace(url, "/srv", "/other", 1), callBody("read"))
+	for _, call := range w.recorded(t, 3) {
+		want := 365 * 24 * time.Hour
+		if call.GetServerId() == "other" {
+			want = 30 * 24 * time.Hour
+		}
+		if got := call.GetExpiresAt().AsTime().Sub(call.GetStartedAt().AsTime()); (got-want).Abs() > 2*time.Hour || call.GetResult() != deniedCall {
+			t.Errorf("%s %s is kept for %v, want %v", call.GetServerId(), call.GetErrorCode(), got, want)
+		}
+	}
+}
+
+// stall sends a request over HTTP/1 and does not read the answer.
+func stall(t *testing.T, url, body string, size int) {
+	t.Helper()
+	address, path, _ := strings.Cut(strings.TrimPrefix(url, "http://"), "/")
+	conn, err := net.Dial("tcp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	_ = conn.(*net.TCPConn).SetReadBuffer(1024)
+	fmt.Fprintf(conn, "POST /%s HTTP/1.1\r\nHost: x\r\nX-MCP-Key: %s\r\nContent-Length: %d\r\n\r\n%s", path, secret, size, body)
+}
+
+// stallHTTP2 does the same over HTTP/2, where a client can refuse even the first
+// byte of an answer.
+func stallHTTP2(t *testing.T, url, body string) {
+	t.Helper()
+	address, path, _ := strings.Cut(strings.TrimPrefix(url, "http://"), "/")
+	conn, err := net.Dial("tcp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	_, _ = io.WriteString(conn, http2.ClientPreface)
+	framer := http2.NewFramer(conn, conn)
+	_ = framer.WriteSettings(http2.Setting{ID: http2.SettingInitialWindowSize, Val: 0})
+	var head bytes.Buffer
+	enc := hpack.NewEncoder(&head)
+	for _, field := range [][2]string{{":method", "POST"}, {":scheme", "http"}, {":authority", address}, {":path", "/" + path}, {"x-mcp-key", secret}} {
+		_ = enc.WriteField(hpack.HeaderField{Name: field[0], Value: field[1]})
+	}
+	_ = framer.WriteHeaders(http2.HeadersFrameParam{StreamID: 1, BlockFragment: head.Bytes(), EndHeaders: true})
+	_ = framer.WriteData(1, true, []byte(body))
+	go func() { _, _ = io.Copy(io.Discard, conn) }()
+}
+
+// A client that does not read its answers must not keep its calls off the record.
+func TestClientsThatDoNotRead(t *testing.T) {
+	large := strings.Replace(okResult, "done", strings.Repeat("x", 30<<20), 1)
+	denied := callBody(strings.Repeat("x", 5000))
+	for name, tt := range map[string]struct {
+		answer http.HandlerFunc
+		send   func(t *testing.T, url string)
+		result agentsv1.MCPGatewayCallResult
+	}{
+		"JSON":              {respond("application/json", large), func(t *testing.T, url string) { stall(t, url, callBody("read"), len(callBody("read"))) }, interrupted},
+		"a stream":          {respond("text/event-stream", "data: "+large+"\n\n"), func(t *testing.T, url string) { stall(t, url, callBody("read"), len(callBody("read"))) }, interrupted},
+		"HTTP/2":            {respond("text/event-stream", "data: "+okResult+"\n\n"), func(t *testing.T, url string) { stallHTTP2(t, url, callBody("read")) }, success}, // the server's whole answer was seen
+		"HTTP/2, a refusal": {respond("application/json", okResult), func(t *testing.T, url string) { stallHTTP2(t, url, denied) }, deniedCall},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(newUpstream(t, tt.answer).URL, "read")
+			g, url := w.serve(t)
+			g.patience = 200 * time.Millisecond
+			tt.send(t, url)
+			if call := w.last(t, 1); call.GetResult() != tt.result {
+				t.Errorf("record = %v %s", call.GetResult(), call.GetErrorCode())
+			}
+		})
+		t.Run(name+", at a shutdown", func(t *testing.T) {
+			w := newWorld(newUpstream(t, tt.answer).URL, "read")
+			g, url := w.serve(t)
+			g.patience = time.Hour
+			tt.send(t, url)
+			time.Sleep(300 * time.Millisecond) // until it is stuck
+			ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+			defer cancel()
+			if err := g.Shutdown(ctx); err != nil {
+				t.Error(err)
+			}
+			if call := w.last(t, 1); call.GetResult() != tt.result {
+				t.Errorf("record = %v %s", call.GetResult(), call.GetErrorCode())
+			}
+		})
+	}
+}
+
+func TestARequestThatNeverEndsDoesNotHoldUpAShutdown(t *testing.T) {
+	w := newWorld("http://127.0.0.1:1", "read")
+	g, url := w.serve(t)
+	stall(t, url, `{"jsonrpc"`, 1000)
+	time.Sleep(200 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := g.Shutdown(ctx); err != nil {
+		t.Error(err)
+	}
+}
+
+// The limits are for one request, not for the connection.
+func TestAConnectionIsUsedAgain(t *testing.T) {
+	w := newWorld(newUpstream(t, respond("application/json", okResult)).URL, "read")
+	g, url := w.serve(t)
+	g.patience = 100 * time.Millisecond
+	reused := 0
+	ctx := httptrace.WithClientTrace(t.Context(), &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+		if info.Reused {
+			reused++
+		}
+	}})
+	client := &http.Client{Transport: &http.Transport{}}
+	for range 3 {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(callBody("read")))
+		req.Header.Set("X-MCP-Key", secret)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body, err := io.ReadAll(resp.Body); err != nil || string(body) != okResult {
+			t.Errorf("answer = %s, %v", body, err)
+		}
+		_ = resp.Body.Close()
+		time.Sleep(200 * time.Millisecond)
+	}
+	if reused != 2 {
+		t.Errorf("the connection was used again %d times, want 2", reused)
 	}
 }

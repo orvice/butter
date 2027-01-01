@@ -146,7 +146,7 @@ func (s *Store) RecordCall(_ context.Context, call *agentsv1.MCPGatewayCall) err
 	if _, taken := s.calls[call.GetId()]; taken {
 		return fmt.Errorf("mcp gateway call %q already exists", call.GetId())
 	}
-	s.calls[call.GetId()] = CleanCall(call)
+	s.calls[call.GetId()] = mcpgateway.CleanCall(call)
 	return nil
 }
 
@@ -165,11 +165,11 @@ func (s *Store) ListCalls(_ context.Context, workspaceID string, filter mcpgatew
 	var beforeID string
 	if pageToken != "" {
 		var err error
-		if before, beforeID, err = DecodePageToken(pageToken); err != nil {
+		if before, beforeID, err = mcpgateway.DecodePageToken(pageToken); err != nil {
 			return nil, "", err
 		}
 	}
-	filter = CleanFilter(filter)
+	filter = mcpgateway.CleanFilter(filter)
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -188,7 +188,7 @@ func (s *Store) ListCalls(_ context.Context, workspaceID string, filter mcpgatew
 	})
 	if size := max(pageSize, 1); len(out) > size {
 		out = out[:size]
-		return out, EncodePageToken(out[size-1]), nil
+		return out, mcpgateway.EncodePageToken(out[size-1]), nil
 	}
 	return out, "", nil
 }

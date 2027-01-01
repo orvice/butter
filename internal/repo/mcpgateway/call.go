@@ -1,4 +1,4 @@
-package memory
+package mcpgateway
 
 import (
 	"encoding/base64"
@@ -11,12 +11,11 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"go.orx.me/apps/butter/internal/repo/mcpgateway"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// What follows is shared with the PostgreSQL store: both keep a call in the same
-// form and use the same page tokens.
+// What follows is shared by the stores: they keep a call in the same form and use
+// the same page tokens.
 
 // maxNameBytes bounds the names a client can make up. Without it a long server ID
 // would not fit in a PostgreSQL index, and the call would leave no record.
@@ -60,7 +59,7 @@ func CleanCall(call *agentsv1.MCPGatewayCall) *agentsv1.MCPGatewayCall {
 
 // CleanFilter does to the filter what CleanCall does to calls, so that a call is
 // found by the name the client sent.
-func CleanFilter(filter mcpgateway.CallFilter) mcpgateway.CallFilter {
+func CleanFilter(filter CallFilter) CallFilter {
 	filter.KeyID = cleanName(filter.KeyID)
 	filter.ServerID = cleanName(filter.ServerID)
 	filter.Tool = cleanName(filter.Tool)
@@ -78,24 +77,24 @@ func EncodePageToken(last *agentsv1.MCPGatewayCall) string {
 }
 
 // DecodePageToken returns the started_at and ID of the last call the client has.
-// It fails with mcpgateway.ErrInvalidPageToken.
+// It fails with ErrInvalidPageToken.
 func DecodePageToken(token string) (startedAt time.Time, id string, err error) {
 	raw, err := base64.StdEncoding.DecodeString(token)
 	if err != nil {
-		return time.Time{}, "", mcpgateway.ErrInvalidPageToken
+		return time.Time{}, "", ErrInvalidPageToken
 	}
 	parts := strings.SplitN(string(raw), ":", 3)
 	if len(parts) != 3 || parts[0] != pageTokenVersion || parts[2] != cleanText(parts[2]) {
-		return time.Time{}, "", mcpgateway.ErrInvalidPageToken
+		return time.Time{}, "", ErrInvalidPageToken
 	}
 	ms, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
-		return time.Time{}, "", mcpgateway.ErrInvalidPageToken
+		return time.Time{}, "", ErrInvalidPageToken
 	}
 	startedAt = time.UnixMilli(ms).UTC()
 	// PostgreSQL has no timestamp for the years a token can be made to name.
 	if timestamppb.New(startedAt).CheckValid() != nil {
-		return time.Time{}, "", mcpgateway.ErrInvalidPageToken
+		return time.Time{}, "", ErrInvalidPageToken
 	}
 	return startedAt, parts[2], nil
 }

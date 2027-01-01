@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -149,16 +150,20 @@ func TestWhoChangesTheRetentionOfGatewayRecords(t *testing.T) {
 	}
 }
 
-type cleanedKeys struct{ servers []string }
+type cleanedKeys struct {
+	servers []string
+	err     error
+}
 
 func (c *cleanedKeys) RemoveServer(_ context.Context, workspaceID, serverID string) error {
 	c.servers = append(c.servers, workspaceID+"/"+serverID)
-	return nil
+	return c.err
 }
 
 func TestANewServerDoesNotInheritGatewayKeys(t *testing.T) {
 	_, callers := mcpCallers(t)
-	svc := NewMCPServerServiceServer(configmemory.New())
+	repo := configmemory.New()
+	svc := NewMCPServerServiceServer(repo)
 	keys := &cleanedKeys{}
 	svc.SetGatewayKeys(keys)
 	create := func(id string) error {
@@ -171,6 +176,17 @@ func TestANewServerDoesNotInheritGatewayKeys(t *testing.T) {
 	// One that is refused, because it exists, costs the existing one nothing.
 	if err := create("srv"); connect.CodeOf(err) != connect.CodeAlreadyExists || len(keys.servers) != 1 {
 		t.Errorf("cleaned %v, %v", keys.servers, err)
+	}
+	if _, err := svc.DeleteMCPServer(callers["owner"], connect.NewRequest(&agentsv1.DeleteMCPServerRequest{Id: "srv"})); err != nil || len(keys.servers) != 2 {
+		t.Errorf("after the deletion: cleaned %v, %v", keys.servers, err)
+	}
+	// If the keys cannot be cleaned, there is no new server to inherit them.
+	keys.err = errors.New("the database is gone")
+	if err := create("srv"); err == nil {
+		t.Error("a server was created whose ID the keys may still name")
+	}
+	if _, err := repo.GetMCPServer(callers["owner"], "w1", "srv"); err == nil {
+		t.Error("the server is there all the same")
 	}
 	for _, id := range []string{"", "Has-Capitals", "with space", "a/b", "a.b", "名称"} {
 		if err := create(id); connect.CodeOf(err) != connect.CodeInvalidArgument {
