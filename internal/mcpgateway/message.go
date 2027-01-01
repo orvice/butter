@@ -20,10 +20,6 @@ const (
 	codeInvalidParams  = -32602
 	codeInternal       = -32603
 	codeHeaderMismatch = -32020
-	// -32021 and -32022 are the other two by which a client tells a server of the
-	// new protocol from an older one.
-	codeMissingCapability  = -32021
-	codeUnsupportedVersion = -32022
 )
 
 // statelessVersion is the first protocol version without initialize and sessions.
