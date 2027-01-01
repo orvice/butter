@@ -42,6 +42,34 @@ func (_u *ConfigResourceUpdate) AppendSpec(v jsontext.Value) *ConfigResourceUpda
 	return _u
 }
 
+// SetCredential sets the "credential" field.
+func (_u *ConfigResourceUpdate) SetCredential(v string) *ConfigResourceUpdate {
+	_u.mutation.SetCredential(v)
+	return _u
+}
+
+// SetNillableCredential sets the "credential" field if the given value is not nil.
+func (_u *ConfigResourceUpdate) SetNillableCredential(v *string) *ConfigResourceUpdate {
+	if v != nil {
+		_u.SetCredential(*v)
+	}
+	return _u
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (_u *ConfigResourceUpdate) SetCredentialKeyID(v string) *ConfigResourceUpdate {
+	_u.mutation.SetCredentialKeyID(v)
+	return _u
+}
+
+// SetNillableCredentialKeyID sets the "credential_key_id" field if the given value is not nil.
+func (_u *ConfigResourceUpdate) SetNillableCredentialKeyID(v *string) *ConfigResourceUpdate {
+	if v != nil {
+		_u.SetCredentialKeyID(*v)
+	}
+	return _u
+}
+
 // Mutation returns the ConfigResourceMutation object of the builder.
 func (_u *ConfigResourceUpdate) Mutation() *ConfigResourceMutation {
 	return _u.mutation
@@ -97,6 +125,12 @@ func (_u *ConfigResourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 			sqljson.Append(u, configresource.FieldSpec, value)
 		})
 	}
+	if value, ok := _u.mutation.Credential(); ok {
+		_spec.SetField(configresource.FieldCredential, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CredentialKeyID(); ok {
+		_spec.SetField(configresource.FieldCredentialKeyID, field.TypeString, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -128,6 +162,34 @@ func (_u *ConfigResourceUpdateOne) SetSpec(v jsontext.Value) *ConfigResourceUpda
 // AppendSpec appends value to the "spec" field.
 func (_u *ConfigResourceUpdateOne) AppendSpec(v jsontext.Value) *ConfigResourceUpdateOne {
 	_u.mutation.AppendSpec(v)
+	return _u
+}
+
+// SetCredential sets the "credential" field.
+func (_u *ConfigResourceUpdateOne) SetCredential(v string) *ConfigResourceUpdateOne {
+	_u.mutation.SetCredential(v)
+	return _u
+}
+
+// SetNillableCredential sets the "credential" field if the given value is not nil.
+func (_u *ConfigResourceUpdateOne) SetNillableCredential(v *string) *ConfigResourceUpdateOne {
+	if v != nil {
+		_u.SetCredential(*v)
+	}
+	return _u
+}
+
+// SetCredentialKeyID sets the "credential_key_id" field.
+func (_u *ConfigResourceUpdateOne) SetCredentialKeyID(v string) *ConfigResourceUpdateOne {
+	_u.mutation.SetCredentialKeyID(v)
+	return _u
+}
+
+// SetNillableCredentialKeyID sets the "credential_key_id" field if the given value is not nil.
+func (_u *ConfigResourceUpdateOne) SetNillableCredentialKeyID(v *string) *ConfigResourceUpdateOne {
+	if v != nil {
+		_u.SetCredentialKeyID(*v)
+	}
 	return _u
 }
 
@@ -215,6 +277,12 @@ func (_u *ConfigResourceUpdateOne) sqlSave(ctx context.Context) (_node *ConfigRe
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, configresource.FieldSpec, value)
 		})
+	}
+	if value, ok := _u.mutation.Credential(); ok {
+		_spec.SetField(configresource.FieldCredential, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CredentialKeyID(); ok {
+		_spec.SetField(configresource.FieldCredentialKeyID, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ConfigResource{config: _u.config}

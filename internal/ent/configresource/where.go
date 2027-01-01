@@ -67,6 +67,16 @@ func Key(v string) predicate.ConfigResource {
 	return predicate.ConfigResource(sql.FieldEQ(FieldKey, v))
 }
 
+// Credential applies equality check predicate on the "credential" field. It's identical to CredentialEQ.
+func Credential(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldEQ(FieldCredential, v))
+}
+
+// CredentialKeyID applies equality check predicate on the "credential_key_id" field. It's identical to CredentialKeyIDEQ.
+func CredentialKeyID(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldEQ(FieldCredentialKeyID, v))
+}
+
 // KindEQ applies the EQ predicate on the "kind" field.
 func KindEQ(v string) predicate.ConfigResource {
 	return predicate.ConfigResource(sql.FieldEQ(FieldKind, v))
@@ -260,6 +270,136 @@ func KeyEqualFold(v string) predicate.ConfigResource {
 // KeyContainsFold applies the ContainsFold predicate on the "key" field.
 func KeyContainsFold(v string) predicate.ConfigResource {
 	return predicate.ConfigResource(sql.FieldContainsFold(FieldKey, v))
+}
+
+// CredentialEQ applies the EQ predicate on the "credential" field.
+func CredentialEQ(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldEQ(FieldCredential, v))
+}
+
+// CredentialNEQ applies the NEQ predicate on the "credential" field.
+func CredentialNEQ(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldNEQ(FieldCredential, v))
+}
+
+// CredentialIn applies the In predicate on the "credential" field.
+func CredentialIn(vs ...string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldIn(FieldCredential, vs...))
+}
+
+// CredentialNotIn applies the NotIn predicate on the "credential" field.
+func CredentialNotIn(vs ...string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldNotIn(FieldCredential, vs...))
+}
+
+// CredentialGT applies the GT predicate on the "credential" field.
+func CredentialGT(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldGT(FieldCredential, v))
+}
+
+// CredentialGTE applies the GTE predicate on the "credential" field.
+func CredentialGTE(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldGTE(FieldCredential, v))
+}
+
+// CredentialLT applies the LT predicate on the "credential" field.
+func CredentialLT(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldLT(FieldCredential, v))
+}
+
+// CredentialLTE applies the LTE predicate on the "credential" field.
+func CredentialLTE(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldLTE(FieldCredential, v))
+}
+
+// CredentialContains applies the Contains predicate on the "credential" field.
+func CredentialContains(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldContains(FieldCredential, v))
+}
+
+// CredentialHasPrefix applies the HasPrefix predicate on the "credential" field.
+func CredentialHasPrefix(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldHasPrefix(FieldCredential, v))
+}
+
+// CredentialHasSuffix applies the HasSuffix predicate on the "credential" field.
+func CredentialHasSuffix(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldHasSuffix(FieldCredential, v))
+}
+
+// CredentialEqualFold applies the EqualFold predicate on the "credential" field.
+func CredentialEqualFold(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldEqualFold(FieldCredential, v))
+}
+
+// CredentialContainsFold applies the ContainsFold predicate on the "credential" field.
+func CredentialContainsFold(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldContainsFold(FieldCredential, v))
+}
+
+// CredentialKeyIDEQ applies the EQ predicate on the "credential_key_id" field.
+func CredentialKeyIDEQ(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldEQ(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDNEQ applies the NEQ predicate on the "credential_key_id" field.
+func CredentialKeyIDNEQ(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldNEQ(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDIn applies the In predicate on the "credential_key_id" field.
+func CredentialKeyIDIn(vs ...string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldIn(FieldCredentialKeyID, vs...))
+}
+
+// CredentialKeyIDNotIn applies the NotIn predicate on the "credential_key_id" field.
+func CredentialKeyIDNotIn(vs ...string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldNotIn(FieldCredentialKeyID, vs...))
+}
+
+// CredentialKeyIDGT applies the GT predicate on the "credential_key_id" field.
+func CredentialKeyIDGT(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldGT(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDGTE applies the GTE predicate on the "credential_key_id" field.
+func CredentialKeyIDGTE(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldGTE(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDLT applies the LT predicate on the "credential_key_id" field.
+func CredentialKeyIDLT(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldLT(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDLTE applies the LTE predicate on the "credential_key_id" field.
+func CredentialKeyIDLTE(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldLTE(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDContains applies the Contains predicate on the "credential_key_id" field.
+func CredentialKeyIDContains(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldContains(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDHasPrefix applies the HasPrefix predicate on the "credential_key_id" field.
+func CredentialKeyIDHasPrefix(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldHasPrefix(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDHasSuffix applies the HasSuffix predicate on the "credential_key_id" field.
+func CredentialKeyIDHasSuffix(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldHasSuffix(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDEqualFold applies the EqualFold predicate on the "credential_key_id" field.
+func CredentialKeyIDEqualFold(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldEqualFold(FieldCredentialKeyID, v))
+}
+
+// CredentialKeyIDContainsFold applies the ContainsFold predicate on the "credential_key_id" field.
+func CredentialKeyIDContainsFold(v string) predicate.ConfigResource {
+	return predicate.ConfigResource(sql.FieldContainsFold(FieldCredentialKeyID, v))
 }
 
 // And groups predicates with the AND operator between them.

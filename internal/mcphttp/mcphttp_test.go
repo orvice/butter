@@ -295,3 +295,11 @@ func TestHideURL(t *testing.T) {
 		}
 	}
 }
+
+func TestAServerWithoutAURL(t *testing.T) {
+	for _, transport := range []agentsv1.MCPServerTransport{streamable, sse} {
+		if _, err := Client(&agentsv1.MCPServer{Transport: transport}, http.DefaultTransport).Get(""); err == nil || !strings.Contains(err.Error(), "enter them again") {
+			t.Errorf("%v: %v, want to be told what to do", transport, err)
+		}
+	}
+}

@@ -25,8 +25,12 @@ type ConfigResource struct {
 	// Key holds the value of the "key" field.
 	Key string `json:"key,omitempty"`
 	// Spec holds the value of the "spec" field.
-	Spec         jsontext.Value `json:"spec,omitempty"`
-	selectValues sql.SelectValues
+	Spec jsontext.Value `json:"spec,omitempty"`
+	// Credential holds the value of the "credential" field.
+	Credential string `json:"-"`
+	// CredentialKeyID holds the value of the "credential_key_id" field.
+	CredentialKeyID string `json:"credential_key_id,omitempty"`
+	selectValues    sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -38,7 +42,7 @@ func (*ConfigResource) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case configresource.FieldID:
 			values[i] = new(sql.NullInt64)
-		case configresource.FieldKind, configresource.FieldWorkspaceID, configresource.FieldKey:
+		case configresource.FieldKind, configresource.FieldWorkspaceID, configresource.FieldKey, configresource.FieldCredential, configresource.FieldCredentialKeyID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -87,6 +91,18 @@ func (_m *ConfigResource) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field spec: %w", err)
 				}
 			}
+		case configresource.FieldCredential:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field credential", values[i])
+			} else if value.Valid {
+				_m.Credential = value.String
+			}
+		case configresource.FieldCredentialKeyID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field credential_key_id", values[i])
+			} else if value.Valid {
+				_m.CredentialKeyID = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -134,6 +150,11 @@ func (_m *ConfigResource) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("spec=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Spec))
+	builder.WriteString(", ")
+	builder.WriteString("credential=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("credential_key_id=")
+	builder.WriteString(_m.CredentialKeyID)
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -116,6 +116,14 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
   有没有删除或改名旧版本需要的列，有没有新增没有默认值的必填列（旧版本不会填写，写入会失败）。
   滚动升级时，还在运行的旧 Pod 也一样。例如 `20261229155858_session_workspaces` 之后，旧版本
   无法保存会话消息。
+- 从 `20270101143500_sealed_config_credentials` 起，MCP Server（包括全局预设）的 `url`、`headers`、
+  OAuth `client_secret` 和 `resource` 加密后存在 `config_resources` 的 `credential` 列，`spec` 里不再有。启动时以及
+  每分钟的清理任务会把还是明文的记录加密，不用重新填写。
+  - 旧版本读不到已加密的内容：滚动升级期间，旧 Pod 上用到这些 MCP 的 Agent 会暂时缺少工具；回退到
+    旧版本也一样。出了问题请修复后再发布，不要回退。
+  - 升级期间不要在 Dashboard 里修改 MCP Server。请求如果落到旧 Pod，表单里看不到地址和凭证，保存后
+    以新填写的为准，缺少的要重新填。
+  - 升级前的备份里仍有明文。重要的上游 token 建议升级后更换。
 
 ### 数据保留
 
@@ -137,7 +145,7 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 ### 备份
 
 - 数据库和 S3 桶要一起备份。数据库里只有图片和文件的引用；先备份数据库，再备份桶。
-- 各类凭证的主密钥也在数据库里，拿到备份就能解密它们，请按密钥的标准保管备份。
+- 各类凭证的主密钥也在数据库里（`crypto_master_keys`），拿到备份就能解密它们，请按密钥的标准保管备份。
 - Redis 不需要备份。丢失后所有人要重新登录，尚未处理的消息会丢失。
 
 ### 排错
@@ -152,6 +160,7 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 | `auth initial admin is required` | 空库首次启动缺少初始管理员 |
 | `create plane consumer group: ...` | 连不上 Redis |
 | `permission denied for schema public` | 账号不是数据库所有者，也没有建表权限 |
+| `credentials cannot be read and have to be entered again` | 主密钥丢失，或密文损坏。只影响日志里写明的 MCP Server，重新填写它的地址和凭证即可 |
 | `postgres janitor pass failed` | 清理失败，过期数据会留到下一次；常见原因是 S3 没有删除权限 |
 
 ## 5. 开发

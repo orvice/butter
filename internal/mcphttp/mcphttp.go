@@ -17,6 +17,9 @@ import (
 // Client returns a client for srv. transport makes the requests, and adds what
 // the server wants to see.
 func Client(srv *agentsv1.MCPServer, transport http.RoundTripper) *http.Client {
+	if srv.GetUrl() == "" {
+		return &http.Client{Transport: nowhere{}}
+	}
 	address := netguard.AddressOf(srv.GetUrl())
 	return &http.Client{
 		Transport: quietDelete{netguard.Only(address, transport)},
@@ -53,6 +56,14 @@ func (t quietDelete) RoundTrip(req *http.Request) (*http.Response, error) {
 			Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: req}, nil
 	}
 	return resp, err
+}
+
+// nowhere is the way to a server without a URL. None is stored without one, so it
+// was sealed under a key that is gone.
+type nowhere struct{}
+
+func (nowhere) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("the stored URL and credentials of this MCP server cannot be read any more; enter them again")
 }
 
 // WithHeaders returns a transport that sets headers on every request.
