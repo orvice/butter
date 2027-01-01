@@ -30,6 +30,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { MCP_TRANSPORT_LABELS } from "@/lib/constants";
+import { NEW_SERVER_ID, NEW_SERVER_ID_MESSAGE, staysAt } from "@/features/mcp-servers/form-state";
 import type { MCPServer, MCPServerAuthType, MCPServerTransport } from "@/types/api";
 
 type RegistrationMode = "dynamic" | "manual";
@@ -104,13 +105,16 @@ export function AdminGlobalMCPServersPage() {
   const updateMutation = useUpdateGlobalMCPServer();
   const deleteMutation = useDeleteGlobalMCPServer();
   const installMutation = useInstallGlobalMCPServer();
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<MCPServer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MCPServer | null>(null);
   const [form, setForm] = useState<FormValues>(EMPTY_FORM);
 
   const servers = data?.mcp_servers ?? [];
-  const isEditing = editingId !== null;
+  const isEditing = editing !== null;
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  // The form does not show headers. They can hold keys, which are not for another address.
+  const droppedHeaders =
+    editing && !staysAt(editing.url, form.url) ? Object.keys(editing.headers ?? {}) : [];
 
   const columns: Column<MCPServer>[] = [
     {
@@ -198,18 +202,18 @@ export function AdminGlobalMCPServersPage() {
   }
 
   function resetForm() {
-    setEditingId(null);
+    setEditing(null);
     setForm(EMPTY_FORM);
   }
 
   function applyStarter(values: Partial<FormValues>) {
-    setEditingId(null);
+    setEditing(null);
     setForm({ ...EMPTY_FORM, ...values });
   }
 
   function startEdit(server: MCPServer) {
     const oauth = server.auth?.oauth2;
-    setEditingId(server.id ?? "");
+    setEditing(server);
     setForm({
       id: server.id ?? "",
       name: server.name ?? "",
@@ -231,9 +235,15 @@ export function AdminGlobalMCPServersPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const server = formToServer(form);
+    // What the form does not show stays as it is.
+    const server = { ...editing, ...formToServer(form) };
+    if (droppedHeaders.length > 0) server.headers = {};
     if (!server.id || !server.name || !server.url) {
       toast.error("ID, name, and URL are required");
+      return;
+    }
+    if (!isEditing && !NEW_SERVER_ID.test(server.id)) {
+      toast.error(`The ID cannot be used. ${NEW_SERVER_ID_MESSAGE}`);
       return;
     }
     const mutation = isEditing ? updateMutation : createMutation;
@@ -292,6 +302,11 @@ export function AdminGlobalMCPServersPage() {
               <Field label="URL">
                 <Input value={form.url} onChange={(e) => patch({ url: e.target.value })} disabled={isSaving} placeholder="https://mcp.linear.app/mcp" />
               </Field>
+              {droppedHeaders.length > 0 ? (
+                <p className="text-xs text-warning-foreground">
+                  Saving this deletes the headers of this preset ({droppedHeaders.join(", ")}), which are only for the previous address.
+                </p>
+              ) : null}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Transport">
@@ -412,7 +427,7 @@ export function AdminGlobalMCPServersPage() {
             onSuccess: () => {
               toast.success("Global MCP preset deleted");
               setDeleteTarget(null);
-              if (editingId === deleteTarget.id) resetForm();
+              if (editing?.id === deleteTarget.id) resetForm();
             },
             onError: (err) => toast.error(err.message),
           });
@@ -468,27 +483,28 @@ function authTypeFromServer(server: MCPServer): MCPServerAuthType {
   return "MCP_SERVER_AUTH_TYPE_NONE";
 }
 
+// Empty values are sent as such: the API reads the server as JSON, and fails on
+// undefined.
 function formToServer(values: FormValues): MCPServer {
-  const timeout = Number(values.timeout_seconds || 0);
   const authType = values.auth_type;
   return {
-    id: clean(values.id),
+    id: values.id.trim(),
     name: values.name.trim(),
     transport: values.transport,
-    url: clean(values.url),
-    timeout_seconds: timeout > 0 ? timeout : undefined,
+    url: values.url.trim(),
+    timeout_seconds: Number(values.timeout_seconds || 0),
     auth: authType === "MCP_SERVER_AUTH_TYPE_OAUTH2"
       ? {
           type: authType,
           oauth2: {
-            client_id: values.registration_mode === "manual" ? clean(values.client_id) : undefined,
-            client_secret: values.registration_mode === "manual" ? clean(values.client_secret) : undefined,
+            client_id: values.registration_mode === "manual" ? values.client_id.trim() : "",
+            client_secret: values.registration_mode === "manual" ? values.client_secret.trim() : "",
             scopes: splitScopes(values.scopes),
-            authorization_url: clean(values.authorization_url),
-            token_url: clean(values.token_url),
-            resource_metadata_url: clean(values.resource_metadata_url),
-            authorization_server_url: clean(values.authorization_server_url),
-            resource: clean(values.resource),
+            authorization_url: values.authorization_url.trim(),
+            token_url: values.token_url.trim(),
+            resource_metadata_url: values.resource_metadata_url.trim(),
+            authorization_server_url: values.authorization_server_url.trim(),
+            resource: values.resource.trim(),
           },
         }
       : { type: authType },
@@ -497,9 +513,4 @@ function formToServer(values: FormValues): MCPServer {
 
 function splitScopes(value?: string): string[] {
   return (value ?? "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
-}
-
-function clean(value?: string): string | undefined {
-  const next = value?.trim();
-  return next || undefined;
 }

@@ -15,6 +15,7 @@ import {
   KeyRound,
   LogIn,
   Unplug,
+  ScrollText,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -33,6 +34,7 @@ import type {
   MCPServerTransport,
   MCPTool,
 } from '@/types/api'
+import { useCanManageWorkspace } from '@/hooks/use-workspace-role'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -45,6 +47,7 @@ import {
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { DataTable, type Column } from '@/components/data-table'
 import { DeleteDialog } from '@/components/delete-dialog'
+import { gatewayLogLink } from '@/features/mcp-gateway/links'
 import { ServerStatusBadge, ServerStatusInline } from './status-cell'
 
 const TRANSPORT_ICON: Record<MCPServerTransport, typeof Server> = {
@@ -58,6 +61,7 @@ export function MCPServerList() {
   const { data: toolsData } = useMCPTools()
   const deleteMutation = useDeleteMCPServer()
   const navigate = useNavigate()
+  const { canManage } = useCanManageWorkspace()
   const { mcp_oauth: oauthResult } = useSearch({ from: '/_authenticated/mcp-servers/' })
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
@@ -123,7 +127,7 @@ export function MCPServerList() {
         <div className='flex justify-end'>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant='ghost' size='icon'>
+              <Button variant='ghost' size='icon' aria-label={`Actions for ${row.name}`}>
                 <MoreHorizontal className='h-4 w-4' />
               </Button>
             </DropdownMenuTrigger>
@@ -143,6 +147,13 @@ export function MCPServerList() {
                 <Pencil className='mr-2 h-4 w-4' /> Edit
               </DropdownMenuItem>
               <OAuthMenuItems server={row} />
+              {canManage && (
+                <DropdownMenuItem asChild>
+                  <Link {...gatewayLogLink({ server: row.id })}>
+                    <ScrollText className='mr-2 h-4 w-4' /> Gateway log
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 className='text-destructive'
                 onClick={() => setDeleteTarget(row.id ?? null)}

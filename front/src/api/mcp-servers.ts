@@ -124,6 +124,7 @@ function serverFromProto(s: PbMCPServer): MCPServer {
     eager_tools: s.eagerTools,
     metadata: s.metadata,
     timeout_seconds: s.timeoutSeconds,
+    gateway_log_retention_days: s.gatewayLogRetentionDays,
     auth: authFromProto(s.auth),
   };
 }
@@ -139,6 +140,7 @@ function serverToProto(s: MCPServer): PbMCPServer {
     eagerTools: s.eager_tools ?? [],
     metadata: s.metadata ?? {},
     timeoutSeconds: s.timeout_seconds ?? 0,
+    gatewayLogRetentionDays: s.gateway_log_retention_days,
     auth: authToProto(s.auth),
   });
 }
@@ -193,12 +195,7 @@ async function createMCPServer(server: MCPServer): Promise<{ mcp_server: MCPServ
   return { mcp_server: serverFromProto(res.mcpServer) };
 }
 
-/** Whether the server hides the credentials of this one, as it does for an installed preset. */
-export function hidesCredentials(server: MCPServer | undefined): boolean {
-  return !!server?.metadata?.["butter.global_mcp_preset_id"];
-}
-
-/** Stored credentials that an update keeps, named because this client cannot see them. */
+/** Stored credentials that an update keeps, named because nobody can read them. */
 export interface KeptCredentials {
   header_keys: string[];
   client_secret: boolean;
@@ -265,8 +262,16 @@ export function useMCPServers() {
   return useQuery({ queryKey: ["mcp-servers"], queryFn: listMCPServers });
 }
 
-export function useMCPServer(id: string) {
-  return useQuery({ queryKey: ["mcp-servers", id], queryFn: () => getMCPServer(id), enabled: !!id });
+export function useMCPServer(id: string, workspaceId: string) {
+  return useQuery({
+    // Another workspace can have a server with the same ID.
+    queryKey: ["mcp-servers", id, "config", workspaceId],
+    queryFn: () => getMCPServer(id),
+    enabled: !!id,
+    // The form keeps the server it was opened with, and saves all of it. An old
+    // copy would take back what was saved since.
+    gcTime: 0,
+  });
 }
 
 export function useCreateMCPServer() {
