@@ -344,7 +344,6 @@ func (s *Service) exchangeAndSave(ctx context.Context, flow *Flow, code string) 
 		EncryptedClientSecret: encryptedClientSecret,
 		AuthorizationURL:      flow.AuthURL,
 		TokenURL:              flow.TokenURL,
-		Resource:              flow.Resource,
 		Scopes:                flow.Scopes,
 		EncryptedToken:        encryptedToken,
 		ConnectedAt:           now,

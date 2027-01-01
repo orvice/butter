@@ -29,7 +29,6 @@ type Connection struct {
 	EncryptedClientSecret   string
 	AuthorizationURL        string
 	TokenURL                string
-	Resource                string
 	Scopes                  []string
 	EncryptedToken          string
 	ConnectedAt             time.Time

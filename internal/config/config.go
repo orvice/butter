@@ -107,7 +107,8 @@ func (c PostgresConfig) EffectiveMaxOpenConns() int {
 	if c.MaxOpenConns <= 0 {
 		return 20
 	}
-	return c.MaxOpenConns
+	// The janitor keeps one for itself while some of its tasks use another.
+	return max(c.MaxOpenConns, 2)
 }
 
 func (c PostgresConfig) EffectiveMaxIdleConns() int {

@@ -381,3 +381,31 @@ func TestUpdateMCPServerKeepingCredentials_RequiresAServer(t *testing.T) {
 		t.Fatalf("code = %v (%v)", connect.CodeOf(err), err)
 	}
 }
+
+// Once the key is lost, the store returns a server without URL and credentials.
+func TestAnUnreadableServerKeepsNothing(t *testing.T) {
+	svc, ctx, hidden := installedPreset(t)
+	unreadable := storedServer(t, svc, hidden.GetId())
+	unreadable.Url, unreadable.Headers, unreadable.Auth.Oauth2.ClientSecret = "", nil, ""
+	if _, err := svc.repo.UpdateMCPServer(ctx, wsTest, unreadable); err != nil {
+		t.Fatal(err)
+	}
+	hidden.Headers, hidden.Auth.Oauth2.ClientSecret = nil, ""
+	for name, req := range map[string]*agentsv1.UpdateMCPServerKeepingCredentialsRequest{
+		"header": {McpServer: hidden, KeepHeaderKeys: []string{"Authorization"}},
+		"secret": {McpServer: hidden, KeepOauthClientSecret: true},
+	} {
+		if _, err := svc.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "enter them again") {
+			t.Errorf("keeping the %s: %v", name, err)
+		}
+	}
+
+	store := memory.New()
+	if _, err := store.CreateGlobalMCPServer(ctx, &agentsv1.MCPServer{Id: "lost", Name: "Lost"}); err != nil {
+		t.Fatal(err)
+	}
+	global := NewGlobalMCPServerServiceServer(store, NewMCPServerServiceServer(store))
+	if _, err := global.InstallGlobalMCPServer(ctx, connect.NewRequest(&agentsv1.InstallGlobalMCPServerRequest{Id: "lost"})); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "enter them again") {
+		t.Errorf("installing an unreadable preset: %v", err)
+	}
+}
