@@ -124,7 +124,7 @@ func (r *stuckConnections) Delete(ctx context.Context, workspaceID, serverID str
 
 func TestADeletedServerLeavesNoConnection(t *testing.T) {
 	svc := NewMCPServerServiceServer(memory.New())
-	connections := &stuckConnections{Repository: mcpoauthmemory.New(), stuck: true}
+	connections := &stuckConnections{Repository: mcpoauthmemory.New()}
 	svc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), nil))
 	server := testMCPServer("srv", "srv")
 	server.Auth = oauthAuth("https://issuer.example.com/authorize", "https://issuer.example.com/token")
@@ -138,6 +138,7 @@ func TestADeletedServerLeavesNoConnection(t *testing.T) {
 		_, err := svc.DeleteMCPServer(testCtx(), connect.NewRequest(&agentsv1.DeleteMCPServerRequest{Id: "srv"}))
 		return err
 	}
+	connections.stuck = true
 	if err := remove(); err == nil {
 		t.Error("the server is deleted, but its connection is not")
 	}
@@ -146,8 +147,41 @@ func TestADeletedServerLeavesNoConnection(t *testing.T) {
 	if err := remove(); err != nil {
 		t.Errorf("the second attempt: %v", err)
 	}
-	if _, err := connections.Get(t.Context(), wsTest, "srv"); !errors.Is(err, mcpoauthrepo.ErrNotFound) {
-		t.Errorf("the connection is still there: %v", err)
+	gone := func(when string) {
+		t.Helper()
+		if _, err := connections.Get(t.Context(), wsTest, "srv"); !errors.Is(err, mcpoauthrepo.ErrNotFound) {
+			t.Errorf("%s, the connection is there: %v", when, err)
+		}
+	}
+	gone("after the deletion")
+
+	// An authorization that was under way is finished now. It is not for the next
+	// server of that ID.
+	if err := connections.Save(t.Context(), &mcpoauthrepo.Connection{WorkspaceID: wsTest, ServerID: "srv"}); err != nil {
+		t.Fatal(err)
+	}
+	create := func() error {
+		_, err := svc.CreateMCPServer(testCtx(), connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: server}))
+		return err
+	}
+	connections.stuck = true
+	if err := create(); err == nil {
+		t.Error("a server was created with somebody's connection")
+	}
+	connections.stuck = false
+	if err := create(); err != nil {
+		t.Errorf("the second attempt to create it: %v", err)
+	}
+	gone("with the new server")
+	// Creating it once more fails, and leaves the connection alone.
+	if err := connections.Save(t.Context(), &mcpoauthrepo.Connection{WorkspaceID: wsTest, ServerID: "srv"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := create(); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Errorf("creating it twice: %v", err)
+	}
+	if _, err := connections.Get(t.Context(), wsTest, "srv"); err != nil {
+		t.Errorf("a refused creation took the connection: %v", err)
 	}
 }
 

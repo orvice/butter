@@ -210,7 +210,16 @@ func (s *MCPServerServiceServer) CreateMCPServer(ctx context.Context, req *conne
 	)
 	m, err := mutateWithRuntime(
 		func() (*agentsv1.MCPServer, error) {
-			return s.repo.CreateMCPServer(ctx, wsID, req.Msg.GetMcpServer())
+			m, err := s.repo.CreateMCPServer(ctx, wsID, req.Msg.GetMcpServer())
+			if err != nil || s.oauthService == nil {
+				return m, err
+			}
+			// A user can finish an authorization after its server was deleted. It was not
+			// for this one.
+			if err := s.oauthService.Disconnect(ctx, wsID, m.GetId()); err != nil {
+				return nil, errors.Join(err, s.repo.DeleteMCPServer(ctx, wsID, m.GetId()))
+			}
+			return m, nil
 		},
 		func() error {
 			return s.reloadRuntime(ctx)
@@ -331,6 +340,9 @@ func keepStoredMCPCredentials(prev *agentsv1.MCPServer, req *agentsv1.UpdateMCPS
 		stored, ok := prev.GetHeaders()[key]
 		if !ok {
 			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is not stored on this server", key))
+		}
+		if stored == redactedHeaderValue {
+			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q was overwritten with *** by an earlier version; give its value again, or install the preset again", key))
 		}
 		if _, dup := next.GetHeaders()[key]; dup {
 			return nil, connectx.InvalidArgument("keep_header_keys", fmt.Sprintf("header %q is both kept and given a value", key))
