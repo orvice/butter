@@ -1,4 +1,4 @@
-h1:nOUvDFGPeV4/mOXifF2AZfn3cBUbIywbF6pOngDXQIk=
+h1:FKCY/ZJ/Po+kxt4ENF+RXZCbBMdaA5pm/6NDkPyeNwU=
 20261227125108_init.sql h1:y1XgOl0xiT8P+axNI0ofApEdvouIZPvNGZUfWweC038=
 20261227162606_accounts.sql h1:9Jwxfl87Wp3C5f4+DekRAIQuWocyip0PqEBW9Pcl7dY=
 20261227163931_runtime_config.sql h1:+N7Azj02Jy7Z3nVxcCEgecFyfCna2NzwedRh7A4weZc=
@@ -14,3 +14,4 @@ h1:nOUvDFGPeV4/mOXifF2AZfn3cBUbIywbF6pOngDXQIk=
 20261229130311_workspace_deletions.sql h1:ltkDVbkQLRR11Wb/1hm81ZMMy1TpLrGDQQdNUR/WB7Y=
 20261229155858_session_workspaces.sql h1:UTREiN/GFZRNao6kVeLOSQWazBMQldJY19GtMEbs4fc=
 20261230045639_plane_delivery_workspace.sql h1:v+lUAuuI2o1wJsP9ZhMD4N5uyiL0nH7m++cMUq7zHog=
+20270101141932_mcp_connection_address.sql h1:RZ/uOGb9czM7J5uH+ro9D6gwUnCnrnutZt5oAQAy0BU=

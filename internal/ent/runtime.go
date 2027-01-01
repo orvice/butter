@@ -12,6 +12,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
 	"go.orx.me/apps/butter/internal/ent/schema"
@@ -117,6 +118,12 @@ func init() {
 	linearprocessingrecordDescLeaseToken := linearprocessingrecordFields[9].Descriptor()
 	// linearprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	linearprocessingrecord.DefaultLeaseToken = linearprocessingrecordDescLeaseToken.Default.(string)
+	mcpoauthconnectionFields := schema.MCPOAuthConnection{}.Fields()
+	_ = mcpoauthconnectionFields
+	// mcpoauthconnectionDescServerAddress is the schema descriptor for server_address field.
+	mcpoauthconnectionDescServerAddress := mcpoauthconnectionFields[2].Descriptor()
+	// mcpoauthconnection.DefaultServerAddress holds the default value on creation for the server_address field.
+	mcpoauthconnection.DefaultServerAddress = mcpoauthconnectionDescServerAddress.Default.(string)
 	planeappFields := schema.PlaneApp{}.Fields()
 	_ = planeappFields
 	// planeappDescClientSecret is the schema descriptor for client_secret field.

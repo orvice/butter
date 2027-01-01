@@ -30,6 +30,20 @@ func (_u *MCPOAuthConnectionUpdate) Where(ps ...predicate.MCPOAuthConnection) *M
 	return _u
 }
 
+// SetServerAddress sets the "server_address" field.
+func (_u *MCPOAuthConnectionUpdate) SetServerAddress(v string) *MCPOAuthConnectionUpdate {
+	_u.mutation.SetServerAddress(v)
+	return _u
+}
+
+// SetNillableServerAddress sets the "server_address" field if the given value is not nil.
+func (_u *MCPOAuthConnectionUpdate) SetNillableServerAddress(v *string) *MCPOAuthConnectionUpdate {
+	if v != nil {
+		_u.SetServerAddress(*v)
+	}
+	return _u
+}
+
 // SetUserID sets the "user_id" field.
 func (_u *MCPOAuthConnectionUpdate) SetUserID(v string) *MCPOAuthConnectionUpdate {
 	_u.mutation.SetUserID(v)
@@ -316,6 +330,9 @@ func (_u *MCPOAuthConnectionUpdate) sqlSave(ctx context.Context) (_node int, err
 			}
 		}
 	}
+	if value, ok := _u.mutation.ServerAddress(); ok {
+		_spec.SetField(mcpoauthconnection.FieldServerAddress, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.UserID(); ok {
 		_spec.SetField(mcpoauthconnection.FieldUserID, field.TypeString, value)
 	}
@@ -401,6 +418,20 @@ type MCPOAuthConnectionUpdateOne struct {
 	hooks     []Hook
 	mutation  *MCPOAuthConnectionMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetServerAddress sets the "server_address" field.
+func (_u *MCPOAuthConnectionUpdateOne) SetServerAddress(v string) *MCPOAuthConnectionUpdateOne {
+	_u.mutation.SetServerAddress(v)
+	return _u
+}
+
+// SetNillableServerAddress sets the "server_address" field if the given value is not nil.
+func (_u *MCPOAuthConnectionUpdateOne) SetNillableServerAddress(v *string) *MCPOAuthConnectionUpdateOne {
+	if v != nil {
+		_u.SetServerAddress(*v)
+	}
+	return _u
 }
 
 // SetUserID sets the "user_id" field.
@@ -718,6 +749,9 @@ func (_u *MCPOAuthConnectionUpdateOne) sqlSave(ctx context.Context) (_node *MCPO
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.ServerAddress(); ok {
+		_spec.SetField(mcpoauthconnection.FieldServerAddress, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.UserID(); ok {
 		_spec.SetField(mcpoauthconnection.FieldUserID, field.TypeString, value)

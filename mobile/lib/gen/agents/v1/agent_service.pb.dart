@@ -5209,6 +5209,10 @@ class UpdateMCPServerResponse extends $pb.GeneratedMessage {
 /// fields and would delete every credential the client left out. A client that
 /// needs to keep credentials must call this method and must not fall back to
 /// UpdateMCPServer when it is Unimplemented.
+///
+/// Kept credentials go where they went before: they cannot be kept when the
+/// address of the server (the scheme, host and port of its URL) changes, other
+/// than from http to https.
 class UpdateMCPServerKeepingCredentialsRequest extends $pb.GeneratedMessage {
   factory UpdateMCPServerKeepingCredentialsRequest({
     $0.MCPServer? mcpServer,
@@ -5295,8 +5299,9 @@ class UpdateMCPServerKeepingCredentialsRequest extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get keepHeaderKeys => $_getList(1);
 
   /// Keeps the stored OAuth client secret. Requires oauth2 auth, the same
-  /// client_id as the stored server (a secret belongs to its client) and an empty
-  /// client_secret in mcp_server.
+  /// client_id as the stored server (a secret belongs to its client), the same
+  /// token_url, authorization_url, authorization_server_url and
+  /// resource_metadata_url, and an empty client_secret in mcp_server.
   @$pb.TagNumber(3)
   $core.bool get keepOauthClientSecret => $_getBF(2);
   @$pb.TagNumber(3)

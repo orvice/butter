@@ -2473,7 +2473,7 @@ replayed; clients must call `RetryAgentOperation` explicitly.
 | `model` | string | Model alias, actual model name, or `group:<group_id>` (LLM agents; validated on write) |
 | `instruction` | string | Agent behavior instruction |
 | `global_instruction` | string | Root-level instruction for entire agent tree |
-| `mcp_servers` | MCPServer[] | Inline MCP server configs |
+| `mcp_servers` | MCPServer[] | Inline MCP server configs. They belong to the agent's workspace, whatever their `workspace_id` says |
 | `mcp_server_ids` | string[] | References to shared MCP servers |
 | `mcp_code_mode` | bool | MCP Code Mode: offer the agent's MCP tools through one `codemode` tool (a sandboxed JavaScript snippet that discovers and calls them) instead of one tool each. LLM agents only; rejected on PI and CURSOR agents. See `docs/app.md` §3 |
 | `mcp_tool_search` | bool | MCP Tool Search (lazy loading), default `false`: declare only each MCP server's `eager_tools` plus ADK's `search_tools` on the first turn; discovered tools become native from the next model step. Mutually exclusive with `mcp_code_mode`; LLM agents only, rejected on PI and CURSOR agents. See `docs/app.md` §3 |
@@ -2948,7 +2948,7 @@ POST /api/agents.v1.MCPServerService/UpdateMCPServer
 |-------|------|-------------|
 | `mcp_server` | MCPServer | MCP server to update (whole-object replacement) |
 
-The request is whole-object replacement and carries only `mcp_server`: a header or client secret that the message omits is deleted. An installed Workspace preset is returned with its headers redacted (`***`) and its client secret empty, so a client must not send that view back through this call; it uses [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials) instead. The request shape is unchanged, so every existing client (the Web console) behaves exactly as before.
+The request is whole-object replacement and carries only `mcp_server`: a header or client secret that the message omits is deleted. An installed Workspace preset is returned with its headers redacted (`***`) and its client secret empty, so a client must not send that view back through this call; it uses [`UpdateMCPServerKeepingCredentials`](#updatemcpserverkeepingcredentials) instead. A header or client secret of `***` is refused with `InvalidArgument`, here and wherever else a server or preset is stored.
 
 **Response:**
 
@@ -2970,9 +2970,9 @@ Like `UpdateMCPServer`, but names the stored credentials the message does not ca
 |-------|------|-------------|
 | `mcp_server` | MCPServer | MCP server to update (whole-object replacement apart from the kept credentials) |
 | `keep_header_keys` | string[] | Names of stored headers to keep when `mcp_server.headers` does not carry them. Each must be stored, and none may also be given a value in `headers`; otherwise the call is `InvalidArgument`. |
-| `keep_oauth_client_secret` | bool | Keep the stored OAuth client secret when `mcp_server.auth.oauth2.client_secret` is empty. Requires OAuth 2.0, an empty `client_secret` in the message and the same `client_id` as the stored one, otherwise `InvalidArgument`. |
+| `keep_oauth_client_secret` | bool | Keep the stored OAuth client secret when `mcp_server.auth.oauth2.client_secret` is empty. Requires OAuth 2.0, an empty `client_secret` in the message and the same `client_id`, `token_url`, `authorization_url`, `authorization_server_url` and `resource_metadata_url` as the stored ones, otherwise `InvalidArgument`. |
 
-Keep is never inferred from a mask or an empty value. The preset marker (`metadata["butter.global_mcp_preset_id"]`) is taken from the stored record, so an edit can neither strip nor forge it. The response is always redacted like a read.
+Neither can be kept when the server's [address](#mcpserver-object) changes: the call is `InvalidArgument`, and the credentials have to be given again. Keep is never inferred from a mask or an empty value. The preset marker (`metadata["butter.global_mcp_preset_id"]`) is taken from the stored record, so an edit can neither strip nor forge it. The response is always redacted like a read.
 
 **Response:**
 
@@ -2993,6 +2993,8 @@ POST /api/agents.v1.MCPServerService/DeleteMCPServer
 | `id` | string | MCP server ID to delete |
 
 **Response:** `{}`
+
+The server's OAuth connection is deleted with it. If that fails, so does the call, and the server stays.
 
 #### GetMCPServerStatus
 
@@ -3090,6 +3092,8 @@ POST /api/agents.v1.MCPServerService/GetMCPServerOAuthStatus
 | `expires_at` | timestamp | Token expiry if known |
 | `detail` | string | Error or status message |
 
+A connection is for the [address](#mcpserver-object) the server had when the user authorized it. At another one the state is `MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED`, and no token is sent there until somebody authorizes again.
+
 #### DisconnectMCPServerOAuth
 
 ```
@@ -3117,6 +3121,8 @@ Revokes and deletes the stored OAuth token for the server.
 | `eager_tools` | string[] | Tools (by the name the server reports) an agent with `mcp_tool_search` declares on the first turn; the rest are found with `search_tools`. Ignored while `mcp_tool_search` is off; entries must not be empty |
 | `metadata` | map\<string,string\> | Custom metadata |
 | `workspace_id` | string | Owning workspace |
+
+The **address** of a server is the scheme, host and port of its `url`. Headers and OAuth tokens are sent there and nowhere else: Butter does not follow a redirect, or the message endpoint of an SSE server, to another address, except from `http` to `https` on the same host. Enter the address where the server really is. Errors (`MCPServerStatus.detail`, `ListMCPToolsResponse.errors`, failed tool calls) show the address instead of the `url`, which can have a key in its path or query.
 
 ---
 

@@ -584,6 +584,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "server_id", Type: field.TypeString},
+		{Name: "server_address", Type: field.TypeString, Default: ""},
 		{Name: "user_id", Type: field.TypeString},
 		{Name: "state", Type: field.TypeInt32},
 		{Name: "client_id", Type: field.TypeString},

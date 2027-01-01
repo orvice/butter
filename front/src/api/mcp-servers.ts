@@ -193,8 +193,33 @@ async function createMCPServer(server: MCPServer): Promise<{ mcp_server: MCPServ
   return { mcp_server: serverFromProto(res.mcpServer) };
 }
 
-async function updateMCPServer(server: MCPServer): Promise<{ mcp_server: MCPServer }> {
-  const res = await client.updateMCPServer({ mcpServer: serverToProto(server) });
+/** Whether the server hides the credentials of this one, as it does for an installed preset. */
+export function hidesCredentials(server: MCPServer | undefined): boolean {
+  return !!server?.metadata?.["butter.global_mcp_preset_id"];
+}
+
+/** Stored credentials that an update keeps, named because this client cannot see them. */
+export interface KeptCredentials {
+  header_keys: string[];
+  client_secret: boolean;
+}
+
+async function updateMCPServer({
+  server,
+  kept,
+}: {
+  server: MCPServer;
+  kept: KeptCredentials;
+}): Promise<{ mcp_server: MCPServer }> {
+  const mcpServer = serverToProto(server);
+  const res =
+    kept.header_keys.length > 0 || kept.client_secret
+      ? await client.updateMCPServerKeepingCredentials({
+          mcpServer,
+          keepHeaderKeys: kept.header_keys,
+          keepOauthClientSecret: kept.client_secret,
+        })
+      : await client.updateMCPServer({ mcpServer });
   if (!res.mcpServer) throw new Error("update returned nothing");
   return { mcp_server: serverFromProto(res.mcpServer) };
 }
@@ -256,7 +281,7 @@ export function useUpdateMCPServer() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updateMCPServer,
-    onSuccess: (_data, server) => {
+    onSuccess: (_data, { server }) => {
       qc.invalidateQueries({ queryKey: ["mcp-servers"] });
       qc.invalidateQueries({ queryKey: ["mcp-servers", server.id] });
     },

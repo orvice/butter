@@ -22,6 +22,8 @@ type MCPOAuthConnection struct {
 	WorkspaceID string `json:"workspace_id,omitempty"`
 	// ServerID holds the value of the "server_id" field.
 	ServerID string `json:"server_id,omitempty"`
+	// ServerAddress holds the value of the "server_address" field.
+	ServerAddress string `json:"server_address,omitempty"`
 	// UserID holds the value of the "user_id" field.
 	UserID string `json:"user_id,omitempty"`
 	// State holds the value of the "state" field.
@@ -68,7 +70,7 @@ func (*MCPOAuthConnection) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case mcpoauthconnection.FieldID, mcpoauthconnection.FieldState:
 			values[i] = new(sql.NullInt64)
-		case mcpoauthconnection.FieldWorkspaceID, mcpoauthconnection.FieldServerID, mcpoauthconnection.FieldUserID, mcpoauthconnection.FieldClientID, mcpoauthconnection.FieldEncryptedClientSecret, mcpoauthconnection.FieldAuthorizationURL, mcpoauthconnection.FieldTokenURL, mcpoauthconnection.FieldResource, mcpoauthconnection.FieldEncryptedToken, mcpoauthconnection.FieldLastError:
+		case mcpoauthconnection.FieldWorkspaceID, mcpoauthconnection.FieldServerID, mcpoauthconnection.FieldServerAddress, mcpoauthconnection.FieldUserID, mcpoauthconnection.FieldClientID, mcpoauthconnection.FieldEncryptedClientSecret, mcpoauthconnection.FieldAuthorizationURL, mcpoauthconnection.FieldTokenURL, mcpoauthconnection.FieldResource, mcpoauthconnection.FieldEncryptedToken, mcpoauthconnection.FieldLastError:
 			values[i] = new(sql.NullString)
 		case mcpoauthconnection.FieldConnectedAt, mcpoauthconnection.FieldExpiresAt, mcpoauthconnection.FieldLastCheckedAt, mcpoauthconnection.FieldCreatedAt, mcpoauthconnection.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -104,6 +106,12 @@ func (_m *MCPOAuthConnection) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field server_id", values[i])
 			} else if value.Valid {
 				_m.ServerID = value.String
+			}
+		case mcpoauthconnection.FieldServerAddress:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field server_address", values[i])
+			} else if value.Valid {
+				_m.ServerAddress = value.String
 			}
 		case mcpoauthconnection.FieldUserID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -247,6 +255,9 @@ func (_m *MCPOAuthConnection) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("server_id=")
 	builder.WriteString(_m.ServerID)
+	builder.WriteString(", ")
+	builder.WriteString("server_address=")
+	builder.WriteString(_m.ServerAddress)
 	builder.WriteString(", ")
 	builder.WriteString("user_id=")
 	builder.WriteString(_m.UserID)

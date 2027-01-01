@@ -6,7 +6,11 @@ import { Input } from '@/components/ui/input'
 export interface HeaderEntry {
   key: string
   value: string
+  /** The stored value is not shown. It is kept as long as `value` is empty. */
+  hidden?: boolean
 }
+
+export const HIDDEN_PLACEHOLDER = 'Hidden. Leave empty to keep it.'
 
 interface HeadersEditorProps {
   value: HeaderEntry[]
@@ -34,11 +38,12 @@ export function HeadersEditor({ value, onChange }: HeadersEditorProps) {
             <Input
               placeholder='Header name (e.g. Authorization)'
               value={row.key}
+              readOnly={row.hidden}
               onChange={(e) => update(i, { key: e.target.value })}
               className='flex-1'
             />
             <Input
-              placeholder='Value'
+              placeholder={row.hidden ? HIDDEN_PLACEHOLDER : 'Value'}
               value={row.value}
               onChange={(e) => update(i, { value: e.target.value })}
               className='flex-1'
@@ -72,7 +77,16 @@ export function entriesToRecord(entries: HeaderEntry[]): Record<string, string> 
   return out
 }
 
-export function recordToEntries(rec: Record<string, string> | undefined): HeaderEntry[] {
+export function recordToEntries(
+  rec: Record<string, string> | undefined,
+  hidden: boolean
+): HeaderEntry[] {
   if (!rec) return []
-  return Object.entries(rec).map(([key, value]) => ({ key, value }))
+  return Object.entries(rec).map(([key, value]) =>
+    hidden ? { key, value: '', hidden } : { key, value }
+  )
+}
+
+export function isKept(entry: HeaderEntry): boolean {
+  return !!entry.hidden && !entry.value
 }

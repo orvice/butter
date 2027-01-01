@@ -18,8 +18,11 @@ var (
 // Connection stores the server-side OAuth state for one workspace-scoped MCP
 // server. Secret fields are encrypted before they reach repository storage.
 type Connection struct {
-	WorkspaceID             string
-	ServerID                string
+	WorkspaceID string
+	ServerID    string
+	// ServerAddress is where the server was when the user authorized it (see
+	// netguard.Address). The token is for that address only.
+	ServerAddress           string
 	UserID                  string
 	State                   agentsv1.MCPOAuthConnectionState
 	ClientID                string

@@ -34,6 +34,20 @@ func (_c *MCPOAuthConnectionCreate) SetServerID(v string) *MCPOAuthConnectionCre
 	return _c
 }
 
+// SetServerAddress sets the "server_address" field.
+func (_c *MCPOAuthConnectionCreate) SetServerAddress(v string) *MCPOAuthConnectionCreate {
+	_c.mutation.SetServerAddress(v)
+	return _c
+}
+
+// SetNillableServerAddress sets the "server_address" field if the given value is not nil.
+func (_c *MCPOAuthConnectionCreate) SetNillableServerAddress(v *string) *MCPOAuthConnectionCreate {
+	if v != nil {
+		_c.SetServerAddress(*v)
+	}
+	return _c
+}
+
 // SetUserID sets the "user_id" field.
 func (_c *MCPOAuthConnectionCreate) SetUserID(v string) *MCPOAuthConnectionCreate {
 	_c.mutation.SetUserID(v)
@@ -161,6 +175,7 @@ func (_c *MCPOAuthConnectionCreate) Mutation() *MCPOAuthConnectionMutation {
 
 // Save creates the MCPOAuthConnection in the database.
 func (_c *MCPOAuthConnectionCreate) Save(ctx context.Context) (*MCPOAuthConnection, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -186,6 +201,14 @@ func (_c *MCPOAuthConnectionCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *MCPOAuthConnectionCreate) defaults() {
+	if _, ok := _c.mutation.ServerAddress(); !ok {
+		v := mcpoauthconnection.DefaultServerAddress
+		_c.mutation.SetServerAddress(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *MCPOAuthConnectionCreate) check() error {
 	if _, ok := _c.mutation.WorkspaceID(); !ok {
@@ -193,6 +216,9 @@ func (_c *MCPOAuthConnectionCreate) check() error {
 	}
 	if _, ok := _c.mutation.ServerID(); !ok {
 		return &ValidationError{Name: "server_id", err: errors.New(`ent: missing required field "MCPOAuthConnection.server_id"`)}
+	}
+	if _, ok := _c.mutation.ServerAddress(); !ok {
+		return &ValidationError{Name: "server_address", err: errors.New(`ent: missing required field "MCPOAuthConnection.server_address"`)}
 	}
 	if _, ok := _c.mutation.UserID(); !ok {
 		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "MCPOAuthConnection.user_id"`)}
@@ -264,6 +290,10 @@ func (_c *MCPOAuthConnectionCreate) createSpec() (*MCPOAuthConnection, *sqlgraph
 	if value, ok := _c.mutation.ServerID(); ok {
 		_spec.SetField(mcpoauthconnection.FieldServerID, field.TypeString, value)
 		_node.ServerID = value
+	}
+	if value, ok := _c.mutation.ServerAddress(); ok {
+		_spec.SetField(mcpoauthconnection.FieldServerAddress, field.TypeString, value)
+		_node.ServerAddress = value
 	}
 	if value, ok := _c.mutation.UserID(); ok {
 		_spec.SetField(mcpoauthconnection.FieldUserID, field.TypeString, value)
@@ -380,6 +410,18 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetServerAddress sets the "server_address" field.
+func (u *MCPOAuthConnectionUpsert) SetServerAddress(v string) *MCPOAuthConnectionUpsert {
+	u.Set(mcpoauthconnection.FieldServerAddress, v)
+	return u
+}
+
+// UpdateServerAddress sets the "server_address" field to the value that was provided on create.
+func (u *MCPOAuthConnectionUpsert) UpdateServerAddress() *MCPOAuthConnectionUpsert {
+	u.SetExcluded(mcpoauthconnection.FieldServerAddress)
+	return u
+}
 
 // SetUserID sets the "user_id" field.
 func (u *MCPOAuthConnectionUpsert) SetUserID(v string) *MCPOAuthConnectionUpsert {
@@ -640,6 +682,20 @@ func (u *MCPOAuthConnectionUpsertOne) Update(set func(*MCPOAuthConnectionUpsert)
 		set(&MCPOAuthConnectionUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetServerAddress sets the "server_address" field.
+func (u *MCPOAuthConnectionUpsertOne) SetServerAddress(v string) *MCPOAuthConnectionUpsertOne {
+	return u.Update(func(s *MCPOAuthConnectionUpsert) {
+		s.SetServerAddress(v)
+	})
+}
+
+// UpdateServerAddress sets the "server_address" field to the value that was provided on create.
+func (u *MCPOAuthConnectionUpsertOne) UpdateServerAddress() *MCPOAuthConnectionUpsertOne {
+	return u.Update(func(s *MCPOAuthConnectionUpsert) {
+		s.UpdateServerAddress()
+	})
 }
 
 // SetUserID sets the "user_id" field.
@@ -939,6 +995,7 @@ func (_c *MCPOAuthConnectionCreateBulk) Save(ctx context.Context) ([]*MCPOAuthCo
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*MCPOAuthConnectionMutation)
 				if !ok {
@@ -1101,6 +1158,20 @@ func (u *MCPOAuthConnectionUpsertBulk) Update(set func(*MCPOAuthConnectionUpsert
 		set(&MCPOAuthConnectionUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetServerAddress sets the "server_address" field.
+func (u *MCPOAuthConnectionUpsertBulk) SetServerAddress(v string) *MCPOAuthConnectionUpsertBulk {
+	return u.Update(func(s *MCPOAuthConnectionUpsert) {
+		s.SetServerAddress(v)
+	})
+}
+
+// UpdateServerAddress sets the "server_address" field to the value that was provided on create.
+func (u *MCPOAuthConnectionUpsertBulk) UpdateServerAddress() *MCPOAuthConnectionUpsertBulk {
+	return u.Update(func(s *MCPOAuthConnectionUpsert) {
+		s.UpdateServerAddress()
+	})
 }
 
 // SetUserID sets the "user_id" field.

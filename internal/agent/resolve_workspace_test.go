@@ -41,6 +41,31 @@ func TestResolveMCPServersStaysInTheHostWorkspace(t *testing.T) {
 	}
 }
 
+// An OAuth connection is found by the workspace and the ID of its server, so an
+// agent must not name another workspace in a server of its own.
+func TestInlineMCPServersStayInTheHostWorkspace(t *testing.T) {
+	pb := &agentsv1.Agent{WorkspaceId: "ws", Config: &agentsv1.AgentConfig{
+		McpServers:   []*agentsv1.MCPServer{{Id: "notion", WorkspaceId: "another", Name: "a"}, {Id: "b", Name: "b"}},
+		McpServerIds: []string{"shared"},
+	}}
+	registry := []agentsv1.MCPServer{{Id: "shared", WorkspaceId: "another", Name: "theirs"}, {Id: "shared", WorkspaceId: "ws", Name: "ours"}}
+	for _, ids := range [][]string{{"shared"}, nil} {
+		pb.Config.McpServerIds = ids
+		servers, err := resolveMCPServers(pb, registry)
+		if err != nil || len(servers) != 2+len(ids) {
+			t.Fatalf("resolveMCPServers = %v, %v", servers, err)
+		}
+		for _, srv := range servers {
+			if srv.GetWorkspaceId() != "ws" || srv.GetName() == "theirs" {
+				t.Errorf("the agent uses %v", srv)
+			}
+		}
+	}
+	if got := pb.GetConfig().GetMcpServers()[0].GetWorkspaceId(); got != "another" {
+		t.Errorf("the agent's own configuration was changed to %q", got)
+	}
+}
+
 func TestResolveRemoteAgentsStaysInTheHostWorkspace(t *testing.T) {
 	registry := []agentsv1.RemoteAgent{
 		{Id: "only-beta", Name: "only-beta", WorkspaceId: "beta",

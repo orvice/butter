@@ -1,12 +1,15 @@
 package application
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"go.orx.me/apps/butter/internal/mcpoauth"
 	"go.orx.me/apps/butter/internal/repo/config/memory"
+	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	mcpoauthmemory "go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -103,5 +106,75 @@ func oauthAuth(authURL, tokenURL string) *agentsv1.MCPServerAuth {
 			AuthorizationUrl: authURL,
 			TokenUrl:         tokenURL,
 		},
+	}
+}
+
+// stuckConnections does not delete while it is stuck.
+type stuckConnections struct {
+	mcpoauthrepo.Repository
+	stuck bool
+}
+
+func (r *stuckConnections) Delete(ctx context.Context, workspaceID, serverID string) error {
+	if r.stuck {
+		return errors.New("the database is away")
+	}
+	return r.Repository.Delete(ctx, workspaceID, serverID)
+}
+
+func TestADeletedServerLeavesNoConnection(t *testing.T) {
+	svc := NewMCPServerServiceServer(memory.New())
+	connections := &stuckConnections{Repository: mcpoauthmemory.New(), stuck: true}
+	svc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), nil))
+	server := testMCPServer("srv", "srv")
+	server.Auth = oauthAuth("https://issuer.example.com/authorize", "https://issuer.example.com/token")
+	if _, err := svc.CreateMCPServer(testCtx(), connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: server})); err != nil {
+		t.Fatal(err)
+	}
+	if err := connections.Save(t.Context(), &mcpoauthrepo.Connection{WorkspaceID: wsTest, ServerID: "srv"}); err != nil {
+		t.Fatal(err)
+	}
+	remove := func() error {
+		_, err := svc.DeleteMCPServer(testCtx(), connect.NewRequest(&agentsv1.DeleteMCPServerRequest{Id: "srv"}))
+		return err
+	}
+	if err := remove(); err == nil {
+		t.Error("the server is deleted, but its connection is not")
+	}
+	storedServer(t, svc, "srv") // so that the user can try again
+	connections.stuck = false
+	if err := remove(); err != nil {
+		t.Errorf("the second attempt: %v", err)
+	}
+	if _, err := connections.Get(t.Context(), wsTest, "srv"); !errors.Is(err, mcpoauthrepo.ErrNotFound) {
+		t.Errorf("the connection is still there: %v", err)
+	}
+}
+
+func TestTheStatusAsksForAuthorizationAfterAMove(t *testing.T) {
+	svc := NewMCPServerServiceServer(memory.New())
+	connections := mcpoauthmemory.New()
+	svc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), nil))
+	server := testMCPServer("srv", "srv")
+	server.Auth = oauthAuth("https://issuer.example.com/authorize", "https://issuer.example.com/token")
+	if _, err := svc.CreateMCPServer(testCtx(), connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: server})); err != nil {
+		t.Fatal(err)
+	}
+	const connected, reauthorize = agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED, agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED
+	if err := connections.Save(t.Context(), &mcpoauthrepo.Connection{WorkspaceID: wsTest, ServerID: "srv", ServerAddress: "https://mcp.example.com", State: connected}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		url  string
+		want agentsv1.MCPOAuthConnectionState
+	}{{"https://mcp.example.com/v2", connected}, {"https://mcp.example.org/mcp", reauthorize}, {"https://mcp.example.com/mcp", connected}} {
+		server.Url = tc.url
+		if _, err := svc.UpdateMCPServer(testCtx(), connect.NewRequest(&agentsv1.UpdateMCPServerRequest{McpServer: server})); err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.GetMCPServerOAuthStatus(testCtx(), connect.NewRequest(&agentsv1.GetMCPServerOAuthStatusRequest{ServerId: "srv"}))
+		if err != nil || got.Msg.GetStatus().GetState() != tc.want {
+			t.Errorf("status at %s = %v, %v, want %v", tc.url, got, err, tc.want)
+		}
 	}
 }

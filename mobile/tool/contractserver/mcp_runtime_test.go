@@ -405,21 +405,19 @@ func TestGlobalMCPPresetsAreReadOnlyAndRedactedForMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// What an old client that round-trips the redacted copy still gets, since
-	// the whole-object update is unchanged: the mask overwrites the stored
-	// credential. The App never does this; it names what it keeps instead (see
-	// TestEditingAnInstalledPresetKeepsItsHiddenCredentials).
+	// An old client that sends the redacted copy back is refused, and the stored
+	// credential survives. The App never does this; it names what it keeps
+	// instead (see TestEditingAnInstalledPresetKeepsItsHiddenCredentials).
 	got, err := h.mcp.GetMCPServer(ctx, connect.NewRequest(&agentsv1.GetMCPServerRequest{Id: "preset-secret"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	corrupt := proto.Clone(got.Msg.GetMcpServer()).(*agentsv1.MCPServer)
-	corrupt.Name = "renamed"
-	if _, err := h.mcp.UpdateMCPServer(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerRequest{McpServer: corrupt})); err != nil {
-		t.Fatal(err)
-	}
-	if st := h.status(t, "preset-secret"); st.GetState() != agentsv1.MCPServerStatus_STATE_DISCONNECTED {
-		t.Fatalf("a redacted copy written back should have broken the credential, status = %v", st)
+	redacted := proto.Clone(got.Msg.GetMcpServer()).(*agentsv1.MCPServer)
+	redacted.Name = "renamed"
+	_, err = h.mcp.UpdateMCPServer(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerRequest{McpServer: redacted}))
+	wantCode(t, err, connect.CodeInvalidArgument)
+	if st := h.status(t, "preset-secret"); st.GetState() != agentsv1.MCPServerStatus_STATE_CONNECTED {
+		t.Fatalf("a refused update broke the credential, status = %v", st)
 	}
 
 	_, err = h.global.InstallGlobalMCPServer(ctx, connect.NewRequest(&agentsv1.InstallGlobalMCPServerRequest{Id: "no-such-preset"}))

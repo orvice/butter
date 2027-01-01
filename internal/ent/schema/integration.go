@@ -18,6 +18,8 @@ func (MCPOAuthConnection) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("workspace_id").Immutable(),
 		field.String("server_id").Immutable(),
+		// A version that does not know the column leaves it empty.
+		field.String("server_address").Default(""),
 		field.String("user_id"),
 		field.Int32("state"),
 		field.String("client_id"),

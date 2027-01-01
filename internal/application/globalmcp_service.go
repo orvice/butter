@@ -60,7 +60,7 @@ func (s *GlobalMCPServerServiceServer) CreateGlobalMCPServer(ctx context.Context
 		return nil, connectx.RequiredArgument("mcp_server")
 	}
 	server.WorkspaceId = ""
-	if err := validateMCPServerConfig(server); err != nil {
+	if err := validateMCPServerInput(server); err != nil {
 		return nil, err
 	}
 	created, err := s.repo.CreateGlobalMCPServer(ctx, server)
@@ -85,7 +85,7 @@ func (s *GlobalMCPServerServiceServer) UpdateGlobalMCPServer(ctx context.Context
 		return nil, connectx.RequiredArgument("mcp_server.id")
 	}
 	server.WorkspaceId = ""
-	if err := validateMCPServerConfig(server); err != nil {
+	if err := validateMCPServerInput(server); err != nil {
 		return nil, err
 	}
 	updated, err := s.repo.UpdateGlobalMCPServer(ctx, server)
