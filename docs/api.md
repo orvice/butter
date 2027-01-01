@@ -1808,6 +1808,10 @@ in `.cursor/mcp.json` for one project:
 
 Cursor also replaces `${env:NAME}` in `headers`.
 
+Both clients were tried with both headers against Butter (Claude Code 2.1.358 and the
+Cursor CLI 2026.07.16): they connect, and Cursor listed only the tools that the key may
+use.
+
 #### What is passed on
 
 - **Requests**: `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`.
@@ -1817,8 +1821,8 @@ Cursor also replaces `${env:NAME}` in `headers`.
 - **`DELETE`** with an `Mcp-Session-Id`, which ends a session.
 
 Everything else is refused, `resources/*` and `prompts/*` included. So are batches,
-names that are repeated or differ only in case, text that is not valid UTF-8, calls
-without an `id`, and `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` headers that
+fields that are repeated, unknown to JSON-RPC or another spelling of a known one, text
+that is not valid UTF-8, calls without an `id`, and `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` headers that
 contradict the body.
 
 The server gets the message, its own credentials, and of the client's headers only
@@ -1875,6 +1879,7 @@ session.
 | A result of `tools/call` | none; it is passed on as it arrives |
 | A whole call, when the server has `timeout_seconds` | `timeout_seconds` |
 | A call without it | 5 minutes without any data |
+| The client, for its request and for taking each 32 KiB of an answer | 30 seconds |
 | An idle stream | a comment every 15 seconds keeps proxies from closing it |
 | When Butter stops | calls get 10 seconds to end |
 

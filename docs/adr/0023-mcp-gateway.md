@@ -82,11 +82,13 @@ asks during a call. Everything else is refused: `resources/read` would give a ke
 more than the tools it names.
 
 A check is worth nothing if the server reads the message differently from the
-gateway. Parsers disagree on names that are repeated, on names that differ only in
-case (Go's `encoding/json` takes `Name` for `name`) and on text that is not valid
-UTF-8. So these are refused, and with them batches, messages that are a request and
-a response at once, calls without an ID, and headers that contradict the body. What
-is sent on is the message as it was understood, not the bytes that came in.
+gateway. Parsers disagree on names that are repeated, on other spellings of a name
+(Go's `encoding/json` takes `Name` for `name`, and also `paramſ`, with a long s, for
+`params`) and on text that is not valid UTF-8. So these are refused, and with them
+fields that JSON-RPC does not have, batches, messages that are a request and a
+response at once, calls without an ID, and headers that contradict the body. What is
+sent on is the message as it was understood, not the bytes that came in. The arguments
+of a tool are its own affair: there, only repeated names are refused.
 
 From the client's headers, only those of the protocol are sent on, and nothing of
 the query in its address: some servers take their limits from the query, and a
@@ -164,14 +166,15 @@ a batch or one that repeats a name, leaves none.
   Only owners and admins may change it: whoever could shorten it could shorten the
   trace of their own calls.
 
-### 10. Access ends when a server is created, not when one is deleted
+### 10. A new server ends the access to an earlier one
 
 A later server with the same ID must not inherit the keys of the earlier one. The
 obvious moment to take a server out of all keys is its deletion, but a deletion can
 be undone: Butter brings the server back when an agent turns out to need it, and the
-keys would have lost it for good. So the server is taken out of the keys when one
-with its ID is created. Until then a key that names it gets a 404 like for any other
-server that is not there.
+keys would have lost it for good. So the keys are cleaned when the deletion is final,
+and that may fail. What the next server can rely on is that they are cleaned again
+once it was created, or it is not created at all: its ID was free, so whatever the
+keys still say is not about it.
 
 ### 11. At shutdown the gateway counts its own calls
 
@@ -182,6 +185,10 @@ interrupted, for which there are 3 more seconds. The storage closes after that.
 The HTTP servers cannot do this waiting. They know nothing of the records, which are
 written after the answer, and the one on `:8081` also holds the connections of the
 daemons, which never end.
+
+A client could keep a call from ever ending, and so from being recorded, by not
+reading its answer. So the client gets 30 seconds for every piece of an answer and for
+sending its request, and one second at shutdown.
 
 ### 12. Nobody reads the credentials of a server back
 
