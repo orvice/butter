@@ -35,6 +35,10 @@ const KeyPrefix = "mgw_"
 // KeyHeader is the header for the key. Authorization: Bearer works too.
 const KeyHeader = "X-Mcp-Key"
 
+// loopHeader marks the requests of the gateway. A server whose address is the
+// gateway itself would otherwise have it call itself without end.
+const loopHeader = "Butter-Mcp-Gateway"
+
 const (
 	// DefaultRetentionDays is how long calls are kept unless the server says so.
 	DefaultRetentionDays = 30
@@ -172,6 +176,10 @@ func (g *Gateway) Serve(w http.ResponseWriter, r *http.Request, workspaceID, ser
 	// that takes the request as it is.
 	secret, given := takeSecret(r.Header)
 	w.Header().Set("Cache-Control", "no-store")
+	if len(r.Header.Values(loopHeader)) > 0 {
+		http.Error(w, "The MCP gateway does not call itself", http.StatusLoopDetected)
+		return
+	}
 	backend, ok := g.enter()
 	if !ok {
 		http.Error(w, "The MCP gateway is not available right now", http.StatusServiceUnavailable)
@@ -436,6 +444,7 @@ func (c *call) requestHeaders() http.Header {
 		"Content-Type": {"application/json"},
 		"Accept":       {"application/json, text/event-stream"},
 		"User-Agent":   {"butter-mcp-gateway"},
+		loopHeader:     {"1"},
 	}
 	for name, values := range c.r.Header {
 		switch {

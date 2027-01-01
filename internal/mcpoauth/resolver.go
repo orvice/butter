@@ -29,6 +29,15 @@ const (
 	refreshPoll = 100 * time.Millisecond
 )
 
+// justIssued is how long after a token was stored a server's refusal of it is not
+// a reason to replace it: a server that refuses every token would otherwise cost a
+// refresh with every request.
+const justIssued = 30 * time.Second
+
+// ErrAuthorizationRequired is wrapped by the error of a request for which somebody
+// has to authorize the connection, or authorize it again.
+var ErrAuthorizationRequired = errors.New("mcp oauth connection requires authorization")
+
 type Resolver struct {
 	repo   repo.Repository
 	config ConfigProvider
@@ -119,6 +128,17 @@ func (s *persistentTokenSource) needsRefresh(c credentials) bool {
 // refreshes at a time, across Pods, and its write counts only while the token it
 // read is still the stored one.
 func (s *persistentTokenSource) Bearer(ctx context.Context) (string, error) {
+	return s.bearer(ctx, "")
+}
+
+// Renew returns a token in place of one that the server refused before it expired,
+// as it does once the token was revoked. Of several callers with the same token
+// one refreshes it.
+func (s *persistentTokenSource) Renew(ctx context.Context, refused string) (string, error) {
+	return s.bearer(ctx, refused)
+}
+
+func (s *persistentTokenSource) bearer(ctx context.Context, refused string) (string, error) {
 	if ctx == nil {
 		ctx = s.baseCtx
 	}
@@ -131,15 +151,19 @@ func (s *persistentTokenSource) Bearer(ctx context.Context) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if !s.needsRefresh(stored) {
+		isRefused := refused != "" && stored.token.AccessToken == refused
+		if !isRefused && !s.needsRefresh(stored) {
 			return stored.token.AccessToken, nil
+		}
+		if isRefused && s.now().Sub(stored.conn.UpdatedAt) < justIssued {
+			return "", errors.New("the server refuses a token that was just issued")
 		}
 		_, release, acquired, err := s.guard.Acquire(ctx, s.workspaceID+":"+s.serverID)
 		switch {
 		case acquired:
 			defer release()
-			return s.refresh(ctx)
-		case s.valid(stored):
+			return s.refresh(ctx, refused)
+		case s.valid(stored) && !isRefused:
 			// Another caller is refreshing. There is no need to wait for it.
 			return stored.token.AccessToken, nil
 		case err != nil:
@@ -161,7 +185,7 @@ func (s *persistentTokenSource) read(ctx context.Context) (credentials, error) {
 		return credentials{}, err
 	}
 	if err != nil || conn.State != agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED {
-		return credentials{}, errors.New("mcp oauth connection requires authorization")
+		return credentials{}, ErrAuthorizationRequired
 	}
 	if !isFor(conn, s.address) {
 		return credentials{}, errMoved
@@ -177,13 +201,13 @@ func (s *persistentTokenSource) read(ctx context.Context) (credentials, error) {
 	token, err := decryptTokenPayload(cipher, conn.EncryptedToken)
 	if err != nil {
 		_ = s.markReauth(ctx, conn, "stored token could not be decrypted")
-		return credentials{}, errors.New("mcp oauth token is not usable")
+		return credentials{}, fmt.Errorf("%w: the stored token is not usable", ErrAuthorizationRequired)
 	}
 	return credentials{conn: conn, cipher: cipher, token: token}, nil
 }
 
 // refresh runs under the lease.
-func (s *persistentTokenSource) refresh(ctx context.Context) (string, error) {
+func (s *persistentTokenSource) refresh(ctx context.Context, rejected string) (string, error) {
 	// The server may replace the refresh token as soon as it sees the request.
 	// If the caller gives up meanwhile, the answer must be stored all the same.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshTimeout)
@@ -194,12 +218,13 @@ func (s *persistentTokenSource) refresh(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !s.needsRefresh(stored) {
+	usable := s.valid(stored) && stored.token.AccessToken != rejected
+	if usable && !s.needsRefresh(stored) {
 		return stored.token.AccessToken, nil
 	}
 	conn := stored.conn
 	if stored.token.RefreshToken == "" {
-		if s.valid(stored) {
+		if usable {
 			return stored.token.AccessToken, nil
 		}
 		return s.refuse(ctx, conn, "refresh token is missing")
@@ -234,7 +259,7 @@ func (s *persistentTokenSource) refresh(ctx context.Context) (string, error) {
 		switch {
 		case refused:
 			return s.refuse(ctx, conn, "refresh token failed")
-		case s.valid(stored):
+		case usable:
 			return stored.token.AccessToken, nil
 		default:
 			return "", errors.New("mcp oauth token refresh failed")
@@ -288,7 +313,7 @@ func (s *persistentTokenSource) refuse(ctx context.Context, conn *repo.Connectio
 	if err := s.markReauth(ctx, conn, detail); errors.Is(err, repo.ErrChanged) {
 		return s.changed(ctx)
 	}
-	return "", errors.New("mcp oauth connection requires reauthorization")
+	return "", fmt.Errorf("%w again", ErrAuthorizationRequired)
 }
 
 // changed answers for a connection that somebody refreshed, authorized again or
@@ -327,6 +352,27 @@ func (t *oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
+	resp, err := t.send(req, token)
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || req.Body != nil && req.GetBody == nil {
+		return resp, err
+	}
+	renewed, err := t.source.Renew(req.Context(), token)
+	if err != nil {
+		log.FromContext(req.Context()).Warn("mcp oauth token was refused and could not be replaced",
+			"workspace_id", t.source.workspaceID, "mcp_server_id", t.source.serverID, "err", err)
+		return resp, nil
+	}
+	again := req.Clone(req.Context())
+	if req.GetBody != nil {
+		if again.Body, err = req.GetBody(); err != nil {
+			return resp, nil
+		}
+	}
+	_ = resp.Body.Close()
+	return t.send(again, renewed)
+}
+
+func (t *oauthTransport) send(req *http.Request, token string) (*http.Response, error) {
 	clone := req.Clone(req.Context())
 	for k, v := range t.headers {
 		if strings.EqualFold(k, "Authorization") {

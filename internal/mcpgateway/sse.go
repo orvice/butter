@@ -16,6 +16,8 @@ type eventSink interface {
 	data(event string, part []byte) error
 	// end ends an event that had data.
 	end() error
+	// discard forgets an event that will not end.
+	discard()
 }
 
 // eventParser reads a stream of server-sent events as it arrives, however long
@@ -138,6 +140,7 @@ func (p *eventParser) endLine() {
 // drop forgets an event that the end of the stream cut off.
 func (p *eventParser) drop() (cut bool) {
 	cut = p.started
+	p.sink.discard()
 	*p = eventParser{sink: p.sink, lastID: p.lastID, retry: p.retry, events: p.events}
 	return cut
 }
@@ -180,6 +183,8 @@ func (s *callSink) end() error {
 	return err
 }
 
+func (s *callSink) discard() { s.scan, s.open = scanner{}, false }
+
 // filterSink holds each event back until it has been filtered.
 type filterSink struct {
 	out    io.Writer
@@ -214,3 +219,5 @@ func (s *filterSink) end() error {
 	_, err = s.out.Write(append(append([]byte(head), body...), "\n\n"...))
 	return err
 }
+
+func (s *filterSink) discard() { s.buf.Reset() }
