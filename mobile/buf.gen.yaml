@@ -23,3 +23,4 @@ inputs:
       - ../proto/agents/v1/workspace_memory.proto
       - ../proto/agents/v1/automation.proto
       - ../proto/agents/v1/linear.proto
+      - ../proto/agents/v1/mcp_gateway.proto

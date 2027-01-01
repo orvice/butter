@@ -25,6 +25,7 @@ import 'support/memory_storage.dart';
 // callback are the production ones. Nothing in this file is a production MCP
 // server, a real provider, or a device run.
 const workspace = 'mcp';
+const ownerWorkspace = 'mcp-owner';
 const deniedWorkspace = 'mcp-denied';
 const staticToken = 'mcp-static-secret';
 const clientId = 'contract-client';
@@ -154,7 +155,11 @@ void main() {
 
           final draft = McpDraft.edit(stored)..name = 'Open renamed';
           expect(draft.firstError(), isNull);
-          expect(await c.update(draft.build()), isTrue, reason: c.writeError);
+          expect(
+            await c.saveEdit(draft.buildSave()),
+            isTrue,
+            reason: c.writeError,
+          );
           final after = await api.mcpServer(token, workspace, 'open-$tag');
           expect(after.name, 'Open renamed');
           expect(after.toolFilter, ['echo']);
@@ -209,7 +214,7 @@ void main() {
           await c.loadItem('hdr-ok-$tag');
           final draft = McpDraft.edit(c.item!);
           draft.headers.single.replacement = 'Bearer wrong-token-xyz';
-          expect(await c.update(draft.build()), isTrue);
+          expect(await c.saveEdit(draft.buildSave()), isTrue);
           await c.probe('hdr-ok-$tag');
           final view = c.statuses['hdr-ok-$tag']!;
           expect(
@@ -366,7 +371,10 @@ void main() {
                 p.writeToBuffer().toString(),
                 isNot(contains(staticToken)),
               );
-              expect(p.auth.oauth2.clientSecret, isEmpty);
+              expect(
+                p.auth.oauth2.clientSecret,
+                p.id == 'preset-oauth' ? '***' : '',
+              );
             }
 
             expect(
@@ -377,7 +385,6 @@ void main() {
             final installed = c.byId('preset-secret')!;
             expect(isInstalledPreset(installed), isTrue);
             expect(installed.headers.values.every((v) => v == '***'), isTrue);
-            expect(mcpHidesCredentials(installed), isTrue);
             // The server still sends the real header.
             await c.probe('preset-secret');
             expect(c.statuses['preset-secret']!.kind, McpStatusKind.connected);
@@ -433,7 +440,6 @@ void main() {
             );
 
             expect(await c.install('preset-open'), isTrue);
-            expect(mcpHidesCredentials(c.byId('preset-open')!), isFalse);
 
             await c.delete('preset-secret');
             await c.delete('preset-open');
@@ -453,7 +459,7 @@ void main() {
             expect(save.keepClientSecret, isTrue);
             expect(save.server.auth.oauth2.clientSecret, isEmpty);
             expect(await c.saveEdit(save), isTrue, reason: c.writeError);
-            expect(c.byId('preset-oauth')!.auth.oauth2.clientSecret, isEmpty);
+            expect(c.byId('preset-oauth')!.auth.oauth2.clientSecret, '***');
 
             await c.connectOAuth('preset-oauth');
             await c.loadOAuth('preset-oauth');
@@ -510,8 +516,8 @@ void main() {
 
             final draft = McpDraft.edit(c.byId('hdr-$tag')!)
               ..name = 'Renamed $tag';
-            expect(draft.build().headers, plain.headers);
-            expect(await c.update(draft.build()), isTrue);
+            expect(draft.buildSave().keepHeaderKeys, ['Authorization']);
+            expect(await c.saveEdit(draft.buildSave()), isTrue);
             await c.probe('hdr-$tag');
             expect(c.statuses['hdr-$tag']!.kind, McpStatusKind.connected);
 
@@ -519,8 +525,97 @@ void main() {
             final toOAuth = McpDraft.edit(c.byId('hdr-$tag')!)
               ..authKind = McpAuthKind.oauth2;
             expect(toOAuth.discards(), isEmpty);
-            expect(toOAuth.build().headers, plain.headers);
+            expect(toOAuth.buildSave().keepHeaderKeys, ['Authorization']);
             await c.delete('hdr-$tag');
+          },
+        );
+
+        test(
+          'an owner reads no credential back either; a rename keeps them '
+          'and the log retention, and another address needs them again',
+          () async {
+            final platform = BrowsingPlatform();
+            final c = mcpController(ws: ownerWorkspace, platform: platform);
+            final id = 'own-$tag';
+            final secured = httpServer(id, 'bearer')
+              ..headers['Authorization'] = 'Bearer $staticToken'
+              ..gatewayLogRetentionDays = 90;
+            expect(await c.create(secured), isTrue, reason: c.writeError);
+            await c.loadItem(id);
+            expect(c.item!.headers, {'Authorization': '***'});
+
+            // The form asks for the credentials before it sends this; the
+            // server refuses it all the same.
+            final moved = McpDraft.edit(c.item!)
+              ..url = c.item!.url.replaceFirst('127.0.0.1', 'localhost');
+            expect(moved.firstError(), contains('enter it again'));
+            expect(await c.saveEdit(moved.buildSave()), isFalse);
+            expect(c.writeError, contains('enter the header values'));
+            expect(c.unconfirmed, isFalse);
+
+            final renamed = McpDraft.edit(c.item!)..name = 'Renamed $tag';
+            expect(renamed.firstError(), isNull);
+            // Somebody changes the log retention while this form is open.
+            await api.updateMcpServerKeeping(
+              token,
+              ownerWorkspace,
+              c.item!.deepCopy()
+                ..headers.clear()
+                ..gatewayLogRetentionDays = 365,
+              keepHeaderKeys: ['Authorization'],
+            );
+            expect(
+              await c.saveEdit(renamed.buildSave()),
+              isTrue,
+              reason: c.writeError,
+            );
+            await c.loadItem(id);
+            expect(c.item!.name, 'Renamed $tag');
+            expect(c.item!.gatewayLogRetentionDays, 365);
+            await c.probe(id);
+            expect(c.statuses[id]!.kind, McpStatusKind.connected);
+
+            final oauthId = 'own-oauth-$tag';
+            expect(await c.create(oauthServer(oauthId)), isTrue);
+            expect(c.byId(oauthId)!.auth.oauth2.clientSecret, '***');
+            final elsewhere = McpDraft.edit(c.byId(oauthId)!)
+              ..tokenUrl = '$server/fake-as/other';
+            expect(elsewhere.firstError(), contains('enter it again'));
+            expect(await c.saveEdit(elsewhere.buildSave()), isFalse);
+            expect(c.writeError, contains('the client secret again'));
+            final kept = McpDraft.edit(c.byId(oauthId)!)..name = 'Renamed';
+            expect(await c.saveEdit(kept.buildSave()), isTrue);
+            await c.connectOAuth(oauthId);
+            await c.loadOAuth(oauthId);
+            expect(
+              c.oauthOf(oauthId).phase,
+              McpOAuthPhase.connected,
+              reason: 'the kept secret must still complete the flow',
+            );
+
+            expect(await c.delete(id), isTrue);
+            expect(await c.delete(oauthId), isTrue);
+          },
+        );
+
+        test(
+          'the form and the server agree on the IDs of new servers',
+          () async {
+            final c = mcpController();
+            for (final (id, valid) in [
+              ('new-id-$tag', true),
+              ('New-$tag', false),
+              ('new_$tag', false),
+              ('n' * 65, false),
+            ]) {
+              final draft = McpDraft.create()
+                ..id = id
+                ..name = 'New'
+                ..url = '$server/fake-mcp/open';
+              expect(draft.firstError() == null, valid, reason: id);
+              expect(await c.create(draft.build()), valid, reason: id);
+            }
+            expect(await c.delete('new-id-$tag'), isTrue);
           },
         );
 

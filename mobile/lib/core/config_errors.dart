@@ -105,6 +105,16 @@ String? describeConfigFailure(
           'This $subject no longer exists, so nothing was changed. Refresh the list.',
       };
     case Code.invalidArgument:
+      // The names of the request's keep fields: see
+      // UpdateMCPServerKeepingCredentialsRequest.
+      if (kind == ConfigKind.mcp &&
+          (message.contains('keep_header_keys') ||
+              message.contains('keep_oauth_client_secret'))) {
+        if (message.contains('is not stored')) {
+          return 'A header this form would keep is no longer stored, so nothing was saved. Refresh the MCP server and edit it again.';
+        }
+        return 'The server could not keep the stored credentials, so nothing was saved. Choose Replace and enter the header values and the client secret again. Stored ones can be kept only for the address, the client ID and the OAuth endpoints they were entered for.';
+      }
       if (operation == ConfigOperation.create ||
           operation == ConfigOperation.update) {
         return switch (kind) {
@@ -131,6 +141,9 @@ String? describeConfigFailure(
         return 'Butter could not start the authorization. Check the OAuth settings (client, endpoints, resource); if the provider requires a pre-registered client, enter its client ID.';
       }
       if (operation == ConfigOperation.install) {
+        if (message.contains('cannot be read')) {
+          return 'The stored URL and credentials of this preset can no longer be read, so nothing was installed. Ask the platform administrator to enter them again.';
+        }
         return 'This server cannot install presets right now.';
       }
       return null;

@@ -104,9 +104,9 @@ class McpOAuthView {
   bool get waiting => phase == McpOAuthPhase.waiting;
 }
 
-/// Shown when the server cannot keep an installed preset's hidden credentials.
+/// Shown when the server cannot keep stored credentials through an edit.
 const mcpKeepUnsupported =
-    'This Butter server is too old to edit an installed preset without losing credentials the app cannot see, so nothing was changed. Ask the platform administrator to upgrade Butter. Until then, an edit that replaces or removes every hidden credential still works, and reinstalling the preset restores it.';
+    'This Butter server is too old to edit an MCP server without losing credentials the app cannot see, so nothing was changed. Ask the platform administrator to upgrade Butter. Until then, an edit that replaces or removes every stored credential still works.';
 
 const _oauthAfterSuspend =
     'The app was closed while this was starting, so it is unknown whether the authorization page was prepared. Start again.';
@@ -168,21 +168,21 @@ class McpController extends ConfigResourceController<MCPServer> {
   Future<void> deleteOne(ButterApi api, String id) =>
       api.deleteMcpServer(token, workspaceId, id);
 
-  /// Whether the server can keep credentials the App cannot read while an
-  /// installed preset is edited: null until found out, then what the server
-  /// answered. Forgotten when the app returns to the foreground, since the
-  /// server may have been upgraded meanwhile.
+  /// Whether the server can keep credentials the App cannot read while an MCP
+  /// server is edited: null until found out, then what the server answered.
+  /// Forgotten when the app returns to the foreground, since the server may
+  /// have been upgraded meanwhile.
   bool? keepSupported;
 
-  /// Saves an edit of a server whose credentials the form may not hold (an
-  /// installed preset's). Without credentials to keep it is an ordinary
-  /// whole-object update, which every server understands. With them it needs
-  /// `UpdateMCPServerKeepingCredentials`: an older server ignores unknown
-  /// fields of the ordinary request and would delete what was meant to be kept,
-  /// so the App never sends keep fields there. It calls the dedicated method,
-  /// and a server that answers it as unknown stored nothing; the edit is then
-  /// refused with an upgrade explanation, with no fallback to the ordinary
-  /// request. One call, never repeated on its own.
+  /// Saves an edit. The form never holds a stored credential. Without any to
+  /// keep, the edit is an ordinary whole-object update, which every server
+  /// understands. With them it needs `UpdateMCPServerKeepingCredentials`: an
+  /// older server ignores unknown fields of the ordinary request and would
+  /// delete what was meant to be kept, so the App never sends keep fields
+  /// there. It calls the dedicated method, and a server that answers it as
+  /// unknown stored nothing; the edit is then refused with an upgrade
+  /// explanation, with no fallback to the ordinary request. One call, never
+  /// repeated on its own.
   Future<bool> saveEdit(McpSave save) => runWrite(id: save.server.id, (
     epoch,
   ) async {

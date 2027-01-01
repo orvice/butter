@@ -16,6 +16,7 @@ Legend:
 | Web area | Web routes (examples) | Why excluded |
 | --- | --- | --- |
 | Skills management | (Web skills UI) | Spec §3; Agent editor may **ListSkills** for pick-only |
+| MCP Gateway | `/mcp-gateway-keys`, `/mcp-gateway-log` | BUTTER-38; no pages for gateway keys or the gateway log (`MCPGatewayService`), and the MCP server form does not show the gateway address or `gateway_log_retention_days` (an edit keeps it) |
 | Global administration | `/admin/*`, `/users` | Spec §1; Git Host CRUD, global MCP CRUD, platform Telegram/Linear endpoints, user admin |
 | Multi-server | — | Single saved server address only |
 | Legacy web-chat / generic channels | — | Retired (#409, #273) |
@@ -71,7 +72,7 @@ Legend:
 | Web operation | RPC / REST | App entry | Tests | Status |
 | --- | --- | --- | --- | --- |
 | Model provider CRUD | `ModelProviderService` | Model providers | `model_provider_*` | OK |
-| MCP server CRUD, probe, OAuth | `MCPServerService`, OAuth HTTP | MCP servers | `mcp_*`, `mcp_contract_test` | OK; **GAP**: real IdP / system browser on device |
+| MCP server CRUD, probe, OAuth | `MCPServerService`, OAuth HTTP | MCP servers | `mcp_*`, `mcp_contract_test` | OK (stored credentials are kept, replaced or removed, never read); **GAP**: real IdP / system browser on device |
 | Install global MCP preset | `GlobalMCPServerService` | Browse presets | `mcp_contract_test` | READ (install only; no global CRUD) |
 | Remote agent CRUD + daemon bind | `RemoteAgentService` | Remote Agents | `remote_agent_*`, `daemon_*` | OK |
 | ButterBox CRUD, catalogs | `ButterBoxService` | ButterBoxes | `box_*` | OK |

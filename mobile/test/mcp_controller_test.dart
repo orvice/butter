@@ -251,32 +251,27 @@ void main() {
     expect(h.mcp.items.map((s) => s.id), contains('a2'));
   });
 
-  test(
-    'stored credentials are dropped on suspend and read again on recover',
-    () async {
-      final h = await start(
-        seed: (s) => s.seed(
-          'alpha',
-          server('a1')
-            ..headers['Authorization'] = 'Bearer secret-token'
-            ..ensureAuth().type =
-                MCPServerAuthType.MCP_SERVER_AUTH_TYPE_STATIC_HEADERS,
-        ),
-      );
-      await h.mcp.load();
-      await h.mcp.loadItem('a1');
-      expect(h.mcp.item!.headers['Authorization'], 'Bearer secret-token');
-      h.client.suspend();
-      expect(h.mcp.items, isEmpty);
-      expect(h.mcp.item, isNull);
-      await h.mcp.recover();
-      expect(
-        h.mcp.items.single.headers['Authorization'],
-        'Bearer secret-token',
-      );
-      expect(h.mcp.item?.id, 'a1');
-    },
-  );
+  test('servers are dropped on suspend and read again on recover; a read never '
+      'holds a stored credential', () async {
+    final h = await start(
+      seed: (s) => s.seed(
+        'alpha',
+        server('a1')
+          ..headers['Authorization'] = 'Bearer secret-token'
+          ..ensureAuth().type =
+              MCPServerAuthType.MCP_SERVER_AUTH_TYPE_STATIC_HEADERS,
+      ),
+    );
+    await h.mcp.load();
+    await h.mcp.loadItem('a1');
+    expect(h.mcp.item!.headers['Authorization'], '***');
+    h.client.suspend();
+    expect(h.mcp.items, isEmpty);
+    expect(h.mcp.item, isNull);
+    await h.mcp.recover();
+    expect(h.mcp.items.single.headers['Authorization'], '***');
+    expect(h.mcp.item?.id, 'a1');
+  });
 
   group('connection test and tools', () {
     test('classify the probe and never show the server text', () async {
@@ -413,6 +408,21 @@ void main() {
         expect(h.mcp.writeError, contains('no longer offered'));
       },
     );
+
+    test('a preset whose credentials are lost is for an administrator, not '
+        'for another try', () async {
+      final h = await start(seed: (s) => s.presets.add(server('p1')));
+      h.server.refusals['InstallGlobalMCPServer'] = (
+        400,
+        'failed_precondition',
+        'the stored URL and credentials of this preset cannot be read any '
+            'more; an administrator has to enter them again',
+      );
+      expect(await h.mcp.install('p1'), isFalse);
+      expect(h.mcp.writeError, contains('Ask the platform administrator'));
+      expect(h.mcp.writeError, isNot(contains('right now')));
+      expect(h.mcp.unconfirmed, isFalse);
+    });
 
     test('a lost install reply is unconfirmed and never repeated', () async {
       final h = await start(seed: (s) => s.presets.add(preset('p1')));
@@ -1026,22 +1036,91 @@ void main() {
     },
   );
 
-  group('a server that predates UpdateMCPServerKeepingCredentials', () {
-    // An installed preset: real credentials stored, masked on every read.
-    MCPServer installed() {
-      final s = server('p1')
-        ..headers['Authorization'] = 'Bearer stored-secret'
-        ..headers['X-Team'] = 'alpha'
-        ..metadata[McpServerFake.presetKey] = 'p1';
-      s.ensureAuth()
-        ..type = MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2
-        ..ensureOauth2().clientId = 'cid';
-      s.auth.oauth2.clientSecret = 'stored-client-secret';
-      return s;
-    }
+  // Real credentials stored, masked on every read.
+  MCPServer secured() {
+    final s = server('p1')
+      ..headers['Authorization'] = 'Bearer stored-secret'
+      ..headers['X-Team'] = 'alpha'
+      ..gatewayLogRetentionDays = 90;
+    s.ensureAuth()
+      ..type = MCPServerAuthType.MCP_SERVER_AUTH_TYPE_OAUTH2
+      ..ensureOauth2().clientId = 'cid';
+    s.auth.oauth2.clientSecret = 'stored-client-secret';
+    return s;
+  }
 
+  group('an edit of a server with stored credentials', () {
+    test('names them, sends no mask and leaves the rest as it was', () async {
+      final h = await start(seed: (s) => s.seed('alpha', secured()));
+      await h.mcp.load();
+      final save = (McpDraft.edit(
+        h.mcp.items.single,
+      )..name = 'Renamed').buildSave();
+      expect(await h.mcp.saveEdit(save), isTrue, reason: h.mcp.writeError);
+      expect(h.server.count('UpdateMCPServer'), 0);
+      final stored = h.server.servers['alpha']!['p1']!;
+      expect(stored.name, 'Renamed');
+      expect(stored.headers, secured().headers);
+      expect(stored.auth.oauth2.clientSecret, 'stored-client-secret');
+      expect(stored.gatewayLogRetentionDays, 90);
+      expect(h.mcp.items.single.headers['Authorization'], '***');
+      expect(h.mcp.items.single.auth.oauth2.clientSecret, '***');
+    });
+
+    test('does not undo a log retention set after the form was opened, '
+        'whether it keeps credentials or not', () async {
+      for (final stored in [secured(), server('p1')]) {
+        final h = await start(
+          seed: (s) => s.seed('alpha', stored..gatewayLogRetentionDays = 90),
+        );
+        await h.mcp.load();
+        final d = McpDraft.edit(h.mcp.items.single)..name = 'Renamed';
+        h.server.servers['alpha']!['p1']!.gatewayLogRetentionDays = 365;
+        expect(await h.mcp.saveEdit(d.buildSave()), isTrue);
+        final now = h.server.servers['alpha']!['p1']!;
+        expect(now.name, 'Renamed');
+        expect(now.gatewayLogRetentionDays, 365);
+      }
+    });
+
+    for (final (refusal, wanted) in [
+      (
+        'keep_header_keys the stored headers are for https://a.example; give '
+            'them again for another address',
+        'enter the header values and the client secret again',
+      ),
+      (
+        'keep_oauth_client_secret the stored client secret is for the '
+            'authorization server it was entered for; give it again when the '
+            'address of the server or an OAuth URL changes',
+        'enter the header values and the client secret again',
+      ),
+      (
+        'keep_header_keys header "X-Team" is not stored on this server',
+        'Refresh the MCP server',
+      ),
+    ]) {
+      test('a refusal says what to do: $refusal', () async {
+        final h = await start(seed: (s) => s.seed('alpha', secured()));
+        await h.mcp.load();
+        h.server.refusals['UpdateMCPServerKeepingCredentials'] = (
+          400,
+          'invalid_argument',
+          refusal,
+        );
+        final save = McpDraft.edit(h.mcp.items.single).buildSave();
+        expect(await h.mcp.saveEdit(save), isFalse);
+        expect(h.mcp.writeError, contains(wanted));
+        expect(h.mcp.writeError, contains('nothing was saved'));
+        expect(h.mcp.writeError, isNot(contains('a.example')));
+        expect(h.mcp.unconfirmed, isFalse);
+      });
+    }
+  });
+
+  group('a server that predates UpdateMCPServerKeepingCredentials', () {
     Future<(Harness, MCPServer)> old() async {
-      final h = await start(seed: (s) => s.seed('alpha', installed()));
+      final h = await start(seed: (s) => s.seed('alpha', secured()));
       h.server.supportsKeeping = false;
       await h.mcp.load();
       return (h, h.mcp.items.single);
@@ -1150,7 +1229,7 @@ void main() {
     test(
       'a refusal from a server that does have it is not read as old',
       () async {
-        final h = await start(seed: (s) => s.seed('alpha', installed()));
+        final h = await start(seed: (s) => s.seed('alpha', secured()));
         await h.mcp.load();
         h.server.refusals['UpdateMCPServerKeepingCredentials'] = (
           403,

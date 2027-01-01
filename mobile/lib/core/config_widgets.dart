@@ -87,9 +87,13 @@ class SecretField extends StatelessWidget {
     this.enabled = true,
     this.error,
     this.generation = 0,
+    this.uncertain = false,
   });
   final String label;
   final bool stored;
+
+  /// The server did not say whether the [stored] value exists.
+  final bool uncertain;
   final SecretEdit edit;
   final String value;
   final ValueChanged<SecretEdit> onEdit;
@@ -116,9 +120,11 @@ class SecretField extends StatelessWidget {
       children: [
         Text(label, style: Theme.of(context).textTheme.titleSmall),
         Text(
-          stored
-              ? 'A value is stored and is never shown.'
-              : 'No value is stored.',
+          !stored
+              ? 'No value is stored.'
+              : uncertain
+              ? 'A value may be stored; it is never shown.'
+              : 'A value is stored and is never shown.',
         ),
         const SizedBox(height: 4),
         SegmentedButton<SecretEdit>(

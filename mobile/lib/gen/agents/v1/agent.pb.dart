@@ -1872,6 +1872,7 @@ class MCPServer extends $pb.GeneratedMessage {
     $core.int? timeoutSeconds,
     MCPServerAuth? auth,
     $core.Iterable<$core.String>? eagerTools,
+    $core.int? gatewayLogRetentionDays,
     $core.String? workspaceId,
   }) {
     final result = MCPServer._();
@@ -1885,6 +1886,8 @@ class MCPServer extends $pb.GeneratedMessage {
     if (timeoutSeconds != null) result.timeoutSeconds = timeoutSeconds;
     if (auth != null) result.auth = auth;
     if (eagerTools != null) result.eagerTools.addAll(eagerTools);
+    if (gatewayLogRetentionDays != null)
+      result.gatewayLogRetentionDays = gatewayLogRetentionDays;
     if (workspaceId != null) result.workspaceId = workspaceId;
     return result;
   }
@@ -1922,6 +1925,7 @@ class MCPServer extends $pb.GeneratedMessage {
     ..aOM<MCPServerAuth>(12, _omitFieldNames ? '' : 'auth',
         subBuilder: MCPServerAuth.$_createMessage)
     ..pPS(13, _omitFieldNames ? '' : 'eagerTools')
+    ..aI(14, _omitFieldNames ? '' : 'gatewayLogRetentionDays')
     ..aOS(100, _omitFieldNames ? '' : 'workspaceId')
     ..hasRequiredFields = false;
 
@@ -2036,14 +2040,28 @@ class MCPServer extends $pb.GeneratedMessage {
   @$pb.TagNumber(13)
   $pb.PbList<$core.String> get eagerTools => $_getList(9);
 
+  /// How many days the MCP Gateway keeps its records of calls to this server:
+  /// 1 to 365, or 0 for the default of 30. A change applies to later calls. An
+  /// update without the field keeps what is stored, and so does one by somebody
+  /// who is neither owner nor admin of the workspace.
+  /// @gotags: json:"gateway_log_retention_days,omitempty" yaml:"gateway_log_retention_days,omitempty"
+  @$pb.TagNumber(14)
+  $core.int get gatewayLogRetentionDays => $_getIZ(10);
+  @$pb.TagNumber(14)
+  set gatewayLogRetentionDays($core.int value) => $_setSignedInt32(10, value);
+  @$pb.TagNumber(14)
+  $core.bool hasGatewayLogRetentionDays() => $_has(10);
+  @$pb.TagNumber(14)
+  void clearGatewayLogRetentionDays() => $_clearField(14);
+
   /// ID of the workspace this server config belongs to.
   /// @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
   @$pb.TagNumber(100)
-  $core.String get workspaceId => $_getSZ(10);
+  $core.String get workspaceId => $_getSZ(11);
   @$pb.TagNumber(100)
-  set workspaceId($core.String value) => $_setString(10, value);
+  set workspaceId($core.String value) => $_setString(11, value);
   @$pb.TagNumber(100)
-  $core.bool hasWorkspaceId() => $_has(10);
+  $core.bool hasWorkspaceId() => $_has(11);
   @$pb.TagNumber(100)
   void clearWorkspaceId() => $_clearField(100);
 }

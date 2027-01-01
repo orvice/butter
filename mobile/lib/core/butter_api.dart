@@ -1064,11 +1064,11 @@ final class ButterApi {
   }
 
   /// A whole-object update that also keeps the stored credentials named in
-  /// [keepHeaderKeys] / [keepClientSecret], which reads of an installed preset
-  /// hide. It is a method of its own, not fields of [updateMcpServer]: a server
-  /// that predates it answers Unimplemented before storing anything, whereas
-  /// an older update would ignore the keep fields and delete the credentials
-  /// left out of the message. The answer hides credentials too.
+  /// [keepHeaderKeys] / [keepClientSecret], which every read hides. It is a
+  /// method of its own, not fields of [updateMcpServer]: a server that predates
+  /// it answers Unimplemented before storing anything, whereas an older update
+  /// would ignore the keep fields and delete the credentials left out of the
+  /// message. The answer hides credentials too.
   Future<MCPServer> updateMcpServerKeeping(
     String token,
     String workspace,
