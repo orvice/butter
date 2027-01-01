@@ -2994,7 +2994,7 @@ POST /api/agents.v1.MCPServerService/DeleteMCPServer
 
 **Response:** `{}`
 
-The server's OAuth connection is deleted with it. If that fails, so does the call, and the server stays.
+The server's OAuth connection is deleted with it. If the call fails, for example because an agent still uses the server, both stay.
 
 #### GetMCPServerStatus
 
@@ -3081,7 +3081,7 @@ good for one attempt within ten minutes; after a failed one, start again.
 POST /api/agents.v1.MCPServerService/GetMCPServerOAuthStatus
 ```
 
-**Request:** `{ "mcp_server_id": "<server-id>" }`
+**Request:** `{ "server_id": "<server-id>" }`
 
 **Response:** `{ "status": MCPOAuthConnectionStatus }`
 
@@ -3105,7 +3105,7 @@ POST /api/agents.v1.MCPServerService/DisconnectMCPServerOAuth
 
 Revokes and deletes the stored OAuth token for the server.
 
-**Request:** `{ "mcp_server_id": "<server-id>" }`
+**Request:** `{ "server_id": "<server-id>" }`
 
 **Response:** `{}`
 

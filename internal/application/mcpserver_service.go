@@ -419,17 +419,15 @@ func (s *MCPServerServiceServer) DeleteMCPServer(ctx context.Context, req *conne
 
 	err = deleteWithRuntime(
 		func() error {
-			// Before the server, for if this fails, the user can try again. A token
-			// left behind would be there for the next server with this ID.
-			if s.oauthService != nil {
-				if err := s.oauthService.Disconnect(ctx, wsID, req.Msg.GetId()); err != nil {
-					return err
-				}
-			}
 			return s.repo.DeleteMCPServer(ctx, wsID, req.Msg.GetId())
 		},
 		func() error {
-			return s.reloadRuntime(ctx)
+			if err := s.reloadRuntime(ctx); err != nil || s.oauthService == nil {
+				return err
+			}
+			// A token left behind would be there for the next server with this ID. If this
+			// fails, the server comes back, and the user can try again.
+			return s.oauthService.Disconnect(ctx, wsID, req.Msg.GetId())
 		},
 		func() error {
 			if _, err := s.repo.CreateMCPServer(ctx, wsID, proto.Clone(prev).(*agentsv1.MCPServer)); err != nil {

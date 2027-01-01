@@ -126,6 +126,11 @@ func (r *stuckConnections) Delete(ctx context.Context, workspaceID, serverID str
 	return r.Repository.Delete(ctx, workspaceID, serverID)
 }
 
+type refusingRuntime struct{}
+
+func (refusingRuntime) ReloadRunner(context.Context) error   { return errors.New("an agent needs it") }
+func (refusingRuntime) ReloadChannels(context.Context) error { return nil }
+
 func TestADeletedServerLeavesNoConnection(t *testing.T) {
 	svc := NewMCPServerServiceServer(memory.New())
 	connections := &stuckConnections{Repository: mcpoauthmemory.New()}
@@ -148,8 +153,18 @@ func TestADeletedServerLeavesNoConnection(t *testing.T) {
 	}
 	storedServer(t, svc, "srv") // so that the user can try again
 	connections.stuck = false
+	// An agent that uses the server keeps the runtime from loading without it.
+	svc.SetRuntime(refusingRuntime{})
+	if err := remove(); err == nil {
+		t.Error("a server in use was deleted")
+	}
+	storedServer(t, svc, "srv")
+	if _, err := connections.Get(t.Context(), wsTest, "srv"); err != nil {
+		t.Errorf("a refused deletion took the connection: %v", err)
+	}
+	svc.SetRuntime(nil)
 	if err := remove(); err != nil {
-		t.Errorf("the second attempt: %v", err)
+		t.Errorf("the last attempt: %v", err)
 	}
 	gone := func(when string) {
 		t.Helper()

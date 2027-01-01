@@ -59,10 +59,10 @@ func TestARedirectTakesNothingToAnotherAddress(t *testing.T) {
 		to   func(home *site) string
 		at   *site
 	}{
-		"another port":  {httptest.NewServer, func(*site) string { return away.URL }, away},
-		"another host":  {httptest.NewServer, otherName, nil},
-		"https to http": {httptest.NewTLSServer, func(*site) string { return away.URL }, away},
-		"another https": {httptest.NewTLSServer, func(*site) string { return awayTLS.URL }, awayTLS},
+		"another port":            {httptest.NewServer, func(*site) string { return away.URL }, away},
+		"another host":            {httptest.NewServer, otherName, nil},
+		"https to http elsewhere": {httptest.NewTLSServer, func(*site) string { return away.URL }, away},
+		"another https":           {httptest.NewTLSServer, func(*site) string { return awayTLS.URL }, awayTLS},
 	} {
 		for _, method := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
 			for _, status := range []int{http.StatusFound, http.StatusTemporaryRedirect} {
@@ -93,6 +93,32 @@ func TestARedirectTakesNothingToAnotherAddress(t *testing.T) {
 						t.Errorf("the other address was sent %v", tc.at.requests()[0].Header)
 					}
 				})
+			}
+		}
+	}
+}
+
+// A server behind a proxy that ends TLS redirects to http, often to add a slash.
+func TestARedirectToHTTPStaysHTTPS(t *testing.T) {
+	for _, transport := range []agentsv1.MCPServerTransport{streamable, sse} {
+		for _, method := range []string{http.MethodPost, http.MethodGet} {
+			var home *site
+			home = newSite(t, httptest.NewTLSServer, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/mcp" {
+					http.Redirect(w, r, "http://"+r.Host+"/mcp/?a=b", http.StatusTemporaryRedirect)
+				}
+			})
+			client := Client(&agentsv1.MCPServer{Url: home.URL + "/mcp", Transport: transport}, WithHeaders(map[string]string{"X-Key": "k"}, home.Client().Transport))
+			req, _ := http.NewRequestWithContext(t.Context(), method, home.URL+"/mcp", strings.NewReader("{}"))
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Errorf("%s over %v: %v", method, transport, err)
+				continue
+			}
+			resp.Body.Close()
+			last := home.requests()[len(home.requests())-1]
+			if len(home.requests()) != 2 || last.TLS == nil || last.URL.String() != "/mcp/?a=b" || last.Header.Get("X-Key") != "k" {
+				t.Errorf("%s over %v: %d requests, the last for %s", method, transport, len(home.requests()), last.URL)
 			}
 		}
 	}

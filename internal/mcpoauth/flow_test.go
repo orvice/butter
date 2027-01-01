@@ -152,6 +152,22 @@ func TestAFlowExpires(t *testing.T) {
 	}
 }
 
+// Its token would be for no address, and take the place of one that works.
+func TestAFlowFromBeforeAddresses(t *testing.T) {
+	f := newFlowFixture(t)
+	s := f.pod(NewMemoryFlowStore())
+	cipher, err := NewCipher(testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.putFlow(t.Context(), cipher, &Flow{State: "state", WorkspaceID: "ws", ServerID: "srv", TokenURL: f.server.URL, ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CompleteByState(t.Context(), "state", "code"); err == nil || len(f.exchanges) > 0 || f.connected() {
+		t.Errorf("CompleteByState: %v after %d exchanges", err, len(f.exchanges))
+	}
+}
+
 type brokenFlowStore struct{}
 
 func (brokenFlowStore) Put(context.Context, string, string, time.Time) error {

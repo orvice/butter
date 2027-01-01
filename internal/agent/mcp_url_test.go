@@ -1,7 +1,10 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,61 +17,99 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// secretServer is a real MCP server with a key in its URL. Its tool fails, and
-// down makes the server answer like one that is gone.
-func secretServer(t *testing.T) (srv *agentsv1.MCPServer, down func()) {
+// secretServer is a real MCP server with sessions and a key in its URL. Its tools
+// fail. It answers with *broken once that is set.
+func secretServer(t *testing.T) (srv *agentsv1.MCPServer, broken *http.HandlerFunc) {
 	t.Helper()
 	server := mcp.NewServer(&mcp.Implementation{Name: "test"}, nil)
-	mcp.AddTool(server, &mcp.Tool{Name: "fail"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
-		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "no such page: " + srv.GetUrl()}}}, nil, nil
+	schema := map[string]any{"type": "object"}
+	server.AddTool(&mcp.Tool{Name: "fail", InputSchema: schema}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "open " + srv.GetUrl()}}}, nil
 	})
-	gone := false
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
+	server.AddTool(&mcp.Tool{Name: "refuse", InputSchema: schema}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return nil, errors.New("open " + srv.GetUrl())
+	})
+	broken = new(http.HandlerFunc)
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if gone {
-			panic(http.ErrAbortHandler)
+		if *broken != nil {
+			(*broken)(w, r)
+			return
 		}
 		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(site.Close)
-	srv = &agentsv1.MCPServer{Name: "srv", Url: site.URL + "/mcp/SECRET?api_key=SECRET", Transport: agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_STREAMABLE_HTTP}
-	return srv, func() { gone = true }
+	t.Cleanup(site.CloseClientConnections)
+	return &agentsv1.MCPServer{Name: "srv", Url: site.URL + "/mcp/SECRET?api_key=SECRET", Transport: agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_STREAMABLE_HTTP}, broken
+}
+
+func callMCPTool(t *testing.T, tl tool.Tool) error {
+	t.Helper()
+	_, err := tl.(interface {
+		Run(agent.Context, any) (map[string]any, error)
+	}).Run(mcpToolContext{ctx: t.Context()}, map[string]any{})
+	if err == nil {
+		t.Fatal("the tool did not fail")
+	}
+	return err
 }
 
 func TestErrorsDoNotShowTheURLOfAServer(t *testing.T) {
-	srv, down := secretServer(t)
-	set, err := buildMCPToolsets(t.Context(), []*agentsv1.MCPServer{srv}, nil)
-	if err != nil {
-		t.Fatal(err)
+	gone := func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+	moved := func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://127.0.0.1:1"+r.URL.String(), http.StatusPermanentRedirect)
 	}
-	tools, err := set.Tools(testReadonlyContext{t.Context()})
-	if err != nil || len(tools) != 1 {
-		t.Fatalf("Tools = %v, %v", tools, err)
-	}
-	call := func() error {
-		_, err := tools[0].(interface {
-			tool.Tool
-			Run(agent.Context, any) (map[string]any, error)
-		}).Run(mcpToolContext{ctx: t.Context()}, map[string]any{})
-		if err == nil {
-			t.Fatal("the tool did not fail")
-		}
-		return err
-	}
-	// What a tool answers is its own.
-	if err := call(); !strings.Contains(err.Error(), "no such page: "+srv.GetUrl()) {
-		t.Errorf("the tool's answer was changed: %v", err)
-	}
-	down()
-	_, listing := urlHidingToolset{set.entries[0].toolset.(urlHidingToolset).Toolset, srv}.Tools(testReadonlyContext{t.Context()})
-	_, probe := ProbeMCPServer(t.Context(), srv)
-	address, _, _ := strings.Cut(srv.GetUrl(), "/mcp/")
-	for name, err := range map[string]error{"call": call(), "list": listing, "probe": probe} {
-		if err == nil || strings.Contains(err.Error(), "SECRET") || !strings.Contains(err.Error(), address) {
-			t.Errorf("%s: %v, want an error that names %s and no key", name, err, address)
-		}
-	}
-	if err := set.Close(); err != nil && strings.Contains(err.Error(), "SECRET") {
-		t.Errorf("Close: %v", err)
+	for name, answer := range map[string]http.HandlerFunc{
+		"gone":  gone,
+		"moved": moved,
+		// ADK connects again, and does not wrap what goes wrong with that.
+		"restarted and moved": func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Mcp-Session-Id") != "" {
+				http.Error(w, "no such session", http.StatusNotFound)
+				return
+			}
+			moved(w, r)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logged bytes.Buffer // ADK's own
+			defer log.SetOutput(log.Writer())
+			log.SetOutput(&logged)
+
+			srv, broken := secretServer(t)
+			set, err := buildMCPToolsets(t.Context(), []*agentsv1.MCPServer{srv}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tools, err := set.Tools(testReadonlyContext{t.Context()})
+			if err != nil || len(tools) != 2 {
+				t.Fatalf("Tools = %v, %v", tools, err)
+			}
+			// What a tool answers is its own.
+			for _, tl := range tools {
+				if err := callMCPTool(t, tl); !strings.Contains(err.Error(), "open "+srv.GetUrl()) {
+					t.Errorf("the answer of %s was changed: %v", tl.Name(), err)
+				}
+			}
+			*broken = answer
+			errs := map[string]error{"call": callMCPTool(t, tools[0]), "another call": callMCPTool(t, tools[0])}
+			_, errs["list"] = set.entries[0].toolset.Tools(testReadonlyContext{t.Context()})
+			_, errs["probe"] = ProbeMCPServer(t.Context(), srv)
+			address, _, _ := strings.Cut(srv.GetUrl(), "/mcp/")
+			for what, err := range errs {
+				if err == nil || strings.Contains(err.Error(), "SECRET") {
+					t.Errorf("%s: %v, want an error without the key", what, err)
+				}
+			}
+			if !strings.Contains(errs["probe"].Error(), address) {
+				t.Errorf("the probe does not name the address: %v", errs["probe"])
+			}
+			if err := set.Close(); err != nil && strings.Contains(err.Error(), "SECRET") {
+				t.Errorf("Close: %v", err)
+			}
+			if strings.Contains(logged.String(), "SECRET") {
+				t.Errorf("logged: %s", logged.String())
+			}
+		})
 	}
 }

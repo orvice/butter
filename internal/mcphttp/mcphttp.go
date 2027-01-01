@@ -18,24 +18,28 @@ import (
 // the server wants to see.
 func Client(srv *agentsv1.MCPServer, transport http.RoundTripper) *http.Client {
 	address := netguard.AddressOf(srv.GetUrl())
-	client := &http.Client{Transport: quietDelete{netguard.Only(address, transport)}}
-	if srv.GetTransport() == agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_SSE {
-		return client
+	return &http.Client{
+		Transport: quietDelete{netguard.Only(address, transport)},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			to := netguard.AddressOf(req.URL.String())
+			switch {
+			case len(via) >= 10: // as without a CheckRedirect
+				return errors.New("stopped after 10 redirects")
+			case address.Covers(to):
+			case to.Covers(address):
+				// A server behind a proxy that ends TLS takes itself for an http one, and says
+				// so when it only wants a slash at the end. The way there stays https.
+				req.URL.Scheme, req.URL.Host = via[0].URL.Scheme, via[0].URL.Host
+			case via[0].Method != http.MethodPost && srv.GetTransport() != agentsv1.MCPServerTransport_MCP_SERVER_TRANSPORT_SSE:
+				// Over streamable HTTP, a GET asks for a stream that a server need not offer,
+				// and some lead it to their website. Given that answer, the MCP SDK goes on
+				// without the stream; after an error it gives up the session. And a DELETE
+				// only ends a session.
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
 	}
-	// Over streamable HTTP, a GET asks for a stream that a server need not offer,
-	// and some lead it to their website. Given that answer, the MCP SDK goes on
-	// without the stream; after an error it gives up the session. And a DELETE only
-	// ends a session.
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 { // as without a CheckRedirect
-			return errors.New("stopped after 10 redirects")
-		}
-		if via[0].Method != http.MethodPost && !address.Covers(netguard.AddressOf(req.URL.String())) {
-			return http.ErrUseLastResponse
-		}
-		return nil
-	}
-	return client
 }
 
 // quietDelete answers a DELETE that fails, which ends a session that is over
