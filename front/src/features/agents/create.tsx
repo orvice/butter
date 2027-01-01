@@ -220,7 +220,17 @@ export function AgentCreate() {
         operation_id: requestOperation.id,
       },
       {
-        onSuccess: () => { toast.success('Agent created'); navigate({ to: '/agents' }) },
+        onSuccess: ({ agent, id_reused }) => {
+          if (id_reused) {
+            toast.warning('Agent created with the ID of a deleted agent', {
+              description: `It continues the run history and memories of the earlier "${agent.agent_id}", and its content in Git if there is any.`,
+              duration: 15_000,
+            })
+          } else {
+            toast.success('Agent created')
+          }
+          navigate({ to: '/agents' })
+        },
         onError: (err) => toast.error(err.message),
       },
     )

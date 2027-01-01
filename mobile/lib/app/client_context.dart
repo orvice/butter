@@ -1323,7 +1323,12 @@ final class ClientContext extends ChangeNotifier {
     if (_current(generation)) agentStatus = status;
   }
 
+  /// The ID of the Agent that [saveAgent] just created, if an Agent that was
+  /// deleted for good had it. The new one continues what is stored under it.
+  String? reusedAgentId;
+
   Future<bool> saveAgent(Agent draft, {required bool create, Agent? previous}) {
+    reusedAgentId = null;
     final ws = workspace?.id;
     if (ws == null) return Future.value(false);
     return _write((generation) async {
@@ -1342,6 +1347,7 @@ final class ClientContext extends ChangeNotifier {
         contentGitOwned: gitOwned,
         baseCommitSha: binding?.activeCommitSha ?? '',
         previous: previous,
+        onIdReused: () => reusedAgentId = draft.agentId,
       );
 
       if (!_current(generation)) return;

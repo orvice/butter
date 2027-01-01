@@ -617,6 +617,7 @@ const CreateAgentResponse$json = {
       '6': '.agents.v1.AgentOperation',
       '10': 'operation'
     },
+    {'1': 'agent_id_reused', '3': 3, '4': 1, '5': 8, '10': 'agentIdReused'},
   ],
 };
 
@@ -624,7 +625,7 @@ const CreateAgentResponse$json = {
 final $typed_data.Uint8List createAgentResponseDescriptor = $convert.base64Decode(
     'ChNDcmVhdGVBZ2VudFJlc3BvbnNlEiYKBWFnZW50GAEgASgLMhAuYWdlbnRzLnYxLkFnZW50Ug'
     'VhZ2VudBI3CglvcGVyYXRpb24YAiABKAsyGS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25SCW9w'
-    'ZXJhdGlvbg==');
+    'ZXJhdGlvbhImCg9hZ2VudF9pZF9yZXVzZWQYAyABKAhSDWFnZW50SWRSZXVzZWQ=');
 
 @$core.Deprecated('Use agentContentInputDescriptor instead')
 const AgentContentInput$json = {

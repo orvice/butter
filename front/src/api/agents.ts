@@ -97,7 +97,9 @@ export interface CreateAgentParams {
   operation_id: string;
 }
 
-async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent }> {
+// id_reused: an agent that was deleted for good had the ID, and the new one
+// continues what is stored under it.
+async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent; id_reused: boolean }> {
   const res = await client.createAgent({
     agent: agentToProto(params.agent),
     initialContent: {
@@ -108,7 +110,7 @@ async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent }>
     operationId: params.operation_id,
   });
   if (!res.agent) throw new Error("create returned nothing");
-  return { agent: agentFromProto(res.agent) };
+  return { agent: agentFromProto(res.agent), id_reused: res.agentIdReused };
 }
 
 export interface UpdateAgentParams {

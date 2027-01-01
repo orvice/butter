@@ -1830,10 +1830,12 @@ class CreateAgentResponse extends $pb.GeneratedMessage {
   factory CreateAgentResponse({
     $0.Agent? agent,
     $3.AgentOperation? operation,
+    $core.bool? agentIdReused,
   }) {
     final result = CreateAgentResponse._();
     if (agent != null) result.agent = agent;
     if (operation != null) result.operation = operation;
+    if (agentIdReused != null) result.agentIdReused = agentIdReused;
     return result;
   }
 
@@ -1854,6 +1856,7 @@ class CreateAgentResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Agent.$_createMessage)
     ..aOM<$3.AgentOperation>(2, _omitFieldNames ? '' : 'operation',
         subBuilder: $3.AgentOperation.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'agentIdReused')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1902,6 +1905,19 @@ class CreateAgentResponse extends $pb.GeneratedMessage {
   void clearOperation() => $_clearField(2);
   @$pb.TagNumber(2)
   $3.AgentOperation ensureOperation() => $_ensure(1);
+
+  /// An agent with this agent_id was deleted for good before, which happens to
+  /// all but the 50 deleted last. Its content in Git, its memories and its run
+  /// history are found under the ID, so the new agent continues them. Clients
+  /// should tell the user.
+  @$pb.TagNumber(3)
+  $core.bool get agentIdReused => $_getBF(2);
+  @$pb.TagNumber(3)
+  set agentIdReused($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAgentIdReused() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAgentIdReused() => $_clearField(3);
 }
 
 /// AgentContentInput carries the reserved Markdown files for an agent, mapped to
@@ -11896,6 +11912,9 @@ class AgentServiceApi {
           $pb.ClientContext? ctx, GetAgentRequest request) =>
       _client.invoke<GetAgentResponse>(
           ctx, 'AgentService', 'GetAgent', request, GetAgentResponse());
+
+  /// resource_exhausted with a QuotaExceeded detail when the workspace has as many
+  /// agents as it may. RestoreAgent and RetryAgentOperation are limited, too.
   $async.Future<CreateAgentResponse> createAgent(
           $pb.ClientContext? ctx, CreateAgentRequest request) =>
       _client.invoke<CreateAgentResponse>(

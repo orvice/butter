@@ -127,6 +127,9 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
     登记成 MCP Server，再用 `mcp_server_ids` 引用。
   - 升级前的备份里仍有明文。重要的上游 token 建议升级后更换。
 
+- `20270101162103_quotas` 给 `agents` 加了 `deleted_at`，启动时和每分钟的清理任务会补上旧数据。滚动升级期间，
+  旧 Pod 不检查配额，也不会填这一列，最多一分钟后补上。升级前已有的 workspace 没有创建者，不占任何人的名额。
+
 ### 数据保留
 
 一个 Pod 每分钟清理一次过期数据：
@@ -138,6 +141,12 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 | 自动化运行及步骤 | 结束后 30 天 | 固定 |
 | Telegram、Linear 处理记录 | 30 天 | 固定 |
 | MCP Gateway 的调用记录（`mcp_gateway_calls`） | 30 天 | 每个 MCP Server 的 `gateway_log_retention_days`，1–365 天 |
+| 已删除的 Agent | 每个 workspace 最近删除的 50 个，更早的永久删除 | 固定 |
+
+已删除的 Agent 在下一次删除时就会清掉多出来的，每分钟的清理只处理升级前积累的，每次最多 500 个。永久删除后
+只在 `purged_agent_ids` 里留下 ID，用来在重新使用这个 ID 时提示；它的操作记录（`agent_operations`）一起删除。
+
+配额的上限在 `quota_limits` 表里，`workspace_id` 为空的是全局上限，`max` 为 NULL 表示不限。
 
 MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏后的参数最多占 4 KiB；过期时间在写入时就
 算好，修改保留天数只影响之后的记录。`mcp_gateway_keys` 保存 key 的哈希和可用范围，吊销或过期后也不会自动删除。
@@ -145,7 +154,7 @@ MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏
 不要给桶里的会话图片设置自动过期规则：仍在使用的会话可以比任何固定期限都老。
 
 删除 workspace 时会立即删掉它的全部数据和 S3 文件，不等保留时间到期。`workspace_deletions` 表
-记录最近一天删除的 workspace：没删完的（例如 S3 暂时不可用），以及删除时还在运行的任务事后写入的，
+记录最近一天删除的 workspace（这期间仍占创建者的名额）：没删完的（例如 S3 暂时不可用），以及删除时还在运行的任务事后写入的，
 由每分钟的清理补删。
 
 ### 备份
@@ -168,6 +177,7 @@ MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏
 | `permission denied for schema public` | 账号不是数据库所有者，也没有建表权限 |
 | `credentials cannot be read and have to be entered again` | 主密钥丢失，或密文损坏。只影响日志里写明的 MCP Server，重新填写它的地址和凭证即可 |
 | `credentials of MCP servers could not be sealed` | 启动时有记录没能加密，日志里有它的 ID 和原因。不影响使用，清理任务每分钟重试；一直出现时请修正或删除那条记录 |
+| `the deletions of agents could not be recorded` | 启动时没能补上 `agents.deleted_at`。已删除的 Agent 会暂时占名额，清理任务每分钟重试 |
 | `postgres janitor pass failed` | 清理失败，过期数据会留到下一次；常见原因是 S3 没有删除权限 |
 
 ## 5. 开发

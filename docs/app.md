@@ -7,7 +7,8 @@ Butter 是基于 Butterfly 框架的 Agent 服务，核心使命是把多种入�
 ## 0. Workspace 多租户
 
 - **Workspace 实体**：所有 Agent / Channel / MCP Server / Remote Agent / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run / Workspace Memory Config 必须归属一个 workspace。`WorkspaceService` 暴露 workspace 与成员（`owner` / `admin` / `member`）的 CRUD。删除 workspace 会立即删掉其中的全部数据（包括 S3 里的内容）和凭证，无法恢复；只有 owner 和全局管理员可以删除，Dashboard 要求输入名称确认。mem0 里的记忆、Git 仓库里的内容等外部数据不受影响。
-- **加入 workspace**：任何登录用户都可以创建 workspace（没有 workspace 时的引导页，或侧边栏切换菜单里的 New workspace），创建者为 `owner`。`owner` 按准确的用户名添加成员，对方的用户名显示在其 Profile 页；用户列表仍只对全局管理员开放。
+- **加入 workspace**：任何登录用户都可以创建 workspace，API Token 不行（没有 workspace 时的引导页，或侧边栏切换菜单里的 New workspace），创建者为 `owner`。`owner` 按准确的用户名添加成员，对方的用户名显示在其 Profile 页；用户列表仍只对全局管理员开放。
+- **配额**（ADR-0024）：全局管理员可以限制每个用户创建的 workspace 数，以及每个 workspace 的 Agent、自动化和 Skill 数；默认都不限。分全局上限和单个 workspace 的上限，后者优先，改了马上生效。达到上限后只是不能新建（恢复已删除的 Agent 也算新建），已有内容不受影响。workspace 算在创建者头上，删除后还占名额 24 小时；全局管理员不受这一项限制。目前只有接口（`QuotaService`、`QuotaAdminService`），Dashboard 页面见 BUTTER-37。
 - **请求级别 workspace 选择**：客户端通过 `X-Workspace-ID` HTTP 头选择活跃 workspace；`AuthMiddleware` 校验该用户是 workspace 成员（全局 `admin` 角色旁路）。workspace-scoped RPC 缺失 header 时返回 `failed_precondition`；`AuthService` / `WorkspaceService` / `DashboardService` 不需要该 header，`DaemonService` 的配置、credential 签发、在线 daemon / task 查询需要 workspace，daemon 原生 gRPC `Connect` 由 daemon credential 自带 workspace。`SessionService.ReplySession` 建议带 header 以便 runner 在正确 workspace 解析 agent。
 - **登录返回 workspace 列表**：`AuthService.Login` 在响应中带 `workspaces`，dashboard 登录后弹 workspace 选择器，把选中的 workspace 写入后续请求头。
 - **API token 自带 workspace**：`CreateAPIToken` 时记录创建上下文的 workspace；用 API token 鉴权时直接绑定到 token 的 workspace，忽略 header。
@@ -238,6 +239,7 @@ Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token
 
 - `AgentService`：Agent 配置 CRUD（含 `page_size`/`page_token` 分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，以及 Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation` 和只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役，恒返回 `Unimplemented`）。旧 Chat 的异步 Invocation API（`SubmitAgentInvocation` / `WatchAgentInvocation` 与 `asyncrun`）已在 #410 移除，属破坏性变更、没有弃用期，仍调用它们的客户端得到 `unimplemented`；`GetAgentInvocation` 只按 ID 查询。Get/Cancel 校验 Workspace 与 private Session owner。interactive 调用以 `agent_id` 为**唯一引用**（必填，缺失 InvalidArgument，未知直接 NotFound，不回退 name）。
 - `MCPServerService`：共享 MCP Server CRUD + `GetMCPServerStatus`（live 探活）+ `ListMCPTools`（聚合工具列表）+ `StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`（MCP OAuth2 授权流程）。已保存的凭据只显示 `***`。
+- `QuotaService` / `QuotaAdminService`：用量查询；上限的查看和修改、各 workspace 的用量（仅全局管理员），见第 0 节。
 - `MCPGatewayService`：MCP Gateway 的 key（查询、创建、修改范围、吊销）和调用日志 `ListMCPGatewayCalls`，见 3.1。
 - `RemoteAgentService`：远程 Agent CRUD + `GetRemoteAgentStatus`（A2A `/.well-known/agent.json` 探测 / Daemon 注册表查找 / OpenCode HTTP `/global/health` 探测）。
 - `TelegramChannelService` / `TelegramDestinationService` / `TelegramAdminService` / `TelegramProcessingService`：Telegram 的配置、状态、投递与恢复。

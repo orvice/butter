@@ -84,6 +84,16 @@ class _AgentFormPageState extends State<AgentFormPage> {
       _saved = true;
       _dirty = false;
     });
+    if (widget.client.reusedAgentId case final id?) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 15),
+          content: Text(
+            'A deleted Agent had the ID "$id". The new Agent continues its run history and memories, and its content in Git if there is any.',
+          ),
+        ),
+      );
+    }
     if (Navigator.canPop(context)) Navigator.pop(context);
   }
 

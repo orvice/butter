@@ -1441,7 +1441,9 @@ class WorkspaceServiceApi {
           'GetWorkspace', request, GetWorkspaceResponse());
 
   /// CreateWorkspace creates a new workspace. The caller is added as the
-  /// initial owner.
+  /// initial owner. Without a user only global admins can call it: API tokens
+  /// cannot. resource_exhausted with a QuotaExceeded detail when the user has
+  /// created as many as allowed, which does not apply to global admins.
   $async.Future<CreateWorkspaceResponse> createWorkspace(
           $pb.ClientContext? ctx, CreateWorkspaceRequest request) =>
       _client.invoke<CreateWorkspaceResponse>(ctx, 'WorkspaceService',

@@ -525,6 +525,7 @@ The header is required for most methods on these app-facing services:
 | `SkillService` | Workspace Skills and Skill resources |
 | `MCPServerService` | Workspace MCP server config, status, OAuth, tool listing |
 | `MCPGatewayService` | Keys of the MCP Gateway, and the log of what was called with them |
+| `QuotaService` | What the workspace uses of its limits (`GetMyUsage` needs no workspace) |
 | `GlobalMCPServerService` | Global MCP presets and workspace installation |
 | `ModelProviderService` | Workspace model provider config |
 | `ModelGroupService` | Workspace model failover groups |
@@ -2254,6 +2255,10 @@ POST /api/agents.v1.AgentService/CreateAgent
 | Field | Type | Description |
 |-------|------|-------------|
 | `agent` | Agent | Created agent |
+| `agent_id_reused` | bool | An agent with this ID was deleted for good before (see `DeleteAgent`). The new one continues what is stored under the ID: content in Git, memories and run history. Tell the user |
+
+With as many agents as the workspace may have: `resource_exhausted` with a
+[`QuotaExceeded`](#quotas) detail.
 
 **V2 create contract:**
 
@@ -2305,6 +2310,11 @@ POST /api/agents.v1.AgentService/DeleteAgent
 | `name` | string | Deprecated legacy field. Never selects an Agent; use `agent_id` |
 
 **Response:** `{}`
+
+A deleted agent keeps its ID and can be restored with `RestoreAgent`, as long as it is
+one of the 50 that were deleted last in the workspace. The older ones are deleted for
+good, with their operations: `RestoreAgent` answers `not_found`, and the ID can be used
+for a new agent.
 
 #### InvokeAgent
 
@@ -2601,10 +2611,10 @@ when they mutate state:
 | RPC | Path | Notes |
 |-----|------|-------|
 | `UpdateAgentConfiguration` | `POST /api/agents.v1.AgentService/UpdateAgentConfiguration` | Composite operational/content save; requires `expected_agent_version` |
-| `RestoreAgent` | `POST /api/agents.v1.AgentService/RestoreAgent` | Reactivates a tombstoned Agent |
+| `RestoreAgent` | `POST /api/agents.v1.AgentService/RestoreAgent` | Reactivates a deleted Agent. Like a creation, it needs a place among the agents the workspace may have: otherwise `resource_exhausted` with a [`QuotaExceeded`](#quotas) detail |
 | `GetAgentOperation` | `POST /api/agents.v1.AgentService/GetAgentOperation` | Reads one durable operation |
 | `ListAgentOperations` | `POST /api/agents.v1.AgentService/ListAgentOperations` | Lists operations in the current workspace |
-| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step |
+| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step. Limited like `RestoreAgent` where a deleted agent comes back |
 
 The operation ID is the idempotency key. A failed operation is not silently
 replayed; clients must call `RetryAgentOperation` explicitly.
@@ -5316,7 +5326,10 @@ POST /api/agents.v1.WorkspaceService/GetWorkspace
 POST /api/agents.v1.WorkspaceService/CreateWorkspace
 ```
 
-Creates a new workspace; the caller is added as the initial `owner`.
+Creates a new workspace; the caller is added as the initial `owner`. Only signed-in
+users and global admins can call it: with an API token it answers `permission_denied`.
+A user who has created as many as allowed gets `resource_exhausted` with a
+[`QuotaExceeded`](#quotas) detail. Global admins are not limited.
 
 **Request:**
 
@@ -5766,6 +5779,72 @@ Plane, and goes on when its caller disconnects. The dashboard offers it as
 - `unavailable`: Plane did not confirm it this time either. The delivery is
   `unknown`, `last_error` says why, and it can be retried again.
 
+### Quotas
+
+How much a workspace, or a user, may have of something (ADR-0024). Nothing is limited
+until a global admin sets a limit. A limit refuses what is new and never touches what
+is there: with more in use than it allows, everything goes on working.
+
+| `QuotaResource` | Counts |
+|------|------|
+| `QUOTA_RESOURCE_WORKSPACES_PER_USER` | Workspaces the user created and still owns, or that nobody owns any more, and those deleted in the last 24 hours. Workspaces from before this feature do not count. The only one that is per user |
+| `QUOTA_RESOURCE_AGENTS` | Agents of the workspace, without the deleted ones |
+| `QUOTA_RESOURCE_AUTOMATIONS` | Automations of the workspace, enabled or not |
+| `QUOTA_RESOURCE_SKILLS` | Skills of the workspace |
+
+`QuotaLimit` is a `resource` with exactly one of `max` (0 or more; an int64, so a string
+in JSON) and `unlimited: true`. A change holds from the next request on.
+
+**When a limit refuses a request**, the code is `resource_exhausted` (HTTP 429) with a
+`QuotaExceeded` detail. Trying again does not help. Other refusals have the same code,
+such as that of a ButterBox that is full, so look for the detail:
+
+```ts
+import { QuotaExceededSchema } from "./gen/agents/v1/quota_pb";
+
+const [exceeded] = ConnectError.from(err).findDetails(QuotaExceededSchema);
+if (exceeded) {
+  show(`${exceeded.used} of ${exceeded.max} in use`, exceeded.resource);
+}
+```
+
+It holds for `CreateWorkspace`, `CreateAgent`, `RestoreAgent`, `RetryAgentOperation`,
+`CreateAutomation` and `CreateSkill`. Over the workspace MCP server, `create_automation`
+fails with the message.
+
+#### QuotaService
+
+| RPC | Who | Returns |
+|------|------|------|
+| `GetWorkspaceUsage` | Members of the workspace in `X-Workspace-ID`, and its API tokens | `usage[]`, one for every resource that is limited per workspace |
+| `GetMyUsage` | Any signed-in user, without a workspace; `permission_denied` for tokens | `usage[]` for what is limited per user. Global admins see `unlimited` |
+
+`QuotaUsage` has the `limit` that holds, its `source` (`QUOTA_LIMIT_SOURCE_GLOBAL`, or
+`QUOTA_LIMIT_SOURCE_WORKSPACE` for one of the workspace's own) and `used`, which can be
+more than the limit:
+
+```json
+{"usage": [{"limit": {"resource": "QUOTA_RESOURCE_AGENTS", "max": "50"}, "source": "QUOTA_LIMIT_SOURCE_GLOBAL", "used": "12"}]}
+```
+
+#### QuotaAdminService
+
+Only for global admins; everybody else gets `permission_denied`. It needs no workspace.
+
+| RPC | Request | Notes |
+|------|------|------|
+| `GetQuotaLimits` | `{}` | The global `limits`, one for every resource, `unlimited` where none was set |
+| `UpdateQuotaLimits` | `limits[]` | Changes these and leaves the rest. Returns all |
+| `UpdateWorkspaceQuotaLimits` | `workspace_id`, `limits[]`, `follow_global[]` | Gives the workspace limits of its own, which come before the global ones, and removes those of the resources in `follow_global`. The rest stays. Returns the workspace's usage. `QUOTA_RESOURCE_WORKSPACES_PER_USER` has only a global limit |
+| `ListWorkspaceUsage` | `page_size` (at most 200, 0 = 50), `page_token`, `proposed_limits[]` | The usage of all workspaces, by slug |
+
+With `proposed_limits`, `ListWorkspaceUsage` answers as if these were the global limits
+already, and only with the workspaces that use more than one of them allows. Use it to
+warn before a limit is lowered. Nothing is saved.
+
+Each change of a limit is written to the log of the program with the user (empty for the
+root token), the workspace, the resource, and the old and the new value.
+
 ## Error Handling
 
 RPC endpoints return errors in the standard Connect envelope:
@@ -5785,6 +5864,8 @@ encode the code via response headers / trailers). Common codes:
 - `permission_denied` (HTTP 403) — insufficient role
 - `not_found` (HTTP 404) — resource missing
 - `already_exists` (HTTP 409) — name/id collision
+- `resource_exhausted` (HTTP 429) — something is full. With a `QuotaExceeded`
+  detail it is a [limit](#quotas), and trying again does not help
 - `failed_precondition` (HTTP 400) — service not yet initialized or
   X-Workspace-ID header missing on a scoped RPC
 - `internal` (HTTP 500) — unexpected server error
