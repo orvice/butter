@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 )
 
 // StartH2CServer starts a cleartext HTTP/2 server with the same Gin routes as
@@ -29,9 +27,16 @@ func StartH2CServer(addr string, router func(*gin.Engine)) (*http.Server, error)
 		router(engine)
 	}
 
+	// Clients that speak HTTP/2 know it beforehand. The package h2c would also
+	// upgrade HTTP/1 connections, and for that read a whole request into memory
+	// before anything has checked it.
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
 	server := &http.Server{
 		Addr:              listener.Addr().String(),
-		Handler:           h2c.NewHandler(engine, &http2.Server{}),
+		Handler:           engine,
+		Protocols:         protocols,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

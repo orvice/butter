@@ -37,6 +37,7 @@ import (
 	linearprocessingrepo "go.orx.me/apps/butter/internal/repo/linearprocessing"
 	linearsettingrepo "go.orx.me/apps/butter/internal/repo/linearsetting"
 	linearstaterepo "go.orx.me/apps/butter/internal/repo/linearstate"
+	mcpgatewayrepo "go.orx.me/apps/butter/internal/repo/mcpgateway"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	memoryconfigrepo "go.orx.me/apps/butter/internal/repo/memoryconfig"
 	"go.orx.me/apps/butter/internal/repo/oauthhandoff"
@@ -93,6 +94,7 @@ type BootstrapResult struct {
 	InvocationRepo         invocation.Repository
 	WorkspaceRepo          workspacerepo.Repository
 	MCPOAuthRepo           mcpoauthrepo.Repository
+	MCPGatewayRepo         mcpgatewayrepo.Repository
 	MCPOAuthSvc            *mcpoauth.Service
 	MCPAuthResolver        *mcpoauth.Resolver
 	AgentFileRepo          agentfile.Repository
@@ -401,6 +403,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		InvocationRepo:         st.invRepo,
 		WorkspaceRepo:          st.wsRepo,
 		MCPOAuthRepo:           st.oauthRepo,
+		MCPGatewayRepo:         st.mcpGatewayRepo,
 		MCPOAuthSvc:            oauthSvc,
 		MCPAuthResolver:        mcpAuthResolver,
 		AgentFileRepo:          st.fileRepo,

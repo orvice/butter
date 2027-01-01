@@ -26,6 +26,7 @@ import (
 	linearpostgres "go.orx.me/apps/butter/internal/repo/linear/postgres"
 	linearprocessingpostgres "go.orx.me/apps/butter/internal/repo/linearprocessing/postgres"
 	linearstateredis "go.orx.me/apps/butter/internal/repo/linearstate/redis"
+	mcpgatewaypostgres "go.orx.me/apps/butter/internal/repo/mcpgateway/postgres"
 	mcpoauthpostgres "go.orx.me/apps/butter/internal/repo/mcpoauth/postgres"
 	memoryconfigpostgres "go.orx.me/apps/butter/internal/repo/memoryconfig/postgres"
 	oauthhandoffredis "go.orx.me/apps/butter/internal/repo/oauthhandoff/redis"
@@ -113,6 +114,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		wsRepo:                 workspaces,
 		eraseRows:              workspaces.EraseWorkspace,
 		oauthRepo:              mcpoauthpostgres.New(client),
+		mcpGatewayRepo:         mcpgatewaypostgres.New(client),
 		fileRepo:               agentfilepostgres.New(client, content.agentFiles),
 		skillRepo:              skillpostgres.New(client, content.skills),
 		oauthStateRepo:         oauthstateredis.New(rdb),
@@ -151,6 +153,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 	return st, slices.Concat(
 		sessions.CleanupTasks(cfg.Sessions.EffectiveRetention()),
 		invocationpostgres.CleanupTasks(runs),
+		mcpgatewaypostgres.CleanupTasks(),
 		planeprocessingpostgres.CleanupTasks(runs),
 		planedeliverypostgres.CleanupTasks(runs),
 		planeprogresspostgres.CleanupTasks(runs),

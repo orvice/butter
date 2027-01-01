@@ -39,6 +39,12 @@ type KeyRepository interface {
 	RemoveServer(ctx context.Context, workspaceID, serverID string) error
 }
 
+// Repository is what a storage backend provides.
+type Repository interface {
+	KeyRepository
+	CallRepository
+}
+
 // CallFilter narrows ListCalls. Empty fields match everything.
 type CallFilter struct {
 	KeyID    string

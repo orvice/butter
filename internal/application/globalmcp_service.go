@@ -40,12 +40,12 @@ func (s *GlobalMCPServerServiceServer) ListGlobalMCPServers(ctx context.Context,
 	if err != nil {
 		return nil, connectx.InternalWith(err)
 	}
-	redact := !auth.IsAdmin(ctx)
-	out := make([]*agentsv1.MCPServer, 0, len(servers))
-	for _, srv := range servers {
-		out = append(out, mcpServerForResponseClone(srv, redact))
+	if !auth.IsAdmin(ctx) {
+		for i, srv := range servers {
+			servers[i] = hideMCPCredentials(srv)
+		}
 	}
-	return connect.NewResponse(&agentsv1.ListGlobalMCPServersResponse{McpServers: out}), nil
+	return connect.NewResponse(&agentsv1.ListGlobalMCPServersResponse{McpServers: servers}), nil
 }
 
 func (s *GlobalMCPServerServiceServer) CreateGlobalMCPServer(ctx context.Context, req *connect.Request[agentsv1.CreateGlobalMCPServerRequest]) (*connect.Response[agentsv1.CreateGlobalMCPServerResponse], error) {
@@ -63,11 +63,14 @@ func (s *GlobalMCPServerServiceServer) CreateGlobalMCPServer(ctx context.Context
 	if err := validateMCPServerInput(server); err != nil {
 		return nil, err
 	}
+	if err := validateNewMCPServerID(server.GetId()); err != nil {
+		return nil, err
+	}
 	created, err := s.repo.CreateGlobalMCPServer(ctx, server)
 	if err != nil {
 		return nil, connectx.InternalWith(err)
 	}
-	return connect.NewResponse(&agentsv1.CreateGlobalMCPServerResponse{McpServer: mcpServerForResponseClone(created, false)}), nil
+	return connect.NewResponse(&agentsv1.CreateGlobalMCPServerResponse{McpServer: created}), nil
 }
 
 func (s *GlobalMCPServerServiceServer) UpdateGlobalMCPServer(ctx context.Context, req *connect.Request[agentsv1.UpdateGlobalMCPServerRequest]) (*connect.Response[agentsv1.UpdateGlobalMCPServerResponse], error) {
@@ -92,7 +95,7 @@ func (s *GlobalMCPServerServiceServer) UpdateGlobalMCPServer(ctx context.Context
 	if err != nil {
 		return nil, connectx.InternalWith(err)
 	}
-	return connect.NewResponse(&agentsv1.UpdateGlobalMCPServerResponse{McpServer: mcpServerForResponseClone(updated, false)}), nil
+	return connect.NewResponse(&agentsv1.UpdateGlobalMCPServerResponse{McpServer: updated}), nil
 }
 
 func (s *GlobalMCPServerServiceServer) DeleteGlobalMCPServer(ctx context.Context, req *connect.Request[agentsv1.DeleteGlobalMCPServerRequest]) (*connect.Response[agentsv1.DeleteGlobalMCPServerResponse], error) {
@@ -154,41 +157,25 @@ func (s *GlobalMCPServerServiceServer) InstallGlobalMCPServer(ctx context.Contex
 		if existing.GetMetadata()[globalMCPPresetMetadataKey] != preset.GetId() {
 			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("mcp server id is already used by a workspace server not installed from this global preset"))
 		}
+		server.GatewayLogRetentionDays = nil // the workspace keeps its own
 		updated, err := s.mcpSvc.UpdateMCPServer(installCtx, connect.NewRequest(&agentsv1.UpdateMCPServerRequest{McpServer: server}))
 		if err != nil {
 			return nil, err
 		}
-		return connect.NewResponse(&agentsv1.InstallGlobalMCPServerResponse{McpServer: mcpServerForResponseClone(updated.Msg.GetMcpServer(), true)}), nil
+		return connect.NewResponse(&agentsv1.InstallGlobalMCPServerResponse{McpServer: updated.Msg.GetMcpServer()}), nil
 	}
 	if !errors.Is(err, configrepo.ErrNotFound) {
 		return nil, toConnectError(err)
 	}
 
-	created, err := s.mcpSvc.CreateMCPServer(installCtx, connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: server}))
+	if err := validateMCPServerInput(server); err != nil {
+		return nil, err
+	}
+	created, err := s.mcpSvc.create(installCtx, targetWorkspaceID, server)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&agentsv1.InstallGlobalMCPServerResponse{McpServer: mcpServerForResponseClone(created.Msg.GetMcpServer(), true)}), nil
-}
-
-// mcpServerForResponseClone clones the server and, when redacting, clears the
-// OAuth2 client_secret and masks every header value (static headers carry
-// credentials such as "Authorization: Bearer …"), as the installed-preset
-// reads do. Header keys stay so a reader can see what the preset configures.
-func mcpServerForResponseClone(server *agentsv1.MCPServer, redact bool) *agentsv1.MCPServer {
-	if server == nil {
-		return nil
-	}
-	clone := proto.Clone(server).(*agentsv1.MCPServer)
-	if redact {
-		if oauth := clone.GetAuth().GetOauth2(); oauth != nil {
-			oauth.ClientSecret = ""
-		}
-		for k := range clone.Headers {
-			clone.Headers[k] = redactedHeaderValue
-		}
-	}
-	return clone
+	return connect.NewResponse(&agentsv1.InstallGlobalMCPServerResponse{McpServer: hideMCPCredentials(created)}), nil
 }
 
 // auditCrossWorkspaceInstall logs an admin install that targets a workspace

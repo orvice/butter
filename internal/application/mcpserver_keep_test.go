@@ -89,7 +89,7 @@ func TestUpdateMCPServer_KeepsHiddenCredentialsOfAnInstalledPreset(t *testing.T)
 			t.Fatalf("response leaks header %q = %q", k, v)
 		}
 	}
-	if got.GetAuth().GetOauth2().GetClientSecret() != "" {
+	if got.GetAuth().GetOauth2().GetClientSecret() != "***" {
 		t.Fatalf("response leaks the client secret")
 	}
 }
@@ -99,6 +99,7 @@ func TestUpdateMCPServer_KeepCannotBeUsedToStripTheMarkerAndReadSecretsBack(t *t
 	edited := hidden
 	edited.Metadata = nil // a hostile or careless client drops the marker
 	edited.Headers = nil
+	edited.Auth.Oauth2.ClientSecret = ""
 	if _, err := svc.UpdateMCPServerKeepingCredentials(ctx, connect.NewRequest(&agentsv1.UpdateMCPServerKeepingCredentialsRequest{
 		McpServer: edited, KeepHeaderKeys: []string{"Authorization", "X-Team"},
 	})); err != nil {

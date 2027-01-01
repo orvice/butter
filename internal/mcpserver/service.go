@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
@@ -89,7 +90,7 @@ func (s *Service) registerTools(server *mcp.Server, editor bool) {
 	}, s.getAgent)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_mcp_servers",
-		Description: "List external MCP server configs in the current workspace with secrets redacted.",
+		Description: "List external MCP server configs in the current workspace without secrets: of each URL only the address, and of the headers the names.",
 	}, s.listMCPServers)
 	if s.automations != nil {
 		s.registerAutomationTools(server, editor)
@@ -276,7 +277,7 @@ func (s *Service) listMCPServers(ctx context.Context, _ *mcp.CallToolRequest, _ 
 			ID:          server.GetId(),
 			Name:        server.GetName(),
 			Transport:   server.GetTransport().String(),
-			URL:         server.GetUrl(),
+			URL:         netguard.AddressOf(server.GetUrl()).String(),
 			ToolFilter:  server.GetToolFilter(),
 			Metadata:    redactMap(server.GetMetadata()),
 			AuthType:    server.GetAuth().GetType().String(),

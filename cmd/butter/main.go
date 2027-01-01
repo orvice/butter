@@ -32,14 +32,16 @@ func main() {
 
 	teardown := sync.OnceValue(func() error {
 		channelCancel()
-		// Stop the Detached AG-UI runs and wait for each in-flight run to
-		// persist its honest FAILED terminal state and release its thread's
-		// lease. The wait is bounded, so a stuck run cannot block process
-		// exit; anything still QUEUED/RUNNING afterwards is failed as stale
-		// once this process's liveness lapses (without Redis, at next
-		// startup).
+		// Let calls through the MCP Gateway end, and stop the Detached AG-UI
+		// runs, while the stores are still open. The wait is bounded, so that
+		// nothing blocks process exit; a run still QUEUED or RUNNING
+		// afterwards is failed as stale once this process's liveness lapses
+		// (without Redis, at next startup).
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+		if err := handlers.Drain(shutdownCtx); err != nil {
+			slog.Warn("calls and runs in flight did not end in time", "err", err)
+		}
 		if err := handlers.ShutdownWorkStation(shutdownCtx); err != nil {
 			slog.Warn("work station shutdown incomplete", "err", err)
 		}
@@ -78,9 +80,9 @@ func main() {
 		TeardownFunc: []func() error{teardown},
 	})
 
-	// Butterfly's App.Run serves until the process ends and never runs its
-	// TeardownFunc, so the teardown runs here on SIGTERM or SIGINT, and then
-	// the process exits.
+	// On SIGTERM or SIGINT, Butterfly's App.Run first waits for every request on
+	// its own port, such as long streams, and runs the teardown after that. So it
+	// also runs here at once, and only once, and then the process exits.
 	signals, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	go exitAfterTeardown(signals, stopSignals, teardown, os.Exit)
 

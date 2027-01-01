@@ -183,6 +183,11 @@ func TestOutboundAddresses(t *testing.T) {
 			mcp(id, base, streamable)
 			return s.rpc(t, "MCPServerService/GetMCPServerStatus", `{"id":"`+id+`"}`)
 		}},
+		{"MCP server through the gateway", func(id, base string) string {
+			mcp(id, base, streamable)
+			key := s.must(t, "MCPGatewayService/CreateMCPGatewayKey", `{"name":"k","grants":[{"server_id":"`+id+`","all_tools":true}]}`)
+			return s.as(at(t, key, "secret"), "").send(t, http.MethodPost, "/api/workspaces/"+s.workspace+"/mcp-gateway/"+id, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "application/json")
+		}},
 		{"MCP server over SSE, its tools", func(id, base string) string {
 			mcp(id, base, sse)
 			return s.rpc(t, "MCPServerService/ListMCPTools", `{"server_id":"`+id+`"}`)
