@@ -241,6 +241,9 @@ test.describe('Authenticated pages smoke test', () => {
     { path: '/admin/global-mcp-servers', name: 'Admin Global MCP' },
     { path: '/admin/endpoints', name: 'Admin Public Endpoints' },
     { path: '/manage', name: 'Manage' },
+    { path: '/work-station', name: 'Work Station' },
+    { path: '/work-station/connections', name: 'Work Station Connections' },
+    { path: '/work-station/connections/create', name: 'Add Work Station Connection' },
   ]
 
   for (const { path, name, setup, shows } of authenticatedPages) {

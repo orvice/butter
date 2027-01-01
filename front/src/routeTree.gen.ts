@@ -34,7 +34,6 @@ import { Route as AuthenticatedRepoBindingRouteImport } from './routes/_authenti
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedTelegramUpdatesRouteImport } from './routes/_authenticated/telegram-updates'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
-import { Route as AuthenticatedWorkStationRouteImport } from './routes/_authenticated/work-station'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
 import { Route as AuthenticatedAdminEndpointsRouteImport } from './routes/_authenticated/admin/endpoints'
 import { Route as AuthenticatedAdminGitHostsRouteImport } from './routes/_authenticated/admin/git-hosts'
@@ -73,6 +72,7 @@ import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_auth
 import { Route as AuthenticatedTelegramChannelsIndexRouteImport } from './routes/_authenticated/telegram-channels/index'
 import { Route as AuthenticatedTelegramChannelsCreateRouteImport } from './routes/_authenticated/telegram-channels/create'
 import { Route as AuthenticatedTelegramDestinationsIdRouteImport } from './routes/_authenticated/telegram-destinations/$id'
+import { Route as AuthenticatedWorkStationIndexRouteImport } from './routes/_authenticated/work-station/index'
 import { Route as AuthenticatedAgentsNameEditRouteImport } from './routes/_authenticated/agents/$name.edit'
 import { Route as AuthenticatedAgentsNameLinearRouteImport } from './routes/_authenticated/agents/$name.linear'
 import { Route as AuthenticatedAgentsNamePlaneRouteImport } from './routes/_authenticated/agents/$name.plane'
@@ -87,6 +87,9 @@ import { Route as AuthenticatedNotifyGroupsNameEditRouteImport } from './routes/
 import { Route as AuthenticatedPlaneAppsIdEditRouteImport } from './routes/_authenticated/plane-apps/$id.edit'
 import { Route as AuthenticatedRemoteAgentsIdEditRouteImport } from './routes/_authenticated/remote-agents/$id.edit'
 import { Route as AuthenticatedTelegramChannelsIdIndexRouteImport } from './routes/_authenticated/telegram-channels/$id.index'
+import { Route as AuthenticatedWorkStationConnectionsIndexRouteImport } from './routes/_authenticated/work-station/connections/index'
+import { Route as AuthenticatedWorkStationConnectionsIdRouteImport } from './routes/_authenticated/work-station/connections/$id'
+import { Route as AuthenticatedWorkStationConnectionsCreateRouteImport } from './routes/_authenticated/work-station/connections/create'
 import { Route as authAuthOauthCallbackProviderRouteImport } from './routes/(auth)/auth.oauth.callback.$provider'
 import { Route as AuthenticatedTelegramChannelsIdDestinationsCreateRouteImport } from './routes/_authenticated/telegram-channels/$id.destinations.create'
 
@@ -221,12 +224,6 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedWorkStationRoute =
-  AuthenticatedWorkStationRouteImport.update({
-    id: '/work-station',
-    path: '/work-station',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedWorkspacesRoute = AuthenticatedWorkspacesRouteImport.update({
   id: '/workspaces',
   path: '/workspaces',
@@ -453,6 +450,12 @@ const AuthenticatedTelegramDestinationsIdRoute =
     path: '/telegram-destinations/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWorkStationIndexRoute =
+  AuthenticatedWorkStationIndexRouteImport.update({
+    id: '/work-station/',
+    path: '/work-station/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAgentsNameEditRoute =
   AuthenticatedAgentsNameEditRouteImport.update({
     id: '/agents/$name/edit',
@@ -537,6 +540,24 @@ const AuthenticatedTelegramChannelsIdIndexRoute =
     path: '/telegram-channels/$id/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWorkStationConnectionsIndexRoute =
+  AuthenticatedWorkStationConnectionsIndexRouteImport.update({
+    id: '/work-station/connections/',
+    path: '/work-station/connections/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWorkStationConnectionsIdRoute =
+  AuthenticatedWorkStationConnectionsIdRouteImport.update({
+    id: '/work-station/connections/$id',
+    path: '/work-station/connections/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWorkStationConnectionsCreateRoute =
+  AuthenticatedWorkStationConnectionsCreateRouteImport.update({
+    id: '/work-station/connections/create',
+    path: '/work-station/connections/create',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const authAuthOauthCallbackProviderRoute =
   authAuthOauthCallbackProviderRouteImport.update({
     id: '/(auth)/auth/oauth/callback/$provider',
@@ -575,7 +596,6 @@ export interface FileRoutesByFullPath {
   '/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
   '/users': typeof AuthenticatedUsersRoute
-  '/work-station': typeof AuthenticatedWorkStationRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/admin/endpoints': typeof AuthenticatedAdminEndpointsRoute
   '/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
@@ -614,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/sessions/': typeof AuthenticatedSessionsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/telegram-channels/': typeof AuthenticatedTelegramChannelsIndexRoute
+  '/work-station/': typeof AuthenticatedWorkStationIndexRoute
   '/agents/$name/edit': typeof AuthenticatedAgentsNameEditRoute
   '/agents/$name/linear': typeof AuthenticatedAgentsNameLinearRoute
   '/agents/$name/plane': typeof AuthenticatedAgentsNamePlaneRoute
@@ -626,8 +647,11 @@ export interface FileRoutesByFullPath {
   '/notify-groups/$name/edit': typeof AuthenticatedNotifyGroupsNameEditRoute
   '/plane-apps/$id/edit': typeof AuthenticatedPlaneAppsIdEditRoute
   '/remote-agents/$id/edit': typeof AuthenticatedRemoteAgentsIdEditRoute
+  '/work-station/connections/$id': typeof AuthenticatedWorkStationConnectionsIdRoute
+  '/work-station/connections/create': typeof AuthenticatedWorkStationConnectionsCreateRoute
   '/automations/$name/': typeof AuthenticatedAutomationsNameIndexRoute
   '/telegram-channels/$id/': typeof AuthenticatedTelegramChannelsIdIndexRoute
+  '/work-station/connections/': typeof AuthenticatedWorkStationConnectionsIndexRoute
   '/auth/oauth/callback/$provider': typeof authAuthOauthCallbackProviderRoute
   '/telegram-channels/$id/destinations/create': typeof AuthenticatedTelegramChannelsIdDestinationsCreateRoute
 }
@@ -654,7 +678,6 @@ export interface FileRoutesByTo {
   '/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
   '/users': typeof AuthenticatedUsersRoute
-  '/work-station': typeof AuthenticatedWorkStationRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/endpoints': typeof AuthenticatedAdminEndpointsRoute
@@ -694,6 +717,7 @@ export interface FileRoutesByTo {
   '/sessions': typeof AuthenticatedSessionsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/telegram-channels': typeof AuthenticatedTelegramChannelsIndexRoute
+  '/work-station': typeof AuthenticatedWorkStationIndexRoute
   '/agents/$name/edit': typeof AuthenticatedAgentsNameEditRoute
   '/agents/$name/linear': typeof AuthenticatedAgentsNameLinearRoute
   '/agents/$name/plane': typeof AuthenticatedAgentsNamePlaneRoute
@@ -706,8 +730,11 @@ export interface FileRoutesByTo {
   '/notify-groups/$name/edit': typeof AuthenticatedNotifyGroupsNameEditRoute
   '/plane-apps/$id/edit': typeof AuthenticatedPlaneAppsIdEditRoute
   '/remote-agents/$id/edit': typeof AuthenticatedRemoteAgentsIdEditRoute
+  '/work-station/connections/$id': typeof AuthenticatedWorkStationConnectionsIdRoute
+  '/work-station/connections/create': typeof AuthenticatedWorkStationConnectionsCreateRoute
   '/automations/$name': typeof AuthenticatedAutomationsNameIndexRoute
   '/telegram-channels/$id': typeof AuthenticatedTelegramChannelsIdIndexRoute
+  '/work-station/connections': typeof AuthenticatedWorkStationConnectionsIndexRoute
   '/auth/oauth/callback/$provider': typeof authAuthOauthCallbackProviderRoute
   '/telegram-channels/$id/destinations/create': typeof AuthenticatedTelegramChannelsIdDestinationsCreateRoute
 }
@@ -737,7 +764,6 @@ export interface FileRoutesById {
   '/_authenticated/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/_authenticated/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
-  '/_authenticated/work-station': typeof AuthenticatedWorkStationRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/endpoints': typeof AuthenticatedAdminEndpointsRoute
@@ -777,6 +803,7 @@ export interface FileRoutesById {
   '/_authenticated/sessions/': typeof AuthenticatedSessionsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/telegram-channels/': typeof AuthenticatedTelegramChannelsIndexRoute
+  '/_authenticated/work-station/': typeof AuthenticatedWorkStationIndexRoute
   '/_authenticated/agents/$name/edit': typeof AuthenticatedAgentsNameEditRoute
   '/_authenticated/agents/$name/linear': typeof AuthenticatedAgentsNameLinearRoute
   '/_authenticated/agents/$name/plane': typeof AuthenticatedAgentsNamePlaneRoute
@@ -789,8 +816,11 @@ export interface FileRoutesById {
   '/_authenticated/notify-groups/$name/edit': typeof AuthenticatedNotifyGroupsNameEditRoute
   '/_authenticated/plane-apps/$id/edit': typeof AuthenticatedPlaneAppsIdEditRoute
   '/_authenticated/remote-agents/$id/edit': typeof AuthenticatedRemoteAgentsIdEditRoute
+  '/_authenticated/work-station/connections/$id': typeof AuthenticatedWorkStationConnectionsIdRoute
+  '/_authenticated/work-station/connections/create': typeof AuthenticatedWorkStationConnectionsCreateRoute
   '/_authenticated/automations/$name/': typeof AuthenticatedAutomationsNameIndexRoute
   '/_authenticated/telegram-channels/$id/': typeof AuthenticatedTelegramChannelsIdIndexRoute
+  '/_authenticated/work-station/connections/': typeof AuthenticatedWorkStationConnectionsIndexRoute
   '/(auth)/auth/oauth/callback/$provider': typeof authAuthOauthCallbackProviderRoute
   '/_authenticated/telegram-channels/$id/destinations/create': typeof AuthenticatedTelegramChannelsIdDestinationsCreateRoute
 }
@@ -821,7 +851,6 @@ export interface FileRouteTypes {
     | '/repo-binding'
     | '/telegram-updates'
     | '/users'
-    | '/work-station'
     | '/workspaces'
     | '/admin/endpoints'
     | '/admin/git-hosts'
@@ -860,6 +889,7 @@ export interface FileRouteTypes {
     | '/sessions/'
     | '/settings/'
     | '/telegram-channels/'
+    | '/work-station/'
     | '/agents/$name/edit'
     | '/agents/$name/linear'
     | '/agents/$name/plane'
@@ -872,8 +902,11 @@ export interface FileRouteTypes {
     | '/notify-groups/$name/edit'
     | '/plane-apps/$id/edit'
     | '/remote-agents/$id/edit'
+    | '/work-station/connections/$id'
+    | '/work-station/connections/create'
     | '/automations/$name/'
     | '/telegram-channels/$id/'
+    | '/work-station/connections/'
     | '/auth/oauth/callback/$provider'
     | '/telegram-channels/$id/destinations/create'
   fileRoutesByTo: FileRoutesByTo
@@ -900,7 +933,6 @@ export interface FileRouteTypes {
     | '/repo-binding'
     | '/telegram-updates'
     | '/users'
-    | '/work-station'
     | '/workspaces'
     | '/'
     | '/admin/endpoints'
@@ -940,6 +972,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/settings'
     | '/telegram-channels'
+    | '/work-station'
     | '/agents/$name/edit'
     | '/agents/$name/linear'
     | '/agents/$name/plane'
@@ -952,8 +985,11 @@ export interface FileRouteTypes {
     | '/notify-groups/$name/edit'
     | '/plane-apps/$id/edit'
     | '/remote-agents/$id/edit'
+    | '/work-station/connections/$id'
+    | '/work-station/connections/create'
     | '/automations/$name'
     | '/telegram-channels/$id'
+    | '/work-station/connections'
     | '/auth/oauth/callback/$provider'
     | '/telegram-channels/$id/destinations/create'
   id:
@@ -982,7 +1018,6 @@ export interface FileRouteTypes {
     | '/_authenticated/repo-binding'
     | '/_authenticated/telegram-updates'
     | '/_authenticated/users'
-    | '/_authenticated/work-station'
     | '/_authenticated/workspaces'
     | '/_authenticated/'
     | '/_authenticated/admin/endpoints'
@@ -1022,6 +1057,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sessions/'
     | '/_authenticated/settings/'
     | '/_authenticated/telegram-channels/'
+    | '/_authenticated/work-station/'
     | '/_authenticated/agents/$name/edit'
     | '/_authenticated/agents/$name/linear'
     | '/_authenticated/agents/$name/plane'
@@ -1034,8 +1070,11 @@ export interface FileRouteTypes {
     | '/_authenticated/notify-groups/$name/edit'
     | '/_authenticated/plane-apps/$id/edit'
     | '/_authenticated/remote-agents/$id/edit'
+    | '/_authenticated/work-station/connections/$id'
+    | '/_authenticated/work-station/connections/create'
     | '/_authenticated/automations/$name/'
     | '/_authenticated/telegram-channels/$id/'
+    | '/_authenticated/work-station/connections/'
     | '/(auth)/auth/oauth/callback/$provider'
     | '/_authenticated/telegram-channels/$id/destinations/create'
   fileRoutesById: FileRoutesById
@@ -1226,13 +1265,6 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/work-station': {
-      id: '/_authenticated/work-station'
-      path: '/work-station'
-      fullPath: '/work-station'
-      preLoaderRoute: typeof AuthenticatedWorkStationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/workspaces': {
@@ -1501,6 +1533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTelegramDestinationsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/work-station/': {
+      id: '/_authenticated/work-station/'
+      path: '/work-station'
+      fullPath: '/work-station/'
+      preLoaderRoute: typeof AuthenticatedWorkStationIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/agents/$name/edit': {
       id: '/_authenticated/agents/$name/edit'
       path: '/agents/$name/edit'
@@ -1599,6 +1638,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTelegramChannelsIdIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/work-station/connections/': {
+      id: '/_authenticated/work-station/connections/'
+      path: '/work-station/connections'
+      fullPath: '/work-station/connections/'
+      preLoaderRoute: typeof AuthenticatedWorkStationConnectionsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/work-station/connections/$id': {
+      id: '/_authenticated/work-station/connections/$id'
+      path: '/work-station/connections/$id'
+      fullPath: '/work-station/connections/$id'
+      preLoaderRoute: typeof AuthenticatedWorkStationConnectionsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/work-station/connections/create': {
+      id: '/_authenticated/work-station/connections/create'
+      path: '/work-station/connections/create'
+      fullPath: '/work-station/connections/create'
+      preLoaderRoute: typeof AuthenticatedWorkStationConnectionsCreateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/(auth)/auth/oauth/callback/$provider': {
       id: '/(auth)/auth/oauth/callback/$provider'
       path: '/auth/oauth/callback/$provider'
@@ -1652,7 +1712,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRepoBindingRoute: typeof AuthenticatedRepoBindingRoute
   AuthenticatedTelegramUpdatesRoute: typeof AuthenticatedTelegramUpdatesRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
-  AuthenticatedWorkStationRoute: typeof AuthenticatedWorkStationRoute
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminEndpointsRoute: typeof AuthenticatedAdminEndpointsRoute
@@ -1689,6 +1748,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRemoteAgentsIndexRoute: typeof AuthenticatedRemoteAgentsIndexRoute
   AuthenticatedSessionsIndexRoute: typeof AuthenticatedSessionsIndexRoute
   AuthenticatedTelegramChannelsIndexRoute: typeof AuthenticatedTelegramChannelsIndexRoute
+  AuthenticatedWorkStationIndexRoute: typeof AuthenticatedWorkStationIndexRoute
   AuthenticatedAgentsNameEditRoute: typeof AuthenticatedAgentsNameEditRoute
   AuthenticatedAgentsNameLinearRoute: typeof AuthenticatedAgentsNameLinearRoute
   AuthenticatedAgentsNamePlaneRoute: typeof AuthenticatedAgentsNamePlaneRoute
@@ -1701,8 +1761,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNotifyGroupsNameEditRoute: typeof AuthenticatedNotifyGroupsNameEditRoute
   AuthenticatedPlaneAppsIdEditRoute: typeof AuthenticatedPlaneAppsIdEditRoute
   AuthenticatedRemoteAgentsIdEditRoute: typeof AuthenticatedRemoteAgentsIdEditRoute
+  AuthenticatedWorkStationConnectionsIdRoute: typeof AuthenticatedWorkStationConnectionsIdRoute
+  AuthenticatedWorkStationConnectionsCreateRoute: typeof AuthenticatedWorkStationConnectionsCreateRoute
   AuthenticatedAutomationsNameIndexRoute: typeof AuthenticatedAutomationsNameIndexRoute
   AuthenticatedTelegramChannelsIdIndexRoute: typeof AuthenticatedTelegramChannelsIdIndexRoute
+  AuthenticatedWorkStationConnectionsIndexRoute: typeof AuthenticatedWorkStationConnectionsIndexRoute
   AuthenticatedTelegramChannelsIdDestinationsCreateRoute: typeof AuthenticatedTelegramChannelsIdDestinationsCreateRoute
 }
 
@@ -1724,7 +1787,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRepoBindingRoute: AuthenticatedRepoBindingRoute,
   AuthenticatedTelegramUpdatesRoute: AuthenticatedTelegramUpdatesRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
-  AuthenticatedWorkStationRoute: AuthenticatedWorkStationRoute,
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminEndpointsRoute: AuthenticatedAdminEndpointsRoute,
@@ -1768,6 +1830,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSessionsIndexRoute: AuthenticatedSessionsIndexRoute,
   AuthenticatedTelegramChannelsIndexRoute:
     AuthenticatedTelegramChannelsIndexRoute,
+  AuthenticatedWorkStationIndexRoute: AuthenticatedWorkStationIndexRoute,
   AuthenticatedAgentsNameEditRoute: AuthenticatedAgentsNameEditRoute,
   AuthenticatedAgentsNameLinearRoute: AuthenticatedAgentsNameLinearRoute,
   AuthenticatedAgentsNamePlaneRoute: AuthenticatedAgentsNamePlaneRoute,
@@ -1783,10 +1846,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedNotifyGroupsNameEditRoute,
   AuthenticatedPlaneAppsIdEditRoute: AuthenticatedPlaneAppsIdEditRoute,
   AuthenticatedRemoteAgentsIdEditRoute: AuthenticatedRemoteAgentsIdEditRoute,
+  AuthenticatedWorkStationConnectionsIdRoute:
+    AuthenticatedWorkStationConnectionsIdRoute,
+  AuthenticatedWorkStationConnectionsCreateRoute:
+    AuthenticatedWorkStationConnectionsCreateRoute,
   AuthenticatedAutomationsNameIndexRoute:
     AuthenticatedAutomationsNameIndexRoute,
   AuthenticatedTelegramChannelsIdIndexRoute:
     AuthenticatedTelegramChannelsIdIndexRoute,
+  AuthenticatedWorkStationConnectionsIndexRoute:
+    AuthenticatedWorkStationConnectionsIndexRoute,
   AuthenticatedTelegramChannelsIdDestinationsCreateRoute:
     AuthenticatedTelegramChannelsIdDestinationsCreateRoute,
 }
