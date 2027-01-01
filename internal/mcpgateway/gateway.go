@@ -14,7 +14,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -126,8 +125,8 @@ func (g *Gateway) enter() (*Backend, bool) {
 // When ctx ends first, it cuts the calls short, which are then recorded as
 // interrupted, and waits a moment longer. The storage must still be open.
 //
-// It does not rely on the HTTP servers: on HTTP/2 without TLS, theirs forget the
-// connections.
+// It does not rely on the HTTP servers: a record is written after the answer, and
+// one of them also holds the connections of daemons, which never end.
 func (g *Gateway) Shutdown(ctx context.Context) error {
 	g.mu.Lock()
 	g.closing = true
@@ -342,13 +341,26 @@ func (c *call) grant() *agentsv1.MCPGatewayGrant {
 
 // allows reports whether the key and the server's own filter both let a tool be
 // used. An empty filter lets every tool, an empty grant none.
-func (c *call) allows(tool string) bool {
+func (c *call) allows(tool string) bool { return c.allowed()(tool) }
+
+// allowed is allows for many tools. Both lists can be long.
+func (c *call) allowed() func(tool string) bool {
 	grant := c.grant()
-	if grant == nil || !grant.GetAllTools() && !slices.Contains(grant.GetTools(), tool) {
-		return false
+	if grant == nil {
+		return func(string) bool { return false }
 	}
-	filter := c.server.GetToolFilter()
-	return len(filter) == 0 || slices.Contains(filter, tool)
+	granted, filter := set(grant.GetTools()), set(c.server.GetToolFilter())
+	return func(tool string) bool {
+		return (grant.GetAllTools() || granted[tool]) && (len(filter) == 0 || filter[tool])
+	}
+}
+
+func set(names []string) map[string]bool {
+	out := make(map[string]bool, len(names))
+	for _, name := range names {
+		out[name] = true
+	}
+	return out
 }
 
 // refuse answers in the server's place. The new protocol wants an HTTP error too,
@@ -369,7 +381,8 @@ func (c *call) refuse(code, status int, text string) {
 // server themselves.
 func (c *call) fail(code, text string) {
 	c.end(agentsv1.MCPGatewayCallResult_MCP_GATEWAY_CALL_RESULT_UPSTREAM_FAILURE, code)
-	if c.msg.id == nil {
+	if c.msg.id == nil || c.msg.method == "" {
+		// Nobody waits for a JSON-RPC answer to a notification or a response.
 		http.Error(c.w, text, http.StatusBadGateway)
 		return
 	}
@@ -396,11 +409,17 @@ func (c *call) finish() {
 	if !c.recorded() {
 		return
 	}
-	record := c.record(time.Since(c.started))
+	record, arguments := c.record(time.Since(c.started)), c.msg.arguments
 	calls, logger := c.Calls, log.FromContext(c.r.Context())
 	c.serving.Add(1)
 	go func() {
 		defer c.serving.Done()
+		// Only the arguments: a second attempt of a call also brings along what the
+		// server sent in answer to the first.
+		if arguments != nil {
+			record.ArgumentsSize = int64(len(arguments))
+			record.Arguments, record.ArgumentsTruncated = redact.JSON(arguments, maxArguments)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
 		defer cancel()
 		if err := calls.RecordCall(ctx, record); err != nil {
@@ -414,7 +433,7 @@ func (c *call) record(took time.Duration) *agentsv1.MCPGatewayCall {
 	if days <= 0 {
 		days = DefaultRetentionDays
 	}
-	record := &agentsv1.MCPGatewayCall{
+	return &agentsv1.MCPGatewayCall{
 		Id:          uuid.NewString(),
 		StartedAt:   timestamppb.New(c.started.UTC().Truncate(time.Millisecond)),
 		DurationMs:  took.Milliseconds(),
@@ -428,13 +447,6 @@ func (c *call) record(took time.Duration) *agentsv1.MCPGatewayCall {
 		ExpiresAt:   timestamppb.New(c.started.UTC().AddDate(0, 0, min(days, maxRetentionDays))),
 		WorkspaceId: c.workspaceID,
 	}
-	// Only the arguments: a second attempt of a call also brings along what the
-	// server sent in answer to the first.
-	if arguments := c.msg.arguments; arguments != nil {
-		record.ArgumentsSize = int64(len(arguments))
-		record.Arguments, record.ArgumentsTruncated = redact.JSON(arguments, maxArguments)
-	}
-	return record
 }
 
 // requestHeaders are the headers that go to the server, and nothing else of what

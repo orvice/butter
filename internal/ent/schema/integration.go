@@ -27,6 +27,7 @@ func (MCPOAuthConnection) Fields() []ent.Field {
 		field.String("encrypted_client_secret").Sensitive(),
 		field.String("authorization_url"),
 		field.String("token_url"),
+		// Only filled by earlier versions. Nothing reads it, and it can have a key.
 		field.String("resource"),
 		field.JSON("scopes", []string{}).Optional().SchemaType(map[string]string{dialect.Postgres: "json"}),
 		field.String("encrypted_token").Sensitive(),

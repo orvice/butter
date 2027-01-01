@@ -63,6 +63,9 @@ func TestMCPCredentialsAreSealed(t *testing.T) {
 	_, err := db.Exec(`INSERT INTO config_resources (kind, workspace_id, key, spec) VALUES ('mcp_server', $1, 'old', $2)`,
 		s.workspace, `{"name":"old","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","id":"old","url":"`+site.URL+`/mcp?key=THE-KEY","headers":{"X-Key":"THE-HEADER"},"workspaceId":"`+s.workspace+`"}`)
 	check(t, err)
+	// Nobody can read this one, but that is no reason not to start.
+	_, err = db.Exec(`INSERT INTO config_resources (kind, workspace_id, key, spec) VALUES ('global_mcp_server', '', 'bad', '{"id":"bad","timeoutSeconds":"x"}')`)
+	check(t, err)
 	s = start()
 	sealed("after an upgrade")
 	status(s, "old", "STATE_CONNECTED")

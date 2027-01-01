@@ -73,7 +73,7 @@ auth:
 
 - 三类内容可以共用一个桶，`key_prefix` 必须不同。
 - 每个 Pod 有自己的连接池。Pod 数 × `max_open_conns` 要低于 PostgreSQL 的
-  `max_connections`，并为滚动更新时多出来的 Pod 留余量。
+  `max_connections`，并为滚动更新时多出来的 Pod 留余量。`max_open_conns` 最小为 2，填 1 也按 2 处理。
 
 ## 3. 从 MongoDB 版本升级
 
@@ -123,6 +123,8 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
     旧版本也一样。出了问题请修复后再发布，不要回退。
   - 升级期间不要在 Dashboard 里修改 MCP Server。请求如果落到旧 Pod，表单里看不到地址和凭证，保存后
     以新填写的为准，缺少的要重新填。
+  - 直接写在 Agent 配置 `mcp_servers` 里的 MCP Server 还没有加密，仍以明文存在 `agents` 表里。需要加密的请单独
+    登记成 MCP Server，再用 `mcp_server_ids` 引用。
   - 升级前的备份里仍有明文。重要的上游 token 建议升级后更换。
 
 ### 数据保留
@@ -165,6 +167,7 @@ MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏
 | `create plane consumer group: ...` | 连不上 Redis |
 | `permission denied for schema public` | 账号不是数据库所有者，也没有建表权限 |
 | `credentials cannot be read and have to be entered again` | 主密钥丢失，或密文损坏。只影响日志里写明的 MCP Server，重新填写它的地址和凭证即可 |
+| `credentials of MCP servers could not be sealed` | 启动时有记录没能加密，日志里有它的 ID 和原因。不影响使用，清理任务每分钟重试；一直出现时请修正或删除那条记录 |
 | `postgres janitor pass failed` | 清理失败，过期数据会留到下一次；常见原因是 S3 没有删除权限 |
 
 ## 5. 开发

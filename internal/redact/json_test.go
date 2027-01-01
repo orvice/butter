@@ -3,6 +3,7 @@ package redact
 import (
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -16,6 +17,10 @@ func TestJSON(t *testing.T) {
 		{"a count of tokens stays", `{"max_tokens":100}`, `{"max_tokens":100}`},
 		{"a known shape anywhere", `{"text":"use ghp_abcdefghijklmnopqrstuvwxyz0123456789 please"}`, `{"text":"use [REDACTED] please"}`},
 		{"JSON in a string", `{"body":"{\"password\":\"hunter2\",\"a\":1}"}`, `{"body":"{\"password\":\"[REDACTED]\",\"a\":1}"}`},
+		{"a field called pass", `{"pass":"hunter2","passage":"x"}`, `{"pass":"[REDACTED]","passage":"x"}`},
+		{"JSON in a command", `{"cmd":"curl -d '{\"password\":\"hunter2\"}' x"}`, `{"cmd":"curl -d '{\"password\":[REDACTED]}' x"}`},
+		{"lines of JSON", `{"body":"{\"password\":\"hunter2\"}\n{\"password\":\"hunter3\"}"}`, `{"body":"{\"password\":[REDACTED]}\n{\"password\":[REDACTED]}"}`},
+		{"JSON in a string with a repeated name", `{"body":"{\"a\":{\"password\":\"hunter2\"},\"b\":1,\"b\":2}"}`, `{"body":"{\"a\":{\"password\":\"[REDACTED]\"},\"b\":1,\"b\":2}"}`},
 		{"a repeated name", `{"password":"a","password":"b"}`, `{"password":"[REDACTED]","password":"[REDACTED]"}`},
 		{"not JSON", `password=hunter2`, `[NOT JSON]`},
 		{"unfinished JSON", `{"password":"hunter2"`, `[NOT JSON]`},
@@ -38,5 +43,18 @@ func TestJSONIsCut(t *testing.T) {
 	edge := `{"a":"` + strings.Repeat("x", 4070) + `","password":"hunter2hunter2hunter2"}`
 	if got, _ := JSON([]byte(edge), 4096); strings.Contains(got, "hunter") {
 		t.Errorf("a cut secret is left: %s", got[4060:])
+	}
+}
+
+func TestJSONOfManyBytesIsQuick(t *testing.T) {
+	key := "-----BEGIN PRIVATE KEY-----" + strings.Repeat("hunter2", 20_000) + "-----END PRIVATE KEY-----"
+	for name, text := range map[string]string{
+		"words": strings.Repeat("token=x ", 500_000), "one word": strings.Repeat("x", 4<<20), "a key": key,
+	} {
+		began := time.Now()
+		got, _ := JSON([]byte(`{"text":"`+text+`"}`), 4096)
+		if took := time.Since(began); took > time.Second || strings.Contains(got, "hunter2") || len(got) > 4096 {
+			t.Errorf("%s: %v, %d bytes", name, took, len(got))
+		}
 	}
 }

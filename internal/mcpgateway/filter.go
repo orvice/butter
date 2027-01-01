@@ -36,7 +36,7 @@ func lenientObject(raw []byte) (object, error) {
 	if tok.Kind() != '{' {
 		return nil, errors.New("not a JSON object")
 	}
-	obj := object{}
+	obj, at := object{}, map[string]int{}
 	for dec.PeekKind() != '}' {
 		name, err := dec.ReadToken()
 		if err != nil {
@@ -47,10 +47,11 @@ func lenientObject(raw []byte) (object, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, repeated := obj.get(field); repeated {
-			obj.set(field, value.Clone())
+		if i, repeated := at[field]; repeated {
+			obj[i].value = value.Clone()
 			continue
 		}
+		at[field] = len(obj)
 		obj = append(obj, member{field, value.Clone()})
 	}
 	_, err = dec.ReadToken()

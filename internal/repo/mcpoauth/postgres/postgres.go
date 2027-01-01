@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -55,7 +56,6 @@ func (s *Store) Get(ctx context.Context, workspaceID, serverID string) (*repo.Co
 		EncryptedClientSecret:   row.EncryptedClientSecret,
 		AuthorizationURL:        row.AuthorizationURL,
 		TokenURL:                row.TokenURL,
-		Resource:                row.Resource,
 		Scopes:                  row.Scopes,
 		EncryptedToken:          row.EncryptedToken,
 		ConnectedAt:             value(row.ConnectedAt),
@@ -87,7 +87,7 @@ func (s *Store) Save(ctx context.Context, conn *repo.Connection) error {
 		SetEncryptedClientSecret(conn.EncryptedClientSecret).
 		SetAuthorizationURL(conn.AuthorizationURL).
 		SetTokenURL(conn.TokenURL).
-		SetResource(conn.Resource).
+		SetResource("").
 		SetScopes(conn.Scopes).
 		SetEncryptedToken(conn.EncryptedToken).
 		SetNillableConnectedAt(optional(conn.ConnectedAt)).
@@ -129,7 +129,7 @@ func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedTok
 		SetEncryptedClientSecret(conn.EncryptedClientSecret).
 		SetAuthorizationURL(conn.AuthorizationURL).
 		SetTokenURL(conn.TokenURL).
-		SetResource(conn.Resource).
+		SetResource("").
 		SetScopes(conn.Scopes).
 		SetEncryptedToken(conn.EncryptedToken).
 		SetLastError(conn.LastError).
@@ -156,4 +156,13 @@ func (s *Store) Replace(ctx context.Context, conn *repo.Connection, encryptedTok
 		return repo.ErrChanged
 	}
 	return nil
+}
+
+// CleanupTasks empty a column that only earlier versions fill, as their Pods still
+// do during an upgrade: it has the URL of the server, and so perhaps a key.
+func CleanupTasks() []postgres.CleanupTask {
+	return []postgres.CleanupTask{{Name: "resources of mcp connections", Run: func(ctx context.Context, conn *sql.Conn) (int64, error) {
+		_, err := conn.ExecContext(ctx, `UPDATE mcp_oauth_connections SET resource = '' WHERE resource <> ''`)
+		return 0, err
+	}}}
 }

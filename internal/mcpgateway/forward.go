@@ -39,6 +39,8 @@ type upstream struct {
 	ctx    context.Context
 	client *http.Client
 	alive  *time.Timer // ends ctx unless data arrives
+	// patience is how long the server may be silent.
+	patience time.Duration
 }
 
 // forward sends the message to the server and its answer to the client.
@@ -46,13 +48,16 @@ func (c *call) forward() {
 	ctx, cancel := context.WithCancelCause(c.r.Context())
 	defer cancel(nil)
 	defer context.AfterFunc(c.stop, func() { cancel(errStopping) })()
-	if seconds := c.server.GetTimeoutSeconds(); seconds > 0 {
-		// The time for a whole call, as for Butter's own agents.
+	idle := c.idle
+	if limit := time.Duration(c.server.GetTimeoutSeconds()) * time.Second; limit > 0 {
+		// The time for a whole call, as for Butter's own agents. Within it, a tool
+		// may be silent for as long as it likes.
 		var done context.CancelFunc
-		ctx, done = context.WithTimeoutCause(ctx, time.Duration(seconds)*time.Second, errTimeout)
+		ctx, done = context.WithTimeoutCause(ctx, limit, errTimeout)
 		defer done()
+		idle = max(idle, limit)
 	}
-	alive := time.AfterFunc(c.idle, func() { cancel(errIdle) })
+	alive := time.AfterFunc(idle, func() { cancel(errIdle) })
 	defer alive.Stop()
 
 	client, err := c.Client(ctx, c.server)
@@ -60,7 +65,7 @@ func (c *call) forward() {
 		c.failed(ctx, err)
 		return
 	}
-	u := &upstream{call: c, ctx: ctx, client: client, alive: alive}
+	u := &upstream{call: c, ctx: ctx, client: client, alive: alive, patience: idle}
 	resp, err := u.send(http.MethodPost, c.msg.body, c.requestHeaders())
 	if err != nil {
 		c.failed(ctx, err)
@@ -78,7 +83,7 @@ func (u *upstream) send(method string, body []byte, headers http.Header) (*http.
 	req.Header = headers
 	resp, err := u.client.Do(req)
 	if err == nil {
-		u.alive.Reset(u.idle)
+		u.alive.Reset(u.patience)
 	}
 	return resp, err
 }
@@ -166,7 +171,7 @@ func (c *call) succeed(result outcome) {
 }
 
 func (u *upstream) filter(raw []byte) ([]byte, outcome, error) {
-	return filterMessage(u.msg.method, raw, u.allows)
+	return filterMessage(u.msg.method, raw, u.allowed())
 }
 
 func (u *upstream) response(resp *http.Response) {
@@ -204,7 +209,7 @@ func (u *upstream) copyResult(resp *http.Response) {
 	for {
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
-			u.alive.Reset(u.idle)
+			u.alive.Reset(u.patience)
 			if !begun {
 				begun = true
 				u.w.Header().Set("Content-Type", "application/json")
@@ -344,7 +349,7 @@ func (u *upstream) pump(body io.Reader, parser *eventParser, done *outcome, beat
 				return io.ErrUnexpectedEOF
 			}
 			if len(next.data) > 0 {
-				u.alive.Reset(u.idle)
+				u.alive.Reset(u.patience)
 				if err := parser.write(next.data); errors.Is(err, errTooLarge) || errors.Is(err, errMalformed) {
 					return err
 				} else if err != nil {
@@ -435,7 +440,7 @@ func (c *call) endSession() {
 		http.Error(c.w, "The MCP server cannot be reached", http.StatusBadGateway)
 		return
 	}
-	u := &upstream{call: c, ctx: ctx, client: client, alive: time.NewTimer(time.Hour)}
+	u := &upstream{call: c, ctx: ctx, client: client, alive: time.NewTimer(time.Hour), patience: time.Hour}
 	defer u.alive.Stop()
 	headers := c.requestHeaders()
 	headers.Del("Content-Type")

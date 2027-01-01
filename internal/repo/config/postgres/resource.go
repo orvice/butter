@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -93,37 +94,42 @@ func (r resource[T, M]) decode(ctx context.Context, row *ent.ConfigResource) (M,
 }
 
 // seal seals the credentials of the resources that an earlier version stored, or
-// one that still runs beside this one.
+// one that still runs beside this one. One that fails does not keep the others
+// from it.
 func (r resource[T, M]) seal(ctx context.Context) error {
 	rows, err := r.client.ConfigResource.Query().Where(entresource.Kind(r.kind)).Order(entresource.ByID()).All(ctx)
 	if err != nil {
 		return fmt.Errorf("list %ss: %w", r.label, err)
 	}
-	for _, found := range rows {
-		err := postgres.WithTx(ctx, r.client, func(tx *ent.Tx) error {
-			// Read again under a lock: somebody may be editing it.
-			row, err := tx.ConfigResource.Query().Where(entresource.ID(found.ID)).ForUpdate().Only(ctx)
-			if ent.IsNotFound(err) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			m := M(new(T))
-			if err := postgres.DecodeSpec(row.Spec, m); err != nil || !r.unsealed(m) {
-				return err
-			}
-			spec, credential, keyID, err := r.encode(ctx, m)
-			if err != nil {
-				return err
-			}
-			return tx.ConfigResource.UpdateOne(row).SetSpec(spec).SetCredential(credential).SetCredentialKeyID(keyID).Exec(ctx)
-		})
-		if err != nil {
-			return fmt.Errorf("seal the credentials of %s %q (workspace %q): %w", r.label, found.Key, found.WorkspaceID, err)
+	var errs []error
+	for _, row := range rows {
+		if err := r.sealRow(ctx, row); err != nil {
+			errs = append(errs, fmt.Errorf("seal the credentials of %s %q (workspace %q): %w", r.label, row.Key, row.WorkspaceID, err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+func (r resource[T, M]) sealRow(ctx context.Context, row *ent.ConfigResource) error {
+	m := M(new(T))
+	if err := postgres.DecodeSpec(row.Spec, m); err != nil || !r.unsealed(m) {
+		return err
+	}
+	// Before the transaction, since it can take another connection to get the key.
+	spec, credential, keyID, err := r.encode(ctx, m)
+	if err != nil {
+		return err
+	}
+	return postgres.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		now, err := tx.ConfigResource.Query().Where(entresource.ID(row.ID)).ForUpdate().Only(ctx)
+		if ent.IsNotFound(err) || err == nil && !bytes.Equal(now.Spec, row.Spec) {
+			return nil // edited meanwhile, and so sealed, or something for the next pass
+		}
+		if err != nil {
+			return err
+		}
+		return tx.ConfigResource.UpdateOne(now).SetSpec(spec).SetCredential(credential).SetCredentialKeyID(keyID).Exec(ctx)
+	})
 }
 
 // find returns the matching resources in the order they were created.

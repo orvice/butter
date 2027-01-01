@@ -452,6 +452,11 @@ func TestWhatNeverReachesTheServer(t *testing.T) {
 		"a name in the wrong case":    `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"Name":"write"}}`,
 		"an escaped name twice":       `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","n\u0061me":"write"}}`,
 		"params twice":                `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read"},"Params":{"name":"write"}}`,
+		"params with a long s":        `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read"},"paramſ":{"name":"write"}}`,
+		"arguments with a long s":     `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","arguments":{},"argumentſ":{"a":1}}}`,
+		"only a long s":               `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","argumentſ":{"a":1}}}`,
+		"a name with an underscore":   `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","na_me":"write"}}`,
+		"an unknown field":            `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read"},"other":{}}`,
 		"the method twice":            `{"jsonrpc":"2.0","id":1,"method":"tools/list","method":"resources/read","params":{}}`,
 		"a result with a method":      `{"jsonrpc":"2.0","id":1,"method":"resources/read","result":{},"params":{"uri":"x"}}`,
 		"an argument twice":           `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","arguments":{"a":1,"a":2}}}`,
@@ -896,5 +901,72 @@ func TestRetention(t *testing.T) {
 		if got := call.GetStartedAt().AsTime().AddDate(0, 0, tt.want).Sub(call.GetExpiresAt().AsTime()).Abs(); got > time.Second {
 			t.Errorf("%v days: off by %v", tt.days, got)
 		}
+	}
+}
+
+// Who runs a server decides what it answers, so an answer must not cost the other
+// workspaces their CPU time.
+func TestHostileAnswersCostLittle(t *testing.T) {
+	var fields, tools strings.Builder
+	names := make([]string, 100_000)
+	for i := range names {
+		names[i] = fmt.Sprintf("t%d", i)
+		fmt.Fprintf(&fields, `"f%d":1,`, i)
+		fmt.Fprintf(&tools, `,{"name":"t%d"}`, i)
+	}
+	for name, body := range map[string]string{
+		"many fields": `{"jsonrpc":"2.0","id":1,"result":{` + fields.String() + `"tools":[]}}`,
+		"many tools":  `{"jsonrpc":"2.0","id":1,"result":{"tools":[` + tools.String()[1:] + `]}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(newUpstream(t, respond("application/json", body)).URL, names...)
+			w.server.ToolFilter = names
+			_, url := w.serve(t)
+			began := time.Now()
+			if got := request(t, http.MethodPost, url, listBody); got.status != 200 || strings.Contains(got.body, `"error"`) {
+				t.Fatalf("%d %.200s", got.status, got.body)
+			}
+			if took := time.Since(began); took > 5*time.Second { // it took minutes
+				t.Errorf("it took %v", took)
+			}
+		})
+	}
+}
+
+func TestLargeArgumentsDoNotHoldUpTheClient(t *testing.T) {
+	w := newWorld(newUpstream(t, respond("application/json", okResult)).URL, "read")
+	_, url := w.serve(t)
+	body := strings.Replace(callBody("read"), `"hi"`, `"`+strings.Repeat("token=x ", 450_000)+`"`, 1)
+	request(t, http.MethodPost, url, body)
+	call := w.last(t, 1)
+	if call.GetDurationMs() > 1000 || !call.GetArgumentsTruncated() || call.GetArgumentsSize() < 3<<20 || len(call.GetArguments()) > maxArguments {
+		t.Errorf("%d ms, %d of %d bytes kept", call.GetDurationMs(), len(call.GetArguments()), call.GetArgumentsSize())
+	}
+}
+
+func TestTheServersLimitReplacesTheIdleLimit(t *testing.T) {
+	w := newWorld(newUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		respond("application/json", okResult)(w, r)
+	}).URL, "read")
+	w.server.TimeoutSeconds = 5
+	g, url := w.serve(t)
+	g.idle = 50 * time.Millisecond
+	if got := request(t, http.MethodPost, url, callBody("read")); got.body != okResult {
+		t.Errorf("answer = %s", got.body)
+	}
+}
+
+func TestAResponseThatIsNotDelivered(t *testing.T) {
+	status := http.StatusServiceUnavailable
+	w := newWorld(newUpstream(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }).URL, "read")
+	_, url := w.serve(t)
+	const response = `{"jsonrpc":"2.0","id":7,"result":{"roots":[]}}`
+	if got := request(t, http.MethodPost, url, response); got.status != http.StatusBadGateway {
+		t.Errorf("answer = %d %s", got.status, got.body)
+	}
+	status = http.StatusAccepted
+	if got := request(t, http.MethodPost, url, response); got.status != http.StatusAccepted || got.body != "" {
+		t.Errorf("answer = %d %s", got.status, got.body)
 	}
 }

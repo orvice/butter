@@ -3,6 +3,7 @@ package redact
 import (
 	"bytes"
 	"encoding/json/jsontext"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -16,6 +17,13 @@ var secretNames = []string{
 
 // maxNested is how deep JSON inside strings is looked into.
 const maxNested = 2
+
+// slack is how much of a string beyond the limit is searched for secrets, in case
+// so many are found that later text moves up.
+const slack = 64 << 10
+
+// openKey is a private key that was cut off.
+var openKey = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*$`)
 
 // JSON returns the JSON value raw as compact text without its secrets, cut to at
 // most limit bytes, and reports whether it was cut. The value of a field whose
@@ -112,13 +120,24 @@ func (w *writer) value(dec *jsontext.Decoder, nested int) error {
 
 // clean removes secrets from a string, which may itself be JSON.
 func (w *writer) clean(s string, nested int) string {
-	if trimmed := strings.TrimSpace(s); nested < maxNested && (strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[")) && jsontext.Value(trimmed).IsValid() {
-		inner := &writer{limit: w.limit}
-		if err := inner.value(jsontext.NewDecoder(strings.NewReader(trimmed)), nested+1); err == nil {
+	if trimmed := strings.TrimSpace(s); nested < maxNested && (strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[")) {
+		inner := &writer{limit: w.limit + slack}
+		dec := jsontext.NewDecoder(strings.NewReader(trimmed), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+		if err := inner.value(dec, nested+1); err == nil && (inner.full() || strings.TrimSpace(trimmed[dec.InputOffset():]) == "") {
 			return inner.text()
 		}
 	}
-	return Text(s)
+	window := w.limit + slack
+	if len(s) <= window {
+		return Text(s)
+	}
+	// Only the beginning is kept, and searching all of it would take seconds. The
+	// last word may be half a secret, which has no known shape.
+	s = s[:window]
+	if i := strings.LastIndexAny(s, " \t\r\n\"',;"); i > w.limit {
+		s = s[:i]
+	}
+	return Text(openKey.ReplaceAllString(Text(s), redacted))
 }
 
 // isSecret reports whether a field of this name holds a secret. A number named
@@ -130,6 +149,9 @@ func isSecret(name string, kind jsontext.Kind) bool {
 		}
 		return r
 	}, strings.ToLower(name))
+	if plain == "pass" {
+		return true
+	}
 	for _, part := range secretNames {
 		if strings.Contains(plain, part) {
 			return part != "token" || kind != '0'

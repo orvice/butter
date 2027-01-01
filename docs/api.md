@@ -3302,7 +3302,7 @@ Revokes and deletes the stored OAuth token for the server.
 
 The **address** of a server is the scheme, host and port of its `url`. Headers and OAuth tokens are sent there and nowhere else: Butter does not follow a redirect, or the message endpoint of an SSE server, to another address, except from `http` to `https` on the same host. Enter the address where the server really is. Errors (`MCPServerStatus.detail`, `ListMCPToolsResponse.errors`, failed tool calls) show the address instead of the `url`, which can have a key in its path or query; what a tool itself answers is passed on as it is. Unless `auth.oauth2.resource` is set, the authorization server is told the `url` without user information and query as the resource, so a key belongs in the query or a header rather than in the path.
 
-With the PostgreSQL backend, `url`, `headers`, `auth.oauth2.client_secret` and `auth.oauth2.resource` are stored encrypted. Should they become unreadable because the key is lost, the server is returned without them, its status says so, and they have to be entered again.
+With the PostgreSQL backend, `url`, `headers`, `auth.oauth2.client_secret` and `auth.oauth2.resource` are stored encrypted. Those of the servers in an agent's own `mcp_servers` are not yet; refer to a server by `mcp_server_ids` instead. Should they become unreadable because the key is lost, the server is returned without them, its status says so, and they have to be entered again.
 
 ---
 

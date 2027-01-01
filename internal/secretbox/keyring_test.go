@@ -110,7 +110,18 @@ func TestKeyringReportsUnknownKeyID(t *testing.T) {
 		t.Fatalf("Encrypt: %v", err)
 	}
 	_, err = ring.Decrypt(t.Context(), ciphertext, "no-such-key")
-	if !errors.Is(err, cryptokey.ErrNotFound) {
-		t.Fatalf("err = %v, want cryptokey.ErrNotFound", err)
+	if !errors.Is(err, cryptokey.ErrNotFound) || !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("err = %v, want cryptokey.ErrNotFound and ErrUnreadable", err)
+	}
+}
+
+func TestKeyringReportsDamage(t *testing.T) {
+	ring := NewKeyring(cryptokeymemory.New())
+	ciphertext, keyID, err := ring.Encrypt(t.Context(), []byte("secret"))
+	if err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	if got, err := ring.Decrypt(t.Context(), ciphertext[:len(ciphertext)/2], keyID); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("Decrypt = %q, %v, want ErrUnreadable", got, err)
 	}
 }

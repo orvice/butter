@@ -162,6 +162,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		telegramprocessingpostgres.CleanupTasks(),
 		linearprocessingpostgres.CleanupTasks(),
 		automationpostgres.CleanupTasks(),
+		mcpoauthpostgres.CleanupTasks(),
 		[]postgres.CleanupTask{workspaces.CleanupTask(st.eraseWorkspace), configpostgres.New(client, secretbox.NewKeyring(cryptoKeys)).SealTask()},
 	)
 }

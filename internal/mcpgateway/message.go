@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode"
 )
 
 // JSON-RPC and MCP error codes.
@@ -125,12 +126,23 @@ func (o object) encode() jsontext.Value {
 	return append(out, '}')
 }
 
-// foldedNames reports a pair of names that differ only in case. Some parsers, the
-// one of Go among them, take either for the other.
+// fold returns what all spellings of a name have in common that some parser takes
+// for the same. That of Go ignores case, and for it ſ is an s and the Kelvin sign
+// a k, which strings.ToLower alone does not know. Others ignore - and _ as well.
+func fold(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '-' || r == '_' {
+			return -1
+		}
+		return unicode.ToLower(unicode.ToUpper(r))
+	}, name)
+}
+
+// foldedNames reports a pair of names that a parser may take for the same.
 func (o object) foldedNames() error {
-	seen := map[string]bool{}
+	seen := make(map[string]bool, len(o))
 	for _, m := range o {
-		folded := strings.ToLower(m.name)
+		folded := fold(m.name)
 		if seen[folded] {
 			return fmt.Errorf("the name %q is there twice", m.name)
 		}
@@ -139,20 +151,28 @@ func (o object) foldedNames() error {
 	return nil
 }
 
-// known are the fields of a JSON-RPC message and of its params that are acted on.
-// In another spelling a lenient server could still act on them.
-var known = map[string]bool{"jsonrpc": true, "id": true, "method": true, "params": true, "result": true, "error": true, "name": true, "arguments": true, "_meta": true}
+// envelopeFields are all that a JSON-RPC message has.
+var envelopeFields = map[string]bool{"jsonrpc": true, "id": true, "method": true, "params": true, "result": true, "error": true}
 
-func (o object) misspelled() error {
+func (o object) checkEnvelope() error {
 	for _, m := range o {
-		if folded := strings.ToLower(m.name); folded != m.name && known[folded] {
-			return fmt.Errorf("the name %q must be %q", m.name, folded)
+		if !envelopeFields[m.name] {
+			return fmt.Errorf("the name %q has no meaning here", m.name)
 		}
 	}
 	return nil
 }
 
-func (o object) strict() error { return errors.Join(o.foldedNames(), o.misspelled()) }
+// checkParams reports another spelling of what is checked in the params, which a
+// lenient server could still act on.
+func (o object) checkParams() error {
+	for _, m := range o {
+		if folded := fold(m.name); m.name != folded && (folded == "name" || folded == "arguments") {
+			return fmt.Errorf("the name %q must be %q", m.name, folded)
+		}
+	}
+	return o.foldedNames()
+}
 
 // message is one checked JSON-RPC message of a client.
 type message struct {
@@ -195,7 +215,7 @@ func parseMessage(body []byte) (message, *rejection) {
 		}
 		msg.id = id
 	}
-	if err := envelope.strict(); err != nil {
+	if err := envelope.checkEnvelope(); err != nil {
 		return msg, reject(codeInvalidRequest, "Invalid message: %v", err)
 	}
 	if version, _ := envelope.text("jsonrpc"); version != "2.0" {
@@ -222,7 +242,7 @@ func parseMessage(body []byte) (message, *rejection) {
 		if msg.params, err = parseObject(params); err != nil {
 			return msg, reject(codeInvalidParams, "The params must be an object")
 		}
-		if err := msg.params.strict(); err != nil {
+		if err := msg.params.checkParams(); err != nil {
 			return msg, reject(codeInvalidParams, "Invalid params: %v", err)
 		}
 	}

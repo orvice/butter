@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -17,6 +19,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/config/postgres"
 	"go.orx.me/apps/butter/internal/repo/cryptokey"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
+	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
 	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -199,5 +202,107 @@ func TestACredentialThatCannotBeOpened(t *testing.T) {
 	}
 	if err := store.DeleteMCPServer(t.Context(), "ws", "a"); err != nil {
 		t.Errorf("Delete: %v", err)
+	}
+}
+
+// Edits race with sealing: what was stored last is there in the end.
+func TestEditsWhileSealing(t *testing.T) {
+	client, db := pgtest.New(t)
+	keys := cryptokeymemory.New()
+	pod := func() *postgres.Store { return postgres.New(client, secretbox.NewKeyring(keys)) }
+	store := pod()
+	olderVersion(t, client, "mcp_server", "ws", secretServer("a"))
+	ctx, stop := context.WithCancel(t.Context())
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	defer stop()
+	for range 3 {
+		wg.Go(func() {
+			for s := pod(); ctx.Err() == nil; {
+				if err := s.SealCredentials(context.WithoutCancel(ctx)); err != nil {
+					t.Errorf("SealCredentials: %v", err)
+					return
+				}
+			}
+		})
+	}
+	for i := range 200 {
+		srv := secretServer("a")
+		srv.WorkspaceId, srv.Url = "ws", fmt.Sprintf("https://mcp.example.com/%d", i)
+		if i%2 == 0 {
+			olderVersion(t, client, "mcp_server", "ws", srv)
+		} else if _, err := store.UpdateMCPServer(t.Context(), "ws", srv); err != nil {
+			t.Fatal(err)
+		}
+		if i%3 == 0 {
+			time.Sleep(3 * time.Millisecond)
+		}
+		if got, err := store.GetMCPServer(t.Context(), "ws", "a"); err != nil || !proto.Equal(got, srv) {
+			t.Fatalf("edit %d is lost: %v, %v", i, got, err)
+		}
+	}
+	stop()
+	wg.Wait()
+	if err := store.SealCredentials(t.Context()); err != nil || strings.Contains(dump(t, db), "mcp.example.com") {
+		t.Errorf("SealCredentials: %v, and left %s", err, dump(t, db))
+	}
+}
+
+// Sealing needs no more connections than it may have: one at the start, and one
+// beside that of the janitor, which has at least two (see EffectiveMaxOpenConns).
+func TestSealingWithFewConnections(t *testing.T) {
+	for name, tc := range map[string]struct {
+		connections int
+		seal        func(context.Context, *sql.DB, *postgres.Store) error
+	}{
+		"start": {1, func(ctx context.Context, _ *sql.DB, s *postgres.Store) error { return s.SealCredentials(ctx) }},
+		"janitor": {2, func(ctx context.Context, db *sql.DB, s *postgres.Store) error {
+			_, err := storage.NewJanitor(db, s.SealTask()).RunOnce(ctx)
+			return err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, db := pgtest.New(t)
+			olderVersion(t, client, "mcp_server", "ws", secretServer("a"))
+			db.SetMaxOpenConns(tc.connections)
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			err := tc.seal(ctx, db, postgres.New(client, secretbox.NewKeyring(cryptokeypostgres.New(client))))
+			if got := dump(t, db); err != nil || strings.Contains(got, "TOPSECRET") {
+				t.Errorf("seal: %v, and left %s", err, got)
+			}
+		})
+	}
+}
+
+func TestSealingGoesOnAfterAFailure(t *testing.T) {
+	client, db := pgtest.New(t)
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO config_resources (kind, workspace_id, key, spec) VALUES ('global_mcp_server', '', 'bad', '{"id":"bad","timeoutSeconds":"x"}')`); err != nil {
+		t.Fatal(err)
+	}
+	olderVersion(t, client, "global_mcp_server", "", secretServer("preset"))
+	olderVersion(t, client, "mcp_server", "ws", secretServer("a"))
+	err := postgres.New(client, secretbox.NewKeyring(cryptokeymemory.New())).SealCredentials(t.Context())
+	if err == nil || !strings.Contains(err.Error(), `"bad"`) {
+		t.Errorf("SealCredentials: %v, want an error that names the resource", err)
+	}
+	if got := dump(t, db); strings.Contains(got, "TOPSECRET") {
+		t.Errorf("the others were not sealed: %s", got)
+	}
+}
+
+// The janitor comes by every minute, and mostly there is nothing to do.
+func TestSealingLeavesSealedRowsAlone(t *testing.T) {
+	client, db := pgtest.New(t)
+	store := postgres.New(client, secretbox.NewKeyring(cryptokeymemory.New()))
+	if _, err := store.CreateMCPServer(t.Context(), "ws", secretServer("a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SealCredentials(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var locked int // PostgreSQL leaves a mark on a row that was locked
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM config_resources WHERE xmax <> 0`).Scan(&locked); err != nil || locked > 0 {
+		t.Errorf("%d rows were locked, %v", locked, err)
 	}
 }

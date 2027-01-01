@@ -147,6 +147,9 @@ func (s *GlobalMCPServerServiceServer) InstallGlobalMCPServer(ctx context.Contex
 		// installed" from "the server broke".
 		return nil, toConnectError(err)
 	}
+	if preset.GetUrl() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the stored URL and credentials of this preset cannot be read any more; an administrator has to enter them again"))
+	}
 	server := proto.Clone(preset).(*agentsv1.MCPServer)
 	server.WorkspaceId = ""
 	MarkInstalledGlobalMCPPreset(server, preset.GetId())

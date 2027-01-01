@@ -67,13 +67,17 @@ func TestMigrationOfMCPConnections(t *testing.T) {
 	if err := postgres.Migrate(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
-	var keys int
-	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM mcp_oauth_connections WHERE resource ~ '[?#]|p@ss'`).Scan(&keys); err != nil || keys > 0 {
-		t.Errorf("%d connections still have a key, %v", keys, err)
+	// It had the URL, and so perhaps a key. Nothing needs it after that.
+	if ran, err := postgres.NewJanitor(db, mcpoauthpostgres.CleanupTasks()...).RunOnce(t.Context()); err != nil || !ran {
+		t.Fatal(ran, err)
+	}
+	var left int
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM mcp_oauth_connections WHERE resource <> ''`).Scan(&left); err != nil || left > 0 {
+		t.Errorf("%d connections still have a resource, %v", left, err)
 	}
 	connections := mcpoauthpostgres.New(postgres.NewClient(db))
 	for id, address := range want {
-		if c, err := connections.Get(t.Context(), "ws", id); err != nil || c.ServerAddress != address || id == "https://user:p@ss@mcp.example.com:443/a@b/c" && c.Resource != "https://mcp.example.com:443/a@b/c" {
+		if c, err := connections.Get(t.Context(), "ws", id); err != nil || c.ServerAddress != address {
 			t.Errorf("the connection of %s = %+v, %v, want the address %s", id, c, err, address)
 		}
 		if c, err := connections.Get(t.Context(), "another", id); err != nil || c.ServerAddress != "" {
