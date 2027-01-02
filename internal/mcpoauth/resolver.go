@@ -14,6 +14,7 @@ import (
 	"go.orx.me/apps/butter/internal/netguard"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
+	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -106,9 +107,9 @@ type persistentTokenSource struct {
 
 // credentials are a connection as stored, with its token decrypted.
 type credentials struct {
-	conn   *repo.Connection
-	cipher *Cipher
-	token  TokenPayload
+	conn  *repo.Connection
+	keys  keys
+	token TokenPayload
 }
 
 // valid reports whether the access token still works.
@@ -193,16 +194,16 @@ func (s *persistentTokenSource) read(ctx context.Context) (credentials, error) {
 	if s.config != nil {
 		cfg = s.config()
 	}
-	cipher, err := NewCipher(cfg.EncryptionKey)
-	if err != nil {
-		return credentials{}, err
-	}
-	token, err := decryptTokenPayload(cipher, conn.EncryptedToken)
-	if err != nil {
+	keys := cfg.keys()
+	token, err := keys.openToken(ctx, conn.EncryptedToken)
+	if errors.Is(err, secretbox.ErrUnreadable) {
 		_ = s.markReauth(ctx, conn, "stored token could not be decrypted")
 		return credentials{}, fmt.Errorf("%w: the stored token is not usable", ErrAuthorizationRequired)
 	}
-	return credentials{conn: conn, cipher: cipher, token: token}, nil
+	if err != nil {
+		return credentials{}, err
+	}
+	return credentials{conn: conn, keys: keys, token: token}, nil
 }
 
 // refresh runs under the lease.
@@ -230,11 +231,18 @@ func (s *persistentTokenSource) refresh(ctx context.Context, rejected string) (s
 	}
 	clientSecret := ""
 	if conn.EncryptedClientSecret != "" {
-		raw, err := stored.cipher.Decrypt(conn.EncryptedClientSecret)
-		if err != nil {
+		raw, err := stored.keys.open(ctx, conn.EncryptedClientSecret)
+		if errors.Is(err, secretbox.ErrUnreadable) {
 			return s.refuse(ctx, conn, "stored client secret could not be decrypted")
 		}
+		if err != nil {
+			return "", fmt.Errorf("open the client secret: %w", err)
+		}
 		clientSecret = string(raw)
+	}
+	// The refresh token may work only once, so the answer must not fail to be stored.
+	if err := stored.keys.check(ctx); err != nil {
+		return "", err
 	}
 	oauthCfg := oauth2.Config{
 		ClientID:     conn.ClientID,
@@ -267,13 +275,19 @@ func (s *persistentTokenSource) refresh(ctx context.Context, rejected string) (s
 	if refreshed.RefreshToken == "" {
 		refreshed.RefreshToken = stored.token.RefreshToken
 	}
-	encryptedToken, err := encryptTokenPayload(stored.cipher, tokenPayloadFromOAuth(refreshed, conn.Scopes))
+	encryptedToken, err := stored.keys.sealToken(ctx, tokenPayloadFromOAuth(refreshed, conn.Scopes))
 	if err != nil {
 		return "", fmt.Errorf("encrypt refreshed mcp oauth token: %w", err)
 	}
 	now := s.now()
 	next := conn.Clone()
 	next.EncryptedToken = encryptedToken
+	if clientSecret != "" {
+		// With the same key as the token, which can be another one than before.
+		if next.EncryptedClientSecret, err = stored.keys.seal(ctx, []byte(clientSecret)); err != nil {
+			return "", fmt.Errorf("encrypt client secret: %w", err)
+		}
+	}
 	next.ExpiresAt = refreshed.Expiry
 	next.LastError = ""
 	next.LastCheckedAt = now

@@ -1,7 +1,6 @@
 package mcpoauth
 
 import (
-	"encoding/json"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -23,24 +22,4 @@ func tokenPayloadFromOAuth(tok *oauth2.Token, fallbackScopes []string) TokenPayl
 		Expiry:       tok.Expiry,
 		Scopes:       uniqueStrings(fallbackScopes),
 	}
-}
-
-func encryptTokenPayload(cipher *Cipher, payload TokenPayload) (string, error) {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return "", err
-	}
-	return cipher.Encrypt(data)
-}
-
-func decryptTokenPayload(cipher *Cipher, encrypted string) (TokenPayload, error) {
-	data, err := cipher.Decrypt(encrypted)
-	if err != nil {
-		return TokenPayload{}, err
-	}
-	var payload TokenPayload
-	if err := json.Unmarshal(data, &payload); err != nil {
-		return TokenPayload{}, err
-	}
-	return payload, nil
 }

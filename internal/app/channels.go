@@ -212,9 +212,11 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	if err := applyActiveContent(ctx, cfg.Agents, st.bindingRepo, st.contentRepo); err != nil {
 		logger.Warn("initial Active Agent Content overlay incomplete; reconciliation will retry", "err", err)
 	}
+	oauthKeyring := secretbox.NewKeyring(st.cryptoKeyRepo)
 	oauthConfigProvider := func() mcpoauth.Config {
 		return mcpoauth.Config{
 			EncryptionKey:     cfg.MCPOAuth.EncryptionKey,
+			Keyring:           oauthKeyring,
 			AllowInsecureHTTP: cfg.MCPOAuth.AllowInsecureHTTP,
 		}
 	}

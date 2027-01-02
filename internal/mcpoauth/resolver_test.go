@@ -85,15 +85,10 @@ type resolverFixture struct {
 	t      *testing.T
 	store  *memory.Store
 	server *rotatingServer
-	cipher *Cipher
 }
 
 func newResolverFixture(t *testing.T) *resolverFixture {
-	cipher, err := NewCipher(testKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &resolverFixture{t: t, store: memory.New(), server: newRotatingServer(t), cipher: cipher}
+	return &resolverFixture{t: t, store: memory.New(), server: newRotatingServer(t)}
 }
 
 // server is what the connections of these tests are for.
@@ -102,7 +97,7 @@ var server = &agentsv1.MCPServer{Id: "srv", WorkspaceId: "ws", Url: "https://mcp
 // connect stores what a user who authorizes the server leaves behind.
 func (f *resolverFixture) connect(access, refresh string, left time.Duration) {
 	f.t.Helper()
-	encrypted, err := encryptTokenPayload(f.cipher, TokenPayload{AccessToken: access, RefreshToken: refresh, Expiry: time.Now().Add(left)})
+	encrypted, err := testKeys.sealToken(f.t.Context(), TokenPayload{AccessToken: access, RefreshToken: refresh, Expiry: time.Now().Add(left)})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -128,7 +123,7 @@ func (f *resolverFixture) stored(state agentsv1.MCPOAuthConnectionState, access,
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	token, err := decryptTokenPayload(f.cipher, conn.EncryptedToken)
+	token, err := testKeys.openToken(f.t.Context(), conn.EncryptedToken)
 	if err != nil {
 		f.t.Fatal(err)
 	}
