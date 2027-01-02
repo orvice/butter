@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2027-01-02
-- Issue: BUTTER-33, BUTTER-34
+- Issue: BUTTER-33 to BUTTER-37
 
 ## Context
 
@@ -13,8 +13,8 @@ is opened to more people, the platform has to be able to say how much is enough.
 
 ## Decision
 
-**What is limited.** Workspaces per user, and agents, automations and Skills per
-workspace. Running turns, turns per day and storage follow (BUTTER-35, BUTTER-36).
+**What is limited.** Workspaces per user; and per workspace agents, automations, Skills,
+agent runs at the same time, agent runs in 24 hours, and the bytes it stores.
 
 **Limits are data, and there are none at first.** They are in the table
 `quota_limits`: a global one per resource, and one of its own for a workspace that
@@ -75,8 +75,58 @@ purged, as ADR-0006 now says. Bringing one back counts as creating it: on
 `RestoreAgent`, on a retry of that, and on a retry of its creation. Undoing a
 deletion that failed does not.
 
+### Runs
+
+**A run is asked for before it leaves a trace.** `runner.run` is the one way to an
+agent, so it asks there (`internal/runtime/admission`): after the session's turn has
+come, since the messages that wait for one session do not run at the same time, and
+before it writes a record or a session. What is refused is not recorded, or trying
+again would keep the limit reached.
+
+**24 hours are counted in the database**, from the Invocation records: no second count
+to keep right, and no time zones. The count comes before the record and there is no
+lock, so requests at the same time can pass the limit together, by as many as there
+are. An answer to a paused workflow counts but is not refused, or a workflow that has
+begun could never end.
+
+**What runs now is counted in Redis**, in a sorted set per workspace whose members lapse
+unless they are renewed. One script drops the lapsed, compares and adds. The places of a
+Pod that crashes are free 30 seconds later. The existing leases do not fit: they have
+one holder, and end the work of a holder that loses them. Here nothing ends a run. A
+place that lapsed is taken again with the next renewal.
+
+**Without an answer the run starts.** When Redis does not answer within a second, or the
+limit cannot be read, there is no limit. A quota protects the platform's resources; it
+is not a security boundary, and an outage of Redis should not become one of every chat.
+
+**An entry point can ask first** and hand its place to the runner in the context. The
+Chat does, because a Detached Run has its own record before it reaches the runner; the
+OpenAI-compatible endpoint does, because a stream cannot become a 429; automations do,
+because nobody is waiting for them: they wait up to 10 minutes for a place.
+
+### Storage
+
+**What counts is what is in S3 for a workspace**: the kept versions of agent files, the
+files of Skills, the images of sessions. Text is in the database and is not counted,
+which is accepted.
+
+**Old versions of files go.** Every save and every append stored a full copy forever,
+which nobody could see or delete. The last 20 are kept. A save drops what is older in
+its transaction and is checked without that, so a file can be made smaller when the
+storage is full.
+
+**Files are exact, images are not.** A file is stored by one request, which checks under
+the lock. An image comes with a message and is stored while the agent runs, so the
+message is checked before the run, and each run at the same time can add up to 20 MiB.
+
+**An image that the model makes is dropped when the storage is full**, and the history
+says so. Otherwise messages with only text would go on filling it.
+
 ## Alternatives considered
 
+- **Refusing runs when Redis is down**: see above.
+- **A running total of bytes per workspace**: every place that stores or deletes would
+  have to keep it right. A sum over the workspace's rows is fast enough.
 - **Limits in the configuration file**, as defaults: two places that can disagree,
   and a restart for a change.
 - **Counting first, then creating, without a lock**: simpler, and several requests
@@ -97,4 +147,5 @@ deletion that failed does not.
   as Pods of the earlier version go on writing without it for a while.
 - Who changed a limit is in the log of the program (`audit=quota_limit_update`, with
   the user, the resource, and the old and the new value), not in the dashboard.
-- Messages and calls through the MCP Gateway are not limited.
+- Text, calls through the MCP Gateway, and runs of global admins without a workspace are
+  not limited.

@@ -2,10 +2,14 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"go.orx.me/apps/butter/internal/runtime/admission"
+	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/internal/testsupport/s3fake"
 )
 
@@ -86,11 +90,97 @@ func TestQuotasAcrossProcesses(t *testing.T) {
 	var got []string
 	for _, name := range []string{"QuotaService/GetMyUsage", "QuotaService/GetWorkspaceUsage"} {
 		for _, usage := range elsewhere.must(t, name, `{}`)["usage"].([]any) {
-			got = append(got, at(t, usage, "limit", "resource")+" "+at(t, usage, "used"))
+			if resource := at(t, usage, "limit", "resource"); create[strings.TrimPrefix(resource, "QUOTA_RESOURCE_")] != "" {
+				got = append(got, resource+" "+at(t, usage, "used"))
+			}
 		}
 	}
 	want := []string{"QUOTA_RESOURCE_WORKSPACES_PER_USER 8", "QUOTA_RESOURCE_AGENTS 5", "QUOTA_RESOURCE_AUTOMATIONS 6", "QUOTA_RESOURCE_SKILLS 7"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the usage is %q, want %q", got, want)
+	}
+}
+
+// Runs count over all processes: those at the same time and those of 24 hours. The
+// places of a process that is killed come back by themselves.
+func TestRunQuotasAcrossProcesses(t *testing.T) {
+	model := openaifake.New(t)
+	cfg := configure(t, s3fake.New(t).URL(), object{"outbound": object{"allow": []string{"127.0.0.1"}}})
+	first, second := launch(t, cfg), launch(t, cfg)
+	first.ready(t)
+	second.ready(t)
+	first.login(t)
+	user := newParty(t, first, "ann")
+	user.ids["model"] = model.URL()
+	user.must(t, "ModelProviderService/CreateModelProvider", `{"model_provider":{"name":"p","type":"openai","api_key":"k","base_url":"`+model.URL()+`","models":[{"name":"model-a"}]}}`)
+	user.must(t, "AgentService/CreateAgent", `{"agent":{"name":"a","agent_id":"a","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`)
+	elsewhere := user.as(user.token, user.workspace)
+	elsewhere.url = second.url
+	second.token = first.token
+	second.must(t, "AgentService/ReloadAgents", `{}`) // the other process created the agent
+
+	limit := func(resource string, most int) {
+		t.Helper()
+		second.must(t, "QuotaAdminService/UpdateQuotaLimits", fmt.Sprintf(`{"limits":[{"resource":"QUOTA_RESOURCE_%s","max":%d}]}`, resource, most))
+	}
+	invoke := func(s *server) string { return s.rpc(t, "AgentService/InvokeAgent", `{"agent_id":"a","input":"hi"}`) }
+	refused := func(got, resource string) {
+		t.Helper()
+		if !strings.HasPrefix(got, "429 ") || !strings.Contains(got, "agents.v1.QuotaExceeded") || !strings.Contains(got, resource) {
+			t.Errorf("one run too many: %s", got)
+		}
+	}
+	used := func(resource string) string {
+		t.Helper()
+		for _, usage := range elsewhere.must(t, "QuotaService/GetWorkspaceUsage", `{}`)["usage"].([]any) {
+			if u := usage.(map[string]any); at(t, u, "limit", "resource") == "QUOTA_RESOURCE_"+resource {
+				return fmt.Sprint(u["used"])
+			}
+		}
+		return "nothing about it"
+	}
+
+	limit("CONCURRENT_RUNS", 1)
+	running := make(chan struct{})
+	model.ScriptCall("model-a", func(_ http.ResponseWriter, r *http.Request, _ openaifake.ChatCompletionRequest) {
+		close(running)
+		<-r.Context().Done() // the process that asks is killed
+	})
+	go func() {
+		req, _ := http.NewRequest(http.MethodPost, first.url+"/agents.v1.AgentService/InvokeAgent", strings.NewReader(`{"agent_id":"a","input":"hi"}`))
+		req.Header.Set("Content-Type", "application/json")
+		user.authorize(req.Header)
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			resp.Body.Close()
+		}
+	}()
+	<-running
+	refused(invoke(elsewhere), "at the same time")
+	if got := used("CONCURRENT_RUNS"); got != "1" {
+		t.Errorf("%s runs go on, want 1", got)
+	}
+	check(t, first.cmd.Process.Kill())
+	answer(model, "fine")
+	killed := time.Now()
+	for got := invoke(elsewhere); !strings.HasPrefix(got, "200 "); got = invoke(elsewhere) {
+		if time.Since(killed) > admission.DefaultTTL+10*time.Second {
+			t.Fatalf("the place of the killed process is not free: %s", got)
+		}
+		time.Sleep(time.Second)
+	}
+
+	// That was the second run that began. What was refused does not count.
+	if got := used("RUNS_PER_DAY"); got != "2" {
+		t.Errorf("%s runs began, want 2", got)
+	}
+	limit("RUNS_PER_DAY", 3)
+	if got := invoke(elsewhere); !strings.HasPrefix(got, "200 ") {
+		t.Errorf("the last run: %s", got)
+	}
+	for range 2 {
+		refused(invoke(elsewhere), "in 24 hours")
+	}
+	if got := used("RUNS_PER_DAY"); got != "3" {
+		t.Errorf("%s runs began, want 3", got)
 	}
 }

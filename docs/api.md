@@ -5791,6 +5791,9 @@ is there: with more in use than it allows, everything goes on working.
 | `QUOTA_RESOURCE_AGENTS` | Agents of the workspace, without the deleted ones |
 | `QUOTA_RESOURCE_AUTOMATIONS` | Automations of the workspace, enabled or not |
 | `QUOTA_RESOURCE_SKILLS` | Skills of the workspace |
+| `QUOTA_RESOURCE_CONCURRENT_RUNS` | Agent runs at the same time, over all entry points and Pods. Messages that wait for the same session take one place |
+| `QUOTA_RESOURCE_RUNS_PER_DAY` | Agent runs that began in the last 24 hours. Each message, each answer to a paused workflow, each result of a frontend tool and each attempt of an automation's step is one; sub-agents and refused runs are not. An answer to a paused workflow counts but is never refused. Requests at the same time can pass this limit by as many as there are |
+| `QUOTA_RESOURCE_STORAGE_BYTES` | Bytes of the kept versions of agent files, of the files of Skills, and of session images over 16 KiB. Not text, avatars, or what waits for deletion |
 
 `QuotaLimit` is a `resource` with exactly one of `max` (0 or more; an int64, so a string
 in JSON) and `unlimited: true`. A change holds from the next request on.
