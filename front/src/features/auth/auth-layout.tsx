@@ -13,7 +13,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       </div>
 
       <div className='grid min-h-[100dvh] min-w-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(460px,1.1fr)]'>
-        <aside className='hidden min-w-0 flex-col justify-between overflow-hidden bg-[#214f6d] p-10 text-white lg:flex xl:p-14 dark:bg-[#16384f]'>
+        <aside className='hidden min-w-0 flex-col justify-between overflow-hidden bg-[#18181b] p-10 text-white lg:flex xl:p-14 dark:bg-[#0d0d0f]'>
           <div className='flex items-center gap-3'>
             <BrandMark size={42} />
             <span className='font-manrope text-xl font-semibold'>Butter</span>

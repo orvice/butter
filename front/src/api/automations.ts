@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { create } from '@bufbuild/protobuf'
 import { FieldMaskSchema } from '@bufbuild/protobuf/wkt'
@@ -21,8 +21,9 @@ export function isVersionConflict(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.Aborted
 }
 
-export function useAutomations() {
+export function useAutomations(options: { enabled?: boolean; meta?: QueryMeta } = {}) {
   return useQuery({
+    ...options,
     queryKey: AUTOMATIONS_KEY,
     queryFn: async (): Promise<Automation[]> => (await client.listAutomations({})).automations,
   })
@@ -102,13 +103,18 @@ export function useRunAutomationNow() {
   })
 }
 
-export function useAutomationRuns(automationName?: string, pageSize = 100) {
+export function useAutomationRuns(
+  automationName?: string,
+  pageSize = 100,
+  options: { enabled?: boolean; refetchInterval?: number; meta?: QueryMeta } = {}
+) {
   return useQuery({
     queryKey: [...RUNS_KEY, { automationName: automationName ?? '', pageSize }],
     queryFn: async (): Promise<AutomationRun[]> =>
       (await client.listAutomationRuns({ automationName: automationName ?? '', pageSize, pageToken: '' })).runs,
     // Runs started elsewhere (schedule, MCP, mobile) show up without a reload.
     refetchInterval: 15_000,
+    ...options,
   })
 }
 

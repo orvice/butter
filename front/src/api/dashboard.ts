@@ -1,11 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryMeta } from "@tanstack/react-query";
 import { WORKSPACE_KEY } from "@/lib/constants";
 import {
   type ComponentHealth_Status,
   DashboardService,
-  GetActivityMetricsRequest_Range,
   GetAutomationRunTimeseriesRequest_Range,
-  type ActivityEvent as PbActivityEvent,
   type ComponentHealth as PbComponentHealth,
   type AutomationRunBucket as PbAutomationRunBucket,
   type DaemonHandshake as PbDaemonHandshake,
@@ -14,7 +12,6 @@ import {
   type OverviewCounts as PbOverviewCounts,
 } from "@/gen/agents/v1/dashboard_pb";
 import type {
-  ActivityEvent,
   ComponentHealth,
   ComponentHealthStatus,
   AutomationRunBucket,
@@ -105,16 +102,6 @@ function overviewFromProto(r: PbGetOverviewResponse): GetOverviewResponse {
   };
 }
 
-function activityFromProto(e: PbActivityEvent): ActivityEvent {
-  return {
-    id: e.id,
-    kind: e.kind,
-    actor: e.actor,
-    message: e.message,
-    timestamp: tsToISO(e.timestamp),
-  };
-}
-
 function bucketFromProto(b: PbAutomationRunBucket): AutomationRunBucket {
   return {
     start: tsToISO(b.start),
@@ -128,17 +115,6 @@ async function getOverview(environment?: string): Promise<GetOverviewResponse> {
   return overviewFromProto(res);
 }
 
-async function getActivityFeed(
-  limit = 20,
-  pageToken?: string,
-): Promise<{ events?: ActivityEvent[]; next_page_token?: string }> {
-  const res = await client.getActivityFeed({ limit, pageToken: pageToken ?? "" });
-  return {
-    events: res.events.map(activityFromProto),
-    next_page_token: res.nextPageToken,
-  };
-}
-
 async function getAutomationRunTimeseries(
   range: DashboardRange,
   automationName?: string,
@@ -150,20 +126,13 @@ async function getAutomationRunTimeseries(
   return { buckets: res.buckets.map(bucketFromProto) };
 }
 
-export function useOverview(environment?: string) {
+export function useOverview(environment?: string, options: { enabled?: boolean; meta?: QueryMeta } = {}) {
   const workspaceId = localStorage.getItem(WORKSPACE_KEY);
   return useQuery({
     queryKey: ["dashboard", "overview", workspaceId, environment ?? ""],
     queryFn: () => getOverview(environment),
-    enabled: !!workspaceId,
-    refetchInterval: 30_000,
-  });
-}
-
-export function useActivityFeed(limit = 20) {
-  return useQuery({
-    queryKey: ["dashboard", "activity", limit],
-    queryFn: () => getActivityFeed(limit),
+    meta: options.meta,
+    enabled: !!workspaceId && (options.enabled ?? true),
     refetchInterval: 30_000,
   });
 }
@@ -172,48 +141,6 @@ export function useAutomationRunTimeseries(range: DashboardRange = "RANGE_1D", a
   return useQuery({
     queryKey: ["dashboard", "automation-run-timeseries", range, automationName],
     queryFn: () => getAutomationRunTimeseries(range, automationName),
-    refetchInterval: 60_000,
-  });
-}
-
-export type ActivityMetrics = {
-  agent_runs: number;
-  agent_runs_failed: number;
-  automation_runs: number;
-  automation_runs_failed: number;
-  window_start?: string;
-  window_end?: string;
-};
-
-function activityRangeToProto(r: DashboardRange): GetActivityMetricsRequest_Range {
-  switch (r) {
-    case "RANGE_1D":
-      return GetActivityMetricsRequest_Range.RANGE_1D;
-    case "RANGE_30D":
-      return GetActivityMetricsRequest_Range.RANGE_30D;
-    default:
-      return GetActivityMetricsRequest_Range.RANGE_7D;
-  }
-}
-
-async function getActivityMetrics(range: DashboardRange): Promise<ActivityMetrics> {
-  const res = await client.getActivityMetrics({ range: activityRangeToProto(range) });
-  return {
-    agent_runs: res.agentRuns,
-    agent_runs_failed: res.agentRunsFailed,
-    automation_runs: res.automationRuns,
-    automation_runs_failed: res.automationRunsFailed,
-    window_start: tsToISO(res.windowStart),
-    window_end: tsToISO(res.windowEnd),
-  };
-}
-
-export function useActivityMetrics(range: DashboardRange = "RANGE_7D") {
-  const workspaceId = localStorage.getItem(WORKSPACE_KEY);
-  return useQuery({
-    queryKey: ["dashboard", "activity-metrics", workspaceId, range],
-    queryFn: () => getActivityMetrics(range),
-    enabled: !!workspaceId,
     refetchInterval: 60_000,
   });
 }

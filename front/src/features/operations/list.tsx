@@ -355,8 +355,8 @@ export function OperationsPage() {
   return (
     <Page>
       <PageHeader
-        title='Operations'
-        subtitle='Durable agent lifecycle activity for this workspace.'
+        title='Agent operations'
+        subtitle='Agents being deleted and restored in this workspace.'
         actions={
           <Button
             type='button'

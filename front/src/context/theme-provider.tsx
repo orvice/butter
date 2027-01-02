@@ -7,6 +7,11 @@ type ResolvedTheme = Exclude<Theme, 'system'>
 const DEFAULT_THEME = 'system'
 const THEME_COOKIE_NAME = 'vite-ui-theme'
 const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
+// What the browser draws around the page: --background of each theme.
+const THEME_COLORS: Record<ResolvedTheme, string> = {
+  light: '#fafafa',
+  dark: '#111113',
+}
 
 type ThemeProviderProps = {
   children: React.ReactNode
@@ -59,6 +64,9 @@ export function ThemeProvider({
     const applyTheme = (currentResolvedTheme: ResolvedTheme) => {
       root.classList.remove('light', 'dark') // Remove existing theme classes
       root.classList.add(currentResolvedTheme) // Add the new theme class
+      document
+        .querySelector("meta[name='theme-color']")
+        ?.setAttribute('content', THEME_COLORS[currentResolvedTheme])
     }
 
     const handleChange = () => {

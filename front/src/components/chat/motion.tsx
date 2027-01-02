@@ -27,10 +27,11 @@ export function MorphText({
   )
 }
 
-export type SignalState = 'idle' | 'running' | 'waiting'
+export type SignalState = 'idle' | 'running' | 'waiting' | 'failed' | 'done'
 
-// Signal is Chat's mark for what the agent does: nothing, working, or waiting
-// for an answer. It is decoration; the text next to it says the same.
+// Signal is the mark for what an agent does: nothing, working, or waiting for
+// an answer, and for how a run ended. It is decoration; the text next to it
+// says the same.
 export function Signal({
   state,
   className,
