@@ -324,8 +324,8 @@ butter/
 - `internal/application/workstation_providers.go`: perconnection approved registry resolution and shared budget transport.
 - `internal/application/workstation_host_service.go`: authenticated approved Plane choices and global-admin Host mutations.
 - `internal/workstation/{memory,postgres,repotest}/`: storage implementations and shared behavioral contract.
-- `front/src/features/work-station/`: shared list/detail and connection/scope management at `/work-station`.
+- `front/src/features/work-station/`: the shared list and item sheet at `/work-station`, and connection/scope management for owners at `/work-station/connections`; `labels.ts` holds the wording and sync-state rules, with unit tests.
 - `front/src/features/admin/git-hosts.tsx`: global Plane Host administration alongside approved Git hosts.
-- `front/e2e/work-station.spec.ts`: 14 browser fixture journeys; `.github/workflows/work-station-ui.yml` defines their CI job.
+- `front/e2e/work-station.spec.ts`: browser fixture journeys; `.github/workflows/work-station-ui.yml` defines their CI job.
 - `internal/workstation/acceptance/` and `docs/work-station-acceptance.md`: opt-in real read runner, B01–B16 evidence map and external acceptance blockers.
 - `docs/work-station.md`: preview scope, operations and pending release acceptance.

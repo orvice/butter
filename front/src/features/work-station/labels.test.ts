@@ -1,0 +1,229 @@
+import {
+  WorkStationConnectionSchema,
+  WorkStationItemSchema,
+  WorkStationScopeSchema,
+  type WorkStationConnection,
+} from '@/gen/agents/v1/workstation_pb'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { describe, expect, it } from 'vitest'
+import {
+  connectionState,
+  errorText,
+  initials,
+  isApprovedLink,
+  itemStatus,
+  personName,
+  problems,
+  refreshSummary,
+  scopeState,
+  statusOptions,
+  syncSummary,
+  timeAgo,
+} from './labels'
+
+const now = new Date(2027, 0, 2, 12).getTime()
+const ago = (minutes: number) =>
+  timestampFromDate(new Date(now - minutes * 60_000))
+
+type Init = Partial<Omit<WorkStationConnection, 'scopes' | `$${string}`>> & {
+  scopes?: MessageInitShape<typeof WorkStationScopeSchema>[]
+}
+const connection = ({ scopes = [], ...init }: Init = {}) =>
+  create(WorkStationConnectionSchema, {
+    scopes: scopes.map((scope) => create(WorkStationScopeSchema, scope)),
+    id: 'c1',
+    name: 'Engineering',
+    provider: 'github',
+    credentialSet: true,
+    ...init,
+  })
+const healthy = (name = 'org/repo') => ({
+  id: name,
+  name,
+  initialized: true,
+  health: 'HEALTHY',
+  lastSuccessAt: ago(4),
+})
+
+describe('people', () => {
+  it('drops the external ID', () => {
+    expect(personName('583231:octocat')).toBe('octocat')
+    expect(personName('a-b-c:Ana: on call')).toBe('Ana: on call')
+  })
+  it('keeps what has no name', () => {
+    expect(personName('octocat')).toBe('octocat')
+    expect(personName('583231:')).toBe('583231:')
+  })
+  it('makes initials from one or two words', () => {
+    expect(initials('Bob Chen')).toBe('BC')
+    expect(initials('octo-cat')).toBe('OC')
+    expect(initials('octocat')).toBe('OC')
+    expect(initials('李雷')).toBe('李雷')
+    expect(initials('')).toBe('?')
+  })
+})
+
+describe('statuses', () => {
+  it('offers open once for pull requests', () => {
+    const labels = statusOptions('PULL_REQUEST').map((option) => option.label)
+    expect(labels).toEqual(['Open', 'All', 'Merged', 'Closed', 'Other'])
+  })
+  it('names a status it does not know as its source does', () => {
+    expect(itemStatus({ status: 'OTHER', rawState: 'Triage' })).toBe('Triage')
+    expect(itemStatus({ status: 'IN_PROGRESS', rawState: 'Doing' })).toBe(
+      'In progress'
+    )
+  })
+})
+
+describe('timeAgo', () => {
+  const at = (minutes: number) => timeAgo(new Date(now - minutes * 60_000), now)
+  it('counts up to 30 days, then names the day', () => {
+    expect(at(-5)).toBe('just now')
+    expect(at(59)).toBe('59m ago')
+    expect(at(60)).toBe('1h ago')
+    expect(at(24 * 60)).toBe('1d ago')
+    expect(at(29 * 24 * 60)).toBe('29d ago')
+    expect(at(40 * 24 * 60)).toContain('2026')
+  })
+})
+
+describe('sync state', () => {
+  const state = (scope: object, init: Init = {}) => {
+    const c = connection({ ...init, scopes: [{ ...healthy(), ...scope }] })
+    return scopeState(c, c.scopes[0])
+  }
+  it('tells a first sync from a source it may not read', () => {
+    expect(state({ initialized: false, health: 'QUEUED' }).tone).toBe('syncing')
+    expect(state({ initialized: false, health: 'ACCESS_DENIED' }).tone).toBe(
+      'blocked'
+    )
+    expect(
+      state({ initialized: false, health: 'FEATURE_UNAVAILABLE' }).tone
+    ).toBe('blocked')
+    expect(state({ initialized: false, health: 'DEGRADED' })).toEqual({
+      tone: 'delayed',
+      label: 'First sync: last sync failed',
+    })
+  })
+  it('reports errors and age of what is shown', () => {
+    expect(state({}).label).toBe('Up to date')
+    expect(state({ stale: true }).label).toBe('Out of date')
+    expect(state({ health: 'RATE_LIMITED' }).tone).toBe('delayed')
+    expect(state({ health: 'QUEUED' }).label).toBe('Up to date')
+  })
+  it('is paused without a key', () => {
+    expect(state({}, { credentialSet: false }).tone).toBe('paused')
+    expect(connectionState(connection({ credentialSet: false })).label).toBe(
+      'No API key'
+    )
+  })
+  it('counts trouble before the last sync', () => {
+    const good = connection({ scopes: [healthy()] })
+    expect(syncSummary([good], now)?.label).toBe('Synced 4m ago')
+    const paused = connection({ paused: true, scopes: [healthy()] })
+    expect(syncSummary([good, paused], now)?.label).toBe(
+      '1 source needs attention'
+    )
+    expect(syncSummary([connection()], now)).toBeNull()
+  })
+  it('goes by the source that synced least recently', () => {
+    const c = connection({
+      scopes: [healthy('a'), { ...healthy('b'), lastSuccessAt: ago(9) }],
+    })
+    expect(syncSummary([c], now)?.label).toBe('Synced 9m ago')
+  })
+})
+
+describe('problems', () => {
+  it('says why a connection is paused', () => {
+    const text = (init: Init) => problems([connection(init)])[0]?.text
+    expect(
+      text({ paused: true, scopes: [{ id: '1', health: 'AUTH_INVALID' }] })
+    ).toBe(
+      'Engineering is paused: its API key was rejected. Its items are hidden.'
+    )
+    expect(text({ paused: true, credentialSet: false })).toBe(
+      'Engineering is paused: it has no API key.'
+    )
+  })
+  it('names what it cannot read, and nothing that is only late', () => {
+    const denied = { initialized: false, health: 'ACCESS_DENIED' }
+    expect(
+      problems([
+        connection({
+          scopes: [
+            { id: '1', name: 'org/a', ...denied },
+            { id: '2', name: 'org/b', ...denied },
+            { ...healthy(), stale: true },
+          ],
+        }),
+      ])[0].text
+    ).toBe("Engineering can't read org/a and 1 more. Their items are hidden.")
+    expect(
+      problems([connection({ scopes: [{ ...healthy(), stale: true }] })])
+    ).toEqual([])
+  })
+})
+
+describe('refreshSummary', () => {
+  it('says what happens to each connection', () => {
+    expect(
+      refreshSummary(
+        [
+          { name: 'GitHub', status: 'QUEUED' },
+          { name: 'Linear', status: 'DEFERRED', nextAttemptAt: ago(-0.5) },
+          { name: 'Plane', status: 'ALREADY_PENDING' },
+        ],
+        now
+      )
+    ).toEqual({
+      started: true,
+      text: 'Refreshing GitHub. Plane is already syncing. Linear synced recently. Try again in 30 seconds.',
+    })
+  })
+  it('counts more than two', () => {
+    const many = ['a', 'b', 'c'].map((name) => ({ name, status: 'QUEUED' }))
+    expect(refreshSummary(many, now).text).toBe('Refreshing 3 connections.')
+  })
+})
+
+describe('errorText', () => {
+  it('explains a failed check without the code', () => {
+    expect(
+      errorText(
+        new ConnectError(
+          'Provider check failed: AUTH_INVALID',
+          Code.FailedPrecondition
+        )
+      )
+    ).toBe('The source rejected this API key.')
+  })
+  it('keeps other messages of the server', () => {
+    expect(errorText(new ConnectError('no', Code.NotFound))).toBe('no')
+    expect(errorText(new Error('secret detail'))).not.toContain('secret')
+  })
+})
+
+describe('isApprovedLink', () => {
+  const allowed = (url: string, webBaseUrl = 'https://git.example.com/root') =>
+    isApprovedLink(
+      create(WorkStationItemSchema, {
+        provider: 'gitlab',
+        url,
+        sources: [{ connectionId: 'c1' }],
+      }),
+      [connection({ provider: 'gitlab', webBaseUrl })]
+    )
+  it('stays inside the approved address', () => {
+    expect(allowed('https://git.example.com/root/a/-/issues/1')).toBe(true)
+    expect(allowed('https://git.example.com/root-other/a')).toBe(false)
+    expect(allowed('https://git.example.com.evil.test/root/a')).toBe(false)
+    expect(allowed('https://user@git.example.com/root/a')).toBe(false)
+    expect(allowed('http://git.example.com/root/a')).toBe(false)
+    expect(allowed('javascript:alert(1)')).toBe(false)
+    expect(allowed('https://git.example.com/root/a', '')).toBe(false)
+  })
+})

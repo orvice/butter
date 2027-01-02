@@ -13,7 +13,7 @@ Workspace owners and global administrators create connections. Ordinary members 
 | Linear official | Fixed `https://api.linear.app/graphql` | Team ID; Linear Project remains metadata |
 | Plane Cloud / self-managed | Built-in `plane-cloud` or global-admin registered Plane Host, fixed v2 profile | Project ID plus explicit external workspace slug |
 
-Open **Work Station → Manage connections**, choose a platform, approved Host where applicable, connection name and API key. Plane additionally needs its external workspace slug. Creation selects no scopes. Discovery only lists candidates; saving an explicit full scope selection starts backfill. Imported titles and descriptions are shared with **every Butter workspace member**, including people without source-platform access.
+Open **Work Station → Connections → Add connection** (`/work-station/connections/create`), choose a platform, approved Host where applicable, connection name and API key. Plane additionally needs its external workspace slug. Creation selects no scopes and leads to the connection's page (`/work-station/connections/:id`), where the scopes are chosen. Discovery only lists candidates; saving an explicit full scope selection (at most 100) starts backfill. The page asks the source for candidates by itself only while the connection shares nothing, and otherwise on request. Imported titles and descriptions are shared with **every Butter workspace member**, including people without source-platform access.
 
 Keys are encrypted and write-only. Omitted key updates keep the key, nonempty updates replace it and empty strings clear it. Replacement/Test must retain the pinned provider, instance, external tenant and principal. Another identity needs a new connection. Rotation/clear revokes old snapshots in the connection's atomic document. Test explicitly revalidates a paused connection and queues fresh snapshots. Re-saving a selected hidden scope revalidates only that scope under a new generation, preserving healthy siblings. Old hidden snapshots never reappear.
 
@@ -34,9 +34,17 @@ Plane API keys inherit their creator's permissions; the UI explains that the ada
 | Host List/Get | authenticated | Approved Plane endpoint choices; no workspace key |
 | Host Create/Update/Delete | global admin | Fixed v2 profile, HTTPS validation, revision and connection-reference guards; Cloud cannot be edited/deleted |
 
-The three object tabs are Issues, Pull requests and Merge requests. Default results are open work. Filters include provider, connection, scope, project, normalized status, assignee and literal title/identifier keyword. List cursors bind workspace, every filter and page size (50 default, 100 maximum). Facet cursors also bind dimension/search. Candidates never come from upstream discovery. The legacy unpaged filter RPC shape remains readable with its original protobuf field numbers; new paged fields are additive. Previously published scope progress/checkpoint field numbers are preserved.
+The object tabs are Issues, Pull requests (GitHub) and Merge requests (GitLab); a tab shows only when a connection shares something of its platform. Default results are open work. The list RPC filters by provider, connection, scope, project, normalized status, assignee and literal title/identifier keyword. In the Dashboard, provider, connection and scope are one **Source** filter built from the loaded connections, the statuses are a fixed list, and only assignee and project (shown with a Linear connection) read the facet RPC, while their list is open. List cursors bind workspace, every filter and page size (50 default, 100 maximum). Facet cursors also bind dimension/search. Candidates never come from upstream discovery. The legacy unpaged filter RPC shape remains readable with its original protobuf field numbers; new paged fields are additive. Previously published scope progress/checkpoint field numbers are preserved.
 
-Dashboard transports are pinned to user/token/workspace. Identity changes remount the feature and cancel/remove its private queries. Requests carry abort signals. Lists, details, health and facets refresh periodically; a failed detail response hides cached body content. Descriptions render as text, without executing HTML or fetching embedded images/private attachments. Source links must remain inside the approved connection web origin/path. Keys are never refilled or persisted in localStorage. Global Plane Host administration lives in the Admin Git Hosts area, in a separate global-admin dialog; it is absent from workspace connection settings.
+Dashboard transports are pinned to user/token/workspace. Identity changes remount the pages, and another workspace starts without the filters and the open item of the last one. No Work Station query stays in the cache once no page shows it (`gcTime: 0`), and requests carry abort signals. Lists, details and health refresh periodically.
+
+The filters and the open item (`item`) are in the URL, without the defaults; opening a link is authorized like any other read. The item opens in a side sheet that Back closes. A failed detail response hides the body read before; only "not found" reads as no longer shared, and other errors offer a retry.
+
+A failed list read shows as an error, never as an empty list. Codes are not shown: `front/src/features/work-station/labels.ts` holds the wording for health, refresh results and check failures. Paused connections and scopes that Butter may not read hide their items, so a notice above the list names them; delayed scopes keep showing their last snapshot and count only in the sync status, which opens the state per scope.
+
+Descriptions of GitHub, GitLab and Linear render as Markdown and those of Plane, which sends HTML, from an allowlist of elements (`untrusted` and `HtmlContent` in `front/src/components/markdown-content.tsx`). Neither runs HTML or fetches anything: an image shows as its alternative text, and only `http(s)` and `mailto` links lead anywhere. The link to the source must remain inside the approved connection web origin/path.
+
+Clearing the key, deleting a connection and removing scopes ask for confirmation, because they hide items from everyone at once. A test and a new key both reset the connection, so its items are hidden until the full sync they start is done; the page says so. Keys are never refilled or persisted in localStorage. Global Plane Host administration lives in the Admin Git Hosts area, in a separate global-admin dialog; it is absent from workspace connection settings.
 
 The previous app-level provider configuration remains a validated default; actual workspace endpoint selection now uses approved Host registries and each connection's provider/tenant. The explicit `providerregistry.NewService` / handler construction seam remains available for tests and fixed-profile integrations. Plane construction through that seam now requires an explicit workspace slug. Legacy global endpoint configuration does not silently introduce a new workspace Host.
 
@@ -72,7 +80,7 @@ A Host mutation racing connection creation is not transactionally serialized acr
 
 See [the qualification ledger](work-station-acceptance.md) for B01–B16, opt-in real read probes, the six target evidence records and deployed two-Pod procedure. Provider contract/source references are recorded in the [GitHub](work-station-github-profile.md), [Linear](work-station-linear-profile.md), [GitLab](work-station-gitlab-profile.md) and [Plane](work-station-plane-profile.md) profiles.
 
-Local evidence includes contracts shared by the memory and PostgreSQL stores, independent OS-process takeover/restart/budget tests, adapter multi-page/error/schema fixtures, batch restart/GC protection, real Connect HTTP create/select/reconcile/List/Get/facet smoke tests, and 14 browser journeys with intercepted RPCs. The Work Station UI workflow now runs build/types/browser contract journeys in CI; a local pass does not claim the new workflow has run. Required commands:
+Local evidence includes contracts shared by the memory and PostgreSQL stores, independent OS-process takeover/restart/budget tests, adapter multi-page/error/schema fixtures, batch restart/GC protection, real Connect HTTP create/select/reconcile/List/Get/facet smoke tests, and the browser journeys in `front/e2e/work-station.spec.ts` with intercepted RPCs. The Work Station UI workflow now runs build/types/browser contract journeys in CI; a local pass does not claim the new workflow has run. Required commands:
 
 ```sh
 go test ./...
@@ -82,7 +90,8 @@ buf lint proto/agents/v1/workstation.proto
 cd front
 npm run build
 npm run typecheck:e2e
-npx eslint src/features/work-station src/api/work-station.ts src/routes/_authenticated/work-station.tsx
+npx eslint src/features/work-station src/api/work-station.ts src/routes/_authenticated/work-station
+npx vitest run src/features/work-station
 PLAYWRIGHT_PORT=5285 npx playwright test e2e/work-station.spec.ts --workers=1
 ```
 

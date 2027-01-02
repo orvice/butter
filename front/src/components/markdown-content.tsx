@@ -1,10 +1,16 @@
-import { memo } from "react";
+import { createElement, memo, useMemo, type ComponentType, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 interface MarkdownContentProps {
   content: string;
   className?: string;
+  /**
+   * For text that people outside Butter wrote: nothing in it loads by itself,
+   * so an image shows as its description, and only web and mail links lead
+   * anywhere. HTML is never rendered, here or elsewhere.
+   */
+  untrusted?: boolean;
 }
 
 const remarkPlugins = [remarkGfm];
@@ -71,15 +77,95 @@ const markdownComponents: Components = {
   tr: ({ children }) => <tr className="even:bg-muted/30">{children}</tr>,
 };
 
+const untrustedComponents: Components = {
+  ...markdownComponents,
+  img: ({ alt }) => (
+    <span className="text-muted-foreground">[Image{alt ? `: ${alt}` : ""}]</span>
+  ),
+  a: ({ href, children }) =>
+    href && /^(https?|mailto):/i.test(href) ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        title={href}
+        className="text-primary underline underline-offset-2 hover:opacity-80 break-words"
+      >
+        {children}
+      </a>
+    ) : (
+      <>{children}</>
+    ),
+};
+
 export const MarkdownContent = memo(function MarkdownContent({
   content,
   className = "",
+  untrusted = false,
 }: MarkdownContentProps) {
   return (
     <div className={`markdown-content text-sm leading-6 ${className}`}>
-      <ReactMarkdown remarkPlugins={remarkPlugins} components={markdownComponents}>
+      <ReactMarkdown remarkPlugins={remarkPlugins} components={untrusted ? untrustedComponents : markdownComponents}>
         {content}
       </ReactMarkdown>
     </div>
   );
+});
+
+// Elements with a style above, and those that need none. Of any other element
+// only the text stays, and of these not even that.
+const PLAIN_TAGS = new Set(["tbody", "s", "u", "sub", "sup"]);
+const DROPPED_TAGS = new Set(["script", "style", "template", "iframe", "object", "embed", "svg", "math", "noscript", "title", "textarea", "select"]);
+const NO_TEXT_IN = new Set(["table", "thead", "tbody", "tr", "ul", "ol"]);
+const ALIASES = new Map([["b", "strong"], ["i", "em"], ["del", "s"], ["h5", "h4"], ["h6", "h4"]]);
+// A map, because a tag can have any name: "constructor" is not one of these.
+const STYLED_TAGS = new Map(Object.entries(untrustedComponents)) as Map<string, ComponentType<Record<string, unknown>>>;
+
+function renderNodes(parent: Node): ReactNode[] {
+  const container = parent.nodeName.toLowerCase();
+  return Array.from(parent.childNodes, (node, key): ReactNode => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      return NO_TEXT_IN.has(container) && !text.trim() ? null : text;
+    }
+    if (!(node instanceof Element)) return null;
+    const name = node.nodeName.toLowerCase();
+    if (DROPPED_TAGS.has(name)) return null;
+    if (name === "br") return <br key={key} />;
+    if (name === "input") {
+      return node.getAttribute("type") === "checkbox" ? (
+        <input key={key} type="checkbox" disabled checked={node.hasAttribute("checked")} className="me-2 align-middle" />
+      ) : null;
+    }
+    const tag = ALIASES.get(name) ?? name;
+    const styled = STYLED_TAGS.get(tag);
+    const children = renderNodes(node);
+    if (tag === "li" && node.getAttribute("data-type") === "taskItem") {
+      return <li key={key} className="-ms-5 flex list-none items-baseline">{children}</li>;
+    }
+    if (!styled) {
+      return PLAIN_TAGS.has(tag) ? createElement(tag, { key }, children) : <span key={key}>{children}</span>;
+    }
+    // Only these attributes get through, and the components check the address.
+    return createElement(
+      styled,
+      {
+        key,
+        href: node.getAttribute("href") ?? undefined,
+        alt: node.getAttribute("alt") ?? undefined,
+        className: tag === "code" && container === "pre" ? "block" : undefined,
+      },
+      ...children,
+    );
+  });
+}
+
+/**
+ * HTML that people outside Butter wrote, under the rules of `untrusted` above.
+ * It is read in a document of its own, where no script runs and nothing loads,
+ * and only the elements known here are built anew from it.
+ */
+export const HtmlContent = memo(function HtmlContent({ content, className = "" }: { content: string; className?: string }) {
+  const nodes = useMemo(() => renderNodes(new DOMParser().parseFromString(content, "text/html").body), [content]);
+  return <div className={`markdown-content text-sm leading-6 ${className}`}>{nodes}</div>;
 });
