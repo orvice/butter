@@ -267,6 +267,9 @@ butter/
 │       ├── docker-publish.yml   # backend image → ghcr.io/<owner>/<repo>
 │       ├── daemon-publish.yml   # daemon image → ghcr.io/<owner>/<repo>-daemon
 │       ├── front-publish.yml    # frontend image → ghcr.io/<owner>/<repo>-front
+│       ├── mobile.yml           # Flutter app checks + Android debug build
+│       ├── mobile-contract.yml  # Flutter client against the Go handlers
+│       ├── mobile-ios.yml       # iOS simulator build, by hand only
 │       └── go.yml
 ├── .claude/
 ├── .codex/
