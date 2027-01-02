@@ -28,7 +28,7 @@ xcrun notarytool store-credentials butter-notary
 
 1. 改 `mygo.json` 的 `version` 和 `RELEASE_NOTES.md`（测试会检查两者一致），合并到 main。
 2. 打 tag 并推送，`desktop-release.yml` 会测试、打包、签名、公证、检查，然后建一个 GitHub Release **草稿**。也可以在本机运行 `make release`，结果在 `build/darwin-universal/`。
-3. 用草稿里的 DMG 完成下面的手工验收。
+3. 用草稿里的 DMG 完成下面的手工验收，并从 release notes 的"还没有验证"里去掉已经验证的。
 4. 在 GitHub 上发布草稿。
 
 `scripts/release.sh` 会检查：两种架构都在、最低系统版本、许可证文件、是从已提交的源码构建的、签名和 hardened runtime 有效、不允许调试器附加、Gatekeeper 接受、公证票据已经附上。任何一项不对就失败。`make dmg` 是同样的流程，只是不签名，用来试打包。
