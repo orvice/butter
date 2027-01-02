@@ -285,6 +285,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		h.a2aHandler.SetRunnerService(result.RunnerSvc)
 		h.openAIHandler.SetRunnerService(result.RunnerSvc)
 		h.aguiHandler.SetRunnerService(result.RunnerSvc)
+		h.aguiHandler.SetAdmission(result.Admission)
 		// Serialize AG-UI threads across Pods, record each run's state next
 		// to its thread lease, and keep each Detached Run's Run Log for its
 		// observers on any Pod (ADR-0016). Without Redis there is one

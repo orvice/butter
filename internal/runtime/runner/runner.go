@@ -1214,7 +1214,7 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 	// After the session's other turns, which do not run at the same time, and before
 	// anything is written: a run that is refused leaves no trace.
 	if admission.Claim(ctx) == nil {
-		place, err := s.runGate().Admit(ctx, ctxInfo.GetWorkspaceId(), func() bool { return s.answersInterrupt(ctx, agentName, parts, ctxInfo) })
+		place, err := s.runGate().Admit(ctx, ctxInfo.GetWorkspaceId(), func() bool { return s.AnswersInterrupt(ctx, agentName, parts, ctxInfo) })
 		if err != nil {
 			return turn, err
 		}

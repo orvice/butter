@@ -55,9 +55,10 @@ func partsCarryFunctionResponse(parts []*genai.Part) bool {
 	})
 }
 
-// answersInterrupt reports whether a run with this input goes on with a workflow
-// that waits for an answer, be it a text or addressed to one Interrupt.
-func (s *Service) answersInterrupt(ctx context.Context, agentName string, parts []*genai.Part, ctxInfo *agentsv1.ContextInfo) bool {
+// AnswersInterrupt reports whether a run with this input goes on with a workflow
+// that waits for an answer, be it a text or addressed to one Interrupt. An entry
+// point that asks the admission.Gate before the runner does passes it on.
+func (s *Service) AnswersInterrupt(ctx context.Context, agentName string, parts []*genai.Part, ctxInfo *agentsv1.ContextInfo) bool {
 	s.mu.Lock()
 	key, err := s.lookupAgent(ctxInfo.GetWorkspaceId(), agentName)
 	agentProto := s.agentsProto[key]

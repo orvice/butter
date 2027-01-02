@@ -827,11 +827,10 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 	start := time.Now()
 	response, err := runnerSvc.Run(ctx, agentName, parts, req.Msg.GetModelOverride(), ctxInfo, nil, nil)
 	if err != nil {
-		logger.Error("session reply failed",
+		logFailure(ctx, "session reply failed", err,
 			"agent", agentName,
 			"session_id", req.Msg.GetSessionId(),
 			"elapsed_ms", time.Since(start).Milliseconds(),
-			"err", err,
 		)
 		return nil, turnError(err)
 	}

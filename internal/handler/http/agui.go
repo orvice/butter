@@ -22,6 +22,8 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/invocation"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/interrupt"
 	"go.orx.me/apps/butter/internal/runtime/runlog"
 	"go.orx.me/apps/butter/internal/runtime/runstate"
@@ -56,11 +58,13 @@ const AGUISessionLeaseKeyPrefix = "butter:agui:lease:session:"
 const AGUISessionLeaseTTL = 5 * time.Minute
 
 // AGUIRunnerService is the subset of runner.Service the AG-UI handler needs:
-// streamorch.Runner, so the orchestrator can be driven directly, and the
-// registry lookup that maps an agent_id to the name it runs under.
+// streamorch.Runner, so the orchestrator can be driven directly, the
+// registry lookup that maps an agent_id to the name it runs under, and
+// whether a run answers a paused workflow, which the admission gate asks.
 type AGUIRunnerService interface {
 	streamorch.Runner
 	ResolveAgentRef(workspaceID, agentID string) (string, bool)
+	AnswersInterrupt(ctx context.Context, agentName string, parts []*genai.Part, ctxInfo *agentsv1.ContextInfo) bool
 }
 
 // AGUIHandler serves the AG-UI protocol endpoint: to signed-in dashboard users
@@ -83,6 +87,7 @@ type AGUIHandler struct {
 	invocations   invocation.Repository
 	runStates     runstate.Store
 	runLogs       runlog.Store
+	gate          *admission.Gate
 	maxRun        time.Duration
 	// logLimits bound the Run Logs and pace their writers and observers;
 	// tests shrink them.
@@ -221,6 +226,21 @@ func (h *AGUIHandler) getRunLogs() runlog.Store {
 	return h.runLogs
 }
 
+// SetAdmission has every run ask gate for its place before it creates a
+// session or a record, so a refused one leaves nothing behind (ADR-0024).
+// Without it only the runner asks, which is after that.
+func (h *AGUIHandler) SetAdmission(gate *admission.Gate) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.gate = gate
+}
+
+func (h *AGUIHandler) admission() *admission.Gate {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.gate
+}
+
 func (h *AGUIHandler) runLogLimits() aguiRunLogLimits {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -305,11 +325,14 @@ type aguiCodedError struct {
 	FieldErrors map[string]string `json:"fieldErrors,omitempty"`
 }
 
-// aguiRefusal is a rejection before the stream opens: the status and the
-// JSON body to answer with.
+// aguiRefusal is a rejection before anything runs: the status and the JSON
+// body to answer with, or else the limit that the run would exceed.
 type aguiRefusal struct {
 	status int
 	body   any
+	// exceeded is answered in a stream, as a run that failed
+	// (aguiRun.refuseInStream).
+	exceeded *quota.ExceededError
 }
 
 func refuseAGUI(status int, err error) *aguiRefusal {

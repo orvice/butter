@@ -99,12 +99,11 @@ func (s *AgentServiceServer) StreamAgent(
 			// there is no connection left to report a status code over.
 			return runErr
 		}
-		logger.Error("streaming agent failed",
+		logFailure(ctx, "streaming agent failed", runErr,
 			"workspace_id", ctxInfo.GetWorkspaceId(),
 			"agent", agentName,
 			"session_id", ctxInfo.GetSessionId(),
 			"invocation_id", ctxInfo.GetUuid(),
-			"err", runErr,
 		)
 		return streamAgentError(runErr)
 	}
@@ -255,7 +254,8 @@ func streamAgentRunEvent(id streamorch.RunIdentity, evt *session.Event) *agentsv
 // streamAgentError maps a runner error to the appropriate Connect status code.
 // Existing *connect.Error values are returned as-is. context.Canceled becomes
 // CodeCanceled (e.g. user hit stop); context.DeadlineExceeded becomes
-// CodeDeadlineExceeded. Everything else falls back to CodeInternal.
+// CodeDeadlineExceeded; a run that a limit refused becomes
+// CodeResourceExhausted. Everything else falls back to CodeInternal.
 func streamAgentError(err error) *connect.Error {
 	var connectErr *connect.Error
 	if errors.As(err, &connectErr) {
@@ -269,6 +269,9 @@ func streamAgentError(err error) *connect.Error {
 	}
 	if errors.Is(err, sessionshare.ErrIDTaken) {
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("session id is already in use"))
+	}
+	if exceeded := quotaExceeded(err); exceeded != nil {
+		return exceeded
 	}
 	return connect.NewError(connect.CodeInternal, err)
 }

@@ -885,12 +885,11 @@ func (s *AgentServiceServer) InvokeAgent(ctx context.Context, req *connect.Reque
 	start := time.Now()
 	response, err := s.runnerSvc.Run(ctx, agentName, parts, req.Msg.GetModelOverride(), ctxInfo, nil, nil)
 	if err != nil {
-		logger.Error("agent invocation failed",
+		logFailure(ctx, "agent invocation failed", err,
 			"workspace_id", wsID,
 			"agent", agentName,
 			"session_id", sessionID,
 			"elapsed_ms", time.Since(start).Milliseconds(),
-			"err", err,
 		)
 		return nil, turnError(err)
 	}

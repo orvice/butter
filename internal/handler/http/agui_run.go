@@ -22,6 +22,8 @@ import (
 	"go.orx.me/apps/butter/internal/a2ui"
 	"go.orx.me/apps/butter/internal/aguitool"
 	"go.orx.me/apps/butter/internal/repo/invocation"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	"go.orx.me/apps/butter/internal/runtime/runstate"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
@@ -71,6 +73,10 @@ const aguiRecordTextLimit = 4096
 // aguiCodeStopped is the RUN_ERROR code of a run a person stopped (ADR-0016
 // decision 4): a client tells a Stop apart from a failure by it.
 const aguiCodeStopped = "stopped"
+
+// aguiCodeQuotaExceeded is the RUN_ERROR code of a run that a limit refused
+// (ADR-0024). Nothing of it is kept, so it is not there after a reload.
+const aguiCodeQuotaExceeded = "quota_exceeded"
 
 // aguiRunError is how a run ended, as its RUN_ERROR reports it: the message,
 // and the code a client tells the end apart by, when it has one.
@@ -176,6 +182,9 @@ type aguiRun struct {
 
 	ui   *aguiUIContext
 	sink *aguiSink
+	// place is the run's permission to run, and its place among the runs of
+	// its workspace at the same time; nil without an admission gate.
+	place *admission.Turn
 	// runState is the run state kept next to the lease; nil without a store.
 	runState *runstate.Kept
 
@@ -202,9 +211,10 @@ type aguiDetachedRun struct {
 
 // beginRun takes the thread's lease and, holding it, runs every check that
 // reads the session and records the run's start: its run state and, for a
-// Detached Run, its QUEUED Invocation record. A refusal is an HTTP error
-// written here, before the stream opens and before anything is detached; ok
-// false means nothing runs and the lease is free again.
+// Detached Run, its QUEUED Invocation record. A refusal is answered here,
+// before anything is detached, with an HTTP error or, when a limit refuses
+// the run, with a stream of its own; ok false means nothing runs and the lease
+// is free again.
 func (h *AGUIHandler) beginRun(c *gin.Context, rc *aguiRunContext) (*aguiRun, bool) {
 	run := &aguiRun{
 		h:         h,
@@ -252,7 +262,11 @@ func (h *AGUIHandler) beginRun(c *gin.Context, rc *aguiRunContext) (*aguiRun, bo
 		run.dropLog()
 		run.release()
 		run.unregister()
-		refusal.write(c)
+		if refusal.exceeded != nil {
+			run.refuseInStream(c, refusal.exceeded)
+		} else {
+			refusal.write(c)
+		}
 		return nil, false
 	}
 	return run, true
@@ -262,33 +276,36 @@ func (h *AGUIHandler) beginRun(c *gin.Context, rc *aguiRunContext) (*aguiRun, bo
 // thread checks, client tool results against the pending calls, the
 // shared-state baseline and form submissions — then records the run's start:
 // a Detached Run opens its Run Log before its run state exists, so whoever
-// finds the run finds its log. Nothing has run, and no record exists, when it
-// refuses.
+// finds the run finds its log. It asks for the run's place before it writes
+// anything, and a new thread's session is the first thing it writes. Nothing
+// has run, and no record exists, when it refuses.
 func (r *aguiRun) prepare(ctx context.Context) *aguiRefusal {
 	rc := r.rc
 	ui, refusal := r.h.prepareThread(ctx, rc)
 	if refusal != nil {
 		return refusal
 	}
-	r.ui = ui
-	if r.detached != nil && !ui.bound {
-		// Stop and attach are checked against the thread's UI Binding, so a
-		// run on a thread without one could be neither stopped nor followed.
-		return &aguiRefusal{status: http.StatusBadRequest, body: aguiCodedError{
-			Error: "this thread cannot detach its runs: it has no UI binding; start a new thread, or run without forwardedProps.butterRun",
-			Code:  aguiCodeThreadUnbound,
-		}}
-	}
-	if r.h.getSessionService() != nil {
-		rc.prepareSharedState(ui.sess)
-	}
-	if refusal := resolveFormSubmissions(rc, ui); refusal != nil {
-		return refusal
-	}
 	if r.detached != nil {
 		if refusal := r.checkRunID(ctx); refusal != nil {
 			return refusal
 		}
+	}
+	if refusal := r.admit(ctx); refusal != nil {
+		return refusal
+	}
+	if svc := r.h.getSessionService(); svc != nil {
+		if ui.sess == nil {
+			if ui, refusal = createThread(ctx, svc, rc); refusal != nil {
+				return refusal
+			}
+		}
+		rc.prepareSharedState(ui.sess)
+	}
+	r.ui = ui
+	if refusal := resolveFormSubmissions(rc, ui); refusal != nil {
+		return refusal
+	}
+	if r.detached != nil {
 		if err := r.openLog(ctx); err != nil {
 			log.FromContext(r.ctx).Error("agui run log unavailable", "session_id", rc.ctxInfo.GetSessionId(), "err", err)
 			return refuseAGUI(http.StatusServiceUnavailable, errors.New("run log unavailable, retry later"))
@@ -307,19 +324,62 @@ func (r *aguiRun) prepare(ctx context.Context) *aguiRefusal {
 	return nil
 }
 
+// admit gets the run its place, which it holds until it ends
+// (endRunState), and refuses a run that a limit does not let in.
+func (r *aguiRun) admit(ctx context.Context) *aguiRefusal {
+	gate := r.h.admission()
+	if gate == nil {
+		return nil
+	}
+	rc := r.rc
+	place, err := gate.Admit(ctx, rc.ctxInfo.GetWorkspaceId(), func() bool {
+		return rc.svc.AnswersInterrupt(ctx, rc.agentName, rc.parts, rc.ctxInfo)
+	})
+	if exceeded, ok := errors.AsType[*quota.ExceededError](err); ok {
+		return &aguiRefusal{exceeded: exceeded}
+	}
+	if err != nil { // only when the client has gone
+		return refuseAGUI(http.StatusServiceUnavailable, err)
+	}
+	r.place = place
+	return nil
+}
+
+// refuseInStream answers a run that a limit refused like a run that failed,
+// so a client shows the reason in the conversation and offers the input
+// again. The run has no log and no record, and cannot be attached to.
+func (r *aguiRun) refuseInStream(c *gin.Context, exceeded *quota.ExceededError) {
+	ctx := c.Request.Context()
+	log.FromContext(ctx).Info("agui run refused by a limit",
+		"workspace_id", r.rc.ctxInfo.GetWorkspaceId(),
+		"agent_id", r.rc.agent.GetAgentId(),
+		"thread_id", r.rc.input.ThreadID,
+		"run_id", r.rc.input.RunID,
+		"err", exceeded,
+	)
+	aguiStreamHeaders(c)
+	sink := newAGUISink(r.rc.input.ThreadID, r.rc.input.RunID, r.messageID, newAGUISSEEmitter(ctx, c.Writer, c.Writer.Flush))
+	err := sink.Started(streamorch.RunIdentity{})
+	if err == nil {
+		err = sink.Error(exceeded)
+	}
+	if err != nil {
+		log.FromContext(ctx).Debug("agui failed to emit the refusal of a run", "err", err)
+	}
+}
+
 var errAGUISessionStore = errors.New("session store unavailable, retry later")
 
 // prepareThread runs, under the thread's lease, the checks that read the
-// thread's session, and creates the session of a thread that has none yet,
-// carrying this caller's binding:
-//   - a threadId another user of the workspace holds, or one whose session is
-//     bound to another agent, is refused (403);
+// thread's session:
+//   - a threadId whose session is bound to another agent is refused (403);
 //   - client tool results must answer calls the session is waiting on (400),
 //     and their parts are added to the run's;
 //   - a session store that cannot be read refuses the run (503).
 //
-// A refused request creates nothing. A session created before A2UI existed
-// has no binding: it runs with any agent, as text chat with no UI.
+// It creates nothing: a thread that has no session yet gets one from
+// createThread, once the run has its place. A session created before A2UI
+// existed has no binding: it runs with any agent, as text chat with no UI.
 func (h *AGUIHandler) prepareThread(ctx context.Context, rc *aguiRunContext) (*aguiUIContext, *aguiRefusal) {
 	svc := h.getSessionService()
 	if svc == nil {
@@ -328,17 +388,12 @@ func (h *AGUIHandler) prepareThread(ctx context.Context, rc *aguiRunContext) (*a
 		}
 		return &aguiUIContext{}, nil
 	}
-	binding := aguiBinding(ctx, rc.ctxInfo.GetWorkspaceId(), rc.agent.GetAgentId(), rc.input.ThreadID)
-	get := &session.GetRequest{
-		AppName:   aguiAppName,
-		UserID:    rc.ctxInfo.GetUserId(),
-		SessionID: rc.ctxInfo.GetSessionId(),
-	}
-	var ui *aguiUIContext
+	get := rc.sessionRequest()
+	ui := &aguiUIContext{bound: true} // a new thread's session will be
 	resp, err := svc.Get(ctx, get)
 	switch {
 	case err == nil:
-		existing, refusal := existingThread(resp.Session, rc, binding)
+		existing, refusal := existingThread(resp.Session, rc, rc.binding(ctx))
 		if refusal != nil {
 			return nil, refusal
 		}
@@ -348,19 +403,20 @@ func (h *AGUIHandler) prepareThread(ctx context.Context, rc *aguiRunContext) (*a
 		return nil, refuseAGUI(http.StatusServiceUnavailable, errAGUISessionStore)
 	}
 	if len(rc.toolResults) > 0 {
-		var sess session.Session
-		if ui != nil {
-			sess = ui.sess
-		}
-		parts, err := toolResultParts(sess, rc.toolResults)
+		parts, err := toolResultParts(ui.sess, rc.toolResults)
 		if err != nil {
 			return nil, refuseAGUI(http.StatusBadRequest, err)
 		}
 		rc.parts = append(rc.parts, parts...)
 	}
-	if ui != nil {
-		return ui, nil
-	}
+	return ui, nil
+}
+
+// createThread creates the session of a thread that has none, carrying this
+// caller's binding. A threadId another user of the workspace holds is refused
+// (403).
+func createThread(ctx context.Context, svc session.Service, rc *aguiRunContext) (*aguiUIContext, *aguiRefusal) {
+	binding := rc.binding(ctx)
 	created, err := svc.Create(ctx, &session.CreateRequest{
 		AppName:   aguiAppName,
 		UserID:    rc.ctxInfo.GetUserId(),
@@ -372,12 +428,27 @@ func (h *AGUIHandler) prepareThread(ctx context.Context, rc *aguiRunContext) (*a
 			return nil, refuseAGUI(http.StatusForbidden, errThreadUnavailable)
 		}
 		// A concurrent first request may have created it in between.
-		if resp, getErr := svc.Get(ctx, get); getErr == nil {
+		if resp, getErr := svc.Get(ctx, rc.sessionRequest()); getErr == nil {
 			return existingThread(resp.Session, rc, binding)
 		}
 		return nil, refuseAGUI(http.StatusServiceUnavailable, errAGUISessionStore)
 	}
 	return &aguiUIContext{sess: created.Session, bound: true}, nil
+}
+
+// sessionRequest reads the session of the run's thread.
+func (rc *aguiRunContext) sessionRequest() *session.GetRequest {
+	return &session.GetRequest{
+		AppName:   aguiAppName,
+		UserID:    rc.ctxInfo.GetUserId(),
+		SessionID: rc.ctxInfo.GetSessionId(),
+	}
+}
+
+// binding is the UI binding that the thread's session has to carry for this
+// caller.
+func (rc *aguiRunContext) binding(ctx context.Context) a2ui.Binding {
+	return aguiBinding(ctx, rc.ctxInfo.GetWorkspaceId(), rc.agent.GetAgentId(), rc.input.ThreadID)
 }
 
 // aguiEventCount is how many events the session held before the run.
@@ -424,11 +495,7 @@ func (r *aguiRun) openSink(emit aguiEmitter) {
 // the request's context, which ends with the only observer; a Detached Run
 // reads on a context its own end does not reach, with a timeout.
 func (r *aguiRun) finalSession(svc session.Service) func() (session.Session, bool) {
-	get := &session.GetRequest{
-		AppName:   aguiAppName,
-		UserID:    r.rc.ctxInfo.GetUserId(),
-		SessionID: r.rc.ctxInfo.GetSessionId(),
-	}
+	get := r.rc.sessionRequest()
 	return func() (session.Session, bool) {
 		ctx := r.reqCtx
 		if r.detached != nil {
@@ -450,7 +517,7 @@ func (r *aguiRun) finalSession(svc session.Service) func() (session.Session, boo
 func (r *aguiRun) execute() {
 	defer r.close()
 	rc := r.rc
-	ctx := r.ctx
+	ctx := admission.With(r.ctx, r.place)
 	if r.uiLive() {
 		ctx = a2ui.WithRun(ctx, &a2ui.Run{ThreadID: rc.input.ThreadID, RunID: rc.input.RunID, MessageID: r.messageID})
 	}
@@ -711,12 +778,14 @@ func (r *aguiRun) claimRunState() bool {
 	return claim.Stopped
 }
 
-// endRunState ends the run's state, unless another run's replaced it. A
-// Detached Run that ran keeps it, marked ended, as long as its Run Log
+// endRunState ends what shows the run as running: it gives back the run's
+// place, then ends its state, unless another run's replaced it. A Detached
+// Run that ran keeps the state, marked ended, as long as its Run Log
 // (ADR-0016 decision 6): a late attach still finds the run, and reads take it
 // for one that is not running. Any other run, and one refused before it
 // started, removes it.
 func (r *aguiRun) endRunState(keepEnded bool) {
+	r.place.Release()
 	if r.runState == nil {
 		return
 	}
