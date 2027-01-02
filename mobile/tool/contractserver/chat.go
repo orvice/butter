@@ -361,6 +361,7 @@ func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.St
 	}
 	svc.SetInvocationRecorder(quotas.invocations)
 	svc.SetAdmission(quotas.gate)
+	svc.SetImageCheck(quotas.images)
 
 	agui := httpHandler.NewAGUIHandler(agentRepo)
 	agui.SetRunnerService(svc)
