@@ -15,6 +15,9 @@ var (
 	// Linux without a Secret Service. The client must not fall back to a
 	// plain file: it asks the user to sign in again instead.
 	ErrUnsupported = errors.New("credentials: no system credential store")
+	// ErrDenied reports a store that is there and did not answer, as a
+	// Keychain that is locked or that the user denied.
+	ErrDenied = errors.New("credentials: the credential store refused")
 )
 
 // Store is one secret store.

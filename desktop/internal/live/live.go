@@ -246,6 +246,12 @@ func (s *Session) begin(fn func(*task)) {
 	s.task = t
 	go func() {
 		defer end()
+		defer func() {
+			// An answer of the server must not be able to end the app.
+			if r := recover(); r != nil {
+				t.set(func(st *State) { st.Phase, st.Reading, st.Err = Idle, false, errPanic; s.over() })
+			}
+		}()
 		s.show()
 		fn(t)
 	}()
@@ -591,7 +597,7 @@ func (t *task) play(events Events, own bool) (ended bool) {
 	}()
 	go func() {
 		for {
-			e, err := events.Next()
+			e, err := nextOf(events)
 			select {
 			case stream <- next{e, err}:
 			case <-closed:
@@ -689,6 +695,18 @@ func (t *task) play(events Events, own bool) (ended bool) {
 			return true
 		}
 	}
+}
+
+var errPanic = errors.New("live: the answer cannot be handled")
+
+// nextOf is events.Next, in which a panic ends the stream.
+func nextOf(events Events) (e chat.Event, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errPanic
+		}
+	}()
+	return events.Next()
 }
 
 // --- Sending ------------------------------------------------------------------

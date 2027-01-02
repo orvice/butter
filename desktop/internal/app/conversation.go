@@ -60,8 +60,10 @@ type conversation struct {
 	list     *ui.ListElement[transcript.Row, string]
 	composer *ui.TextAreaElement
 	// write is whether the composer takes the focus when it is first shown.
-	write bool
-	ui    *ui.Context
+	write      bool
+	ui         *ui.Context
+	stopButton ui.Element
+	retry      ui.Element
 }
 
 // background is what only Changed uses, which runs on background goroutines,
@@ -151,9 +153,13 @@ func (v *conversation) Changed(st live.State) {
 		v.loading.Set(st.Reading)
 		v.stopping.Set(st.Stopping)
 		v.oldest.Set(oldest)
-		v.errText.Set("")
 		if st.Err != nil {
 			v.errText.Set(v.failure(st.Err))
+		} else if v.errText.Peek() != "" {
+			if v.retry.Valid() && v.retry.Focused() {
+				v.focusComposer() // the button goes
+			}
+			v.errText.Set("")
 		}
 		v.stopErr.Set("")
 		if st.StopErr != nil {
@@ -168,6 +174,9 @@ func (v *conversation) Changed(st live.State) {
 		}
 		if changed {
 			v.rows.Set(rows)
+		}
+		if st.Phase == live.Idle && v.stopButton.Valid() && v.stopButton.Focused() {
+			v.focusComposer()
 		}
 		v.phase.Set(st.Phase)
 	})
@@ -204,6 +213,7 @@ func (v *conversation) laidOut(st live.State) (rows []transcript.Row, err error)
 // conversation is open by now.
 func (v *conversation) Returned(turn chat.Turn, why error) {
 	v.c.a.update(func() {
+		delete(v.c.a.flying, turn.RunID)
 		v.draft.takeBack(v.c.a, turn, why)
 		if f := v.draft.fresh; f != nil {
 			f.flying = false
@@ -226,6 +236,7 @@ func (v *conversation) Found(turn chat.Turn) {
 // Began shows a conversation in the list that it was not in before.
 func (v *conversation) Began(turn chat.Turn) {
 	v.c.a.update(func() {
+		delete(v.c.a.flying, turn.RunID)
 		if turn.Answer != nil {
 			delete(v.draft.answers, turn.Answer.QuestionID)
 		}
@@ -351,6 +362,7 @@ func (v *conversation) start(turn chat.Turn) bool {
 	if !v.c.access.Current() || !v.session.Send(turn) {
 		return false
 	}
+	v.c.a.flying[turn.RunID] = true
 	// At once, and not with the answer of the session: a second key press
 	// comes sooner.
 	v.phase.Set(live.Sending)
@@ -375,7 +387,6 @@ func (v *conversation) stop() {
 
 func (v *conversation) view() {
 	v.ui = ui.Current()
-	ui.Shortcut(ui.Cmd, ui.KeyPeriod, v.stop)
 	over := ui.NewSignal(false)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).
 		OnFileDrop(func(files []string) { v.draft.add(v.c.a, fileSources(files)...) }).
@@ -385,8 +396,8 @@ func (v *conversation) view() {
 			ui.Divider()
 			ui.Show(func() bool { return v.errText.Get() != "" }, func() {
 				ui.Row().Style(s.Padding(8, 20), s.Gap(12), s.Align(s.Center)).Children(func() {
-					ui.Text(v.errText).Style(s.Grow(1), s.MinWidth(0), s.TextColor(s.Palette.Danger))
-					ui.Button("重试").Label("重新读取对话").Disabled(v.loading).OnClick(func() { v.session.Refresh() })
+					ui.Text(v.errText).Style(s.Grow(1), s.MinWidth(0), s.TextColor(danger)).Role(ui.RoleAlert)
+					ui.Button("重试").Label("重新读取对话").Ref(&v.retry).AccessDisabled(v.loading).OnClick(func() { v.session.Refresh() })
 				})
 			})
 			ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(v.viewBody)
@@ -400,8 +411,8 @@ func (v *conversation) view() {
 func (v *conversation) viewHead() {
 	ui.Row().Style(s.Padding(12, 20), s.Gap(12), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(v.title).Style(s.FontSize(15), s.FontWeight(s.Semibold), oneLine)
-			ui.Text(v.agent).Style(fine)
+			ui.Text(v.title).Style(s.FontSize(15), s.FontWeight(s.Semibold), oneLine).Role(ui.RoleHeading).Level(1)
+			ui.Text(v.agent).Style(fine, oneLine)
 		})
 		ui.Show(v.loading, func() { ui.Spinner().Label("正在读取对话") })
 		ui.Show(func() bool { return len(v.rows.Get()) > 0 }, func() {
@@ -415,6 +426,7 @@ func (v *conversation) viewHead() {
 				c := ui.Current()
 				c.WriteClipboard(transcript.Plain(v.shown, v.agent.Peek()))
 				copied.Set(true)
+				c.Announce("已复制")
 				c.After(2*time.Second, func() { copied.Set(false) })
 			})
 		})
@@ -484,12 +496,18 @@ func (v *conversation) viewRows() {
 		ui.Errored(func(error, func()) {
 			ui.Text("这部分内容无法显示").Style(small)
 		}, func() {
-			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+			// A Row would have MyGo measure a long paragraph once more.
+			ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(760)).Children(func() { v.row(r, md) })
 			})
 		})
 	}).FollowEnd().Label("对话内容").Style(s.Grow(1)).RowStyle(s.Padding(4, 20))
-	v.list.Selectable().CopyData(markdown.CopyData)
+	texts := v.list.Selectable().CopyData(markdown.CopyData)
+	v.list.Keep(v.nextControls)
+	// MyGo makes the rows between the ends of a selection only when it lays
+	// the list out again, which a selection alone does not cause: until then
+	// copying would leave them out without a word.
+	onChange(texts.Selecting, func(bool) { v.list.Keep(v.nextControls) })
 	v.list.Focusable()
 }
 
@@ -501,4 +519,35 @@ func (v *conversation) fold(key string) *ui.Signal[bool] {
 		v.folds[key] = open
 	}
 	return open
+}
+
+// nextControls are the rows next to those in view that have something to
+// operate. Tab finds only rows that are made, and would pass the others.
+func (v *conversation) nextControls() (keep []int) {
+	first, last := v.list.Visible()
+	rows := v.rows.Get()
+	controls := func(r transcript.Row) bool {
+		switch r.Kind {
+		case transcript.Tool, transcript.Surface, transcript.Question, transcript.CardsFailed, transcript.LastRun:
+			return true
+		case transcript.Markdown:
+			return len(r.Images) > 0 || strings.Contains(r.Text, "](") || strings.Contains(r.Text, "```")
+		}
+		return false
+	}
+	for i := min(first, len(rows)) - 1; i >= 0; i-- {
+		if controls(rows[i]) {
+			if keep = append(keep, i); len(keep)%3 == 0 {
+				break
+			}
+		}
+	}
+	for i := max(last, 0); i < len(rows); i++ {
+		if controls(rows[i]) {
+			if keep = append(keep, i); len(keep)%3 == 0 {
+				break
+			}
+		}
+	}
+	return keep
 }

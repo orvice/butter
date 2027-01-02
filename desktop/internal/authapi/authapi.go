@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/egoist/mygo/netproxy"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
 )
@@ -60,6 +61,9 @@ var transport = newTransport(15*time.Second, 10*time.Second)
 func newTransport(idle, answer time.Duration) *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.ResponseHeaderTimeout = 30 * time.Second
+	// The system's proxy, as other apps use it, and none for this machine:
+	// its name can be another than localhost, and http is allowed there.
+	t.Proxy = netproxy.Proxy
 	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: idle, PingTimeout: answer}
 	return t
 }

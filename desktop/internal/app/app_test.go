@@ -66,11 +66,12 @@ func (f *fakeAPI) Logout(context.Context, string) error {
 // posts to the main thread.
 type window struct {
 	*ui.Tester
-	t     *testing.T
-	app   *App
-	ctx   *ui.Context
-	posts chan func()
-	theme string
+	t            *testing.T
+	app          *App
+	ctx          *ui.Context
+	posts        chan func()
+	theme        string
+	hidden, quit bool
 }
 
 func open(t *testing.T, opts Options, api *fakeAPI) *window {
@@ -80,9 +81,13 @@ func open(t *testing.T, opts Options, api *fakeAPI) *window {
 	w := &window{t: t, app: a, posts: make(chan func(), 100)}
 	a.post = func(fn func()) { w.posts <- fn }
 	a.setTheme = func(name string) { w.theme = name }
+	a.host = host{hide: func() { w.hidden = true }, show: func() { w.hidden = false }, quit: func() { w.quit = true }}
 	w.Tester = ui.NewTester(func() {
 		w.ctx = ui.Current()
 		a.view()
+		for _, c := range a.commands() { // as the menu bar does
+			ui.Shortcut(ui.Cmd, c.key, c.run)
+		}
 	}, 1080, 720)
 	t.Cleanup(func() {
 		a.closeChats() // or the servers wait for the runs

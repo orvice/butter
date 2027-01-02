@@ -4,6 +4,7 @@ package app
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -39,9 +40,9 @@ func viewFallback(sf *a2ui.Surface) {
 
 var tones = map[string]s.Color{
 	"info":    s.Palette.Accent,
-	"success": s.Palette.Success,
+	"success": success,
 	"warning": warning,
-	"error":   s.Palette.Danger,
+	"error":   danger,
 }
 
 func tone(name string) s.Color {
@@ -84,7 +85,10 @@ func viewNode(n *a2ui.Node) {
 	case "Row":
 		ui.Row().Style(s.Gap(8), s.MinWidth(0), s.Wrap(true), justify[n.Justify], align[n.Align]).Children(children)
 	case "Text":
-		ui.Text(n.Text).Style(variants[n.Variant])
+		el := ui.Text(n.Text).Style(variants[n.Variant])
+		if l := slices.Index([]string{"h1", "h2", "h3", "h4", "h5"}, n.Variant); l >= 0 {
+			el.Role(ui.RoleHeading).Level(l + 2)
+		}
 	case "Divider":
 		if n.Vertical {
 			ui.Box().Style(s.Width(1), s.AlignSelf(s.Stretch), s.Background(s.Palette.Border))

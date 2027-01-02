@@ -23,6 +23,12 @@ import (
 	"go.orx.me/apps/butter/desktop/internal/transcript"
 )
 
+// Colors of MyGo's palette that have too little contrast for small text.
+var (
+	danger  = s.LightDark(s.Hex("#b91c1c"), s.Hex("#f87171"))
+	success = s.LightDark(s.Hex("#15803d"), s.Hex("#22c55e"))
+)
+
 var (
 	warning = s.LightDark(s.Hex("#9a6700"), s.Hex("#d29922"))
 	box     = s.Of(s.Padding(10, 12), s.Gap(6), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
@@ -39,7 +45,7 @@ func (v *conversation) row(r transcript.Row, md *markdown.Options) {
 				return "我"
 			}
 			return v.agent.Get()
-		}).Unselectable().Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 0))
+		}).Unselectable().Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 0), oneLine).Role(ui.RoleHeading).Level(2)
 	case transcript.UserText:
 		ui.Column().Style(s.Padding(8, 12), s.Radius(8), s.Background(s.Palette.Surface)).Children(func() {
 			ui.Text(r.Text)
@@ -69,13 +75,13 @@ func (v *conversation) row(r transcript.Row, md *markdown.Options) {
 	case transcript.CardsFailed:
 		ui.Row().Style(box, s.Align(s.Center)).Children(func() {
 			ui.Text("这个对话的卡片和表单没能读取。").Style(small, s.Grow(1), s.MinWidth(0))
-			ui.Button("重试").Label("重新读取卡片").Disabled(v.loading).OnClick(func() { v.session.Refresh() })
+			ui.Button("重试").Label("重新读取卡片").AccessDisabled(v.loading).OnClick(func() { v.session.Refresh() })
 		})
 	case transcript.LastRun:
 		v.viewLastRun(r)
 	case transcript.Running:
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(8, 0)).Children(func() {
-			ui.Spinner().Label(r.Text)
+			ui.Spinner().AccessHidden(true)
 			ui.Text(r.Text).Style(small)
 		})
 	}
@@ -111,7 +117,7 @@ func (v *conversation) viewLastRun(row transcript.Row) {
 		if r.Stopped {
 			ui.Text("上一次回复被停止了").Style(s.FontWeight(s.Semibold))
 		} else {
-			ui.Text("上一次回复失败了").Style(s.FontWeight(s.Semibold), s.TextColor(s.Palette.Danger))
+			ui.Text("上一次回复失败了").Style(s.FontWeight(s.Semibold), s.TextColor(danger))
 			if r.Error != "" {
 				ui.Text(clip(r.Error, 1000)).Style(small)
 			}
@@ -164,7 +170,7 @@ func (v *conversation) viewTool(key string, t *chat.ToolCall) {
 		})
 	})
 	if t.State == chat.ToolFailed {
-		fold.Style(s.TextColor(s.Palette.Danger))
+		fold.Style(s.TextColor(danger))
 	}
 }
 
@@ -219,8 +225,9 @@ type pictures map[string]*picture
 const (
 	// maxPictureSide bounds the decoded picture, which takes 4 bytes a pixel.
 	maxPictureSide = 1280
-	// maxPictures bounds how many of them are kept: up to 6.5 MB each.
-	maxPictures = 24
+	// maxPictures bounds how many of them are kept: up to 6.5 MB each. Two
+	// or three are in view, and decoding one again takes a moment.
+	maxPictures = 8
 	// maxPictureHeight is how high one is shown.
 	maxPictureHeight = 360
 )
