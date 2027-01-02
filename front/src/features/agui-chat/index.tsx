@@ -118,6 +118,7 @@ import {
   threadIdOf,
 } from './threads'
 import { useLastRun } from './use-last-run'
+import { useRefusedRun } from './use-refused-run'
 import { useThreadSessions } from './use-threads'
 
 function makeHttpAgent(agentId: string, threadId: string): ButterAGUIAgent {
@@ -762,6 +763,7 @@ function AGUIChatWithRuntime({
   }, [imageAdapter, runtime])
   useFirstMessage(runtime, firstMessage, onFirstMessageSent, reportError)
   useStreamFallback(httpAgent, runtime, follower)
+  useRefusedRun(agentId, threadId, httpAgent, runtime, store)
 
   // The run as this page follows it. Cancelling it through the runtime
   // detaches the page: it aborts the run's request, or stops the reads of a

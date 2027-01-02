@@ -464,6 +464,27 @@ test('the limits can be changed with the keyboard alone', async ({ page }) => {
   expect(state.updates).toEqual([{ [Resource.AGENTS]: 40 }])
 })
 
+test('a long name does not push the other columns out of sight', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, {
+    workspaces: [
+      workspace('Everything about the sea '.repeat(4).trim(), {}),
+      workspace('Word'.repeat(24), {}),
+      workspace('Small', {}),
+    ],
+  })
+  await expect(row(page, 'Small')).toBeVisible()
+  const cutOff = await page
+    .getByRole('table')
+    .evaluate(
+      ({ scrollWidth, parentElement }) =>
+        scrollWidth - parentElement!.clientWidth
+    )
+  expect(cutOff).toBeLessThanOrEqual(0)
+})
+
 test('the administration fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   const state = await open(page, {

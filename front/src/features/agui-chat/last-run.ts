@@ -75,6 +75,19 @@ export function runInput(run: {
   return turnInput(message.content)
 }
 
+// refusedInput is what a run that a limit refused had sent. The server kept
+// nothing of it, so unlike runInput it has the text that answered a question.
+// A form still holds what was entered in it.
+export function refusedInput(run: {
+  messages: readonly Message[]
+  resume?: ReadonlyArray<{ status: string; payload?: unknown }>
+}): TurnInput {
+  const answer = run.resume?.find((entry) => entry.status === 'resolved')
+  return typeof answer?.payload === 'string'
+    ? { text: answer.payload, images: [] }
+    : runInput(run)
+}
+
 // runningInput is the turn the run in flight started from, as a read of the
 // thread during the run has it (docs/api.md "Reads during a run"): the read
 // ends with that turn. A user turn is its text and its images; a run that

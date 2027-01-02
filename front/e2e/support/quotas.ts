@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { create, fromBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import * as quota from '../../src/gen/agents/v1/quota_pb'
 import { DeleteSkillRequestSchema } from '../../src/gen/agents/v1/skill_pb'
@@ -232,4 +232,19 @@ export async function setupQuotas(
     options
   )
   return state
+}
+
+// followUsageLink follows the link of a notice, which opens the usage page in a
+// tab of its own. That tab is a stub: the routes of page do not reach it.
+export async function followUsageLink(
+  notice: Locator,
+  follow: (link: Locator) => Promise<void> = (link) => link.click()
+) {
+  const context = notice.page().context()
+  await context.route('**/usage', (route) => route.fulfill({ body: 'usage' }))
+  const opened = context.waitForEvent('page')
+  await follow(
+    notice.getByRole('link', { name: 'See usage (opens in a new tab)' })
+  )
+  await expect(await opened).toHaveURL(/\/usage$/)
 }

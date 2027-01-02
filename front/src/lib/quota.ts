@@ -22,7 +22,20 @@ interface ResourceInfo {
   full: string
   /** What a refusal says about "50 of 50", and about what it needed. */
   refusal: (share: string, requested: string) => string
+  /** What helps, when so many have to go first: "one", or a number. */
+  advice: (excess: string) => string
 }
+
+/** What helps where nothing that goes would make room. */
+export const RAISE_LIMIT = 'An administrator has to raise the limit.'
+
+/** How many have to go before there is room for one more. */
+export function excessOf(used: number, max: number): string {
+  const excess = used - max + 1
+  return excess > 1 ? excess.toLocaleString('en') : 'one'
+}
+
+const deleteSome = (excess: string) => `Delete ${excess} to make room.`
 
 /** What can be limited. A newer server can have more. */
 export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
@@ -33,8 +46,8 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
       'Those a user created. A deleted one counts for 24 hours more. Global administrators are not limited.',
     recommended: 3,
     full: 'Workspace limit reached',
-    refusal: (share) =>
-      `You have created ${share} workspaces. A deleted one counts for 24 hours more.`,
+    refusal: (share) => `You have created ${share} workspaces.`,
+    advice: () => 'A deleted one counts for 24 hours more.',
   },
   [QuotaResource.AGENTS]: {
     label: 'Agents',
@@ -42,8 +55,8 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
     description: 'Deleted agents do not count.',
     recommended: 50,
     full: 'Agent limit reached',
-    refusal: (share) =>
-      `This workspace has ${share} agents. Delete one to make room.`,
+    refusal: (share) => `This workspace has ${share} agents.`,
+    advice: deleteSome,
   },
   [QuotaResource.AUTOMATIONS]: {
     label: 'Automations',
@@ -51,8 +64,8 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
     description: 'Disabled ones count as well.',
     recommended: 20,
     full: 'Automation limit reached',
-    refusal: (share) =>
-      `This workspace has ${share} automations. Delete one to make room.`,
+    refusal: (share) => `This workspace has ${share} automations.`,
+    advice: deleteSome,
   },
   [QuotaResource.SKILLS]: {
     label: 'Skills',
@@ -60,8 +73,8 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
     description: 'Instructions and files that agents load when they need them.',
     recommended: 50,
     full: 'Skill limit reached',
-    refusal: (share) =>
-      `This workspace has ${share} Skills. Delete one to make room.`,
+    refusal: (share) => `This workspace has ${share} Skills.`,
+    advice: deleteSome,
   },
   [QuotaResource.CONCURRENT_RUNS]: {
     label: 'Runs at the same time',
@@ -69,8 +82,9 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
     description: 'Agent runs that are going on, wherever they were started.',
     recommended: 5,
     full: 'Too many runs at the same time',
-    refusal: (share) =>
-      `${share} runs are going on in this workspace. Try again when one has ended.`,
+    refusal: (share) => `${share} runs are going on in this workspace.`,
+    advice: (excess) =>
+      `Try again when ${excess} ${excess === 'one' ? 'has' : 'have'} ended.`,
   },
   [QuotaResource.RUNS_PER_DAY]: {
     label: 'Runs in 24 hours',
@@ -80,7 +94,8 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
     recommended: 500,
     full: 'Run limit reached',
     refusal: (share) =>
-      `${share} runs started in this workspace within 24 hours. Try again later.`,
+      `${share} runs started in this workspace within 24 hours.`,
+    advice: () => 'Try again later.',
   },
   [QuotaResource.STORAGE_BYTES]: {
     label: 'Storage',
@@ -90,7 +105,8 @@ export const QUOTA_RESOURCES: Partial<Record<QuotaResource, ResourceInfo>> = {
     recommended: 1024 ** 3,
     full: 'Not enough storage',
     refusal: (share, requested) =>
-      `This workspace stores ${share}, and this needs ${requested} more. Delete something to make room.`,
+      `This workspace stores ${share}, and this needs ${requested} more.`,
+    advice: () => 'Delete something to make room.',
   },
 }
 
@@ -142,8 +158,11 @@ export function describeExceeded(exceeded: QuotaExceeded): {
   const share = `${amount(exceeded.used)} of ${amount(exceeded.max)}`
   const info = QUOTA_RESOURCES[exceeded.resource]
   if (!info) return { title: 'Limit reached', text: `${share} are in use.` }
-  return {
-    title: info.full,
-    text: info.refusal(share, amount(exceeded.requested)),
-  }
+  const used = Number(exceeded.used)
+  const max = Number(exceeded.max)
+  // Only storage says how much it needed; the others need one.
+  const fits = Number(exceeded.requested || 1n) <= max
+  const refusal = info.refusal(share, amount(exceeded.requested))
+  const advice = fits ? info.advice(excessOf(used, max)) : RAISE_LIMIT
+  return { title: info.full, text: `${refusal} ${advice}` }
 }

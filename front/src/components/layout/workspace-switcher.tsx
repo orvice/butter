@@ -103,10 +103,7 @@ export function WorkspaceSwitcher() {
                 It starts empty, with you as its owner.
               </DialogDescription>
             </DialogHeader>
-            <WorkspaceCreateForm
-              onCreated={() => setCreating(false)}
-              onLeave={() => setCreating(false)}
-            />
+            <WorkspaceCreateForm onCreated={() => setCreating(false)} />
           </DialogContent>
         </Dialog>
       </SidebarMenuItem>

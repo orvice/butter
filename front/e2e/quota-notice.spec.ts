@@ -25,13 +25,15 @@ import {
   QuotaResource as Resource,
   type QuotaExceededSchema,
 } from '../src/gen/agents/v1/quota_pb'
-import { sendMessage, setupAGUI, sse } from './support/agui'
+import { refusedRun, sendMessage, setupAGUI, sse } from './support/agui'
 import {
   fulfillConnectError,
   fulfillProto,
   fulfillQuotaExceeded,
   setupAuthenticatedConnectRoutes,
+  type ConnectFixtureOptions,
 } from './support/connect'
+import { followUsageLink } from './support/quotas'
 
 type Exceeded = MessageInitShape<typeof QuotaExceededSchema>
 
@@ -132,6 +134,16 @@ const RUNS: Exceeded = {
   max: 5n,
 }
 
+// The one limit that refuses RunAutomationNow: an automation waits for a place
+// among the runs at the same time.
+const RUNS_TODAY: Exceeded = {
+  resource: Resource.RUNS_PER_DAY,
+  used: 500n,
+  max: 500n,
+}
+const RUNS_TODAY_TEXT =
+  '500 of 500 runs started in this workspace within 24 hours.'
+
 const OPERATIONS: Operation[] = [
   {
     name: 'creating a workspace',
@@ -214,9 +226,9 @@ const OPERATIONS: Operation[] = [
   {
     name: 'running an automation from the list',
     method: 'RunAutomationNow',
-    exceeded: { resource: Resource.RUNS_PER_DAY, used: 500n, max: 500n },
+    exceeded: RUNS_TODAY,
     title: 'Run limit reached',
-    text: '500 of 500 runs started in this workspace within 24 hours.',
+    text: RUNS_TODAY_TEXT,
     run: async (page) => {
       await page.goto('/automations')
       await page.getByRole('button', { name: 'Run now', exact: true }).click()
@@ -225,9 +237,9 @@ const OPERATIONS: Operation[] = [
   {
     name: 'running an automation from its page',
     method: 'RunAutomationNow',
-    exceeded: RUNS,
-    title: 'Too many runs at the same time',
-    text: '5 of 5 runs are going on in this workspace.',
+    exceeded: RUNS_TODAY,
+    title: 'Run limit reached',
+    text: RUNS_TODAY_TEXT,
     run: async (page) => {
       await page.goto('/automations/daily')
       await page.getByRole('button', { name: 'Run now' }).first().click()
@@ -257,12 +269,17 @@ const OPERATIONS: Operation[] = [
 async function setup(
   page: Page,
   method: string,
-  refuse: (route: Route) => Promise<boolean>
+  refuse: (route: Route) => Promise<boolean>,
+  options?: ConnectFixtureOptions
 ) {
-  await setupAuthenticatedConnectRoutes(page, async (route, url) => {
-    const called = url.split('/').pop() ?? ''
-    return called === method ? refuse(route) : answer(route, called)
-  })
+  await setupAuthenticatedConnectRoutes(
+    page,
+    async (route, url) => {
+      const called = url.split('/').pop() ?? ''
+      return called === method ? refuse(route) : answer(route, called)
+    },
+    options
+  )
   // The workspace fixture answers every WorkspaceService method itself.
   await page.route('**/api/agents.v1.WorkspaceService/CreateWorkspace', (route) =>
     method === 'CreateWorkspace' ? refuse(route) : route.fallback()
@@ -280,11 +297,13 @@ for (const { name, method, exceeded, title, text, run } of OPERATIONS) {
     await expect(notice).toContainText(text)
     await expect(notices(page)).toHaveCount(1)
 
-    await notice.getByRole('link', { name: 'See usage' }).click()
-    await expect(page).toHaveURL(/\/usage$/)
-    await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(notices(page)).toHaveCount(0)
+    // What was entered stays where it is.
+    const url = page.url()
+    const fields = page.locator('input, textarea')
+    const entered = await fields.evaluateAll(valuesOf)
+    await followUsageLink(notice)
+    expect(page.url()).toBe(url)
+    expect(await fields.evaluateAll(valuesOf)).toEqual(entered)
   })
 
   test(`${name} does not call another refusal a limit`, async ({ page }) => {
@@ -326,6 +345,69 @@ test('trying again does not pile up notices, and success takes the notice away',
   await expect(notice).toHaveCount(0)
 })
 
+test('the notice goes away by itself', async ({ page }) => {
+  await page.clock.install()
+  await setup(page, 'RestoreAgent', (route) =>
+    fulfillQuotaExceeded(route, AGENTS)
+  )
+  await page.goto('/agents')
+  await page.getByRole('button', { name: 'Restore agent' }).click()
+  await expect(notices(page)).toBeVisible()
+  await page.clock.runFor(10_000)
+  // Another refusal is another notice, with all of its time.
+  await page.getByRole('button', { name: 'Restore agent' }).click()
+  await page.clock.runFor(10_000)
+  await expect(notices(page)).toHaveCount(1)
+  await page.clock.runFor(10_000)
+  await expect(notices(page)).toHaveCount(0)
+})
+
+test('the notice does not follow into another workspace', async ({ page }) => {
+  await setup(
+    page,
+    'RestoreAgent',
+    (route) => fulfillQuotaExceeded(route, AGENTS),
+    {
+      workspaces: [
+        { id: 'default', name: 'Default', slug: 'default' },
+        { id: 'beta', name: 'Beta', slug: 'beta' },
+      ],
+    }
+  )
+  await page.goto('/agents')
+  await page.getByRole('button', { name: 'Restore agent' }).click()
+  await expect(notices(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Default Workspace' }).click()
+  await page.getByRole('menuitem', { name: 'Beta' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Beta Workspace' })
+  ).toBeVisible()
+  await expect(notices(page)).toHaveCount(0)
+})
+
+test('the notice about a long file is in sight, and so is the button', async ({
+  page,
+}) => {
+  await setup(page, 'WriteAgentFile', (route) =>
+    fulfillQuotaExceeded(route, {
+      resource: Resource.STORAGE_BYTES,
+      used: 1020n * MIB,
+      max: 1024n * MIB,
+      requested: 6n * MIB,
+    })
+  )
+  await page.goto('/agent-files')
+  await page.getByRole('button', { name: 'Edit file' }).click()
+  await page
+    .getByRole('textbox', { name: 'Content' })
+    .fill('A line of a long file\n'.repeat(60))
+  const save = page.getByRole('button', { name: 'Save File' })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await save.click()
+  await expect(notices(page)).toBeInViewport({ ratio: 1 })
+  await expect(save).toBeInViewport({ ratio: 1 })
+})
+
 test('the notice can be followed with the keyboard', async ({ page }) => {
   await setup(page, 'RestoreAgent', (route) =>
     fulfillQuotaExceeded(route, AGENTS)
@@ -341,11 +423,12 @@ test('the notice can be followed with the keyboard', async ({ page }) => {
     await page.keyboard.press('Tab')
   }
   await expect(link).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/usage$/)
+  await followUsageLink(notices(page), () => page.keyboard.press('Enter'))
 })
 
 const isFocused = (element: Element) => element === document.activeElement
+const valuesOf = (fields: Element[]) =>
+  fields.map((field) => (field as HTMLInputElement).value)
 
 test('the first workspace is refused without a link that leads nowhere', async ({
   page,
@@ -371,16 +454,8 @@ test('the first workspace is refused without a link that leads nowhere', async (
 test('Chat shows one notice for a run that a limit refused', async ({
   page,
 }) => {
-  const message =
-    'limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use'
-  const fixture = await setupAGUI(page, {
-    runs: [
-      sse([
-        { type: 'RUN_STARTED', threadId: 't', runId: 'r' },
-        { type: 'RUN_ERROR', code: 'quota_exceeded', message },
-      ]),
-    ],
-  })
+  const message = 'limit reached: at most 5 agent runs at the same time'
+  const fixture = await setupAGUI(page, { runs: [refusedRun(message)] })
   await page.goto('/chat?agent=streamer-id', { waitUntil: 'networkidle' })
   await sendMessage(page, 'Plan a trip')
 
@@ -394,8 +469,7 @@ test('Chat shows one notice for a run that a limit refused', async ({
   await expect(page.getByRole('textbox', { name: /^Message/ })).toHaveValue(
     'Plan a trip'
   )
-  await notices(page).getByRole('link', { name: 'See usage' }).click()
-  await expect(page).toHaveURL(/\/usage$/)
+  await expect(notices(page)).toHaveCount(1)
   expect(fixture.requests).toHaveLength(1)
 })
 

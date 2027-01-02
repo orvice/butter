@@ -72,6 +72,8 @@ interface DeleteSessionParams {
   app_name: string;
   user_id: string;
   session_id: string;
+  // Whether a session that does not exist counts as deleted.
+  allow_missing?: boolean;
 }
 
 interface UpdateSessionTitleParams {
@@ -128,11 +130,16 @@ async function getSession(params: GetSessionParams): Promise<{ session_detail: S
 }
 
 async function deleteSession(params: DeleteSessionParams): Promise<void> {
-  await client.deleteSession({
-    appName: params.app_name,
-    userId: params.user_id,
-    sessionId: params.session_id,
-  });
+  try {
+    await client.deleteSession({
+      appName: params.app_name,
+      userId: params.user_id,
+      sessionId: params.session_id,
+    });
+  } catch (err) {
+    const missing = err instanceof ConnectError && err.code === Code.NotFound;
+    if (!missing || !params.allow_missing) throw err;
+  }
 }
 
 export function useSessions(params: ListSessionsParams = {}, options?: { enabled?: boolean }) {
@@ -229,6 +236,7 @@ export function useDeleteSession() {
     mutationFn: deleteSession,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sessions"] });
+      qc.invalidateQueries({ queryKey: ["quotas"] }); // its images are gone
     },
   });
 }

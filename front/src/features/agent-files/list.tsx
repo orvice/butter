@@ -479,7 +479,7 @@ export function AgentFilesPage() {
                 <Label htmlFor="file-content">Content</Label>
                 <Textarea
                   id="file-content"
-                  className="min-h-80 font-mono text-sm"
+                  className="max-h-[50dvh] min-h-80 font-mono text-sm"
                   value={displayedFileForm.content}
                   onChange={(event) => {
                     setFileFormDirty(true);

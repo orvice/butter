@@ -6,12 +6,15 @@ import { describeExceeded } from './quota'
 // One ID for all of them, so that trying again does not pile them up.
 const ID = 'quota-exceeded'
 
-/** Says which limit refused a request. It stays until something succeeds. */
+/**
+ * Says which limit refused a request, until something succeeds or after a
+ * while: on a small screen it covers the button that was pressed.
+ */
 export function toastQuotaExceeded(exceeded: QuotaExceeded) {
   const { title, text } = describeExceeded(exceeded)
   toast.error(title, {
     id: ID,
-    duration: Infinity,
+    duration: 15_000,
     closeButton: true,
     description: (
       <>

@@ -52,7 +52,7 @@ export function WorkspaceLimits({ limits }: WorkspaceLimitsProps) {
     {
       header: 'Workspace',
       cell: (workspace) => (
-        <div>
+        <div className='max-w-64 wrap-anywhere whitespace-normal'>
           <div className='font-medium'>{workspace.workspaceName}</div>
           <div className='text-xs text-muted-foreground'>
             {workspace.workspaceSlug}

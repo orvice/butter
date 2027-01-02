@@ -7,15 +7,19 @@ interface UsageLinkProps {
   onClick?: () => void
 }
 
-/** Opens the page that shows what the workspace uses of its limits. */
+/**
+ * Opens the page that shows what the workspace uses of its limits, in a new
+ * tab: what was refused is still to be sent from this one.
+ */
 export function UsageLink({ onClick }: UsageLinkProps) {
   return (
     <Link
       to='/usage'
+      target='_blank'
       onClick={onClick}
       className='font-medium text-foreground underline underline-offset-4'
     >
-      See usage
+      See usage<span className='sr-only'> (opens in a new tab)</span>
     </Link>
   )
 }
@@ -26,8 +30,6 @@ interface RequestErrorProps {
   error: Error
   /** Whether the usage page can be opened from here. */
   linksToUsage?: boolean
-  /** Runs when the link to the usage page is followed. */
-  onLeave?: () => void
 }
 
 /**
@@ -38,7 +40,6 @@ export function RequestError({
   title,
   error,
   linksToUsage = true,
-  onLeave,
 }: RequestErrorProps) {
   const exceeded = quotaExceeded(error)
   const notice = exceeded && describeExceeded(exceeded)
@@ -49,7 +50,7 @@ export function RequestError({
       </AlertTitle>
       <AlertDescription className='wrap-anywhere'>
         {notice?.text ?? ConnectError.from(error).rawMessage}
-        {notice && linksToUsage && <UsageLink onClick={onLeave} />}
+        {notice && linksToUsage && <UsageLink />}
       </AlertDescription>
     </Alert>
   )
