@@ -23,6 +23,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	"go.orx.me/apps/butter/internal/userinput"
 	"go.orx.me/apps/butter/internal/workspace"
@@ -67,6 +68,7 @@ type AgentServiceServer struct {
 	planeGuard *PlaneReferenceGuard
 
 	repo           configrepo.AgentRepository
+	images         *storagequota.Checker
 	modelGroups    configrepo.ModelGroupRepository
 	butterBoxRepo  butterboxrepo.Repository
 	runtime        ConfigRuntime
@@ -157,6 +159,9 @@ func (s *AgentServiceServer) SetRunnerService(svc *runner.Service) {
 	}
 	s.runnerSvc = svc
 }
+
+// SetImageCheck has a message with images ask first whether there is room for them.
+func (s *AgentServiceServer) SetImageCheck(images *storagequota.Checker) { s.images = images }
 
 // SetInvocationRepo wires the invocation repository used by
 // ListAgentInvocations.
@@ -493,7 +498,7 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 				if len(vErrs) > 0 {
 					return nil, operationError(contentValidationError(vErrs), op)
 				}
-				return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op}), nil
+				return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op, AgentIdReused: s.agentIDReused(ctx, wsID, agent.GetAgentId())}), nil
 			}
 		}
 	}
@@ -519,6 +524,11 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 	// lifecycle Saga (PROVISIONING → commit content → publish → ACTIVE).
 	if coord != nil {
 		if bound {
+			// Before there is an operation: one that is refused would stay forever,
+			// and could be retried when the ID has long been taken by another agent.
+			if err := s.repo.RoomForAgent(ctx, wsID); err != nil {
+				return nil, toConnectError(err)
+			}
 			initial := req.Msg.GetInitialContent()
 			logger.Info("creating bound agent via saga", "workspace_id", wsID, "agent", agent.GetName())
 			created, op, vErrs, err := coord.RunCreate(ctx, wsID, agent, initial, req.Msg.GetOperationId())
@@ -528,7 +538,7 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 			if len(vErrs) > 0 {
 				return nil, operationError(contentValidationError(vErrs), op)
 			}
-			return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op}), nil
+			return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op, AgentIdReused: s.agentIDReused(ctx, wsID, agent.GetAgentId())}), nil
 		}
 	}
 
@@ -548,11 +558,21 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 		},
 	)
 	if err != nil {
-		logger.Error("create agent failed", "workspace_id", wsID, "agent", agent.GetName(), "err", err)
+		logFailure(ctx, "create agent failed", err, "workspace_id", wsID, "agent", agent.GetName())
 		return nil, toConnectError(err)
 	}
 	logger.Info("agent created", "workspace_id", wsID, "agent", a.GetName(), "type", a.GetType().String())
-	return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: a}), nil
+	return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: a, AgentIdReused: s.agentIDReused(ctx, wsID, a.GetAgentId())}), nil
+}
+
+// agentIDReused reports whether the ID of a new agent was that of another one. The
+// agent exists by now, so without an answer the client is only not told.
+func (s *AgentServiceServer) agentIDReused(ctx context.Context, workspaceID, agentID string) bool {
+	reused, err := s.repo.AgentIDPurged(ctx, workspaceID, agentID)
+	if err != nil {
+		log.FromContext(ctx).Warn("could not find out whether an agent ID was used before", "workspace_id", workspaceID, "agent_id", agentID, "err", err)
+	}
+	return reused
 }
 
 func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Request[agentsv1.UpdateAgentRequest]) (*connect.Response[agentsv1.UpdateAgentResponse], error) {
@@ -846,6 +866,7 @@ func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Reque
 		}
 		return nil, toConnectError(err)
 	}
+	purgeDeletedAgents(ctx, s.repo, wsID)
 	logger.Info("agent tombstoned", "workspace_id", wsID, "agent", agentName)
 	return connect.NewResponse(&agentsv1.DeleteAgentResponse{}), nil
 }
@@ -916,12 +937,11 @@ func (s *AgentServiceServer) InvokeAgent(ctx context.Context, req *connect.Reque
 	start := time.Now()
 	response, err := s.runnerSvc.Run(ctx, agentName, parts, req.Msg.GetModelOverride(), ctxInfo, nil, nil)
 	if err != nil {
-		logger.Error("agent invocation failed",
+		logFailure(ctx, "agent invocation failed", err,
 			"workspace_id", wsID,
 			"agent", agentName,
 			"session_id", sessionID,
 			"elapsed_ms", time.Since(start).Milliseconds(),
-			"err", err,
 		)
 		return nil, turnError(err)
 	}
@@ -1378,6 +1398,9 @@ func (s *AgentServiceServer) RestoreAgent(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("agent is not deleted; nothing to restore"))
 	}
+	if err := s.repo.RoomForAgent(ctx, wsID); err != nil { // as in CreateAgent
+		return nil, toConnectError(err)
+	}
 	agent, op, vErrs, err = coord.RunRestore(ctx, wsID, prev, req.Msg.GetOperationId())
 	if err != nil {
 		return nil, operationError(err, op)
@@ -1439,8 +1462,10 @@ func (s *AgentServiceServer) RetryAgentOperation(ctx context.Context, req *conne
 	if err != nil {
 		return nil, operationError(err, op)
 	}
+	created := op.GetType() == agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_CREATE && agent != nil
 	return connect.NewResponse(&agentsv1.RetryAgentOperationResponse{
 		Agent: agent, Operation: op, ValidationErrors: vErrs,
+		AgentIdReused: created && s.agentIDReused(ctx, wsID, agent.GetAgentId()),
 	}), nil
 }
 

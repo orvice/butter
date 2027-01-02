@@ -26,6 +26,7 @@ import (
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	"go.orx.me/apps/butter/internal/repo/workspace"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	linearruntime "go.orx.me/apps/butter/internal/runtime/linear"
 	"go.orx.me/apps/butter/internal/runtime/mem0memory"
@@ -37,10 +38,12 @@ import (
 	telegramruntime "go.orx.me/apps/butter/internal/runtime/telegram"
 	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/service"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/telegramapi"
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	"go.orx.me/apps/butter/internal/telegramsend"
 	"go.orx.me/apps/butter/internal/transport/connectx"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
 )
 
@@ -85,6 +88,7 @@ type Handlers struct {
 	tgProcessingSvcServer    *application.TelegramProcessingServiceServer
 	linearAppSvcServer       *application.LinearAppServiceServer
 	linearAdminSvcServer     *application.LinearAdminServiceServer
+	quotaSvcServer           *application.QuotaServiceServer
 	linearProcSvcServer      *application.LinearProcessingServiceServer
 	planeAppSvcServer        *application.PlaneAppServiceServer
 	planeReceiver            *planeReceiverHolder
@@ -258,15 +262,42 @@ func (h *Handlers) workspaceRepoFromHolder() workspace.Repository {
 	return repo
 }
 
+// runningIn counts the runs that go on now in one workspace, or in all if workspaceID
+// is empty.
+func runningIn(ctx context.Context, gate *admission.Gate, workspaces workspace.Repository, workspaceID string) (map[string]int64, error) {
+	ids := []string{workspaceID}
+	if workspaceID == "" {
+		all, err := workspaces.ListWorkspaces(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ids = ids[:0]
+		for _, ws := range all {
+			ids = append(ids, ws.GetId())
+		}
+	}
+	return gate.Running(ctx, ids)
+}
+
 // Wire connects the bootstrap result to the handlers.
 func (h *Handlers) Wire(result *BootstrapResult) {
 	if result == nil {
 		return
 	}
+	// What asks before a run whether the storage has room for its images.
+	var images *storagequota.Checker
+	if result.QuotaRepo != nil {
+		images = storagequota.New(result.QuotaRepo)
+	}
+	h.agentSvcServer.SetImageCheck(images)
+	h.sessionSvcServer.SetImageCheck(images)
+	h.aguiHandler.SetImageCheck(images)
 	if result.RunnerSvc != nil {
+		result.RunnerSvc.SetImageCheck(images)
 		h.a2aHandler.SetRunnerService(result.RunnerSvc)
 		h.openAIHandler.SetRunnerService(result.RunnerSvc)
 		h.aguiHandler.SetRunnerService(result.RunnerSvc)
+		h.aguiHandler.SetAdmission(result.Admission)
 		// Serialize AG-UI threads across Pods, record each run's state next
 		// to its thread lease, and keep each Detached Run's Run Log for its
 		// observers on any Pod (ADR-0016). Without Redis there is one
@@ -587,6 +618,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 				// Selections live in Redis rather than process memory: any Pod
 				// may handle the next message for the same destination, and a
 				// choice must outlive a restart.
+				orchestrator.SetImageCheck(images)
 				orchestrator.SetPreferenceStore(telegramruntime.NewRedisPreferenceStore(result.Redis))
 				// Media is downloaded on the worker immediately before
 				// invocation, so Redis never holds binary data.
@@ -705,6 +737,22 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	// Wire the Agent lifecycle Saga (issue #218): the durable operation store
 	// and the Git content seam (satisfied by the repo-binding service). Only
 	// when both are present does CreateAgent/DeleteAgent take the Saga path.
+	if result.QuotaRepo != nil {
+		h.configStore.Connect(result.QuotaRepo, result.AgentOperationRepo)
+		h.quotaSvcServer.SetRepos(result.QuotaRepo, result.WorkspaceRepo, map[agentsv1.QuotaResource]application.CountByWorkspace{
+			agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS:      h.configStore.CountAgents,
+			agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS: result.AutomationDefRepo.Count,
+			agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS:      result.SkillRepo.Count,
+			agentsv1.QuotaResource_QUOTA_RESOURCE_CONCURRENT_RUNS: func(ctx context.Context, workspaceID string) (map[string]int64, error) {
+				return runningIn(ctx, result.Admission, result.WorkspaceRepo, workspaceID)
+			},
+			agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY: func(ctx context.Context, workspaceID string) (map[string]int64, error) {
+				return result.InvocationRepo.CountStartedSince(ctx, workspaceID, time.Now().Add(-admission.Window))
+			},
+			agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: result.QuotaRepo.StorageUsed,
+		})
+		h.quotaSvcServer.SetStorage(result.AgentFileRepo, result.SkillRepo, result.SessionImages, h.sessionSvcServer)
+	}
 	if result.AgentOperationRepo != nil {
 		h.agentSvcServer.SetOperationRepo(result.AgentOperationRepo)
 	}
@@ -917,6 +965,9 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	linearAppConnectPath, linearAppConnectHandler := agentsv1connect.NewLinearAppServiceHandler(linearAppSvcServer, connectOpts...)
 	linearAdminSvcServer := application.NewLinearAdminServiceServer(nil)
 	linearAdminConnectPath, linearAdminConnectHandler := agentsv1connect.NewLinearAdminServiceHandler(linearAdminSvcServer, connectOpts...)
+	quotaSvcServer := application.NewQuotaServiceServer()
+	quotaConnectPath, quotaConnectHandler := agentsv1connect.NewQuotaServiceHandler(quotaSvcServer, connectOpts...)
+	quotaAdminConnectPath, quotaAdminConnectHandler := agentsv1connect.NewQuotaAdminServiceHandler(quotaSvcServer, connectOpts...)
 	linearProcSvcServer := application.NewLinearProcessingServiceServer(nil)
 	linearProcConnectPath, linearProcConnectHandler := agentsv1connect.NewLinearProcessingServiceHandler(linearProcSvcServer, connectOpts...)
 	planeAppSvcServer := application.NewPlaneAppServiceServer(nil)
@@ -967,6 +1018,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		tgProcessingSvcServer:    tgProcessingSvcServer,
 		linearAppSvcServer:       linearAppSvcServer,
 		linearAdminSvcServer:     linearAdminSvcServer,
+		quotaSvcServer:           quotaSvcServer,
 		linearProcSvcServer:      linearProcSvcServer,
 		planeAppSvcServer:        planeAppSvcServer,
 		planeReceiver:            &planeReceiverHolder{},
@@ -1033,6 +1085,8 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+tgProcessingConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgProcessingConnectHandler)))
 		r.Any("/api"+linearAppConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearAppConnectHandler)))
 		r.Any("/api"+linearAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearAdminConnectHandler)))
+		r.Any("/api"+quotaConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", quotaConnectHandler)))
+		r.Any("/api"+quotaAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", quotaAdminConnectHandler)))
 		r.Any("/api"+linearProcConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearProcConnectHandler)))
 		r.Any("/api"+planeAppConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", planeAppConnectHandler)))
 		r.Any("/api"+planeAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", planeAdminConnectHandler)))

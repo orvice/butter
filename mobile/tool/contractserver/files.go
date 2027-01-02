@@ -12,6 +12,7 @@ import (
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	agentfilememory "go.orx.me/apps/butter/internal/repo/agentfile/memory"
+	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	"go.orx.me/apps/butter/internal/testsupport/openaifake"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
 )
@@ -41,8 +42,10 @@ type fileBackends struct {
 	files *agentfilememory.Store
 }
 
-func newFileBackends() *fileBackends {
-	return &fileBackends{files: agentfilememory.New()}
+func newFileBackends(storage *quotamemory.Store) *fileBackends {
+	files := agentfilememory.New()
+	files.SetStorage(storage)
+	return &fileBackends{files: files}
 }
 
 // register mounts the production AgentFileService's ten procedures.

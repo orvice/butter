@@ -1,6 +1,7 @@
 import 'package:connectrpc/connect.dart';
 
 import '../gen/agents/v1/automation.pb.dart';
+import 'quota_errors.dart';
 
 enum AutomationOperation { load, create, update, delete, run, runs, steps }
 
@@ -56,7 +57,9 @@ String? describeAutomationFailure(
 }
 
 String automationFailureMessage(Object failure, AutomationOperation operation) {
-  final specific = describeAutomationFailure(failure, operation);
+  final specific =
+      describeQuotaFailure(failure) ??
+      describeAutomationFailure(failure, operation);
   if (specific != null) return specific;
   if (failure is ConnectException) {
     return switch (failure.code) {

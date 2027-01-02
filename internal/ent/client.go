@@ -46,6 +46,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/planeprogress"
 	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
+	"go.orx.me/apps/butter/internal/ent/purgedagentid"
+	"go.orx.me/apps/butter/internal/ent/quotalimit"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
@@ -140,6 +142,10 @@ type Client struct {
 	PlaneRunClaim *PlaneRunClaimClient
 	// PlatformSetting is the client for interacting with the PlatformSetting builders.
 	PlatformSetting *PlatformSettingClient
+	// PurgedAgentID is the client for interacting with the PurgedAgentID builders.
+	PurgedAgentID *PurgedAgentIDClient
+	// QuotaLimit is the client for interacting with the QuotaLimit builders.
+	QuotaLimit *QuotaLimitClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
 	RepoCacheFile *RepoCacheFileClient
 	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
@@ -228,6 +234,8 @@ func (c *Client) init() {
 	c.PlaneProgress = NewPlaneProgressClient(c.config)
 	c.PlaneRunClaim = NewPlaneRunClaimClient(c.config)
 	c.PlatformSetting = NewPlatformSettingClient(c.config)
+	c.PurgedAgentID = NewPurgedAgentIDClient(c.config)
+	c.QuotaLimit = NewQuotaLimitClient(c.config)
 	c.RepoCacheFile = NewRepoCacheFileClient(c.config)
 	c.RepoCacheSnapshot = NewRepoCacheSnapshotClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -374,6 +382,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PlaneProgress:            NewPlaneProgressClient(cfg),
 		PlaneRunClaim:            NewPlaneRunClaimClient(cfg),
 		PlatformSetting:          NewPlatformSettingClient(cfg),
+		PurgedAgentID:            NewPurgedAgentIDClient(cfg),
+		QuotaLimit:               NewQuotaLimitClient(cfg),
 		RepoCacheFile:            NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:        NewRepoCacheSnapshotClient(cfg),
 		Session:                  NewSessionClient(cfg),
@@ -447,6 +457,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PlaneProgress:            NewPlaneProgressClient(cfg),
 		PlaneRunClaim:            NewPlaneRunClaimClient(cfg),
 		PlatformSetting:          NewPlatformSettingClient(cfg),
+		PurgedAgentID:            NewPurgedAgentIDClient(cfg),
+		QuotaLimit:               NewQuotaLimitClient(cfg),
 		RepoCacheFile:            NewRepoCacheFileClient(cfg),
 		RepoCacheSnapshot:        NewRepoCacheSnapshotClient(cfg),
 		Session:                  NewSessionClient(cfg),
@@ -506,13 +518,13 @@ func (c *Client) Use(hooks ...Hook) {
 		c.LinearProcessingRecord, c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey,
 		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
 		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
-		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
-		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
-		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
-		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
-		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.PlatformSetting, c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile,
+		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
+		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
+		c.TelegramProcessingRecord, c.User, c.WorkStationAccount, c.WorkStationBudget,
+		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
 	}
@@ -529,13 +541,13 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.LinearProcessingRecord, c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey,
 		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
 		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
-		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
-		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
-		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
-		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
-		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.PlatformSetting, c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile,
+		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
+		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
+		c.TelegramProcessingRecord, c.User, c.WorkStationAccount, c.WorkStationBudget,
+		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -606,6 +618,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PlaneRunClaim.mutate(ctx, m)
 	case *PlatformSettingMutation:
 		return c.PlatformSetting.mutate(ctx, m)
+	case *PurgedAgentIDMutation:
+		return c.PurgedAgentID.mutate(ctx, m)
+	case *QuotaLimitMutation:
+		return c.QuotaLimit.mutate(ctx, m)
 	case *RepoCacheFileMutation:
 		return c.RepoCacheFile.mutate(ctx, m)
 	case *RepoCacheSnapshotMutation:
@@ -4940,6 +4956,272 @@ func (c *PlatformSettingClient) mutate(ctx context.Context, m *PlatformSettingMu
 	}
 }
 
+// PurgedAgentIDClient is a client for the PurgedAgentID schema.
+type PurgedAgentIDClient struct {
+	config
+}
+
+// NewPurgedAgentIDClient returns a client for the PurgedAgentID from the given config.
+func NewPurgedAgentIDClient(c config) *PurgedAgentIDClient {
+	return &PurgedAgentIDClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `purgedagentid.Hooks(f(g(h())))`.
+func (c *PurgedAgentIDClient) Use(hooks ...Hook) {
+	c.hooks.PurgedAgentID = append(c.hooks.PurgedAgentID, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `purgedagentid.Intercept(f(g(h())))`.
+func (c *PurgedAgentIDClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PurgedAgentID = append(c.inters.PurgedAgentID, interceptors...)
+}
+
+// Create returns a builder for creating a PurgedAgentID entity.
+func (c *PurgedAgentIDClient) Create() *PurgedAgentIDCreate {
+	mutation := newPurgedAgentIDMutation(c.config, OpCreate)
+	return &PurgedAgentIDCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PurgedAgentID entities.
+func (c *PurgedAgentIDClient) CreateBulk(builders ...*PurgedAgentIDCreate) *PurgedAgentIDCreateBulk {
+	return &PurgedAgentIDCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PurgedAgentIDClient) MapCreateBulk(slice any, setFunc func(*PurgedAgentIDCreate, int)) *PurgedAgentIDCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PurgedAgentIDCreateBulk{err: fmt.Errorf("calling to PurgedAgentIDClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PurgedAgentIDCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PurgedAgentIDCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PurgedAgentID.
+func (c *PurgedAgentIDClient) Update() *PurgedAgentIDUpdate {
+	mutation := newPurgedAgentIDMutation(c.config, OpUpdate)
+	return &PurgedAgentIDUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PurgedAgentIDClient) UpdateOne(_m *PurgedAgentID) *PurgedAgentIDUpdateOne {
+	mutation := newPurgedAgentIDMutation(c.config, OpUpdateOne, withPurgedAgentID(_m))
+	return &PurgedAgentIDUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PurgedAgentIDClient) UpdateOneID(id int) *PurgedAgentIDUpdateOne {
+	mutation := newPurgedAgentIDMutation(c.config, OpUpdateOne, withPurgedAgentIDID(id))
+	return &PurgedAgentIDUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PurgedAgentID.
+func (c *PurgedAgentIDClient) Delete() *PurgedAgentIDDelete {
+	mutation := newPurgedAgentIDMutation(c.config, OpDelete)
+	return &PurgedAgentIDDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PurgedAgentIDClient) DeleteOne(_m *PurgedAgentID) *PurgedAgentIDDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PurgedAgentIDClient) DeleteOneID(id int) *PurgedAgentIDDeleteOne {
+	builder := c.Delete().Where(purgedagentid.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PurgedAgentIDDeleteOne{builder}
+}
+
+// Query returns a query builder for PurgedAgentID.
+func (c *PurgedAgentIDClient) Query() *PurgedAgentIDQuery {
+	return &PurgedAgentIDQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePurgedAgentID},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PurgedAgentID entity by its id.
+func (c *PurgedAgentIDClient) Get(ctx context.Context, id int) (*PurgedAgentID, error) {
+	return c.Query().Where(purgedagentid.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PurgedAgentIDClient) GetX(ctx context.Context, id int) *PurgedAgentID {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PurgedAgentIDClient) Hooks() []Hook {
+	return c.hooks.PurgedAgentID
+}
+
+// Interceptors returns the client interceptors.
+func (c *PurgedAgentIDClient) Interceptors() []Interceptor {
+	return c.inters.PurgedAgentID
+}
+
+func (c *PurgedAgentIDClient) mutate(ctx context.Context, m *PurgedAgentIDMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PurgedAgentIDCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PurgedAgentIDUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PurgedAgentIDUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PurgedAgentIDDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PurgedAgentID mutation op: %q", m.Op())
+	}
+}
+
+// QuotaLimitClient is a client for the QuotaLimit schema.
+type QuotaLimitClient struct {
+	config
+}
+
+// NewQuotaLimitClient returns a client for the QuotaLimit from the given config.
+func NewQuotaLimitClient(c config) *QuotaLimitClient {
+	return &QuotaLimitClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `quotalimit.Hooks(f(g(h())))`.
+func (c *QuotaLimitClient) Use(hooks ...Hook) {
+	c.hooks.QuotaLimit = append(c.hooks.QuotaLimit, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `quotalimit.Intercept(f(g(h())))`.
+func (c *QuotaLimitClient) Intercept(interceptors ...Interceptor) {
+	c.inters.QuotaLimit = append(c.inters.QuotaLimit, interceptors...)
+}
+
+// Create returns a builder for creating a QuotaLimit entity.
+func (c *QuotaLimitClient) Create() *QuotaLimitCreate {
+	mutation := newQuotaLimitMutation(c.config, OpCreate)
+	return &QuotaLimitCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of QuotaLimit entities.
+func (c *QuotaLimitClient) CreateBulk(builders ...*QuotaLimitCreate) *QuotaLimitCreateBulk {
+	return &QuotaLimitCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *QuotaLimitClient) MapCreateBulk(slice any, setFunc func(*QuotaLimitCreate, int)) *QuotaLimitCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &QuotaLimitCreateBulk{err: fmt.Errorf("calling to QuotaLimitClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*QuotaLimitCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &QuotaLimitCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for QuotaLimit.
+func (c *QuotaLimitClient) Update() *QuotaLimitUpdate {
+	mutation := newQuotaLimitMutation(c.config, OpUpdate)
+	return &QuotaLimitUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *QuotaLimitClient) UpdateOne(_m *QuotaLimit) *QuotaLimitUpdateOne {
+	mutation := newQuotaLimitMutation(c.config, OpUpdateOne, withQuotaLimit(_m))
+	return &QuotaLimitUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *QuotaLimitClient) UpdateOneID(id int) *QuotaLimitUpdateOne {
+	mutation := newQuotaLimitMutation(c.config, OpUpdateOne, withQuotaLimitID(id))
+	return &QuotaLimitUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for QuotaLimit.
+func (c *QuotaLimitClient) Delete() *QuotaLimitDelete {
+	mutation := newQuotaLimitMutation(c.config, OpDelete)
+	return &QuotaLimitDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *QuotaLimitClient) DeleteOne(_m *QuotaLimit) *QuotaLimitDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *QuotaLimitClient) DeleteOneID(id int) *QuotaLimitDeleteOne {
+	builder := c.Delete().Where(quotalimit.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &QuotaLimitDeleteOne{builder}
+}
+
+// Query returns a query builder for QuotaLimit.
+func (c *QuotaLimitClient) Query() *QuotaLimitQuery {
+	return &QuotaLimitQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeQuotaLimit},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a QuotaLimit entity by its id.
+func (c *QuotaLimitClient) Get(ctx context.Context, id int) (*QuotaLimit, error) {
+	return c.Query().Where(quotalimit.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *QuotaLimitClient) GetX(ctx context.Context, id int) *QuotaLimit {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *QuotaLimitClient) Hooks() []Hook {
+	return c.hooks.QuotaLimit
+}
+
+// Interceptors returns the client interceptors.
+func (c *QuotaLimitClient) Interceptors() []Interceptor {
+	return c.inters.QuotaLimit
+}
+
+func (c *QuotaLimitClient) mutate(ctx context.Context, m *QuotaLimitMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&QuotaLimitCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&QuotaLimitUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&QuotaLimitUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&QuotaLimitDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown QuotaLimit mutation op: %q", m.Op())
+	}
+}
+
 // RepoCacheFileClient is a client for the RepoCacheFile schema.
 type RepoCacheFileClient struct {
 	config
@@ -8200,12 +8482,12 @@ type (
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
 		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
 		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
-		PlaneProgress, PlaneRunClaim, PlatformSetting, RepoCacheFile,
-		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		TelegramChannel, TelegramDestination, TelegramProcessingRecord, User,
-		WorkStationAccount, WorkStationBudget, WorkStationConnection, WorkStationHost,
-		WorkStationObservation, WorkStationScope, WorkStationSnapshot, Workspace,
-		WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
+		PlaneProgress, PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit,
+		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
+		SkillResource, TelegramChannel, TelegramDestination, TelegramProcessingRecord,
+		User, WorkStationAccount, WorkStationBudget, WorkStationConnection,
+		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
+		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
 		WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
@@ -8215,12 +8497,12 @@ type (
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
 		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
 		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
-		PlaneProgress, PlaneRunClaim, PlatformSetting, RepoCacheFile,
-		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		TelegramChannel, TelegramDestination, TelegramProcessingRecord, User,
-		WorkStationAccount, WorkStationBudget, WorkStationConnection, WorkStationHost,
-		WorkStationObservation, WorkStationScope, WorkStationSnapshot, Workspace,
-		WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
+		PlaneProgress, PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit,
+		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
+		SkillResource, TelegramChannel, TelegramDestination, TelegramProcessingRecord,
+		User, WorkStationAccount, WorkStationBudget, WorkStationConnection,
+		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
+		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
 		WorkspaceRepoBinding []ent.Interceptor
 	}
 )

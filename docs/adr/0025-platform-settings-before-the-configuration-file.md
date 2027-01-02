@@ -1,4 +1,4 @@
-# ADR-0024: What an admin sets in the dashboard comes before the configuration file
+# ADR-0025: What an admin sets in the dashboard comes before the configuration file
 
 - Status: Accepted
 - Date: 2027-01-02

@@ -1,6 +1,6 @@
 import type { Message } from '@ag-ui/client'
 import { runMessages } from './a2ui/agent'
-import { STOPPED_CODE, type RunErrorEvent } from './errors'
+import { QUOTA_CODE, STOPPED_CODE, type RunErrorEvent } from './errors'
 import type {
   HistoryContentPart,
   HistoryMessage,
@@ -25,6 +25,8 @@ import type {
 export interface TurnInput {
   text: string
   images: TurnImage[]
+  // interruptId is the question that the text answered with its own button.
+  interruptId?: string
 }
 
 // TurnImage is one image of a turn: its bytes in base64, as an image part's
@@ -34,11 +36,11 @@ export interface TurnImage {
   data: string
 }
 
-// LastRun is the thread's last run when it failed or was stopped, as its
-// notice shows it.
+// LastRun is the thread's last run when it failed, was stopped, or was
+// refused because of a limit of the workspace, as its notice shows it.
 export interface LastRun {
-  status: 'failed' | 'stopped'
-  // error is why a failed run ended, as the server reported it.
+  status: 'failed' | 'stopped' | 'refused'
+  // error is why a run failed or was refused, as the server reported it.
   error: string
   input: TurnInput
 }
@@ -75,6 +77,23 @@ export function runInput(run: {
   return turnInput(message.content)
 }
 
+// refusedInput is what a run that a limit refused had sent. The server kept
+// nothing of it, so unlike runInput it has the text that answered a question.
+// A form still holds what was entered in it.
+export function refusedInput(run: {
+  messages: readonly Message[]
+  resume?: ReadonlyArray<{
+    status: string
+    interruptId?: string
+    payload?: unknown
+  }>
+}): TurnInput {
+  const answer = run.resume?.find((entry) => entry.status === 'resolved')
+  return typeof answer?.payload === 'string'
+    ? { text: answer.payload, images: [], interruptId: answer.interruptId }
+    : runInput(run)
+}
+
 // runningInput is the turn the run in flight started from, as a read of the
 // thread during the run has it (docs/api.md "Reads during a run"): the read
 // ends with that turn. A user turn is its text and its images; a run that
@@ -88,7 +107,8 @@ export function runningInput(history: ThreadHistory): TurnInput {
 }
 
 // lastRunOfRunError is the last run a RUN_ERROR reports, given the input its
-// run sent: stopped when it carries the stop code, failed otherwise. The
+// run sent: stopped when it carries the stop code, refused when it carries
+// that of a limit, failed otherwise. The
 // client's own abort ends nothing but the page's view of the run, and gives
 // none.
 export function lastRunOfRunError(
@@ -98,7 +118,8 @@ export function lastRunOfRunError(
   if (event.code === ABORT_CODE) return null
   if (event.code === STOPPED_CODE)
     return { status: 'stopped', error: '', input }
-  return { status: 'failed', error: event.message ?? '', input }
+  const status = event.code === QUOTA_CODE ? 'refused' : 'failed'
+  return { status, error: event.message ?? '', input }
 }
 
 // lastRunOfStop is the last run this page's Stop ended, given the input it

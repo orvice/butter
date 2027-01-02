@@ -23,6 +23,8 @@ type AgentOperation struct {
 	WorkspaceID string `json:"workspace_id,omitempty"`
 	// OperationID holds the value of the "operation_id" field.
 	OperationID string `json:"operation_id,omitempty"`
+	// AgentID holds the value of the "agent_id" field.
+	AgentID string `json:"agent_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status int32 `json:"status,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -45,7 +47,7 @@ func (*AgentOperation) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case agentoperation.FieldID, agentoperation.FieldStatus:
 			values[i] = new(sql.NullInt64)
-		case agentoperation.FieldWorkspaceID, agentoperation.FieldOperationID, agentoperation.FieldLeaseToken:
+		case agentoperation.FieldWorkspaceID, agentoperation.FieldOperationID, agentoperation.FieldAgentID, agentoperation.FieldLeaseToken:
 			values[i] = new(sql.NullString)
 		case agentoperation.FieldCreatedAt, agentoperation.FieldLeaseExpiresAt:
 			values[i] = new(sql.NullTime)
@@ -81,6 +83,12 @@ func (_m *AgentOperation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field operation_id", values[i])
 			} else if value.Valid {
 				_m.OperationID = value.String
+			}
+		case agentoperation.FieldAgentID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field agent_id", values[i])
+			} else if value.Valid {
+				_m.AgentID = value.String
 			}
 		case agentoperation.FieldStatus:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -156,6 +164,9 @@ func (_m *AgentOperation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("operation_id=")
 	builder.WriteString(_m.OperationID)
+	builder.WriteString(", ")
+	builder.WriteString("agent_id=")
+	builder.WriteString(_m.AgentID)
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))

@@ -1,4 +1,5 @@
 import { useAui, useAuiState } from '@assistant-ui/react'
+import { useAgUiInterrupts } from '@assistant-ui/react-ag-ui'
 import { RunNotice } from '@/components/chat/run-notice'
 import { restoreInput, type LastRun } from './last-run'
 
@@ -10,9 +11,14 @@ import { restoreInput, type LastRun } from './last-run'
 export function LastRunNotice({ lastRun }: { lastRun: LastRun | null }) {
   const aui = useAui()
   const running = useAuiState((s) => s.thread.isRunning)
+  const [oldest] = useAgUiInterrupts()
   if (!lastRun || running) return null
   const { input } = lastRun
-  const restorable = input.text.trim() !== '' || input.images.length > 0
+  // A message from the composer answers the oldest open question, so an answer
+  // to another one is only quoted.
+  const restorable =
+    (input.text.trim() !== '' || input.images.length > 0) &&
+    (!input.interruptId || !oldest || oldest.id === input.interruptId)
   return (
     <RunNotice
       notice={{

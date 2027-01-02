@@ -1,6 +1,6 @@
 // Package signin knows how people may sign in to this deployment: how long a
 // sign-in lasts, which OAuth providers there are, and who may create an account
-// through them (ADR-0024).
+// through them (ADR-0025).
 //
 // What a global admin set in the dashboard comes first. Where they set nothing,
 // the `auth` section of the configuration file applies. Settings asks the

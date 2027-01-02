@@ -94,6 +94,9 @@ type Repository interface {
 	// [start, end), together with the subset that ended in
 	// INVOCATION_STATUS_FAILED. Drives the dashboard Activity metric cards.
 	CountByTimeRange(ctx context.Context, start, end time.Time) (total int64, failed int64, err error)
+	// CountStartedSince returns how many invocations each workspace has that
+	// started after since. An empty workspaceID counts those of every workspace.
+	CountStartedSince(ctx context.Context, workspaceID string, since time.Time) (map[string]int64, error)
 	// ActiveOwners returns the owner stamps carried by QUEUED and RUNNING
 	// records, each once. Records without a stamp are left out.
 	ActiveOwners(ctx context.Context) ([]string, error)

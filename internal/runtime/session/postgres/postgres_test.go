@@ -14,6 +14,8 @@ import (
 
 	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	"go.orx.me/apps/butter/internal/runtime/session/postgres"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
@@ -27,6 +29,13 @@ func newStore(t *testing.T) *postgres.Store {
 
 func TestStoreConformance(t *testing.T) {
 	storetest.Run(t, func(t *testing.T) sessionstore.Store { return newStore(t) })
+}
+
+func TestStorage(t *testing.T) {
+	storetest.RunStorage(t, func(t *testing.T) (sessionstore.Store, quota.Repository) {
+		client, _ := pgtest.New(t)
+		return postgres.New(client, objectstore.NewMemory()), quotapostgres.New(client)
+	})
 }
 
 func say(text string) *session.Event {

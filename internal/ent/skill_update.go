@@ -43,6 +43,27 @@ func (_u *SkillUpdate) AppendSpec(v jsontext.Value) *SkillUpdate {
 	return _u
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (_u *SkillUpdate) SetSizeBytes(v int64) *SkillUpdate {
+	_u.mutation.ResetSizeBytes()
+	_u.mutation.SetSizeBytes(v)
+	return _u
+}
+
+// SetNillableSizeBytes sets the "size_bytes" field if the given value is not nil.
+func (_u *SkillUpdate) SetNillableSizeBytes(v *int64) *SkillUpdate {
+	if v != nil {
+		_u.SetSizeBytes(*v)
+	}
+	return _u
+}
+
+// AddSizeBytes adds value to the "size_bytes" field.
+func (_u *SkillUpdate) AddSizeBytes(v int64) *SkillUpdate {
+	_u.mutation.AddSizeBytes(v)
+	return _u
+}
+
 // AddResourceIDs adds the "resources" edge to the SkillResource entity by IDs.
 func (_u *SkillUpdate) AddResourceIDs(ids ...int) *SkillUpdate {
 	_u.mutation.AddResourceIDs(ids...)
@@ -134,6 +155,12 @@ func (_u *SkillUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			sqljson.Append(u, skill.FieldSpec, value)
 		})
 	}
+	if value, ok := _u.mutation.SizeBytes(); ok {
+		_spec.SetField(skill.FieldSizeBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSizeBytes(); ok {
+		_spec.AddField(skill.FieldSizeBytes, field.TypeInt64, value)
+	}
 	if _u.mutation.ResourcesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -210,6 +237,27 @@ func (_u *SkillUpdateOne) SetSpec(v jsontext.Value) *SkillUpdateOne {
 // AppendSpec appends value to the "spec" field.
 func (_u *SkillUpdateOne) AppendSpec(v jsontext.Value) *SkillUpdateOne {
 	_u.mutation.AppendSpec(v)
+	return _u
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (_u *SkillUpdateOne) SetSizeBytes(v int64) *SkillUpdateOne {
+	_u.mutation.ResetSizeBytes()
+	_u.mutation.SetSizeBytes(v)
+	return _u
+}
+
+// SetNillableSizeBytes sets the "size_bytes" field if the given value is not nil.
+func (_u *SkillUpdateOne) SetNillableSizeBytes(v *int64) *SkillUpdateOne {
+	if v != nil {
+		_u.SetSizeBytes(*v)
+	}
+	return _u
+}
+
+// AddSizeBytes adds value to the "size_bytes" field.
+func (_u *SkillUpdateOne) AddSizeBytes(v int64) *SkillUpdateOne {
+	_u.mutation.AddSizeBytes(v)
 	return _u
 }
 
@@ -333,6 +381,12 @@ func (_u *SkillUpdateOne) sqlSave(ctx context.Context) (_node *Skill, err error)
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, skill.FieldSpec, value)
 		})
+	}
+	if value, ok := _u.mutation.SizeBytes(); ok {
+		_spec.SetField(skill.FieldSizeBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSizeBytes(); ok {
+		_spec.AddField(skill.FieldSizeBytes, field.TypeInt64, value)
 	}
 	if _u.mutation.ResourcesCleared() {
 		edge := &sqlgraph.EdgeSpec{

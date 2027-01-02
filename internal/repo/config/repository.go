@@ -33,7 +33,8 @@ type AgentRepository interface {
 
 	// CreateAgent inserts a new agent. The agent must carry a non-empty
 	// agent_id; a duplicate agent_id or runtime name within the workspace
-	// returns ErrAlreadyExists.
+	// returns ErrAlreadyExists, and otherwise a workspace with as many agents
+	// as it may have a *quota.ExceededError.
 	CreateAgent(ctx context.Context, workspaceID string, agent *agentsv1.Agent) (*agentsv1.Agent, error)
 
 	// UpdateAgent replaces the agent identified by agent.agent_id.
@@ -49,9 +50,43 @@ type AgentRepository interface {
 	// bumped version.
 	UpdateAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error)
 
+	// RestoreAgentCAS is UpdateAgentCAS for a deleted agent that comes back. It
+	// counts again, so this also returns a *quota.ExceededError. Undoing a
+	// deletion that failed is not limited and goes through UpdateAgentCAS.
+	RestoreAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error)
+
 	// ListAgentsAcrossWorkspaces returns agents from every workspace, used by
 	// the runtime to (re)build runners across all configured tenants.
 	ListAgentsAcrossWorkspaces(ctx context.Context) ([]*agentsv1.Agent, error)
+
+	// RoomForAgent returns the error with which CreateAgent and RestoreAgentCAS
+	// would refuse one more agent now. It is for before work that would have to be
+	// undone; they check again.
+	RoomForAgent(ctx context.Context, workspaceID string) error
+
+	// CountAgents returns how many agents each workspace has, without the
+	// deleted ones. An empty workspaceID counts those of every workspace.
+	CountAgents(ctx context.Context, workspaceID string) (map[string]int64, error)
+
+	// PurgeDeletedAgents deletes the agents of a workspace with the lifecycle
+	// status DELETED for good, except for the DeletedAgentsKept that were deleted
+	// last, and returns their IDs. Their operations go with them, all or nothing:
+	// they hold the configuration, and retrying one would act on a new agent with
+	// the same ID. Only the IDs are kept. If there are very many it deletes some,
+	// and the next call goes on.
+	PurgeDeletedAgents(ctx context.Context, workspaceID string) ([]string, error)
+
+	// AgentIDPurged reports whether PurgeDeletedAgents ever deleted an agent
+	// with this ID.
+	AgentIDPurged(ctx context.Context, workspaceID, agentID string) (bool, error)
+}
+
+// DeletedAgentsKept is how many deleted agents a workspace can still restore.
+const DeletedAgentsKept = 50
+
+// IsDeleted reports whether the agent is a tombstone.
+func IsDeleted(agent *agentsv1.Agent) bool {
+	return agent.GetLifecycleStatus() == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED
 }
 
 // MCPServerRepository defines CRUD operations for MCPServer configurations.

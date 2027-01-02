@@ -8,6 +8,7 @@ import {
   lastRunOfRunError,
   lastRunOfStop,
   recordedText,
+  refusedInput,
   restoreInput,
   runInput,
   runningInput,
@@ -182,6 +183,37 @@ describe('runningInput', () => {
   })
 })
 
+describe('refusedInput', () => {
+  const messages = [user([text('It is 2.4.1'), image()])]
+
+  it('is the turn the run sent, like that of any other run', () => {
+    const turn = {
+      text: 'It is 2.4.1',
+      images: [{ mimeType: 'image/png', data: PNG }],
+    }
+    expect(refusedInput({ messages })).toEqual(turn)
+    const resume = [{ status: 'cancelled' }]
+    expect(refusedInput({ messages, resume })).toEqual(turn)
+  })
+
+  it('is the text that answered a question', () => {
+    const resume = [
+      { status: 'resolved', interruptId: 'int-1', payload: '2.4.1' },
+      { status: 'cancelled' },
+    ]
+    expect(refusedInput({ messages, resume })).toEqual({
+      text: '2.4.1',
+      images: [],
+      interruptId: 'int-1',
+    })
+  })
+
+  it('is nothing for a form, which still holds what was entered', () => {
+    const resume = [{ status: 'resolved', payload: { butterForm: {} } }]
+    expect(refusedInput({ messages, resume })).toEqual(NO_INPUT)
+  })
+})
+
 const input: TurnInput = { text: 'plan the trip', images: [] }
 
 describe('lastRunOfRunError', () => {
@@ -202,6 +234,13 @@ describe('lastRunOfRunError', () => {
     expect(
       lastRunOfRunError({ message: 'stopped by user', code: 'stopped' }, input)
     ).toEqual({ status: 'stopped', error: '', input })
+  })
+
+  it('is a refused run when the RUN_ERROR carries the code of a limit', () => {
+    const message = 'limit reached: at most 5 agent runs at the same time'
+    expect(
+      lastRunOfRunError({ message, code: 'quota_exceeded' }, input)
+    ).toEqual({ status: 'refused', error: message, input })
   })
 
   it('is nothing for the abort that only detaches the page', () => {

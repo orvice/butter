@@ -50,7 +50,7 @@ func (s *Store) Create(ctx context.Context, workspaceID string, op *agentsv1.Age
 		return err
 	}
 	err = s.client.AgentOperation.Create().
-		SetWorkspaceID(workspaceID).SetOperationID(op.GetId()).SetStatus(int32(op.GetStatus())).
+		SetWorkspaceID(workspaceID).SetOperationID(op.GetId()).SetAgentID(op.GetAgentId()).SetStatus(int32(op.GetStatus())).
 		SetCreatedAt(op.GetCreatedAt().AsTime()).SetSpec(spec).
 		Exec(ctx)
 	if _, dup := postgres.UniqueViolation(err); dup {

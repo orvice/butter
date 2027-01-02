@@ -9,6 +9,7 @@ import {
   sse,
   threadInURL,
 } from './support/agui'
+import { fulfillConnectError } from './support/connect'
 
 // The sidebar lists the caller's threads in the selected workspace, across
 // agents: the `agui` sessions whose A2UI binding is for this workspace. It is
@@ -279,6 +280,26 @@ test.describe('Threads in the sidebar', () => {
     expect(fixture.sessionCalls.renames).toEqual([
       { sessionId: 'agui-t-trip', appName: 'agui', title: 'Kyoto trip' },
     ])
+  })
+
+  test('a thread that cannot be deleted stays, with one error', async ({
+    page,
+  }) => {
+    await setupAGUI(page, { runs: [], sessions: [trip()], agentIcons: ICONS })
+    await page.route('**/agents.v1.SessionService/DeleteSession', (route) =>
+      fulfillConnectError(route, 'unavailable', 'the thread is busy')
+    )
+    await page.goto('/chat?thread=t-trip', { waitUntil: 'networkidle' })
+    await threadAction(page, 'Trip plan', 'Delete')
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete' })
+      .click()
+    await expect(page.locator('[data-sonner-toast]')).toHaveText([
+      'the thread is busy',
+    ])
+    await expect(threadRow(page, 'Trip plan')).toBeVisible()
+    await expect(page).toHaveURL(/\/chat\?thread=t-trip$/)
   })
 
   test('deleting another thread keeps the open one; deleting the open one lands on a new-chat draft', async ({

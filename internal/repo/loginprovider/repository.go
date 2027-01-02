@@ -1,5 +1,5 @@
 // Package loginprovider stores the OAuth providers that a global admin set up
-// for signing in (ADR-0024). Those of the configuration file are not in here;
+// for signing in (ADR-0025). Those of the configuration file are not in here;
 // internal/auth/signin puts the two together.
 //
 // The client secret is not in the public model. It gets here sealed by the

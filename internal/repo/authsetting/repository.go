@@ -1,5 +1,5 @@
 // Package authsetting stores the settings for signing in that a global admin
-// made in the dashboard (ADR-0024). They belong to the whole deployment, not to
+// made in the dashboard (ADR-0025). They belong to the whole deployment, not to
 // a workspace. What is unset in them comes from the configuration file, which
 // internal/auth/signin knows; this package does not.
 package authsetting

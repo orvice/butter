@@ -26,6 +26,8 @@ abstract final class AgentService {
     agentsv1agent_service.GetAgentResponse.new,
   );
 
+  /// resource_exhausted with a QuotaExceeded detail when the workspace has as many
+  /// agents as it may. RestoreAgent and RetryAgentOperation are limited, too.
   static const createAgent = connect.Spec(
     '/$name/CreateAgent',
     connect.StreamType.unary,

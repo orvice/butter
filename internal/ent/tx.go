@@ -76,6 +76,10 @@ type Tx struct {
 	PlaneRunClaim *PlaneRunClaimClient
 	// PlatformSetting is the client for interacting with the PlatformSetting builders.
 	PlatformSetting *PlatformSettingClient
+	// PurgedAgentID is the client for interacting with the PurgedAgentID builders.
+	PurgedAgentID *PurgedAgentIDClient
+	// QuotaLimit is the client for interacting with the QuotaLimit builders.
+	QuotaLimit *QuotaLimitClient
 	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
 	RepoCacheFile *RepoCacheFileClient
 	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
@@ -284,6 +288,8 @@ func (tx *Tx) init() {
 	tx.PlaneProgress = NewPlaneProgressClient(tx.config)
 	tx.PlaneRunClaim = NewPlaneRunClaimClient(tx.config)
 	tx.PlatformSetting = NewPlatformSettingClient(tx.config)
+	tx.PurgedAgentID = NewPurgedAgentIDClient(tx.config)
+	tx.QuotaLimit = NewQuotaLimitClient(tx.config)
 	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
 	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)

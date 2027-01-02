@@ -7,7 +7,12 @@ Butter 是基于 Butterfly 框架的 Agent 服务，核心使命是把多种入�
 ## 0. Workspace 多租户
 
 - **Workspace 实体**：所有 Agent / Channel / MCP Server / Remote Agent / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run / Workspace Memory Config 必须归属一个 workspace。`WorkspaceService` 暴露 workspace 与成员（`owner` / `admin` / `member`）的 CRUD。删除 workspace 会立即删掉其中的全部数据（包括 S3 里的内容）和凭证，无法恢复；只有 owner 和全局管理员可以删除，Dashboard 要求输入名称确认。mem0 里的记忆、Git 仓库里的内容等外部数据不受影响。
-- **加入 workspace**：任何登录用户都可以创建 workspace（没有 workspace 时的引导页，或侧边栏切换菜单里的 New workspace），创建者为 `owner`。`owner` 按准确的用户名添加成员，对方的用户名显示在其 Profile 页；用户列表仍只对全局管理员开放。
+- **加入 workspace**：任何登录用户都可以创建 workspace，API Token 不行（没有 workspace 时的引导页，或侧边栏切换菜单里的 New workspace），创建者为 `owner`。`owner` 按准确的用户名添加成员，对方的用户名显示在其 Profile 页；用户列表仍只对全局管理员开放。
+- **配额**（ADR-0024）：全局管理员可以限制每个用户创建的 workspace 数，以及每个 workspace 的 Agent、自动化和 Skill 数、同时运行数、24 小时内的运行次数和存储空间；默认都不限。分全局上限和单个 workspace 的上限，后者优先，改了马上生效。达到上限后只拒绝新的操作（恢复已删除的 Agent 也算新建），已有内容不受影响，正在运行的不会中断。workspace 算在创建者头上，删除后还占名额 24 小时；别的 owner 把创建者移出或降级后不再占他的名额，自己退出或降级则仍占；全局管理员不受这一项限制。
+  - **运行**：每条消息、每次回答暂停的流程、自动化步骤的每次尝试各算一次运行。次数用完后仍可以回答已经暂停的流程。同一个会话里排队的消息只占一个名额。Redis 连不上时不限制。
+  - **各入口**：Chat 在对话里说明原因并可以恢复输入；Telegram、Linear 和 Plane 在原对话里回复原因，消息不会排队也不会自动重跑；自动化在并发满时最多等 10 分钟，再记为失败。
+  - **存储空间**：计入 Agent 文件保留的版本（每个文件最近 20 个，更早的自动删除）、Skill 的文件和会话里超过 16 KiB 的图片，不计文字和头像。满了以后不能再保存文件和发送图片；模型和工具新生成的图片不再保存，历史里改为一句说明，对话照常进行。
+  - **Dashboard**：Manage → Usage（所有成员）看每一项的已用量、上限和存储明细，并可以在这里删除 Skill；Manage → Administration → Quotas（全局管理员）改全局上限和单个 workspace 的上限，调低前会列出已经超过的 workspace。手机 App 没有这两页，但被拒绝时会说明哪一项满了。
 - **请求级别 workspace 选择**：客户端通过 `X-Workspace-ID` HTTP 头选择活跃 workspace；`AuthMiddleware` 校验该用户是 workspace 成员（全局 `admin` 角色旁路）。workspace-scoped RPC 缺失 header 时返回 `failed_precondition`；`AuthService` / `WorkspaceService` / `DashboardService` 不需要该 header，`DaemonService` 的配置、credential 签发、在线 daemon / task 查询需要 workspace，daemon 原生 gRPC `Connect` 由 daemon credential 自带 workspace。`SessionService.ReplySession` 建议带 header 以便 runner 在正确 workspace 解析 agent。
 - **登录返回 workspace 列表**：`AuthService.Login` 在响应中带 `workspaces`，dashboard 登录后弹 workspace 选择器，把选中的 workspace 写入后续请求头。
 - **API token 自带 workspace**：`CreateAPIToken` 时记录创建上下文的 workspace；用 API token 鉴权时直接绑定到 token 的 workspace，忽略 header。
@@ -247,6 +252,7 @@ Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token
 
 - `AgentService`：Agent 配置 CRUD（含 `page_size`/`page_token` 分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，以及 Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation` 和只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC `AssignAgentID` / `GetMigrationReadiness` / `MigrateAgentsV2` 已退役，恒返回 `Unimplemented`）。旧 Chat 的异步 Invocation API（`SubmitAgentInvocation` / `WatchAgentInvocation` 与 `asyncrun`）已在 #410 移除，属破坏性变更、没有弃用期，仍调用它们的客户端得到 `unimplemented`；`GetAgentInvocation` 只按 ID 查询。Get/Cancel 校验 Workspace 与 private Session owner。interactive 调用以 `agent_id` 为**唯一引用**（必填，缺失 InvalidArgument，未知直接 NotFound，不回退 name）。
 - `MCPServerService`：共享 MCP Server CRUD + `GetMCPServerStatus`（live 探活）+ `ListMCPTools`（聚合工具列表）+ `StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`（MCP OAuth2 授权流程）。已保存的凭据只显示 `***`。
+- `QuotaService` / `QuotaAdminService`：用量查询；上限的查看和修改、各 workspace 的用量（仅全局管理员），见第 0 节。
 - `MCPGatewayService`：MCP Gateway 的 key（查询、创建、修改范围、吊销）和调用日志 `ListMCPGatewayCalls`，见 3.1。
 - `RemoteAgentService`：远程 Agent CRUD + `GetRemoteAgentStatus`（A2A `/.well-known/agent.json` 探测 / Daemon 注册表查找 / OpenCode HTTP `/global/health` 探测）。
 - `TelegramChannelService` / `TelegramDestinationService` / `TelegramAdminService` / `TelegramProcessingService`：Telegram 的配置、状态、投递与恢复。
@@ -488,7 +494,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
     allow: ["10.1.0.0/16", "192.168.1.5", "mem0.internal", "*.svc.cluster.local"]
   ```
   检查发生在每次建立连接时，所以域名解析变化、重定向、Agent Card 或 OAuth 元数据里给出的地址同样受限。部署在使用 fake-IP 的透明代理（如 Clash）之后时，所有域名都会解析成内网段，需要放行该网段（通常是 `198.18.0.0/15`）。
-- **登录设置**（ADR-0024）：全局管理员在「Manage → Workspace → Administration → Sign-in」（`/admin/sign-in`）设置谁可以通过 OAuth 注册、一次登录的有效时长，以及 GitHub / Google 登录。
+- **登录设置**（ADR-0025）：全局管理员在「Manage → Workspace → Administration → Sign-in」（`/admin/sign-in`）设置谁可以通过 OAuth 注册、一次登录的有效时长，以及 GitHub / Google 登录。
   - 每一项都是先看这里设置的值，没有设置才用 YAML 的 `auth.oauth_signup_emails` / `auth.session_ttl` / `auth.oauth_providers`；页面会显示 YAML 里的值，并可随时退回。名单设为空表示谁都不能注册，与“没有设置”不同。
   - 修改从下一次登录起在所有 Pod 生效，不用重启。已登录的人保留原来的有效期。
   - 一个登录方式一旦在这里保存，就整体替代 YAML 里的同名配置，关闭时也不会退回 YAML。client secret 加密保存，只写不读；只改其他字段时可以留空，换 client ID 时必须重新填写。

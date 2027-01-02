@@ -309,6 +309,10 @@ func (s *Store) CountByTimeRange(ctx context.Context, start, end time.Time) (tot
 	return total, failures, nil
 }
 
+func (s *Store) CountStartedSince(ctx context.Context, workspaceID string, since time.Time) (map[string]int64, error) {
+	return postgres.CountByWorkspace(ctx, s.client, "invocations", "started_at > $2", workspaceID, since)
+}
+
 func (s *Store) ActiveOwners(ctx context.Context) ([]string, error) {
 	owners, err := s.client.Invocation.Query().
 		Where(active(), entinvocation.OwnerNEQ("")).

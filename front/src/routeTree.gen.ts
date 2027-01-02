@@ -33,12 +33,14 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedRepoBindingRouteImport } from './routes/_authenticated/repo-binding'
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedTelegramUpdatesRouteImport } from './routes/_authenticated/telegram-updates'
+import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
 import { Route as AuthenticatedAdminEndpointsRouteImport } from './routes/_authenticated/admin/endpoints'
 import { Route as AuthenticatedAdminGitHostsRouteImport } from './routes/_authenticated/admin/git-hosts'
 import { Route as AuthenticatedAdminGlobalMcpServersRouteImport } from './routes/_authenticated/admin/global-mcp-servers'
 import { Route as AuthenticatedAdminLinearRouteImport } from './routes/_authenticated/admin/linear'
+import { Route as AuthenticatedAdminQuotasRouteImport } from './routes/_authenticated/admin/quotas'
 import { Route as AuthenticatedAdminSignInRouteImport } from './routes/_authenticated/admin/sign-in'
 import { Route as AuthenticatedAdminTelegramRouteImport } from './routes/_authenticated/admin/telegram'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
@@ -220,6 +222,11 @@ const AuthenticatedTelegramUpdatesRoute =
     path: '/telegram-updates',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -252,6 +259,12 @@ const AuthenticatedAdminLinearRoute =
   AuthenticatedAdminLinearRouteImport.update({
     id: '/admin/linear',
     path: '/admin/linear',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminQuotasRoute =
+  AuthenticatedAdminQuotasRouteImport.update({
+    id: '/admin/quotas',
+    path: '/admin/quotas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminSignInRoute =
@@ -602,12 +615,14 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/users': typeof AuthenticatedUsersRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/admin/endpoints': typeof AuthenticatedAdminEndpointsRoute
   '/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
   '/admin/global-mcp-servers': typeof AuthenticatedAdminGlobalMcpServersRoute
   '/admin/linear': typeof AuthenticatedAdminLinearRoute
+  '/admin/quotas': typeof AuthenticatedAdminQuotasRoute
   '/admin/sign-in': typeof AuthenticatedAdminSignInRoute
   '/admin/telegram': typeof AuthenticatedAdminTelegramRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -685,6 +700,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/users': typeof AuthenticatedUsersRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/': typeof AuthenticatedIndexRoute
@@ -692,6 +708,7 @@ export interface FileRoutesByTo {
   '/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
   '/admin/global-mcp-servers': typeof AuthenticatedAdminGlobalMcpServersRoute
   '/admin/linear': typeof AuthenticatedAdminLinearRoute
+  '/admin/quotas': typeof AuthenticatedAdminQuotasRoute
   '/admin/sign-in': typeof AuthenticatedAdminSignInRoute
   '/admin/telegram': typeof AuthenticatedAdminTelegramRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -772,6 +789,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/_authenticated/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
+  '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -779,6 +797,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
   '/_authenticated/admin/global-mcp-servers': typeof AuthenticatedAdminGlobalMcpServersRoute
   '/_authenticated/admin/linear': typeof AuthenticatedAdminLinearRoute
+  '/_authenticated/admin/quotas': typeof AuthenticatedAdminQuotasRoute
   '/_authenticated/admin/sign-in': typeof AuthenticatedAdminSignInRoute
   '/_authenticated/admin/telegram': typeof AuthenticatedAdminTelegramRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -860,12 +879,14 @@ export interface FileRouteTypes {
     | '/profile'
     | '/repo-binding'
     | '/telegram-updates'
+    | '/usage'
     | '/users'
     | '/workspaces'
     | '/admin/endpoints'
     | '/admin/git-hosts'
     | '/admin/global-mcp-servers'
     | '/admin/linear'
+    | '/admin/quotas'
     | '/admin/sign-in'
     | '/admin/telegram'
     | '/admin/users'
@@ -943,6 +964,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/repo-binding'
     | '/telegram-updates'
+    | '/usage'
     | '/users'
     | '/workspaces'
     | '/'
@@ -950,6 +972,7 @@ export interface FileRouteTypes {
     | '/admin/git-hosts'
     | '/admin/global-mcp-servers'
     | '/admin/linear'
+    | '/admin/quotas'
     | '/admin/sign-in'
     | '/admin/telegram'
     | '/admin/users'
@@ -1029,6 +1052,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/repo-binding'
     | '/_authenticated/telegram-updates'
+    | '/_authenticated/usage'
     | '/_authenticated/users'
     | '/_authenticated/workspaces'
     | '/_authenticated/'
@@ -1036,6 +1060,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/git-hosts'
     | '/_authenticated/admin/global-mcp-servers'
     | '/_authenticated/admin/linear'
+    | '/_authenticated/admin/quotas'
     | '/_authenticated/admin/sign-in'
     | '/_authenticated/admin/telegram'
     | '/_authenticated/admin/users'
@@ -1273,6 +1298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTelegramUpdatesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/usage': {
+      id: '/_authenticated/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof AuthenticatedUsageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users': {
       id: '/_authenticated/users'
       path: '/users'
@@ -1313,6 +1345,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/linear'
       fullPath: '/admin/linear'
       preLoaderRoute: typeof AuthenticatedAdminLinearRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/quotas': {
+      id: '/_authenticated/admin/quotas'
+      path: '/admin/quotas'
+      fullPath: '/admin/quotas'
+      preLoaderRoute: typeof AuthenticatedAdminQuotasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/sign-in': {
@@ -1731,6 +1770,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedRepoBindingRoute: typeof AuthenticatedRepoBindingRoute
   AuthenticatedTelegramUpdatesRoute: typeof AuthenticatedTelegramUpdatesRoute
+  AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedWorkspacesRoute: typeof AuthenticatedWorkspacesRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
@@ -1738,6 +1778,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminGitHostsRoute: typeof AuthenticatedAdminGitHostsRoute
   AuthenticatedAdminGlobalMcpServersRoute: typeof AuthenticatedAdminGlobalMcpServersRoute
   AuthenticatedAdminLinearRoute: typeof AuthenticatedAdminLinearRoute
+  AuthenticatedAdminQuotasRoute: typeof AuthenticatedAdminQuotasRoute
   AuthenticatedAdminSignInRoute: typeof AuthenticatedAdminSignInRoute
   AuthenticatedAdminTelegramRoute: typeof AuthenticatedAdminTelegramRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
@@ -1807,6 +1848,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedRepoBindingRoute: AuthenticatedRepoBindingRoute,
   AuthenticatedTelegramUpdatesRoute: AuthenticatedTelegramUpdatesRoute,
+  AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedWorkspacesRoute: AuthenticatedWorkspacesRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
@@ -1815,6 +1857,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminGlobalMcpServersRoute:
     AuthenticatedAdminGlobalMcpServersRoute,
   AuthenticatedAdminLinearRoute: AuthenticatedAdminLinearRoute,
+  AuthenticatedAdminQuotasRoute: AuthenticatedAdminQuotasRoute,
   AuthenticatedAdminSignInRoute: AuthenticatedAdminSignInRoute,
   AuthenticatedAdminTelegramRoute: AuthenticatedAdminTelegramRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,

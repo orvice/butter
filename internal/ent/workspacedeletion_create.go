@@ -29,6 +29,20 @@ func (_c *WorkspaceDeletionCreate) SetDeletedAt(v time.Time) *WorkspaceDeletionC
 	return _c
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (_c *WorkspaceDeletionCreate) SetCreatedBy(v string) *WorkspaceDeletionCreate {
+	_c.mutation.SetCreatedBy(v)
+	return _c
+}
+
+// SetNillableCreatedBy sets the "created_by" field if the given value is not nil.
+func (_c *WorkspaceDeletionCreate) SetNillableCreatedBy(v *string) *WorkspaceDeletionCreate {
+	if v != nil {
+		_c.SetCreatedBy(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *WorkspaceDeletionCreate) SetID(v string) *WorkspaceDeletionCreate {
 	_c.mutation.SetID(v)
@@ -42,6 +56,7 @@ func (_c *WorkspaceDeletionCreate) Mutation() *WorkspaceDeletionMutation {
 
 // Save creates the WorkspaceDeletion in the database.
 func (_c *WorkspaceDeletionCreate) Save(ctx context.Context) (*WorkspaceDeletion, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -67,10 +82,21 @@ func (_c *WorkspaceDeletionCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *WorkspaceDeletionCreate) defaults() {
+	if _, ok := _c.mutation.CreatedBy(); !ok {
+		v := workspacedeletion.DefaultCreatedBy
+		_c.mutation.SetCreatedBy(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *WorkspaceDeletionCreate) check() error {
 	if _, ok := _c.mutation.DeletedAt(); !ok {
 		return &ValidationError{Name: "deleted_at", err: errors.New(`ent: missing required field "WorkspaceDeletion.deleted_at"`)}
+	}
+	if _, ok := _c.mutation.CreatedBy(); !ok {
+		return &ValidationError{Name: "created_by", err: errors.New(`ent: missing required field "WorkspaceDeletion.created_by"`)}
 	}
 	return nil
 }
@@ -111,6 +137,10 @@ func (_c *WorkspaceDeletionCreate) createSpec() (*WorkspaceDeletion, *sqlgraph.C
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(workspacedeletion.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = value
+	}
+	if value, ok := _c.mutation.CreatedBy(); ok {
+		_spec.SetField(workspacedeletion.FieldCreatedBy, field.TypeString, value)
+		_node.CreatedBy = value
 	}
 	return _node, _spec
 }
@@ -183,6 +213,9 @@ func (u *WorkspaceDeletionUpsertOne) UpdateNewValues() *WorkspaceDeletionUpsertO
 		}
 		if _, exists := u.create.mutation.DeletedAt(); exists {
 			s.SetIgnore(workspacedeletion.FieldDeletedAt)
+		}
+		if _, exists := u.create.mutation.CreatedBy(); exists {
+			s.SetIgnore(workspacedeletion.FieldCreatedBy)
 		}
 	}))
 	return u
@@ -272,6 +305,7 @@ func (_c *WorkspaceDeletionCreateBulk) Save(ctx context.Context) ([]*WorkspaceDe
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*WorkspaceDeletionMutation)
 				if !ok {
@@ -399,6 +433,9 @@ func (u *WorkspaceDeletionUpsertBulk) UpdateNewValues() *WorkspaceDeletionUpsert
 			}
 			if _, exists := b.mutation.DeletedAt(); exists {
 				s.SetIgnore(workspacedeletion.FieldDeletedAt)
+			}
+			if _, exists := b.mutation.CreatedBy(); exists {
+				s.SetIgnore(workspacedeletion.FieldCreatedBy)
 			}
 		}
 	}))

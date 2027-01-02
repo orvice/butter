@@ -94,6 +94,9 @@ enum RunEnd {
   /// connection.
   stopped,
 
+  /// A limit of the server refused the run before it began.
+  refused,
+
   /// The observer could not follow the run to its end (the server's
   /// `butter.fallback` marker); the run itself went on.
   fallback,

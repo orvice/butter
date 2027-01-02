@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Cpu,
   FileBox,
+  Gauge,
   GitBranch,
   Globe,
   KeyRound,
@@ -236,6 +237,13 @@ const WORKSPACE_SECTION: ManageSection = {
       icon: Brain,
     },
     {
+      title: 'Usage',
+      description:
+        'See what this workspace uses, and how close its limits are.',
+      to: '/usage',
+      icon: Gauge,
+    },
+    {
       title: 'API Tokens',
       description: 'Issue and revoke programmatic access tokens.',
       to: '/api-tokens',
@@ -277,6 +285,13 @@ const ADMIN_ITEMS: ManageItem[] = [
       'Set the public base URL Telegram, Linear and Plane deliver callbacks to.',
     to: '/admin/endpoints',
     icon: Globe,
+  },
+  {
+    title: 'Quotas',
+    description:
+      'Limit what a user and a workspace may take, and see what each one uses.',
+    to: '/admin/quotas',
+    icon: Gauge,
   },
 ]
 

@@ -7,12 +7,15 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/adk/v2/session"
 
 	"go.orx.me/apps/butter/internal/workspace"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // ErrSessionNotFound is wrapped into errors returned when a session addressed
@@ -32,6 +35,10 @@ var ErrSeveralWorkspaces = errors.New("session id is in use in several workspace
 // A method that takes a session's ID means the one in the context's workspace,
 // or outside of any if the context has none. AppendEvent takes the session
 // itself, which knows its workspace (see WorkspaceOf).
+//
+// An event whose images the storage of the workspace has no room for is stored with a
+// note in their place, if they are from a model or a tool (see Generated). The caller's
+// event and session keep them. Appending it is no error, so the run goes on.
 //
 // State comes back as plain maps and slices, with whole numbers as int: Context
 // Guard and ADK read a number only as an int or a float64.
@@ -62,6 +69,27 @@ type Store interface {
 	// them: it prefers the session outside of any, and fails with
 	// ErrSeveralWorkspaces if there are only several others.
 	GetWorkspaceID(ctx context.Context, appName, userID, sessionID string) (string, error)
+	// ImageStorage returns how many bytes of large images, and other binary parts,
+	// the workspace's sessions hold, and the sessions within reach that hold the
+	// most, limit of them at most. Those who share a session ID share its images:
+	// it is listed once, for whoever within reach used it last.
+	ImageStorage(ctx context.Context, workspaceID string, reach Reach, limit int) (total int64, most []*agentsv1.SessionStorage, err error)
+}
+
+// Reach narrows sessions to those one caller may read: UserID's, and those of apps
+// with one of AppPrefixes. The zero value is all of them.
+type Reach struct {
+	UserID      string
+	AppPrefixes []string
+}
+
+// All reports whether r narrows nothing.
+func (r Reach) All() bool { return r.UserID == "" && len(r.AppPrefixes) == 0 }
+
+// Has reports whether r has a session of userID in appName.
+func (r Reach) Has(appName, userID string) bool {
+	return r.All() || r.UserID != "" && r.UserID == userID ||
+		slices.ContainsFunc(r.AppPrefixes, func(prefix string) bool { return strings.HasPrefix(appName, prefix) })
 }
 
 // Record is a stored session without its events.

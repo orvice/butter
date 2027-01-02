@@ -31,7 +31,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // =============================================================================
-// AuthAdminService manages how people sign in to this deployment (ADR-0024).
+// AuthAdminService manages how people sign in to this deployment (ADR-0025).
 //
 // Everything here can also be in the `auth` section of the configuration file.
 // What a global administrator sets through this service comes first; where they
@@ -119,7 +119,7 @@ func (c *authAdminServiceClient) DeleteLoginProvider(ctx context.Context, in *De
 // for forward compatibility.
 //
 // =============================================================================
-// AuthAdminService manages how people sign in to this deployment (ADR-0024).
+// AuthAdminService manages how people sign in to this deployment (ADR-0025).
 //
 // Everything here can also be in the `auth` section of the configuration file.
 // What a global administrator sets through this service comes first; where they

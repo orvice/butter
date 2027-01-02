@@ -17,9 +17,11 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/adk/v2/session"
 
+	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/workspace"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // conversation keys events, which every holder of a session ID shares.
@@ -46,12 +48,28 @@ type Store struct {
 	mu       sync.RWMutex
 	sessions map[sessionKey]*sessionRow
 	events   map[conversation][]eventRow // oldest first
+	images   map[conversation]int64      // bytes of those that count
+	storage  *quotamemory.Store          // nil: nothing is limited
 }
 
 var _ sessionstore.Store = (*Store)(nil)
 
 func New() *Store {
-	return &Store{sessions: map[sessionKey]*sessionRow{}, events: map[conversation][]eventRow{}}
+	return &Store{sessions: map[sessionKey]*sessionRow{}, events: map[conversation][]eventRow{}, images: map[conversation]int64{}}
+}
+
+// SetStorage has the store keep to the limit on storage that the stores have together.
+func (s *Store) SetStorage(storage *quotamemory.Store) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.storage = storage
+}
+
+// forget removes the events of a conversation and the images in them.
+func (s *Store) forget(c conversation) {
+	s.storage.AddStorage(c.workspaceID, -s.images[c])
+	delete(s.events, c)
+	delete(s.images, c)
 }
 
 func conversationOf(ctx context.Context, appName, sessionID string) conversation {
@@ -189,7 +207,7 @@ func (s *Store) Delete(ctx context.Context, req *session.DeleteRequest) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, key)
-	delete(s.events, key.conversation)
+	s.forget(key.conversation)
 	return nil
 }
 
@@ -202,7 +220,7 @@ func (s *Store) DeleteConversation(ctx context.Context, appName, sessionID strin
 			delete(s.sessions, key)
 		}
 	}
-	delete(s.events, conv)
+	s.forget(conv)
 	return nil
 }
 
@@ -224,8 +242,26 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 	}
 	key := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
 	key.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
+	stored, large := sessionstore.Detach(evt)
+	var bytes int64
+	for _, b := range large {
+		bytes += int64(len(b.Data))
+	}
 
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !sessionstore.Generated(evt) {
+		s.storage.AddStorage(key.workspaceID, bytes)
+	} else if s.storage.TakeStorage(key.workspaceID, bytes) != nil {
+		sessionstore.NotSaved(stored, large)
+		if encoded, err = json.Marshal(stored); err != nil {
+			return fmt.Errorf("encoding event: %w", err)
+		}
+		bytes = 0
+	}
+	if bytes > 0 {
+		s.images[key.conversation] += bytes
+	}
 	rows := s.events[key.conversation]
 	at := len(rows)
 	for at > 0 && rows[at-1].timestamp.After(evt.Timestamp) {
@@ -238,10 +274,34 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 		}
 		row.record.LastUpdateTime = now
 	}
-	s.mu.Unlock()
-
 	sessionstore.ApplyEvent(sess, evt, now)
 	return nil
+}
+
+func (s *Store) ImageStorage(_ context.Context, workspaceID string, reach sessionstore.Reach, limit int) (int64, []*agentsv1.SessionStorage, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var total int64
+	var most []*agentsv1.SessionStorage
+	for c, bytes := range s.images {
+		if c.workspaceID != workspaceID {
+			continue
+		}
+		total += bytes
+		var holder *sessionstore.Record
+		for key, row := range s.sessions {
+			if key.conversation == c && reach.Has(key.appName, key.userID) && (holder == nil || row.record.LastUpdateTime.After(holder.LastUpdateTime)) {
+				holder = &row.record
+			}
+		}
+		if holder != nil {
+			most = append(most, &agentsv1.SessionStorage{AppName: c.appName, UserId: holder.UserID, SessionId: c.sessionID, Title: holder.Title, Bytes: bytes})
+		}
+	}
+	slices.SortFunc(most, func(a, b *agentsv1.SessionStorage) int {
+		return cmp.Or(cmp.Compare(b.GetBytes(), a.GetBytes()), strings.Compare(a.GetAppName(), b.GetAppName()), strings.Compare(a.GetSessionId(), b.GetSessionId()))
+	})
+	return total, most[:min(limit, len(most))], nil
 }
 
 func (s *Store) CountSessions(context.Context) (int64, error) {

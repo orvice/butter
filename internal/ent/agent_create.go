@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -43,6 +44,20 @@ func (_c *AgentCreate) SetName(v string) *AgentCreate {
 // SetVersion sets the "version" field.
 func (_c *AgentCreate) SetVersion(v int64) *AgentCreate {
 	_c.mutation.SetVersion(v)
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *AgentCreate) SetDeletedAt(v time.Time) *AgentCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *AgentCreate) SetNillableDeletedAt(v *time.Time) *AgentCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
 	return _c
 }
 
@@ -144,6 +159,10 @@ func (_c *AgentCreate) createSpec() (*Agent, *sqlgraph.CreateSpec) {
 		_spec.SetField(agent.FieldVersion, field.TypeInt64, value)
 		_node.Version = value
 	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(agent.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
+	}
 	if value, ok := _c.mutation.Spec(); ok {
 		_spec.SetField(agent.FieldSpec, field.TypeJSON, value)
 		_node.Spec = value
@@ -227,6 +246,24 @@ func (u *AgentUpsert) UpdateVersion() *AgentUpsert {
 // AddVersion adds v to the "version" field.
 func (u *AgentUpsert) AddVersion(v int64) *AgentUpsert {
 	u.Add(agent.FieldVersion, v)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *AgentUpsert) SetDeletedAt(v time.Time) *AgentUpsert {
+	u.Set(agent.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *AgentUpsert) UpdateDeletedAt() *AgentUpsert {
+	u.SetExcluded(agent.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *AgentUpsert) ClearDeletedAt() *AgentUpsert {
+	u.SetNull(agent.FieldDeletedAt)
 	return u
 }
 
@@ -322,6 +359,27 @@ func (u *AgentUpsertOne) AddVersion(v int64) *AgentUpsertOne {
 func (u *AgentUpsertOne) UpdateVersion() *AgentUpsertOne {
 	return u.Update(func(s *AgentUpsert) {
 		s.UpdateVersion()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *AgentUpsertOne) SetDeletedAt(v time.Time) *AgentUpsertOne {
+	return u.Update(func(s *AgentUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *AgentUpsertOne) UpdateDeletedAt() *AgentUpsertOne {
+	return u.Update(func(s *AgentUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *AgentUpsertOne) ClearDeletedAt() *AgentUpsertOne {
+	return u.Update(func(s *AgentUpsert) {
+		s.ClearDeletedAt()
 	})
 }
 
@@ -584,6 +642,27 @@ func (u *AgentUpsertBulk) AddVersion(v int64) *AgentUpsertBulk {
 func (u *AgentUpsertBulk) UpdateVersion() *AgentUpsertBulk {
 	return u.Update(func(s *AgentUpsert) {
 		s.UpdateVersion()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *AgentUpsertBulk) SetDeletedAt(v time.Time) *AgentUpsertBulk {
+	return u.Update(func(s *AgentUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *AgentUpsertBulk) UpdateDeletedAt() *AgentUpsertBulk {
+	return u.Update(func(s *AgentUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *AgentUpsertBulk) ClearDeletedAt() *AgentUpsertBulk {
+	return u.Update(func(s *AgentUpsert) {
+		s.ClearDeletedAt()
 	})
 }
 

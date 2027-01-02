@@ -105,10 +105,10 @@ func Run(t *testing.T, factory Factory) {
 		_, update := repo.UpdateWorkspace(ctx, &agentsv1.Workspace{Id: "nope", Slug: "nope"})
 		_, member := repo.GetMember(ctx, "1", "nope")
 		_, addTo := repo.AddMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "nope", UserId: "ann", CreatedAt: created})
-		_, role := repo.UpdateMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "1", UserId: "nope"})
+		_, role := repo.UpdateMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "1", UserId: "nope"}, true)
 		for name, err := range map[string]error{
 			"get": get, "by slug": bySlug, "update": update, "delete": repo.DeleteWorkspace(ctx, "nope"),
-			"member": member, "add member to": addTo, "update member": role, "remove member": repo.RemoveMember(ctx, "1", "nope"),
+			"member": member, "add member to": addTo, "update member": role, "remove member": repo.RemoveMember(ctx, "1", "nope", true),
 		} {
 			if !errors.Is(err, workspacerepo.ErrNotFound) {
 				t.Errorf("%s: err = %v, want ErrNotFound", name, err)
@@ -170,10 +170,10 @@ func Run(t *testing.T, factory Factory) {
 
 		// A role change says nothing about when the member joined.
 		want := &agentsv1.WorkspaceMember{WorkspaceId: "w1", UserId: "ann", Role: "member", CreatedAt: created}
-		if got, err := repo.UpdateMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "w1", UserId: "ann", Role: "member"}); err != nil || !proto.Equal(got, want) {
+		if got, err := repo.UpdateMember(ctx, &agentsv1.WorkspaceMember{WorkspaceId: "w1", UserId: "ann", Role: "member"}, false); err != nil || !proto.Equal(got, want) {
 			t.Errorf("UpdateMember = %v, %v, want %v", got, err, want)
 		}
-		if err := repo.RemoveMember(ctx, "w1", "ann"); err != nil {
+		if err := repo.RemoveMember(ctx, "w1", "ann", false); err != nil {
 			t.Errorf("RemoveMember: %v", err)
 		}
 		if ok, err := repo.IsMember(ctx, "w1", "ann"); err != nil || ok {

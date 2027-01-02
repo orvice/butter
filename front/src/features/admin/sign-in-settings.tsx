@@ -10,7 +10,7 @@ import { SignInAccountsCard } from './sign-in-accounts-card'
 
 /**
  * How people sign in to this deployment. What is set here comes before the
- * `auth` section of the configuration file (ADR-0024).
+ * `auth` section of the configuration file (ADR-0025).
  */
 export function AdminSignInPage() {
   const { isAdmin, isLoading: isAuthLoading } = useAuth()

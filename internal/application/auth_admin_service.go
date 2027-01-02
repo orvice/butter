@@ -26,7 +26,7 @@ const (
 )
 
 // AuthAdminServiceServer implements agentsv1connect.AuthAdminServiceHandler
-// (ADR-0024): how people sign in to the deployment, for global admins only.
+// (ADR-0025): how people sign in to the deployment, for global admins only.
 type AuthAdminServiceServer struct {
 	settings *signin.Settings
 }

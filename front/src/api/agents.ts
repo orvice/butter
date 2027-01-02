@@ -97,7 +97,9 @@ export interface CreateAgentParams {
   operation_id: string;
 }
 
-async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent }> {
+// id_reused: an agent that was deleted for good had the ID, and the new one
+// continues what is stored under it.
+async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent; id_reused: boolean }> {
   const res = await client.createAgent({
     agent: agentToProto(params.agent),
     initialContent: {
@@ -108,7 +110,7 @@ async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent }>
     operationId: params.operation_id,
   });
   if (!res.agent) throw new Error("create returned nothing");
-  return { agent: agentFromProto(res.agent) };
+  return { agent: agentFromProto(res.agent), id_reused: res.agentIdReused };
 }
 
 export interface UpdateAgentParams {
@@ -208,10 +210,10 @@ async function getAgentOperation(operationId: string): Promise<AgentOperation> {
   return res.operation;
 }
 
-async function retryAgentOperation(operationId: string): Promise<AgentOperation> {
+async function retryAgentOperation(operationId: string): Promise<{ operation: AgentOperation; id_reused: boolean }> {
   const res = await client.retryAgentOperation({ operationId });
   if (!res.operation) throw new Error("retry returned no operation");
-  return res.operation;
+  return { operation: res.operation, id_reused: res.agentIdReused };
 }
 
 interface InvokeAgentParams {
@@ -389,7 +391,7 @@ export function useRetryAgentOperation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: retryAgentOperation,
-    onSuccess: (operation) => {
+    onSuccess: ({ operation }) => {
       qc.setQueryData(["agent-operations", operation.id], operation);
       qc.invalidateQueries({ queryKey: ["agent-operations"] });
       qc.invalidateQueries({ queryKey: ["agents"] });
@@ -405,6 +407,7 @@ export function useInvokeAgent() {
       qc.invalidateQueries({ queryKey: ["agent-invocations"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+    onError: () => undefined, // the dialog reports it
   });
 }
 

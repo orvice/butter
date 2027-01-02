@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"butterfly.orx.me/core/log"
+	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/adk/v2/session"
@@ -19,6 +20,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/schema"
 	entblob "go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/objectstore"
+	"go.orx.me/apps/butter/internal/runtime/sessionstore"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // Binary parts of an event, such as images, are kept in the object store. The
@@ -31,8 +34,6 @@ import (
 // The cleanup task deletes the objects of expired rows, then the rows. Whatever
 // step a process dies at, an object without an event is therefore deleted.
 const (
-	// inlineLimit is the largest binary part kept in the event itself.
-	inlineLimit = 16 << 10
 	// uploadGrace is how long storing an event may take after its upload began.
 	uploadGrace = time.Hour
 	// transfers is how many objects one call moves at a time.
@@ -51,56 +52,13 @@ type blob struct {
 	data     []byte
 }
 
-// detachBlobs returns evt as it is stored, without its large binary parts, and
-// those parts. It does not change evt.
-func detachBlobs(evt *session.Event) (*session.Event, []blob) {
-	if evt.Content == nil {
-		return evt, nil
+// newBlobs gives each large part of an event an object of its own.
+func newBlobs(large []sessionstore.BinaryPart) []blob {
+	blobs := make([]blob, 0, len(large))
+	for _, b := range large {
+		blobs = append(blobs, blob{schema.BlobRef{ID: uuid.NewString(), Part: b.Part, ResponsePart: b.ResponsePart}, b.MIMEType, b.Data})
 	}
-	var blobs []blob
-	parts := slices.Clone(evt.Content.Parts)
-	for i, part := range parts {
-		if part == nil {
-			continue
-		}
-		if d := part.InlineData; d != nil && len(d.Data) > inlineLimit {
-			blobs = append(blobs, blob{schema.BlobRef{ID: uuid.NewString(), Part: i}, d.MIMEType, d.Data})
-			p, bare := *part, *d
-			bare.Data = nil
-			p.InlineData = &bare
-			parts[i], part = &p, &p
-		}
-		if part.FunctionResponse == nil {
-			continue
-		}
-		var response []*genai.FunctionResponsePart
-		for j, rp := range part.FunctionResponse.Parts {
-			if rp == nil || rp.InlineData == nil || len(rp.InlineData.Data) <= inlineLimit {
-				continue
-			}
-			if response == nil {
-				response = slices.Clone(part.FunctionResponse.Parts)
-			}
-			blobs = append(blobs, blob{schema.BlobRef{ID: uuid.NewString(), Part: i, ResponsePart: &j}, rp.InlineData.MIMEType, rp.InlineData.Data})
-			p, bare := *rp, *rp.InlineData
-			bare.Data = nil
-			p.InlineData = &bare
-			response[j] = &p
-		}
-		if response != nil {
-			p, r := *part, *part.FunctionResponse
-			r.Parts = response
-			p.FunctionResponse = &r
-			parts[i] = &p
-		}
-	}
-	if len(blobs) == 0 {
-		return evt, nil
-	}
-	stored, content := *evt, *evt.Content
-	content.Parts = parts
-	stored.Content = &content
-	return &stored, blobs
+	return blobs
 }
 
 // attachBlobs puts the data back into a loaded event. nil data means the object
@@ -213,6 +171,47 @@ func (s *Store) download(ctx context.Context, refs []schema.BlobRef) (map[string
 		return nil, fmt.Errorf("loading attachments: %w", err)
 	}
 	return data, nil
+}
+
+func (s *Store) ImageStorage(ctx context.Context, workspaceID string, reach sessionstore.Reach, limit int) (int64, []*agentsv1.SessionStorage, error) {
+	fail := func(err error) (int64, []*agentsv1.SessionStorage, error) {
+		return 0, nil, fmt.Errorf("adding up session images: %w", err)
+	}
+	var total int64
+	rows, err := s.client.QueryContext(ctx, `SELECT COALESCE(sum(size), 0)::bigint FROM adk_blobs WHERE workspace_id = $1 AND delete_after IS NULL`, workspaceID)
+	if err == nil {
+		err = sql.ScanOne(rows, &total)
+		_ = rows.Close()
+	}
+	if err != nil {
+		return fail(err)
+	}
+	rows, err = s.client.QueryContext(ctx, `
+		SELECT b.app_name, holder.user_id, b.session_id, holder.title, b.bytes FROM (
+			SELECT app_name, session_id, sum(size)::bigint AS bytes FROM adk_blobs
+			WHERE workspace_id = $1 AND delete_after IS NULL GROUP BY app_name, session_id
+		) b CROSS JOIN LATERAL (
+			SELECT user_id, title FROM adk_sessions s
+			WHERE s.workspace_id = $1 AND s.app_name = b.app_name AND s.session_id = b.session_id
+				AND ($2 OR user_id = NULLIF($3, '') OR EXISTS (SELECT 1 FROM unnest($4::text[]) prefix WHERE starts_with(b.app_name, prefix)))
+			ORDER BY last_update_time DESC LIMIT 1
+		) holder ORDER BY b.bytes DESC, b.app_name, b.session_id LIMIT $5`, workspaceID, reach.All(), reach.UserID, reach.AppPrefixes, limit)
+	if err != nil {
+		return fail(err)
+	}
+	defer rows.Close()
+	var most []*agentsv1.SessionStorage
+	for rows.Next() {
+		sess := &agentsv1.SessionStorage{}
+		if err := rows.Scan(&sess.AppName, &sess.UserId, &sess.SessionId, &sess.Title, &sess.Bytes); err != nil {
+			return fail(err)
+		}
+		most = append(most, sess)
+	}
+	if err := rows.Err(); err != nil {
+		return fail(err)
+	}
+	return total, most, nil
 }
 
 // blobCache keeps the most recently used objects, up to a number of bytes. An

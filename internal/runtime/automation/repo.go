@@ -31,6 +31,9 @@ type DefinitionRepo interface {
 	ListAll(ctx context.Context) ([]*agentsv1.Automation, error)
 	Get(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error)
 	GetVersioned(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, string, error)
+	// Create returns ErrAutomationAlreadyExists if the name is taken, and
+	// otherwise a *quota.ExceededError if the workspace has as many automations as
+	// it may have.
 	Create(ctx context.Context, automation *agentsv1.Automation) error
 	Update(ctx context.Context, automation *agentsv1.Automation) error
 	// UpdateIfVersion updates the definition while it has the given version,
@@ -38,6 +41,9 @@ type DefinitionRepo interface {
 	// ErrAutomationVersionConflict, or ErrAutomationNotFound if there is none.
 	UpdateIfVersion(ctx context.Context, automation *agentsv1.Automation, expectedVersion string) (string, error)
 	Delete(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error)
+	// Count returns how many automations each workspace has. An empty workspaceID
+	// counts those of every workspace.
+	Count(ctx context.Context, workspaceID string) (map[string]int64, error)
 }
 
 // RunRepo persists automation run records.

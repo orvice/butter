@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -62,6 +63,26 @@ func (_u *AgentUpdate) SetNillableVersion(v *int64) *AgentUpdate {
 // AddVersion adds value to the "version" field.
 func (_u *AgentUpdate) AddVersion(v int64) *AgentUpdate {
 	_u.mutation.AddVersion(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *AgentUpdate) SetDeletedAt(v time.Time) *AgentUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *AgentUpdate) SetNillableDeletedAt(v *time.Time) *AgentUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *AgentUpdate) ClearDeletedAt() *AgentUpdate {
+	_u.mutation.ClearDeletedAt()
 	return _u
 }
 
@@ -133,6 +154,12 @@ func (_u *AgentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(agent.FieldVersion, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(agent.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(agent.FieldDeletedAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.Spec(); ok {
 		_spec.SetField(agent.FieldSpec, field.TypeJSON, value)
 	}
@@ -195,6 +222,26 @@ func (_u *AgentUpdateOne) SetNillableVersion(v *int64) *AgentUpdateOne {
 // AddVersion adds value to the "version" field.
 func (_u *AgentUpdateOne) AddVersion(v int64) *AgentUpdateOne {
 	_u.mutation.AddVersion(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *AgentUpdateOne) SetDeletedAt(v time.Time) *AgentUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *AgentUpdateOne) SetNillableDeletedAt(v *time.Time) *AgentUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *AgentUpdateOne) ClearDeletedAt() *AgentUpdateOne {
+	_u.mutation.ClearDeletedAt()
 	return _u
 }
 
@@ -295,6 +342,12 @@ func (_u *AgentUpdateOne) sqlSave(ctx context.Context) (_node *Agent, err error)
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(agent.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(agent.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(agent.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Spec(); ok {
 		_spec.SetField(agent.FieldSpec, field.TypeJSON, value)

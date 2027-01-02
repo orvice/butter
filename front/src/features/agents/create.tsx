@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { useCreateAgent } from '@/api/agents'
+import { toastReusedId } from '@/features/agents/reused-id'
 import { useMCPServers } from '@/api/mcp-servers'
 import { useRemoteAgents } from '@/api/remote-agents'
 import { Button } from '@/components/ui/button'
@@ -220,8 +221,11 @@ export function AgentCreate() {
         operation_id: requestOperation.id,
       },
       {
-        onSuccess: () => { toast.success('Agent created'); navigate({ to: '/agents' }) },
-        onError: (err) => toast.error(err.message),
+        onSuccess: ({ agent, id_reused }) => {
+          if (id_reused) toastReusedId(agent.agent_id ?? '')
+          else toast.success('Agent created')
+          navigate({ to: '/agents' })
+        },
       },
     )
   }

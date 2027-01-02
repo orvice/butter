@@ -202,6 +202,9 @@ var tenantRPCs = map[string]string{
 	"PlaneAppService/RetryPlaneDelivery":         `{"key":"$plane_delivery","owner":"bot"}`,
 	"PlaneAppService/UpdatePlaneApp":             `{"app":{"id":"$plane","display_name":"$mark","agent_id":"$agent","workspace_id":"$workspace","revision":"1"}}`,
 
+	"QuotaService/GetWorkspaceStorage": `{}`,
+	"QuotaService/GetWorkspaceUsage":   `{}`,
+
 	"RemoteAgentService/CreateRemoteAgent":    `{"remote_agent":{"id":"$remote","name":"$mark","protocol":"REMOTE_AGENT_PROTOCOL_A2A","url":"$nowhere","workspace_id":"$workspace"}}`,
 	"RemoteAgentService/DeleteRemoteAgent":    `{"id":"$remote"}`,
 	"RemoteAgentService/GetRemoteAgent":       `{"id":"$remote"}`,
@@ -315,6 +318,10 @@ var adminRPCs = map[string]string{
 	"GlobalMCPServerService/DeleteGlobalMCPServer": `{"id":"preset"}`,
 	"GlobalMCPServerService/UpdateGlobalMCPServer": `{"mcp_server":{"id":"preset","name":"x","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere"}}`,
 	"LinearAdminService/GetLinearSettings":         `{}`,
+	"QuotaAdminService/GetQuotaLimits":             `{}`,
+	"QuotaAdminService/ListWorkspaceUsage":         `{}`,
+	"QuotaAdminService/UpdateQuotaLimits":          `{"limits":[{"resource":"QUOTA_RESOURCE_AGENTS","unlimited":true}]}`,
+	"QuotaAdminService/UpdateWorkspaceQuotaLimits": `{"workspace_id":"$workspace","limits":[{"resource":"QUOTA_RESOURCE_AGENTS","unlimited":true}]}`,
 	"LinearAdminService/UpdateLinearSettings":      `{"settings":{"public_base_url":"https://evil.example.com"}}`,
 	"PlaneAdminService/GetPlaneSettings":           `{}`,
 	"PlaneAdminService/UpdatePlaneSettings":        `{"settings":{"public_base_url":"https://evil.example.com"}}`,
@@ -362,6 +369,7 @@ var openRPCs = map[string]string{
 	"GlobalMCPServerService/ListGlobalMCPServers":  "everybody may install the presets of the admins",
 	"MCPServerService/CompleteMCPServerOAuth":      "takes the state of the flow the caller began",
 	"PlaneAppService/GetPlaneProviderProfile":      "is configuration",
+	"QuotaService/GetMyUsage":                      "of the caller",
 	"TelegramChannelService/CreateTelegramChannel": "asks Telegram about the token before anything else",
 	"WorkStationService/CreateConnection":          "asks the provider about the key before anything else",
 	"WorkStationHostService/GetHost":               "everybody may use the hosts the admins allow",
@@ -613,6 +621,7 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 	p.must(t, "AgentService/CreateAgent", `{"agent":{"name":"agent-only-alice-has","agent_id":"agent-only-alice-has","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`)
 	p.must(t, "AgentService/CreateAgent", p.expand(t, `{"agent":{"name":"$deleted","agent_id":"$deleted","description":"$mark","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`))
 	p.must(t, "AgentService/DeleteAgent", p.expand(t, `{"agent_id":"$deleted"}`))
+	admin.must(t, "QuotaAdminService/UpdateWorkspaceQuotaLimits", p.expand(t, `{"workspace_id":"$workspace","limits":[{"resource":"QUOTA_RESOURCE_AGENTS","max":9}]}`))
 	p.ids["bark"] = at(t, create("BarkDestinationService/CreateBarkDestination"), "destination", "id")
 	create("NotifyGroupService/CreateNotifyGroup")
 	create("AutomationService/CreateAutomation")
@@ -624,6 +633,11 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 	if got := p.send(t, http.MethodPost, p.expand(t, chat.path), p.expand(t, chat.body), "application/json"); !strings.Contains(got, "RUN_FINISHED") {
 		t.Fatalf("the chat did not finish: %s", got)
 	}
+	image := strings.Repeat("a", 40<<10)
+	if got := p.send(t, http.MethodPost, p.expand(t, chat.path), `{"threadId":"image-of-alice","runId":"r","tools":[],"context":[],"state":{},"forwardedProps":{},"messages":[{"id":"1","role":"user","content":[{"type":"text","text":"hi"},{"type":"image","source":{"type":"data","mimeType":"image/png","value":"`+image+`"}}]}]}`, "application/json"); !strings.Contains(got, "RUN_FINISHED") {
+		t.Fatalf("the chat with an image did not finish: %s", got)
+	}
+	p.ids["image thread"] = "image-of-alice"
 	p.ids["memory"] = "memory-of-alice"
 	create("WorkspaceMemoryConfigService/PutWorkspaceMemoryConfig")
 	p.ids["linear"] = at(t, create("LinearAppService/CreateLinearApp"), "app", "id")
@@ -653,6 +667,7 @@ func (p *party) receive(t *testing.T, db *sql.DB) {
 	ctx, client := t.Context(), postgres.NewClient(db)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
+	check(t, client.PurgedAgentID.Create().SetWorkspaceID(p.workspace).SetAgentID("purged").Exec(ctx)) // takes 51 deletions otherwise
 	check(t, agentoppostgres.New(client).Create(ctx, p.workspace, &agentsv1.AgentOperation{WorkspaceId: p.workspace, Id: p.ids["operation"], AgentId: p.ids["agent"], RequestJson: mark, Status: agentsv1.AgentOperationStatus_AGENT_OPERATION_STATUS_FAILED}))
 	_, err := configpostgres.New(client, nil).CreateChannel(ctx, p.workspace, &agentsv1.AgentChannel{Name: p.ids["channel"], AgentId: p.ids["agent"], Metadata: map[string]string{"note": mark}})
 	check(t, err)

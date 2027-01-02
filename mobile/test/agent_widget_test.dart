@@ -131,6 +131,29 @@ void main() {
     },
   );
 
+  for (final reused in [true, false]) {
+    testWidgets(
+      'creating an Agent ${reused ? 'tells' : 'does not tell'} that its ID was used before',
+      (tester) async {
+        final h = await editor(
+          tester,
+          seed: (server) => server.purgedIds.add('writer'),
+        );
+        await tester.enterText(
+          find.byKey(const Key('agent-id')),
+          reused ? 'writer' : 'reader',
+        );
+        await tester.enterText(find.byKey(const Key('agent-name')), 'Writer');
+        await saveForm(tester, h.client);
+        expect(h.server.agents['alpha'], hasLength(1));
+        expect(
+          find.textContaining('A deleted Agent had the ID "writer".'),
+          reused ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
   testWidgets(
     'Loop edits reorder child IDs without editing independent children',
     (tester) async {

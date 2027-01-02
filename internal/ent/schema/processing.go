@@ -27,6 +27,7 @@ func (AgentOperation) Fields() []ent.Field {
 		field.String("workspace_id").Immutable(),
 		// Chosen by the client, which repeats it to retry.
 		field.String("operation_id").Immutable().Annotations(byteOrder),
+		field.String("agent_id").Default("").Immutable(),
 		field.Int32("status"),
 		field.Time("created_at"),
 		payload("spec"),
@@ -37,6 +38,7 @@ func (AgentOperation) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("workspace_id", "operation_id").Unique(),
 		index.Fields("workspace_id", "created_at", "operation_id"),
+		index.Fields("workspace_id", "agent_id"),
 	}
 }
 

@@ -346,7 +346,7 @@ func automationToolError(err error) error {
 		switch connectErr.Code() {
 		case connect.CodeAborted:
 			return errors.New("automation changed; call get_automation and retry")
-		case connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodeFailedPrecondition, connect.CodeAlreadyExists:
+		case connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodeFailedPrecondition, connect.CodeAlreadyExists, connect.CodeResourceExhausted:
 			return errors.New(connectErr.Message())
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"butterfly.orx.me/core/log"
 	"github.com/google/uuid"
 	planeprocessing "go.orx.me/apps/butter/internal/repo/planeprocessing"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -210,7 +211,13 @@ func (p *Processor) processControlled(ctx context.Context, app *agentsv1.PlaneAp
 			resultErr = errors.Join(resultErr, err)
 		}
 	}()
-	if state == RunStateSucceeded {
+	switch state {
+	case RunStateStopped:
+		out = ""
+	case RunStateFailed:
+		out = quota.Refusal(runErr) // the only failure that the discussion is told
+	}
+	if out != "" {
 		if durable, ok := p.publisher.(*DurablePublisher); ok {
 			if err := durable.Stage(finishCtx, e, out); err != nil {
 				return "", err
@@ -245,7 +252,9 @@ func (p *Processor) processControlled(ctx context.Context, app *agentsv1.PlaneAp
 		}
 		p.emit(finishCtx, e, key, 2, state, runErr.Error())
 		p.recordDiagnostic(finishCtx, e, runErr)
-		return "", runErr
+		if out == "" {
+			return "", runErr
+		}
 	}
 	if len(out) > p.maxReply {
 		// The final response is one batch result; never cut a user's result
@@ -257,7 +266,7 @@ func (p *Processor) processControlled(ctx context.Context, app *agentsv1.PlaneAp
 	deliveryCtx, deliveryCancel := context.WithTimeout(runCtx, 30*time.Second)
 	defer deliveryCancel()
 	if err := p.publisher.PublishReply(deliveryCtx, e, out); err != nil && !errors.Is(err, ErrDeliveryAlreadyDone) {
-		// The model succeeded; a failed delivery cannot rewrite execution
+		// The run is settled; a failed delivery cannot rewrite a success
 		// into FAILED or cause a later Stop to win over its completed turn.
 		if !leaseLost.Load() {
 			diagnosticCtx, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -273,11 +282,13 @@ func (p *Processor) processControlled(ctx context.Context, app *agentsv1.PlaneAp
 	log.FromContext(ctx).Info("plane reply delivered", planeEventLogFields(e)...)
 	progressCtx, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer done()
-	p.emit(progressCtx, e, key, 2, RunStateSucceeded, "")
+	if state == RunStateSucceeded {
+		p.emit(progressCtx, e, key, 2, RunStateSucceeded, "")
+	}
 	if err := p.project(progressCtx, e, processingState(state), "", "", "delivered"); err != nil {
 		return out, err
 	}
-	return out, nil
+	return out, runErr
 }
 
 func (p *Processor) keepControlled(ctx context.Context, e *Event, token string, claim planeprocessing.Claim, lost *atomic.Bool, cancel context.CancelCauseFunc) {

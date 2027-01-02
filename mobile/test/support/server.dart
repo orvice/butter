@@ -23,6 +23,9 @@ class TestServer {
   String? beginAuthorizeUrl;
   Future<RedeemOAuthHandoffResponse> Function(RedeemOAuthHandoffRequest)?
   redeemReply;
+
+  /// Answers a method with 429 and this whole body.
+  final exhausted = <String, String>{};
   bool expired = false;
   bool denyAgents = false;
   bool denyWorkspaces = false;
@@ -93,6 +96,10 @@ class TestServer {
       } else if (token == null || expired) {
         error(r, 401, 'unauthenticated');
         return;
+      } else if (exhausted[path.split('/').last] case final body?) {
+        r.response.statusCode = 429;
+        r.response.headers.contentType = ContentType.json;
+        r.response.write(body);
       } else if (authorizedReply != null && await authorizedReply!(r, bytes)) {
         try {
           await r.response.close();

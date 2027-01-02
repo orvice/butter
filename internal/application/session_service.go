@@ -31,6 +31,7 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/tracing"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -113,6 +114,7 @@ type SessionServiceServer struct {
 	wsRepo          workspacerepo.Repository
 	users           auth.UserRepository
 	readStore       SessionReadStore
+	images          *storagequota.Checker
 	invRepo         invocation.Repository
 	aguiThreads     AGUIThreads
 	langfuseHost    string
@@ -761,6 +763,9 @@ func (s *SessionServiceServer) DeleteSession(ctx context.Context, req *connect.R
 	return connect.NewResponse(&agentsv1.DeleteSessionResponse{}), nil
 }
 
+// SetImageCheck has a reply with images ask first whether there is room for them.
+func (s *SessionServiceServer) SetImageCheck(images *storagequota.Checker) { s.images = images }
+
 func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Request[agentsv1.ReplySessionRequest]) (*connect.Response[agentsv1.ReplySessionResponse], error) {
 	runnerSvc := s.getRunnerSvc()
 	if runnerSvc == nil {
@@ -814,6 +819,10 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 		WorkspaceId: wsID,
 	}
 
+	if err := s.images.Check(ctx, wsID, parts); err != nil {
+		return nil, toConnectError(err)
+	}
+
 	logger := log.FromContext(ctx)
 	logger.Info("replying to session",
 		"agent", agentName,
@@ -827,11 +836,10 @@ func (s *SessionServiceServer) ReplySession(ctx context.Context, req *connect.Re
 	start := time.Now()
 	response, err := runnerSvc.Run(ctx, agentName, parts, req.Msg.GetModelOverride(), ctxInfo, nil, nil)
 	if err != nil {
-		logger.Error("session reply failed",
+		logFailure(ctx, "session reply failed", err,
 			"agent", agentName,
 			"session_id", req.Msg.GetSessionId(),
 			"elapsed_ms", time.Since(start).Milliseconds(),
-			"err", err,
 		)
 		return nil, turnError(err)
 	}

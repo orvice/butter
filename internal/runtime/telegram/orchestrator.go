@@ -11,10 +11,12 @@ import (
 
 	"butterfly.orx.me/core/log"
 
+	"go.orx.me/apps/butter/internal/repo/quota"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	"go.orx.me/apps/butter/internal/repo/telegramprocessing"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/telegramapi"
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	"go.orx.me/apps/butter/internal/telegramsend"
@@ -74,6 +76,7 @@ type Orchestrator struct {
 	sessions SessionGuard
 	// files downloads user-uploaded media at invocation time.
 	files              func(ctx context.Context, workspaceID, channelID string) (telegramapi.FileClient, error)
+	images             *storagequota.Checker
 	processingLeaseTTL time.Duration
 }
 
@@ -112,6 +115,9 @@ func (o *Orchestrator) SetSessionGuard(guard SessionGuard) { o.sessions = guard 
 func (o *Orchestrator) SetFileClientFactory(factory func(ctx context.Context, workspaceID, channelID string) (telegramapi.FileClient, error)) {
 	o.files = factory
 }
+
+// SetImageCheck has a photo ask first whether there is room for it.
+func (o *Orchestrator) SetImageCheck(images *storagequota.Checker) { o.images = images }
 
 // SetPreferenceStore wires persisted Agent/Model selection. Without one,
 // selection commands report that switching is unavailable rather than
@@ -362,6 +368,10 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 		parts = built
 		return nil
 	})
+	if reason := quota.Refusal(partsErr); reason != "" {
+		logger.Info("a limit kept a telegram message from running", "err", partsErr)
+		return o.answer(ctx, event, decision, record, leaseToken, reason)
+	}
 	if partsErr != nil {
 		// A photo that cannot be fetched must not reach the Agent as a
 		// caption alone: the Agent would answer confidently about an image it
@@ -406,6 +416,10 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 	// Destination policy every member of the chat holds it: each member's
 	// own session document joins one shared conversation.
 	turn, err := o.runner.RunTurnSSE(sessionshare.Allow(ctx), agentName, parts, decision.Model, ctxInfo, nil, nil)
+	if reason := quota.Refusal(err); reason != "" {
+		logger.Info("a limit kept a telegram message from running", "err", err)
+		return o.answer(ctx, event, decision, record, leaseToken, reason)
+	}
 	if err != nil {
 		// Report the failure in the originating topic rather than leaving the
 		// user waiting on silence, and mark the record uncertain: an
@@ -419,6 +433,12 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 		output = "(the agent produced no output)"
 	}
 
+	return o.answer(ctx, event, decision, record, leaseToken, output)
+}
+
+// answer completes the record with the reply to its message: what the agent said, or
+// why it did not run.
+func (o *Orchestrator) answer(ctx context.Context, event *telegramqueue.Event, decision Interaction, record *agentsv1.TelegramProcessingRecord, leaseToken, output string) error {
 	// Persist the complete response before delivery starts. A delivery
 	// failure then resends text that already exists rather than re-running
 	// the agent to reproduce it.
@@ -674,11 +694,14 @@ func (o *Orchestrator) inputParts(ctx context.Context, event *telegramqueue.Even
 	if o.files == nil {
 		return nil, errors.New("Image input is not available on this deployment.")
 	}
+	photo, _ := LargestPhoto(msg.Photo)
+	if err := o.images.CheckSizes(ctx, event.WorkspaceID, photo.FileSize); err != nil {
+		return nil, err
+	}
 	client, err := o.files(ctx, event.WorkspaceID, event.ChannelID)
 	if err != nil {
 		return nil, fmt.Errorf("Could not reach Telegram to download the image: %w", err)
 	}
-	photo, _ := LargestPhoto(msg.Photo)
 	image, err := DownloadPhoto(ctx, client, photo)
 	if err != nil {
 		if errors.Is(err, ErrUnsupportedImage) {
@@ -686,7 +709,9 @@ func (o *Orchestrator) inputParts(ctx context.Context, event *telegramqueue.Even
 		}
 		return nil, fmt.Errorf("Could not download the image: %w", err)
 	}
-	return BuildInputParts(decision.Text, image), nil
+	parts := BuildInputParts(decision.Text, image)
+	// Telegram need not have said the size, or not the right one.
+	return parts, o.images.Check(ctx, event.WorkspaceID, parts)
 }
 
 // deliver persists nothing itself but splits the response and delivers it in

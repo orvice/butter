@@ -42,6 +42,20 @@ func (_c *SkillResourceCreate) SetSpec(v jsontext.Value) *SkillResourceCreate {
 	return _c
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (_c *SkillResourceCreate) SetSizeBytes(v int64) *SkillResourceCreate {
+	_c.mutation.SetSizeBytes(v)
+	return _c
+}
+
+// SetNillableSizeBytes sets the "size_bytes" field if the given value is not nil.
+func (_c *SkillResourceCreate) SetNillableSizeBytes(v *int64) *SkillResourceCreate {
+	if v != nil {
+		_c.SetSizeBytes(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *SkillResourceCreate) SetCreatedAt(v time.Time) *SkillResourceCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -60,6 +74,7 @@ func (_c *SkillResourceCreate) Mutation() *SkillResourceMutation {
 
 // Save creates the SkillResource in the database.
 func (_c *SkillResourceCreate) Save(ctx context.Context) (*SkillResource, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -85,6 +100,14 @@ func (_c *SkillResourceCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *SkillResourceCreate) defaults() {
+	if _, ok := _c.mutation.SizeBytes(); !ok {
+		v := skillresource.DefaultSizeBytes
+		_c.mutation.SetSizeBytes(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *SkillResourceCreate) check() error {
 	if _, ok := _c.mutation.SkillID(); !ok {
@@ -95,6 +118,9 @@ func (_c *SkillResourceCreate) check() error {
 	}
 	if _, ok := _c.mutation.Spec(); !ok {
 		return &ValidationError{Name: "spec", err: errors.New(`ent: missing required field "SkillResource.spec"`)}
+	}
+	if _, ok := _c.mutation.SizeBytes(); !ok {
+		return &ValidationError{Name: "size_bytes", err: errors.New(`ent: missing required field "SkillResource.size_bytes"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "SkillResource.created_at"`)}
@@ -136,6 +162,10 @@ func (_c *SkillResourceCreate) createSpec() (*SkillResource, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.Spec(); ok {
 		_spec.SetField(skillresource.FieldSpec, field.TypeJSON, value)
 		_node.Spec = value
+	}
+	if value, ok := _c.mutation.SizeBytes(); ok {
+		_spec.SetField(skillresource.FieldSizeBytes, field.TypeInt64, value)
+		_node.SizeBytes = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(skillresource.FieldCreatedAt, field.TypeTime, value)
@@ -222,6 +252,24 @@ func (u *SkillResourceUpsert) UpdateSpec() *SkillResourceUpsert {
 	return u
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (u *SkillResourceUpsert) SetSizeBytes(v int64) *SkillResourceUpsert {
+	u.Set(skillresource.FieldSizeBytes, v)
+	return u
+}
+
+// UpdateSizeBytes sets the "size_bytes" field to the value that was provided on create.
+func (u *SkillResourceUpsert) UpdateSizeBytes() *SkillResourceUpsert {
+	u.SetExcluded(skillresource.FieldSizeBytes)
+	return u
+}
+
+// AddSizeBytes adds v to the "size_bytes" field.
+func (u *SkillResourceUpsert) AddSizeBytes(v int64) *SkillResourceUpsert {
+	u.Add(skillresource.FieldSizeBytes, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -287,6 +335,27 @@ func (u *SkillResourceUpsertOne) UpdateSpec() *SkillResourceUpsertOne {
 	})
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (u *SkillResourceUpsertOne) SetSizeBytes(v int64) *SkillResourceUpsertOne {
+	return u.Update(func(s *SkillResourceUpsert) {
+		s.SetSizeBytes(v)
+	})
+}
+
+// AddSizeBytes adds v to the "size_bytes" field.
+func (u *SkillResourceUpsertOne) AddSizeBytes(v int64) *SkillResourceUpsertOne {
+	return u.Update(func(s *SkillResourceUpsert) {
+		s.AddSizeBytes(v)
+	})
+}
+
+// UpdateSizeBytes sets the "size_bytes" field to the value that was provided on create.
+func (u *SkillResourceUpsertOne) UpdateSizeBytes() *SkillResourceUpsertOne {
+	return u.Update(func(s *SkillResourceUpsert) {
+		s.UpdateSizeBytes()
+	})
+}
+
 // Exec executes the query.
 func (u *SkillResourceUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -339,6 +408,7 @@ func (_c *SkillResourceCreateBulk) Save(ctx context.Context) ([]*SkillResource, 
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*SkillResourceMutation)
 				if !ok {
@@ -514,6 +584,27 @@ func (u *SkillResourceUpsertBulk) SetSpec(v jsontext.Value) *SkillResourceUpsert
 func (u *SkillResourceUpsertBulk) UpdateSpec() *SkillResourceUpsertBulk {
 	return u.Update(func(s *SkillResourceUpsert) {
 		s.UpdateSpec()
+	})
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (u *SkillResourceUpsertBulk) SetSizeBytes(v int64) *SkillResourceUpsertBulk {
+	return u.Update(func(s *SkillResourceUpsert) {
+		s.SetSizeBytes(v)
+	})
+}
+
+// AddSizeBytes adds v to the "size_bytes" field.
+func (u *SkillResourceUpsertBulk) AddSizeBytes(v int64) *SkillResourceUpsertBulk {
+	return u.Update(func(s *SkillResourceUpsert) {
+		s.AddSizeBytes(v)
+	})
+}
+
+// UpdateSizeBytes sets the "size_bytes" field to the value that was provided on create.
+func (u *SkillResourceUpsertBulk) UpdateSizeBytes() *SkillResourceUpsertBulk {
+	return u.Update(func(s *SkillResourceUpsert) {
+		s.UpdateSizeBytes()
 	})
 }
 

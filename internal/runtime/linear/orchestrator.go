@@ -19,6 +19,7 @@ import (
 	"go.orx.me/apps/butter/internal/linearapi"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	"go.orx.me/apps/butter/internal/repo/linearprocessing"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/runtime/linearconn"
 	"go.orx.me/apps/butter/internal/runtime/memoryhook"
 	"go.orx.me/apps/butter/internal/runtime/runner"
@@ -637,6 +638,16 @@ func (o *Orchestrator) run(ctx context.Context, t *turn, route routing, prompts 
 			// PROCESSING for the reclaim to settle honestly.
 			return ctx.Err()
 		}
+		if reason := quota.Refusal(err); reason != "" {
+			logger.Info("a limit kept a linear turn from running", "err", err)
+			for _, p := range prompts {
+				if p.record != nil {
+					p.record.InvocationId = "" // there is none, by which the dashboard tells that nothing ran
+				}
+			}
+			o.conclude(ctx, t, prompts, linearapi.Activity{Type: linearapi.ActivityError, Body: reason})
+			return nil
+		}
 		body := "The agent could not finish: " + sanitizeError(err)
 		if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 			body = fmt.Sprintf("The agent timed out after %s and was stopped.", formatElapsed(time.Since(started)))
@@ -660,14 +671,19 @@ func (o *Orchestrator) run(ctx context.Context, t *turn, route routing, prompts 
 		}
 		reply.Body = truncateResponse(output, o.externalURL(ctx, route))
 	}
+	o.conclude(ctx, t, prompts, reply)
+	return nil
+}
+
+// conclude ends a turn with its reply: what the Agent said, or why it did not run.
+func (o *Orchestrator) conclude(ctx context.Context, t *turn, prompts []*prompt, reply linearapi.Activity) {
 	// Persist the reply before posting it: a failed post is then a resend,
 	// never a rerun.
 	if err := o.persistReply(ctx, prompts, reply); err != nil {
 		o.recordUncertain(ctx, t, prompts, err)
-		return nil
+		return
 	}
 	_ = o.deliver(ctx, t, prompts)
-	return nil
 }
 
 // elicitation asks a paused Workflow's question. A Human Input Form whose

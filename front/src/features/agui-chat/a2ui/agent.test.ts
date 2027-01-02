@@ -196,6 +196,16 @@ describe('ButterAGUIAgent', () => {
     ])
   })
 
+  it('sends an unarmed run as a plain message while it holds an Interrupt', async () => {
+    // After an answer whose run failed or was refused, the conversation no
+    // longer shows the question, so the page sends an ordinary message.
+    const { agent: a, bodies } = agent()
+    a.pendingInterrupts = open('a')
+    await a.runAgent({})
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).not.toHaveProperty('resume')
+  })
+
   it('arms only the next run', async () => {
     const { agent: a, bodies } = agent({
       outcome: {
@@ -203,16 +213,17 @@ describe('ButterAGUIAgent', () => {
         interrupts: [{ id: 'a', reason: 'human_input' }],
       },
     })
-    a.sendNextRunAsMessage()
+    a.resumeNextRunWith('a', 'yes')
     await a.runAgent({})
     expect(a.pendingInterrupts.map((i) => i.id)).toEqual(['a'])
-    // An unarmed run must address the open Interrupt itself.
-    await expect(a.runAgent({})).rejects.toThrow(/not addressed by resume/)
-    expect(bodies).toHaveLength(1)
+    await a.runAgent({})
+    expect(bodies[0]).toHaveProperty('resume')
+    expect(bodies[1]).not.toHaveProperty('resume')
   })
 
-  it('leaves an unarmed run alone', async () => {
+  it('leaves an unarmed run with a resume of its own alone', async () => {
     const { agent: a, bodies } = agent()
+    a.pendingInterrupts = open('a')
     const resume: ResumeEntry[] = [
       { interruptId: 'a', status: 'resolved', payload: 'yes' },
     ]

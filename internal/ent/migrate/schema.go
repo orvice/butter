@@ -44,6 +44,7 @@ var (
 		{Name: "agent_id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt64},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
 	}
 	// AgentsTable holds the schema information for the "agents" table.
@@ -144,6 +145,7 @@ var (
 	AgentFileVersionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "dropped", Type: field.TypeBool, Default: false},
 		{Name: "version", Type: field.TypeInt64},
 		{Name: "content_key", Type: field.TypeString},
 		{Name: "content_type", Type: field.TypeString},
@@ -158,7 +160,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "agent_file_versions_agent_files_versions",
-				Columns:    []*schema.Column{AgentFileVersionsColumns[6]},
+				Columns:    []*schema.Column{AgentFileVersionsColumns[7]},
 				RefColumns: []*schema.Column{AgentFilesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -167,7 +169,22 @@ var (
 			{
 				Name:    "agentfileversion_file_id_version",
 				Unique:  true,
-				Columns: []*schema.Column{AgentFileVersionsColumns[6], AgentFileVersionsColumns[2]},
+				Columns: []*schema.Column{AgentFileVersionsColumns[7], AgentFileVersionsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					IncludeColumns: []string{
+						AgentFileVersionsColumns[6].Name,
+
+						AgentFileVersionsColumns[2].Name,
+					},
+				},
+			},
+			{
+				Name:    "agentfileversion_dropped",
+				Unique:  false,
+				Columns: []*schema.Column{AgentFileVersionsColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "dropped",
+				},
 			},
 		},
 	}
@@ -176,6 +193,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "operation_id", Type: field.TypeString, Collation: "C"},
+		{Name: "agent_id", Type: field.TypeString, Default: ""},
 		{Name: "status", Type: field.TypeInt32},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
@@ -196,7 +214,12 @@ var (
 			{
 				Name:    "agentoperation_workspace_id_created_at_operation_id",
 				Unique:  false,
-				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[4], AgentOperationsColumns[2]},
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[5], AgentOperationsColumns[2]},
+			},
+			{
+				Name:    "agentoperation_workspace_id_agent_id",
+				Unique:  false,
+				Columns: []*schema.Column{AgentOperationsColumns[1], AgentOperationsColumns[3]},
 			},
 		},
 	}
@@ -927,6 +950,45 @@ var (
 		Columns:    PlatformSettingsColumns,
 		PrimaryKey: []*schema.Column{PlatformSettingsColumns[0]},
 	}
+	// PurgedAgentIdsColumns holds the columns for the "purged_agent_ids" table.
+	PurgedAgentIdsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "agent_id", Type: field.TypeString},
+	}
+	// PurgedAgentIdsTable holds the schema information for the "purged_agent_ids" table.
+	PurgedAgentIdsTable = &schema.Table{
+		Name:       "purged_agent_ids",
+		Columns:    PurgedAgentIdsColumns,
+		PrimaryKey: []*schema.Column{PurgedAgentIdsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "purgedagentid_workspace_id_agent_id",
+				Unique:  true,
+				Columns: []*schema.Column{PurgedAgentIdsColumns[1], PurgedAgentIdsColumns[2]},
+			},
+		},
+	}
+	// QuotaLimitsColumns holds the columns for the "quota_limits" table.
+	QuotaLimitsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "resource", Type: field.TypeString},
+		{Name: "max", Type: field.TypeInt64, Nullable: true},
+	}
+	// QuotaLimitsTable holds the schema information for the "quota_limits" table.
+	QuotaLimitsTable = &schema.Table{
+		Name:       "quota_limits",
+		Columns:    QuotaLimitsColumns,
+		PrimaryKey: []*schema.Column{QuotaLimitsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "quotalimit_workspace_id_resource",
+				Unique:  true,
+				Columns: []*schema.Column{QuotaLimitsColumns[1], QuotaLimitsColumns[2]},
+			},
+		},
+	}
 	// RepoCacheFilesColumns holds the columns for the "repo_cache_files" table.
 	RepoCacheFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1046,6 +1108,12 @@ var (
 				Name:    "sessionblob_workspace_id_app_name_session_id",
 				Unique:  false,
 				Columns: []*schema.Column{AdkBlobsColumns[1], AdkBlobsColumns[2], AdkBlobsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					IncludeColumns: []string{
+						AdkBlobsColumns[4].Name,
+					},
+					Where: "delete_after IS NULL",
+				},
 			},
 			{
 				Name:    "sessionblob_delete_after",
@@ -1086,6 +1154,7 @@ var (
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString, Collation: "C"},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "size_bytes", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeTime},
 	}
 	// SkillsTable holds the schema information for the "skills" table.
@@ -1106,6 +1175,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "path", Type: field.TypeString, Collation: "C"},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "size_bytes", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "skill_id", Type: field.TypeInt},
 	}
@@ -1117,7 +1187,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "skill_resources_skills_resources",
-				Columns:    []*schema.Column{SkillResourcesColumns[4]},
+				Columns:    []*schema.Column{SkillResourcesColumns[5]},
 				RefColumns: []*schema.Column{SkillsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1126,7 +1196,7 @@ var (
 			{
 				Name:    "skillresource_skill_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{SkillResourcesColumns[4], SkillResourcesColumns[1]},
+				Columns: []*schema.Column{SkillResourcesColumns[5], SkillResourcesColumns[1]},
 			},
 		},
 	}
@@ -1465,6 +1535,7 @@ var (
 		{Name: "name", Type: field.TypeString},
 		{Name: "slug", Type: field.TypeString, Unique: true, Collation: "C"},
 		{Name: "description", Type: field.TypeString},
+		{Name: "created_by", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
@@ -1473,11 +1544,19 @@ var (
 		Name:       "workspaces",
 		Columns:    WorkspacesColumns,
 		PrimaryKey: []*schema.Column{WorkspacesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "workspace_created_by",
+				Unique:  false,
+				Columns: []*schema.Column{WorkspacesColumns[4]},
+			},
+		},
 	}
 	// WorkspaceDeletionsColumns holds the columns for the "workspace_deletions" table.
 	WorkspaceDeletionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "deleted_at", Type: field.TypeTime},
+		{Name: "created_by", Type: field.TypeString, Default: ""},
 	}
 	// WorkspaceDeletionsTable holds the schema information for the "workspace_deletions" table.
 	WorkspaceDeletionsTable = &schema.Table{
@@ -1584,6 +1663,8 @@ var (
 		PlaneProgressTable,
 		PlaneRunClaimsTable,
 		PlatformSettingsTable,
+		PurgedAgentIdsTable,
+		QuotaLimitsTable,
 		RepoCacheFilesTable,
 		RepoCacheSnapshotsTable,
 		AdkSessionsTable,
@@ -1708,6 +1789,12 @@ func init() {
 	}
 	PlatformSettingsTable.Annotation = &entsql.Annotation{
 		Table: "platform_settings",
+	}
+	PurgedAgentIdsTable.Annotation = &entsql.Annotation{
+		Table: "purged_agent_ids",
+	}
+	QuotaLimitsTable.Annotation = &entsql.Annotation{
+		Table: "quota_limits",
 	}
 	RepoCacheFilesTable.ForeignKeys[0].RefTable = RepoCacheSnapshotsTable
 	RepoCacheFilesTable.Annotation = &entsql.Annotation{

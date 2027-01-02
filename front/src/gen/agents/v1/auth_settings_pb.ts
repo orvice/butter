@@ -376,7 +376,7 @@ export const LoginProviderSourceSchema: GenEnum<LoginProviderSource> = /*@__PURE
 
 /**
  * =============================================================================
- * AuthAdminService manages how people sign in to this deployment (ADR-0024).
+ * AuthAdminService manages how people sign in to this deployment (ADR-0025).
  *
  * Everything here can also be in the `auth` section of the configuration file.
  * What a global administrator sets through this service comes first; where they
