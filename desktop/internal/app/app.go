@@ -62,9 +62,10 @@ type Options struct {
 // App is the window's state. It is read on the main thread only; background
 // results come back through Window.Update.
 type App struct {
-	m         *account.Manager
-	prefs     prefs.Data
-	prefsPath string
+	m *account.Manager
+	// prefs are the preferences as they are, and saved as they are on disk.
+	prefs, saved prefs.Data
+	prefsPath    string
 
 	win *mygo.Window
 	// post runs fn on the main thread; nil uses the window's Update.
@@ -125,6 +126,7 @@ func New(opts Options) *App {
 	a := &App{
 		m:            m,
 		prefs:        opts.Prefs,
+		saved:        opts.Prefs,
 		prefsPath:    opts.PrefsPath,
 		setTheme:     setTheme,
 		chats:        ui.NewSignal[*chats](nil),
@@ -379,16 +381,17 @@ func (a *App) closeChats() {
 // remember changes the preferences and saves them. What could not be saved
 // is tried again with the next change.
 func (a *App) remember(change func(*prefs.Data)) {
-	now := a.prefs
-	change(&now)
-	if a.prefsPath == "" || now == a.prefs {
+	change(&a.prefs)
+	if a.prefsPath == "" {
 		return
 	}
-	if err := prefs.Save(a.prefsPath, now); err != nil {
-		a.notice.Set(unsaved)
-		return
+	if a.prefs != a.saved {
+		if err := prefs.Save(a.prefsPath, a.prefs); err != nil {
+			a.notice.Set(unsaved)
+			return
+		}
+		a.saved = a.prefs
 	}
-	a.prefs = now
 	if a.notice.Peek() == unsaved {
 		a.notice.Set("")
 	}

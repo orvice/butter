@@ -293,7 +293,101 @@ func TestQuittingWithATurnThatComesBack(t *testing.T) {
 	}
 }
 
+// One that is still on its way in the end is asked about.
+func TestQuittingWithATurnThatTakesLong(t *testing.T) {
+	srv, w := plan(t, said("hello", "hi"))
+	release := srv.holdTurns(t, newRun())
+	w.write("slow")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.app.awaitSent(time.Now()) // the limit
+	w.Advance(200 * time.Millisecond)
+	w.Advance(time.Second)
+	w.want("还有没发送的内容")
+	if w.quit {
+		t.Error("the turn is given up")
+	}
+	release()
+}
+
+// What is written for a question counts as long as the question is open.
+func TestQuittingWithAnAnswer(t *testing.T) {
+	srv, w := formWindow(t)
+	if !w.close() {
+		t.Error("nothing is in the way")
+	}
+	w.typeInto("回答：Sure?", "yes")
+	if w.close() {
+		t.Fatal("the answer is lost")
+	}
+	w.Advance(time.Second)
+	w.want("还有没发送的内容")
+	w.click("取消")
+	w.Advance(time.Second)
+
+	// So does one that comes back.
+	release := srv.holdTurns(t, refuses(503, `{"error":"x"}`))
+	w.click("提交回答：Sure?")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.close()
+	release()
+	w.untilThat("shown", func() bool { w.Advance(200 * time.Millisecond); return !w.hidden || w.quit })
+	if w.quit {
+		t.Fatal("the answer that came back is lost")
+	}
+	w.Advance(time.Second)
+	w.click("取消")
+	w.Advance(time.Second)
+
+	srv.set(func() { srv.messages["Plan"], srv.ui["Plan"] = said("deploy", "Draft", "no", "ok then"), "" })
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("ok then")
+	w.rest()
+	if !w.close() {
+		t.Error("asks for an answer that nobody waits for")
+	}
+}
+
 // --- Size ------------------------------------------------------------------------
+
+// At any width: what does not fit changes the zoom, which changes the size.
+func TestResizingWhileZoomed(t *testing.T) {
+	for _, zoom := range zooms {
+		a := New(Options{})
+		a.post, a.setTheme = func(func()) {}, func(string) {}
+		var c *ui.Context
+		w := ui.NewTester(func() { c = ui.Current(); a.view() }, 1300, 500)
+		c.Post(func() { a.zoom.Set(zoom) })
+		w.Frame()
+		for width := float32(1300); width >= 680; width-- {
+			w.Resize(width, 500)
+			w.Frame()
+			if width/c.Zoom() < zoomWidth-1 {
+				t.Fatalf("zoom %v at %v", c.Zoom(), width)
+			}
+		}
+	}
+}
+
+// What could not be saved is saved with the next change.
+func TestPreferencesAreSavedLater(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "butter")
+	path := filepath.Join(dir, "desktop.json")
+	if err := os.WriteFile(dir, nil, 0o600); err != nil { // in the way
+		t.Fatal(err)
+	}
+	a := New(Options{PrefsPath: path})
+	a.remember(func(d *prefs.Data) { d.Zoom = 1.5 })
+	if a.notice.Peek() != unsaved {
+		t.Error("nothing is said")
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	a.remember(func(d *prefs.Data) { d.Theme = "dark" })
+	if saved, err := prefs.Load(path); err != nil || saved.Zoom != 1.5 || saved.Theme != "dark" || a.notice.Peek() != "" {
+		t.Errorf("saved %+v, %v; notice %q", saved, err, a.notice.Peek())
+	}
+}
 
 func TestZoom(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "desktop.json")

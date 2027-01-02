@@ -117,7 +117,9 @@ func (a *App) zoomBy(steps int) {
 func (a *App) applyZoom() {
 	c := a.ui
 	ui.Watch(func() float32 {
-		width := c.Size().Get().Width * c.Zoom()
+		// Rounded: the size is that of the window divided by the zoom, which
+		// this changes, and the rest of the division would wake it for ever.
+		width := float32(math.Round(float64(c.Size().Get().Width * c.Zoom())))
 		return max(min(a.zoom.Get(), width/zoomWidth), min(a.zoom.Get(), 1))
 	}, func(z, _ float32) { c.SetZoom(z) })
 	onChange(a.zoom.Get, func(z float32) { a.remember(func(d *prefs.Data) { d.Zoom = z }) })

@@ -9,8 +9,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// leaveLimit is how long quitting waits for the server to answer a turn. It
-// is that of the request.
+// leaveLimit is how long quitting waits, with the window gone, for the
+// server to answer a turn. Then it asks: a large picture on a slow connection
+// takes longer.
 const leaveLimit = 30 * time.Second
 
 // host is what quitting does to the application; tests replace it.
@@ -34,6 +35,7 @@ func (a *App) closing() bool {
 		}
 		return false
 	case a.unsent():
+		a.host.show() // it can be minimized, and would seem not to quit
 		a.leaving.Set(true)
 		return false
 	}
@@ -41,7 +43,7 @@ func (a *App) closing() bool {
 }
 
 // awaitSent quits once nothing is on its way any more, or shows the window
-// again if something came back.
+// again if something came back or is still on its way.
 func (a *App) awaitSent(until time.Time) {
 	a.ui.After(100*time.Millisecond, func() {
 		if len(a.flying) > 0 && time.Now().Before(until) {
@@ -49,7 +51,7 @@ func (a *App) awaitSent(until time.Time) {
 			return
 		}
 		a.waiting = false
-		if a.unsent() {
+		if len(a.flying) > 0 || a.unsent() {
 			a.host.show()
 			a.leaving.Set(true)
 			return
@@ -66,7 +68,7 @@ func (a *App) leave() {
 // unsent reports whether something is written and not sent.
 func (a *App) unsent() bool {
 	for _, d := range a.drafts {
-		if !d.empty() {
+		if !d.empty() || d.answering() {
 			return true
 		}
 	}
@@ -75,7 +77,7 @@ func (a *App) unsent() bool {
 
 // viewLeaving asks before what was written is lost.
 func (a *App) viewLeaving() {
-	ui.AlertDialog(a.leaving, "还有没发送的内容", "没发送的消息和图片不会保存，退出后就没有了。",
+	ui.AlertDialog(a.leaving, "还有没发送的内容", "没有送达的消息，以及没发送的文字、图片和回答不会保存，退出后就没有了。",
 		ui.AlertButton{Label: "取消"},
 		ui.AlertButton{Label: "仍然退出", Destructive: true, OnClick: a.leave})
 }

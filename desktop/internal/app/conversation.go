@@ -170,6 +170,12 @@ func (v *conversation) Changed(st live.State) {
 		}
 		if st.Conversation != nil {
 			v.shown = st.Conversation
+			if st.Phase == live.Idle { // else the one that is answered is not among them
+				v.draft.questions = nil
+				for _, q := range v.shown.Questions {
+					v.draft.questions = append(v.draft.questions, q.ID)
+				}
+			}
 			v.loaded.Set(true)
 		}
 		if changed {

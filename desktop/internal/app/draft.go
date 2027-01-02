@@ -38,6 +38,8 @@ type draft struct {
 	returned *ui.Signal[[]*returned]
 	// answers are those to questions and forms, by the question's ID.
 	answers map[string]*answer
+	// questions are those that were open when the conversation was shown last.
+	questions []string
 	// input is where the text is written while it is shown.
 	input *ui.TextAreaElement
 	// fresh is set as long as the server has not listed the conversation.
@@ -168,6 +170,26 @@ func (d *draft) hidden(v *conversation) {
 // empty reports whether there is nothing at all to lose.
 func (d *draft) empty() bool {
 	return d.blank() && len(d.returned.Peek()) == 0 && d.reading.Peek() == 0
+}
+
+// answering reports whether something is written for a question that is
+// open. What was for another has no place any more.
+func (d *draft) answering() bool {
+	for _, id := range d.questions {
+		w := d.answers[id]
+		if w == nil {
+			continue
+		}
+		if composing(w.words) {
+			return true
+		}
+		for _, value := range w.values {
+			if strings.TrimSpace(value.Peek()) != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // takeBack takes back a turn that did not run.
