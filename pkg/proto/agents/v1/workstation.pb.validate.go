@@ -2425,6 +2425,12 @@ func (m *WorkStationServiceListItemsRequest) validate(all bool) error {
 
 	// no validation rules for ProjectId
 
+	// no validation rules for AssignedToMe
+
+	// no validation rules for Sort
+
+	// no validation rules for IncludeTotal
+
 	if len(errors) > 0 {
 		return WorkStationServiceListItemsRequestMultiError(errors)
 	}
@@ -2565,6 +2571,10 @@ func (m *WorkStationServiceListItemsResponse) validate(all bool) error {
 	}
 
 	// no validation rules for NextPageToken
+
+	if m.Total != nil {
+		// no validation rules for Total
+	}
 
 	if len(errors) > 0 {
 		return WorkStationServiceListItemsResponseMultiError(errors)
@@ -3564,6 +3574,8 @@ func (m *WorkStationServiceListFilterOptionsRequest) validate(all bool) error {
 
 	// no validation rules for PageToken
 
+	// no validation rules for SourceId
+
 	if len(errors) > 0 {
 		return WorkStationServiceListFilterOptionsRequestMultiError(errors)
 	}
@@ -3999,6 +4011,614 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = WorkStationServiceListFilterOptionsResponseValidationError{}
+
+// Validate checks the field values on WorkStationAccount with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *WorkStationAccount) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on WorkStationAccount with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// WorkStationAccountMultiError, or nil if none found.
+func (m *WorkStationAccount) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WorkStationAccount) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for SourceId
+
+	// no validation rules for Provider
+
+	// no validation rules for InstanceUrl
+
+	// no validation rules for ExternalTenantId
+
+	// no validation rules for ExternalId
+
+	// no validation rules for Name
+
+	// no validation rules for Automatic
+
+	if len(errors) > 0 {
+		return WorkStationAccountMultiError(errors)
+	}
+
+	return nil
+}
+
+// WorkStationAccountMultiError is an error wrapping multiple validation errors
+// returned by WorkStationAccount.ValidateAll() if the designated constraints
+// aren't met.
+type WorkStationAccountMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WorkStationAccountMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WorkStationAccountMultiError) AllErrors() []error { return m }
+
+// WorkStationAccountValidationError is the validation error returned by
+// WorkStationAccount.Validate if the designated constraints aren't met.
+type WorkStationAccountValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WorkStationAccountValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WorkStationAccountValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WorkStationAccountValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WorkStationAccountValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WorkStationAccountValidationError) ErrorName() string {
+	return "WorkStationAccountValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WorkStationAccountValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWorkStationAccount.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WorkStationAccountValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WorkStationAccountValidationError{}
+
+// Validate checks the field values on WorkStationServiceListMyAccountsRequest
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the first error encountered is returned, or nil if
+// there are no violations.
+func (m *WorkStationServiceListMyAccountsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on
+// WorkStationServiceListMyAccountsRequest with the rules defined in the proto
+// definition for this message. If any rules are violated, the result is a
+// list of violation errors wrapped in
+// WorkStationServiceListMyAccountsRequestMultiError, or nil if none found.
+func (m *WorkStationServiceListMyAccountsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WorkStationServiceListMyAccountsRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return WorkStationServiceListMyAccountsRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// WorkStationServiceListMyAccountsRequestMultiError is an error wrapping
+// multiple validation errors returned by
+// WorkStationServiceListMyAccountsRequest.ValidateAll() if the designated
+// constraints aren't met.
+type WorkStationServiceListMyAccountsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WorkStationServiceListMyAccountsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WorkStationServiceListMyAccountsRequestMultiError) AllErrors() []error { return m }
+
+// WorkStationServiceListMyAccountsRequestValidationError is the validation
+// error returned by WorkStationServiceListMyAccountsRequest.Validate if the
+// designated constraints aren't met.
+type WorkStationServiceListMyAccountsRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WorkStationServiceListMyAccountsRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WorkStationServiceListMyAccountsRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WorkStationServiceListMyAccountsRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WorkStationServiceListMyAccountsRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WorkStationServiceListMyAccountsRequestValidationError) ErrorName() string {
+	return "WorkStationServiceListMyAccountsRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WorkStationServiceListMyAccountsRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWorkStationServiceListMyAccountsRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WorkStationServiceListMyAccountsRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WorkStationServiceListMyAccountsRequestValidationError{}
+
+// Validate checks the field values on WorkStationServiceListMyAccountsResponse
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the first error encountered is returned, or nil if
+// there are no violations.
+func (m *WorkStationServiceListMyAccountsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on
+// WorkStationServiceListMyAccountsResponse with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in
+// WorkStationServiceListMyAccountsResponseMultiError, or nil if none found.
+func (m *WorkStationServiceListMyAccountsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WorkStationServiceListMyAccountsResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetAccounts() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, WorkStationServiceListMyAccountsResponseValidationError{
+						field:  fmt.Sprintf("Accounts[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, WorkStationServiceListMyAccountsResponseValidationError{
+						field:  fmt.Sprintf("Accounts[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return WorkStationServiceListMyAccountsResponseValidationError{
+					field:  fmt.Sprintf("Accounts[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return WorkStationServiceListMyAccountsResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// WorkStationServiceListMyAccountsResponseMultiError is an error wrapping
+// multiple validation errors returned by
+// WorkStationServiceListMyAccountsResponse.ValidateAll() if the designated
+// constraints aren't met.
+type WorkStationServiceListMyAccountsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WorkStationServiceListMyAccountsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WorkStationServiceListMyAccountsResponseMultiError) AllErrors() []error { return m }
+
+// WorkStationServiceListMyAccountsResponseValidationError is the validation
+// error returned by WorkStationServiceListMyAccountsResponse.Validate if the
+// designated constraints aren't met.
+type WorkStationServiceListMyAccountsResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WorkStationServiceListMyAccountsResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WorkStationServiceListMyAccountsResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WorkStationServiceListMyAccountsResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WorkStationServiceListMyAccountsResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WorkStationServiceListMyAccountsResponseValidationError) ErrorName() string {
+	return "WorkStationServiceListMyAccountsResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WorkStationServiceListMyAccountsResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWorkStationServiceListMyAccountsResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WorkStationServiceListMyAccountsResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WorkStationServiceListMyAccountsResponseValidationError{}
+
+// Validate checks the field values on WorkStationServiceSetMyAccountRequest
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the first error encountered is returned, or nil if
+// there are no violations.
+func (m *WorkStationServiceSetMyAccountRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on WorkStationServiceSetMyAccountRequest
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the result is a list of violation errors wrapped in
+// WorkStationServiceSetMyAccountRequestMultiError, or nil if none found.
+func (m *WorkStationServiceSetMyAccountRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WorkStationServiceSetMyAccountRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for SourceId
+
+	// no validation rules for ExternalId
+
+	// no validation rules for Name
+
+	if len(errors) > 0 {
+		return WorkStationServiceSetMyAccountRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// WorkStationServiceSetMyAccountRequestMultiError is an error wrapping
+// multiple validation errors returned by
+// WorkStationServiceSetMyAccountRequest.ValidateAll() if the designated
+// constraints aren't met.
+type WorkStationServiceSetMyAccountRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WorkStationServiceSetMyAccountRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WorkStationServiceSetMyAccountRequestMultiError) AllErrors() []error { return m }
+
+// WorkStationServiceSetMyAccountRequestValidationError is the validation error
+// returned by WorkStationServiceSetMyAccountRequest.Validate if the
+// designated constraints aren't met.
+type WorkStationServiceSetMyAccountRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WorkStationServiceSetMyAccountRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WorkStationServiceSetMyAccountRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WorkStationServiceSetMyAccountRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WorkStationServiceSetMyAccountRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WorkStationServiceSetMyAccountRequestValidationError) ErrorName() string {
+	return "WorkStationServiceSetMyAccountRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WorkStationServiceSetMyAccountRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWorkStationServiceSetMyAccountRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WorkStationServiceSetMyAccountRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WorkStationServiceSetMyAccountRequestValidationError{}
+
+// Validate checks the field values on WorkStationServiceSetMyAccountResponse
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the first error encountered is returned, or nil if
+// there are no violations.
+func (m *WorkStationServiceSetMyAccountResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on
+// WorkStationServiceSetMyAccountResponse with the rules defined in the proto
+// definition for this message. If any rules are violated, the result is a
+// list of violation errors wrapped in
+// WorkStationServiceSetMyAccountResponseMultiError, or nil if none found.
+func (m *WorkStationServiceSetMyAccountResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WorkStationServiceSetMyAccountResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetAccount()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, WorkStationServiceSetMyAccountResponseValidationError{
+					field:  "Account",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, WorkStationServiceSetMyAccountResponseValidationError{
+					field:  "Account",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetAccount()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return WorkStationServiceSetMyAccountResponseValidationError{
+				field:  "Account",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return WorkStationServiceSetMyAccountResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// WorkStationServiceSetMyAccountResponseMultiError is an error wrapping
+// multiple validation errors returned by
+// WorkStationServiceSetMyAccountResponse.ValidateAll() if the designated
+// constraints aren't met.
+type WorkStationServiceSetMyAccountResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WorkStationServiceSetMyAccountResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WorkStationServiceSetMyAccountResponseMultiError) AllErrors() []error { return m }
+
+// WorkStationServiceSetMyAccountResponseValidationError is the validation
+// error returned by WorkStationServiceSetMyAccountResponse.Validate if the
+// designated constraints aren't met.
+type WorkStationServiceSetMyAccountResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WorkStationServiceSetMyAccountResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WorkStationServiceSetMyAccountResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WorkStationServiceSetMyAccountResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WorkStationServiceSetMyAccountResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WorkStationServiceSetMyAccountResponseValidationError) ErrorName() string {
+	return "WorkStationServiceSetMyAccountResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WorkStationServiceSetMyAccountResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWorkStationServiceSetMyAccountResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WorkStationServiceSetMyAccountResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WorkStationServiceSetMyAccountResponseValidationError{}
 
 // Validate checks the field values on WorkStationHost with the rules defined
 // in the proto definition for this message. If any rules are violated, the

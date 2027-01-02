@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import type { WorkStationConnection } from '@/gen/agents/v1/workstation_pb'
-import { Check, ChevronDown, Search, X } from 'lucide-react'
+import {
+  ArrowDownUp,
+  Check,
+  ChevronDown,
+  Search,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,10 +39,12 @@ import {
   providesKind,
   scopeNoun,
   scopeState,
+  SORTS,
   statusOptions,
 } from './labels'
-import { ProviderIcon } from './parts'
-import { UNCACHED, useDebounced, type Station } from './use-station'
+import { Note, ProviderIcon } from './parts'
+import { useFacet } from './use-facet'
+import { UNCACHED, type Station } from './use-station'
 
 export type Filters = {
   kind: string
@@ -45,7 +54,10 @@ export type Filters = {
   scope: string
   project: string
   assignee: string
+  /** Assigned to the user. Instead of assignee, never with it. */
+  mine: boolean
   q: string
+  sort: string
 }
 
 type Option = {
@@ -61,8 +73,12 @@ type Option = {
  * One filter of the toolbar: a button that opens a list to choose from. With a
  * search it is a list to type in, without one it is a menu.
  */
-function FilterMenu({
+export function FilterMenu({
   label,
+  noun = label.toLowerCase(),
+  clearLabel = `Clear ${noun} filter`,
+  quiet: Quiet,
+  modal,
   value,
   valueLabel,
   options,
@@ -74,6 +90,13 @@ function FilterMenu({
   footer,
 }: {
   label: string
+  /** What the search is for. */
+  noun?: string
+  clearLabel?: string
+  /** Looks like text, for what is not a filter. On a phone it is this icon. */
+  quiet?: LucideIcon
+  /** Needed inside a dialog, which keeps the rest of the page from scrolling. */
+  modal?: boolean
   value: string
   /** Names the chosen value on the button. Without it nothing is chosen. */
   valueLabel?: string
@@ -94,14 +117,18 @@ function FilterMenu({
   const clearable = !!onClear && !!valueLabel
   const trigger = (
     <Button
-      variant='outline'
+      variant={Quiet ? 'ghost' : 'outline'}
       className={cn(
         'min-w-0 shrink px-3 font-normal',
-        valueLabel && 'bg-accent',
+        valueLabel && !Quiet && 'bg-accent',
+        !Quiet && 'max-sm:px-2.5',
         clearable && 'rounded-e-none border-e-0 pe-2'
       )}
     >
-      <span className='truncate'>
+      {Quiet && (
+        <Quiet aria-hidden className='text-muted-foreground sm:hidden' />
+      )}
+      <span className={cn('truncate', Quiet && 'max-sm:sr-only')}>
         {label}
         {valueLabel && (
           <>
@@ -110,27 +137,30 @@ function FilterMenu({
         )}
       </span>
       {!clearable && (
-        <ChevronDown aria-hidden className='text-muted-foreground' />
+        <ChevronDown
+          aria-hidden
+          className={cn('text-muted-foreground', Quiet && 'max-sm:hidden')}
+        />
       )}
     </Button>
   )
   return (
     <div className='inline-flex max-w-full'>
       {search ? (
-        <Popover open={open} onOpenChange={onOpenChange}>
+        <Popover open={open} onOpenChange={onOpenChange} modal={modal}>
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
           <PopoverContent align='start' className='w-72 p-0'>
             {/* The server or the caller matches, so cmdk only moves the focus. */}
             <Command
               shouldFilter={false}
               defaultValue={value}
-              label={`Search ${label.toLowerCase()}`}
+              label={`Search ${noun}`}
             >
               <CommandInput
                 value={search.value}
                 onValueChange={search.onChange}
                 maxLength={256}
-                placeholder={`Search ${label.toLowerCase()}…`}
+                placeholder={`Search ${noun}…`}
               />
               <CommandList label={label}>
                 {groups.map((group) => (
@@ -198,7 +228,7 @@ function FilterMenu({
           variant='outline'
           size='icon'
           className='w-8 rounded-s-none border-s-0 bg-accent'
-          aria-label={`Clear ${label.toLowerCase()} filter`}
+          aria-label={clearLabel}
           onClick={onClear}
         >
           <X aria-hidden className='text-muted-foreground' />
@@ -355,8 +385,6 @@ function sourceLabel(source: Source, connections: WorkStationConnection[]) {
   return providerName(source.provider)
 }
 
-// Options come exclusively from the workspace's visible local projection.
-// Searching or paging this selector never calls a provider discovery API.
 export function FacetFilter({
   station,
   dimension,
@@ -372,33 +400,11 @@ export function FacetFilter({
 }) {
   const { client, prefix } = station
   const value = filters[dimension]
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const needle = useDebounced(search.trim())
-  const context = {
+  const { names, menu } = useFacet(station, dimension, {
     kind: filters.kind,
     connectionId: filters.connection,
     scopeId: filters.scope,
     provider: filters.provider,
-  }
-  const facets = useInfiniteQuery({
-    ...UNCACHED,
-    queryKey: [...prefix, 'facets', dimension, context, needle],
-    initialPageParam: '',
-    queryFn: ({ signal, pageParam }) =>
-      client.listFilterOptions(
-        {
-          ...context,
-          dimension,
-          search: needle,
-          pageSize: 50,
-          pageToken: pageParam,
-        },
-        { signal }
-      ),
-    getNextPageParam: (last) => last.nextPageToken || undefined,
-    placeholderData: (previous) => previous,
-    enabled: open,
   })
   // A project chosen by a link has only its ID. An assignee has its name.
   const chosen = useQuery({
@@ -414,88 +420,41 @@ export function FacetFilter({
     enabled: dimension === 'project' && !!value,
     staleTime: Infinity,
   })
-  const found = new Map(
-    facets.data?.pages.flatMap((page) =>
-      page.options.map((option) => [option.id, option.name] as const)
-    )
-  )
-  const names = [...found].map(([id, name]) => ({
-    id,
-    name: dimension === 'assignee' ? personName(name) : name,
-  }))
-  const options = names
-    .map(({ id, name }) => ({
-      value: id,
-      label: name,
-      // Two people with the same name are not the same person.
-      hint: names.some((other) => other.name === name && other.id !== id)
-        ? id.slice(0, id.indexOf(':'))
-        : undefined,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label))
   const valueLabel =
     dimension === 'assignee'
       ? personName(value)
-      : (found.get(value) ?? (chosen.data || 'Selected'))
+      : (names.get(value) ?? (chosen.data || 'Selected'))
   return (
     <FilterMenu
+      {...menu}
       label={label}
       value={value}
       valueLabel={value ? valueLabel : undefined}
-      options={options}
       onSelect={onChange}
       onClear={() => onChange('')}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        setSearch('')
-      }}
-      search={{ value: search, onChange: setSearch }}
-      footer={
-        facets.error ? (
-          <Note>
-            Unable to load options.{' '}
-            <Button
-              variant='link'
-              className='h-auto p-0'
-              onClick={() => void facets.refetch()}
-            >
-              Try again
-            </Button>
-          </Note>
-        ) : facets.isPending ? (
-          <Note>Loading…</Note>
-        ) : !options.length ? (
-          <Note>
-            {needle
-              ? `No ${label.toLowerCase()} matches “${needle}”.`
-              : `No ${label.toLowerCase()} in the synced work.`}
-          </Note>
-        ) : (
-          facets.hasNextPage && (
-            <div className='border-t p-1'>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='w-full'
-                disabled={facets.isFetchingNextPage}
-                onClick={() => void facets.fetchNextPage()}
-              >
-                Load more
-              </Button>
-            </div>
-          )
-        )
-      }
     />
   )
 }
 
-function Note({ children }: { children: ReactNode }) {
+export function SortMenu({
+  sort,
+  onChange,
+}: {
+  sort: string
+  onChange: (sort: string) => void
+}) {
+  const [open, setOpen] = useState(false)
   return (
-    <p role='status' className='px-3 py-4 text-sm text-muted-foreground'>
-      {children}
-    </p>
+    <FilterMenu
+      quiet={ArrowDownUp}
+      label='Sort'
+      value={sort}
+      valueLabel={SORTS.find((option) => option.value === sort)?.label}
+      options={SORTS}
+      onSelect={onChange}
+      open={open}
+      onOpenChange={setOpen}
+    />
   )
 }
 

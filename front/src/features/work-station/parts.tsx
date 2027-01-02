@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { WorkStationItem } from '@/gen/agents/v1/workstation_pb'
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { GitMerge, Plane, SquareKanban } from 'lucide-react'
@@ -102,12 +103,33 @@ export function Assignees({ people }: { people: string[] }) {
   )
 }
 
-export function Ago({ at, now }: { at?: Timestamp; now: number }) {
+export function Ago({
+  at,
+  now,
+  what = '',
+}: {
+  at?: Timestamp
+  now: number
+  /** What happened then, for the tooltip. */
+  what?: string
+}) {
   if (!at) return null
   const date = timestampDate(at)
   return (
-    <time dateTime={date.toISOString()} title={date.toLocaleString()}>
+    <time
+      dateTime={date.toISOString()}
+      title={`${what} ${date.toLocaleString()}`.trim()}
+    >
       {timeAgo(date, now)}
     </time>
+  )
+}
+
+/** What a list says instead of options, or below them. */
+export function Note({ children }: { children: ReactNode }) {
+  return (
+    <p role='status' className='px-3 py-4 text-sm text-muted-foreground'>
+      {children}
+    </p>
   )
 }

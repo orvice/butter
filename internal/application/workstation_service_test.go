@@ -223,3 +223,74 @@ func TestSetConfiguredServiceRejectsProfileBeforeHandlerUse(t *testing.T) {
 		t.Fatal("invalid configuration mutated handler")
 	}
 }
+
+func TestWorkStationAccountsAreOfTheCaller(t *testing.T) {
+	s, domain, _ := stationFixture(t)
+	r, err := domain.Create(context.Background(), "A", "main", "host", "key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := domain.Select(context.Background(), "A", r.ID, r.Revision, []string{"42"}); err != nil {
+		t.Fatal(err)
+	}
+	source := ws.GitHubSource().ID()
+	accounts := func(ctx context.Context) []*v1.WorkStationAccount {
+		t.Helper()
+		res, err := s.ListMyAccounts(ctx, connect.NewRequest(&v1.WorkStationServiceListMyAccountsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Accounts
+	}
+	if _, err := s.SetMyAccount(stationContext("member"), connect.NewRequest(&v1.WorkStationServiceSetMyAccountRequest{SourceId: source, ExternalId: "5", Name: "ann"})); err != nil {
+		t.Fatal(err)
+	}
+	if got := accounts(stationContext("member")); len(got) != 1 || got[0].ExternalId != "5" {
+		t.Fatalf("accounts of the caller: %v", got)
+	}
+	if got := accounts(stationContext("owner")); len(got) != 1 || got[0].ExternalId != "" {
+		t.Fatalf("an owner sees the account of a member: %v", got)
+	}
+
+	// Only a GitHub sign-in says who somebody is at GitHub.
+	for provider, want := range map[string]string{"github": "77", "google": "", "": ""} {
+		ctx := workspacecontext.WithID(authrepo.WithAuthenticated(context.Background(), &v1.User{Id: "admin", Role: "user", Provider: provider, ExternalId: "77"}, nil), "A")
+		if got := accounts(ctx); got[0].ExternalId != want || got[0].Automatic != (want != "") {
+			t.Errorf("signed in with %q: %v", provider, got)
+		}
+	}
+
+	// A root token may see everything, and is nobody.
+	root := workspacecontext.WithID(authrepo.WithAdmin(context.Background()), "A")
+	for name, call := range map[string]func(context.Context) error{
+		"ListMyAccounts": func(ctx context.Context) error {
+			_, err := s.ListMyAccounts(ctx, connect.NewRequest(&v1.WorkStationServiceListMyAccountsRequest{}))
+			return err
+		},
+		"SetMyAccount": func(ctx context.Context) error {
+			_, err := s.SetMyAccount(ctx, connect.NewRequest(&v1.WorkStationServiceSetMyAccountRequest{SourceId: source, ExternalId: "5"}))
+			return err
+		},
+		"assigned_to_me": func(ctx context.Context) error {
+			_, err := s.ListItems(ctx, connect.NewRequest(&v1.WorkStationServiceListItemsRequest{AssignedToMe: true}))
+			return err
+		},
+	} {
+		if code := connect.CodeOf(call(root)); code != connect.CodeUnauthenticated {
+			t.Errorf("%s with a root token: %s", name, code)
+		}
+		if code := connect.CodeOf(call(stationContext("outsider"))); code != connect.CodeNotFound {
+			t.Errorf("%s by a nonmember: %s", name, code)
+		}
+	}
+
+	for includeTotal, want := range map[bool]bool{true: true, false: false} {
+		res, err := s.ListItems(stationContext("member"), connect.NewRequest(&v1.WorkStationServiceListItemsRequest{IncludeTotal: includeTotal}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (res.Msg.Total != nil) != want {
+			t.Errorf("total with include_total %v: %v", includeTotal, res.Msg.Total)
+		}
+	}
+}

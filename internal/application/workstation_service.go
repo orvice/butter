@@ -13,6 +13,7 @@ import (
 	ws "go.orx.me/apps/butter/internal/workstation"
 	"go.orx.me/apps/butter/internal/workstation/providerregistry"
 	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -211,12 +212,73 @@ func (s *WorkStationServiceServer) ListItems(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	q := ws.Query{Kind: req.Msg.Kind, ConnectionID: req.Msg.ConnectionId, ScopeID: req.Msg.ScopeId, Status: req.Msg.Status, Assignee: req.Msg.Assignee, Keyword: req.Msg.Keyword, Limit: int(req.Msg.PageSize), Provider: req.Msg.Provider, ProjectID: req.Msg.ProjectId}
+	q := ws.Query{Kind: req.Msg.Kind, ConnectionID: req.Msg.ConnectionId, ScopeID: req.Msg.ScopeId, Status: req.Msg.Status, Assignee: req.Msg.Assignee, Keyword: req.Msg.Keyword, Limit: int(req.Msg.PageSize), Provider: req.Msg.Provider, ProjectID: req.Msg.ProjectId, Sort: ws.Sort(req.Msg.Sort)}
+	if req.Msg.AssignedToMe {
+		viewer, err := stationViewer(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if q.Mine, err = s.service.Mine(ctx, w, viewer); err != nil {
+			return nil, stationError(err)
+		}
+	}
 	items, next, err := s.service.List(ctx, w, q, req.Msg.PageToken)
 	if err != nil {
 		return nil, stationError(err)
 	}
-	return connect.NewResponse(&v1.WorkStationServiceListItemsResponse{Items: items, NextPageToken: next}), nil
+	res := &v1.WorkStationServiceListItemsResponse{Items: items, NextPageToken: next}
+	if req.Msg.IncludeTotal {
+		total, err := s.service.Count(ctx, w, q)
+		if err != nil {
+			return nil, stationError(err)
+		}
+		res.Total = proto.Int32(int32(total))
+	}
+	return connect.NewResponse(res), nil
+}
+
+// stationViewer is the signed-in user. Accounts are of a person, so a root token
+// has none, whatever else it may do.
+func stationViewer(ctx context.Context) (ws.Viewer, error) {
+	u, ok := auth.UserFromContext(ctx)
+	if !ok {
+		return ws.Viewer{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to use your accounts"))
+	}
+	viewer := ws.Viewer{ID: u.GetId()}
+	if u.GetProvider() == "github" {
+		viewer.GitHubID = u.GetExternalId()
+	}
+	return viewer, nil
+}
+func (s *WorkStationServiceServer) ListMyAccounts(ctx context.Context, _ *connect.Request[v1.WorkStationServiceListMyAccountsRequest]) (*connect.Response[v1.WorkStationServiceListMyAccountsResponse], error) {
+	w, err := s.authorize(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	viewer, err := stationViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := s.service.Accounts(ctx, w, viewer)
+	if err != nil {
+		return nil, stationError(err)
+	}
+	return connect.NewResponse(&v1.WorkStationServiceListMyAccountsResponse{Accounts: accounts}), nil
+}
+func (s *WorkStationServiceServer) SetMyAccount(ctx context.Context, req *connect.Request[v1.WorkStationServiceSetMyAccountRequest]) (*connect.Response[v1.WorkStationServiceSetMyAccountResponse], error) {
+	w, err := s.authorize(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	viewer, err := stationViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	account, err := s.service.SetAccount(ctx, w, viewer, ws.Account{SourceID: req.Msg.SourceId, ExternalID: req.Msg.ExternalId, Name: req.Msg.Name})
+	if err != nil {
+		return nil, stationError(err)
+	}
+	return connect.NewResponse(&v1.WorkStationServiceSetMyAccountResponse{Account: account}), nil
 }
 func (s *WorkStationServiceServer) GetItem(ctx context.Context, req *connect.Request[v1.WorkStationServiceGetItemRequest]) (*connect.Response[v1.WorkStationServiceGetItemResponse], error) {
 	w, err := s.authorize(ctx, false)
@@ -274,7 +336,7 @@ func (s *WorkStationServiceServer) ListFilterOptions(ctx context.Context, req *c
 			Labels:    toProto(options.Labels),
 		}), nil
 	}
-	q := ws.Query{Kind: req.Msg.Kind, ConnectionID: req.Msg.ConnectionId, ScopeID: req.Msg.ScopeId, Provider: req.Msg.Provider}
+	q := ws.Query{Kind: req.Msg.Kind, ConnectionID: req.Msg.ConnectionId, ScopeID: req.Msg.ScopeId, Provider: req.Msg.Provider, SourceID: req.Msg.SourceId}
 	options, next, err := s.service.FilterPage(ctx, w, q, req.Msg.Dimension, req.Msg.Search, req.Msg.PageToken, int(req.Msg.PageSize))
 	if err != nil {
 		return nil, stationError(err)

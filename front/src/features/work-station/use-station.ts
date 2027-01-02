@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { WorkStationServiceListConnectionsResponse } from '@/gen/agents/v1/workstation_pb'
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import type {
+  WorkStationConnection,
+  WorkStationServiceListConnectionsResponse,
+} from '@/gen/agents/v1/workstation_pb'
 import {
   workStationClient,
   workStationHostClient,
@@ -52,6 +59,22 @@ export function useConnections({ client, prefix }: Station) {
     queryKey: [...prefix, 'connections'],
     queryFn: ({ signal }) => client.listConnections({}, { signal }),
     refetchInterval: POLL_INTERVAL,
+  })
+}
+
+/** Who the user is at each source. */
+export function useAccounts(
+  { client, prefix }: Station,
+  connections: WorkStationConnection[]
+) {
+  const shared = connections.filter((c) => c.scopes.length > 0)
+  return useQuery({
+    ...UNCACHED,
+    // Another connection can bring another source.
+    queryKey: [...prefix, 'accounts', shared.map((c) => c.id)],
+    queryFn: ({ signal }) => client.listMyAccounts({}, { signal }),
+    enabled: shared.length > 0,
+    placeholderData: keepPreviousData,
   })
 }
 

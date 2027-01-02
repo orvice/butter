@@ -22,6 +22,7 @@ export function ItemList({
   search,
   now,
   busy,
+  byCreated,
   onOpen,
 }: {
   items: WorkStationItem[]
@@ -29,6 +30,8 @@ export function ItemList({
   now: number
   /** The items are still the ones of the last filters. */
   busy: boolean
+  /** The list is in this order, so the rows show this time. */
+  byCreated: boolean
   onOpen: (row: HTMLElement) => void
 }) {
   return (
@@ -85,7 +88,11 @@ export function ItemList({
               </span>
             </span>
             <span className='text-end whitespace-nowrap text-muted-foreground [grid-area:time]'>
-              <Ago at={item.sourceUpdatedAt} now={now} />
+              {byCreated ? (
+                <Ago at={item.sourceCreatedAt} now={now} what='Created' />
+              ) : (
+                <Ago at={item.sourceUpdatedAt} now={now} what='Updated' />
+              )}
             </span>
           </Link>
         </li>

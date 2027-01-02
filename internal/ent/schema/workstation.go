@@ -119,6 +119,9 @@ func (WorkStationObservation) Fields() []ent.Field {
 		field.String("workspace_id").Immutable(),
 		field.String("item_id").Immutable().Annotations(byteOrder),
 		field.Time("updated").Immutable(),
+		// Empty in rows from before the column, until the next scan of their scope
+		// replaces them. No index: the rows are written anew with every scan.
+		field.Time("created").Optional().Nillable().Immutable(),
 		field.Time("observed").Immutable(),
 		field.Time("ended").Optional().Nillable().Immutable(),
 		field.Bool("terminal").Immutable(),
@@ -149,6 +152,25 @@ func (WorkStationObservation) Indexes() []ent.Index {
 		index.Fields("workspace_id", "updated", "item_id"),
 		index.Fields("workspace_id", "item_id"),
 	}
+}
+
+// WorkStationAccount is who a user is at one source, by their own account.
+type WorkStationAccount struct{ ent.Schema }
+
+func (WorkStationAccount) Annotations() []schema.Annotation { return table("work_station_accounts") }
+
+func (WorkStationAccount) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("workspace_id").Immutable(),
+		field.String("user_id").Immutable(),
+		field.String("source_id").Immutable().Annotations(byteOrder),
+		field.String("external_id"),
+		field.String("name"),
+	}
+}
+
+func (WorkStationAccount) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("workspace_id", "user_id", "source_id").Unique()}
 }
 
 // WorkStationHost is a self-hosted instance an administrator approved.

@@ -31,6 +31,8 @@ const (
 	WorkStationService_Refresh_FullMethodName           = "/agents.v1.WorkStationService/Refresh"
 	WorkStationService_ListItems_FullMethodName         = "/agents.v1.WorkStationService/ListItems"
 	WorkStationService_GetItem_FullMethodName           = "/agents.v1.WorkStationService/GetItem"
+	WorkStationService_ListMyAccounts_FullMethodName    = "/agents.v1.WorkStationService/ListMyAccounts"
+	WorkStationService_SetMyAccount_FullMethodName      = "/agents.v1.WorkStationService/SetMyAccount"
 )
 
 // WorkStationServiceClient is the client API for WorkStationService service.
@@ -52,6 +54,10 @@ type WorkStationServiceClient interface {
 	Refresh(ctx context.Context, in *WorkStationServiceRefreshRequest, opts ...grpc.CallOption) (*WorkStationServiceRefreshResponse, error)
 	ListItems(ctx context.Context, in *WorkStationServiceListItemsRequest, opts ...grpc.CallOption) (*WorkStationServiceListItemsResponse, error)
 	GetItem(ctx context.Context, in *WorkStationServiceGetItemRequest, opts ...grpc.CallOption) (*WorkStationServiceGetItemResponse, error)
+	// Who the caller is at each source of the workspace. Nobody else sees it, and
+	// it gives no access: it only says which items assigned_to_me means.
+	ListMyAccounts(ctx context.Context, in *WorkStationServiceListMyAccountsRequest, opts ...grpc.CallOption) (*WorkStationServiceListMyAccountsResponse, error)
+	SetMyAccount(ctx context.Context, in *WorkStationServiceSetMyAccountRequest, opts ...grpc.CallOption) (*WorkStationServiceSetMyAccountResponse, error)
 }
 
 type workStationServiceClient struct {
@@ -182,6 +188,26 @@ func (c *workStationServiceClient) GetItem(ctx context.Context, in *WorkStationS
 	return out, nil
 }
 
+func (c *workStationServiceClient) ListMyAccounts(ctx context.Context, in *WorkStationServiceListMyAccountsRequest, opts ...grpc.CallOption) (*WorkStationServiceListMyAccountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkStationServiceListMyAccountsResponse)
+	err := c.cc.Invoke(ctx, WorkStationService_ListMyAccounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workStationServiceClient) SetMyAccount(ctx context.Context, in *WorkStationServiceSetMyAccountRequest, opts ...grpc.CallOption) (*WorkStationServiceSetMyAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WorkStationServiceSetMyAccountResponse)
+	err := c.cc.Invoke(ctx, WorkStationService_SetMyAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkStationServiceServer is the server API for WorkStationService service.
 // All implementations must embed UnimplementedWorkStationServiceServer
 // for forward compatibility.
@@ -201,6 +227,10 @@ type WorkStationServiceServer interface {
 	Refresh(context.Context, *WorkStationServiceRefreshRequest) (*WorkStationServiceRefreshResponse, error)
 	ListItems(context.Context, *WorkStationServiceListItemsRequest) (*WorkStationServiceListItemsResponse, error)
 	GetItem(context.Context, *WorkStationServiceGetItemRequest) (*WorkStationServiceGetItemResponse, error)
+	// Who the caller is at each source of the workspace. Nobody else sees it, and
+	// it gives no access: it only says which items assigned_to_me means.
+	ListMyAccounts(context.Context, *WorkStationServiceListMyAccountsRequest) (*WorkStationServiceListMyAccountsResponse, error)
+	SetMyAccount(context.Context, *WorkStationServiceSetMyAccountRequest) (*WorkStationServiceSetMyAccountResponse, error)
 	mustEmbedUnimplementedWorkStationServiceServer()
 }
 
@@ -246,6 +276,12 @@ func (UnimplementedWorkStationServiceServer) ListItems(context.Context, *WorkSta
 }
 func (UnimplementedWorkStationServiceServer) GetItem(context.Context, *WorkStationServiceGetItemRequest) (*WorkStationServiceGetItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetItem not implemented")
+}
+func (UnimplementedWorkStationServiceServer) ListMyAccounts(context.Context, *WorkStationServiceListMyAccountsRequest) (*WorkStationServiceListMyAccountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMyAccounts not implemented")
+}
+func (UnimplementedWorkStationServiceServer) SetMyAccount(context.Context, *WorkStationServiceSetMyAccountRequest) (*WorkStationServiceSetMyAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMyAccount not implemented")
 }
 func (UnimplementedWorkStationServiceServer) mustEmbedUnimplementedWorkStationServiceServer() {}
 func (UnimplementedWorkStationServiceServer) testEmbeddedByValue()                            {}
@@ -484,6 +520,42 @@ func _WorkStationService_GetItem_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkStationService_ListMyAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WorkStationServiceListMyAccountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkStationServiceServer).ListMyAccounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkStationService_ListMyAccounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkStationServiceServer).ListMyAccounts(ctx, req.(*WorkStationServiceListMyAccountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkStationService_SetMyAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WorkStationServiceSetMyAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkStationServiceServer).SetMyAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkStationService_SetMyAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkStationServiceServer).SetMyAccount(ctx, req.(*WorkStationServiceSetMyAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkStationService_ServiceDesc is the grpc.ServiceDesc for WorkStationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -538,6 +610,14 @@ var WorkStationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetItem",
 			Handler:    _WorkStationService_GetItem_Handler,
+		},
+		{
+			MethodName: "ListMyAccounts",
+			Handler:    _WorkStationService_ListMyAccounts_Handler,
+		},
+		{
+			MethodName: "SetMyAccount",
+			Handler:    _WorkStationService_SetMyAccount_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

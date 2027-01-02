@@ -61,6 +61,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
+	"go.orx.me/apps/butter/internal/ent/workstationaccount"
 	"go.orx.me/apps/butter/internal/ent/workstationbudget"
 	"go.orx.me/apps/butter/internal/ent/workstationconnection"
 	"go.orx.me/apps/butter/internal/ent/workstationhost"
@@ -158,6 +159,8 @@ type Client struct {
 	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// WorkStationAccount is the client for interacting with the WorkStationAccount builders.
+	WorkStationAccount *WorkStationAccountClient
 	// WorkStationBudget is the client for interacting with the WorkStationBudget builders.
 	WorkStationBudget *WorkStationBudgetClient
 	// WorkStationConnection is the client for interacting with the WorkStationConnection builders.
@@ -232,6 +235,7 @@ func (c *Client) init() {
 	c.TelegramDestination = NewTelegramDestinationClient(c.config)
 	c.TelegramProcessingRecord = NewTelegramProcessingRecordClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.WorkStationAccount = NewWorkStationAccountClient(c.config)
 	c.WorkStationBudget = NewWorkStationBudgetClient(c.config)
 	c.WorkStationConnection = NewWorkStationConnectionClient(c.config)
 	c.WorkStationHost = NewWorkStationHostClient(c.config)
@@ -376,6 +380,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TelegramDestination:      NewTelegramDestinationClient(cfg),
 		TelegramProcessingRecord: NewTelegramProcessingRecordClient(cfg),
 		User:                     NewUserClient(cfg),
+		WorkStationAccount:       NewWorkStationAccountClient(cfg),
 		WorkStationBudget:        NewWorkStationBudgetClient(cfg),
 		WorkStationConnection:    NewWorkStationConnectionClient(cfg),
 		WorkStationHost:          NewWorkStationHostClient(cfg),
@@ -447,6 +452,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TelegramDestination:      NewTelegramDestinationClient(cfg),
 		TelegramProcessingRecord: NewTelegramProcessingRecordClient(cfg),
 		User:                     NewUserClient(cfg),
+		WorkStationAccount:       NewWorkStationAccountClient(cfg),
 		WorkStationBudget:        NewWorkStationBudgetClient(cfg),
 		WorkStationConnection:    NewWorkStationConnectionClient(cfg),
 		WorkStationHost:          NewWorkStationHostClient(cfg),
@@ -496,10 +502,11 @@ func (c *Client) Use(hooks ...Hook) {
 		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
 		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
 		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
-		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
-		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
+		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
+		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
+		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
 	}
@@ -518,10 +525,11 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
 		c.PlatformSetting, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
 		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.TelegramProcessingRecord, c.User, c.WorkStationBudget,
-		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
-		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
+		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
+		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
+		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -612,6 +620,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TelegramProcessingRecord.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *WorkStationAccountMutation:
+		return c.WorkStationAccount.mutate(ctx, m)
 	case *WorkStationBudgetMutation:
 		return c.WorkStationBudget.mutate(ctx, m)
 	case *WorkStationConnectionMutation:
@@ -6348,6 +6358,139 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 	}
 }
 
+// WorkStationAccountClient is a client for the WorkStationAccount schema.
+type WorkStationAccountClient struct {
+	config
+}
+
+// NewWorkStationAccountClient returns a client for the WorkStationAccount from the given config.
+func NewWorkStationAccountClient(c config) *WorkStationAccountClient {
+	return &WorkStationAccountClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `workstationaccount.Hooks(f(g(h())))`.
+func (c *WorkStationAccountClient) Use(hooks ...Hook) {
+	c.hooks.WorkStationAccount = append(c.hooks.WorkStationAccount, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `workstationaccount.Intercept(f(g(h())))`.
+func (c *WorkStationAccountClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WorkStationAccount = append(c.inters.WorkStationAccount, interceptors...)
+}
+
+// Create returns a builder for creating a WorkStationAccount entity.
+func (c *WorkStationAccountClient) Create() *WorkStationAccountCreate {
+	mutation := newWorkStationAccountMutation(c.config, OpCreate)
+	return &WorkStationAccountCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WorkStationAccount entities.
+func (c *WorkStationAccountClient) CreateBulk(builders ...*WorkStationAccountCreate) *WorkStationAccountCreateBulk {
+	return &WorkStationAccountCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WorkStationAccountClient) MapCreateBulk(slice any, setFunc func(*WorkStationAccountCreate, int)) *WorkStationAccountCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WorkStationAccountCreateBulk{err: fmt.Errorf("calling to WorkStationAccountClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WorkStationAccountCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WorkStationAccountCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WorkStationAccount.
+func (c *WorkStationAccountClient) Update() *WorkStationAccountUpdate {
+	mutation := newWorkStationAccountMutation(c.config, OpUpdate)
+	return &WorkStationAccountUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WorkStationAccountClient) UpdateOne(_m *WorkStationAccount) *WorkStationAccountUpdateOne {
+	mutation := newWorkStationAccountMutation(c.config, OpUpdateOne, withWorkStationAccount(_m))
+	return &WorkStationAccountUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WorkStationAccountClient) UpdateOneID(id int) *WorkStationAccountUpdateOne {
+	mutation := newWorkStationAccountMutation(c.config, OpUpdateOne, withWorkStationAccountID(id))
+	return &WorkStationAccountUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WorkStationAccount.
+func (c *WorkStationAccountClient) Delete() *WorkStationAccountDelete {
+	mutation := newWorkStationAccountMutation(c.config, OpDelete)
+	return &WorkStationAccountDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WorkStationAccountClient) DeleteOne(_m *WorkStationAccount) *WorkStationAccountDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WorkStationAccountClient) DeleteOneID(id int) *WorkStationAccountDeleteOne {
+	builder := c.Delete().Where(workstationaccount.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WorkStationAccountDeleteOne{builder}
+}
+
+// Query returns a query builder for WorkStationAccount.
+func (c *WorkStationAccountClient) Query() *WorkStationAccountQuery {
+	return &WorkStationAccountQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWorkStationAccount},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WorkStationAccount entity by its id.
+func (c *WorkStationAccountClient) Get(ctx context.Context, id int) (*WorkStationAccount, error) {
+	return c.Query().Where(workstationaccount.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WorkStationAccountClient) GetX(ctx context.Context, id int) *WorkStationAccount {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WorkStationAccountClient) Hooks() []Hook {
+	return c.hooks.WorkStationAccount
+}
+
+// Interceptors returns the client interceptors.
+func (c *WorkStationAccountClient) Interceptors() []Interceptor {
+	return c.inters.WorkStationAccount
+}
+
+func (c *WorkStationAccountClient) mutate(ctx context.Context, m *WorkStationAccountMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WorkStationAccountCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WorkStationAccountUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WorkStationAccountUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WorkStationAccountDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WorkStationAccount mutation op: %q", m.Op())
+	}
+}
+
 // WorkStationBudgetClient is a client for the WorkStationBudget schema.
 type WorkStationBudgetClient struct {
 	config
@@ -7918,10 +8061,11 @@ type (
 		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
 		PlaneRunClaim, PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session,
 		SessionBlob, SessionEvent, Skill, SkillResource, TelegramChannel,
-		TelegramDestination, TelegramProcessingRecord, User, WorkStationBudget,
-		WorkStationConnection, WorkStationHost, WorkStationObservation,
-		WorkStationScope, WorkStationSnapshot, Workspace, WorkspaceDeletion,
-		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Hook
+		TelegramDestination, TelegramProcessingRecord, User, WorkStationAccount,
+		WorkStationBudget, WorkStationConnection, WorkStationHost,
+		WorkStationObservation, WorkStationScope, WorkStationSnapshot, Workspace,
+		WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
+		WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
@@ -7932,10 +8076,11 @@ type (
 		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
 		PlaneRunClaim, PlatformSetting, RepoCacheFile, RepoCacheSnapshot, Session,
 		SessionBlob, SessionEvent, Skill, SkillResource, TelegramChannel,
-		TelegramDestination, TelegramProcessingRecord, User, WorkStationBudget,
-		WorkStationConnection, WorkStationHost, WorkStationObservation,
-		WorkStationScope, WorkStationSnapshot, Workspace, WorkspaceDeletion,
-		WorkspaceMember, WorkspaceMemoryConfig, WorkspaceRepoBinding []ent.Interceptor
+		TelegramDestination, TelegramProcessingRecord, User, WorkStationAccount,
+		WorkStationBudget, WorkStationConnection, WorkStationHost,
+		WorkStationObservation, WorkStationScope, WorkStationSnapshot, Workspace,
+		WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
+		WorkspaceRepoBinding []ent.Interceptor
 	}
 )
 

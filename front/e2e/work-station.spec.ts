@@ -126,6 +126,140 @@ test('creates with empty selection, explicitly shares repositories, clears the k
   expect(page.url()).not.toContain('private-token-for-test')
 })
 
+const account = (init: Init<w.WorkStationAccount> = {}) => create(w.WorkStationAccountSchema, { sourceId: 'src-github', provider: 'github', instanceUrl: 'https://api.github.com', connectionIds: ['c1'], ...init })
+
+test('assigned to me asks once who that is, and says what it leaves out', async ({ page }) => {
+  const mine = account()
+  const other = account({ sourceId: 'src-linear', provider: 'linear', instanceUrl: 'https://api.linear.app/graphql', connectionIds: ['c2'] })
+  const lists: w.WorkStationServiceListItemsRequest[] = []
+  const facets: w.WorkStationServiceListFilterOptionsRequest[] = []
+  const saved: w.WorkStationServiceSetMyAccountRequest[] = []
+  await station(page, {
+    connections: [connection(), connection({ id: 'c2', name: 'Product', provider: 'linear', scopes: [scope({ id: 't', name: 'Platform' })] })],
+    extra: async (route, url) => {
+      if (url.includes('WorkStationService/ListMyAccounts')) return fulfillProto(route, w.WorkStationServiceListMyAccountsResponseSchema, { accounts: [mine, other] })
+      if (url.includes('WorkStationService/SetMyAccount')) {
+        const req = requestOf(route, w.WorkStationServiceSetMyAccountRequestSchema); saved.push(req)
+        const target = req.sourceId === mine.sourceId ? mine : other
+        target.externalId = req.externalId; target.name = req.name
+        return fulfillProto(route, w.WorkStationServiceSetMyAccountResponseSchema, { account: target })
+      }
+      if (url.includes('WorkStationService/ListFilterOptions')) {
+        const req = requestOf(route, w.WorkStationServiceListFilterOptionsRequestSchema); facets.push(req)
+        const people = req.sourceId === 'src-linear' ? ['uuid-1:Octo Cat'] : ['583231:octocat', '9:hubot']
+        return fulfillProto(route, w.WorkStationServiceListFilterOptionsResponseSchema, { options: people.map((id) => ({ id, name: id })) })
+      }
+      if (!url.includes('WorkStationService/ListItems')) return false
+      const req = requestOf(route, w.WorkStationServiceListItemsRequestSchema); if (!req.includeTotal) lists.push(req)
+      const items = req.assignedToMe ? (mine.externalId ? [item({ title: 'My work' })] : []) : [item({ title: 'My work' }), item({ id: 'item2', title: 'Other work' })]
+      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items, total: items.length })
+    },
+  })
+  await page.goto('/work-station')
+  await expect(row(page, /Other work/)).toBeVisible()
+  const button = page.getByRole('button', { name: 'Assigned to me' })
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+  await button.click()
+  const dialog = page.getByRole('dialog', { name: 'Your accounts' })
+  await expect(dialog).toContainText('Only you can see this.')
+  // Nothing is filtered before somebody has said who they are.
+  expect(lists.some((r) => r.assignedToMe)).toBe(false)
+  await dialog.getByRole('listitem').filter({ hasText: 'GitHub' }).getByRole('button', { name: 'Choose yourself' }).click()
+  await page.getByRole('option', { name: 'octocat' }).click()
+  await expect(dialog.getByRole('button', { name: 'You: octocat' })).toBeVisible()
+  expect(saved.map(({ sourceId, externalId, name }) => [sourceId, externalId, name])).toEqual([['src-github', '583231', 'octocat']])
+  expect(facets.every((r) => r.kind === 'ALL' && r.sourceId === 'src-github' && r.dimension === 'assignee')).toBe(true)
+  await dialog.getByRole('button', { name: 'Show my work' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button).toBeFocused()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).toHaveURL(/mine=true/)
+  await expect(row(page, /My work/)).toBeVisible()
+  await expect(row(page, /Other work/)).toHaveCount(0)
+  await expect(page.getByText('1 issue', { exact: true })).toBeVisible()
+
+  // Linear is not in there, and the page says so and leads to the choice.
+  await expect(page.getByText("Without Linear: Butter doesn't know who you are there.")).toBeVisible()
+  await page.getByRole('button', { name: 'Choose your account' }).click()
+  await dialog.getByRole('button', { name: 'Choose yourself' }).click()
+  await page.getByRole('option', { name: 'Octo Cat' }).click()
+  await expect(dialog.getByRole('button', { name: 'You: Octo Cat' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('Without Linear', { exact: false })).toHaveCount(0)
+
+  // An assignee and "me" are one question.
+  await page.getByRole('button', { name: 'Assignee' }).click()
+  await page.getByRole('option', { name: 'hubot' }).click()
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => [lists.at(-1)?.assignedToMe, lists.at(-1)?.assignee]).toEqual([false, '9:hubot'])
+  await button.click()
+  await expect.poll(() => [lists.at(-1)?.assignedToMe, lists.at(-1)?.assignee]).toEqual([true, ''])
+
+  // Forgetting leaves the filter with nobody.
+  await page.getByRole('button', { name: 'Your accounts' }).click()
+  await dialog.getByRole('button', { name: 'Forget your account at GitHub' }).click()
+  await expect(dialog.getByRole('button', { name: 'Choose yourself' })).toBeVisible()
+  expect(saved.at(-1)?.externalId).toBe('')
+})
+
+test('a link to assigned to me means whoever opens it', async ({ page }) => {
+  await station(page, { items: [], extra: async (route, url) => url.includes('WorkStationService/ListMyAccounts') ? fulfillProto(route, w.WorkStationServiceListMyAccountsResponseSchema, { accounts: [account()] }) : false })
+  await page.goto('/work-station?mine=true')
+  await expect(page.getByText('Who are you here?')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose your accounts' }).click()
+  await expect(page.getByRole('dialog', { name: 'Your accounts' })).toBeVisible()
+})
+
+test('a GitHub sign-in is enough to know who is who at GitHub', async ({ page }) => {
+  await station(page, { extra: async (route, url) => url.includes('WorkStationService/ListMyAccounts') ? fulfillProto(route, w.WorkStationServiceListMyAccountsResponseSchema, { accounts: [account({ externalId: '583231', automatic: true })] }) : false })
+  await page.goto('/work-station')
+  await expect(row(page, /Fix the queue/)).toBeVisible()
+  await page.getByRole('button', { name: 'Assigned to me' }).click()
+  await expect(page).toHaveURL(/mine=true/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Your accounts' }).click()
+  await expect(page.getByRole('button', { name: 'You: your GitHub sign-in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Forget/ })).toHaveCount(0)
+})
+
+test('the order is in the URL, and the rows show the time it goes by', async ({ page }) => {
+  const lists: w.WorkStationServiceListItemsRequest[] = []
+  let counted = 0
+  let refuse = false
+  const day = 24 * 60 * 60_000
+  await station(page, { extra: async (route, url) => {
+    if (!url.includes('WorkStationService/ListItems')) return false
+    const req = requestOf(route, w.WorkStationServiceListItemsRequestSchema)
+    if (req.includeTotal) { counted++; return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { total: 1204 }) }
+    lists.push(req)
+    if (refuse && req.pageToken) return fulfillConnectError(route, 'invalid_argument', 'invalid work station request')
+    return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: [item({ sourceCreatedAt: timestampFromMs(Date.now() - 9 * day - 60_000), sourceUpdatedAt: timestampFromMs(Date.now() - 2 * day - 60_000) })], nextPageToken: 'more' })
+  } })
+  await page.goto('/work-station')
+  await expect(page.getByText('1,204 issues')).toBeVisible()
+  await expect(row(page, /Fix the queue/)).toContainText('2d ago')
+  expect(lists.at(-1)?.sort).toBe('UPDATED_DESC')
+  await page.waitForLoadState('networkidle')
+  counted = 0
+  await page.getByRole('button', { name: 'Sort: Recently updated' }).click()
+  await page.getByRole('menuitemradio', { name: 'Oldest' }).click()
+  await expect(page).toHaveURL(/\/work-station\?sort=CREATED_ASC$/)
+  await expect.poll(() => lists.at(-1)?.sort).toBe('CREATED_ASC')
+  await expect(row(page, /Fix the queue/)).toContainText('9d ago')
+  // An order is not a filter, and neither it nor a page changes the total.
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
+  refuse = true
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(counted).toBe(0)
+  // A page that is refused would be refused again.
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(row(page, /Fix the queue/)).toBeVisible()
+  await expect(page.getByText('Page 1')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sort: Oldest' })).toBeVisible()
+})
+
 test('a description loads nothing, runs nothing and keeps only safe links', async ({ page }) => {
   const outside: string[] = []
   await page.route('https://evil.invalid/**', (route) => { outside.push(route.request().url()); return route.abort() })

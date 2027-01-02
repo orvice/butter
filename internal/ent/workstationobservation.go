@@ -27,6 +27,8 @@ type WorkStationObservation struct {
 	ItemID string `json:"item_id,omitempty"`
 	// Updated holds the value of the "updated" field.
 	Updated time.Time `json:"updated,omitempty"`
+	// Created holds the value of the "created" field.
+	Created *time.Time `json:"created,omitempty"`
 	// Observed holds the value of the "observed" field.
 	Observed time.Time `json:"observed,omitempty"`
 	// Ended holds the value of the "ended" field.
@@ -90,7 +92,7 @@ func (*WorkStationObservation) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case workstationobservation.FieldWorkspaceID, workstationobservation.FieldItemID, workstationobservation.FieldKind, workstationobservation.FieldStatus, workstationobservation.FieldProvider, workstationobservation.FieldProjectID, workstationobservation.FieldProjectName, workstationobservation.FieldScopeName, workstationobservation.FieldSearch:
 			values[i] = new(sql.NullString)
-		case workstationobservation.FieldUpdated, workstationobservation.FieldObserved, workstationobservation.FieldEnded:
+		case workstationobservation.FieldUpdated, workstationobservation.FieldCreated, workstationobservation.FieldObserved, workstationobservation.FieldEnded:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -136,6 +138,13 @@ func (_m *WorkStationObservation) assignValues(columns []string, values []any) e
 				return fmt.Errorf("unexpected type %T for field updated", values[i])
 			} else if value.Valid {
 				_m.Updated = value.Time
+			}
+		case workstationobservation.FieldCreated:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created", values[i])
+			} else if value.Valid {
+				_m.Created = new(time.Time)
+				*_m.Created = value.Time
 			}
 		case workstationobservation.FieldObserved:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -264,6 +273,11 @@ func (_m *WorkStationObservation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("updated=")
 	builder.WriteString(_m.Updated.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.Created; v != nil {
+		builder.WriteString("created=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("observed=")
 	builder.WriteString(_m.Observed.Format(time.ANSIC))

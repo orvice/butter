@@ -78,6 +78,8 @@ func list(t *testing.T, s *ws.Service, w string, q ws.Query) []*v1.WorkStationIt
 func Run(t *testing.T, newRepo func(*testing.T) ws.Repository) {
 	RunRecords(t, newRepo)
 	RunFoundation(t, newRepo)
+	RunAccounts(t, newRepo)
+	t.Run("every_sort_pages_through_everything_once", func(t *testing.T) { RunSorts(t, newRepo(t)) })
 	t.Run("hidden_scope_recovery", func(t *testing.T) { RunScopeRecovery(t, newRepo(t)) })
 	t.Run("staging_visibility_and_workspace_isolation", func(t *testing.T) {
 		repo := newRepo(t)

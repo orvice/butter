@@ -470,32 +470,55 @@ func (s *Service) Connections(ctx context.Context, w string) ([]*v1.WorkStationC
 type pageCursor struct {
 	Fingerprint string
 	ID          string
-	Updated     time.Time
+	// Updated is the SortTime of the item, whatever the order is.
+	Updated time.Time
 }
 
 func fingerprint(w string, q Query) string {
-	b, _ := json.Marshal([]string{w, q.Kind, q.ConnectionID, q.ScopeID, q.Status, q.Assignee, q.Keyword, q.Provider, q.ProjectID, strconv.Itoa(q.Limit)})
+	parts := []string{w, q.Kind, q.ConnectionID, q.ScopeID, q.Status, q.Assignee, q.Keyword, q.Provider, q.ProjectID, strconv.Itoa(q.Limit)}
+	// Only what is asked for, so that the tokens of older Pods stay good.
+	if q.SourceID != "" {
+		parts = append(parts, "source", q.SourceID)
+	}
+	if q.Sort != "" && q.Sort != SortUpdatedDesc {
+		parts = append(parts, "sort", string(q.Sort))
+	}
+	if q.Mine != nil {
+		parts = append(parts, "mine")
+		for _, person := range q.Mine {
+			parts = append(parts, person.ConnectionID, person.ExternalID)
+		}
+	}
+	b, _ := json.Marshal(parts)
 	hash := sha256.Sum256(b)
 	return hex.EncodeToString(hash[:])
 }
-func (s *Service) List(ctx context.Context, w string, q Query, page string) ([]*v1.WorkStationItem, string, error) {
+
+// prepare checks what a caller asks for and fills in the defaults.
+func (q *Query) prepare() error {
 	if q.Kind == "" {
 		q.Kind = "ISSUE"
 	}
 	if q.Kind != "ISSUE" && q.Kind != "PULL_REQUEST" && q.Kind != "MERGE_REQUEST" {
-		return nil, "", ErrInvalid
+		return ErrInvalid
 	}
 	if q.Status == "" {
 		q.Status = "open"
 	}
-	if !slices.Contains([]string{"open", "all", "NOT_STARTED", "IN_PROGRESS", "DONE", "CANCELED", "OPEN", "MERGED", "CLOSED", "OTHER"}, q.Status) || len(q.Keyword) > 256 || len(q.Assignee) > 256 {
-		return nil, "", ErrInvalid
+	if !slices.Contains([]string{"open", "all", "NOT_STARTED", "IN_PROGRESS", "DONE", "CANCELED", "OPEN", "MERGED", "CLOSED", "OTHER"}, q.Status) || len(q.Keyword) > 256 || len(q.Assignee) > 256 || !q.Sort.Valid() {
+		return ErrInvalid
 	}
 	if q.Limit == 0 {
 		q.Limit = 50
 	}
 	if q.Limit < 1 || q.Limit > 100 {
-		return nil, "", ErrInvalid
+		return ErrInvalid
+	}
+	return nil
+}
+func (s *Service) List(ctx context.Context, w string, q Query, page string) ([]*v1.WorkStationItem, string, error) {
+	if err := q.prepare(); err != nil {
+		return nil, "", err
 	}
 	fp := fingerprint(w, q)
 	if page != "" {
@@ -528,10 +551,26 @@ func (s *Service) List(ctx context.Context, w string, q Query, page string) ([]*
 	if len(rows) > limit {
 		rows = rows[:limit]
 		last := rows[len(rows)-1]
-		b, _ := json.Marshal(pageCursor{Fingerprint: fp, ID: last.Id, Updated: last.SourceUpdatedAt.AsTime()})
+		b, _ := json.Marshal(pageCursor{Fingerprint: fp, ID: last.Id, Updated: q.Sort.SortTime(last)})
 		next = base64.RawURLEncoding.EncodeToString(b)
 	}
 	return rows, next, nil
+}
+
+// Count is how many items List returns on all pages together.
+func (s *Service) Count(ctx context.Context, w string, q Query) (int, error) {
+	if err := q.prepare(); err != nil {
+		return 0, err
+	}
+	now, err := s.Repo.Now(ctx)
+	if err != nil {
+		return 0, err
+	}
+	q.Now = now
+	if err := s.allowedSources(ctx, w, &q); err != nil {
+		return 0, err
+	}
+	return s.Repo.Count(ctx, w, q)
 }
 func (s *Service) allowedSources(ctx context.Context, w string, q *Query) error {
 	rs, err := s.Repo.List(ctx, w)
@@ -540,6 +579,9 @@ func (s *Service) allowedSources(ctx context.Context, w string, q *Query) error 
 	}
 	q.AllowedConnections = []string{}
 	for _, r := range rs {
+		if q.SourceID != "" && r.SourceIdentity().ID() != q.SourceID {
+			continue
+		}
 		if !r.Paused && r.Credential.Ciphertext != "" && s.hostValid(ctx, r) {
 			q.AllowedConnections = append(q.AllowedConnections, r.ID)
 		}

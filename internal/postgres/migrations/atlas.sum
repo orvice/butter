@@ -1,4 +1,4 @@
-h1:WPMIr2n3jMo5g1aDTPfWmxNstKxYJZ4TcIXLVuK8bSM=
+h1:QdDJz50gtVxpcKv/b9zNl+3FMDNEtYP8c/haKsr/fnk=
 20261227125108_init.sql h1:y1XgOl0xiT8P+axNI0ofApEdvouIZPvNGZUfWweC038=
 20261227162606_accounts.sql h1:9Jwxfl87Wp3C5f4+DekRAIQuWocyip0PqEBW9Pcl7dY=
 20261227163931_runtime_config.sql h1:+N7Azj02Jy7Z3nVxcCEgecFyfCna2NzwedRh7A4weZc=
@@ -17,3 +17,4 @@ h1:WPMIr2n3jMo5g1aDTPfWmxNstKxYJZ4TcIXLVuK8bSM=
 20270101141932_mcp_connection_address.sql h1:q5l3WNi8LYwSi2reJMyXuI0mZ/Yu81pLfSA+HNzl3kk=
 20270101143500_sealed_config_credentials.sql h1:zE18bqnIAOKK3csiPXqF5qB9MxWFNvtGS7XzTU+ywwg=
 20270101153502_mcp_gateway.sql h1:erKWinupiwfnS+Z0PrkuHt+CWnh2ZBKcTESxbQmq3Io=
+20270102003418_workstation_accounts.sql h1:9/vRnpoRHelrqTZZ/001+sWP+WlBpH/rSb7uRusgbOY=
