@@ -8,13 +8,13 @@ export function IconThemeDark(props: SVGProps<SVGSVGElement>) {
       viewBox='0 0 79.86 51.14'
       {...props}
     >
-      <g fill='#1d2b3f'>
+      <g fill='#2d2d33'>
         <rect x={0.53} y={0.5} width={78.83} height={50.14} rx={3.5} ry={3.5} />
         <path d='M75.86 1c1.65 0 3 1.35 3 3v43.14c0 1.65-1.35 3-3 3H4.03c-1.65 0-3-1.35-3-3V4c0-1.65 1.35-3 3-3h71.83m0-1H4.03c-2.21 0-4 1.79-4 4v43.14c0 2.21 1.79 4 4 4h71.83c2.21 0 4-1.79 4-4V4c0-2.21-1.79-4-4-4z' />
       </g>
       <path
         d='M22.88 0h52.97c2.21 0 4 1.79 4 4v43.14c0 2.21-1.79 4-4 4H22.88V0z'
-        fill='#0d1628'
+        fill='#18181b'
       />
       <circle cx={6.7} cy={7.04} r={3.54} fill='#426187' />
       <path

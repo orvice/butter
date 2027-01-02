@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import {
   SessionService,
   type SessionDetail as PbSessionDetail,
@@ -117,7 +117,7 @@ async function listSessions(params: ListSessionsParams, signal?: AbortSignal): P
   };
 }
 
-async function getSession(params: GetSessionParams): Promise<{ session_detail: SessionDetail }> {
+export async function getSession(params: GetSessionParams): Promise<{ session_detail: SessionDetail }> {
   const res = await client.getSession({
     appName: params.app_name,
     userId: params.user_id,
@@ -127,6 +127,18 @@ async function getSession(params: GetSessionParams): Promise<{ session_detail: S
   const detail = detailFromProto(res.sessionDetail);
   if (!detail) throw new Error("session not found");
   return { session_detail: detail };
+}
+
+// replySession runs a turn on a session and returns once it ended. Closing the
+// page before then ends the turn as well.
+export async function replySession(params: GetSessionParams & { agent_id: string; message: string }): Promise<void> {
+  await client.replySession({
+    appName: params.app_name,
+    userId: params.user_id,
+    sessionId: params.session_id,
+    agentId: params.agent_id,
+    message: params.message,
+  });
 }
 
 async function deleteSession(params: DeleteSessionParams): Promise<void> {
@@ -184,8 +196,15 @@ export function useAllSessions(params: Omit<ListSessionsParams, "page_token"> = 
   });
 }
 
-export function useSession(appName: string, userId: string, sessionId: string, numRecentEvents = 0) {
+export function useSession(
+  appName: string,
+  userId: string,
+  sessionId: string,
+  numRecentEvents = 0,
+  options: { refetchInterval?: number; meta?: QueryMeta } = {},
+) {
   return useQuery({
+    ...options,
     queryKey: ["sessions", { appName, userId, sessionId, numRecentEvents }],
     queryFn: () =>
       getSession({ app_name: appName, user_id: userId, session_id: sessionId, num_recent_events: numRecentEvents }),

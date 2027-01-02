@@ -9,7 +9,7 @@ export function SignIn() {
     <AuthLayout>
       <section aria-labelledby='sign-in-title'>
         <div className='mb-8'>
-          <p className='mb-2 text-sm font-medium text-[#2b658b] dark:text-[#82c4ea]'>
+          <p className='mb-2 text-sm font-medium text-muted-foreground'>
             Workspace access
           </p>
           <h1

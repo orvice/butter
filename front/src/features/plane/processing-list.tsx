@@ -31,14 +31,17 @@ function recordTime(record: PlaneProcessingRecord) {
   return value ? timestampDate(value).toLocaleString() : '—'
 }
 
+/** The workspace's Plane activity. Without any there is nothing to show. */
 export function PlaneProcessingList() {
-  const { data = [], isLoading, error } = usePlaneProcessingRecords()
+  const { data = [], error } = usePlaneProcessingRecords()
   const { canManage } = useCanManageWorkspace()
   const [showAll, setShowAll] = useState(false)
   // Kept while the dialog closes, and when the record leaves the list.
   const [retried, setRetried] = useState<PlaneProcessingRecord>()
   const [isRetryOpen, setIsRetryOpen] = useState(false)
   const returnFocusTo = useRef<HTMLElement | null>(null)
+
+  if (!error && data.length === 0) return null
 
   return (
     <Card>
@@ -49,15 +52,9 @@ export function PlaneProcessingList() {
         </p>
       </CardHeader>
       <CardContent>
-        {isLoading && <p className='text-sm text-muted-foreground'>Loading…</p>}
         {error && (
           <p className='text-sm text-destructive'>
             Unable to load Plane processing records.
-          </p>
-        )}
-        {!isLoading && !error && data.length === 0 && (
-          <p className='text-sm text-muted-foreground'>
-            No Plane activity yet.
           </p>
         )}
         <ul role='list' className='divide-y'>

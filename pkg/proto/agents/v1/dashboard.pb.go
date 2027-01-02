@@ -823,7 +823,8 @@ type ActivityEvent struct {
 	unknownFields protoimpl.UnknownFields
 
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Kind of event: invocation | execution_completed | error.
+	// Kind of event: invocation (queued or running) | execution_completed |
+	// execution_cancelled | error.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Agent / automation / webhook id that produced the event.
 	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`

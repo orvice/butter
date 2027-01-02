@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -26,6 +27,9 @@ const (
 	maxNodes  = 2000
 	maxDepth  = 32
 	maxPoints = 24
+	// maxText is for all texts together: a small surface can show the same
+	// one in many places.
+	maxText = 1 << 20
 )
 
 // Kind is what a surface is for.
@@ -53,27 +57,6 @@ type Surface struct {
 	Root *Node
 	// Err says why it cannot be shown.
 	Err error
-}
-
-// Form is the question a form answers.
-type Form struct {
-	InterruptID string  `json:"interruptId"`
-	Title       string  `json:"title"`
-	Question    string  `json:"question"`
-	Fields      []Field `json:"fields"`
-}
-
-// Field is one input of a form.
-type Field struct {
-	Name     string `json:"name"`
-	Label    string `json:"label"`
-	Hint     string `json:"hint"`
-	Type     string `json:"type"`
-	Required bool   `json:"required"`
-	Options  []struct {
-		Value string `json:"value"`
-		Label string `json:"label"`
-	} `json:"options"`
 }
 
 // Node is one component of the catalog butter-basic-v1 with its values. Only
@@ -107,104 +90,14 @@ type Point struct {
 	Value float64
 }
 
-type snapshot struct {
-	Surfaces []json.RawMessage `json:"surfaces"`
-}
-
-type surfaceJSON struct {
-	SurfaceID string            `json:"surfaceId"`
-	Kind      Kind              `json:"kind"`
-	Revision  int               `json:"revision"`
-	MessageID string            `json:"messageId"`
-	Fallback  string            `json:"fallback"`
-	Form      json.RawMessage   `json:"form"`
-	Envelopes []json.RawMessage `json:"envelopes"`
-}
-
-type envelope struct {
-	Version          string `json:"version"`
-	UpdateComponents *struct {
-		Components []map[string]any `json:"components"`
-	} `json:"updateComponents"`
-	UpdateDataModel *struct {
-		Path  string `json:"path"`
-		Value any    `json:"value"`
-	} `json:"updateDataModel"`
-	DeleteSurface *struct{} `json:"deleteSurface"`
-}
-
-// ParseSnapshot reads the surfaces of a UI snapshot, in its order.
-func ParseSnapshot(raw []byte) ([]Surface, error) {
-	var snap snapshot
-	if err := json.Unmarshal(raw, &snap); err != nil {
-		return nil, fmt.Errorf("a2ui: read the snapshot: %w", err)
-	}
-	var out []Surface
-	for _, item := range snap.Surfaces {
-		var sj surfaceJSON
-		err := json.Unmarshal(item, &sj)
-		if sj.SurfaceID == "" {
-			continue // not even a name to show it under
-		}
-		s := Surface{ID: sj.SurfaceID, Kind: sj.Kind, Revision: sj.Revision, MessageID: sj.MessageID, Fallback: sj.Fallback}
-		if err == nil && len(sj.Form) > 0 {
-			err = json.Unmarshal(sj.Form, &s.Form)
-		}
-		if err == nil {
-			var deleted bool
-			if s.Root, deleted, err = build(sj.Envelopes); deleted {
-				continue
-			}
-		}
-		if err != nil {
-			s.Root, s.Err = nil, fmt.Errorf("a2ui: surface %s: %w", sj.SurfaceID, err)
-		}
-		out = append(out, s)
-	}
-	return out, nil
-}
-
-// build plays a surface's messages and resolves what they leave.
-func build(envelopes []json.RawMessage) (root *Node, deleted bool, err error) {
-	b := builder{components: map[string]map[string]any{}, nodes: maxNodes}
-	for _, raw := range envelopes {
-		var env envelope
-		if err := json.Unmarshal(raw, &env); err != nil {
-			return nil, false, err
-		}
-		if env.Version != Version {
-			return nil, false, fmt.Errorf("version %q is not supported", env.Version)
-		}
-		switch {
-		case env.UpdateComponents != nil:
-			deleted = false
-			for _, c := range env.UpdateComponents.Components {
-				if id, _ := c["id"].(string); id != "" {
-					b.components[id] = c
-				}
-			}
-		case env.UpdateDataModel != nil:
-			if b.data, err = put(b.data, pointer(env.UpdateDataModel.Path), env.UpdateDataModel.Value); err != nil {
-				return nil, false, err
-			}
-		case env.DeleteSurface != nil:
-			deleted = true
-			b.components, b.data = map[string]map[string]any{}, nil
-		}
-	}
-	if deleted {
-		return nil, true, nil
-	}
-	root, err = b.node("root", nil)
-	return root, false, err
-}
-
 type builder struct {
 	components map[string]map[string]any
 	data       any
 	// nodes is how many may still be made: a component can be the child of
 	// several, so a small surface can unfold into a large tree.
 	nodes int
+	// bytes is how much text there is so far.
+	bytes int
 }
 
 // node resolves component id. path holds its ancestors.
@@ -260,6 +153,9 @@ func (b *builder) node(id string, path []string) (*Node, error) {
 	default:
 		return nil, fmt.Errorf("component %q is not supported", n.Component)
 	}
+	if b.bytes > maxText {
+		return nil, errors.New("too much text")
+	}
 	for _, child := range children {
 		cn, err := b.node(child, path)
 		if err != nil {
@@ -300,6 +196,15 @@ func (b *builder) value(v any) any {
 }
 
 func (b *builder) text(v any) string {
+	if b.bytes > maxText {
+		return "" // node says so
+	}
+	s := b.asText(v)
+	b.bytes += len(s)
+	return s
+}
+
+func (b *builder) asText(v any) string {
 	switch v := b.value(v).(type) {
 	case nil:
 		return ""
@@ -354,7 +259,8 @@ func pointer(path string) []string {
 	return keys
 }
 
-// put returns data with value at keys, making the objects on the way.
+// put returns data with value at keys, making the objects on the way. It
+// changes nothing of data, which an earlier state of the surface may hold.
 func put(data any, keys []string, value any) (any, error) {
 	if len(keys) == 0 {
 		return value, nil
@@ -365,15 +271,19 @@ func put(data any, keys []string, value any) (any, error) {
 		if err != nil || i < 0 || i >= len(at) {
 			return nil, fmt.Errorf("the data has no item %q", keys[0])
 		}
-		if at[i], err = put(at[i], keys[1:], value); err != nil {
+		v, err := put(at[i], keys[1:], value)
+		if err != nil {
 			return nil, err
 		}
+		at = slices.Clone(at)
+		at[i] = v
 		return at, nil
 	case map[string]any:
 		v, err := put(at[keys[0]], keys[1:], value)
 		if err != nil {
 			return nil, err
 		}
+		at = maps.Clone(at)
 		at[keys[0]] = v
 		return at, nil
 	case nil:

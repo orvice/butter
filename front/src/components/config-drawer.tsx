@@ -43,13 +43,9 @@ export function ConfigDrawer() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button
-          size='icon'
-          variant='ghost'
-          aria-label='Open theme settings'
-          className='rounded-full'
-        >
+        <Button size='sm' variant='outline'>
           <Settings aria-hidden='true' />
+          Layout settings
         </Button>
       </SheetTrigger>
       <SheetContent className='flex flex-col'>
