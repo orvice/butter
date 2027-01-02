@@ -80,6 +80,7 @@ func Run(t *testing.T, newRepo func(*testing.T) ws.Repository) {
 	RunFoundation(t, newRepo)
 	RunAccounts(t, newRepo)
 	t.Run("every_sort_pages_through_everything_once", func(t *testing.T) { RunSorts(t, newRepo(t)) })
+	t.Run("change_requests_are_one_list", func(t *testing.T) { RunChangeRequests(t, newRepo(t)) })
 	t.Run("hidden_scope_recovery", func(t *testing.T) { RunScopeRecovery(t, newRepo(t)) })
 	t.Run("staging_visibility_and_workspace_isolation", func(t *testing.T) {
 		repo := newRepo(t)

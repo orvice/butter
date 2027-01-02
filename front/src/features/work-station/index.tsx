@@ -30,8 +30,9 @@ import {
   countLabel,
   errorText,
   isPaused,
-  kindNoun,
+  inKind,
   KINDS,
+  kindWords,
   missingAccounts,
   problems,
   providesKind,
@@ -53,11 +54,6 @@ import {
 } from './use-station'
 
 const ROUTE = '/_authenticated/work-station/'
-const TABS: Record<Kind, string> = {
-  ISSUE: 'Issues',
-  PULL_REQUEST: 'Pull requests',
-  MERGE_REQUEST: 'Merge requests',
-}
 
 export function WorkStationPage() {
   const { selectedWorkspaceId } = useWorkspace()
@@ -145,7 +141,9 @@ function WorkList() {
     refetchInterval: 60_000,
   })
   // The rows of another tab are not what this one is waiting for.
-  const items = list.data?.items.filter((item) => item.kind === filters.kind)
+  const items = list.data?.items.filter((item) =>
+    inKind(item.kind, filters.kind)
+  )
   const waiting = list.isPending || (list.isPlaceholderData && !items?.length)
 
   function filter(next: Partial<Filters>) {
@@ -182,12 +180,15 @@ function WorkList() {
     })
 
   const all = connections.data?.connections ?? []
-  const provides = (kind: string) =>
-    all.some((c) => c.scopes.length > 0 && providesKind(c.provider, kind))
+  const providers = all.flatMap((c) => (c.scopes.length ? [c.provider] : []))
+  const words = kindWords(filters.kind, providers)
   const tabs = KINDS.filter(
-    (kind) => kind === 'ISSUE' || kind === filters.kind || provides(kind)
+    (kind) =>
+      kind === 'ISSUE' ||
+      kind === filters.kind ||
+      providers.some((provider) => providesKind(provider, kind))
   )
-  function showKind(kind: string) {
+  function showKind(kind: Kind) {
     const provider =
       filters.provider ||
       all.find((c) => c.id === filters.connection)?.provider ||
@@ -353,19 +354,26 @@ function WorkList() {
           <>
             <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
               {tabs.length > 1 && (
-                <Tabs value={filters.kind} onValueChange={showKind}>
+                <Tabs
+                  value={filters.kind}
+                  onValueChange={(kind) => showKind(kind as Kind)}
+                >
                   <TabsList aria-label='Work item type'>
-                    {tabs.map((kind) => (
-                      <TabsTrigger key={kind} value={kind}>
-                        {TABS[kind]}
-                      </TabsTrigger>
-                    ))}
+                    {tabs.map((kind) => {
+                      const { tab, short } = kindWords(kind, providers)
+                      return (
+                        <TabsTrigger key={kind} value={kind}>
+                          <span className='max-sm:hidden'>{tab}</span>
+                          <span className='sm:hidden'>{short}</span>
+                        </TabsTrigger>
+                      )
+                    })}
                   </TabsList>
                 </Tabs>
               )}
               <p role='status' className='text-sm text-muted-foreground'>
                 {typeof total.data === 'number' &&
-                  countLabel(filters.kind, total.data)}
+                  countLabel(words, total.data)}
               </p>
               <div className='ms-auto'>
                 <SortMenu
@@ -440,7 +448,7 @@ function WorkList() {
             )}
             {list.error && (
               <LoadError
-                what={`the ${kindNoun(filters.kind)}`}
+                what={`the ${words.all}`}
                 error={list.error}
                 retry={() => {
                   // The token of a later page can be what was refused: it is
@@ -478,7 +486,7 @@ function WorkList() {
               />
             ) : filtered ? (
               <EmptyState
-                title={`No ${kindNoun(filters.kind)} match these filters`}
+                title={`No ${words.any} match these filters`}
                 description={
                   firstSyncs
                     ? 'Some sources are still on their first sync, so more may appear.'
@@ -497,7 +505,7 @@ function WorkList() {
               />
             ) : (
               <EmptyState
-                title={`No open ${kindNoun(filters.kind)}`}
+                title={`No open ${words.any}`}
                 description='Items that ended in the last 90 days are still here.'
                 action={
                   <Button

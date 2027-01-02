@@ -71,7 +71,7 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 							continue
 						}
 						observed := &v1.WorkStationItem{
-							Id: fmt.Sprintf("%s-item-%02d", w, item), Kind: pick(r, "ISSUE", "ISSUE", "PULL_REQUEST"), Provider: pick(r, "github", "linear"),
+							Id: fmt.Sprintf("%s-item-%02d", w, item), Kind: pick(r, "ISSUE", "ISSUE", "PULL_REQUEST", "MERGE_REQUEST"), Provider: pick(r, "github", "linear"),
 							Title: pick(r, words...) + " " + pick(r, words...), Identifier: fmt.Sprint("#", item), Status: pick(r, statuses...),
 							ScopeId: scope.ID, ScopeName: pick(r, "Name a", "Name b"), ProjectId: pick(r, "", "p-1", "p-2"), ProjectName: pick(r, "Eins", "eins", "Zwei"),
 							SourceUpdatedAt: timestamppb.New(now.Add(-time.Duration(r.IntN(6)) * time.Hour)), ObservedAt: timestamppb.New(now.Add(-time.Duration(r.IntN(3)) * time.Minute)),
@@ -122,7 +122,7 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 				}
 			}
 		})
-		maybe(func() { q.Kind = pick(r, "ISSUE", "PULL_REQUEST") })
+		maybe(func() { q.Kind = pick(r, "ISSUE", "PULL_REQUEST", "MERGE_REQUEST", ws.KindChangeRequest, "OTHER") })
 		maybe(func() { q.Provider = pick(r, "github", "linear", "other") })
 		maybe(func() { q.ProjectID = pick(r, "p-1", "p-2") })
 		maybe(func() { q.Status = pick(r, append(statuses, "open", "all")...) })

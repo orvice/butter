@@ -14,8 +14,11 @@ import {
   countLabel,
   errorText,
   initials,
+  inKind,
   isApprovedLink,
+  isNumbered,
   itemStatus,
+  kindWords,
   missingAccounts,
   personId,
   personName,
@@ -26,6 +29,7 @@ import {
   statusOptions,
   syncSummary,
   timeAgo,
+  type Kind,
 } from './labels'
 
 const now = new Date(2027, 0, 2, 12).getTime()
@@ -74,7 +78,7 @@ describe('people', () => {
 
 describe('statuses', () => {
   it('offers open once for pull requests', () => {
-    const labels = statusOptions('PULL_REQUEST').map((option) => option.label)
+    const labels = statusOptions('CHANGE_REQUEST').map((option) => option.label)
     expect(labels).toEqual(['Open', 'All', 'Merged', 'Closed', 'Other'])
   })
   it('names a status it does not know as its source does', () => {
@@ -85,11 +89,40 @@ describe('statuses', () => {
   })
 })
 
-describe('countLabel', () => {
-  it('has the noun of the tab', () => {
-    expect(countLabel('ISSUE', 1)).toBe('1 issue')
-    expect(countLabel('PULL_REQUEST', 0)).toBe('0 pull requests')
-    expect(countLabel('MERGE_REQUEST', 2)).toBe('2 merge requests')
+describe('kindWords', () => {
+  const change = (...providers: string[]) =>
+    kindWords('CHANGE_REQUEST', providers)
+  it('goes by the name the connected platforms have', () => {
+    expect(change('github', 'linear').tab).toBe('Pull requests')
+    expect(change('gitlab', 'linear').tab).toBe('Merge requests')
+    expect(change('gitlab', 'github').tab).toBe('Pull & merge requests')
+    expect(change().tab).toBe('Pull requests')
+    expect(kindWords('ISSUE', ['github', 'gitlab']).tab).toBe('Issues')
+  })
+  it('counts in them', () => {
+    expect(countLabel(kindWords('ISSUE', []), 1)).toBe('1 issue')
+    expect(countLabel(change('github'), 0)).toBe('0 pull requests')
+    expect(countLabel(change('gitlab'), 1)).toBe('1 merge request')
+    expect(countLabel(change('github', 'gitlab'), 1204)).toBe('1,204 requests')
+  })
+})
+
+describe('kinds', () => {
+  it('has both kinds of change requests in one list', () => {
+    const inList = (kind: Kind) =>
+      ['ISSUE', 'PULL_REQUEST', 'MERGE_REQUEST'].filter((item) =>
+        inKind(item, kind)
+      )
+    expect(inList('ISSUE')).toEqual(['ISSUE'])
+    expect(inList('CHANGE_REQUEST')).toEqual(['PULL_REQUEST', 'MERGE_REQUEST'])
+  })
+  it('knows the numbers that need their repository', () => {
+    expect(['#1', '!1', 'KON-1', 'OPS-7'].map(isNumbered)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
   })
 })
 
@@ -114,7 +147,7 @@ describe('accounts', () => {
   it('misses only accounts that could have something to show', () => {
     const missing = (
       init: MessageInitShape<typeof WorkStationAccountSchema>,
-      filters = {},
+      filters: Partial<Parameters<typeof missingAccounts>[2]> = {},
       c: Init = {}
     ) =>
       missingAccounts(
@@ -124,7 +157,7 @@ describe('accounts', () => {
       ).length
     expect(missing({})).toBe(1)
     expect(missing({ externalId: '5' })).toBe(0)
-    expect(missing({ provider: 'linear' }, { kind: 'PULL_REQUEST' })).toBe(0)
+    expect(missing({ provider: 'linear' }, { kind: 'CHANGE_REQUEST' })).toBe(0)
     expect(missing({}, { provider: 'linear' })).toBe(0)
     expect(missing({}, { connection: 'c2' })).toBe(0)
     expect(missing({}, { connection: 'c1' })).toBe(1)

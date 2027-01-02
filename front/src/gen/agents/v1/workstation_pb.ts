@@ -523,7 +523,8 @@ export const WorkStationServiceRefreshResponseSchema: GenMessage<WorkStationServ
  */
 export type WorkStationServiceListItemsRequest = Message<"agents.v1.WorkStationServiceListItemsRequest"> & {
   /**
-   * ISSUE (default), PULL_REQUEST or MERGE_REQUEST. Source fields remain separate.
+   * ISSUE (default), PULL_REQUEST, MERGE_REQUEST, or CHANGE_REQUEST for both of
+   * these. An item itself is never a CHANGE_REQUEST.
    *
    * @generated from field: string kind = 1;
    */

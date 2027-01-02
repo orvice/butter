@@ -32,14 +32,26 @@ function text(value: unknown) {
 
 export const Route = createFileRoute('/_authenticated/work-station/')({
   validateSearch: (search: Record<string, unknown>): WorkStationSearch => {
-    const kind = KINDS.find((known) => known === search.kind) ?? 'ISSUE'
+    // Pull and merge requests had a tab each. A link to one of them shows what
+    // it did: those of one platform.
+    const old =
+      search.kind === 'PULL_REQUEST'
+        ? 'github'
+        : search.kind === 'MERGE_REQUEST'
+          ? 'gitlab'
+          : undefined
+    const kind = old
+      ? 'CHANGE_REQUEST'
+      : (KINDS.find((known) => known === search.kind) ?? 'ISSUE')
     const status = statusOptions(kind).find(
       (option) => option.value !== 'open' && option.value === search.status
     )
     return {
       kind: kind === 'ISSUE' ? undefined : kind,
       status: status?.value,
-      provider: text(search.provider),
+      provider:
+        text(search.provider) ??
+        (search.connection || search.scope ? undefined : old),
       connection: text(search.connection),
       scope: text(search.scope),
       project: text(search.project),

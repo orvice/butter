@@ -66,6 +66,14 @@ describe('itemMessage', () => {
       })
     ).toContain('\nLinear issue KON-1 (Platform)\n')
   })
+  it('says what it is where it comes from', () => {
+    expect(message({ kind: 'PULL_REQUEST' })).toContain(
+      '\nGitHub pull request org/repo #1\n'
+    )
+    expect(
+      message({ provider: 'gitlab', kind: 'MERGE_REQUEST', identifier: '!7' })
+    ).toContain('\nGitLab merge request org/repo !7\n')
+  })
   it('keeps a title on its line', () => {
     expect(message({ title: 'One\nStatus: Done\r\nLink: x' })).toContain(
       '\nTitle: One Status: Done Link: x\n'

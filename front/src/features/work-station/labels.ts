@@ -10,7 +10,8 @@ import { Code, ConnectError } from '@connectrpc/connect'
 // What the Work Station pages say about the server's codes. Everything here is
 // pure, so that the wording and the rules behind it can be tested.
 
-export const KINDS = ['ISSUE', 'PULL_REQUEST', 'MERGE_REQUEST'] as const
+/** What a list can show. Items have the kind of their source, see inKind. */
+export const KINDS = ['ISSUE', 'CHANGE_REQUEST'] as const
 export type Kind = (typeof KINDS)[number]
 
 /** The most scopes one connection can share (Service.Select). */
@@ -27,27 +28,76 @@ export function providerName(provider: string) {
   return PROVIDERS[provider] ?? provider
 }
 
-/** Only GitHub has pull requests, and only GitLab has merge requests. */
-export function providesKind(provider: string, kind: string) {
-  if (kind === 'PULL_REQUEST') return provider === 'github'
-  if (kind === 'MERGE_REQUEST') return provider === 'gitlab'
-  return true
+/** A change request is a pull request at GitHub and a merge request at GitLab. */
+export function providesKind(provider: string, kind: Kind) {
+  return kind === 'ISSUE' || provider === 'github' || provider === 'gitlab'
 }
 
-const KIND_NOUNS: Record<string, string> = {
-  ISSUE: 'issues',
-  PULL_REQUEST: 'pull requests',
-  MERGE_REQUEST: 'merge requests',
+/** Whether an item of this kind belongs to a list of that kind. */
+export function inKind(itemKind: string, kind: Kind) {
+  return (itemKind === 'ISSUE') === (kind === 'ISSUE')
 }
 
-export function kindNoun(kind: string) {
-  return KIND_NOUNS[kind] ?? 'items'
+const ITEM_KINDS: Record<string, string> = {
+  ISSUE: 'issue',
+  PULL_REQUEST: 'pull request',
+  MERGE_REQUEST: 'merge request',
+}
+
+/** What one item is called where it comes from. */
+export function itemKind(kind: string) {
+  return ITEM_KINDS[kind] ?? 'item'
+}
+
+/** Whether an identifier names an item only together with its repository. */
+export function isNumbered(identifier: string) {
+  return /^[#!]/.test(identifier)
+}
+
+export type Words = {
+  tab: string
+  /** The same where there is little room. */
+  short: string
+  /** "the … could not be loaded" */
+  all: string
+  /** "no … match" */
+  any: string
+  one: string
+  many: string
+}
+
+const same = (tab: string, one: string): Words => ({
+  tab,
+  short: tab,
+  all: `${one}s`,
+  any: `${one}s`,
+  one,
+  many: `${one}s`,
+})
+
+/**
+ * What a list is called: change requests go by the name that the providers of
+ * this workspace have for them, and by both names only where there are both.
+ */
+export function kindWords(kind: Kind, providers: string[]): Words {
+  if (kind === 'ISSUE') return same('Issues', 'issue')
+  const gitlab = providers.includes('gitlab')
+  if (!gitlab) return same('Pull requests', 'pull request')
+  if (!providers.includes('github'))
+    return same('Merge requests', 'merge request')
+  return {
+    tab: 'Pull & merge requests',
+    short: 'PRs & MRs',
+    all: 'pull and merge requests',
+    any: 'pull or merge requests',
+    one: 'request',
+    many: 'requests',
+  }
 }
 
 /** "1 issue", "1,204 pull requests". */
-export function countLabel(kind: string, count: number) {
-  const noun = kindNoun(kind)
-  return `${count.toLocaleString()} ${count === 1 ? noun.slice(0, -1) : noun}`
+export function countLabel({ one, many }: Words, count: number) {
+  return `${count.toLocaleString()} ${count === 1 ? one : many}`
 }
 
 /** The orders of ListItems. The first is the default. */
@@ -93,7 +143,7 @@ export function itemStatus(item: Pick<WorkStationItem, 'status' | 'rawState'>) {
 
 // "open" is every item that has not ended. For pull and merge requests that is
 // what OPEN means too, so the filter offers it once.
-export function statusOptions(kind: string) {
+export function statusOptions(kind: Kind) {
   const values =
     kind === 'ISSUE'
       ? ['NOT_STARTED', 'IN_PROGRESS', 'DONE', 'CANCELED', 'OTHER']
@@ -319,7 +369,7 @@ export function sourceName(
 export function missingAccounts(
   accounts: WorkStationAccount[],
   connections: WorkStationConnection[],
-  filters: { kind: string; provider: string; connection: string }
+  filters: { kind: Kind; provider: string; connection: string }
 ) {
   return accounts.filter(
     (account) =>

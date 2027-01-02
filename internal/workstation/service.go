@@ -499,7 +499,7 @@ func (q *Query) prepare() error {
 	if q.Kind == "" {
 		q.Kind = "ISSUE"
 	}
-	if q.Kind != "ISSUE" && q.Kind != "PULL_REQUEST" && q.Kind != "MERGE_REQUEST" {
+	if !validKind(q.Kind) {
 		return ErrInvalid
 	}
 	if q.Status == "" {

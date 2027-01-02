@@ -1,7 +1,13 @@
 import type { WorkStationItem } from '@/gen/agents/v1/workstation_pb'
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { WORK_ITEM_BLOCK } from '@/components/chat/work-item'
-import { itemStatus, kindNoun, personName, providerName } from './labels'
+import {
+  isNumbered,
+  itemKind,
+  itemStatus,
+  personName,
+  providerName,
+} from './labels'
 
 /** More of a description than this is left out, and the message says so. */
 export const MAX_DESCRIPTION = 8_000
@@ -21,10 +27,9 @@ export function itemMessage(
   /** As plain text or Markdown. */
   description: string
 ) {
-  const numbered = item.identifier.startsWith('#')
   const lines = [
-    `${providerName(item.provider)} ${kindNoun(item.kind).slice(0, -1)} ${
-      numbered
+    `${providerName(item.provider)} ${itemKind(item.kind)} ${
+      isNumbered(item.identifier)
         ? `${item.scopeName} ${item.identifier}`
         : `${item.identifier} (${item.scopeName})`
     }`,

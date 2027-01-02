@@ -83,6 +83,7 @@ type Observation struct {
 	Item         *v1.WorkStationItem
 }
 type Query struct {
+	// Kind is a kind of item, KindChangeRequest, or empty for all of them.
 	AllowedConnections                                         []string
 	ID, Kind, ConnectionID, ScopeID, Status, Assignee, Keyword string
 	Provider, ProjectID                                        string
@@ -98,6 +99,26 @@ type Query struct {
 	AfterID   string
 	AfterTime time.Time
 	Now       time.Time
+}
+
+// KindChangeRequest is what GitHub calls a pull request and GitLab a merge
+// request. Only queries have it: items keep the kind of their source.
+const KindChangeRequest = "CHANGE_REQUEST"
+
+// Kinds are the kinds of items the query asks for. Nil is all of them.
+func (q Query) Kinds() []string {
+	switch q.Kind {
+	case "":
+		return nil
+	case KindChangeRequest:
+		return []string{"PULL_REQUEST", "MERGE_REQUEST"}
+	}
+	return []string{q.Kind}
+}
+
+// validKind reports whether a caller may ask for a kind of item.
+func validKind(kind string) bool {
+	return slices.Contains([]string{"ISSUE", "PULL_REQUEST", "MERGE_REQUEST", KindChangeRequest}, kind)
 }
 
 // Sort is an order of items. Items of the same time are in the order of their

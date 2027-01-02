@@ -242,8 +242,8 @@ func chosen(workspaceID string, q ws.Query, live liveSnapshots, columns string) 
 	if q.ID != "" {
 		st.add(` AND o.item_id = ?`, q.ID)
 	}
-	if q.Kind != "" {
-		st.add(` AND o.kind = ?`, q.Kind)
+	if kinds := q.Kinds(); kinds != nil {
+		st.add(` AND o.kind = ANY(?)`, kinds)
 	}
 	if q.Provider != "" {
 		st.add(` AND o.provider = ?`, q.Provider)
