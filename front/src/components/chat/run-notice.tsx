@@ -1,22 +1,30 @@
 import { Undo2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { UsageLink } from '@/components/request-error'
 
 // RunNoticeContent is how a run that did not succeed ended, as a chat shows
-// it under the conversation: it failed, with the error it reported, or a
-// person stopped it. input is the text of the turn it started from, and
-// images how many images that turn carried.
+// it under the conversation: it failed, with the error it reported, a person
+// stopped it, or a limit of the workspace kept it from starting. input is the
+// text of the turn it started from, and images how many images that turn
+// carried.
 export interface RunNoticeContent {
-  status: 'failed' | 'stopped'
+  status: 'failed' | 'stopped' | 'refused'
   error?: string
   input?: string
   images?: number
 }
 
+const TITLES: Record<RunNoticeContent['status'], string> = {
+  failed: 'This run failed',
+  stopped: 'Stopped',
+  refused: 'This run did not start',
+}
+
 // RunNotice keeps a failed or stopped turn visible, in Chat and in AG-UI
 // Chat: it quotes the turn, says how the run ended, and offers Restore
 // input, which puts the turn back in the composer. Sending it again starts a
-// new run, as the notice warns. Without onRestore there is nothing to put
-// back, and the notice offers nothing.
+// new run, as the notice warns unless nothing ran yet. Without onRestore there
+// is nothing to put back, and the notice offers nothing.
 export function RunNotice({
   notice,
   onRestore,
@@ -24,7 +32,8 @@ export function RunNotice({
   notice: RunNoticeContent
   onRestore?: () => void
 }) {
-  const failed = notice.status === 'failed'
+  const refused = notice.status === 'refused'
+  const failed = notice.status === 'failed' || refused
   const quote = quoteOf(notice)
   return (
     <div
@@ -47,13 +56,18 @@ export function RunNotice({
           failed ? 'text-destructive' : 'text-foreground'
         )}
       >
-        {failed ? 'This run failed' : 'Stopped'}
+        {TITLES[notice.status]}
       </p>
-      <p className='mt-1 text-[0.85rem] leading-5 text-muted-foreground'>
+      <p className='mt-1 text-[0.85rem] leading-5 text-muted-foreground first-letter:uppercase'>
         {failed
           ? notice.error || 'The run ended with an error.'
           : 'You stopped this response before it finished.'}
       </p>
+      {refused && (
+        <p className='mt-1 text-[0.85rem]'>
+          <UsageLink />
+        </p>
+      )}
       {onRestore && (
         <div className='mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5'>
           <button
@@ -64,9 +78,12 @@ export function RunNotice({
             <Undo2 className='size-3.5' />
             Restore input
           </button>
-          <span className='text-[0.75rem] leading-4 text-muted-foreground/90'>
-            Sending again starts a new run and may repeat external tool actions.
-          </span>
+          {!refused && (
+            <span className='text-[0.75rem] leading-4 text-muted-foreground/90'>
+              Sending again starts a new run and may repeat external tool
+              actions.
+            </span>
+          )}
         </div>
       )}
     </div>

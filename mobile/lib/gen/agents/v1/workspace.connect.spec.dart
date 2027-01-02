@@ -30,7 +30,9 @@ abstract final class WorkspaceService {
   );
 
   /// CreateWorkspace creates a new workspace. The caller is added as the
-  /// initial owner.
+  /// initial owner. Without a user only global admins can call it: API tokens
+  /// cannot. resource_exhausted with a QuotaExceeded detail when the user has
+  /// created as many as allowed, which does not apply to global admins.
   static const createWorkspace = connect.Spec(
     '/$name/CreateWorkspace',
     connect.StreamType.unary,

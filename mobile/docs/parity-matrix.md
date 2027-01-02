@@ -17,6 +17,7 @@ Legend:
 | --- | --- | --- |
 | Skills management | (Web skills UI) | Spec §3; Agent editor may **ListSkills** for pick-only |
 | MCP Gateway | `/mcp-gateway-keys`, `/mcp-gateway-log` | BUTTER-38; no pages for gateway keys or the gateway log (`MCPGatewayService`), and the MCP server form does not show the gateway address or `gateway_log_retention_days` (an edit keeps it) |
+| Usage and limits of a Workspace | (Web usage page, limits in Manage → Administration) | BUTTER-37; no pages for `QuotaService` and `QuotaAdminService`. The App only says which limit refused a request (see *Limits* below) |
 | Global administration | `/admin/*`, `/users` | Spec §1; Git Host CRUD, global MCP CRUD, platform Telegram/Linear endpoints, user admin |
 | Multi-server | — | Single saved server address only |
 | Legacy web-chat / generic channels | — | Retired (#409, #273) |
@@ -97,6 +98,20 @@ Legend:
 | Scheduled job / automation CRUD, enable, run now, WAITING_INPUT reply | `AutomationService`, `ReplySession` | Automations | `automation_*`, `automation_runtime_test.go` | OK (replaces the removed Cron screen) |
 | Automation triggers (webhook/channel/daemon) | — | Editor (disabled) | `automation_draft_test` | **GAP**: triggers not executable on server; UI disables |
 | Notify group CRUD | `NotifyGroupService` | Notify Groups | `notify_group_*` | OK |
+
+## Limits (BUTTER-37)
+
+Where a limit of the server refuses something, the App says in its own words which one it is, how high it is and what helps, and not to try again. It recognizes the error detail `agents.v1.QuotaExceeded`, never the code `resource_exhausted` alone, which a full ButterBox has, too. One function words all of them (`lib/core/quota_errors.dart`, `quota_errors_test`).
+
+| Web operation | RPC / REST | App entry | Tests | Status |
+| --- | --- | --- | --- | --- |
+| Create a Workspace | `CreateWorkspace` | Workspace picker | `quota_refusal_test` | OK |
+| Create or restore an Agent, retry its operation | `CreateAgent`, `RestoreAgent`, `RetryAgentOperation` | Agents hub, Agent detail | `quota_refusal_test`, `quota_contract_test` (create, restore) | OK |
+| Create an automation, run one now | `CreateAutomation`, `RunAutomationNow` | Automations | `quota_refusal_test`, `quota_contract_test` | OK (only the limit of 24 hours refuses a run now; one that finds all places taken is accepted and waits) |
+| Save a file | `WriteAgentFile` | File spaces | `quota_refusal_test`, `quota_contract_test` | OK (sizes are readable) |
+| Reply to a session or a paused run | `ReplySession` | Sessions, Automations | `quota_refusal_test` (another reply can follow), `quota_contract_test` (session) | OK |
+| Chat message, Human Input form | `RUN_ERROR` or HTTP error with the code `quota_exceeded` | Chat | `quota_refusal_test`, `chat_widget_test`, `quota_contract_test` (message and image); `quota_test.go` pins the server's texts that tell which limit it was | OK (the input can be restored, a question stays shown, a form keeps its answer); **GAP**: no contract test for runs at the same time or for a refused answer |
+| Link to the usage page | — | — | — | N/A (no usage page in the App) |
 
 ## Telegram, Linear (#465–#466)
 

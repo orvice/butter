@@ -1,8 +1,12 @@
 import 'package:connectrpc/connect.dart';
 
+import 'quota_errors.dart';
+
 /// Safe, actionable wording for SessionService failures. Server payloads are
 /// never echoed.
 String sessionFailureMessage(Object failure, SessionOperation operation) {
+  final quota = describeQuotaFailure(failure);
+  if (quota != null) return quota;
   if (failure is ConnectException) {
     final code = failure.code;
     final message = failure.message.toLowerCase();

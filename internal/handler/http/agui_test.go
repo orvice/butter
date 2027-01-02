@@ -55,6 +55,11 @@ func (m *mockRunner) ResolveAgentRef(_, agentID string) (string, bool) {
 	return agentID, agentID != ""
 }
 
+// AnswersInterrupt is false: mockRunner has no paused workflows.
+func (m *mockRunner) AnswersInterrupt(context.Context, string, []*genai.Part, *agentsv1.ContextInfo) bool {
+	return false
+}
+
 // registryRunner resolves only the agents in names (agent_id to runtime name),
 // as the runner's registry resolves only the agents it could load.
 type registryRunner struct {

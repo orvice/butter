@@ -37,9 +37,6 @@ func TestDeletedWorkspace(t *testing.T) {
 	scene := newScene(t)
 	alice, bob, db := scene.alice, scene.bob, scene.db
 
-	image := strings.Repeat("a", 40<<10)
-	alice.send(t, http.MethodPost, "/api/agui/the-agent", `{"threadId":"image","runId":"r","tools":[],"context":[],"state":{},"forwardedProps":{},"messages":[{"id":"1","role":"user","content":[{"type":"text","text":"hi"},{"type":"image","source":{"type":"data","mimeType":"image/png","value":"`+image+`"}}]}]}`, "application/json")
-
 	// Every table for data of workspaces has some of alice's, or finding none of
 	// it later would mean nothing.
 	rows, err := db.QueryContext(t.Context(), `SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'workspace_id'`)

@@ -18,6 +18,8 @@ const (
 	FieldPath = "path"
 	// FieldSpec holds the string denoting the spec field in the database.
 	FieldSpec = "spec"
+	// FieldSizeBytes holds the string denoting the size_bytes field in the database.
+	FieldSizeBytes = "size_bytes"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeSkill holds the string denoting the skill edge name in mutations.
@@ -39,6 +41,7 @@ var Columns = []string{
 	FieldSkillID,
 	FieldPath,
 	FieldSpec,
+	FieldSizeBytes,
 	FieldCreatedAt,
 }
 
@@ -51,6 +54,11 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultSizeBytes holds the default value on creation for the "size_bytes" field.
+	DefaultSizeBytes int64
+)
 
 // OrderOption defines the ordering options for the SkillResource queries.
 type OrderOption func(*sql.Selector)
@@ -68,6 +76,11 @@ func BySkillID(opts ...sql.OrderTermOption) OrderOption {
 // ByPath orders the results by the path field.
 func ByPath(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPath, opts...).ToFunc()
+}
+
+// BySizeBytes orders the results by the size_bytes field.
+func BySizeBytes(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSizeBytes, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

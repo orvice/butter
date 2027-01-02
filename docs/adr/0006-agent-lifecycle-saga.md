@@ -1,5 +1,8 @@
 # Agent lifecycle as a durable Saga over the existing mutation + content seams
 
+> Amended by ADR-0024 (BUTTER-34, 2027-01-02): a tombstone no longer keeps its Agent
+> ID forever. See [Purging old tombstones](#purging-old-tombstones).
+
 Issue #218 (PRD Phase 3) coordinates database-owned Agent configuration with
 Git-owned Agent Content across bound-Agent creation, composite save, soft
 delete, restore, and explicit content purge. Mongo and Git cannot share a
@@ -48,6 +51,29 @@ Composite save (`UpdateAgentConfiguration`) carries `expected_agent_version`;
 optimistic concurrency is enforced by a repository-level compare-and-swap
 (`UpdateAgentCAS`, promoted `version` field) so a race between read and write is
 caught atomically, returning `Aborted` on conflict.
+
+## Purging old tombstones
+
+Each workspace keeps the 50 agents that were deleted last. What was deleted before
+them is purged: after a deletion, and by the janitor for what an upgrade finds. A
+purge deletes the agent's record and its operations, which hold its configuration
+and could be retried against a new agent. It cannot be undone.
+
+Only the ID is kept, in `purged_agent_ids`. It is free again, and a new agent may
+take it. That agent then continues what is stored under the ID elsewhere: the Agent
+Content in Git (a purge does not touch it; `PurgeAgentContent` does), Agent Memory
+in mem0, and the run history. So `CreateAgent` answers with `agent_id_reused`, and
+the dashboard and the app tell the user. `RetryAgentOperation` does the same when it
+completes a creation.
+
+Restoring a tombstone needs a place among the agents the workspace may have
+(ADR-0024). The check is where the status changes, `setLifecycle`, because there are
+three ways back: a restoration, its retry, and the retry of the agent's creation.
+Undoing a deletion whose reload failed is not a restoration and always works.
+
+Retrying a creation takes an agent that exists for its own only while that is
+PROVISIONING or ERROR. Otherwise another request has created it meanwhile, and the
+retry answers `already_exists` instead of committing its content over that agent's.
 
 ## Consequences
 

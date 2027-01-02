@@ -10,6 +10,7 @@ import '../core/config_resource_controller.dart';
 import '../core/client_storage.dart';
 import '../core/model_provider_errors.dart';
 import '../core/native_oauth.dart';
+import '../core/quota_errors.dart';
 import '../features/agents/agent_lifecycle_controller.dart';
 import '../features/agents/associations.dart';
 import '../features/daemons/daemon_controller.dart';
@@ -1323,7 +1324,12 @@ final class ClientContext extends ChangeNotifier {
     if (_current(generation)) agentStatus = status;
   }
 
+  /// The ID of the Agent that [saveAgent] just created, if an Agent that was
+  /// deleted for good had it. The new one continues what is stored under it.
+  String? reusedAgentId;
+
   Future<bool> saveAgent(Agent draft, {required bool create, Agent? previous}) {
+    reusedAgentId = null;
     final ws = workspace?.id;
     if (ws == null) return Future.value(false);
     return _write((generation) async {
@@ -1342,6 +1348,7 @@ final class ClientContext extends ChangeNotifier {
         contentGitOwned: gitOwned,
         baseCommitSha: binding?.activeCommitSha ?? '',
         previous: previous,
+        onIdReused: () => reusedAgentId = draft.agentId,
       );
 
       if (!_current(generation)) return;
@@ -1667,6 +1674,8 @@ final class ClientContext extends ChangeNotifier {
 String errorMessage(Object failure) {
   if (failure is SignInFailure) return failure.message;
   if (failure is FormatException) return failure.message.toString();
+  final quota = describeQuotaFailure(failure);
+  if (quota != null) return quota;
   if (failure is ConnectException) {
     return switch (failure.code) {
       Code.unauthenticated => 'Sign-in failed. Check your credentials.',

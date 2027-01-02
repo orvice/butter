@@ -42,6 +42,20 @@ func (_c *WorkspaceCreate) SetDescription(v string) *WorkspaceCreate {
 	return _c
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (_c *WorkspaceCreate) SetCreatedBy(v string) *WorkspaceCreate {
+	_c.mutation.SetCreatedBy(v)
+	return _c
+}
+
+// SetNillableCreatedBy sets the "created_by" field if the given value is not nil.
+func (_c *WorkspaceCreate) SetNillableCreatedBy(v *string) *WorkspaceCreate {
+	if v != nil {
+		_c.SetCreatedBy(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *WorkspaceCreate) SetCreatedAt(v time.Time) *WorkspaceCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -82,6 +96,7 @@ func (_c *WorkspaceCreate) Mutation() *WorkspaceMutation {
 
 // Save creates the Workspace in the database.
 func (_c *WorkspaceCreate) Save(ctx context.Context) (*Workspace, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -107,6 +122,14 @@ func (_c *WorkspaceCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *WorkspaceCreate) defaults() {
+	if _, ok := _c.mutation.CreatedBy(); !ok {
+		v := workspace.DefaultCreatedBy
+		_c.mutation.SetCreatedBy(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *WorkspaceCreate) check() error {
 	if _, ok := _c.mutation.Name(); !ok {
@@ -117,6 +140,9 @@ func (_c *WorkspaceCreate) check() error {
 	}
 	if _, ok := _c.mutation.Description(); !ok {
 		return &ValidationError{Name: "description", err: errors.New(`ent: missing required field "Workspace.description"`)}
+	}
+	if _, ok := _c.mutation.CreatedBy(); !ok {
+		return &ValidationError{Name: "created_by", err: errors.New(`ent: missing required field "Workspace.created_by"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Workspace.created_at"`)}
@@ -171,6 +197,10 @@ func (_c *WorkspaceCreate) createSpec() (*Workspace, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Description(); ok {
 		_spec.SetField(workspace.FieldDescription, field.TypeString, value)
 		_node.Description = value
+	}
+	if value, ok := _c.mutation.CreatedBy(); ok {
+		_spec.SetField(workspace.FieldCreatedBy, field.TypeString, value)
+		_node.CreatedBy = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(workspace.FieldCreatedAt, field.TypeTime, value)
@@ -284,6 +314,18 @@ func (u *WorkspaceUpsert) UpdateDescription() *WorkspaceUpsert {
 	return u
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (u *WorkspaceUpsert) SetCreatedBy(v string) *WorkspaceUpsert {
+	u.Set(workspace.FieldCreatedBy, v)
+	return u
+}
+
+// UpdateCreatedBy sets the "created_by" field to the value that was provided on create.
+func (u *WorkspaceUpsert) UpdateCreatedBy() *WorkspaceUpsert {
+	u.SetExcluded(workspace.FieldCreatedBy)
+	return u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (u *WorkspaceUpsert) SetUpdatedAt(v time.Time) *WorkspaceUpsert {
 	u.Set(workspace.FieldUpdatedAt, v)
@@ -389,6 +431,20 @@ func (u *WorkspaceUpsertOne) UpdateDescription() *WorkspaceUpsertOne {
 	})
 }
 
+// SetCreatedBy sets the "created_by" field.
+func (u *WorkspaceUpsertOne) SetCreatedBy(v string) *WorkspaceUpsertOne {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.SetCreatedBy(v)
+	})
+}
+
+// UpdateCreatedBy sets the "created_by" field to the value that was provided on create.
+func (u *WorkspaceUpsertOne) UpdateCreatedBy() *WorkspaceUpsertOne {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.UpdateCreatedBy()
+	})
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (u *WorkspaceUpsertOne) SetUpdatedAt(v time.Time) *WorkspaceUpsertOne {
 	return u.Update(func(s *WorkspaceUpsert) {
@@ -460,6 +516,7 @@ func (_c *WorkspaceCreateBulk) Save(ctx context.Context) ([]*Workspace, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*WorkspaceMutation)
 				if !ok {
@@ -659,6 +716,20 @@ func (u *WorkspaceUpsertBulk) SetDescription(v string) *WorkspaceUpsertBulk {
 func (u *WorkspaceUpsertBulk) UpdateDescription() *WorkspaceUpsertBulk {
 	return u.Update(func(s *WorkspaceUpsert) {
 		s.UpdateDescription()
+	})
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (u *WorkspaceUpsertBulk) SetCreatedBy(v string) *WorkspaceUpsertBulk {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.SetCreatedBy(v)
+	})
+}
+
+// UpdateCreatedBy sets the "created_by" field to the value that was provided on create.
+func (u *WorkspaceUpsertBulk) UpdateCreatedBy() *WorkspaceUpsertBulk {
+	return u.Update(func(s *WorkspaceUpsert) {
+		s.UpdateCreatedBy()
 	})
 }
 

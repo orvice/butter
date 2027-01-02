@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { create } from '@bufbuild/protobuf'
+import { ConnectError } from '@connectrpc/connect'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import {
   type Automation,
@@ -132,7 +133,7 @@ function AutomationRow({
           toast.error(
             isVersionConflict(err)
               ? 'This automation was changed elsewhere. The list was refreshed; try again.'
-              : err.message,
+              : ConnectError.from(err).rawMessage,
           ),
       },
     )
@@ -221,7 +222,6 @@ function AutomationRow({
                       navigate({ to: '/automations/$name', params: { name: job.name }, search: { run: run.id } }),
                   },
                 }),
-              onError: (err) => toast.error(err.message),
             })
           }
         >
@@ -483,7 +483,6 @@ export function AutomationListPage() {
               toast.success('Automation deleted')
               setDeleteTarget(null)
             },
-            onError: (err) => toast.error(err.message),
           })
         }}
       />

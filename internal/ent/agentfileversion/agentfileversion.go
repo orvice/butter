@@ -16,6 +16,8 @@ const (
 	FieldFileID = "file_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldDropped holds the string denoting the dropped field in the database.
+	FieldDropped = "dropped"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
 	// FieldContentKey holds the string denoting the content_key field in the database.
@@ -42,6 +44,7 @@ var Columns = []string{
 	FieldID,
 	FieldFileID,
 	FieldCreatedAt,
+	FieldDropped,
 	FieldVersion,
 	FieldContentKey,
 	FieldContentType,
@@ -57,6 +60,11 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultDropped holds the default value on creation for the "dropped" field.
+	DefaultDropped bool
+)
 
 // OrderOption defines the ordering options for the AgentFileVersion queries.
 type OrderOption func(*sql.Selector)
@@ -74,6 +82,11 @@ func ByFileID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByDropped orders the results by the dropped field.
+func ByDropped(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDropped, opts...).ToFunc()
 }
 
 // ByVersion orders the results by the version field.

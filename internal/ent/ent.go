@@ -42,6 +42,8 @@ import (
 	"go.orx.me/apps/butter/internal/ent/planeprogress"
 	"go.orx.me/apps/butter/internal/ent/planerunclaim"
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
+	"go.orx.me/apps/butter/internal/ent/purgedagentid"
+	"go.orx.me/apps/butter/internal/ent/quotalimit"
 	"go.orx.me/apps/butter/internal/ent/repocachefile"
 	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
@@ -155,6 +157,8 @@ func checkColumn(t, c string) error {
 			planeprogress.Table:            planeprogress.ValidColumn,
 			planerunclaim.Table:            planerunclaim.ValidColumn,
 			platformsetting.Table:          platformsetting.ValidColumn,
+			purgedagentid.Table:            purgedagentid.ValidColumn,
+			quotalimit.Table:               quotalimit.ValidColumn,
 			repocachefile.Table:            repocachefile.ValidColumn,
 			repocachesnapshot.Table:        repocachesnapshot.ValidColumn,
 			session.Table:                  session.ValidColumn,

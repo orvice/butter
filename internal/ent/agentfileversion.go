@@ -22,6 +22,8 @@ type AgentFileVersion struct {
 	FileID string `json:"file_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Dropped holds the value of the "dropped" field.
+	Dropped bool `json:"dropped,omitempty"`
 	// Version holds the value of the "version" field.
 	Version int64 `json:"version,omitempty"`
 	// ContentKey holds the value of the "content_key" field.
@@ -61,6 +63,8 @@ func (*AgentFileVersion) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case agentfileversion.FieldDropped:
+			values[i] = new(sql.NullBool)
 		case agentfileversion.FieldID, agentfileversion.FieldVersion, agentfileversion.FieldSizeBytes:
 			values[i] = new(sql.NullInt64)
 		case agentfileversion.FieldFileID, agentfileversion.FieldContentKey, agentfileversion.FieldContentType:
@@ -99,6 +103,12 @@ func (_m *AgentFileVersion) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
+			}
+		case agentfileversion.FieldDropped:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field dropped", values[i])
+			} else if value.Valid {
+				_m.Dropped = value.Bool
 			}
 		case agentfileversion.FieldVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -170,6 +180,9 @@ func (_m *AgentFileVersion) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("dropped=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Dropped))
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))

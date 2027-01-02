@@ -1,12 +1,16 @@
 import 'package:connectrpc/connect.dart';
 
 import 'agui_api.dart';
+import 'quota_errors.dart';
 
 /// Stable, non-sensitive text for a chat transport or request failure. Server
-/// payloads are never echoed: the message depends on the status or code alone.
+/// payloads are never echoed: the message depends on the status or code alone,
+/// and for a limit ([describeQuotaFailure]) on the numbers it names.
 /// (A run's own failure message is run content, not a transport error; the
 /// controller shows it bounded, as the dashboard does.)
 String describeChatFailure(Object failure) {
+  final quota = describeQuotaFailure(failure);
+  if (quota != null) return quota;
   if (failure is AguiHttpError) return describeAguiRefusal(failure);
   if (failure is AguiNotSent) return 'Could not reach the server.';
   if (failure is ConnectException) {

@@ -17,6 +17,7 @@ import {
 } from '@/api/workspaces'
 import { useAuthStore } from '@/stores/auth-store'
 import { WORKSPACE_KEY } from '@/lib/constants'
+import { dismissQuotaToast } from '@/lib/quota-toast'
 
 interface WorkspaceContextValue {
   workspaces: Workspace[]
@@ -146,6 +147,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     onError: () => undefined, // the form reports it
   })
+
+  // The notice is about the limits of the workspace that was left.
+  useEffect(() => dismissQuotaToast, [selectedWorkspaceId])
 
   const { mutateAsync: createWorkspaceAsync } = createMutation
   const createWorkspace = useCallback(

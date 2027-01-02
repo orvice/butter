@@ -61,6 +61,7 @@ function WorkspaceCreateCard() {
               user ? `${user.displayName || user.username}'s workspace` : ''
             }
             suggestedSlug={slugify(user?.username ?? '')}
+            linksToUsage={false}
           />
         </CardContent>
       </Card>

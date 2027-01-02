@@ -369,6 +369,30 @@ func (f PlatformSettingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlatformSettingMutation", m)
 }
 
+// The PurgedAgentIDFunc type is an adapter to allow the use of ordinary
+// function as PurgedAgentID mutator.
+type PurgedAgentIDFunc func(context.Context, *ent.PurgedAgentIDMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PurgedAgentIDFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PurgedAgentIDMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PurgedAgentIDMutation", m)
+}
+
+// The QuotaLimitFunc type is an adapter to allow the use of ordinary
+// function as QuotaLimit mutator.
+type QuotaLimitFunc func(context.Context, *ent.QuotaLimitMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f QuotaLimitFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.QuotaLimitMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QuotaLimitMutation", m)
+}
+
 // The RepoCacheFileFunc type is an adapter to allow the use of ordinary
 // function as RepoCacheFile mutator.
 type RepoCacheFileFunc func(context.Context, *ent.RepoCacheFileMutation) (ent.Value, error)

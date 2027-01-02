@@ -596,7 +596,8 @@ class _NoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final notice = chat.notice!;
     final scheme = Theme.of(context).colorScheme;
-    final failure = notice.kind == NoticeKind.failed;
+    final refused = notice.kind == NoticeKind.refused;
+    final failure = refused || notice.kind == NoticeKind.failed;
     final canRefresh = switch (notice.kind) {
       NoticeKind.connectionLost ||
       NoticeKind.unconfirmed ||
@@ -607,7 +608,7 @@ class _NoticeBanner extends StatelessWidget {
     final canRestore =
         restorable != null &&
         !restorable.isEmpty &&
-        (notice.kind == NoticeKind.failed || notice.kind == NoticeKind.stopped);
+        restorableNotices.contains(notice.kind);
     return Semantics(
       liveRegion: true,
       child: Material(
@@ -626,11 +627,12 @@ class _NoticeBanner extends StatelessWidget {
                   ),
               if (canRestore) ...[
                 const SizedBox(height: 4),
-                Text(
-                  'Sending again starts a new run and may repeat side effects '
-                  'on external systems.',
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
+                if (!refused)
+                  Text(
+                    'Sending again starts a new run and may repeat side effects '
+                    'on external systems.',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(

@@ -8,10 +8,12 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/config"
+	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -82,6 +84,10 @@ func (s *ConfigStore) newBackend(ctx context.Context, cfg *config.AppConfig) (co
 	if err := store.SealCredentials(ctx); err != nil {
 		// They work as they are, and the janitor tries again every minute.
 		log.FromContext(ctx).Error("credentials of MCP servers could not be sealed", "err", err)
+	}
+	if err := store.RecordDeletions(ctx); err != nil {
+		// Until the janitor does it, agents that are deleted count as if they were not.
+		log.FromContext(ctx).Error("the deletions of agents could not be recorded", "err", err)
 	}
 	return store, nil
 }
@@ -219,6 +225,23 @@ func hasTransitiveMigrationRequired(agent *agentsv1.Agent, blocked map[string]bo
 	return false
 }
 
+// Connect has the memory backend keep to the limits, and delete the operations of
+// the agents it purges. The other one has both in its database.
+func (s *ConfigStore) Connect(limits quota.Source, operations agentoprepo.Repository) {
+	store, ok := s.current().(*configmemory.Store)
+	if !ok {
+		return
+	}
+	store.SetLimits(limits)
+	if operations, ok := operations.(configmemory.Operations); ok {
+		store.SetOperations(operations)
+	}
+}
+
+func (s *ConfigStore) RoomForAgent(ctx context.Context, workspaceID string) error {
+	return s.current().RoomForAgent(ctx, workspaceID)
+}
+
 func (s *ConfigStore) SyncToConfig(ctx context.Context, cfg *config.AppConfig) error {
 	return s.loadIntoConfig(ctx, cfg)
 }
@@ -253,6 +276,22 @@ func (s *ConfigStore) UpdateAgent(ctx context.Context, workspaceID string, agent
 
 func (s *ConfigStore) UpdateAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
 	return s.current().UpdateAgentCAS(ctx, workspaceID, agent, expectedVersion)
+}
+
+func (s *ConfigStore) RestoreAgentCAS(ctx context.Context, workspaceID string, agent *agentsv1.Agent, expectedVersion int64) (*agentsv1.Agent, error) {
+	return s.current().RestoreAgentCAS(ctx, workspaceID, agent, expectedVersion)
+}
+
+func (s *ConfigStore) CountAgents(ctx context.Context, workspaceID string) (map[string]int64, error) {
+	return s.current().CountAgents(ctx, workspaceID)
+}
+
+func (s *ConfigStore) PurgeDeletedAgents(ctx context.Context, workspaceID string) ([]string, error) {
+	return s.current().PurgeDeletedAgents(ctx, workspaceID)
+}
+
+func (s *ConfigStore) AgentIDPurged(ctx context.Context, workspaceID, agentID string) (bool, error) {
+	return s.current().AgentIDPurged(ctx, workspaceID, agentID)
 }
 
 func (s *ConfigStore) DeleteAgent(ctx context.Context, workspaceID, agentID string) error {

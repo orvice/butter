@@ -47,6 +47,7 @@ import (
 	planeprocessingrepo "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	planesettingrepo "go.orx.me/apps/butter/internal/repo/planesetting"
 	planestaterepo "go.orx.me/apps/butter/internal/repo/planestate"
+	quotarepo "go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/repo/redisonce"
 	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
 	"go.orx.me/apps/butter/internal/repo/repocache"
@@ -55,6 +56,7 @@ import (
 	telegramprocessingrepo "go.orx.me/apps/butter/internal/repo/telegramprocessing"
 	telegramsettingrepo "go.orx.me/apps/butter/internal/repo/telegramsetting"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	internalautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/runtime/cursorbox"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
@@ -93,6 +95,8 @@ type BootstrapResult struct {
 	APITokenRepo           apitoken.Repository
 	InvocationRepo         invocation.Repository
 	WorkspaceRepo          workspacerepo.Repository
+	QuotaRepo              quotarepo.Repository
+	Admission              *admission.Gate
 	MCPOAuthRepo           mcpoauthrepo.Repository
 	MCPGatewayRepo         mcpgatewayrepo.Repository
 	MCPOAuthSvc            *mcpoauth.Service
@@ -136,6 +140,7 @@ type BootstrapResult struct {
 	SessionCounter        func(ctx context.Context) (int64, error)
 	SessionTitleStore     application.SessionTitleStore
 	SessionWSStore        application.WorkspaceSessionStore
+	SessionImages         application.SessionImages
 	SessionReadStore      application.SessionReadStore
 	ChatTitleModel        string
 }
@@ -243,11 +248,16 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	// a no-op for workspaces without an enabled one.
 	memorySvc := mem0memory.New(memoryconn.NewResolver(st.memoryConfigRepo, secretbox.NewKeyring(st.cryptoKeyRepo)))
 
+	// What keeps workspaces to their limits on runs (ADR-0024). The entry points that
+	// ask before the runner does use the same one.
+	gate := admission.New(st.quotaRepo, st.invRepo, admission.NewRedis(rdb, admission.DefaultTTL))
+
 	// Build runner service.
 	logger.Info("building runner service", "agent_count", len(cfg.Agents))
 	runnerSvc, err := runner.NewServiceWithMCPHTTPClientFactory(ctx, cfg.Agents, cfg.ModelProviders, cfg.ModelGroups, cfg.MCPServerConfigs, cfg.RemoteAgents, daemonRegistry, st.sessions, memorySvc, artifactSvc, st.fileRepo, cfg.AgentFiles.EffectiveMaxFileBytes(), st.skillRepo, pluginConfig, mcpAuthResolver, boxBuilders)
 	if err == nil {
 		runnerSvc.SetInvocationRecorder(st.invRepo)
+		runnerSvc.SetAdmission(gate)
 		runnerSvc.SetMemoryHooks(memoryhook.New(memorySvc, st.sessions))
 	}
 	if err != nil {
@@ -263,6 +273,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		NotifyGroupRepo: notifyGroupRepo,
 		SessionService:  st.sessions,
 		RunGuard:        redislease.NewGuard(rdb, automationInstanceID, internalautomation.RunLeaseTTL),
+		Admission:       gate,
 		Context:         ctx,
 	})
 	// Close the resume loop (issue #176): the engine observes every runner turn
@@ -384,6 +395,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		SessionSvc:             st.sessions,
 		SessionTitleStore:      sessionTitleStore{st.sessions},
 		SessionWSStore:         st.sessions,
+		SessionImages:          st.sessions,
 		SessionReadStore:       sessionReadStore{st.sessions},
 		AutomationEngine:       automationEngine,
 		AutomationScheduler:    automationScheduler,
@@ -402,6 +414,8 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		APITokenRepo:           st.tokenRepo,
 		InvocationRepo:         st.invRepo,
 		WorkspaceRepo:          st.wsRepo,
+		QuotaRepo:              st.quotaRepo,
+		Admission:              gate,
 		MCPOAuthRepo:           st.oauthRepo,
 		MCPGatewayRepo:         st.mcpGatewayRepo,
 		MCPOAuthSvc:            oauthSvc,

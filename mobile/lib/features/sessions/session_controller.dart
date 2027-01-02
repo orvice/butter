@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/foundation.dart';
 import '../../core/butter_api.dart';
+import '../../core/quota_errors.dart';
 import '../../core/session_errors.dart';
 import '../../gen/agents/v1/agent_service.pb.dart';
 import 'session_key.dart';
@@ -469,7 +470,10 @@ class SessionController extends ChangeNotifier {
           sessionFailureMessage(failure, SessionOperation.reply),
         );
       }
-      _replyUnconfirmed = key.storageKey;
+      // A limit refuses before the Agent runs, so another reply is no repeat.
+      if (describeQuotaFailure(failure) == null) {
+        _replyUnconfirmed = key.storageKey;
+      }
       replyError = sessionFailureMessage(failure, SessionOperation.reply);
       _emit();
       return SessionReplyResult.failed(replyError!);

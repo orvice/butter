@@ -19,6 +19,9 @@ class AgentServer extends TestServer {
   Future<void> Function()? beforeWrite;
   (int, String, String)? refusal;
   bool loseWriteReply = false;
+
+  /// IDs of Agents that were deleted for good.
+  final purgedIds = <String>{};
   bool bound = false;
   String activeCommitSha = 'active-revision';
 
@@ -177,7 +180,13 @@ class AgentServer extends TestServer {
           if (loseWriteReply) {
             _fail(r, 503, 'unavailable', 'Reply lost');
           } else if (method == 'CreateAgent') {
-            write(r, CreateAgentResponse(agent: stored));
+            write(
+              r,
+              CreateAgentResponse(
+                agent: stored,
+                agentIdReused: purgedIds.contains(stored.agentId),
+              ),
+            );
           } else if (method == 'UpdateAgent') {
             write(r, UpdateAgentResponse(agent: stored));
           } else {

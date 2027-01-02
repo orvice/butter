@@ -96,6 +96,12 @@ type PlaneRunClaim func(*sql.Selector)
 // PlatformSetting is the predicate function for platformsetting builders.
 type PlatformSetting func(*sql.Selector)
 
+// PurgedAgentID is the predicate function for purgedagentid builders.
+type PurgedAgentID func(*sql.Selector)
+
+// QuotaLimit is the predicate function for quotalimit builders.
+type QuotaLimit func(*sql.Selector)
+
 // RepoCacheFile is the predicate function for repocachefile builders.
 type RepoCacheFile func(*sql.Selector)
 

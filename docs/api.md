@@ -525,6 +525,7 @@ The header is required for most methods on these app-facing services:
 | `SkillService` | Workspace Skills and Skill resources |
 | `MCPServerService` | Workspace MCP server config, status, OAuth, tool listing |
 | `MCPGatewayService` | Keys of the MCP Gateway, and the log of what was called with them |
+| `QuotaService` | What the workspace uses of its limits (`GetMyUsage` needs no workspace) |
 | `GlobalMCPServerService` | Global MCP presets and workspace installation |
 | `ModelProviderService` | Workspace model provider config |
 | `ModelGroupService` | Workspace model failover groups |
@@ -631,6 +632,9 @@ workspace, so the runner enforces the same boundary.
 - An agent in another workspace, a disabled agent and a missing agent are
   indistinguishable: the card route returns `404 agent not found`, and
   `POST` returns the JSON-RPC error `-32001 agent not found`.
+- When a [limit](#quotas) of the workspace refuses the run, the answer is the
+  JSON-RPC error `-32029` with the reason in `message`. The agent did not run. Other
+  failures of a run are `-32000`.
 
 #### Get Agent Card
 
@@ -782,6 +786,21 @@ per-node signal that could produce an honest step boundary.
 Once the stream opens the status is always `200`, so a mid-run failure arrives as
 a `RUN_ERROR` event rather than an HTTP error. Validation failures happen before
 the stream and return a normal status with `{"error": "…"}`.
+
+A run that a [limit](#quotas) of the workspace refuses is answered in a stream, too,
+with exactly two events, with and without `forwardedProps.butterRun`:
+
+```
+data: {"type":"RUN_STARTED","threadId":"t-1","runId":"run-1"}
+data: {"type":"RUN_ERROR","code":"quota_exceeded","message":"limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use","runId":"run-1"}
+```
+
+Nothing ran and nothing is kept: no Invocation record, no Run Log to attach to, no
+`lastRun`, and no session for a new thread. Keep the input and let the user send it
+again; the same `runId` may be used. An answer to a paused workflow is not refused by the
+limit of 24 hours, but needs a place among the runs at the same time. The result of a
+frontend tool is an ordinary run; when it is refused the call stays open, and the result
+can be sent again.
 
 #### Sessions
 
@@ -2296,6 +2315,10 @@ POST /api/agents.v1.AgentService/CreateAgent
 | Field | Type | Description |
 |-------|------|-------------|
 | `agent` | Agent | Created agent |
+| `agent_id_reused` | bool | An agent with this ID was deleted for good before (see `DeleteAgent`). The new one continues what is stored under the ID: content in Git, memories and run history. Tell the user |
+
+With as many agents as the workspace may have: `resource_exhausted` with a
+[`QuotaExceeded`](#quotas) detail.
 
 **V2 create contract:**
 
@@ -2347,6 +2370,11 @@ POST /api/agents.v1.AgentService/DeleteAgent
 | `name` | string | Deprecated legacy field. Never selects an Agent; use `agent_id` |
 
 **Response:** `{}`
+
+A deleted agent keeps its ID and can be restored with `RestoreAgent`, as long as it is
+one of the 50 that were deleted last in the workspace. The older ones are deleted for
+good, with their operations: `RestoreAgent` answers `not_found`, and the ID can be used
+for a new agent.
 
 #### InvokeAgent
 
@@ -2643,10 +2671,10 @@ when they mutate state:
 | RPC | Path | Notes |
 |-----|------|-------|
 | `UpdateAgentConfiguration` | `POST /api/agents.v1.AgentService/UpdateAgentConfiguration` | Composite operational/content save; requires `expected_agent_version` |
-| `RestoreAgent` | `POST /api/agents.v1.AgentService/RestoreAgent` | Reactivates a tombstoned Agent |
+| `RestoreAgent` | `POST /api/agents.v1.AgentService/RestoreAgent` | Reactivates a deleted Agent. Like a creation, it needs a place among the agents the workspace may have: otherwise `resource_exhausted` with a [`QuotaExceeded`](#quotas) detail |
 | `GetAgentOperation` | `POST /api/agents.v1.AgentService/GetAgentOperation` | Reads one durable operation |
 | `ListAgentOperations` | `POST /api/agents.v1.AgentService/ListAgentOperations` | Lists operations in the current workspace |
-| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step |
+| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step. Limited like `RestoreAgent` where a deleted agent comes back. Has `agent_id_reused` like `CreateAgent`. `already_exists` if it would create an agent whose ID another one has by now |
 
 The operation ID is the idempotency key. A failed operation is not silently
 replayed; clients must call `RetryAgentOperation` explicitly.
@@ -2835,6 +2863,9 @@ Endpoints:
 | `WriteAgentFile` | `POST /api/agents.v1.AgentFileService/WriteAgentFile` |
 | `DeleteAgentFile` | `POST /api/agents.v1.AgentFileService/DeleteAgentFile` |
 | `SearchAgentFiles` | `POST /api/agents.v1.AgentFileService/SearchAgentFiles` |
+
+Each file keeps its last 20 versions. Saving one more drops the oldest for good; reading
+that one answers `not_found`.
 
 #### AgentRuntimeStatus Object
 
@@ -4162,6 +4193,11 @@ API deliberately does not make (ADR-0009). `ResendTelegramReply` is refused
 when no complete output exists, and continues from unsent segments rather than
 restarting.
 
+A message that a [limit](#quotas) keeps from running is answered in its topic with the
+reason. Its record ends as `SUCCEEDED` with that answer as `output`: the Agent did not
+run, so nothing is uncertain. The message does not run later by itself, and no Invocation
+has the record's `invocation_id`.
+
 #### Telegram webhook callback
 
 ```
@@ -4259,6 +4295,11 @@ invocation ID, and has delivered its reply; anything else is reported as
 with Telegram there is **no rerun action**: `FAILED_UNCERTAIN` means the
 Agent may have run tools (ADR-0009). `ResendLinearReply` posts a persisted
 reply and never invokes the Agent.
+
+A message that a [limit](#quotas) keeps from running is answered in its agent session
+with an `error` activity. The record ends as `SUCCEEDED` with `output_type` `error` and
+without an `invocation_id`, and the message does not run later by itself. Follow-ups that
+are refused together share one answer.
 
 #### Linear webhook
 
@@ -4699,6 +4740,16 @@ auto-generation from overwriting user-chosen names.
 
 ### AutomationService
 
+A step that invokes an agent needs a place among the workspace's
+[runs at the same time](#quotas). When all are taken it waits for up to 10 minutes, and
+the run stays `RUNNING`; if there is still none, it ends as `FAILED` and says so in
+`error`. When the runs of 24 hours are used up it fails at once. Neither is retried under
+`policy.retry`, and both are delivered according to `notify_on`. Waiting counts for no
+`policy.timeout`. `attempt_count` of a step run has only the attempts that ran.
+`RunAutomationNow` answers `resource_exhausted` with the detail, and creates no run, when
+the runs of 24 hours are used up and the first step invokes an agent. It accepts every
+other run; what a limit refuses later is in the run's record.
+
 Manages workspace-scoped automation workflows and is the **only** scheduled-job
 API (the former `CronJobService` and its `CronJob` / `CronExecution` messages
 were removed; there is no migration, dual-write or compatibility RPC — old
@@ -4838,7 +4889,9 @@ background**: the response carries the accepted run in `RUNNING` state, and
 clients follow progress through `GetAutomationRun` / `ListAutomationStepRuns`
 until the run reaches a terminal status (or `WAITING_INPUT`). Disconnecting
 after acceptance does not cancel the run. Conditions are evaluated before
-steps; failed conditions produce a skipped run and no step runs.
+steps; failed conditions produce a skipped run and no step runs. A run that
+would begin with an agent is refused when the workspace has none of its
+[runs in 24 hours](#quotas) left.
 
 **Request:**
 
@@ -5358,7 +5411,10 @@ POST /api/agents.v1.WorkspaceService/GetWorkspace
 POST /api/agents.v1.WorkspaceService/CreateWorkspace
 ```
 
-Creates a new workspace; the caller is added as the initial `owner`.
+Creates a new workspace; the caller is added as the initial `owner`. Only signed-in
+users and global admins can call it: with an API token it answers `permission_denied`.
+A user who has created as many as allowed gets `resource_exhausted` with a
+[`QuotaExceeded`](#quotas) detail. Global admins are not limited.
 
 **Request:**
 
@@ -5780,6 +5836,11 @@ failed requests are not automatically replayed.
 
 ### Plane reply deliveries
 
+When a [limit](#quotas) keeps prompts from running, the discussion gets a `response`
+activity with the reason. The processing records are `FAILED` with the limit in
+`failure_reason`, and the answer is delivered, recovered and retried like any other.
+Other failures of a run are not posted to the discussion.
+
 Every reply to Plane is stored before it is sent, as a delivery with a status
 of its own. `PlaneAppService` shows the deliveries of the workspace in
 `X-Workspace-ID` to its owners and admins and to global admins:
@@ -5819,6 +5880,90 @@ Plane, and goes on when its caller disconnects. The dashboard offers it as
 - `unavailable`: Plane did not confirm it this time either. The delivery is
   `unknown`, `last_error` says why, and it can be retried again.
 
+### Quotas
+
+How much a workspace, or a user, may have of something (ADR-0024). Nothing is limited
+until a global admin sets a limit. A limit refuses what is new and never touches what
+is there: with more in use than it allows, everything goes on working.
+
+| `QuotaResource` | Counts |
+|------|------|
+| `QUOTA_RESOURCE_WORKSPACES_PER_USER` | Workspaces the user created, also for 24 hours after their deletion. One stops counting when another owner removes the creator or takes the role of owner from them, but not when the creator steps down or leaves. Workspaces from before this feature do not count. The only one that is per user |
+| `QUOTA_RESOURCE_AGENTS` | Agents of the workspace, without the deleted ones |
+| `QUOTA_RESOURCE_AUTOMATIONS` | Automations of the workspace, enabled or not |
+| `QUOTA_RESOURCE_SKILLS` | Skills of the workspace |
+| `QUOTA_RESOURCE_CONCURRENT_RUNS` | Agent runs at the same time, over all entry points and Pods. Messages that wait for the same session take one place |
+| `QUOTA_RESOURCE_RUNS_PER_DAY` | Agent runs that began in the last 24 hours. Each message, each answer to a paused workflow, each result of a frontend tool and each attempt of an automation's step is one; sub-agents and refused runs are not. An answer to a paused workflow counts but is never refused. Requests at the same time can pass this limit by as many as there are |
+| `QUOTA_RESOURCE_STORAGE_BYTES` | Bytes of the kept versions of agent files, of the files of Skills, and of session images over 16 KiB. Not text, avatars, or what waits for deletion |
+
+`QuotaLimit` is a `resource` with exactly one of `max` (0 or more; an int64, so a string
+in JSON) and `unlimited: true`. A change holds from the next request on.
+
+**When a limit refuses a request**, the code is `resource_exhausted` (HTTP 429) with a
+`QuotaExceeded` detail. Trying again does not help. Other refusals have the same code,
+such as that of a ButterBox that is full, so look for the detail:
+
+```ts
+import { QuotaExceededSchema } from "./gen/agents/v1/quota_pb";
+
+const [exceeded] = ConnectError.from(err).findDetails(QuotaExceededSchema);
+if (exceeded) {
+  show(`${exceeded.used} of ${exceeded.max} in use`, exceeded.resource);
+}
+```
+
+It holds for `CreateWorkspace`, `CreateAgent`, `RestoreAgent`, `RetryAgentOperation`,
+`CreateAutomation` and `CreateSkill`; for runs, `InvokeAgent`, `StreamAgent`,
+`ReplySession` and `RunAutomationNow`; for storage, `WriteAgentFile`, `CreateSkill`, `UpdateSkill` and
+`PutSkillResource`, and a message with images. Over the workspace MCP server,
+`create_automation` and `run_automation` fail with the message. The OpenAI-compatible API answers HTTP 429
+with `x-should-retry: false` and type and code `insufficient_quota`, also to a request
+with `stream: true`.
+
+For storage, `requested` in the detail is how many more bytes the request needs, so `used`
+can be less than `max`. What needs no more than before is never refused: a file that has
+20 versions drops the oldest when it is saved, so it can still be made smaller when the
+storage is full. Images of a user are checked before the run and stored during it, so runs
+at the same time can pass the limit together, by at most 20 MiB each. Images that a model
+or a tool makes never pass it: without room the history has a note in their place, and the
+run goes on.
+
+#### QuotaService
+
+| RPC | Who | Returns |
+|------|------|------|
+| `GetWorkspaceUsage` | Members of the workspace in `X-Workspace-ID`, and its API tokens | `usage[]`, one for every resource that is limited per workspace |
+| `GetWorkspaceStorage` | As `GetWorkspaceUsage` | `breakdown` (`agent_files`, `agent_file_versions`, `skills`, `session_images`; together they are the usage), the 20 largest `sessions` by image bytes, the 20 largest `file_spaces`, and all `skills`. Members see only sessions that they can read |
+| `GetMyUsage` | Any signed-in user, without a workspace; `permission_denied` for tokens | `usage[]` for what is limited per user. Global admins see `unlimited` |
+
+`QuotaUsage` has the `limit` that holds, its `source` (`QUOTA_LIMIT_SOURCE_GLOBAL`, or
+`QUOTA_LIMIT_SOURCE_WORKSPACE` for one of the workspace's own) and `used`, which can be
+more than the limit. `used_unknown` says that it cannot be found out at the moment, which
+happens to the runs at the same time while Redis is out of reach:
+
+```json
+{"usage": [{"limit": {"resource": "QUOTA_RESOURCE_AGENTS", "max": "50"}, "source": "QUOTA_LIMIT_SOURCE_GLOBAL", "used": "12"}]}
+```
+
+#### QuotaAdminService
+
+Only for global admins; everybody else gets `permission_denied`. It needs no workspace.
+
+| RPC | Request | Notes |
+|------|------|------|
+| `GetQuotaLimits` | `{}` | The global `limits`, one for every resource, `unlimited` where none was set |
+| `UpdateQuotaLimits` | `limits[]` | Changes these and leaves the rest. Returns all |
+| `UpdateWorkspaceQuotaLimits` | `workspace_id`, `limits[]`, `follow_global[]` | Gives the workspace limits of its own, which come before the global ones, and removes those of the resources in `follow_global`. The rest stays. Returns the workspace's usage. `QUOTA_RESOURCE_WORKSPACES_PER_USER` has only a global limit |
+| `ListWorkspaceUsage` | `page_size` (at most 200, 0 = 50), `page_token`, `proposed_limits[]` | The usage of all workspaces, by slug |
+
+With `proposed_limits`, `ListWorkspaceUsage` answers as if these were the global limits
+already, and only with the workspaces that use more than one of them allows. Use it to
+warn before a limit is lowered. Nothing is saved. `QUOTA_RESOURCE_WORKSPACES_PER_USER`
+says nothing about a workspace and lists none.
+
+Each change of a limit is written to the log of the program with the user (empty for the
+root token), the workspace, the resource, and the old and the new value.
+
 ## Error Handling
 
 RPC endpoints return errors in the standard Connect envelope:
@@ -5838,6 +5983,8 @@ encode the code via response headers / trailers). Common codes:
 - `permission_denied` (HTTP 403) — insufficient role
 - `not_found` (HTTP 404) — resource missing
 - `already_exists` (HTTP 409) — name/id collision
+- `resource_exhausted` (HTTP 429) — something is full. With a `QuotaExceeded`
+  detail it is a [limit](#quotas), and trying again does not help
 - `failed_precondition` (HTTP 400) — service not yet initialized or
   X-Workspace-ID header missing on a scoped RPC
 - `internal` (HTTP 500) — unexpected server error

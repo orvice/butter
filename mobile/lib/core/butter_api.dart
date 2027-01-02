@@ -427,6 +427,8 @@ final class ButterApi {
       skill.name,
   ];
 
+  /// Calls [onIdReused] when it created an Agent with the ID of one that was
+  /// deleted for good.
   Future<Agent> saveAgent(
     String token,
     String workspace,
@@ -435,6 +437,7 @@ final class ButterApi {
     bool contentGitOwned = false,
     String baseCommitSha = '',
     Agent? previous,
+    void Function()? onIdReused,
   }) async {
     final headers = _headers(token, workspace);
     final Agent? saved;
@@ -452,6 +455,7 @@ final class ButterApi {
         signal: _deadline,
       );
       saved = reply.hasAgent() ? reply.agent : null;
+      if (reply.agentIdReused) onIdReused?.call();
     } else if (contentGitOwned) {
       if (previous == null || previous.agentId != agent.agentId) {
         throw const FormatException('Reload this Agent before editing.');

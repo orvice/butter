@@ -637,6 +637,9 @@ func automationConnectErr(err error) error {
 	if errors.As(err, &cerr) {
 		return cerr
 	}
+	if exceeded := quotaExceeded(err); exceeded != nil {
+		return exceeded
+	}
 	switch {
 	case errors.Is(err, runtimeautomation.ErrAutomationVersionConflict):
 		return connect.NewError(connect.CodeAborted, err)

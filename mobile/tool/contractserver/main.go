@@ -217,6 +217,10 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	}
 	wsRepo := workspacememory.New()
 	agentRepo := configmemory.New()
+	quotas, err := newQuotaFixture(ctx, agentRepo)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, w := range fixtureWorkspaces {
 		if _, err := wsRepo.CreateWorkspace(ctx, &agentsv1.Workspace{Id: w.ID, Name: w.ID, Slug: w.ID}); err != nil {
 			return nil, nil, err
@@ -378,20 +382,20 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	} {
 		r.POST("/api"+procedure, gin.WrapH(http.StripPrefix("/api", modelProviderHandler)))
 	}
-	backends := newFileBackends()
+	backends := newFileBackends(quotas.limits)
 	backends.register(r, opts)
-	boxRunner, chatSessions, runnerProviders, err := registerChat(ctx, r, agentRepo, wsRepo, opts, bx, backends, skillRepo)
+	boxRunner, chatSessions, runnerProviders, err := registerChat(ctx, r, agentRepo, wsRepo, opts, bx, backends, skillRepo, quotas)
 	if err != nil {
 		return nil, nil, err
 	}
 	rt := reloader{
 		runner: boxRunner, agents: agentRepo,
-		workspaces: []string{chatWorkspace, boxWorkspace, filesWorkspace, sessionsWorkspace, automationWorkspace},
+		workspaces: []string{chatWorkspace, boxWorkspace, filesWorkspace, sessionsWorkspace, automationWorkspace, spentWorkspace},
 		providers:  runnerProviders,
 	}
 	agentSvc.SetRuntime(rt)
 	agentSvc.SetRunnerService(boxRunner)
-	if err := registerAutomationFixture(ctx, r, opts, agentRepo, boxRunner, chatSessions, telegramRepo); err != nil {
+	if err := registerAutomationFixture(ctx, r, opts, agentRepo, boxRunner, chatSessions, telegramRepo, quotas); err != nil {
 		return nil, nil, err
 	}
 	if err := registerTelegramFixture(ctx, r, opts, wsRepo, agentRepo, telegramRepo); err != nil {

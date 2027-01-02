@@ -18,6 +18,8 @@ option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
 service AgentService {
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
   rpc GetAgent(GetAgentRequest) returns (GetAgentResponse);
+  // resource_exhausted with a QuotaExceeded detail when the workspace has as many
+  // agents as it may. RestoreAgent and RetryAgentOperation are limited, too.
   rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse);
   rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
   rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse);
@@ -386,6 +388,12 @@ message CreateAgentResponse {
   // The lifecycle operation record, set when the create ran as a Saga (bound
   // workspace). Nil for the immediate single-step path (unbound workspace).
   AgentOperation operation = 2;
+
+  // An agent with this agent_id was deleted for good before, which happens to
+  // all but the 50 deleted last. Its content in Git, its memories and its run
+  // history are found under the ID, so the new agent continues them. Clients
+  // should tell the user.
+  bool agent_id_reused = 3;
 }
 
 // AgentContentInput carries the reserved Markdown files for an agent, mapped to
@@ -464,6 +472,9 @@ message RetryAgentOperationResponse {
   Agent agent = 1;
   AgentOperation operation = 2;
   repeated string validation_errors = 3;
+
+  // As in CreateAgentResponse, if the operation created the agent.
+  bool agent_id_reused = 4;
 }
 
 message UpdateAgentRequest {

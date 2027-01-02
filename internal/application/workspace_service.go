@@ -111,6 +111,12 @@ func (s *WorkspaceServiceServer) CreateWorkspace(ctx context.Context, req *conne
 	if slug == "" {
 		return nil, connectx.RequiredArgument("slug")
 	}
+	// A workspace that an API token creates would have no owner and count for
+	// nobody, so there could be any number of them.
+	user, hasUser := auth.UserFromContext(ctx)
+	if !hasUser && !auth.IsAdmin(ctx) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a signed-in user can create a workspace"))
+	}
 
 	logger := log.FromContext(ctx)
 	now := time.Now().UTC()
@@ -122,23 +128,17 @@ func (s *WorkspaceServiceServer) CreateWorkspace(ctx context.Context, req *conne
 		CreatedAt:   timestamppb.New(now),
 		UpdatedAt:   timestamppb.New(now),
 	}
-	created, err := s.repo.CreateWorkspace(ctx, ws)
-	if err != nil {
-		logger.Error("create workspace failed", "name", name, "slug", slug, "err", err)
-		return nil, mapWorkspaceErr(err)
+	var created *agentsv1.Workspace
+	var err error
+	if hasUser {
+		// Global admins set the limit, so it is not for them.
+		created, err = s.repo.CreateWorkspaceFor(ctx, ws, user.GetId(), auth.IsAdmin(ctx))
+	} else {
+		created, err = s.repo.CreateWorkspace(ctx, ws)
 	}
-
-	// Add the caller as the initial owner.
-	if user, ok := auth.UserFromContext(ctx); ok {
-		if _, err := s.repo.AddMember(ctx, &agentsv1.WorkspaceMember{
-			WorkspaceId: created.GetId(),
-			UserId:      user.GetId(),
-			Role:        "owner",
-			CreatedAt:   timestamppb.New(now),
-		}); err != nil {
-			logger.Warn("create workspace: failed to add caller as owner",
-				"workspace_id", created.GetId(), "user_id", user.GetId(), "err", err)
-		}
+	if err != nil {
+		logFailure(ctx, "create workspace failed", err, "name", name, "slug", slug)
+		return nil, mapWorkspaceErr(err)
 	}
 
 	logger.Info("workspace created", "workspace_id", created.GetId(), "name", created.GetName(), "slug", created.GetSlug())
@@ -301,7 +301,7 @@ func (s *WorkspaceServiceServer) UpdateWorkspaceMember(ctx context.Context, req 
 		Role:        req.Msg.GetRole(),
 	}
 	logger := log.FromContext(ctx)
-	updated, err := s.repo.UpdateMember(ctx, m)
+	updated, err := s.repo.UpdateMember(ctx, m, !isCaller(ctx, m.GetUserId()))
 	if err != nil {
 		logger.Error("update workspace member failed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId(), "role", req.Msg.GetRole(), "err", err)
 		return nil, mapWorkspaceErr(err)
@@ -324,12 +324,20 @@ func (s *WorkspaceServiceServer) RemoveWorkspaceMember(ctx context.Context, req 
 		return nil, err
 	}
 	logger := log.FromContext(ctx)
-	if err := s.repo.RemoveMember(ctx, req.Msg.GetWorkspaceId(), req.Msg.GetUserId()); err != nil {
+	if err := s.repo.RemoveMember(ctx, req.Msg.GetWorkspaceId(), req.Msg.GetUserId(), !isCaller(ctx, req.Msg.GetUserId())); err != nil {
 		logger.Error("remove workspace member failed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId(), "err", err)
 		return nil, mapWorkspaceErr(err)
 	}
 	logger.Info("workspace member removed", "workspace_id", req.Msg.GetWorkspaceId(), "user_id", req.Msg.GetUserId())
 	return connect.NewResponse(&agentsv1.RemoveWorkspaceMemberResponse{}), nil
+}
+
+// isCaller reports whether the user sent the request. Creators who step down or leave
+// by themselves do not make room for another workspace: each could go on using any
+// number of them that way. Who wants to hand one over has the new owner do it.
+func isCaller(ctx context.Context, userID string) bool {
+	user, ok := auth.UserFromContext(ctx)
+	return ok && user.GetId() == userID
 }
 
 // requireMembership returns nil if the caller is an admin or a member of the
@@ -382,6 +390,9 @@ func requireWorkspaceRole(ctx context.Context, repo workspacerepo.Repository, wo
 func mapWorkspaceErr(err error) *connect.Error {
 	if err == nil {
 		return nil
+	}
+	if exceeded := quotaExceeded(err); exceeded != nil {
+		return exceeded
 	}
 	if errors.Is(err, workspacerepo.ErrNotFound) {
 		return connectx.NotFound(err.Error())

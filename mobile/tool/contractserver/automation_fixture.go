@@ -95,6 +95,7 @@ func registerAutomationFixture(
 	runnerSvc *runner.Service,
 	sessions *chatSessions,
 	telegramRepo telegramrepo.Repository,
+	quotas *quotaFixture,
 ) error {
 	if _, err := agentRepo.CreateAgent(ctx, automationWorkspace, &agentsv1.Agent{
 		AgentId: automationAgentID, Name: "auto-agent", WorkspaceId: automationWorkspace,
@@ -132,6 +133,7 @@ func registerAutomationFixture(
 	}
 
 	defRepo := runtimeautomation.NewMemoryDefinitionRepo()
+	defRepo.SetLimits(quotas.limits)
 	runRepo := runtimeautomation.NewMemoryRunRepo()
 	stepRepo := runtimeautomation.NewMemoryStepRunRepo()
 
@@ -143,6 +145,7 @@ func registerAutomationFixture(
 		NotifyGroupRepo: agentRepo,
 		Notifier:        notifier,
 		HTTPClient:      httpClient,
+		Admission:       quotas.gate,
 		Context:         ctx,
 	})
 

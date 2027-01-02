@@ -21,6 +21,10 @@ _Avoid_: nested agent, embedded agent
 The human-authored description and prompt text of an Agent. A repository-bound workspace treats the bound repository as the source of truth for this content.
 _Avoid_: agent config
 
+**Deleted Agent**:
+An Agent that was deleted and can still be restored, with its Agent ID reserved. A workspace keeps the 50 deleted last; the older ones are purged, which cannot be undone and frees the Agent ID.
+_Avoid_: archived agent
+
 **Effective Agent**:
 The runnable Agent produced by combining its operational configuration with the currently active Agent Content revision.
 
@@ -63,6 +67,10 @@ _Avoid_: whole-turn timeout
 **Group Context Capacity**:
 The input-context metadata Butter uses for a Group Reference: the minimum known Model Context Capacity and embedded context window across the group's members. Members with unknown capacity are skipped and do not lower the minimum; when no member has a known capacity, Butter uses the same 128,000-token unknown-model fallback as a single model. Agent Context Override still takes precedence over Group Context Capacity exactly as for a single model.
 _Avoid_: sum of member windows, maximum member capacity
+
+**Quota**:
+The most there may be of a resource: Workspaces per user, or Agents, automations and Skills per Workspace. A global admin sets the global limit, and a Workspace can have one of its own that comes before it. Reaching it refuses what is new and leaves what is there.
+_Avoid_: rate limit, plan
 
 **Git Host**:
 A platform-admin-configured Git service endpoint (GitHub, GitHub Enterprise, GitLab, or self-hosted GitLab) with a fixed API base URL. Workspaces bind repositories only on configured hosts; workspace input can never introduce an arbitrary URL.

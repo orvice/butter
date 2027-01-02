@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ButterAGUIAgent } from './a2ui/agent'
-import type { RunErrorEvent } from './errors'
+import { QUOTA_CODE, type RunErrorEvent } from './errors'
 import type { ThreadHistory } from './history'
 import {
   NO_INPUT,
   lastRunOfHistory,
   lastRunOfRunError,
   lastRunOfStop,
+  refusedInput,
   runInput,
   type LastRun,
   type TurnInput,
@@ -56,7 +57,9 @@ export function useLastRun(httpAgent: ButterAGUIAgent): ThreadLastRun {
       onRunStartedEvent: () => setLastRun(null),
       onRunFinishedEvent: () => setLastRun(null),
       onRunErrorEvent: ({ event, input }) => {
-        const ended = lastRunOfRunError(event, runInput(input))
+        const sent =
+          event.code === QUOTA_CODE ? refusedInput(input) : runInput(input)
+        const ended = lastRunOfRunError(event, sent)
         if (ended) setLastRun(ended)
       },
     })

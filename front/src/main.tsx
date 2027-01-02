@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import { Code, ConnectError } from '@connectrpc/connect'
 import {
+  MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
@@ -11,6 +12,7 @@ import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { handleServerError } from '@/lib/handle-server-error'
 import { registerServiceWorker } from '@/lib/pwa'
+import { dismissQuotaToast } from '@/lib/quota-toast'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -46,6 +48,8 @@ const queryClient = new QueryClient({
       },
     },
   },
+  // What was full has room again, or the user went on to something else.
+  mutationCache: new MutationCache({ onSuccess: dismissQuotaToast }),
   queryCache: new QueryCache({
     onError: (error) => {
       if (error instanceof ConnectError) {

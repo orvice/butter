@@ -7,6 +7,7 @@ import '../../core/agent_lifecycle_errors.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent_operation.pbenum.dart';
 import 'agent_lifecycle_controller.dart';
+import 'reused_id.dart';
 
 Future<void> openAgentOperations(
   BuildContext context,
@@ -165,7 +166,10 @@ class AgentOperationDetailPage extends StatelessWidget {
                         ? null
                         : () async {
                             final ok = await lifecycle.retryOperation(op.id);
-                            if (context.mounted && ok) {
+                            if (!context.mounted || !ok) return;
+                            if (lifecycle.reusedAgentId case final id?) {
+                              showReusedId(context, id);
+                            } else {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text('Operation retry finished.'),

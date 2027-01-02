@@ -35,6 +35,20 @@ func (_c *AgentFileVersionCreate) SetCreatedAt(v time.Time) *AgentFileVersionCre
 	return _c
 }
 
+// SetDropped sets the "dropped" field.
+func (_c *AgentFileVersionCreate) SetDropped(v bool) *AgentFileVersionCreate {
+	_c.mutation.SetDropped(v)
+	return _c
+}
+
+// SetNillableDropped sets the "dropped" field if the given value is not nil.
+func (_c *AgentFileVersionCreate) SetNillableDropped(v *bool) *AgentFileVersionCreate {
+	if v != nil {
+		_c.SetDropped(*v)
+	}
+	return _c
+}
+
 // SetVersion sets the "version" field.
 func (_c *AgentFileVersionCreate) SetVersion(v int64) *AgentFileVersionCreate {
 	_c.mutation.SetVersion(v)
@@ -71,6 +85,7 @@ func (_c *AgentFileVersionCreate) Mutation() *AgentFileVersionMutation {
 
 // Save creates the AgentFileVersion in the database.
 func (_c *AgentFileVersionCreate) Save(ctx context.Context) (*AgentFileVersion, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -96,6 +111,14 @@ func (_c *AgentFileVersionCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *AgentFileVersionCreate) defaults() {
+	if _, ok := _c.mutation.Dropped(); !ok {
+		v := agentfileversion.DefaultDropped
+		_c.mutation.SetDropped(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *AgentFileVersionCreate) check() error {
 	if _, ok := _c.mutation.FileID(); !ok {
@@ -103,6 +126,9 @@ func (_c *AgentFileVersionCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "AgentFileVersion.created_at"`)}
+	}
+	if _, ok := _c.mutation.Dropped(); !ok {
+		return &ValidationError{Name: "dropped", err: errors.New(`ent: missing required field "AgentFileVersion.dropped"`)}
 	}
 	if _, ok := _c.mutation.Version(); !ok {
 		return &ValidationError{Name: "version", err: errors.New(`ent: missing required field "AgentFileVersion.version"`)}
@@ -149,6 +175,10 @@ func (_c *AgentFileVersionCreate) createSpec() (*AgentFileVersion, *sqlgraph.Cre
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(agentfileversion.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.Dropped(); ok {
+		_spec.SetField(agentfileversion.FieldDropped, field.TypeBool, value)
+		_node.Dropped = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(agentfileversion.FieldVersion, field.TypeInt64, value)
@@ -234,6 +264,18 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetDropped sets the "dropped" field.
+func (u *AgentFileVersionUpsert) SetDropped(v bool) *AgentFileVersionUpsert {
+	u.Set(agentfileversion.FieldDropped, v)
+	return u
+}
+
+// UpdateDropped sets the "dropped" field to the value that was provided on create.
+func (u *AgentFileVersionUpsert) UpdateDropped() *AgentFileVersionUpsert {
+	u.SetExcluded(agentfileversion.FieldDropped)
+	return u
+}
 
 // SetVersion sets the "version" field.
 func (u *AgentFileVersionUpsert) SetVersion(v int64) *AgentFileVersionUpsert {
@@ -341,6 +383,20 @@ func (u *AgentFileVersionUpsertOne) Update(set func(*AgentFileVersionUpsert)) *A
 		set(&AgentFileVersionUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetDropped sets the "dropped" field.
+func (u *AgentFileVersionUpsertOne) SetDropped(v bool) *AgentFileVersionUpsertOne {
+	return u.Update(func(s *AgentFileVersionUpsert) {
+		s.SetDropped(v)
+	})
+}
+
+// UpdateDropped sets the "dropped" field to the value that was provided on create.
+func (u *AgentFileVersionUpsertOne) UpdateDropped() *AgentFileVersionUpsertOne {
+	return u.Update(func(s *AgentFileVersionUpsert) {
+		s.UpdateDropped()
+	})
 }
 
 // SetVersion sets the "version" field.
@@ -465,6 +521,7 @@ func (_c *AgentFileVersionCreateBulk) Save(ctx context.Context) ([]*AgentFileVer
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*AgentFileVersionMutation)
 				if !ok {
@@ -624,6 +681,20 @@ func (u *AgentFileVersionUpsertBulk) Update(set func(*AgentFileVersionUpsert)) *
 		set(&AgentFileVersionUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetDropped sets the "dropped" field.
+func (u *AgentFileVersionUpsertBulk) SetDropped(v bool) *AgentFileVersionUpsertBulk {
+	return u.Update(func(s *AgentFileVersionUpsert) {
+		s.SetDropped(v)
+	})
+}
+
+// UpdateDropped sets the "dropped" field to the value that was provided on create.
+func (u *AgentFileVersionUpsertBulk) UpdateDropped() *AgentFileVersionUpsertBulk {
+	return u.Update(func(s *AgentFileVersionUpsert) {
+		s.UpdateDropped()
+	})
 }
 
 // SetVersion sets the "version" field.

@@ -2725,6 +2725,8 @@ func (m *CreateAgentResponse) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for AgentIdReused
+
 	if len(errors) > 0 {
 		return CreateAgentResponseMultiError(errors)
 	}
@@ -4179,6 +4181,8 @@ func (m *RetryAgentOperationResponse) validate(all bool) error {
 			}
 		}
 	}
+
+	// no validation rules for AgentIdReused
 
 	if len(errors) > 0 {
 		return RetryAgentOperationResponseMultiError(errors)

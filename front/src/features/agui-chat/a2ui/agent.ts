@@ -66,9 +66,9 @@ export const DETACHED_RUN = { detach: true } as const
 
 // ButterAGUIAgent is the dashboard's HttpAgent. Every run declares A2UI
 // support in forwardedProps, which selects the server's built-in catalog and
-// makes the run's RUN_FINISHED list every Interrupt still open. A run armed
-// while Interrupts are open answers one of them: the one it addresses, or the
-// server's oldest. A request carries only the messages the server reads
+// makes the run's RUN_FINISHED list every Interrupt still open. A run started
+// while Interrupts are open answers one of them: the one it is armed with, or
+// the server's oldest. A request carries only the messages the server reads
 // (runMessages); the client keeps the whole transcript.
 //
 // Every run also asks to detach (DETACHED_RUN). Aborting its request, which
@@ -119,6 +119,12 @@ export class ButterAGUIAgent extends HttpAgent {
     parameters?: RunAgentParameters
   ): RunAgentInput {
     const input = super.prepareRunAgentInput(parameters) as RunInput
+    // An answer takes its question out of the conversation, but if its run
+    // fails, the client still holds the Interrupt and would refuse every
+    // ordinary message. The server knows whether the question is still open.
+    if (this.pendingInterrupts.length > 0 && !input.resume) {
+      this.nextRun ??= { kind: 'message' }
+    }
     if (!this.nextRun) return input
     return {
       ...input,

@@ -44,6 +44,8 @@ extension type AgentServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// resource_exhausted with a QuotaExceeded detail when the workspace has as many
+  /// agents as it may. RestoreAgent and RetryAgentOperation are limited, too.
   Future<agentsv1agent_service.CreateAgentResponse> createAgent(
     agentsv1agent_service.CreateAgentRequest input, {
     connect.Headers? headers,

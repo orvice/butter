@@ -32,6 +32,7 @@ import (
 	"go.orx.me/apps/butter/internal/modelgroup"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/runtime/eventcommit"
 	"go.orx.me/apps/butter/internal/runtime/interrupt"
@@ -39,6 +40,7 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/memoryhook"
 	"go.orx.me/apps/butter/internal/runtime/tracing"
 	"go.orx.me/apps/butter/internal/skilltool"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -117,6 +119,8 @@ type Service struct {
 	// agent), whose nil owner can never fail Acquire.
 	admission *internalagent.Resources
 
+	gate        *admission.Gate
+	images      *storagequota.Checker
 	invRecorder InvocationRecorder
 
 	groupRuntime *groupSnapshotRuntime
@@ -176,6 +180,26 @@ func (s *Service) SetInvocationRecorder(rec InvocationRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.invRecorder = rec
+}
+
+// SetAdmission has every run ask gate before it starts. Without one all may.
+func (s *Service) SetAdmission(gate *admission.Gate) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gate = gate
+}
+
+// SetImageCheck has every run with images ask whether there is room for them.
+func (s *Service) SetImageCheck(images *storagequota.Checker) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.images = images
+}
+
+func (s *Service) runGate() (*admission.Gate, *storagequota.Checker) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gate, s.images
 }
 
 func (s *Service) recorder() InvocationRecorder {
@@ -1195,6 +1219,22 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 		return turn, fmt.Errorf("waiting for session turn: %w", err)
 	}
 	defer unlockSession()
+
+	// After the session's other turns, which do not run at the same time, and before
+	// anything is written: a run that is refused leaves no trace.
+	if admission.Claim(ctx) == nil {
+		gate, images := s.runGate()
+		place, err := gate.Admit(ctx, ctxInfo.GetWorkspaceId(), func() bool { return s.AnswersInterrupt(ctx, agentName, parts, ctxInfo) })
+		if err != nil {
+			return turn, err
+		}
+		defer place.Release()
+		// Entry points check this before, to refuse at once. But the turns that this
+		// one waited for have stored their images since.
+		if err := images.Check(ctx, ctxInfo.GetWorkspaceId(), parts); err != nil {
+			return turn, err
+		}
+	}
 
 	var inv *agentsv1.Invocation
 	if !invocationRecordingDisabled(ctx) {

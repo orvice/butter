@@ -4,6 +4,7 @@ package ent
 
 import (
 	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
+	"go.orx.me/apps/butter/internal/ent/agentfileversion"
 	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
@@ -19,8 +20,12 @@ import (
 	"go.orx.me/apps/butter/internal/ent/planeinstallation"
 	"go.orx.me/apps/butter/internal/ent/schema"
 	"go.orx.me/apps/butter/internal/ent/session"
+	"go.orx.me/apps/butter/internal/ent/skill"
+	"go.orx.me/apps/butter/internal/ent/skillresource"
 	"go.orx.me/apps/butter/internal/ent/telegramchannel"
 	"go.orx.me/apps/butter/internal/ent/telegramprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/workspace"
+	"go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 	"go.orx.me/apps/butter/internal/ent/workstationconnection"
@@ -46,10 +51,20 @@ func init() {
 	agentcontentsnapshotDescCommitSha := agentcontentsnapshotFields[1].Descriptor()
 	// agentcontentsnapshot.CommitShaValidator is a validator for the "commit_sha" field. It is called by the builders before save.
 	agentcontentsnapshot.CommitShaValidator = agentcontentsnapshotDescCommitSha.Validators[0].(func(string) error)
+	agentfileversionFields := schema.AgentFileVersion{}.Fields()
+	_ = agentfileversionFields
+	// agentfileversionDescDropped is the schema descriptor for dropped field.
+	agentfileversionDescDropped := agentfileversionFields[2].Descriptor()
+	// agentfileversion.DefaultDropped holds the default value on creation for the dropped field.
+	agentfileversion.DefaultDropped = agentfileversionDescDropped.Default.(bool)
 	agentoperationFields := schema.AgentOperation{}.Fields()
 	_ = agentoperationFields
+	// agentoperationDescAgentID is the schema descriptor for agent_id field.
+	agentoperationDescAgentID := agentoperationFields[2].Descriptor()
+	// agentoperation.DefaultAgentID holds the default value on creation for the agent_id field.
+	agentoperation.DefaultAgentID = agentoperationDescAgentID.Default.(string)
 	// agentoperationDescLeaseToken is the schema descriptor for lease_token field.
-	agentoperationDescLeaseToken := agentoperationFields[5].Descriptor()
+	agentoperationDescLeaseToken := agentoperationFields[6].Descriptor()
 	// agentoperation.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	agentoperation.DefaultLeaseToken = agentoperationDescLeaseToken.Default.(string)
 	barkdestinationFields := schema.BarkDestination{}.Fields()
@@ -176,6 +191,18 @@ func init() {
 	sessionDescTitle := sessionFields[4].Descriptor()
 	// session.DefaultTitle holds the default value on creation for the title field.
 	session.DefaultTitle = sessionDescTitle.Default.(string)
+	skillFields := schema.Skill{}.Fields()
+	_ = skillFields
+	// skillDescSizeBytes is the schema descriptor for size_bytes field.
+	skillDescSizeBytes := skillFields[3].Descriptor()
+	// skill.DefaultSizeBytes holds the default value on creation for the size_bytes field.
+	skill.DefaultSizeBytes = skillDescSizeBytes.Default.(int64)
+	skillresourceFields := schema.SkillResource{}.Fields()
+	_ = skillresourceFields
+	// skillresourceDescSizeBytes is the schema descriptor for size_bytes field.
+	skillresourceDescSizeBytes := skillresourceFields[3].Descriptor()
+	// skillresource.DefaultSizeBytes holds the default value on creation for the size_bytes field.
+	skillresource.DefaultSizeBytes = skillresourceDescSizeBytes.Default.(int64)
 	telegramchannelFields := schema.TelegramChannel{}.Fields()
 	_ = telegramchannelFields
 	// telegramchannelDescCredential is the schema descriptor for credential field.
@@ -210,6 +237,18 @@ func init() {
 	workstationconnectionDescCredentialKeyID := workstationconnectionFields[7].Descriptor()
 	// workstationconnection.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
 	workstationconnection.DefaultCredentialKeyID = workstationconnectionDescCredentialKeyID.Default.(string)
+	workspaceFields := schema.Workspace{}.Fields()
+	_ = workspaceFields
+	// workspaceDescCreatedBy is the schema descriptor for created_by field.
+	workspaceDescCreatedBy := workspaceFields[4].Descriptor()
+	// workspace.DefaultCreatedBy holds the default value on creation for the created_by field.
+	workspace.DefaultCreatedBy = workspaceDescCreatedBy.Default.(string)
+	workspacedeletionFields := schema.WorkspaceDeletion{}.Fields()
+	_ = workspacedeletionFields
+	// workspacedeletionDescCreatedBy is the schema descriptor for created_by field.
+	workspacedeletionDescCreatedBy := workspacedeletionFields[2].Descriptor()
+	// workspacedeletion.DefaultCreatedBy holds the default value on creation for the created_by field.
+	workspacedeletion.DefaultCreatedBy = workspacedeletionDescCreatedBy.Default.(string)
 	workspacememoryconfigFields := schema.WorkspaceMemoryConfig{}.Fields()
 	_ = workspacememoryconfigFields
 	// workspacememoryconfigDescCredential is the schema descriptor for credential field.

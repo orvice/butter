@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sync"
 
@@ -10,6 +11,7 @@ import (
 	"google.golang.org/genai"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -61,6 +63,11 @@ func (h *A2AHandler) Register(r *gin.Engine) {
 // dev setup). A2A never guesses a workspace: it would otherwise have to scan
 // every workspace's agents.
 const errWorkspaceRequired = "workspace required (set X-Workspace-ID header)"
+
+// a2aCodeQuotaExceeded answers a task that a limit refused (ADR-0024). It is in
+// the range that JSON-RPC leaves to servers, apart from the codes that A2A
+// defines itself, which begin at -32001.
+const a2aCodeQuotaExceeded = -32029
 
 // findA2AAgent returns the agent proto config addressed by its immutable
 // agent_id inside the caller's workspace, if it exists and has enable_a2a set.
@@ -167,6 +174,10 @@ func (h *A2AHandler) TaskSend(c *gin.Context) {
 
 	parts := []*genai.Part{genai.NewPartFromText(input)}
 	result, err := svc.Run(c.Request.Context(), agentName, parts, "", ctxInfo, nil, nil)
+	if exceeded, ok := errors.AsType[*quota.ExceededError](err); ok {
+		c.JSON(http.StatusOK, jsonRPCError(req.ID, a2aCodeQuotaExceeded, exceeded.Error()))
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusOK, jsonRPCError(req.ID, -32000, err.Error()))
 		return

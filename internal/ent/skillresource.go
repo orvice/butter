@@ -26,6 +26,8 @@ type SkillResource struct {
 	Path string `json:"path,omitempty"`
 	// Spec holds the value of the "spec" field.
 	Spec jsontext.Value `json:"spec,omitempty"`
+	// SizeBytes holds the value of the "size_bytes" field.
+	SizeBytes int64 `json:"size_bytes,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -61,7 +63,7 @@ func (*SkillResource) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case skillresource.FieldSpec:
 			values[i] = new([]byte)
-		case skillresource.FieldID, skillresource.FieldSkillID:
+		case skillresource.FieldID, skillresource.FieldSkillID, skillresource.FieldSizeBytes:
 			values[i] = new(sql.NullInt64)
 		case skillresource.FieldPath:
 			values[i] = new(sql.NullString)
@@ -107,6 +109,12 @@ func (_m *SkillResource) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Spec); err != nil {
 					return fmt.Errorf("unmarshal field spec: %w", err)
 				}
+			}
+		case skillresource.FieldSizeBytes:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field size_bytes", values[i])
+			} else if value.Valid {
+				_m.SizeBytes = value.Int64
 			}
 		case skillresource.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -163,6 +171,9 @@ func (_m *SkillResource) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("spec=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Spec))
+	builder.WriteString(", ")
+	builder.WriteString("size_bytes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SizeBytes))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

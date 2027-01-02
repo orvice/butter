@@ -26,8 +26,8 @@ type aguiFormEntry struct {
 }
 
 // aguiUIContext is what the run knows about the session's UI once the lease
-// is held: the session as it stood before the run and whether its binding
-// matches this caller.
+// is held: the session as it stood before the run, nil while the thread has
+// none, and whether its binding matches this caller.
 type aguiUIContext struct {
 	sess  session.Session
 	bound bool
@@ -54,7 +54,8 @@ var errThreadOfAnotherAgent = errors.New("threadId belongs to another agent; sta
 
 // existingThread admits a run on a thread whose session already exists, as
 // long as that session belongs to the request's workspace and, when it
-// carries a binding, the binding names the route's agent.
+// carries a binding, the binding names the route's agent. A Detached Run
+// needs the binding.
 func existingThread(sess session.Session, rc *aguiRunContext, binding a2ui.Binding) (*aguiUIContext, *aguiRefusal) {
 	if ws, ok := sess.(interface{ WorkspaceID() string }); ok {
 		if id := ws.WorkspaceID(); id != "" && id != rc.ctxInfo.GetWorkspaceId() {
@@ -71,7 +72,16 @@ func existingThread(sess session.Session, rc *aguiRunContext, binding a2ui.Bindi
 			return nil, refuseAGUI(http.StatusForbidden, errThreadOfAnotherAgent)
 		}
 	}
-	return &aguiUIContext{sess: sess, bound: a2ui.Bound(sess, binding)}, nil
+	bound := a2ui.Bound(sess, binding)
+	if rc.detach && !bound {
+		// Stop and attach are checked against the thread's UI Binding, so a
+		// run on a thread without one could be neither stopped nor followed.
+		return nil, &aguiRefusal{status: http.StatusBadRequest, body: aguiCodedError{
+			Error: "this thread cannot detach its runs: it has no UI binding; start a new thread, or run without forwardedProps.butterRun",
+			Code:  aguiCodeThreadUnbound,
+		}}
+	}
+	return &aguiUIContext{sess: sess, bound: bound}, nil
 }
 
 // Form rejection codes, by submit error kind.

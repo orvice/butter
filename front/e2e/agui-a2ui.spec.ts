@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
+  refusedRun,
   resumeEntries,
   sendMessage as send,
   setupAGUI,
@@ -356,6 +357,62 @@ test.describe('A2UI Human Input forms', () => {
     // The retry still addresses only this form's interrupt.
     expect(butterForm(fixture.requests[2]).resume).toHaveLength(1)
     expect(butterForm(fixture.requests[2]).payload.values).toEqual({ env: 'staging', reason: 'weekly', note: 'ping on-call' })
+  })
+
+  test('keeps the form and its draft when a limit refuses the run, with one notice', async ({ page }) => {
+    const fixture = await setupAGUI(page, { runs: [pausedRun, refusedRun(), answeredRun] })
+    await page.goto(NEW_CHAT, { waitUntil: 'networkidle' })
+    await send(page, 'release it')
+    await expect(form(page)).toBeVisible()
+
+    // The thread as the server still has it after the refusal.
+    const threadId = fixture.requests[0].threadId as string
+    fixture.historyByThread = {
+      [threadId]: {
+        body: {
+          threadId,
+          messages: [
+            { id: 'u1', role: 'user', content: 'release it' },
+            { id: 'h1', role: 'assistant', content: '' },
+          ],
+          interrupts: [{ id: 'ask-1', reason: 'human_input', message: 'Approve this deploy?' }],
+          surfaces: [{ surfaceId: 'form-1', messageId: 'h1' }],
+        },
+      },
+    }
+    fixture.snapshots.push({
+      body: {
+        version: V,
+        catalogId: 'butter-basic-v1',
+        threadId,
+        surfaces: [
+          {
+            surfaceId: 'form-1',
+            kind: 'form',
+            revision: 1,
+            form: deployFormView,
+            envelopes: formEnvelopes('form-1').map((env) => ({ version: V, ...env })),
+          },
+        ],
+      },
+    })
+    await form(page).getByRole('radio', { name: 'Staging' }).check()
+    await form(page).getByLabel('Reason').fill('weekly train')
+    await form(page).getByRole('button', { name: 'Submit' }).click()
+
+    await expect(page.getByText('This run did not start')).toBeVisible()
+    await expect(page.getByText(/^limit reached/)).toHaveCount(1)
+    // The form holds the answer, so there is nothing else to restore.
+    await expect(page.getByRole('button', { name: 'Restore input' })).toHaveCount(0)
+    await expect(page.getByText('Environment: Staging')).toHaveCount(0)
+    await expect(form(page)).toHaveCount(1)
+    await expect(form(page).getByRole('radio', { name: 'Staging' })).toBeChecked()
+    await expect(form(page).getByLabel('Reason')).toHaveValue('weekly train')
+
+    await form(page).getByRole('button', { name: 'Submit' }).click()
+    await expect(page.getByText('Published to production.')).toBeVisible()
+    await expect(form(page).getByText('Submitted')).toBeVisible()
+    expect(butterForm(fixture.requests[2]).payload).toEqual(butterForm(fixture.requests[1]).payload)
   })
 
   test('tells the user when the form was already submitted', async ({ page }) => {

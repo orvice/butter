@@ -26,6 +26,8 @@ import (
 	"go.orx.me/apps/butter/internal/netguard"
 	"go.orx.me/apps/butter/internal/notify"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -49,6 +51,11 @@ const (
 	// declares its process dead and fails it. Generously above any sane run
 	// duration so a long agent turn on another instance is never clobbered.
 	StaleRunAge = 24 * time.Hour
+
+	// placePatience is how long a step that invokes an agent waits while the
+	// workspace has as many runs at the same time as it may. Automations often
+	// fire at the same moment, and nobody is there to try again.
+	placePatience = 10 * time.Minute
 )
 
 // RunGuard serializes runs of one automation across instances so the SKIP and
@@ -105,6 +112,9 @@ type EngineOptions struct {
 	// across instances. REPLACE cannot cancel a run on another instance, so
 	// cross-instance it degrades to QUEUE. nil keeps the process-local gate.
 	RunGuard RunGuard
+	// Admission is the Gate that Runner asks. The engine asks it first, as only
+	// the engine waits for a place. nil leaves it to Runner, which does not wait.
+	Admission *admission.Gate
 	// Context is the base context for resume-path work driven by listeners
 	// (which carry no context of their own) and for background execution of
 	// RunNowAsync. Defaults to context.Background().
@@ -124,6 +134,7 @@ type Engine struct {
 	httpClient      httpDoer
 	sessionSvc      sessionDeleter
 	guard           RunGuard
+	gate            *admission.Gate
 	baseCtx         context.Context
 
 	mu      sync.Mutex
@@ -177,6 +188,7 @@ func NewEngine(defRepo DefinitionRepo, runRepo RunRepo, stepRepo StepRunRepo, op
 		httpClient:      httpClient,
 		sessionSvc:      opts.SessionService,
 		guard:           opts.RunGuard,
+		gate:            opts.Admission,
 		baseCtx:         baseCtx,
 		running:         make(map[string]*runningAutomation),
 	}
@@ -206,6 +218,11 @@ func (e *Engine) RunNowAsync(ctx context.Context, workspaceID, name, triggerPayl
 	if err := e.checkExecutable(a); err != nil {
 		return nil, err
 	}
+	if e.startsWithAgent(a, triggerPayloadJSON) {
+		if err := e.gate.CheckDay(ctx, a.GetWorkspaceId()); err != nil {
+			return nil, err
+		}
+	}
 	run := e.newRun(a, agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_MANUAL, triggerPayloadJSON)
 	// Save on the request context so an acceptance failure surfaces to the
 	// caller instead of into a log.
@@ -215,6 +232,22 @@ func (e *Engine) RunNowAsync(ctx context.Context, workspaceID, name, triggerPayl
 	accepted := proto.Clone(run).(*agentsv1.AutomationRun)
 	go e.executeManaged(e.baseCtx, a, run, triggerPayloadJSON)
 	return accepted, nil
+}
+
+// startsWithAgent reports whether a manual run would do nothing before it invokes an
+// agent. Without one left in 24 hours such a run can only fail, so it is refused. One
+// that does something else first, or nothing, as its conditions do not hold, can run.
+func (e *Engine) startsWithAgent(a *agentsv1.Automation, triggerPayloadJSON string) bool {
+	if len(a.GetSteps()) == 0 || a.GetSteps()[0].GetType() != agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_INVOKE_AGENT {
+		return false
+	}
+	payload, err := parseJSONPayload(triggerPayloadJSON)
+	if err != nil {
+		return false
+	}
+	state := newExecutionState(a, agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_MANUAL, payload)
+	skipped, _, err := conditionsSkipped(a.GetConditions(), state.roots)
+	return err == nil && !skipped
 }
 
 func (e *Engine) loadEnabled(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error) {
@@ -408,37 +441,31 @@ func (e *Engine) ReconcileStaleRuns(ctx context.Context) (int, error) {
 }
 
 func (e *Engine) executeRun(ctx context.Context, a *agentsv1.Automation, run *agentsv1.AutomationRun, triggerPayloadJSON string) *agentsv1.AutomationRun {
-	runCtx := ctx
-	cancel := func() {}
-	if timeout := a.GetPolicy().GetTimeout(); timeout != nil && timeout.AsDuration() > 0 {
-		runCtx, cancel = context.WithTimeout(ctx, timeout.AsDuration())
-	}
-	defer cancel()
-
 	payload, err := parseJSONPayload(triggerPayloadJSON)
 	if err != nil {
-		return e.finishRun(runCtx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED, fmt.Sprintf("invalid trigger payload: %v", err))
+		return e.finishRun(ctx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED, fmt.Sprintf("invalid trigger payload: %v", err))
 	}
 	state := newExecutionState(a, run.GetTriggerType(), payload)
+	if timeout := a.GetPolicy().GetTimeout().AsDuration(); timeout > 0 {
+		state.deadline = time.Now().Add(timeout)
+	}
 	if skipped, reason, err := conditionsSkipped(a.GetConditions(), state.roots); err != nil {
-		return e.finishRun(runCtx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED, err.Error())
+		return e.finishRun(ctx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED, err.Error())
 	} else if skipped {
-		return e.finishRun(runCtx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SKIPPED, reason)
+		return e.finishRun(ctx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SKIPPED, reason)
 	}
 
 	for i, step := range a.GetSteps() {
-		select {
-		case <-runCtx.Done():
-			return e.finishRun(runCtx, run, runStatusFromErr(runCtx.Err()), runCtx.Err().Error())
-		default:
+		if err := state.ended(ctx); err != nil {
+			return e.finishRun(ctx, run, runStatusFromErr(err), err.Error())
 		}
-		stepRun, output, pending, err := e.executeStep(runCtx, a, run, step, int32(i+1), state)
+		stepRun, output, pending, err := e.executeStep(ctx, a, run, step, int32(i+1), state)
 		if err != nil {
 			status := agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED
 			if stepRun.GetStatus() == agentsv1.AutomationStepRunStatus_AUTOMATION_STEP_RUN_STATUS_CANCELLED {
 				status = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_CANCELLED
 			}
-			return e.finishRun(runCtx, run, status, err.Error())
+			return e.finishRun(ctx, run, status, err.Error())
 		}
 		if len(pending) > 0 {
 			// The invoked Workflow Agent paused on a Human Input node (ADR-0003).
@@ -446,12 +473,12 @@ func (e *Engine) executeRun(ctx context.Context, a *agentsv1.Automation, run *ag
 			// coordinates. Later steps do not run until a reply resumes the
 			// workflow and HandleTurn finalizes the run (Option A).
 			agentName, agentID := e.resolveWaitAgent(a, step.GetInvokeAgent())
-			return e.waitForInput(runCtx, a, run, agentName, agentID, pending)
+			return e.waitForInput(ctx, a, run, agentName, agentID, pending)
 		}
 		state.recordStepOutput(step.GetName(), output)
 	}
 
-	return e.finishRun(runCtx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SUCCEEDED, "")
+	return e.finishRun(ctx, run, agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SUCCEEDED, "")
 }
 
 // waitForInput records a run paused on a Human Input node: WAITING_INPUT with
@@ -662,45 +689,59 @@ func (e *Engine) executeStepWithRetry(ctx context.Context, a *agentsv1.Automatio
 		totalAttempts += retry.GetMaxAttempts()
 	}
 
-	var (
-		output       string
-		invocationID string
-		pending      []runner.PendingInput
-		err          error
-	)
-	for attempt := int32(1); attempt <= totalAttempts; attempt++ {
-		attemptCtx := ctx
-		cancel := func() {}
-		if timeout := policy.GetTimeout(); timeout != nil && timeout.AsDuration() > 0 {
-			attemptCtx, cancel = context.WithTimeout(ctx, timeout.AsDuration())
+	var output, invocationID string
+	for attempt := int32(1); ; attempt++ {
+		place, err := e.waitForPlace(ctx, a, step, state)
+		if err != nil {
+			// The retries are for what fails by chance, and not for a limit.
+			return output, invocationID, nil, attempt - 1, err
 		}
-		output, invocationID, pending, err = e.executeStepAction(attemptCtx, a, run, step, state)
-		cancel()
+		var pending []runner.PendingInput
+		output, invocationID, pending, err = e.attemptStep(ctx, a, run, step, policy.GetTimeout().AsDuration(), place, state)
 		if err == nil {
 			return output, invocationID, pending, attempt, nil
 		}
-		if attempt == totalAttempts || ctx.Err() != nil {
-			if ctx.Err() != nil {
-				return output, invocationID, nil, attempt, ctx.Err()
-			}
+		if ended := state.ended(ctx); ended != nil {
+			return output, invocationID, nil, attempt, ended
+		}
+		if attempt == totalAttempts {
 			return output, invocationID, nil, attempt, err
 		}
-		backoff := time.Duration(0)
-		if retry := policy.GetRetry(); retry != nil && retry.GetBackoff() != nil {
-			backoff = retry.GetBackoff().AsDuration()
-		}
-		if backoff <= 0 {
-			continue
-		}
-		timer := time.NewTimer(backoff)
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			timer.Stop()
-			return output, invocationID, nil, attempt, ctx.Err()
+		if err := state.sleep(ctx, policy.GetRetry().GetBackoff().AsDuration()); err != nil {
+			return output, invocationID, nil, attempt, err
 		}
 	}
-	return output, invocationID, nil, totalAttempts, err
+}
+
+// waitForPlace gets an attempt to invoke an agent its place among the runs of the
+// workspace (ADR-0024). Other steps need none. The time this takes does not count
+// for the timeout of the run.
+func (e *Engine) waitForPlace(ctx context.Context, a *agentsv1.Automation, step *agentsv1.AutomationStep, state *executionState) (*admission.Turn, error) {
+	if e.gate == nil || step.GetType() != agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_INVOKE_AGENT {
+		return nil, nil
+	}
+	start := time.Now()
+	place, err := e.gate.Wait(ctx, a.GetWorkspaceId(), nil, placePatience)
+	if quota.Exceeded(err, agentsv1.QuotaResource_QUOTA_RESOURCE_CONCURRENT_RUNS) {
+		return nil, fmt.Errorf("waited %v for other runs to end: %w", placePatience, err)
+	}
+	if !state.deadline.IsZero() {
+		state.deadline = state.deadline.Add(time.Since(start))
+	}
+	return place, err
+}
+
+// attemptStep executes a step once, within its timeout and that of the run, and
+// gives the place back.
+func (e *Engine) attemptStep(ctx context.Context, a *agentsv1.Automation, run *agentsv1.AutomationRun, step *agentsv1.AutomationStep, timeout time.Duration, place *admission.Turn, state *executionState) (string, string, []runner.PendingInput, error) {
+	defer place.Release()
+	ctx, cancel := state.within(admission.With(ctx, place))
+	defer cancel()
+	if timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	return e.executeStepAction(ctx, a, run, step, state)
 }
 
 func (e *Engine) executeStepAction(ctx context.Context, a *agentsv1.Automation, run *agentsv1.AutomationRun, step *agentsv1.AutomationStep, state *executionState) (string, string, []runner.PendingInput, error) {
@@ -854,6 +895,35 @@ func (e *Engine) sendNotifyGroup(ctx context.Context, workspaceID string, step *
 type executionState struct {
 	roots map[string]any
 	steps map[string]any
+	// deadline is when the timeout of the run is over, zero without one. It is
+	// not in the context since it moves while a step waits for a place.
+	deadline time.Time
+}
+
+// within bounds ctx by the timeout of the run.
+func (s *executionState) within(ctx context.Context) (context.Context, context.CancelFunc) {
+	if s.deadline.IsZero() {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, s.deadline)
+}
+
+// ended returns why the run cannot go on, if it was stopped or its timeout is over.
+func (s *executionState) ended(ctx context.Context) error {
+	ctx, cancel := s.within(ctx)
+	defer cancel()
+	return ctx.Err()
+}
+
+// sleep waits for d. If the run ends before, it returns why.
+func (s *executionState) sleep(ctx context.Context, d time.Duration) error {
+	ctx, cancel := s.within(ctx)
+	defer cancel()
+	select {
+	case <-time.After(d):
+	case <-ctx.Done():
+	}
+	return ctx.Err()
 }
 
 func newExecutionState(a *agentsv1.Automation, triggerType agentsv1.AutomationTriggerType, payload any) *executionState {

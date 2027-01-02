@@ -15,6 +15,7 @@ import (
 	"google.golang.org/genai"
 
 	"go.orx.me/apps/butter/internal/a2ui"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/runtime/interrupt"
 	"go.orx.me/apps/butter/internal/runtime/streamorch"
 )
@@ -455,8 +456,8 @@ func (s *aguiSink) emitStateDelta(delta map[string]any) error {
 // failed run, or instead of a held RUN_FINISHED for a run that settled as
 // failed or stopped. Any open message is closed first so the client is not
 // left waiting on a TEXT_MESSAGE_END that never arrives. The event carries
-// runErr's code when it has one (aguiRunError): a stopped run's code tells it
-// apart from a failure.
+// runErr's code when it has one: that of a stopped run, or of one that a limit
+// refused, tells it apart from a failure.
 func (s *aguiSink) Error(runErr error) error {
 	s.heldFinished = nil
 	if err := s.closeMessage(); err != nil {
@@ -468,10 +469,20 @@ func (s *aguiSink) Error(runErr error) error {
 		return err
 	}
 	opts := []aguievents.RunErrorOption{aguievents.WithRunID(s.runID)}
-	if coded, ok := errors.AsType[*aguiRunError](runErr); ok && coded.code != "" {
-		opts = append(opts, aguievents.WithErrorCode(coded.code))
+	if code := aguiErrorCode(runErr); code != "" {
+		opts = append(opts, aguievents.WithErrorCode(code))
 	}
 	return s.emit(aguievents.NewRunErrorEvent(runErr.Error(), opts...))
+}
+
+func aguiErrorCode(runErr error) string {
+	if coded, ok := errors.AsType[*aguiRunError](runErr); ok {
+		return coded.code
+	}
+	if _, ok := errors.AsType[*quota.ExceededError](runErr); ok {
+		return aguiCodeQuotaExceeded
+	}
+	return ""
 }
 
 func (s *aguiSink) openMessage() error {

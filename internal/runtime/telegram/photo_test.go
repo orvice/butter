@@ -206,6 +206,9 @@ func TestImageFailureStopsBeforeTheAgent(t *testing.T) {
 	if len(fx.agents.calls) != 0 {
 		t.Fatal("the agent was invoked despite the image failing to download")
 	}
+	if client.downloads != preAgentAttempts {
+		t.Errorf("tried the download %d times, want %d", client.downloads, preAgentAttempts)
+	}
 	sent := fx.bots.Sent()
 	if len(sent) != 1 {
 		t.Fatalf("sent %d messages, want a failure notice", len(sent))

@@ -38,6 +38,10 @@ func (AgentContentSnapshot) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("workspace_id", "commit_sha").Unique()}
 }
 
+// storedBytes is how much of the storage a file of a skill takes. Before a file grows
+// this does, which takes the room before the old content is overwritten.
+func storedBytes() ent.Field { return field.Int64("size_bytes").Default(0) }
+
 // Skill is one skill's metadata. SKILL.md is in the object store.
 type Skill struct{ ent.Schema }
 
@@ -48,6 +52,7 @@ func (Skill) Fields() []ent.Field {
 		field.String("workspace_id").Immutable(),
 		field.String("name").Immutable().Annotations(byteOrder),
 		payload("spec"),
+		storedBytes(), // of SKILL.md
 		field.Time("created_at").Immutable(),
 	}
 }
@@ -73,6 +78,7 @@ func (SkillResource) Fields() []ent.Field {
 		field.Int("skill_id").Immutable(),
 		field.String("path").Immutable().Annotations(byteOrder),
 		payload("spec"),
+		storedBytes(),
 		field.Time("created_at").Immutable(),
 	}
 }
@@ -163,6 +169,9 @@ func (AgentFileVersion) Fields() []ent.Field {
 	return append([]ent.Field{
 		field.String("file_id").Immutable(),
 		field.Time("created_at").Immutable(),
+		// Too old to be kept. The row stays until the janitor has deleted the text,
+		// so that no text is ever unknown to the database.
+		field.Bool("dropped").Default(false),
 	}, fileContent()...)
 }
 
@@ -174,5 +183,9 @@ func (AgentFileVersion) Edges() []ent.Edge {
 }
 
 func (AgentFileVersion) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("file_id", "version").Unique()}
+	return []ent.Index{
+		// With what the usage of storage adds up.
+		index.Fields("file_id", "version").Unique().Annotations(entsql.IncludeColumns("size_bytes", "dropped")),
+		index.Fields("dropped").Annotations(entsql.IndexWhere("dropped")),
+	}
 }

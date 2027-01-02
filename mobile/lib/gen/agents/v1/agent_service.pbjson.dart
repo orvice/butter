@@ -617,6 +617,7 @@ const CreateAgentResponse$json = {
       '6': '.agents.v1.AgentOperation',
       '10': 'operation'
     },
+    {'1': 'agent_id_reused', '3': 3, '4': 1, '5': 8, '10': 'agentIdReused'},
   ],
 };
 
@@ -624,7 +625,7 @@ const CreateAgentResponse$json = {
 final $typed_data.Uint8List createAgentResponseDescriptor = $convert.base64Decode(
     'ChNDcmVhdGVBZ2VudFJlc3BvbnNlEiYKBWFnZW50GAEgASgLMhAuYWdlbnRzLnYxLkFnZW50Ug'
     'VhZ2VudBI3CglvcGVyYXRpb24YAiABKAsyGS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25SCW9w'
-    'ZXJhdGlvbg==');
+    'ZXJhdGlvbhImCg9hZ2VudF9pZF9yZXVzZWQYAyABKAhSDWFnZW50SWRSZXVzZWQ=');
 
 @$core.Deprecated('Use agentContentInputDescriptor instead')
 const AgentContentInput$json = {
@@ -894,6 +895,7 @@ const RetryAgentOperationResponse$json = {
       '5': 9,
       '10': 'validationErrors'
     },
+    {'1': 'agent_id_reused', '3': 4, '4': 1, '5': 8, '10': 'agentIdReused'},
   ],
 };
 
@@ -902,7 +904,7 @@ final $typed_data.Uint8List retryAgentOperationResponseDescriptor = $convert.bas
     'ChtSZXRyeUFnZW50T3BlcmF0aW9uUmVzcG9uc2USJgoFYWdlbnQYASABKAsyEC5hZ2VudHMudj'
     'EuQWdlbnRSBWFnZW50EjcKCW9wZXJhdGlvbhgCIAEoCzIZLmFnZW50cy52MS5BZ2VudE9wZXJh'
     'dGlvblIJb3BlcmF0aW9uEisKEXZhbGlkYXRpb25fZXJyb3JzGAMgAygJUhB2YWxpZGF0aW9uRX'
-    'Jyb3Jz');
+    'Jyb3JzEiYKD2FnZW50X2lkX3JldXNlZBgEIAEoCFINYWdlbnRJZFJldXNlZA==');
 
 @$core.Deprecated('Use updateAgentRequestDescriptor instead')
 const UpdateAgentRequest$json = {

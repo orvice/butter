@@ -57,6 +57,8 @@ import (
 	planesettingmemory "go.orx.me/apps/butter/internal/repo/planesetting/memory"
 	planestaterepo "go.orx.me/apps/butter/internal/repo/planestate"
 	planestatememory "go.orx.me/apps/butter/internal/repo/planestate/memory"
+	quotarepo "go.orx.me/apps/butter/internal/repo/quota"
+	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
 	repobindingmemory "go.orx.me/apps/butter/internal/repo/repobinding/memory"
 	"go.orx.me/apps/butter/internal/repo/repocache"
@@ -86,6 +88,7 @@ type storage struct {
 	tokenRepo              apitoken.Repository
 	invRepo                invocation.Repository
 	wsRepo                 workspacerepo.Repository
+	quotaRepo              quotarepo.Repository
 	oauthRepo              mcpoauthrepo.Repository
 	mcpGatewayRepo         mcpgatewayrepo.Repository
 	fileRepo               agentfile.Repository
@@ -148,15 +151,26 @@ func openStorage(ctx context.Context, cfg *config.AppConfig, owner string, rdb *
 
 func newMemoryStorage(owner string) *storage {
 	st := &storage{close: func(context.Context) error { return nil }}
-	st.sessions = sessionmemory.New()
+	limits := quotamemory.New()
+	st.quotaRepo = limits
+	sessions := sessionmemory.New()
+	sessions.SetStorage(limits)
+	st.sessions = sessions
 	st.userRepo = authmemory.New()
 	st.tokenRepo = apitokenmemory.New()
 	st.invRepo = invocationmemory.New().WithOwner(owner)
-	st.wsRepo = workspacememory.New()
+	workspaces := workspacememory.New()
+	workspaces.SetLimits(limits)
+	st.wsRepo = workspaces
 	st.oauthRepo = mcpoauthmemory.New()
 	st.mcpGatewayRepo = mcpgatewaymemory.New()
-	st.fileRepo = agentfilememory.New()
-	st.skillRepo = skillmemory.New()
+	files := agentfilememory.New()
+	files.SetStorage(limits)
+	st.fileRepo = files
+	skills := skillmemory.New()
+	skills.SetLimits(limits)
+	skills.SetStorage(limits)
+	st.skillRepo = skills
 	st.oauthStateRepo = oauthstatememory.New()
 	st.oauthHandoffRepo = oauthhandoffmemory.New()
 	st.gitHostRepo = githostmemory.New()
@@ -181,7 +195,9 @@ func newMemoryStorage(owner string) *storage {
 	st.planeInstallStateRepo = planestatememory.New()
 	st.planeProcessingRepo = planeprocessingmemory.New()
 	st.planeSettingRepo = planesettingmemory.New()
-	st.automationDefRepo = internalautomation.NewMemoryDefinitionRepo()
+	automations := internalautomation.NewMemoryDefinitionRepo()
+	automations.SetLimits(limits)
+	st.automationDefRepo = automations
 	st.automationRunRepo = internalautomation.NewMemoryRunRepo()
 	st.automationStepRepo = internalautomation.NewMemoryStepRunRepo()
 	st.planeDeliveryStore = plane.NewMemoryDeliveryStore()
