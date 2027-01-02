@@ -27,15 +27,15 @@ import (
 const (
 	// discardTimeout bounds deleting the text of a write that failed.
 	discardTimeout = 10 * time.Second
-	// recordTimeout bounds the transaction of a write.
-	recordTimeout = time.Minute
+	// writeTimeout bounds the upload and the transaction of a write, each.
+	writeTimeout = time.Minute
 )
 
 // Store implements agentfile.Repository.
 type Store struct {
 	client  *ent.Client
 	content agentfile.ContentStore
-	turns   turns
+	turns   postgres.Turns
 }
 
 var _ agentfile.Repository = (*Store)(nil)
@@ -287,6 +287,9 @@ func dropVersions(ctx context.Context, tx *ent.Tx, fileID string, last int64) (i
 
 // WriteFile stores the text first, without holding a transaction open, and
 // under a key of its own, so writes to one file at once cannot mix.
+//
+// Neither the upload nor the transaction ends with the client: it would not be known
+// whether the text was stored or is needed, and nobody would delete it.
 func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content, contentType string, metadata map[string]string) (*agentsv1.AgentFile, error) {
 	clean, err := agentfile.NormalizePath(p)
 	if err != nil {
@@ -299,18 +302,19 @@ func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content,
 		contentType = "text/plain; charset=utf-8"
 	}
 	key := fmt.Sprintf("agent-files/%s/%s/%s", workspaceID, spaceID, uuid.NewString())
-	if err := s.content.Put(ctx, key, content, contentType); err != nil {
+	upload, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	if err := s.content.Put(upload, key, content, contentType); err != nil {
+		s.discard(ctx, key) // it can be there even so
 		return nil, err
 	}
-	leave, err := s.turns.take(ctx, workspaceID)
+	leave, err := s.turns.Take(ctx, workspaceID)
 	if err != nil {
 		s.discard(ctx, key)
 		return nil, fileError(workspaceID, spaceID, clean, err)
 	}
 	defer leave()
-	// From here on the write does not end with its client. If it did so during the
-	// commit, nobody would know whether the text is needed, and it would stay.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	now := postgres.Now()
 	size := int64(len(content))

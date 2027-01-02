@@ -1,6 +1,7 @@
 package postgres_test
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -40,6 +41,7 @@ type contents struct {
 	mu        sync.Mutex
 	keys      map[string]bool
 	afterPut  func()
+	putErr    error // although the text is stored
 	deleteErr error
 }
 
@@ -55,7 +57,7 @@ func (c *contents) Put(ctx context.Context, key, content, contentType string) er
 	if c.afterPut != nil {
 		c.afterPut()
 	}
-	return err
+	return cmp.Or(err, c.putErr, ctx.Err()) // as a client that does not read the answer
 }
 
 func (c *contents) Delete(ctx context.Context, keys []string) error {
@@ -184,6 +186,14 @@ func TestAFailedWriteLeavesNoText(t *testing.T) {
 	}
 	if len(c.keys) != 0 {
 		t.Errorf("%d objects left by a cancelled write", len(c.keys))
+	}
+
+	c.putErr = errors.New("no answer")
+	if _, err := s.WriteFile(t.Context(), "ws", "docs", "/a", "text", "", nil); !errors.Is(err, c.putErr) {
+		t.Errorf("WriteFile = %v, want %v", err, c.putErr)
+	}
+	if len(c.keys) != 0 {
+		t.Errorf("%d objects left by an upload whose end is not known", len(c.keys))
 	}
 }
 

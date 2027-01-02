@@ -36,6 +36,7 @@ import (
 type Store struct {
 	client  *ent.Client
 	content skillrepo.ContentStore
+	turns   postgres.Turns
 }
 
 var _ skillrepo.Repository = (*Store)(nil)
@@ -47,11 +48,20 @@ func New(client *ent.Client, content skillrepo.ContentStore) *Store {
 // saveTimeout bounds a change with its uploads.
 const saveTimeout = time.Minute
 
-// toTheEnd is the context for a change that uploads. It does not end with the request:
-// a client that leaves between the upload and the commit would leave content behind
-// that has no row, or the size of the old content, and so does not count.
-func toTheEnd(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+// begin waits for the turn of a change that uploads, and returns the context for it.
+// That does not end with the request: a client that leaves between the upload and the
+// commit would leave content behind that has no row, or the size of the old content,
+// and so does not count. One that leaves before has changed nothing.
+func (s *Store) begin(ctx context.Context, workspaceID string) (_ context.Context, end func(), err error) {
+	leave, err := s.turns.Take(ctx, workspaceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	return ctx, func() {
+		cancel()
+		leave()
+	}, nil
 }
 
 func mapError(workspaceID, name string, err error) error {
@@ -136,8 +146,11 @@ func (s *Store) GetSkillMD(ctx context.Context, workspaceID, name string) (strin
 // Create uploads before it takes the locks of the limits, so that nobody who creates
 // a skill waits, with a database connection, for the upload of another.
 func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
-	ctx, cancel := toTheEnd(ctx)
-	defer cancel()
+	ctx, end, err := s.begin(ctx, workspaceID)
+	if err != nil {
+		return nil, mapError(workspaceID, sk.GetName(), err)
+	}
+	defer end()
 	now, size := postgres.Now(), int64(len(skillMD))
 	spec, err := encodeSkill(sk, size, now)
 	if err != nil {
@@ -246,8 +259,11 @@ func (s *Store) takeRoom(ctx context.Context, workspaceID string, file growing) 
 }
 
 func (s *Store) Update(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
-	ctx, cancel := toTheEnd(ctx)
-	defer cancel()
+	ctx, end, err := s.begin(ctx, workspaceID)
+	if err != nil {
+		return nil, mapError(workspaceID, sk.GetName(), err)
+	}
+	defer end()
 	size := int64(len(skillMD))
 	spec, err := encodeSkill(sk, size, postgres.Now())
 	if err != nil {
@@ -372,8 +388,11 @@ func (s *Store) GetResource(ctx context.Context, workspaceID, skillName, path st
 }
 
 func (s *Store) PutResource(ctx context.Context, workspaceID, skillName string, resource *agentsv1.SkillResource, content []byte) (*agentsv1.SkillResource, error) {
-	ctx, cancel := toTheEnd(ctx)
-	defer cancel()
+	ctx, end, err := s.begin(ctx, workspaceID)
+	if err != nil {
+		return nil, mapResourceError(workspaceID, skillName, resource.GetPath(), err)
+	}
+	defer end()
 	now, size := postgres.Now(), int64(len(content))
 	path := resource.GetPath()
 	stored := proto.Clone(resource).(*agentsv1.SkillResource)

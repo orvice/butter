@@ -139,12 +139,14 @@ other, and together would pass the limit by any amount.
 first and deleted again if it is refused. A Skill file is overwritten under a fixed key, so
 for one that grows the refusal has to come before: a short transaction raises its recorded
 size and checks that, and the upload goes on only while the size is still there. The
-janitor corrects what a failed upload leaves too high. What has been uploaded is recorded
-even if the client is gone, or it could leave content behind that counts for nothing.
+janitor corrects what a failed upload leaves too high. An upload that has begun goes on to
+its end even if the client is gone, or that could leave content behind that counts for
+nothing.
 
-**Waiting for the lock costs a database connection**, so of the writes to one workspace's
-agent files only two at a time get that far in a Pod. A workspace that saves hundreds of
-files at once does not take the connections of the others.
+**Waiting for a lock costs a database connection**, so of the saves of files and Skills in
+one workspace only two at a time get that far in a Pod (`postgres.Turns`). The others wait
+without a connection, and give up when their client does. So a workspace that saves
+hundreds of files at once does not take the connections of the others.
 
 **An image that the model makes is dropped when the storage is full**, and the history
 says so. Otherwise messages with only text would go on filling it.

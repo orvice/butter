@@ -413,6 +413,57 @@ func TestAClientThatLeavesDoesNotSeparateContentAndSize(t *testing.T) {
 	}
 }
 
+// Saves of one file take turns. Those who wait must leave connections for everybody
+// else, and do nothing more when their client has left.
+func TestSavesThatWaitLeaveConnections(t *testing.T) {
+	client, db := pgtest.New(t)
+	db.SetMaxOpenConns(5)
+	c := &counting{contents: newContents()}
+	s := postgres.New(client, c)
+	create(t, s)
+	first, err := client.Tx(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = first.Rollback() }()
+	if _, err := first.ExecContext(t.Context(), `SELECT 1 FROM skills FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	c.puts.Store(0)
+	ctx, leave := context.WithCancel(t.Context())
+	var saves sync.WaitGroup
+	for i := range 20 {
+		saves.Go(func() {
+			_, _ = s.PutResource(ctx, "ws", "pdf", &agentsv1.SkillResource{Path: "assets/a"}, []byte(fmt.Sprint(i)))
+		})
+	}
+	time.Sleep(300 * time.Millisecond) // until they wait
+	read, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if _, err := s.List(read, "other"); err != nil {
+		t.Errorf("another workspace has to wait: %v", err)
+	}
+	leave()
+	if err := first.Rollback(); err != nil {
+		t.Error(err)
+	}
+	saves.Wait()
+	if n := c.puts.Load(); n > 2 {
+		t.Errorf("%d files were uploaded after their clients had left", n)
+	}
+}
+
+// counting is a content store that counts uploads.
+type counting struct {
+	*contents
+	puts atomic.Int32
+}
+
+func (c *counting) Put(ctx context.Context, key, content string) error {
+	c.puts.Add(1)
+	return c.contents.Put(ctx, key, content)
+}
+
 func TestARefusedResourceLeavesNoContent(t *testing.T) {
 	s, c, _ := limited(t, 100)
 	c.during = func() { s.Must(s.Add("other", 50)) } // has the room that was there before the upload
