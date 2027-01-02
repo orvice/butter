@@ -305,7 +305,6 @@ export function AgentEdit() {
       { ...params, operation_id: requestOperation.id },
       {
         onSuccess: () => { toast.success('Agent updated'); navigate({ to: '/agents' }) },
-        onError: (err) => toast.error(err.message),
       },
     )
   }

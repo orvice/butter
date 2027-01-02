@@ -78,6 +78,7 @@ export function useUpdateAutomation() {
       qc.invalidateQueries({ queryKey: AUTOMATIONS_KEY })
       qc.invalidateQueries({ queryKey: [...AUTOMATIONS_KEY, input.automation.name] })
     },
+    onError: () => undefined, // the pages report it: a conflict needs words of their own
   })
 }
 

@@ -83,7 +83,13 @@ import {
 } from './attachments'
 import { AttachImagesButton, ComposerImages } from './composer-attachments'
 import { DraftView, type DraftMessage } from './draft-view'
-import { errorReporter, runErrorOf, runStopped, threadRefusal } from './errors'
+import {
+  errorReporter,
+  runErrorOf,
+  runRefused,
+  runStopped,
+  threadRefusal,
+} from './errors'
 import {
   loadThread,
   restoreThread,
@@ -511,7 +517,8 @@ function useThreadHistory(
 // useRunErrorReporter shows each failed run once, as a toast. A run the
 // server refused because the thread cannot be used from here goes to
 // onRefused instead, and the page shows the thread as not found. A run a
-// person stopped did not fail, and is not reported.
+// person stopped did not fail, and one that a limit refused has its notice
+// (LastRunNotice), so neither is reported.
 function useRunErrorReporter(onRefused: (message: string) => void) {
   const refusedRef = useRef(onRefused)
   useEffect(() => {
@@ -520,7 +527,7 @@ function useRunErrorReporter(onRefused: (message: string) => void) {
   const [report] = useState(() => {
     const toastOnce = errorReporter((message) => toast.error(message))
     return (err: unknown) => {
-      if (runStopped(err)) return
+      if (runStopped(err) || runRefused(err)) return
       const refusal = threadRefusal(err)
       if (refusal === null) toastOnce(err)
       else refusedRef.current(refusal)

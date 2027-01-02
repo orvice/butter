@@ -12,8 +12,8 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
+import { LoadError } from '@/components/load-error'
 import { addTyped, unservableReason } from './grants'
-import { LoadError } from './load-error'
 import { ServerTools } from './server-tools'
 
 interface GrantsEditorProps {

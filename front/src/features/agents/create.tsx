@@ -226,7 +226,6 @@ export function AgentCreate() {
           else toast.success('Agent created')
           navigate({ to: '/agents' })
         },
-        onError: (err) => toast.error(err.message),
       },
     )
   }

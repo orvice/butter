@@ -6,6 +6,7 @@ import {
   type MessageInitShape,
 } from '@bufbuild/protobuf'
 import { MeResponseSchema } from '../../src/gen/agents/v1/auth_pb'
+import { QuotaExceededSchema } from '../../src/gen/agents/v1/quota_pb'
 import { ListWorkspacesResponseSchema } from '../../src/gen/agents/v1/workspace_pb'
 
 type ConnectRouteHandler = (route: Route, url: string) => Promise<boolean>
@@ -32,6 +33,7 @@ const CONNECT_ERROR_STATUS: Record<string, number> = {
   permission_denied: 403,
   unauthenticated: 401,
   invalid_argument: 400,
+  resource_exhausted: 429,
   aborted: 409,
   internal: 500,
   unavailable: 503,
@@ -43,19 +45,39 @@ const CONNECT_ERROR_STATUS: Record<string, number> = {
 export async function fulfillConnectError(
   route: Route,
   code: keyof typeof CONNECT_ERROR_STATUS,
-  message = ''
+  message = '',
+  details: Array<{ type: string; value: string }> = []
 ): Promise<true> {
   await route.fulfill({
     status: CONNECT_ERROR_STATUS[code],
     contentType: 'application/json',
-    body: JSON.stringify({ code, message }),
+    body: JSON.stringify({ code, message, details }),
   })
   return true
+}
+
+// fulfillQuotaExceeded refuses a request because of a limit, as the server
+// does: with a detail that tells it from other errors of the same code.
+export function fulfillQuotaExceeded(
+  route: Route,
+  exceeded: MessageInitShape<typeof QuotaExceededSchema>
+): Promise<true> {
+  const detail = create(QuotaExceededSchema, exceeded)
+  return fulfillConnectError(route, 'resource_exhausted', 'limit reached', [
+    {
+      type: QuotaExceededSchema.typeName,
+      value: Buffer.from(toBinary(QuotaExceededSchema, detail))
+        .toString('base64')
+        .replace(/=+$/, ''),
+    },
+  ])
 }
 
 export interface ConnectFixtureOptions {
   // Workspaces the signed-in user belongs to; the first is selected.
   workspaces?: Array<{ id: string; name: string; slug: string }>
+  // The user's global role; 'admin' if absent.
+  role?: string
 }
 
 export async function setupAuthenticatedConnectRoutes(
@@ -77,7 +99,7 @@ export async function setupAuthenticatedConnectRoutes(
           username: 'testuser',
           displayName: 'Test User',
           email: 'test@example.com',
-          role: 'admin',
+          role: options.role ?? 'admin',
         },
       })
       return

@@ -20,10 +20,10 @@ import {
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type Column } from '@/components/data-table'
+import { LoadError } from '@/components/load-error'
 import { effectiveGrants, keyStatus, type KeyStatus } from './grants'
 import { CreateKeyDialog, EditKeyDialog } from './key-dialogs'
 import { gatewayLogLink, gatewayURL } from './links'
-import { LoadError } from './load-error'
 
 const STATUS: Record<KeyStatus, { label: string; className: string }> = {
   active: {

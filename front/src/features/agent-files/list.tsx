@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   FilePlus2,
@@ -22,6 +23,7 @@ import {
   useWriteAgentFile,
 } from "@/api/agent-files";
 import { DeleteDialog } from "@/components/delete-dialog";
+import { RequestError } from "@/components/request-error";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { formatSize } from "@/lib/format-size";
 import type { AgentFile, AgentFileSpace } from "@/types/api";
 
 type SpaceFormState = {
@@ -50,14 +53,6 @@ type FileFormState = {
   path: string;
   content: string;
 };
-
-function formatBytes(value?: number | string) {
-  const n = Number(value ?? 0);
-  if (!Number.isFinite(n) || n <= 0) return "0 B";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MiB`;
-}
 
 function formatDate(value?: string) {
   return value ? new Date(value).toLocaleString() : "-";
@@ -82,7 +77,8 @@ export function AgentFilesPage() {
   const deleteFile = useDeleteAgentFile();
 
   const spaces = useMemo(() => spacesData?.spaces ?? [], [spacesData?.spaces]);
-  const [explicitSpaceId, setExplicitSpaceId] = useState("");
+  const { space: linkedSpaceId } = useSearch({ from: "/_authenticated/agent-files" });
+  const [explicitSpaceId, setExplicitSpaceId] = useState(linkedSpaceId ?? "");
   const selectedSpaceId = useMemo(() => {
     if (explicitSpaceId && spaces.some((space) => space.id === explicitSpaceId)) {
       return explicitSpaceId;
@@ -150,7 +146,6 @@ export function AgentFilesPage() {
           setExplicitSpaceId(res.space.id);
         }
       },
-      onError: (error) => toast.error(error.message),
     });
   }
 
@@ -162,6 +157,7 @@ export function AgentFilesPage() {
     setSelectedPath("");
     setFileForm({ path: "", content: "" });
     setFileFormDirty(false);
+    writeFile.reset();
     setFileDialogOpen(true);
   }
 
@@ -169,6 +165,7 @@ export function AgentFilesPage() {
     setSelectedPath(file.path);
     setFileForm({ path: file.path, content: "" });
     setFileFormDirty(false);
+    writeFile.reset();
     setFileDialogOpen(true);
   }
 
@@ -192,7 +189,6 @@ export function AgentFilesPage() {
           setSelectedPath(path);
           setFileDialogOpen(false);
         },
-        onError: (error) => toast.error(error.message),
       },
     );
   }
@@ -208,7 +204,6 @@ export function AgentFilesPage() {
         }
         setDeleteSpaceTarget(null);
       },
-      onError: (error) => toast.error(error.message),
     });
   }
 
@@ -225,7 +220,6 @@ export function AgentFilesPage() {
           }
           setDeleteFileTarget(null);
         },
-        onError: (error) => toast.error(error.message),
       },
     );
   }
@@ -391,7 +385,7 @@ export function AgentFilesPage() {
                           </div>
                         </button>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground xl:contents">
-                          <span><span className="me-1 font-medium text-foreground/70 xl:hidden">Size</span>{formatBytes(file.size_bytes)}</span>
+                          <span><span className="me-1 font-medium text-foreground/70 xl:hidden">Size</span>{formatSize(Number(file.size_bytes ?? 0))}</span>
                           <span><span className="me-1 font-medium text-foreground/70 xl:hidden">Version</span>v{String(file.version ?? 0)}</span>
                           <span><span className="me-1 font-medium text-foreground/70 xl:hidden">Updated</span>{formatDate(file.updated_at)}</span>
                         </div>
@@ -498,9 +492,12 @@ export function AgentFilesPage() {
             {activeFile ? (
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <Badge variant="outline">Version {String(activeFile.version ?? 0)}</Badge>
-                <Badge variant="outline">{formatBytes(activeFile.size_bytes)}</Badge>
+                <Badge variant="outline">{formatSize(Number(activeFile.size_bytes ?? 0))}</Badge>
                 <span>Updated {formatDate(activeFile.updated_at)}</span>
               </div>
+            ) : null}
+            {writeFile.error ? (
+              <RequestError title="The file was not saved" error={writeFile.error} />
             ) : null}
           </div>
           <DialogFooter>

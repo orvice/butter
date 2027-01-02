@@ -1,6 +1,6 @@
 import type { Message } from '@ag-ui/client'
 import { runMessages } from './a2ui/agent'
-import { STOPPED_CODE, type RunErrorEvent } from './errors'
+import { QUOTA_CODE, STOPPED_CODE, type RunErrorEvent } from './errors'
 import type {
   HistoryContentPart,
   HistoryMessage,
@@ -34,11 +34,11 @@ export interface TurnImage {
   data: string
 }
 
-// LastRun is the thread's last run when it failed or was stopped, as its
-// notice shows it.
+// LastRun is the thread's last run when it failed, was stopped, or was
+// refused because of a limit of the workspace, as its notice shows it.
 export interface LastRun {
-  status: 'failed' | 'stopped'
-  // error is why a failed run ended, as the server reported it.
+  status: 'failed' | 'stopped' | 'refused'
+  // error is why a run failed or was refused, as the server reported it.
   error: string
   input: TurnInput
 }
@@ -88,7 +88,8 @@ export function runningInput(history: ThreadHistory): TurnInput {
 }
 
 // lastRunOfRunError is the last run a RUN_ERROR reports, given the input its
-// run sent: stopped when it carries the stop code, failed otherwise. The
+// run sent: stopped when it carries the stop code, refused when it carries
+// that of a limit, failed otherwise. The
 // client's own abort ends nothing but the page's view of the run, and gives
 // none.
 export function lastRunOfRunError(
@@ -98,7 +99,8 @@ export function lastRunOfRunError(
   if (event.code === ABORT_CODE) return null
   if (event.code === STOPPED_CODE)
     return { status: 'stopped', error: '', input }
-  return { status: 'failed', error: event.message ?? '', input }
+  const status = event.code === QUOTA_CODE ? 'refused' : 'failed'
+  return { status, error: event.message ?? '', input }
 }
 
 // lastRunOfStop is the last run this page's Stop ended, given the input it

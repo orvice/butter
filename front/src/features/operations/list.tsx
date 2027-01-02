@@ -221,7 +221,6 @@ function RetryButton({ operation }: { operation: AgentOperation }) {
             if (id_reused) toastReusedId(operation.agentId)
             else toast.success('Operation retry completed')
           },
-          onError: (error) => toast.error(error.message),
         })
       }
     >
