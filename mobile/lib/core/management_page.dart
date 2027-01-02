@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/client_context.dart';
+import 'cells.dart';
 
 Future<void> openManagementPage(
   BuildContext context,
@@ -32,6 +33,7 @@ class _ScopedRouteState extends State<_ScopedRoute> {
         : Scaffold(
             appBar: AppBar(title: const Text('Context changed')),
             body: SafeArea(
+              bottom: false,
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -57,39 +59,37 @@ class ManagementPage extends StatelessWidget {
     required this.client,
     required this.title,
     required this.child,
+    this.actions,
   });
   final ClientContext client;
   final String title;
+  final List<Widget>? actions;
   final Widget child;
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: client,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: actions),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             if (client.busy)
               const LinearProgressIndicator(semanticsLabel: 'Loading'),
             if (client.writeNotice != null)
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(client.writeNotice!),
+                  child: Note(client.writeNotice!, tone: Tone.attention),
                 ),
               ),
             if (client.error != null)
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(
-                    client.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                  child: Note(client.error!, tone: Tone.danger),
                 ),
               ),
             Expanded(child: child),

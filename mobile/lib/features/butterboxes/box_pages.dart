@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/butterbox.pb.dart';
 import 'box_controller.dart';
@@ -34,41 +36,38 @@ class _BoxScaffold extends StatelessWidget {
     required this.boxes,
     required this.title,
     required this.child,
+    this.actions,
   });
   final ButterBoxController boxes;
   final String title;
+  final List<Widget>? actions;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: boxes,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: actions),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             if (boxes.writing)
               const LinearProgressIndicator(semanticsLabel: 'Saving'),
             if (boxes.writeNotice != null)
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(boxes.writeNotice!),
+                  child: Note(boxes.writeNotice!, tone: Tone.attention),
                 ),
               ),
             if (boxes.writeError != null)
               Padding(
-                padding: const EdgeInsets.all(12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    boxes.writeError!,
-                    key: const Key('box-write-error'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ErrorLine(
+                  boxes.writeError!,
+                  key: const Key('box-write-error'),
                 ),
               ),
             Expanded(child: child),
@@ -92,6 +91,14 @@ String probeSummary(BoxProbe? probe) {
   };
 }
 
+/// A disabled box is quiet unless its last test says something is wrong.
+Tone boxTone(ButterBox box, BoxProbe? probe) => switch (probe?.state) {
+  BoxProbeState.probing => Tone.running,
+  BoxProbeState.unreachable || BoxProbeState.failed => Tone.danger,
+  BoxProbeState.reachable when box.enabled => Tone.success,
+  _ => Tone.off,
+};
+
 class ButterBoxListPage extends StatelessWidget {
   const ButterBoxListPage({super.key, required this.client});
   final ClientContext client;
@@ -100,96 +107,89 @@ class ButterBoxListPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final boxes = client.boxes;
     if (boxes == null) return const SizedBox.shrink();
-    return _BoxScaffold(
-      boxes: boxes,
-      title: 'ButterBoxes',
-      child: ListenableBuilder(
-        listenable: boxes,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${client.workspace?.name ?? 'Workspace'} · ButterBoxes',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'A ButterBox is an agent VM that runs Pi and Cursor Agents. Butter holds its access token and talks to it; this app never connects to a Box.',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton.icon(
-                  key: const Key('register-box'),
-                  onPressed: boxes.writing
-                      ? null
-                      : () => openManagementPage(
-                          context,
-                          client,
-                          ButterBoxFormPage(client: client),
-                        ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Register ButterBox'),
-                ),
-                TextButton.icon(
-                  key: const Key('refresh-boxes'),
-                  onPressed: boxes.listState == BoxLoad.loading
-                      ? null
-                      : boxes.loadBoxes,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Refresh ButterBoxes'),
-                ),
-              ],
-            ),
-            if (boxes.listState == BoxLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (boxes.listState == BoxLoad.failed)
-              Semantics(
-                liveRegion: true,
-                child: Text(
+    return ListenableBuilder(
+      listenable: boxes,
+      builder: (context, _) => _BoxScaffold(
+        boxes: boxes,
+        title: 'ButterBoxes',
+        actions: [
+          IconButton(
+            key: const Key('refresh-boxes'),
+            tooltip: 'Refresh',
+            onPressed: boxes.listState == BoxLoad.loading
+                ? null
+                : boxes.loadBoxes,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: boxes.loadBoxes,
+          child: PageList(
+            children: [
+              const Note(
+                'A ButterBox is an agent VM that runs Pi and Cursor Agents. Butter holds its access token and talks to it; this app never connects to a Box.',
+              ),
+              CellGroup(
+                children: [
+                  Cell(
+                    key: const Key('register-box'),
+                    icon: Icons.add,
+                    title: 'Register ButterBox',
+                    enabled: !boxes.writing,
+                    onTap: boxes.writing
+                        ? null
+                        : () => openManagementPage(
+                            context,
+                            client,
+                            ButterBoxFormPage(client: client),
+                          ),
+                  ),
+                ],
+              ),
+              if (boxes.listState == BoxLoad.loading) const LoadingLine(),
+              if (boxes.listState == BoxLoad.failed)
+                ErrorLine(
                   boxes.listError ?? 'ButterBoxes could not be loaded.',
                   key: const Key('box-list-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              if (boxes.listState == BoxLoad.ready && boxes.boxes.isEmpty)
+                const EmptyNote(
+                  'No ButterBoxes yet',
+                  text: 'Register a box to run Pi or Cursor Agents on it.',
+                ),
+              CellGroup(
+                title: 'Boxes',
+                children: [
+                  for (final box in boxes.boxes)
+                    Cell(
+                      key: Key('box-${box.id}'),
+                      tone: boxTone(box, boxes.probes[box.id]),
+                      title: box.name,
+                      subtitle: [
+                        probeSummary(boxes.probes[box.id]),
+                        [
+                          box.enabled ? 'Enabled' : 'Disabled',
+                          box.credentialSet
+                              ? 'Access token set'
+                              : 'No access token',
+                        ].join(' · '),
+                        box.baseUrl,
+                      ].join('\n'),
+                      subtitleLines: 12,
+                      trailing: IconButton(
+                        tooltip: 'Test connection to ${box.name}',
+                        icon: const Icon(Icons.network_check),
+                        onPressed:
+                            boxes.probes[box.id]?.state == BoxProbeState.probing
+                            ? null
+                            : () => boxes.probe(box.id),
+                      ),
+                      onTap: () => _openDetail(context, client, box.id),
+                    ),
+                ],
               ),
-            if (boxes.listState == BoxLoad.ready && boxes.boxes.isEmpty) ...[
-              const SizedBox(height: 24),
-              Text(
-                'No ButterBoxes yet',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Text('Register a box to run Pi or Cursor Agents on it.'),
             ],
-            for (final box in boxes.boxes)
-              ListTile(
-                key: Key('box-${box.id}'),
-                isThreeLine: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(box.name),
-                subtitle: Text(
-                  [
-                    box.baseUrl,
-                    [
-                      box.enabled ? 'Enabled' : 'Disabled',
-                      box.credentialSet
-                          ? 'Access token set'
-                          : 'No access token',
-                    ].join(' · '),
-                    probeSummary(boxes.probes[box.id]),
-                  ].join('\n'),
-                ),
-                trailing: IconButton(
-                  tooltip: 'Test connection to ${box.name}',
-                  icon: const Icon(Icons.network_check),
-                  onPressed:
-                      boxes.probes[box.id]?.state == BoxProbeState.probing
-                      ? null
-                      : () => boxes.probe(box.id),
-                ),
-                onTap: () => _openDetail(context, client, box.id),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -251,138 +251,145 @@ class _ButterBoxDetailPageState extends State<ButterBoxDetailPage> {
   Widget build(BuildContext context) {
     final boxes = widget.client.boxes;
     if (boxes == null) return const SizedBox.shrink();
-    return _BoxScaffold(
-      boxes: boxes,
-      title: 'ButterBox',
-      child: ListenableBuilder(
-        listenable: boxes,
-        builder: (context, _) {
-          final box = boxes.box?.id == widget.id ? boxes.box : null;
-          if (box == null) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (boxes.boxState == BoxLoad.loading)
-                  const LinearProgressIndicator(semanticsLabel: 'Loading'),
-                if (boxes.boxError != null)
-                  Text(
-                    boxes.boxError!,
-                    key: const Key('box-detail-error'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                TextButton(
-                  onPressed: boxes.boxState == BoxLoad.loading
-                      ? null
-                      : () => boxes.loadBox(widget.id),
-                  child: const Text('Load ButterBox'),
-                ),
-              ],
-            );
-          }
-          final probe = boxes.probes[box.id];
-          final busy = boxes.writing;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              SelectableText(
-                box.name,
-                style: Theme.of(context).textTheme.headlineSmall,
+    return ListenableBuilder(
+      listenable: boxes,
+      builder: (context, _) {
+        final box = boxes.box?.id == widget.id ? boxes.box : null;
+        final loading = boxes.boxState == BoxLoad.loading;
+        return _BoxScaffold(
+          boxes: boxes,
+          title: 'ButterBox',
+          actions: [
+            if (box != null)
+              IconButton(
+                key: const Key('refresh-box'),
+                tooltip: 'Refresh',
+                onPressed: loading ? null : () => boxes.loadBox(box.id),
+                icon: const Icon(Icons.refresh),
               ),
-              SelectableText(box.baseUrl),
-              SelectableText('ID: ${box.id}'),
-              Text(
-                box.enabled
-                    ? 'Enabled'
-                    : 'Disabled — not offered for new Agent bindings',
-              ),
-              Text(
-                box.credentialSet
-                    ? 'Access token: set${box.hasCredentialUpdatedAt() ? ' · updated ${box.credentialUpdatedAt.toDateTime().toLocal()}' : ''}'
-                    : 'Access token: none',
-                key: const Key('box-token-state'),
-              ),
-              const Text(
-                'The token is write-only: it is encrypted on the server and never shown again.',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                probeSummary(probe),
-                key: const Key('box-probe'),
-                style:
-                    probe?.state == BoxProbeState.unreachable ||
-                        probe?.state == BoxProbeState.failed
-                    ? TextStyle(color: Theme.of(context).colorScheme.error)
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                children: [
-                  OutlinedButton.icon(
-                    key: const Key('probe-box'),
-                    onPressed: probe?.state == BoxProbeState.probing
-                        ? null
-                        : () => boxes.probe(box.id),
-                    icon: const Icon(Icons.network_check),
-                    label: const Text('Test connection'),
-                  ),
-                  FilledButton.icon(
-                    key: const Key('edit-box'),
-                    onPressed: busy
-                        ? null
-                        : () => openManagementPage(
-                            context,
-                            widget.client,
-                            ButterBoxFormPage(client: widget.client, base: box),
-                          ),
-                    icon: const Icon(Icons.edit),
-                    label: const Text('Edit'),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('replace-token'),
-                    onPressed: busy || boxes.unconfirmed
-                        ? null
-                        : () => _replaceToken(boxes, box),
-                    icon: const Icon(Icons.key),
-                    label: Text(
-                      box.credentialSet
-                          ? 'Replace access token'
-                          : 'Set access token',
-                    ),
-                  ),
-                  if (box.credentialSet)
-                    OutlinedButton.icon(
-                      key: const Key('clear-token'),
-                      onPressed: busy || boxes.unconfirmed
+          ],
+          child: box == null
+              ? PageList(
+                  children: [
+                    if (loading) const LoadingLine(),
+                    if (boxes.boxError != null)
+                      ErrorLine(
+                        boxes.boxError!,
+                        key: const Key('box-detail-error'),
+                      ),
+                    TextButton(
+                      onPressed: loading
                           ? null
-                          : () => _clearToken(boxes, box),
-                      icon: const Icon(Icons.key_off),
-                      label: const Text('Clear access token'),
+                          : () => boxes.loadBox(widget.id),
+                      child: const Text('Load ButterBox'),
                     ),
-                  TextButton.icon(
-                    key: const Key('refresh-box'),
-                    onPressed: boxes.boxState == BoxLoad.loading
-                        ? null
-                        : () => boxes.loadBox(box.id),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                  TextButton.icon(
-                    key: const Key('delete-box'),
-                    onPressed: busy || boxes.unconfirmed
-                        ? null
-                        : () => _delete(boxes, box),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete'),
-                  ),
-                ],
+                  ],
+                )
+              : _detail(context, boxes, box),
+        );
+      },
+    );
+  }
+
+  Widget _detail(
+    BuildContext context,
+    ButterBoxController boxes,
+    ButterBox box,
+  ) {
+    final probe = boxes.probes[box.id];
+    final busy = boxes.writing;
+    final probing = probe?.state == BoxProbeState.probing;
+    final settled = !busy && !boxes.unconfirmed;
+    return PageList(
+      children: [
+        DetailHeader(
+          title: box.name,
+          status: [
+            if (!box.enabled) 'Disabled',
+            probeSummary(probe),
+          ].join(' · '),
+          statusKey: const Key('box-probe'),
+          tone: boxTone(box, probe),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          key: const Key('edit-box'),
+          onPressed: busy
+              ? null
+              : () => openManagementPage(
+                  context,
+                  widget.client,
+                  ButterBoxFormPage(client: widget.client, base: box),
+                ),
+          icon: const Icon(Icons.edit),
+          label: const Text('Edit'),
+        ),
+        CellGroup(
+          title: 'Connection',
+          footer:
+              'The token is write-only: it is encrypted on the server and never shown again.',
+          children: [
+            FactCell('Address', box.baseUrl, mono: true),
+            FactCell('ID', box.id, mono: true),
+            FactCell(
+              'State',
+              box.enabled
+                  ? 'Enabled'
+                  : 'Disabled — not offered for new Agent bindings',
+            ),
+            FactCell(
+              'Access token',
+              box.credentialSet
+                  ? 'Set${box.hasCredentialUpdatedAt() ? ' · updated ${box.credentialUpdatedAt.toDateTime().toLocal()}' : ''}'
+                  : 'None',
+              key: const Key('box-token-state'),
+            ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('probe-box'),
+              icon: Icons.network_check,
+              title: 'Test connection',
+              chevron: false,
+              enabled: !probing,
+              onTap: probing ? null : () => boxes.probe(box.id),
+            ),
+            Cell(
+              key: const Key('replace-token'),
+              icon: Icons.key,
+              title: box.credentialSet
+                  ? 'Replace access token'
+                  : 'Set access token',
+              chevron: false,
+              enabled: settled,
+              onTap: settled ? () => _replaceToken(boxes, box) : null,
+            ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            if (box.credentialSet)
+              Cell(
+                key: const Key('clear-token'),
+                icon: Icons.key_off,
+                title: 'Clear access token',
+                danger: true,
+                enabled: settled,
+                onTap: settled ? () => _clearToken(boxes, box) : null,
               ),
-            ],
-          );
-        },
-      ),
+            Cell(
+              key: const Key('delete-box'),
+              icon: Icons.delete_outline,
+              title: 'Delete',
+              danger: true,
+              enabled: settled,
+              onTap: settled ? () => _delete(boxes, box) : null,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -409,24 +416,27 @@ class _TokenDialogState extends State<_TokenDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Access token'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Enter the access token for "${widget.name}". It replaces the stored token and is never shown again. To remove the token, use Clear access token.',
-        ),
-        TextField(
-          key: const Key('token-field'),
-          controller: _controller,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: const [],
-          decoration: const InputDecoration(labelText: 'New access token'),
-          onChanged: (v) => setState(() => _empty = v.trim().isEmpty),
-        ),
-      ],
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Enter the access token for "${widget.name}". It replaces the stored token and is never shown again. To remove the token, use Clear access token.',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('token-field'),
+            controller: _controller,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [],
+            decoration: const InputDecoration(labelText: 'New access token'),
+            onChanged: (v) => setState(() => _empty = v.trim().isEmpty),
+          ),
+        ],
+      ),
     ),
     actions: [
       TextButton(
@@ -515,75 +525,86 @@ class _ButterBoxFormPageState extends State<ButterBoxFormPage> {
             child: Form(
               key: _form,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextFormField(
-                      key: const Key('box-name'),
-                      controller: _name,
-                      enabled: !locked,
-                      decoration: const InputDecoration(
-                        labelText: 'Name',
-                        helperText: 'Unique within the Workspace.',
-                      ),
-                      validator: validateBoxName,
-                      onChanged: (_) => setState(() => _dirty = true),
+                    FieldGroup(
+                      children: [
+                        TextFormField(
+                          key: const Key('box-name'),
+                          controller: _name,
+                          enabled: !locked,
+                          decoration: const InputDecoration(
+                            labelText: 'Name',
+                            helperText: 'Unique within the Workspace.',
+                          ),
+                          validator: validateBoxName,
+                          onChanged: (_) => setState(() => _dirty = true),
+                        ),
+                        TextFormField(
+                          key: const Key('box-url'),
+                          controller: _url,
+                          enabled: !locked,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          decoration: const InputDecoration(
+                            labelText: 'Base URL',
+                            helperText:
+                                'The box\'s HTTP address, e.g. https://box.example.com. The Butter server connects to it.',
+                            helperMaxLines: 3,
+                          ),
+                          validator: validateBoxUrl,
+                          onChanged: (_) => setState(() => _dirty = true),
+                        ),
+                      ],
                     ),
-                    TextFormField(
-                      key: const Key('box-url'),
-                      controller: _url,
-                      enabled: !locked,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Base URL',
-                        helperText:
-                            'The box\'s HTTP address, e.g. https://box.example.com. The Butter server connects to it.',
-                        helperMaxLines: 3,
-                      ),
-                      validator: validateBoxUrl,
-                      onChanged: (_) => setState(() => _dirty = true),
-                    ),
-                    SwitchListTile(
-                      key: const Key('box-enabled'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Enabled'),
-                      subtitle: const Text(
-                        'A disabled box is not offered for new Pi or Cursor Agent bindings. Agents already bound to it keep working.',
-                      ),
-                      value: _enabled,
-                      onChanged: locked
-                          ? null
-                          : (v) => setState(() {
-                              _enabled = v;
-                              _dirty = true;
-                            }),
+                    CellGroup(
+                      children: [
+                        SwitchListTile(
+                          key: const Key('box-enabled'),
+                          title: const Text('Enabled'),
+                          subtitle: const Text(
+                            'A disabled box is not offered for new Pi or Cursor Agent bindings. Agents already bound to it keep working.',
+                          ),
+                          value: _enabled,
+                          onChanged: locked
+                              ? null
+                              : (v) => setState(() {
+                                  _enabled = v;
+                                  _dirty = true;
+                                }),
+                        ),
+                      ],
                     ),
                     if (widget.base == null)
-                      TextFormField(
-                        key: const Key('box-token'),
-                        controller: _token,
-                        enabled: !locked,
-                        obscureText: true,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        autofillHints: const [],
-                        decoration: const InputDecoration(
-                          labelText: 'Access token (optional)',
-                          helperText:
-                              'Write-only: encrypted on the server and never shown again.',
-                        ),
-                        onChanged: (_) => setState(() => _dirty = true),
+                      FieldGroup(
+                        children: [
+                          TextFormField(
+                            key: const Key('box-token'),
+                            controller: _token,
+                            enabled: !locked,
+                            obscureText: true,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            autofillHints: const [],
+                            decoration: const InputDecoration(
+                              labelText: 'Access token (optional)',
+                              helperText:
+                                  'Write-only: encrypted on the server and never shown again.',
+                            ),
+                            onChanged: (_) => setState(() => _dirty = true),
+                          ),
+                        ],
                       )
                     else
                       const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Note(
                           'The access token is managed separately: use Replace or Clear access token on the box\'s page. Saving here never changes it.',
                         ),
                       ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     FilledButton(
                       key: const Key('save-box'),
                       onPressed: locked || boxes.unconfirmed
@@ -592,7 +613,7 @@ class _ButterBoxFormPageState extends State<ButterBoxFormPage> {
                       child: Text(_saved ? 'Saved' : 'Save ButterBox'),
                     ),
                     if (boxes.unconfirmed)
-                      const Text(
+                      const Note(
                         'Leave this form and refresh the ButterBox to reconcile the outcome before saving again.',
                       ),
                   ],

@@ -1,9 +1,12 @@
+import 'package:butter_mobile/core/app_theme.dart';
+import 'package:butter_mobile/core/cells.dart';
 import 'package:butter_mobile/core/config_resource_controller.dart';
 import 'package:butter_mobile/features/remote_agents/remote_agent_controller.dart';
 import 'package:butter_mobile/features/remote_agents/remote_agent_pages.dart';
 import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/dashboard.pb.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/config_rig.dart';
@@ -99,7 +102,11 @@ void main() {
       () => h.client.remoteAgents!.runtimeState == ConfigLoad.ready,
     );
     expect(find.textContaining('Build box (rt-1)'), findsOneWidget);
-    expect(find.textContaining('Worker: connected (laptop)'), findsOneWidget);
+    final worker = tester.widget<FactCell>(
+      find.byKey(const Key('remote-daemon-worker')),
+    );
+    expect(worker.label, 'Worker');
+    expect(worker.value, 'Connected (laptop)');
     expect(find.byKey(const Key('remote-reference-problem')), findsNothing);
     expect(find.byKey(const Key('edit-remote')), findsOneWidget);
     expect(find.byKey(const Key('delete-remote')), findsOneWidget);
@@ -426,5 +433,69 @@ void main() {
     await tapDialog(tester, find.text('Delete'));
     await waitFor(tester, () => h.server.count('DeleteRemoteAgent') == 1);
     expect(h.server.remotes['alpha'], isEmpty);
+  });
+
+  testWidgets('the pages hold on a small phone with text at twice its size', (
+    tester,
+  ) async {
+    final h = await signedIn(
+      tester,
+      using: DaemonServerFake(),
+      seed: (s) {
+        s.seedRemote('alpha', opencode('o1'));
+        s.seedRemote('alpha', daemon('d1'));
+      },
+    );
+    tester.view.physicalSize = const Size(360, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final remote = h.client.remoteAgents!;
+    Future<void> show(Widget page, Finder last) async {
+      await tester.runAsync(
+        () => tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: appTheme(Brightness.light),
+            home: page,
+          ),
+        ),
+      );
+      await waitFor(
+        tester,
+        () =>
+            remote.itemState != ConfigLoad.loading &&
+            remote.runtimeState != ConfigLoad.loading,
+      );
+      await tester.scrollUntilVisible(
+        last,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+
+    await tester.runAsync(remote.load);
+    await tester.runAsync(remote.loadRuntimes);
+    await show(
+      RemoteAgentListPage(client: h.client),
+      find.byKey(const Key('remote-d1')),
+    );
+    // The whole problem is there to read, not only its beginning.
+    final row = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.textContaining('Choose another runtime.'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(row.didExceedMaxLines, isFalse);
+    for (final id in ['o1', 'd1']) {
+      await show(
+        RemoteAgentDetailPage(client: h.client, id: id),
+        find.byKey(const Key('delete-remote')),
+      );
+      await show(
+        RemoteAgentFormPage(client: h.client, base: remote.item),
+        find.byKey(const Key('save-remote')),
+      );
+    }
   });
 }

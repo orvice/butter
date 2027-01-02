@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:butter_mobile/app/butter_app.dart';
 import 'package:butter_mobile/app/client_context.dart';
+import 'package:butter_mobile/core/cells.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_service.pb.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,12 @@ bool hasFocus(WidgetTester tester, String label) => tester
     .focusNode
     .hasFocus;
 
+/// A fact on a detail page: its label and the value under it.
+Finder fact(String label, String value) => find.ancestor(
+  of: find.text(value),
+  matching: find.byWidgetPredicate((w) => w is FactCell && w.label == label),
+);
+
 class Harness {
   Harness(this.tester);
   final WidgetTester tester;
@@ -107,6 +114,7 @@ class Harness {
   }
 
   Future<void> openList() async {
+    await tapScreen(tester, find.byKey(const Key('open-manage')));
     await tapRequest(tester, client, find.text('Model providers'));
   }
 
@@ -180,13 +188,13 @@ void main() {
     expect(find.textContaining('API key set'), findsOneWidget);
     expect(find.textContaining('sk-secret-value'), findsNothing);
     await h.openDetail('one');
-    expect(find.text('Type: OpenAI'), findsOneWidget);
-    expect(find.text('Base URL: https://llm.example/v1'), findsOneWidget);
-    expect(find.text('API key: Set'), findsOneWidget);
-    expect(find.text('Model ID: gpt-4o'), findsOneWidget);
-    expect(find.text('Alias: fast'), findsOneWidget);
-    expect(find.text('Context window: 128,000 tokens'), findsOneWidget);
-    expect(find.text('Alias: None'), findsOneWidget);
+    expect(fact('Type', 'OpenAI'), findsOneWidget);
+    expect(fact('Base URL', 'https://llm.example/v1'), findsOneWidget);
+    expect(fact('API key', 'Set'), findsOneWidget);
+    expect(fact('Model ID', 'gpt-4o'), findsOneWidget);
+    expect(fact('Alias', 'fast'), findsOneWidget);
+    expect(fact('Context window', '128,000 tokens'), findsOneWidget);
+    expect(fact('Alias', 'None'), findsOneWidget);
     expect(find.textContaining('Not set. The server uses'), findsWidgets);
     expect(find.textContaining('how many tokens of input'), findsOneWidget);
     expect(
@@ -231,7 +239,7 @@ void main() {
     expect(stored.baseUrl, 'https://changed.example/v1');
     expect(unknownVarint(stored, 99), 7);
     expect([for (final m in stored.models) unknownVarint(m, 15)], [1, 2, 3]);
-    expect(find.text('Base URL: https://changed.example/v1'), findsOneWidget);
+    expect(fact('Base URL', 'https://changed.example/v1'), findsOneWidget);
 
     // Replace needs a value; nothing is sent without one.
     await tapScreen(tester, find.text('Edit provider'));
@@ -271,7 +279,7 @@ void main() {
     await tapScreen(tester, find.text('Remove key and save'));
     await settle(tester, h.client, h.server, before + 1);
     expect(h.server.providers['alpha']!['one']!.apiKey, '');
-    expect(find.text('API key: Not set'), findsOneWidget);
+    expect(fact('API key', 'Not set'), findsOneWidget);
 
     // Without a key there is nothing to remove.
     await tapScreen(tester, find.text('Edit provider'));
@@ -404,8 +412,12 @@ void main() {
     h.server.providers['alpha']!['one'] = providerWithUnknown('one');
     final semantics = tester.ensureSemantics();
     await h.start(size: const Size(390, 844), textScale: 2);
-    await tester.ensureVisible(find.text('Model providers'));
-    await tester.pumpAndSettle();
+    await tapScreen(tester, find.byKey(const Key('open-manage')));
+    await tester.scrollUntilVisible(
+      find.text('Model providers'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tapRequest(tester, h.client, find.text('Model providers'));
     await tester.scrollUntilVisible(
       find.text('one'),

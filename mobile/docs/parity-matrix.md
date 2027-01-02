@@ -36,6 +36,8 @@ Legend:
 | Workspace list/select/create | `WorkspaceService` | Workspace picker | `management_*`, `contract_test` | OK |
 | Workspace edit/delete/members | `WorkspaceService` | Manage Workspace | `management_*`, `contract_test` | OK (owner/global admin write; ws admin cannot edit workspace metadata) |
 
+The App's tabs are Home, Chat, Activity and Manage (`README.md`, *How pages look*). Home also lists automation runs that wait for an answer and automations whose latest run failed (`ListAutomationRuns`, `home_shell_test`).
+
 ## Overview, operations, tokens (#468)
 
 | Web operation | RPC / REST | App entry | Tests | Status |

@@ -1,9 +1,13 @@
 import 'dart:collection';
+import '../../core/app_theme.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent.pb.dart';
+import 'structured_fields.dart';
 import 'workflow_draft.dart';
 import 'workflow_graph_view.dart';
 
@@ -151,7 +155,6 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
       choicesReady: widget.choicesReady,
       selfId: widget.selfId,
     );
-    final theme = Theme.of(context);
     final layout = _wf.layout();
     final graphIssues = _issues.where(
       (i) => i.nodeIndex == null && i.edgeIndex == null,
@@ -159,12 +162,11 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        Text('Workflow graph', style: theme.textTheme.titleMedium),
-        const Text(
+        const SectionTitle('Workflow graph'),
+        const Note(
           'Nodes run in the order the edges connect them. Edit nodes and edges below; the graph updates as you edit. Tap a node to edit it.',
         ),
-        if (widget.showSummary && _issues.isNotEmpty) _summary(theme),
+        if (widget.showSummary && _issues.isNotEmpty) _summary(),
         const SizedBox(height: 8),
         WorkflowGraphView(
           config: _wf.config,
@@ -175,15 +177,18 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
           onTapNode: _open,
         ),
         if (layout.unreached.isNotEmpty)
-          Text(
+          Note(
             'Not reached from START: ${layout.unreached.map((i) => _wf.nodes[i].name.isEmpty ? '(unnamed)' : _wf.nodes[i].name).join(', ')}',
+            tone: Tone.attention,
           ),
-        for (final issue in graphIssues) _errorText(theme, issue.message),
-        const SizedBox(height: 16),
-        Text('Nodes', style: theme.textTheme.titleMedium),
-        for (var i = 0; i < _wf.nodes.length; i++) _nodeCard(i),
-        Wrap(
-          spacing: 8,
+        for (final issue in graphIssues) ErrorLine(issue.message),
+        const SectionTitle('Nodes'),
+        Column(
+          spacing: 12,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var i = 0; i < _wf.nodes.length; i++) _nodeCard(i)],
+        ),
+        CellGroup(
           children: [
             for (final (key, kind, label) in [
               (
@@ -207,79 +212,68 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
                 'Add Join node',
               ),
             ])
-              OutlinedButton.icon(
+              Cell(
                 key: Key('add-node-$key'),
-                onPressed: widget.enabled
+                icon: Icons.add,
+                title: label,
+                chevron: false,
+                enabled: widget.enabled,
+                onTap: widget.enabled
                     ? () => _changed(() {
                         final node = _wf.addNode(kind);
                         _expanded.add(node);
                       })
                     : null,
-                icon: const Icon(Icons.add),
-                label: Text(label),
               ),
           ],
         ),
-        const SizedBox(height: 16),
-        Text('Edges', style: theme.textTheme.titleMedium),
-        const Text(
+        const SectionTitle('Edges'),
+        const Note(
           'Connect START to the first node. A route label sends a Router\'s matching input down that edge; the default edge catches input that matches no label.',
         ),
-        for (var i = 0; i < _wf.edges.length; i++) _edgeCard(i),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            key: const Key('add-edge'),
-            onPressed: widget.enabled
-                ? () => _changed(
-                    () =>
-                        _wf.addEdge(_wf.edges.isEmpty ? startNodeName : '', ''),
-                  )
-                : null,
-            icon: const Icon(Icons.add),
-            label: const Text('Add edge'),
-          ),
+        const SizedBox(height: 8),
+        Column(
+          spacing: 12,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var i = 0; i < _wf.edges.length; i++) _edgeCard(i)],
+        ),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('add-edge'),
+              icon: Icons.add,
+              title: 'Add edge',
+              chevron: false,
+              enabled: widget.enabled,
+              onTap: widget.enabled
+                  ? () => _changed(
+                      () => _wf.addEdge(
+                        _wf.edges.isEmpty ? startNodeName : '',
+                        '',
+                      ),
+                    )
+                  : null,
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _errorText(ThemeData theme, String message) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(message, style: TextStyle(color: theme.colorScheme.error)),
-    ),
-  );
-
-  Widget _summary(ThemeData theme) => Card(
+  Widget _summary() => CellGroup(
     key: const Key('workflow-issues'),
-    color: theme.colorScheme.errorContainer,
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Fix ${_issues.length} problem${_issues.length == 1 ? '' : 's'} before saving:',
-            style: TextStyle(color: theme.colorScheme.onErrorContainer),
-          ),
-          for (final issue in _issues)
-            InkWell(
-              onTap: issue.nodeIndex == null
-                  ? null
-                  : () => _open(issue.nodeIndex!),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  '${_where(issue)}: ${issue.message}',
-                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
+    title:
+        'Fix ${_issues.length} problem${_issues.length == 1 ? '' : 's'} before saving:',
+    children: [
+      for (final issue in _issues)
+        Cell(
+          tone: Tone.danger,
+          title: _where(issue),
+          subtitle: issue.message,
+          subtitleLines: 10,
+          onTap: issue.nodeIndex == null ? null : () => _open(issue.nodeIndex!),
+        ),
+    ],
   );
 
   Widget _text(
@@ -294,26 +288,24 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     String? Function(String?)? validator,
     TextInputType? keyboard,
     bool enabled = true,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: TextFormField(
-      key: ValueKey((_Identity(owner), id)),
-      initialValue: value,
-      enabled: widget.enabled && enabled,
-      maxLines: lines,
-      keyboardType: keyboard,
-      autocorrect: false,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      validator: validator,
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
-        helperMaxLines: 4,
-        errorText: error,
-        errorMaxLines: 4,
-      ),
-      onChanged: (text) => _changed(() => set(text)),
+  }) => TextFormField(
+    key: ValueKey((_Identity(owner), id)),
+    initialValue: value,
+    enabled: widget.enabled && enabled,
+    maxLines: lines,
+    keyboardType: keyboard,
+    autocorrect: false,
+    autovalidateMode: AutovalidateMode.onUserInteraction,
+    validator: validator,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: helper,
+      helperMaxLines: 4,
+      errorText: error,
+      errorMaxLines: 4,
+      alignLabelWithHint: lines > 1,
     ),
+    onChanged: (text) => _changed(() => set(text)),
   );
 
   /// A whole number the draft only takes when it parses, so a half-typed
@@ -350,13 +342,19 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     return n == null || n > _int32Max ? null : n;
   }
 
-  Widget _switch(String label, bool value, void Function(bool) set) =>
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        value: value,
-        onChanged: widget.enabled ? (v) => _changed(() => set(v)) : null,
-      );
+  Widget _switch(
+    String label,
+    bool value,
+    void Function(bool) set, {
+    String? help,
+  }) => SwitchListTile(
+    // In line with the fields of the same card.
+    contentPadding: EdgeInsets.zero,
+    title: Text(label),
+    subtitle: help == null ? null : Text(help),
+    value: value,
+    onChanged: widget.enabled ? (v) => _changed(() => set(v)) : null,
+  );
 
   Widget _dropdown<T>(
     Object owner,
@@ -366,24 +364,21 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     List<DropdownMenuItem<T>> items,
     void Function(T) set, {
     String? error,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: DropdownButtonFormField<T>(
-      key: ValueKey((_Identity(owner), id, value)),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        errorText: error,
-        errorMaxLines: 4,
-      ),
-      items: items,
-      onChanged: widget.enabled
-          ? (v) {
-              if (v != null) set(v);
-            }
-          : null,
+  }) => DropdownButtonFormField<T>(
+    key: ValueKey((_Identity(owner), id, value)),
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(
+      labelText: label,
+      errorText: error,
+      errorMaxLines: 4,
     ),
+    items: items,
+    onChanged: widget.enabled
+        ? (v) {
+            if (v != null) set(v);
+          }
+        : null,
   );
 
   // --- nodes -------------------------------------------------------------
@@ -417,6 +412,7 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
             leading: Icon(workflowKindIcon(node)),
             title: Text(
               '${index + 1}. ${node.name.isEmpty ? '(unnamed)' : node.name}',
+              style: theme.textTheme.heading,
             ),
             subtitle: Text(
               problems == 0
@@ -424,7 +420,7 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
                   : '${workflowKindLabel(node)} · $problems problem${problems == 1 ? '' : 's'}',
               style: problems == 0
                   ? null
-                  : TextStyle(color: theme.colorScheme.error),
+                  : TextStyle(color: toneColor(context, Tone.danger)),
             ),
             trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
             onTap: () => setState(() {
@@ -436,7 +432,7 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
           Offstage(
             offstage: !open,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: _nodeBody(index, node),
             ),
           ),
@@ -455,6 +451,7 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     final isKnown = kinds.contains(node.kind);
     final isJoin = node.kind == WorkflowNodeKind.WORKFLOW_NODE_KIND_JOIN;
     return Column(
+      spacing: 12,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _text(
@@ -496,29 +493,18 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
         if (node.kind == WorkflowNodeKind.WORKFLOW_NODE_KIND_HUMAN_INPUT)
           ..._humanInputFields(index, node),
         if (node.kind == WorkflowNodeKind.WORKFLOW_NODE_KIND_ROUTER)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              'The Router matches its input text (ignoring case and surrounding spaces) against the route labels of its outgoing edges. It needs one default edge.',
-            ),
+          const Note(
+            'The Router matches its input text (ignoring case and surrounding spaces) against the route labels of its outgoing edges. It needs one default edge.',
           ),
         if (isJoin)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              'A Join waits for every incoming edge, then passes their outputs on together. Edges into a Join cannot carry a route label or be default. A Join has no timeout or retry.',
-            ),
+          const Note(
+            'A Join waits for every incoming edge, then passes their outputs on together. Edges into a Join cannot carry a route label or be default. A Join has no timeout or retry.',
           ),
         if (!isJoin) ..._runOptions(index, node),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: Key('remove-node-$index'),
-            onPressed: widget.enabled ? () => _removeNode(index) : null,
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Remove node'),
-          ),
+        removeButton(
+          'Remove node',
+          widget.enabled ? () => _removeNode(index) : null,
+          key: Key('remove-node-$index'),
         ),
       ],
     );
@@ -613,17 +599,16 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
         }),
       ),
       if (!widget.choicesReady)
-        const Text('Load editor choices to pick an Agent.'),
-      const Text(
+        const Note('Load editor choices to pick an Agent.'),
+      const Note(
         'The Agent stays an independent resource; this workflow becomes its parent. An Agent can have only one parent.',
       ),
       _switch(
         'Parallel worker',
         node.parallelWorker,
         (v) => node.parallelWorker = v,
-      ),
-      const Text(
-        'Runs this node once per item of a JSON list it receives, concurrently, and gathers the results.',
+        help:
+            'Runs this node once per item of a JSON list it receives, concurrently, and gathers the results.',
       ),
     ];
   }
@@ -695,7 +680,6 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
   // --- Human Input -------------------------------------------------------
 
   List<Widget> _humanInputFields(int index, WorkflowNode node) {
-    final theme = Theme.of(context);
     final form = node.form;
     return [
       _text(
@@ -712,9 +696,8 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
         'Present as a form',
         node.hasForm(),
         (v) => _wf.setForm(index, v),
-      ),
-      const Text(
-        'A form is rendered by clients that support it; other entry points get the question followed by the field instructions and can answer in text.',
+        help:
+            'A form is rendered by clients that support it; other entry points get the question followed by the field instructions and can answer in text.',
       ),
       if (node.hasForm()) ...[
         _text(
@@ -731,10 +714,11 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
               i.kind == WorkflowIssueKind.formFields ||
               i.kind == WorkflowIssueKind.formOnWrongKind,
         ))
-          _errorText(theme, issue.message),
-        for (var f = 0; f < form.fields.length; f++) _fieldCard(index, node, f),
+          ErrorLine(issue.message),
+        for (var f = 0; f < form.fields.length; f++) _formField(index, node, f),
         Wrap(
           spacing: 8,
+          runSpacing: 8,
           children: [
             OutlinedButton.icon(
               key: Key('add-field-text-$index'),
@@ -766,12 +750,13 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
             ),
           ],
         ),
-        Text('${form.fields.length} of $maxFormFields fields'),
+        Note('${form.fields.length} of $maxFormFields fields'),
       ],
     ];
   }
 
-  Widget _fieldCard(int node, WorkflowNode owner, int f) {
+  /// One field of the form, set off by a line inside its node's card.
+  Widget _formField(int node, WorkflowNode owner, int f) {
     final field = owner.form.fields[f];
     final count = owner.form.fields.length;
     final isText =
@@ -780,123 +765,115 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
         field.type ==
         HumanInputFormFieldType.HUMAN_INPUT_FORM_FIELD_TYPE_SINGLE_CHOICE;
     String? err(Set<WorkflowIssueKind> kinds) => _error(node, kinds, field: f);
-    return Card(
+    return Column(
       key: ValueKey((_Identity(field), 'card')),
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 8),
+        Row(
           children: [
-            Text(
-              'Field ${f + 1}${field.name.isEmpty ? '' : ' · ${field.name}'}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            _text(
-              field,
-              'name',
-              'Field name',
-              field.name,
-              (v) => field.name = v,
-              helper:
-                  'The key of this field in the submitted answer. Letters, digits and underscores.',
-              error: err({WorkflowIssueKind.fieldName}),
-            ),
-            _text(
-              field,
-              'label',
-              'Label',
-              field.label,
-              (v) => field.label = v,
-              error: err({WorkflowIssueKind.fieldLabel}),
-            ),
-            _text(
-              field,
-              'hint',
-              'Hint',
-              field.hint,
-              (v) => field.hint = v,
-              error: err({WorkflowIssueKind.fieldHint}),
-            ),
-            _switch('Required', field.required, (v) => field.required = v),
-            _dropdown<HumanInputFormFieldType>(
-              field,
-              'type',
-              'Field type',
-              isText || isChoice
-                  ? field.type
-                  : HumanInputFormFieldType
-                        .HUMAN_INPUT_FORM_FIELD_TYPE_UNSPECIFIED,
-              [
-                if (!isText && !isChoice)
-                  DropdownMenuItem(
-                    value: HumanInputFormFieldType
-                        .HUMAN_INPUT_FORM_FIELD_TYPE_UNSPECIFIED,
-                    child: Text(
-                      unknownFieldType(field) == null
-                          ? 'Unsupported type'
-                          : 'Unknown type (${unknownFieldType(field)}) — choose one',
-                    ),
-                  ),
-                const DropdownMenuItem(
-                  value:
-                      HumanInputFormFieldType.HUMAN_INPUT_FORM_FIELD_TYPE_TEXT,
-                  child: Text('Text'),
-                ),
-                const DropdownMenuItem(
-                  value: HumanInputFormFieldType
-                      .HUMAN_INPUT_FORM_FIELD_TYPE_SINGLE_CHOICE,
-                  child: Text('Single choice'),
-                ),
-              ],
-              (type) => _changed(() => _wf.setFieldType(node, f, type)),
-              error: err({WorkflowIssueKind.fieldType}),
-            ),
-            if (isText)
-              _whole(
-                field,
-                'max-length',
-                'Maximum length (characters)',
-                field.maxLength,
-                (n) => field.maxLength = n,
-                helper: '0 uses $maxFormTextLength, the most allowed.',
-                error: err({WorkflowIssueKind.fieldLength}),
+            Expanded(
+              child: Text(
+                'Field ${f + 1}${field.name.isEmpty ? '' : ' · ${field.name}'}',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            if (isChoice) ..._optionFields(node, f, field, err),
-            if (!isChoice && field.options.isNotEmpty)
-              Text(
-                err({WorkflowIssueKind.fieldOptions}) ?? '',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            Wrap(
-              children: [
-                IconButton(
-                  tooltip: 'Move field ${f + 1} up',
-                  icon: const Icon(Icons.arrow_upward),
-                  onPressed: widget.enabled && f > 0
-                      ? () => _changed(() => _wf.moveFormField(node, f, f - 1))
-                      : null,
-                ),
-                IconButton(
-                  tooltip: 'Move field ${f + 1} down',
-                  icon: const Icon(Icons.arrow_downward),
-                  onPressed: widget.enabled && f < count - 1
-                      ? () => _changed(() => _wf.moveFormField(node, f, f + 1))
-                      : null,
-                ),
-                TextButton.icon(
-                  key: Key('remove-field-$node-$f'),
-                  onPressed: widget.enabled
-                      ? () => _changed(() => _wf.removeFormField(node, f))
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                  label: Text('Remove field ${f + 1}'),
-                ),
-              ],
+            ),
+            IconButton(
+              tooltip: 'Move field ${f + 1} up',
+              icon: const Icon(Icons.arrow_upward),
+              onPressed: widget.enabled && f > 0
+                  ? () => _changed(() => _wf.moveFormField(node, f, f - 1))
+                  : null,
+            ),
+            IconButton(
+              tooltip: 'Move field ${f + 1} down',
+              icon: const Icon(Icons.arrow_downward),
+              onPressed: widget.enabled && f < count - 1
+                  ? () => _changed(() => _wf.moveFormField(node, f, f + 1))
+                  : null,
             ),
           ],
         ),
-      ),
+        _text(
+          field,
+          'name',
+          'Field name',
+          field.name,
+          (v) => field.name = v,
+          helper:
+              'The key of this field in the submitted answer. Letters, digits and underscores.',
+          error: err({WorkflowIssueKind.fieldName}),
+        ),
+        _text(
+          field,
+          'label',
+          'Label',
+          field.label,
+          (v) => field.label = v,
+          error: err({WorkflowIssueKind.fieldLabel}),
+        ),
+        _text(
+          field,
+          'hint',
+          'Hint',
+          field.hint,
+          (v) => field.hint = v,
+          error: err({WorkflowIssueKind.fieldHint}),
+        ),
+        _switch('Required', field.required, (v) => field.required = v),
+        _dropdown<HumanInputFormFieldType>(
+          field,
+          'type',
+          'Field type',
+          isText || isChoice
+              ? field.type
+              : HumanInputFormFieldType.HUMAN_INPUT_FORM_FIELD_TYPE_UNSPECIFIED,
+          [
+            if (!isText && !isChoice)
+              DropdownMenuItem(
+                value: HumanInputFormFieldType
+                    .HUMAN_INPUT_FORM_FIELD_TYPE_UNSPECIFIED,
+                child: Text(
+                  unknownFieldType(field) == null
+                      ? 'Unsupported type'
+                      : 'Unknown type (${unknownFieldType(field)}) — choose one',
+                ),
+              ),
+            const DropdownMenuItem(
+              value: HumanInputFormFieldType.HUMAN_INPUT_FORM_FIELD_TYPE_TEXT,
+              child: Text('Text'),
+            ),
+            const DropdownMenuItem(
+              value: HumanInputFormFieldType
+                  .HUMAN_INPUT_FORM_FIELD_TYPE_SINGLE_CHOICE,
+              child: Text('Single choice'),
+            ),
+          ],
+          (type) => _changed(() => _wf.setFieldType(node, f, type)),
+          error: err({WorkflowIssueKind.fieldType}),
+        ),
+        if (isText)
+          _whole(
+            field,
+            'max-length',
+            'Maximum length (characters)',
+            field.maxLength,
+            (n) => field.maxLength = n,
+            helper: '0 uses $maxFormTextLength, the most allowed.',
+            error: err({WorkflowIssueKind.fieldLength}),
+          ),
+        if (isChoice) ..._optionFields(node, f, field, err),
+        if (!isChoice && field.options.isNotEmpty)
+          Note(err({WorkflowIssueKind.fieldOptions}) ?? '', tone: Tone.danger),
+        removeButton(
+          'Remove field ${f + 1}',
+          widget.enabled
+              ? () => _changed(() => _wf.removeFormField(node, f))
+              : null,
+          key: Key('remove-field-$node-$f'),
+        ),
+      ],
     );
   }
 
@@ -919,44 +896,37 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     }
 
     return [
-      const SizedBox(height: 8),
       Text('Options', style: theme.textTheme.titleSmall),
       if (err({WorkflowIssueKind.fieldOptions}) case final message?)
-        _errorText(theme, message),
+        ErrorLine(message),
       if (field.maxLength != 0)
-        _errorText(
-          theme,
+        ErrorLine(
           err({WorkflowIssueKind.fieldLength}) ??
               'A maximum length applies to text fields only.',
         ),
       for (var o = 0; o < field.options.length; o++)
-        Card(
+        // A line at the side holds an option together without another card.
+        DecoratedBox(
           key: ValueKey((_Identity(field.options[o]), 'card')),
-          color: theme.colorScheme.surfaceContainerHighest,
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: theme.colorScheme.outline, width: 2),
+            ),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.only(left: 12),
             child: Column(
+              spacing: 12,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _text(
-                  field.options[o],
-                  'value',
-                  'Option ${o + 1} value',
-                  field.options[o].value,
-                  (v) => field.options[o].value = v,
-                  helper: 'Submitted when this option is chosen.',
-                  error: optionError(o, WorkflowIssueKind.optionValue),
-                ),
-                _text(
-                  field.options[o],
-                  'label',
-                  'Option ${o + 1} label',
-                  field.options[o].label,
-                  (v) => field.options[o].label = v,
-                  error: optionError(o, WorkflowIssueKind.optionLabel),
-                ),
-                Wrap(
+                Row(
                   children: [
+                    Expanded(
+                      child: Text(
+                        'Option ${o + 1}',
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ),
                     IconButton(
                       tooltip: 'Move option ${o + 1} up',
                       icon: const Icon(Icons.arrow_upward),
@@ -975,14 +945,30 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
                             )
                           : null,
                     ),
-                    TextButton.icon(
-                      onPressed: widget.enabled
-                          ? () => _changed(() => _wf.removeOption(node, f, o))
-                          : null,
-                      icon: const Icon(Icons.remove_circle_outline),
-                      label: Text('Remove option ${o + 1}'),
-                    ),
                   ],
+                ),
+                _text(
+                  field.options[o],
+                  'value',
+                  'Option ${o + 1} value',
+                  field.options[o].value,
+                  (v) => field.options[o].value = v,
+                  helper: 'Submitted when this option is chosen.',
+                  error: optionError(o, WorkflowIssueKind.optionValue),
+                ),
+                _text(
+                  field.options[o],
+                  'label',
+                  'Option ${o + 1} label',
+                  field.options[o].label,
+                  (v) => field.options[o].label = v,
+                  error: optionError(o, WorkflowIssueKind.optionLabel),
+                ),
+                removeButton(
+                  'Remove option ${o + 1}',
+                  widget.enabled
+                      ? () => _changed(() => _wf.removeOption(node, f, o))
+                      : null,
                 ),
               ],
             ),
@@ -999,7 +985,7 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
           label: const Text('Add option'),
         ),
       ),
-      Text('${field.options.length} of $maxFormOptions options'),
+      Note('${field.options.length} of $maxFormOptions options'),
     ];
   }
 
@@ -1024,15 +1010,28 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     final problems = _issues.where((i) => i.edgeIndex == index);
     return Card(
       key: ValueKey((_Identity(edge), 'card')),
-      margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(
+          spacing: 12,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Edge ${index + 1}: ${describeWorkflowEdge(edge)}',
-              style: theme.textTheme.titleSmall,
+            Row(
+              children: [
+                Icon(
+                  edge.isDefault || edge.route.isNotEmpty
+                      ? Icons.alt_route
+                      : Icons.arrow_forward,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Edge ${index + 1}: ${describeWorkflowEdge(edge)}',
+                    style: theme.textTheme.heading,
+                  ),
+                ),
+              ],
             ),
             _dropdown<String>(
               edge,
@@ -1102,17 +1101,13 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
             for (final issue in problems.where(
               (i) => i.kind == WorkflowIssueKind.routedIntoJoin,
             ))
-              _errorText(theme, issue.message),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: Key('remove-edge-$index'),
-                onPressed: widget.enabled
-                    ? () => _changed(() => _wf.removeEdge(index))
-                    : null,
-                icon: const Icon(Icons.remove_circle_outline),
-                label: Text('Remove edge ${index + 1}'),
-              ),
+              ErrorLine(issue.message),
+            removeButton(
+              'Remove edge ${index + 1}',
+              widget.enabled
+                  ? () => _changed(() => _wf.removeEdge(index))
+                  : null,
+              key: Key('remove-edge-$index'),
             ),
           ],
         ),

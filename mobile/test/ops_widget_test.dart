@@ -1,6 +1,8 @@
 import 'package:butter_mobile/app/client_context.dart';
 import 'package:butter_mobile/core/config_resource_controller.dart';
 import 'package:butter_mobile/features/ops/ops_pages.dart';
+import 'package:butter_mobile/features/ops/workspace_ops_controller.dart';
+import 'package:butter_mobile/gen/agents/v1/api_token.pb.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -57,6 +59,33 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(client.ops!.minted, isNull);
+  });
+
+  testWidgets('a new secret can be copied, and Done forgets it', (
+    tester,
+  ) async {
+    final h = await signedIn(tester);
+    final ops = h.client.ops!;
+    await openPage(tester, _SmokeOpsHost(client: h.client, openTokens: true));
+    await tester.tap(find.text('tokens'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 21)); // the page's own read ends
+    ops
+      ..minted = MintedApiSecret(
+        token: APIToken(id: '1', name: 'ci'),
+        secret: 'btr_secret',
+      )
+      ..tokenState = ConfigLoad.ready
+      ..emit();
+    await tester.pump();
+    expect(find.text('btr_secret'), findsOneWidget);
+    expect(find.textContaining('will not be shown again'), findsOneWidget);
+    expect(find.text('Copy secret'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(ops.minted, isNull);
+    expect(find.text('btr_secret'), findsNothing);
   });
 }
 

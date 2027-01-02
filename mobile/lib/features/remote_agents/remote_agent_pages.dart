@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
@@ -40,11 +41,14 @@ String remoteProbeSummary(RemoteProbeView? v) {
   };
 }
 
-bool _probeIsProblem(RemoteProbeView? v) =>
-    v != null &&
-    (v.kind == RemoteProbeKind.unreachable ||
-        v.kind == RemoteProbeKind.error ||
-        v.kind == RemoteProbeKind.failed);
+Tone remoteProbeTone(RemoteProbeView? v) => switch (v?.kind) {
+  RemoteProbeKind.probing => Tone.running,
+  RemoteProbeKind.reachable => Tone.success,
+  RemoteProbeKind.unreachable ||
+  RemoteProbeKind.error ||
+  RemoteProbeKind.failed => Tone.danger,
+  RemoteProbeKind.configured || null => Tone.off,
+};
 
 class RemoteAgentListPage extends StatelessWidget {
   const RemoteAgentListPage({super.key, required this.client});
@@ -54,99 +58,99 @@ class RemoteAgentListPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final remote = client.remoteAgents;
     if (remote == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: remote,
-      title: 'Remote Agents',
-      child: ListenableBuilder(
-        listenable: remote,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${client.workspace?.name ?? 'Workspace'} · Remote Agents',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'A Remote Agent is an agent that runs elsewhere. Butter calls it for you over A2A or OpenCode HTTP, or hands its work to a worker connected through a daemon runtime.',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton.icon(
-                  key: const Key('add-remote'),
-                  onPressed: remote.writing
-                      ? null
-                      : () => openManagementPage(
-                          context,
-                          client,
-                          RemoteAgentFormPage(client: client),
-                        ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Remote Agent'),
-                ),
-                TextButton.icon(
-                  key: const Key('refresh-remote'),
-                  onPressed: remote.listState == ConfigLoad.loading
-                      ? null
-                      : remote.load,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Refresh'),
-                ),
-              ],
-            ),
-            if (remote.listState == ConfigLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (remote.listState == ConfigLoad.failed)
-              Semantics(
-                liveRegion: true,
-                child: Text(
+    return ListenableBuilder(
+      listenable: remote,
+      builder: (context, _) => ConfigScaffold(
+        controller: remote,
+        title: 'Remote Agents',
+        actions: [
+          IconButton(
+            key: const Key('refresh-remote'),
+            tooltip: 'Refresh',
+            onPressed: remote.listState == ConfigLoad.loading
+                ? null
+                : remote.load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: remote.load,
+          child: PageList(
+            children: [
+              const Note(
+                'A Remote Agent is an agent that runs elsewhere. Butter calls it for you over A2A or OpenCode HTTP, or hands its work to a worker connected through a daemon runtime.',
+              ),
+              CellGroup(
+                children: [
+                  Cell(
+                    key: const Key('add-remote'),
+                    icon: Icons.add,
+                    title: 'Add Remote Agent',
+                    enabled: !remote.writing,
+                    onTap: remote.writing
+                        ? null
+                        : () => openManagementPage(
+                            context,
+                            client,
+                            RemoteAgentFormPage(client: client),
+                          ),
+                  ),
+                ],
+              ),
+              if (remote.listState == ConfigLoad.loading) const LoadingLine(),
+              if (remote.listState == ConfigLoad.failed)
+                ErrorLine(
                   remote.listError ?? 'Remote Agents could not be loaded.',
                   key: const Key('remote-list-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              if (remote.listState == ConfigLoad.ready && remote.items.isEmpty)
+                const EmptyNote(
+                  'No Remote Agents yet',
+                  text: 'Add one to let Agents here call it.',
+                ),
+              CellGroup(
+                title: 'Agents',
+                children: [
+                  for (final agent in remote.items)
+                    _tile(context, remote, agent),
+                ],
               ),
-            if (remote.listState == ConfigLoad.ready &&
-                remote.items.isEmpty) ...[
-              const SizedBox(height: 24),
-              Text(
-                'No Remote Agents yet',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Text('Add one to let Agents here call it.'),
             ],
-            for (final agent in remote.items)
-              ListTile(
-                key: Key('remote-${agent.id}'),
-                isThreeLine: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(agent.name),
-                subtitle: Text(
-                  [
-                    if (agent.url.isNotEmpty) agent.url,
-                    remoteProtocolLabel(agent.protocol),
-                    if (remote.referenceProblem(agent) case final problem?)
-                      'Problem: $problem',
-                    remoteProbeSummary(remote.probes[agent.id]),
-                  ].join('\n'),
-                ),
-                trailing: IconButton(
-                  tooltip: 'Probe ${agent.name}',
-                  icon: const Icon(Icons.network_check),
-                  onPressed:
-                      remote.probes[agent.id]?.kind == RemoteProbeKind.probing
-                      ? null
-                      : () => remote.probe(agent.id),
-                ),
-                onTap: () => openManagementPage(
-                  context,
-                  client,
-                  RemoteAgentDetailPage(client: client, id: agent.id),
-                ),
-              ),
-          ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    RemoteAgentController remote,
+    RemoteAgent agent,
+  ) {
+    final probe = remote.probes[agent.id];
+    final problem = remote.referenceProblem(agent);
+    return Cell(
+      key: Key('remote-${agent.id}'),
+      tone: problem != null ? Tone.danger : remoteProbeTone(probe),
+      title: agent.name,
+      subtitle: [
+        if (problem != null) 'Problem: $problem',
+        remoteProbeSummary(probe),
+        remoteProtocolLabel(agent.protocol),
+        if (agent.url.isNotEmpty) agent.url,
+      ].join('\n'),
+      subtitleLines: 20,
+      trailing: IconButton(
+        tooltip: 'Probe ${agent.name}',
+        icon: const Icon(Icons.network_check),
+        onPressed: probe?.kind == RemoteProbeKind.probing
+            ? null
+            : () => remote.probe(agent.id),
+      ),
+      onTap: () => openManagementPage(
+        context,
+        client,
+        RemoteAgentDetailPage(client: client, id: agent.id),
       ),
     );
   }
@@ -192,167 +196,185 @@ class _RemoteAgentDetailPageState extends State<RemoteAgentDetailPage> {
   Widget build(BuildContext context) {
     final remote = widget.client.remoteAgents;
     if (remote == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: remote,
-      title: 'Remote Agent',
-      child: ListenableBuilder(
-        listenable: remote,
-        builder: (context, _) {
-          final agent = remote.item?.id == widget.id ? remote.item : null;
-          if (agent == null) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (remote.itemState == ConfigLoad.loading)
-                  const LinearProgressIndicator(semanticsLabel: 'Loading'),
-                if (remote.itemError != null)
-                  Text(
-                    remote.itemError!,
-                    key: const Key('remote-detail-error'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                TextButton(
-                  onPressed: remote.itemState == ConfigLoad.loading
-                      ? null
-                      : () => remote.loadItem(widget.id),
-                  child: const Text('Load Remote Agent'),
-                ),
-              ],
-            );
-          }
-          final probe = remote.probes[agent.id];
-          final editable = remoteAgentEditable(agent);
-          final busy = remote.writing;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              SelectableText(
-                agent.name,
-                style: Theme.of(context).textTheme.headlineSmall,
+    return ListenableBuilder(
+      listenable: remote,
+      builder: (context, _) {
+        final agent = remote.item?.id == widget.id ? remote.item : null;
+        final loading = remote.itemState == ConfigLoad.loading;
+        return ConfigScaffold(
+          controller: remote,
+          title: 'Remote Agent',
+          actions: [
+            if (agent != null)
+              IconButton(
+                key: const Key('refresh-remote-item'),
+                tooltip: 'Refresh',
+                onPressed: loading ? null : () => remote.loadItem(agent.id),
+                icon: const Icon(Icons.refresh),
               ),
-              if (agent.url.isNotEmpty) SelectableText(agent.url),
-              SelectableText('ID: ${agent.id}'),
-              Text(remoteProtocolLabel(agent.protocol)),
-              if (agent.protocol ==
-                  RemoteAgentProtocol.REMOTE_AGENT_PROTOCOL_OPENCODE_HTTP) ...[
-                Text(
-                  agent.opencodeAgent.isEmpty
-                      ? 'OpenCode agent: the server default'
-                      : 'OpenCode agent: ${agent.opencodeAgent}',
-                ),
-                Text(
-                  agent.opencodeModel.isEmpty
-                      ? 'Model: the server default'
-                      : 'Model: ${agent.opencodeModel}',
-                ),
-                Text(
-                  agent.password.isEmpty
-                      ? 'Basic authentication: none'
-                      : 'Basic authentication: ${agent.username.isEmpty ? 'default username' : agent.username} · password set (hidden)',
-                  key: const Key('remote-auth'),
-                ),
-              ],
-              if (isDaemonAgent(agent)) ...[
-                Text(
-                  'Daemon runtime: ${remote.runtimeOf(agent.daemonRuntimeId)?.name.isNotEmpty == true ? '${remote.runtimeOf(agent.daemonRuntimeId)!.name} (${agent.daemonRuntimeId})' : agent.daemonRuntimeId}',
-                  key: const Key('remote-daemon-runtime'),
-                ),
-                Text('Executor: ${agent.acpRuntime}'),
-                Text(
-                  _workerLine(remote, agent.daemonRuntimeId),
-                  key: const Key('remote-daemon-worker'),
-                ),
-                if (remote.referenceProblem(agent) case final problem?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      problem,
-                      key: const Key('remote-reference-problem'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+          ],
+          child: agent == null
+              ? PageList(
+                  children: [
+                    if (loading) const LoadingLine(),
+                    if (remote.itemError != null)
+                      ErrorLine(
+                        remote.itemError!,
+                        key: const Key('remote-detail-error'),
                       ),
+                    TextButton(
+                      onPressed: loading
+                          ? null
+                          : () => remote.loadItem(widget.id),
+                      child: const Text('Load Remote Agent'),
                     ),
+                  ],
+                )
+              : _detail(context, remote, agent),
+        );
+      },
+    );
+  }
+
+  Widget _detail(
+    BuildContext context,
+    RemoteAgentController remote,
+    RemoteAgent agent,
+  ) {
+    final probe = remote.probes[agent.id];
+    final probing = probe?.kind == RemoteProbeKind.probing;
+    final editable = remoteAgentEditable(agent);
+    final busy = remote.writing;
+    final deletable = !busy && !remote.unconfirmed;
+    final runtimeName = remote.runtimeOf(agent.daemonRuntimeId)?.name ?? '';
+    return PageList(
+      children: [
+        DetailHeader(
+          title: agent.name,
+          status: remoteProbeSummary(probe),
+          statusKey: const Key('remote-probe'),
+          tone: remoteProbeTone(probe),
+        ),
+        if (remote.referenceProblem(agent) case final problem?)
+          ErrorLine(problem, key: const Key('remote-reference-problem')),
+        if (!editable)
+          const Note(
+            'This protocol is not supported by this app, so it is read-only here.',
+          ),
+        if (editable) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            key: const Key('edit-remote'),
+            onPressed: busy
+                ? null
+                : () => openManagementPage(
+                    context,
+                    widget.client,
+                    RemoteAgentFormPage(client: widget.client, base: agent),
                   ),
-              ],
-              if (!editable && !isDaemonAgent(agent))
-                const Text(
-                  'This protocol is not supported by this app, so it is read-only here.',
-                ),
-              const SizedBox(height: 12),
-              Text(
-                remoteProbeSummary(probe),
-                key: const Key('remote-probe'),
-                style: _probeIsProblem(probe)
-                    ? TextStyle(color: Theme.of(context).colorScheme.error)
-                    : null,
+            icon: const Icon(Icons.edit),
+            label: const Text('Edit'),
+          ),
+        ],
+        CellGroup(
+          title: 'Connection',
+          children: [
+            if (agent.url.isNotEmpty)
+              FactCell('Address', agent.url, mono: true),
+            FactCell('ID', agent.id, mono: true),
+            FactCell('Protocol', remoteProtocolLabel(agent.protocol)),
+          ],
+        ),
+        if (agent.protocol ==
+            RemoteAgentProtocol.REMOTE_AGENT_PROTOCOL_OPENCODE_HTTP)
+          CellGroup(
+            title: 'OpenCode',
+            children: [
+              FactCell(
+                'OpenCode agent',
+                agent.opencodeAgent.isEmpty
+                    ? 'The server default'
+                    : agent.opencodeAgent,
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                children: [
-                  OutlinedButton.icon(
-                    key: const Key('probe-remote'),
-                    onPressed: probe?.kind == RemoteProbeKind.probing
-                        ? null
-                        : () => remote.probe(agent.id),
-                    icon: const Icon(Icons.network_check),
-                    label: const Text('Probe'),
-                  ),
-                  if (editable)
-                    FilledButton.icon(
-                      key: const Key('edit-remote'),
-                      onPressed: busy
-                          ? null
-                          : () => openManagementPage(
-                              context,
-                              widget.client,
-                              RemoteAgentFormPage(
-                                client: widget.client,
-                                base: agent,
-                              ),
-                            ),
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Edit'),
-                    ),
-                  TextButton.icon(
-                    key: const Key('refresh-remote-item'),
-                    onPressed: remote.itemState == ConfigLoad.loading
-                        ? null
-                        : () => remote.loadItem(agent.id),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                  if (editable)
-                    TextButton.icon(
-                      key: const Key('delete-remote'),
-                      onPressed: busy || remote.unconfirmed
-                          ? null
-                          : () => _delete(remote, agent),
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Delete'),
-                    ),
-                ],
+              FactCell(
+                'Model',
+                agent.opencodeModel.isEmpty
+                    ? 'The server default'
+                    : agent.opencodeModel,
+              ),
+              FactCell(
+                'Basic authentication',
+                agent.password.isEmpty
+                    ? 'None'
+                    : '${agent.username.isEmpty ? 'default username' : agent.username} · password set (hidden)',
+                key: const Key('remote-auth'),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        if (isDaemonAgent(agent))
+          CellGroup(
+            title: 'Daemon',
+            children: [
+              FactCell(
+                'Daemon runtime',
+                runtimeName.isNotEmpty
+                    ? '$runtimeName (${agent.daemonRuntimeId})'
+                    : agent.daemonRuntimeId.isEmpty
+                    ? 'Not set'
+                    : agent.daemonRuntimeId,
+                key: const Key('remote-daemon-runtime'),
+              ),
+              FactCell(
+                'Executor',
+                agent.acpRuntime.isEmpty ? 'Not set' : agent.acpRuntime,
+              ),
+              FactCell(
+                'Worker',
+                _workerLine(remote, agent.daemonRuntimeId),
+                key: const Key('remote-daemon-worker'),
+              ),
+            ],
+          ),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('probe-remote'),
+              icon: Icons.network_check,
+              title: 'Probe',
+              chevron: false,
+              enabled: !probing,
+              onTap: probing ? null : () => remote.probe(agent.id),
+            ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            if (editable)
+              Cell(
+                key: const Key('delete-remote'),
+                icon: Icons.delete_outline,
+                title: 'Delete',
+                danger: true,
+                enabled: deletable,
+                onTap: deletable ? () => _delete(remote, agent) : null,
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 /// Whether a worker is connected for the runtime, from the last read.
 String _workerLine(RemoteAgentController remote, String runtimeId) {
-  if (remote.online == null) return 'Worker: not checked';
+  if (remote.online == null) return 'Not checked';
   final w = remote.online!
       .where((w) => w.daemonRuntimeId == runtimeId)
       .firstOrNull;
   if (w == null) {
-    return 'Worker: not connected. Runs fail until a worker connects.';
+    return 'Not connected. Runs fail until a worker connects.';
   }
-  return 'Worker: connected${w.name.isEmpty ? '' : ' (${w.name})'}';
+  return 'Connected${w.name.isEmpty ? '' : ' (${w.name})'}';
 }
 
 class RemoteAgentFormPage extends StatefulWidget {
@@ -426,9 +448,9 @@ class _RemoteAgentFormPageState extends State<RemoteAgentFormPage> {
     final runtimes = remote.runtimes ?? const <DaemonRuntime>[];
     final known = runtimes.any((r) => r.id == d.daemonRuntimeId);
     return [
-      const SizedBox(height: 12),
+      const SectionTitle('Runtime'),
       if (remote.runtimeState == ConfigLoad.loading && remote.runtimes == null)
-        const LinearProgressIndicator(semanticsLabel: 'Loading runtimes'),
+        const LoadingLine(label: 'Loading runtimes'),
       if (remote.runtimeState == ConfigLoad.failed) ...[
         ErrorLine(remote.runtimeError ?? 'Runtimes could not be loaded.'),
         TextButton(
@@ -436,6 +458,7 @@ class _RemoteAgentFormPageState extends State<RemoteAgentFormPage> {
           onPressed: remote.loadRuntimes,
           child: const Text('Load runtimes again'),
         ),
+        const SizedBox(height: 8),
       ],
       DropdownButtonFormField<String>(
         key: const Key('remote-daemon-runtime-field'),
@@ -473,15 +496,12 @@ class _RemoteAgentFormPageState extends State<RemoteAgentFormPage> {
             : (v) => _change(() => d.daemonRuntimeId = v ?? ''),
       ),
       if (d.daemonRuntimeId.isNotEmpty && remote.runtimes != null && !known)
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text(
-            'This runtime does not exist in this Workspace. Choose another one before saving.',
-            key: Key('remote-runtime-missing'),
-          ),
+        const Note(
+          'This runtime does not exist in this Workspace. Choose another one before saving.',
+          key: Key('remote-runtime-missing'),
+          tone: Tone.attention,
         ),
-      const SizedBox(height: 12),
-      Text('Executor', style: Theme.of(context).textTheme.titleSmall),
+      const SectionTitle('Executor'),
       SegmentedButton<String>(
         key: const Key('remote-executor'),
         emptySelectionAllowed: true,
@@ -519,40 +539,40 @@ class _RemoteAgentFormPageState extends State<RemoteAgentFormPage> {
             child: Form(
               key: _form,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (d.isCreate)
-                      TextFormField(
-                        key: const Key('remote-id'),
-                        initialValue: d.id,
-                        enabled: !locked,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'ID',
-                          helperText:
-                              'Agents refer to it by this ID. It cannot be changed later.',
-                          helperMaxLines: 2,
+                    if (!d.isCreate)
+                      CellGroup(children: [FactCell('ID', d.id, mono: true)]),
+                    FieldGroup(
+                      children: [
+                        if (d.isCreate)
+                          TextFormField(
+                            key: const Key('remote-id'),
+                            initialValue: d.id,
+                            enabled: !locked,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'ID',
+                              helperText:
+                                  'Agents refer to it by this ID. It cannot be changed later.',
+                              helperMaxLines: 2,
+                            ),
+                            validator: (_) => d.validateId(),
+                            onChanged: (v) => _change(() => d.id = v),
+                          ),
+                        TextFormField(
+                          key: const Key('remote-name'),
+                          initialValue: d.name,
+                          enabled: !locked,
+                          decoration: const InputDecoration(labelText: 'Name'),
+                          validator: (_) => d.validateName(),
+                          onChanged: (v) => _change(() => d.name = v),
                         ),
-                        validator: (_) => d.validateId(),
-                        onChanged: (v) => _change(() => d.id = v),
-                      )
-                    else
-                      SelectableText('ID: ${d.id}'),
-                    TextFormField(
-                      key: const Key('remote-name'),
-                      initialValue: d.name,
-                      enabled: !locked,
-                      decoration: const InputDecoration(labelText: 'Name'),
-                      validator: (_) => d.validateName(),
-                      onChanged: (v) => _change(() => d.name = v),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Protocol',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+                    const SectionTitle('Protocol'),
                     SegmentedButton<RemoteKind>(
                       key: const Key('remote-kind'),
                       segments: const [
@@ -588,97 +608,110 @@ class _RemoteAgentFormPageState extends State<RemoteAgentFormPage> {
                         widget.base!.protocol ==
                             RemoteAgentProtocol
                                 .REMOTE_AGENT_PROTOCOL_OPENCODE_HTTP)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 4),
-                        child: Text(
-                          'Saving as A2A removes the OpenCode agent, model, username and password.',
-                        ),
+                      const Note(
+                        'Saving as A2A removes the OpenCode agent, model, username and password.',
+                        tone: Tone.attention,
                       ),
                     if (d.kind == RemoteKind.daemon)
                       ..._daemonFields(remote, d, locked)
                     else
-                      TextFormField(
-                        key: const Key('remote-url'),
-                        initialValue: d.url,
-                        enabled: !locked,
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        decoration: InputDecoration(
-                          labelText: d.kind == RemoteKind.a2a
-                              ? 'Agent URL'
-                              : 'OpenCode server URL',
-                          helperText: d.kind == RemoteKind.a2a
-                              ? 'The agent\'s base URL; Butter reads its agent card from /.well-known/agent.json.'
-                              : 'Where `opencode serve` listens. The Butter server connects to it.',
-                          helperMaxLines: 3,
-                        ),
-                        validator: (_) => d.validateUrl(),
-                        onChanged: (v) => _change(() => d.url = v),
+                      FieldGroup(
+                        title: 'Connection',
+                        children: [
+                          TextFormField(
+                            key: const Key('remote-url'),
+                            initialValue: d.url,
+                            enabled: !locked,
+                            keyboardType: TextInputType.url,
+                            autocorrect: false,
+                            decoration: InputDecoration(
+                              labelText: d.kind == RemoteKind.a2a
+                                  ? 'Agent URL'
+                                  : 'OpenCode server URL',
+                              helperText: d.kind == RemoteKind.a2a
+                                  ? 'The agent\'s base URL; Butter reads its agent card from /.well-known/agent.json.'
+                                  : 'Where `opencode serve` listens. The Butter server connects to it.',
+                              helperMaxLines: 3,
+                            ),
+                            validator: (_) => d.validateUrl(),
+                            onChanged: (v) => _change(() => d.url = v),
+                          ),
+                        ],
                       ),
                     if (d.kind == RemoteKind.opencode) ...[
-                      TextFormField(
-                        key: const Key('remote-opencode-agent'),
-                        initialValue: d.opencodeAgent,
-                        enabled: !locked,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'OpenCode agent (optional)',
-                          helperText: 'Empty uses the server\'s default agent.',
-                        ),
-                        onChanged: (v) => _change(() => d.opencodeAgent = v),
+                      FieldGroup(
+                        title: 'OpenCode',
+                        children: [
+                          TextFormField(
+                            key: const Key('remote-opencode-agent'),
+                            initialValue: d.opencodeAgent,
+                            enabled: !locked,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'OpenCode agent (optional)',
+                              helperText:
+                                  'Empty uses the server\'s default agent.',
+                            ),
+                            onChanged: (v) =>
+                                _change(() => d.opencodeAgent = v),
+                          ),
+                          TextFormField(
+                            key: const Key('remote-opencode-model'),
+                            initialValue: d.opencodeModel,
+                            enabled: !locked,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'Model (optional)',
+                              helperText:
+                                  'e.g. anthropic/claude-3-5-sonnet. Empty uses the server\'s model.',
+                              helperMaxLines: 2,
+                            ),
+                            onChanged: (v) =>
+                                _change(() => d.opencodeModel = v),
+                          ),
+                        ],
                       ),
-                      TextFormField(
-                        key: const Key('remote-opencode-model'),
-                        initialValue: d.opencodeModel,
-                        enabled: !locked,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'Model (optional)',
-                          helperText:
-                              'e.g. anthropic/claude-3-5-sonnet. Empty uses the server\'s model.',
-                          helperMaxLines: 2,
-                        ),
-                        onChanged: (v) => _change(() => d.opencodeModel = v),
-                      ),
-                      TextFormField(
-                        key: const Key('remote-username'),
-                        initialValue: d.username,
-                        enabled: !locked,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'Username (optional)',
-                          helperText:
-                              'With a password and no username, OpenCode uses "opencode".',
-                          helperMaxLines: 2,
-                        ),
-                        onChanged: (v) => _change(() => d.username = v),
-                      ),
-                      const SizedBox(height: 8),
-                      SecretField(
-                        label: 'Password',
-                        stored: d.hasStoredPassword,
-                        edit: d.passwordEdit,
-                        value: d.newPassword,
-                        generation: _secretGeneration,
-                        enabled: !locked,
-                        error: d.validatePassword(),
-                        onEdit: (e) => _change(() => d.passwordEdit = e),
-                        onValue: (v) => _change(() => d.newPassword = v),
+                      FieldGroup(
+                        title: 'Sign-in',
+                        children: [
+                          TextFormField(
+                            key: const Key('remote-username'),
+                            initialValue: d.username,
+                            enabled: !locked,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'Username (optional)',
+                              helperText:
+                                  'With a password and no username, OpenCode uses "opencode".',
+                              helperMaxLines: 2,
+                            ),
+                            onChanged: (v) => _change(() => d.username = v),
+                          ),
+                          SecretField(
+                            label: 'Password',
+                            stored: d.hasStoredPassword,
+                            edit: d.passwordEdit,
+                            value: d.newPassword,
+                            generation: _secretGeneration,
+                            enabled: !locked,
+                            error: d.validatePassword(),
+                            onEdit: (e) => _change(() => d.passwordEdit = e),
+                            onValue: (v) => _change(() => d.newPassword = v),
+                          ),
+                        ],
                       ),
                       if (d.sendsCredentialsInClear)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            'This URL is plain http: the password would be sent unencrypted.',
-                            key: Key('remote-cleartext-warning'),
-                          ),
+                        const Note(
+                          'This URL is plain http: the password would be sent unencrypted.',
+                          key: Key('remote-cleartext-warning'),
+                          tone: Tone.attention,
                         ),
                     ],
                     if (_problem != null) ...[
                       const SizedBox(height: 8),
                       ErrorLine(_problem!),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     FilledButton(
                       key: const Key('save-remote'),
                       onPressed: locked || remote.unconfirmed
@@ -687,7 +720,7 @@ class _RemoteAgentFormPageState extends State<RemoteAgentFormPage> {
                       child: Text(_saved ? 'Saved' : 'Save Remote Agent'),
                     ),
                     if (remote.unconfirmed)
-                      const Text(
+                      const Note(
                         'Leave this form and refresh the Remote Agent to reconcile the outcome before saving again.',
                       ),
                   ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'cells.dart';
 import 'config_resource_controller.dart';
 import 'url_validation.dart';
 
@@ -11,44 +12,42 @@ class ConfigScaffold extends StatelessWidget {
     required this.controller,
     required this.title,
     required this.child,
+    this.actions,
   });
   final ConfigResourceController controller;
   final String title;
+  final List<Widget>? actions;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: actions),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             if (controller.writing)
               const LinearProgressIndicator(semanticsLabel: 'Saving'),
             if (controller.writeNotice != null)
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: Note(
                     controller.writeNotice!,
                     key: const Key('config-write-notice'),
+                    tone: Tone.attention,
                   ),
                 ),
               ),
             if (controller.writeError != null)
               Padding(
-                padding: const EdgeInsets.all(12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    controller.writeError!,
-                    key: const Key('config-write-error'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ErrorLine(
+                  controller.writeError!,
+                  key: const Key('config-write-error'),
                 ),
               ),
             Expanded(child: child),
@@ -64,13 +63,8 @@ class ErrorLine extends StatelessWidget {
   const ErrorLine(this.text, {super.key});
   final String text;
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Text(
-      text,
-      style: TextStyle(color: Theme.of(context).colorScheme.error),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Semantics(liveRegion: true, child: Note(text, tone: Tone.danger));
 }
 
 /// Keep, replace or clear one stored credential. A stored value is never
@@ -119,7 +113,7 @@ class SecretField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: Theme.of(context).textTheme.titleSmall),
-        Text(
+        Note(
           !stored
               ? 'No value is stored.'
               : uncertain
@@ -138,8 +132,9 @@ class SecretField extends StatelessWidget {
           onSelectionChanged: enabled ? (s) => onEdit(s.first) : null,
         ),
         if (edit == SecretEdit.replace)
-          KeyedSubtree(
+          Padding(
             key: ValueKey(generation),
+            padding: const EdgeInsets.only(top: 12),
             child: TextFormField(
               key: Key('secret-value-$label'),
               initialValue: value,
@@ -153,7 +148,10 @@ class SecretField extends StatelessWidget {
             ),
           ),
         if (edit == SecretEdit.clear)
-          const Text('The stored value will be removed when you save.'),
+          const Note(
+            'The stored value will be removed when you save.',
+            tone: Tone.attention,
+          ),
         if (error != null) ErrorLine(error!),
       ],
     );

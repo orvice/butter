@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../core/motion.dart';
 import 'agent_avatar.dart';
 import 'chat_model.dart';
-import 'chat_motion.dart';
 
 /// How much of a tool's arguments and result is drawn. The full text stays in
 /// the message; a very long result must not stall scrolling.

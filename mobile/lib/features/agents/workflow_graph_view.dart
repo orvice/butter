@@ -42,6 +42,11 @@ const _columnGap = 56.0;
 const _rowGap = 20.0;
 const _pad = 12.0;
 
+/// A node has a fixed size, so its words grow only as far as they fit. The
+/// same names are below the graph as text of any size.
+TextScaler _scaler(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+
 /// The graph, auto-laid-out in columns by distance from START. It reads the
 /// same [WorkflowConfig] the editor changes; there is no separate layout
 /// model to keep in step. Nodes are real buttons so the graph is operable
@@ -146,6 +151,7 @@ class WorkflowGraphView extends StatelessWidget {
                   child: Center(
                     child: Text(
                       startNodeName,
+                      textScaler: _scaler(context),
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
@@ -178,7 +184,8 @@ class _GraphNode extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final name = node.name.isEmpty ? '(unnamed)' : node.name;
     return Semantics(
       button: onTap != null,
@@ -190,7 +197,7 @@ class _GraphNode extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: problem ? scheme.error : scheme.outlineVariant,
+            color: problem ? scheme.error : scheme.outline,
             width: problem ? 2 : 1,
           ),
         ),
@@ -204,7 +211,7 @@ class _GraphNode extends StatelessWidget {
                 Icon(
                   problem ? Icons.error_outline : workflowKindIcon(node),
                   size: 20,
-                  color: problem ? scheme.error : null,
+                  color: problem ? scheme.error : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -212,12 +219,19 @@ class _GraphNode extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: _scaler(context),
+                        style: theme.textTheme.titleSmall,
+                      ),
                       Text(
                         workflowKindLabel(node),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
+                        textScaler: _scaler(context),
+                        style: theme.textTheme.labelSmall,
                       ),
                     ],
                   ),

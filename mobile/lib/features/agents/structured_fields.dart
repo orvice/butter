@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cells.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 
 /// Ordered references to independent resources, never embedded Agents or
@@ -36,51 +37,55 @@ class ChildAgentFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        Text(
-          'Ordered child Agents',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const Text(
+        const SectionTitle('Ordered child Agents'),
+        const Note(
           'One parent per child; cycles and incompatible relationships are rejected by the server.',
         ),
+        const SizedBox(height: 8),
         for (var i = 0; i < children.length; i++)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${i + 1}. ${children[i]}'),
-                  Wrap(
-                    children: [
-                      IconButton(
-                        tooltip: 'Move ${children[i]} up',
-                        icon: const Icon(Icons.arrow_upward),
-                        onPressed: enabled && i > 0
-                            ? () => move(i, i - 1)
-                            : null,
-                      ),
-                      IconButton(
-                        tooltip: 'Move ${children[i]} down',
-                        icon: const Icon(Icons.arrow_downward),
-                        onPressed: enabled && i < children.length - 1
-                            ? () => move(i, i + 1)
-                            : null,
-                      ),
-                      IconButton(
-                        tooltip: 'Remove child ${children[i]}',
-                        icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: enabled
-                            ? () {
-                                children.removeAt(i);
-                                onChanged();
-                              }
-                            : null,
-                      ),
-                    ],
-                  ),
-                ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${i + 1}. ${children[i]}',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Move ${children[i]} up',
+                          icon: const Icon(Icons.arrow_upward),
+                          onPressed: enabled && i > 0
+                              ? () => move(i, i - 1)
+                              : null,
+                        ),
+                        IconButton(
+                          tooltip: 'Move ${children[i]} down',
+                          icon: const Icon(Icons.arrow_downward),
+                          onPressed: enabled && i < children.length - 1
+                              ? () => move(i, i + 1)
+                              : null,
+                        ),
+                      ],
+                    ),
+                    removeButton(
+                      'Remove child ${children[i]}',
+                      enabled
+                          ? () {
+                              children.removeAt(i);
+                              onChanged();
+                            }
+                          : null,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -113,6 +118,20 @@ class ChildAgentFields extends StatelessWidget {
     );
   }
 }
+
+/// Takes one entry of a list away, at the end of its card.
+Widget removeButton(String label, VoidCallback? onPressed, {Key? key}) => Align(
+  alignment: Alignment.centerLeft,
+  child: TextButton.icon(
+    key: key,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+    ),
+    onPressed: onPressed,
+    icon: const Icon(Icons.remove_circle_outline),
+    label: Text(label),
+  ),
+);
 
 class StringMapFields extends StatefulWidget {
   const StringMapFields({
@@ -165,63 +184,70 @@ class _StringMapFieldsState extends State<StringMapFields> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: 16),
-      Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
+      SectionTitle(widget.title),
       for (final row in _rows)
-        Card(
+        Padding(
           key: ObjectKey(row),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              children: [
-                TextFormField(
-                  controller: row.key,
-                  enabled: widget.enabled,
-                  decoration: InputDecoration(labelText: '${widget.title} key'),
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'Enter a key.'
-                      : _rows.where((r) => r.key.text == value).length > 1
-                      ? 'Keys must be unique.'
-                      : null,
-                  onChanged: (_) => _sync(),
-                ),
-                TextFormField(
-                  controller: row.value,
-                  enabled: widget.enabled,
-                  decoration: InputDecoration(
-                    labelText: '${widget.title} value',
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(
+                spacing: 12,
+                children: [
+                  TextFormField(
+                    controller: row.key,
+                    enabled: widget.enabled,
+                    decoration: InputDecoration(
+                      labelText: '${widget.title} key',
+                    ),
+                    validator: (value) => value == null || value.isEmpty
+                        ? 'Enter a key.'
+                        : _rows.where((r) => r.key.text == value).length > 1
+                        ? 'Keys must be unique.'
+                        : null,
+                    onChanged: (_) => _sync(),
                   ),
-                  onChanged: (_) => _sync(),
-                ),
-                TextButton.icon(
-                  onPressed: widget.enabled
-                      ? () {
-                          setState(() {
-                            _rows.remove(row);
-                          });
-                          // Controllers may still be attached until this frame completes.
-                          WidgetsBinding.instance.addPostFrameCallback(
-                            (_) => row.dispose(),
-                          );
-                          _sync();
-                        }
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                  label: Text('Remove ${widget.title} entry'),
-                ),
-              ],
+                  TextFormField(
+                    controller: row.value,
+                    enabled: widget.enabled,
+                    decoration: InputDecoration(
+                      labelText: '${widget.title} value',
+                    ),
+                    onChanged: (_) => _sync(),
+                  ),
+                  removeButton(
+                    'Remove ${widget.title} entry',
+                    widget.enabled
+                        ? () {
+                            setState(() {
+                              _rows.remove(row);
+                            });
+                            // Controllers may still be attached until this frame completes.
+                            WidgetsBinding.instance.addPostFrameCallback(
+                              (_) => row.dispose(),
+                            );
+                            _sync();
+                          }
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      TextButton.icon(
-        onPressed: widget.enabled
-            ? () {
-                setState(() => _rows.add(_MapRow('', '')));
-                _sync();
-              }
-            : null,
-        icon: const Icon(Icons.add),
-        label: Text('Add ${widget.title} entry'),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: widget.enabled
+              ? () {
+                  setState(() => _rows.add(_MapRow('', '')));
+                  _sync();
+                }
+              : null,
+          icon: const Icon(Icons.add),
+          label: Text('Add ${widget.title} entry'),
+        ),
       ),
     ],
   );

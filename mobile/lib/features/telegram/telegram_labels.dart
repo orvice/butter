@@ -1,3 +1,4 @@
+import '../../core/cells.dart';
 import '../../gen/agents/v1/telegram.pb.dart';
 
 String receiveModeLabel(TelegramReceiveMode mode) => switch (mode) {
@@ -66,3 +67,43 @@ String formatAddress(TelegramDestination d) {
       ? 'chat ${d.chatId} · no topic'
       : 'chat ${d.chatId} · topic $thread';
 }
+
+/// What an update's state asks of a person: FAILED_UNCERTAIN means that the
+/// Agent may have run, so somebody has to look.
+Tone processingStatusTone(TelegramProcessingStatus status) => switch (status) {
+  TelegramProcessingStatus.TELEGRAM_PROCESSING_STATUS_SUCCEEDED => Tone.success,
+  TelegramProcessingStatus.TELEGRAM_PROCESSING_STATUS_FAILED => Tone.danger,
+  TelegramProcessingStatus.TELEGRAM_PROCESSING_STATUS_FAILED_UNCERTAIN =>
+    Tone.attention,
+  TelegramProcessingStatus.TELEGRAM_PROCESSING_STATUS_RECEIVED ||
+  TelegramProcessingStatus.TELEGRAM_PROCESSING_STATUS_PROCESSING ||
+  TelegramProcessingStatus.TELEGRAM_PROCESSING_STATUS_READY_TO_DELIVER =>
+    Tone.running,
+  _ => Tone.off,
+};
+
+Tone? webhookStateTone(TelegramWebhookState state) => switch (state) {
+  TelegramWebhookState.TELEGRAM_WEBHOOK_STATE_REGISTERED => Tone.success,
+  TelegramWebhookState.TELEGRAM_WEBHOOK_STATE_PENDING => Tone.running,
+  TelegramWebhookState.TELEGRAM_WEBHOOK_STATE_FAILED => Tone.danger,
+  _ => null,
+};
+
+/// A channel's token and what it is switched on for, in words.
+String channelStateLabel(TelegramChannel ch) =>
+    '${credentialStateLabel(ch.credentialState)} · ${ch.inboundEnabled && ch.outboundEnabled
+        ? 'receives and sends'
+        : ch.inboundEnabled
+        ? 'only receives'
+        : ch.outboundEnabled
+        ? 'only sends'
+        : 'switched off'}';
+
+Tone channelStateTone(TelegramChannel ch) => switch (ch.credentialState) {
+  TelegramCredentialState.TELEGRAM_CREDENTIAL_STATE_INVALID => Tone.danger,
+  TelegramCredentialState.TELEGRAM_CREDENTIAL_STATE_MISSING => Tone.attention,
+  TelegramCredentialState.TELEGRAM_CREDENTIAL_STATE_VALID
+      when ch.inboundEnabled || ch.outboundEnabled =>
+    Tone.success,
+  _ => Tone.off,
+};

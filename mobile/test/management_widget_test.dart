@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:butter_mobile/app/butter_app.dart';
 import 'package:butter_mobile/app/client_context.dart';
+import 'package:butter_mobile/core/cells.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,6 +22,12 @@ Future<void> tapRequest(
   });
   expect(client.busy, isFalse);
 }
+
+/// The value on a detail page under [label].
+Finder fact(String label, String value) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is FactCell && w.label == label),
+  matching: find.text(value),
+);
 
 void main() {
   testWidgets('managing Alpha then Beta opens Beta on the first tap', (
@@ -42,12 +49,12 @@ void main() {
     await tester.pumpAndSettle();
     await tapRequest(tester, client, find.byTooltip('Manage Alpha'));
     await tester.pumpAndSettle();
-    expect(find.text('ID: alpha'), findsOneWidget);
+    expect(fact('ID', 'alpha'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tapRequest(tester, client, find.byTooltip('Manage Beta'));
     await tester.pumpAndSettle();
-    expect(find.text('ID: beta'), findsOneWidget);
+    expect(fact('ID', 'beta'), findsOneWidget);
   });
 
   testWidgets(
@@ -146,7 +153,10 @@ void main() {
       await tapRequest(tester, client, find.text('Confirm'));
       await tester.pumpAndSettle();
       expect(find.text('bob'), findsOneWidget);
-      await tester.ensureVisible(find.text('Remove bob'));
+      await tester.ensureVisible(find.byTooltip('Actions for bob'));
+      await tapRequest(tester, client, find.byTooltip('Actions for bob'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change role for bob'), findsOneWidget);
       await tapRequest(tester, client, find.text('Remove bob'));
       await tester.pumpAndSettle();
       await tapRequest(tester, client, find.text('Remove member'));
@@ -200,7 +210,7 @@ void main() {
       }
       await tester.tap(find.byTooltip('My profile'));
       await tester.pumpAndSettle();
-      expect(find.text('Username: alice'), findsOneWidget);
+      expect(fact('Username', 'alice'), findsOneWidget);
       expect(find.text('Create user'), findsNothing);
       await tester.scrollUntilVisible(
         find.widgetWithText(TextFormField, 'Display name'),

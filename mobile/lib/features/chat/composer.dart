@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import 'chat_controller.dart';
 import 'chat_model.dart';
-import 'chat_motion.dart';
 import 'run_request.dart';
 
 /// What the open thread is doing, in a few words; null when it only waits for
@@ -130,7 +130,12 @@ class Composer extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
                 hintMaxLines: 1,
+                // The card is the field: none of what the theme draws around one.
+                filled: false,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
               ),

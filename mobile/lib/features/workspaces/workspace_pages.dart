@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/workspace.pb.dart';
 
@@ -38,148 +39,168 @@ class WorkspaceDetailPage extends StatefulWidget {
 }
 
 class _WorkspaceDetailPageState extends State<WorkspaceDetailPage> {
+  Future<void> _deleteWorkspace(Workspace space) async {
+    final confirmed = await confirmChange(
+      context,
+      'Delete ${space.name}?',
+      'Deletes everything in this Workspace for all its members: agents, conversations, skills, files, automations, channels, connections and API tokens. It takes effect at once and cannot be undone. A lost reply does not mean nothing was deleted.',
+      action: 'Delete Workspace',
+    );
+    if (!confirmed || !mounted) return;
+    if (await widget.client.deleteWorkspace() && mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _removeMember(Workspace space, WorkspaceMember member) async {
+    final client = widget.client;
+    final confirmed = await confirmChange(
+      context,
+      'Remove ${member.userId}?',
+      'Removes access to ${space.name}.${member.userId == client.user?.id ? ' You will lose access yourself.' : ''}',
+      action: 'Remove member',
+    );
+    if (confirmed && mounted) await client.removeMember(member.userId);
+  }
+
   @override
-  Widget build(BuildContext context) => ManagementPage(
-    client: widget.client,
-    title: 'Workspace details',
-    child: AnimatedBuilder(
-      animation: widget.client,
-      builder: (context, _) {
-        final client = widget.client;
-        final space = client.managedWorkspace;
-        if (space == null || space.id != widget.id) {
-          return Center(
-            child: TextButton(
-              onPressed: client.busy
-                  ? null
-                  : () => client.openWorkspace(widget.id),
-              child: const Text('Load Workspace'),
-            ),
-          );
-        }
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(space.name, style: Theme.of(context).textTheme.headlineSmall),
-            SelectableText('ID: ${space.id}'),
-            Text('Slug: ${space.slug}'),
-            Text(space.description),
-            TextButton.icon(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.client,
+    builder: (context, _) {
+      final client = widget.client;
+      final managed = client.managedWorkspace;
+      final space = managed?.id == widget.id ? managed : null;
+      return ManagementPage(
+        client: client,
+        title: 'Workspace details',
+        actions: [
+          if (space != null)
+            IconButton(
+              tooltip: 'Refresh',
               onPressed: client.busy
                   ? null
                   : () => client.openWorkspace(widget.id),
               icon: const Icon(Icons.refresh),
-              label: const Text('Refresh details'),
             ),
-            if (client.canManageWorkspace)
-              Wrap(
-                spacing: 12,
-                children: [
-                  FilledButton(
-                    onPressed: client.busy
-                        ? null
-                        : () => openManagementPage(
-                            context,
-                            client,
-                            WorkspaceFormPage(client: client, workspace: space),
-                          ),
-                    child: const Text('Edit Workspace'),
-                  ),
-                  OutlinedButton(
-                    onPressed: client.busy
-                        ? null
-                        : () async {
-                            final confirmed = await confirmChange(
-                              context,
-                              'Delete ${space.name}?',
-                              'Deletes everything in this Workspace for all its members: agents, conversations, skills, files, automations, channels, connections and API tokens. It takes effect at once and cannot be undone. A lost reply does not mean nothing was deleted.',
-                              action: 'Delete Workspace',
-                            );
-                            if (!confirmed || !context.mounted) return;
-                            if (await client.deleteWorkspace() &&
-                                context.mounted) {
-                              Navigator.pop(context);
-                            }
-                          },
-                    child: const Text('Delete Workspace'),
-                  ),
-                ],
+        ],
+        child: space == null
+            ? Center(
+                child: TextButton(
+                  onPressed: client.busy
+                      ? null
+                      : () => client.openWorkspace(widget.id),
+                  child: const Text('Load Workspace'),
+                ),
               )
-            else
-              const Text(
-                'Read-only. Only a Workspace owner can manage this Workspace and its members.',
-              ),
-            const SizedBox(height: 24),
-            Text('Members', style: Theme.of(context).textTheme.titleLarge),
-            const Text(
-              'Members are identified by their existing user IDs; this is not user administration.',
+            : _detail(client, space),
+      );
+    },
+  );
+
+  Widget _detail(ClientContext client, Workspace space) {
+    final canManage = client.canManageWorkspace;
+    return PageList(
+      children: [
+        DetailHeader(title: space.name, subtitle: space.description),
+        if (canManage)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: FilledButton.icon(
+              onPressed: client.busy
+                  ? null
+                  : () => openManagementPage(
+                      context,
+                      client,
+                      WorkspaceFormPage(client: client, workspace: space),
+                    ),
+              icon: const Icon(Icons.edit),
+              label: const Text('Edit Workspace'),
             ),
-            if (client.canManageWorkspace)
-              TextButton.icon(
-                onPressed: client.busy
+          )
+        else
+          const Note(
+            'Read-only. Only a Workspace owner can manage this Workspace and its members.',
+          ),
+        CellGroup(
+          children: [
+            FactCell('ID', space.id, mono: true),
+            FactCell('Slug', space.slug, mono: true),
+          ],
+        ),
+        const SectionTitle('Members'),
+        const Note(
+          'Members are identified by their existing user IDs; this is not user administration.',
+        ),
+        CellGroup(
+          children: [
+            if (canManage)
+              Cell(
+                icon: Icons.person_add_outlined,
+                title: 'Add member',
+                onTap: client.busy
                     ? null
                     : () => openManagementPage(
                         context,
                         client,
                         MemberFormPage(client: client),
                       ),
-                icon: const Icon(Icons.person_add),
-                label: const Text('Add member'),
               ),
             for (final member in client.members)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(member.userId),
-                    Text('Role: ${member.role}'),
-                    if (client.canManageWorkspace)
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          TextButton(
-                            onPressed:
-                                client.busy ||
-                                    !workspaceRoles.contains(member.role)
-                                ? null
-                                : () => openManagementPage(
-                                    context,
-                                    client,
-                                    MemberFormPage(
-                                      client: client,
-                                      member: member,
-                                    ),
-                                  ),
-                            child: Text('Change role for ${member.userId}'),
+              Row(
+                children: [
+                  Expanded(
+                    child: FactCell(
+                      'Role: ${member.role}',
+                      member.userId,
+                      mono: true,
+                    ),
+                  ),
+                  if (canManage)
+                    PopupMenuButton<VoidCallback>(
+                      key: Key('member-actions-${member.userId}'),
+                      tooltip: 'Actions for ${member.userId}',
+                      enabled: !client.busy,
+                      onSelected: (action) => action(),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          enabled: workspaceRoles.contains(member.role),
+                          value: () => openManagementPage(
+                            this.context,
+                            client,
+                            MemberFormPage(client: client, member: member),
                           ),
-                          TextButton(
-                            onPressed: client.busy
-                                ? null
-                                : () async {
-                                    final confirmed = await confirmChange(
-                                      context,
-                                      'Remove ${member.userId}?',
-                                      'Removes access to ${space.name}.${member.userId == client.user?.id ? ' You will lose access yourself.' : ''}',
-                                      action: 'Remove member',
-                                    );
-                                    if (confirmed && context.mounted) {
-                                      await client.removeMember(member.userId);
-                                    }
-                                  },
-                            child: Text('Remove ${member.userId}'),
+                          child: Text('Change role for ${member.userId}'),
+                        ),
+                        PopupMenuItem(
+                          value: () => _removeMember(space, member),
+                          child: Text(
+                            'Remove ${member.userId}',
+                            style: TextStyle(
+                              color: toneColor(context, Tone.danger),
+                            ),
                           ),
-                        ],
-                      ),
-                  ],
-                ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
-            if (client.members.isEmpty) const Text('No members.'),
           ],
-        );
-      },
-    ),
-  );
+        ),
+        if (client.members.isEmpty) const Note('No members.'),
+        CellGroup(
+          children: [
+            if (canManage)
+              Cell(
+                icon: Icons.delete_outline,
+                title: 'Delete Workspace',
+                danger: true,
+                onTap: client.busy ? null : () => _deleteWorkspace(space),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class WorkspaceFormPage extends StatefulWidget {
@@ -222,29 +243,40 @@ class _WorkspaceFormPageState extends State<WorkspaceFormPage> {
             _dirty = true;
             _notice = null;
           }),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+          child: _FormBody(
             children: [
-              TextFormField(
-                controller: _name,
-                enabled: !widget.client.busy,
-                decoration: const InputDecoration(labelText: 'Name'),
-                validator: _required,
+              FieldGroup(
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    enabled: !widget.client.busy,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    validator: _required,
+                  ),
+                  TextFormField(
+                    controller: _slug,
+                    enabled: !widget.client.busy,
+                    decoration: const InputDecoration(labelText: 'Slug'),
+                    validator: _required,
+                  ),
+                  TextFormField(
+                    controller: _description,
+                    enabled: !widget.client.busy,
+                    decoration: const InputDecoration(
+                      labelText: 'Description',
+                      alignLabelWithHint: true,
+                    ),
+                    minLines: 2,
+                    maxLines: 6,
+                  ),
+                ],
               ),
-              TextFormField(
-                controller: _slug,
-                enabled: !widget.client.busy,
-                decoration: const InputDecoration(labelText: 'Slug'),
-                validator: _required,
+              const Note(
+                'No concurrent-edit protection is provided by this API. Refresh before editing again.',
               ),
-              TextFormField(
-                controller: _description,
-                enabled: !widget.client.busy,
-                decoration: const InputDecoration(labelText: 'Description'),
-                minLines: 2,
-                maxLines: 6,
-              ),
-              const SizedBox(height: 20),
+              if (_notice != null)
+                Semantics(liveRegion: true, child: Note(_notice!)),
+              const SizedBox(height: 24),
               FilledButton(
                 onPressed:
                     widget.client.busy ||
@@ -271,14 +303,24 @@ class _WorkspaceFormPageState extends State<WorkspaceFormPage> {
                       },
                 child: const Text('Save Workspace'),
               ),
-              if (_notice != null) Text(_notice!),
-              const Text(
-                'No concurrent-edit protection is provided by this API. Refresh before editing again.',
-              ),
             ],
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// A form's body, which keeps the fields out of sight mounted and so validated.
+class _FormBody extends StatelessWidget {
+  const _FormBody({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     ),
   );
 }
@@ -317,35 +359,41 @@ class _MemberFormPageState extends State<MemberFormPage> {
         child: Form(
           key: _form,
           onChanged: () => setState(() => _dirty = true),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+          child: _FormBody(
             children: [
-              TextFormField(
-                controller: _userId,
-                enabled: widget.member == null && !widget.client.busy,
-                decoration: const InputDecoration(
-                  labelText: 'Existing user ID',
-                ),
-                validator: _required,
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _role,
-                decoration: const InputDecoration(labelText: 'Workspace role'),
-                items: [
-                  for (final role in workspaceRoles)
-                    DropdownMenuItem(value: role, child: Text(role)),
+              FieldGroup(
+                children: [
+                  TextFormField(
+                    controller: _userId,
+                    enabled: widget.member == null && !widget.client.busy,
+                    decoration: const InputDecoration(
+                      labelText: 'Existing user ID',
+                    ),
+                    validator: _required,
+                  ),
+                  DropdownButtonFormField<String>(
+                    initialValue: _role,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Workspace role',
+                    ),
+                    items: [
+                      for (final role in workspaceRoles)
+                        DropdownMenuItem(value: role, child: Text(role)),
+                    ],
+                    onChanged: widget.client.busy
+                        ? null
+                        : (value) => setState(() {
+                            _role = value!;
+                            _dirty = true;
+                          }),
+                  ),
                 ],
-                onChanged: widget.client.busy
-                    ? null
-                    : (value) => setState(() {
-                        _role = value!;
-                        _dirty = true;
-                      }),
               ),
-              const Text(
+              const Note(
                 'Workspace admin is not a global admin and cannot manage Workspace metadata or members on this server.',
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               FilledButton(
                 onPressed:
                     widget.client.busy || !widget.client.canManageWorkspace

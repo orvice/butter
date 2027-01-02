@@ -1146,6 +1146,8 @@ final class ClientContext extends ChangeNotifier {
     if (!_current(generation)) return;
     agents = List.unmodifiable([...agents, ...reply.agents]);
     _nextPage = reply.nextPageToken;
+    // The home page shows both.
+    if (page.isEmpty) unawaited(ops?.loadAttention());
   }
 
   Future<void> prepareAgentEditor() async {

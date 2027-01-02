@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cells.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import '../../gen/agents/v1/agent_file.pb.dart';
 import '../files/file_rules.dart';
 import 'agent_draft.dart';
+import 'structured_fields.dart';
 
 /// An existing resource an Agent can reference: its stable id and a label.
 class Choice {
@@ -93,33 +95,38 @@ class ReferenceChecklist extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        Text(help),
-        if (note != null) Text(note, key: Key('$keyPrefix-note')),
-        for (final id in ids)
-          CheckboxListTile(
-            key: ValueKey('$keyPrefix-$id'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(choices.labelOf(id) ?? id),
-            subtitle: Text(
-              choices.loaded && !choices.contains(id) && addable
-                  ? missingNote
-                  : (choices.labelOf(id) != null && choices.labelOf(id) != id
-                        ? id
-                        : ''),
-            ),
-            value: selected.contains(id),
-            onChanged: !enabled
-                ? null
-                : (value) => onChanged([
-                    for (final old in selected)
-                      if (old != id) old,
-                    if (value == true) id,
-                  ]),
-          ),
-        if (ids.isEmpty && addable && choices.loaded) Text(emptyText),
+        SectionTitle(title),
+        Note(help),
+        if (note != null)
+          Note(note, key: Key('$keyPrefix-note'), tone: Tone.attention),
+        CellGroup(children: [for (final id in ids) _row(context, id)]),
+        if (ids.isEmpty && addable && choices.loaded) Note(emptyText),
       ],
+    );
+  }
+
+  Widget _row(BuildContext context, String id) {
+    final label = choices.labelOf(id);
+    final missing = choices.loaded && !choices.contains(id) && addable;
+    return CheckboxListTile(
+      key: ValueKey('$keyPrefix-$id'),
+      title: Text(label ?? id),
+      subtitle: missing
+          ? Text(
+              missingNote,
+              style: TextStyle(color: toneColor(context, Tone.attention)),
+            )
+          : label != null && label != id
+          ? Text(id)
+          : null,
+      value: selected.contains(id),
+      onChanged: !enabled
+          ? null
+          : (value) => onChanged([
+              for (final old in selected)
+                if (old != id) old,
+              if (value == true) id,
+            ]),
     );
   }
 }
@@ -160,26 +167,34 @@ class FileMountFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        Text('File mounts', style: Theme.of(context).textTheme.titleMedium),
-        const Text(
+        const SectionTitle('File mounts'),
+        const Note(
           'Give this Agent access to a file space under a virtual path. The longest matching path wins. The model is shown the file tools whatever the permission; a call the permission does not allow is refused when it runs.',
         ),
-        if (note != null) Text(note, key: const Key('mounts-note')),
+        if (note != null)
+          Note(
+            note,
+            key: const Key('mounts-note'),
+            tone: spaces.loaded && addable ? null : Tone.attention,
+          ),
+        const SizedBox(height: 8),
         for (var i = 0; i < mounts.length; i++)
-          _MountRow(
+          Padding(
             key: ObjectKey(mounts[i]),
-            index: i,
-            mount: mounts[i],
-            all: mounts,
-            spaces: spaces,
-            enabled: enabled,
-            editable: addable,
-            onChanged: onChanged,
-            onRemove: () {
-              mounts.removeAt(i);
-              onChanged();
-            },
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _MountRow(
+              index: i,
+              mount: mounts[i],
+              all: mounts,
+              spaces: spaces,
+              enabled: enabled,
+              editable: addable,
+              onChanged: onChanged,
+              onRemove: () {
+                mounts.removeAt(i);
+                onChanged();
+              },
+            ),
           ),
         if (canAdd)
           DropdownButtonFormField<String>(
@@ -232,7 +247,6 @@ const _permissionLabels = {
 
 class _MountRow extends StatefulWidget {
   const _MountRow({
-    super.key,
     required this.index,
     required this.mount,
     required this.all,
@@ -272,8 +286,9 @@ class _MountRowState extends State<_MountRow> {
     final normalized = normalizeMountPath(_path.text);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(
+          spacing: 12,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -284,9 +299,10 @@ class _MountRowState extends State<_MountRow> {
               style: Theme.of(context).textTheme.titleSmall,
             ),
             if (widget.spaces.loaded && name == null && widget.editable)
-              Text(
+              Note(
                 'This space was not found in the Workspace. The server accepts the mount, but every file call through it fails until the space exists or the mount is removed.',
                 key: Key('mount-$i-missing'),
+                tone: Tone.attention,
               ),
             TextFormField(
               key: Key('mount-$i-path'),
@@ -316,9 +332,10 @@ class _MountRowState extends State<_MountRow> {
               },
             ),
             if (unknown != null)
-              Text(
+              Note(
                 'Permission: unknown value $unknown retained unchanged. Choose one below to replace it.',
                 key: Key('mount-$i-unknown'),
+                tone: Tone.attention,
               ),
             DropdownButtonFormField<AgentFileMountPermission>(
               key: ValueKey('mount-$i-permission-$unknown-${permission.value}'),
@@ -351,24 +368,19 @@ class _MountRowState extends State<_MountRow> {
                     },
             ),
             if (permission.value >= 2 && unknown == null)
-              Text(
+              Note(
                 permission ==
                         AgentFileMountPermission
                             .AGENT_FILE_MOUNT_PERMISSION_READ_WRITE_DELETE
                     ? 'This Agent can change and delete files in ${name ?? mount.spaceId} when it runs.'
                     : 'This Agent can change files in ${name ?? mount.spaceId} when it runs.',
                 key: Key('mount-$i-warning'),
+                tone: Tone.attention,
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: Key('mount-$i-remove'),
-                onPressed: widget.enabled ? widget.onRemove : null,
-                icon: const Icon(Icons.remove_circle_outline),
-                label: Text(
-                  'Remove mount ${mount.mountPath.isEmpty ? '/' : mount.mountPath}',
-                ),
-              ),
+            removeButton(
+              'Remove mount ${mount.mountPath.isEmpty ? '/' : mount.mountPath}',
+              widget.enabled ? widget.onRemove : null,
+              key: Key('mount-$i-remove'),
             ),
           ],
         ),

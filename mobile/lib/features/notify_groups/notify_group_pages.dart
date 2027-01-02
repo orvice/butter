@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
@@ -34,61 +35,64 @@ class NotifyGroupListPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ng = client.notifyGroups;
     if (ng == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: ng,
-      title: 'Notify Groups',
-      child: ListenableBuilder(
-        listenable: ng,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton.icon(
-                  key: const Key('add-notify-group'),
-                  onPressed: ng.writing || ng.unconfirmed
-                      ? null
-                      : () => openManagementPage(
-                          context,
-                          client,
-                          NotifyGroupFormPage(
-                            client: client,
-                            draft: NotifyGroupDraft.create(),
+    return ListenableBuilder(
+      listenable: ng,
+      builder: (context, _) => ConfigScaffold(
+        controller: ng,
+        title: 'Notify Groups',
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: ng.listState == ConfigLoad.loading ? null : ng.load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: ng.load,
+          child: PageList(
+            children: [
+              CellGroup(
+                children: [
+                  Cell(
+                    key: const Key('add-notify-group'),
+                    icon: Icons.add,
+                    title: 'Add Notify Group',
+                    onTap: ng.writing || ng.unconfirmed
+                        ? null
+                        : () => openManagementPage(
+                            context,
+                            client,
+                            NotifyGroupFormPage(
+                              client: client,
+                              draft: NotifyGroupDraft.create(),
+                            ),
                           ),
-                        ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Notify Group'),
-                ),
-                TextButton.icon(
-                  onPressed: ng.listState == ConfigLoad.loading
-                      ? null
-                      : ng.load,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Refresh'),
-                ),
-              ],
-            ),
-            if (ng.listState == ConfigLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (ng.listError != null) Text(ng.listError!),
-            if (ng.listState == ConfigLoad.ready && ng.items.isEmpty)
-              const Text('No Notify Groups in this Workspace.'),
-            for (final g in ng.items)
-              ListTile(
-                title: Text(g.name),
-                subtitle: Text(
-                  g.enabled
-                      ? '${g.targets.length} target(s)'
-                      : 'Disabled · ${g.targets.length} target(s)',
-                ),
-                onTap: () => openManagementPage(
-                  context,
-                  client,
-                  NotifyGroupDetailPage(client: client, name: g.name),
-                ),
+                  ),
+                ],
               ),
-          ],
+              if (ng.listState == ConfigLoad.loading) const LoadingLine(),
+              if (ng.listError != null) ErrorLine(ng.listError!),
+              if (ng.listState == ConfigLoad.ready && ng.items.isEmpty)
+                const EmptyNote('No Notify Groups in this Workspace.'),
+              CellGroup(
+                title: 'Groups',
+                children: [
+                  for (final g in ng.items)
+                    Cell(
+                      tone: g.enabled ? Tone.success : Tone.off,
+                      title: g.name,
+                      subtitle:
+                          '${g.enabled ? 'Enabled' : 'Disabled'} · ${g.targets.length} target(s)',
+                      onTap: () => openManagementPage(
+                        context,
+                        client,
+                        NotifyGroupDetailPage(client: client, name: g.name),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -142,50 +146,95 @@ class _NotifyGroupDetailPageState extends State<NotifyGroupDetailPage> {
   @override
   Widget build(BuildContext context) {
     final ng = widget.client.notifyGroups;
-    final group = ng?.item;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
-      body: ng == null || group == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                SwitchListTile(
-                  title: const Text('Enabled'),
-                  value: group.enabled,
-                  onChanged: ng.writing || ng.unconfirmed
-                      ? null
-                      : (v) => ng.toggleEnabled(group, v),
-                ),
-                for (final t in group.targets)
-                  ListTile(
-                    title: Text(
-                      t.name.isEmpty ? notifyTargetTypeLabel(t.type) : t.name,
+    if (ng == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: ng,
+      builder: (context, _) {
+        final group = ng.item?.name == widget.name ? ng.item : null;
+        final loading = ng.itemState == ConfigLoad.loading;
+        return ConfigScaffold(
+          controller: ng,
+          title: 'Notify Group',
+          child: group == null
+              ? PageList(
+                  children: [
+                    if (loading) const LoadingLine(),
+                    if (ng.itemError != null) ErrorLine(ng.itemError!),
+                    TextButton(
+                      onPressed: loading
+                          ? null
+                          : () => ng.loadItem(widget.name),
+                      child: const Text('Load Notify Group'),
                     ),
-                    subtitle: Text(notifyTargetTypeLabel(t.type)),
+                  ],
+                )
+              : _detail(context, ng, group),
+        );
+      },
+    );
+  }
+
+  Widget _detail(
+    BuildContext context,
+    NotifyGroupController ng,
+    NotifyGroup group,
+  ) {
+    final blocked = ng.writing || ng.unconfirmed;
+    return PageList(
+      children: [
+        DetailHeader(
+          title: group.name,
+          status: group.enabled ? 'Enabled' : 'Disabled',
+          tone: group.enabled ? Tone.success : Tone.off,
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: blocked
+              ? null
+              : () => openManagementPage(
+                  context,
+                  widget.client,
+                  NotifyGroupFormPage(
+                    client: widget.client,
+                    draft: NotifyGroupDraft.edit(group),
                   ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: ng.writing || ng.unconfirmed
-                      ? null
-                      : () => openManagementPage(
-                          context,
-                          widget.client,
-                          NotifyGroupFormPage(
-                            client: widget.client,
-                            draft: NotifyGroupDraft.edit(group),
-                          ),
-                        ),
-                  child: const Text('Edit'),
                 ),
-                TextButton(
-                  onPressed: ng.writing || ng.unconfirmed
-                      ? null
-                      : () => _delete(context, ng),
-                  child: const Text('Delete Notify Group'),
-                ),
-              ],
+          icon: const Icon(Icons.edit),
+          label: const Text('Edit'),
+        ),
+        CellGroup(
+          children: [
+            SwitchListTile(
+              title: const Text('Enabled'),
+              value: group.enabled,
+              onChanged: blocked ? null : (v) => ng.toggleEnabled(group, v),
             ),
+          ],
+        ),
+        if (group.targets.isEmpty) const Note('This group has no targets.'),
+        CellGroup(
+          title: 'Targets',
+          children: [
+            for (final t in group.targets)
+              Cell(
+                tone: t.enabled ? Tone.success : Tone.off,
+                title: t.name.isEmpty ? notifyTargetTypeLabel(t.type) : t.name,
+                subtitle:
+                    '${notifyTargetTypeLabel(t.type)} · ${t.enabled ? 'enabled' : 'disabled'}',
+              ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            Cell(
+              icon: Icons.delete_outline,
+              title: 'Delete Notify Group',
+              danger: true,
+              onTap: blocked ? null : () => _delete(context, ng),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -229,63 +278,72 @@ class _NotifyGroupFormPageState extends State<NotifyGroupFormPage> {
   @override
   Widget build(BuildContext context) {
     final ng = widget.client.notifyGroups;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_draft.isCreate ? 'Add Notify Group' : 'Edit Notify Group'),
-        actions: [
-          TextButton(
-            onPressed: ng?.writing == true ? null : _save,
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-      // The reference lists arrive after the first frame; rebuild when they do
-      // so the Destination dropdowns fill in.
-      body: ListenableBuilder(
-        listenable: ng ?? ValueNotifier<int>(0),
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (ng?.writeError != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(ng!.writeError!),
+    if (ng == null) return const SizedBox.shrink();
+    // The reference lists arrive after the first frame; rebuild when they do
+    // so the Destination dropdowns fill in.
+    return ListenableBuilder(
+      listenable: ng,
+      builder: (context, _) => ConfigScaffold(
+        controller: ng,
+        title: _draft.isCreate ? 'Add Notify Group' : 'Edit Notify Group',
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FieldGroup(
+                children: [
+                  TextField(
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    enabled: _draft.isCreate,
+                    controller: TextEditingController(text: _draft.name)
+                      ..selection = TextSelection.collapsed(
+                        offset: _draft.name.length,
+                      ),
+                    onChanged: (v) => setState(() => _draft.name = v),
+                  ),
+                ],
               ),
-            TextField(
-              decoration: const InputDecoration(labelText: 'Name'),
-              enabled: _draft.isCreate,
-              controller: TextEditingController(text: _draft.name)
-                ..selection = TextSelection.collapsed(
-                  offset: _draft.name.length,
+              CellGroup(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Enabled'),
+                    value: _draft.enabled,
+                    onChanged: (v) => setState(() => _draft.enabled = v),
+                  ),
+                ],
+              ),
+              const SectionTitle('Targets'),
+              if (ng.referenceError != null) ErrorLine(ng.referenceError!),
+              for (final target in _draft.targets)
+                Padding(
+                  key: ObjectKey(target),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _TargetEditor(
+                    draft: target,
+                    destinations: ng.telegramDestinations,
+                    barkDestinations: ng.barkDestinations,
+                    onChanged: () => setState(() {}),
+                    onRemove: () =>
+                        setState(() => _draft.targets.remove(target)),
+                  ),
                 ),
-              onChanged: (v) => setState(() => _draft.name = v),
-            ),
-            SwitchListTile(
-              title: const Text('Enabled'),
-              value: _draft.enabled,
-              onChanged: (v) => setState(() => _draft.enabled = v),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Targets', style: Theme.of(context).textTheme.titleMedium),
-                TextButton.icon(
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
                   onPressed: () =>
                       setState(() => _draft.targets.add(NotifyTargetDraft())),
                   icon: const Icon(Icons.add),
                   label: const Text('Add target'),
                 ),
-              ],
-            ),
-            for (var i = 0; i < _draft.targets.length; i++)
-              _TargetEditor(
-                draft: _draft.targets[i],
-                destinations: ng?.telegramDestinations ?? const [],
-                barkDestinations: ng?.barkDestinations ?? const [],
-                onChanged: () => setState(() {}),
-                onRemove: () => setState(() => _draft.targets.removeAt(i)),
               ),
-          ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: ng.writing ? null : _save,
+                child: const Text('Save'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -309,101 +367,101 @@ class _TargetEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<NotifyTargetType>(
-                    decoration: const InputDecoration(labelText: 'Type'),
-                    initialValue: draft.type,
-                    items: [
-                      for (final t in NotifyTargetType.values)
-                        if (t !=
-                            NotifyTargetType.NOTIFY_TARGET_TYPE_UNSPECIFIED)
-                          DropdownMenuItem(
-                            value: t,
-                            child: Text(notifyTargetTypeLabel(t)),
-                          ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        draft.type = v;
-                        onChanged();
-                      }
-                    },
-                  ),
-                ),
-                IconButton(
-                  onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: 'Target name (optional)',
-              ),
-              controller: TextEditingController(
-                text: draft.name,
-              )..selection = TextSelection.collapsed(offset: draft.name.length),
-              onChanged: (v) {
-                draft.name = v;
-                onChanged();
-              },
-            ),
-            if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_TELEGRAM)
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: 'Telegram Destination',
-                ),
-                initialValue: draft.telegramDestinationId.isEmpty
-                    ? null
-                    : draft.telegramDestinationId,
-                items: [
-                  for (final d in destinations)
-                    DropdownMenuItem(
-                      value: d.id,
-                      child: Text(d.name.isEmpty ? d.key : d.name),
-                    ),
-                ],
-                onChanged: (v) {
-                  draft.telegramDestinationId = v ?? '';
-                  onChanged();
-                },
-              ),
-            if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_LARK_WEBHOOK)
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Lark webhook URL',
-                ),
-                onChanged: (v) {
-                  draft.larkWebhookUrl = v;
-                  onChanged();
-                },
-              ),
-            if (draft.type ==
-                NotifyTargetType.NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK)
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Discord webhook URL',
-                ),
-                onChanged: (v) {
-                  draft.discordWebhookUrl = v;
-                  onChanged();
-                },
-              ),
-            if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_BARK)
-              ..._barkFields(),
+            for (final (i, field) in _fields().indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              field,
+            ],
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _fields() => [
+    Row(
+      children: [
+        Expanded(
+          child: DropdownButtonFormField<NotifyTargetType>(
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Type'),
+            initialValue: draft.type,
+            items: [
+              for (final t in NotifyTargetType.values)
+                if (t != NotifyTargetType.NOTIFY_TARGET_TYPE_UNSPECIFIED)
+                  DropdownMenuItem(
+                    value: t,
+                    child: Text(notifyTargetTypeLabel(t)),
+                  ),
+            ],
+            onChanged: (v) {
+              if (v != null) {
+                draft.type = v;
+                onChanged();
+              }
+            },
+          ),
+        ),
+        IconButton(
+          tooltip: 'Remove target',
+          onPressed: onRemove,
+          icon: const Icon(Icons.delete_outline),
+        ),
+      ],
+    ),
+    TextField(
+      decoration: const InputDecoration(labelText: 'Target name (optional)'),
+      controller: TextEditingController(text: draft.name)
+        ..selection = TextSelection.collapsed(offset: draft.name.length),
+      onChanged: (v) {
+        draft.name = v;
+        onChanged();
+      },
+    ),
+    if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_TELEGRAM)
+      DropdownButtonFormField<String>(
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Telegram Destination'),
+        initialValue: draft.telegramDestinationId.isEmpty
+            ? null
+            : draft.telegramDestinationId,
+        items: [
+          for (final d in destinations)
+            DropdownMenuItem(
+              value: d.id,
+              child: Text(d.name.isEmpty ? d.key : d.name),
+            ),
+        ],
+        onChanged: (v) {
+          draft.telegramDestinationId = v ?? '';
+          onChanged();
+        },
+      ),
+    if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_LARK_WEBHOOK)
+      TextField(
+        key: const ValueKey('lark-url'),
+        decoration: const InputDecoration(labelText: 'Lark webhook URL'),
+        onChanged: (v) {
+          draft.larkWebhookUrl = v;
+          onChanged();
+        },
+      ),
+    if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK)
+      TextField(
+        key: const ValueKey('discord-url'),
+        decoration: const InputDecoration(labelText: 'Discord webhook URL'),
+        onChanged: (v) {
+          draft.discordWebhookUrl = v;
+          onChanged();
+        },
+      ),
+    if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_BARK)
+      ..._barkFields(),
+  ];
 
   List<Widget> _barkFields() {
     Widget field(String label, String value, void Function(String) set) =>
@@ -423,6 +481,7 @@ class _TargetEditor extends StatelessWidget {
     final bound = draft.barkDestinationId;
     return [
       DropdownButtonFormField<String>(
+        isExpanded: true,
         key: ValueKey('bark-destination-${barkDestinations.length}-$bound'),
         decoration: const InputDecoration(labelText: 'Bark Destination'),
         initialValue: bound.isEmpty ? null : bound,
@@ -445,6 +504,7 @@ class _TargetEditor extends StatelessWidget {
       ),
       field('Group (optional)', draft.barkGroup, (v) => draft.barkGroup = v),
       DropdownButtonFormField<String>(
+        isExpanded: true,
         decoration: const InputDecoration(labelText: 'Level'),
         initialValue: draft.barkLevel,
         items: [

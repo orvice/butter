@@ -36,6 +36,33 @@ class WorkspaceScopedCounts {
   final int daemonRuntimes;
 }
 
+/// Of [runs], newest first: those that wait for an answer, then the latest run
+/// of each automation when it failed within a day. A later success settles a
+/// failure.
+List<AutomationRun> runsThatNeedAPerson(
+  Iterable<AutomationRun> runs,
+  DateTime now,
+) {
+  final waiting = <AutomationRun>[], failed = <AutomationRun>[];
+  final seen = <String>{};
+  for (final run in runs) {
+    if (run.status == AutomationRunStatus.AUTOMATION_RUN_STATUS_WAITING_INPUT) {
+      waiting.add(run);
+      continue;
+    }
+    if (run.status == AutomationRunStatus.AUTOMATION_RUN_STATUS_RUNNING) {
+      continue; // it is not known yet how it ends
+    }
+    if (!seen.add(run.automationName)) continue;
+    if (run.status == AutomationRunStatus.AUTOMATION_RUN_STATUS_FAILED &&
+        run.hasStartedAt() &&
+        now.difference(run.startedAt.toDateTime()) < const Duration(days: 1)) {
+      failed.add(run);
+    }
+  }
+  return [...waiting, ...failed];
+}
+
 /// Overview, invocation operations and personal API tokens for one server,
 /// user and Workspace.
 class WorkspaceOpsController extends ChangeNotifier {
@@ -75,6 +102,7 @@ class WorkspaceOpsController extends ChangeNotifier {
   }
 
   Future<void> recover() async {
+    unawaited(loadAttention());
     await loadOverview();
   }
 
@@ -193,6 +221,34 @@ class WorkspaceOpsController extends ChangeNotifier {
       message: '${invocationStatusLabel(inv.status)} · ${inv.sessionId}',
       timestamp: inv.hasStartedAt() ? inv.startedAt : null,
     );
+  }
+
+  // ---- What needs a person ----
+
+  /// Automation runs that wait for an answer, and automations whose latest run
+  /// failed within a day.
+  List<AutomationRun> attention = const [];
+  int _attentionSeq = 0;
+
+  /// The home page is complete without it, so a failure only leaves it as it
+  /// was.
+  Future<void> loadAttention() async {
+    if (disposed) return;
+    final gen = epoch, seq = ++_attentionSeq;
+    try {
+      final page = await api.listAutomationRuns(
+        token,
+        workspaceId,
+        pageSize: 50,
+      );
+      if (!live(gen) || seq != _attentionSeq) return;
+      attention = List.unmodifiable(
+        runsThatNeedAPerson(page.runs, DateTime.now()),
+      );
+      emit();
+    } catch (failure) {
+      if (live(gen) && seq == _attentionSeq) expired(failure);
+    }
   }
 
   // ---- Invocations ----
