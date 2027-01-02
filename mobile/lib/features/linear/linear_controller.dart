@@ -141,8 +141,7 @@ class LinearController extends ChangeNotifier {
     platformSettingsDenied = false;
     _emit();
     try {
-      final settings = await _api.getLinearSettings(token);
-      platformBaseUrl = settings?.publicBaseUrl ?? '';
+      platformBaseUrl = await _api.getLinearBaseUrl(token) ?? '';
       platformState = LinearLoad.ready;
     } catch (failure) {
       if (_expired(failure)) return;

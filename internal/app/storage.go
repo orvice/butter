@@ -7,6 +7,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	agentfilememory "go.orx.me/apps/butter/internal/repo/agentfile/memory"
 	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
@@ -17,12 +18,16 @@ import (
 	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
 	authsettingrepo "go.orx.me/apps/butter/internal/repo/authsetting"
 	authsettingmemory "go.orx.me/apps/butter/internal/repo/authsetting/memory"
+	avatarrepo "go.orx.me/apps/butter/internal/repo/avatar"
+	avatarmemory "go.orx.me/apps/butter/internal/repo/avatar/memory"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	barkmemory "go.orx.me/apps/butter/internal/repo/bark/memory"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	butterboxmemory "go.orx.me/apps/butter/internal/repo/butterbox/memory"
 	cryptokeyrepo "go.orx.me/apps/butter/internal/repo/cryptokey"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
+	deploymentsettingrepo "go.orx.me/apps/butter/internal/repo/deploymentsetting"
+	deploymentsettingmemory "go.orx.me/apps/butter/internal/repo/deploymentsetting/memory"
 	githostrepo "go.orx.me/apps/butter/internal/repo/githost"
 	githostmemory "go.orx.me/apps/butter/internal/repo/githost/memory"
 	"go.orx.me/apps/butter/internal/repo/invocation"
@@ -91,6 +96,7 @@ type storage struct {
 	mcpGatewayRepo         mcpgatewayrepo.Repository
 	fileRepo               agentfile.Repository
 	skillRepo              skillrepo.Repository
+	avatarRepo             avatarrepo.Repository
 	oauthStateRepo         oauthstate.Repository
 	oauthHandoffRepo       oauthhandoff.Repository
 	gitHostRepo            githostrepo.Repository
@@ -102,6 +108,7 @@ type storage struct {
 	telegramRepo           telegramrepo.Repository
 	cryptoKeyRepo          cryptokeyrepo.Repository
 	authSettingRepo        authsettingrepo.Repository
+	deploymentSettingRepo  deploymentsettingrepo.Repository
 	loginProviderRepo      loginproviderrepo.Repository
 	telegramSettingRepo    telegramsettingrepo.Repository
 	telegramProcessingRepo telegramprocessingrepo.Repository
@@ -124,7 +131,7 @@ type storage struct {
 	planeDiagnosticStore plane.DiagnosticStore
 
 	// eraseRows deletes what the database holds of a deleted workspace, except
-	// for what sessions, skillRepo and fileRepo hold. The memory backend has none.
+	// for what sessions, skillRepo, fileRepo and avatarRepo hold. The memory backend has none.
 	eraseRows func(ctx context.Context, workspaceID string) error
 
 	// probe is nil when the backend has no database.
@@ -141,12 +148,12 @@ func openStorage(ctx context.Context, cfg *config.AppConfig, owner string, rdb *
 		return nil, err
 	}
 	if backend == config.BackendMemory {
-		return newMemoryStorage(owner), nil
+		return newMemoryStorage(owner, avatarObjects(cfg)), nil
 	}
 	return openPostgresStorage(ctx, cfg, owner, rdb)
 }
 
-func newMemoryStorage(owner string) *storage {
+func newMemoryStorage(owner string, avatars objectstore.Store) *storage {
 	st := &storage{close: func(context.Context) error { return nil }}
 	limits := quotamemory.New()
 	st.quotaRepo = limits
@@ -168,6 +175,7 @@ func newMemoryStorage(owner string) *storage {
 	skills.SetLimits(limits)
 	skills.SetStorage(limits)
 	st.skillRepo = skills
+	st.avatarRepo = avatarmemory.New(avatars)
 	st.oauthStateRepo = oauthstatememory.New()
 	st.oauthHandoffRepo = oauthhandoffmemory.New()
 	st.gitHostRepo = githostmemory.New()
@@ -179,6 +187,7 @@ func newMemoryStorage(owner string) *storage {
 	st.telegramRepo = telegrammemory.New()
 	st.cryptoKeyRepo = cryptokeymemory.New()
 	st.authSettingRepo = authsettingmemory.New()
+	st.deploymentSettingRepo = deploymentsettingmemory.New()
 	st.loginProviderRepo = loginprovidermemory.New()
 	st.telegramSettingRepo = telegramsettingmemory.New()
 	st.telegramProcessingRepo = telegramprocessingmemory.New()

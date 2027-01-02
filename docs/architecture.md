@@ -629,6 +629,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 - `WorkspaceService`：workspace 与成员 CRUD（无需 `X-Workspace-ID`）。
 - `AuthService`：登录、OAuth 登录（原生 App 走 PKCE 绑定的一次性 handoff，`RedeemOAuthHandoff` 才签发会话，见 `docs/api.md` “Native App sign-in”；`internal/repo/oauthhandoff` 存哈希后的 handoff，2 分钟 TTL、单次消费）、当前用户、用户管理、资料更新与 `ChangePassword`。
 - `AuthAdminService`（全局管理员，无需 `X-Workspace-ID`）：登录设置（[ADR-0025](adr/0025-platform-settings-before-the-configuration-file.md)）。`internal/auth/signin` 的 `Settings` 把数据库里的设置和 YAML 的 `auth` 合在一起，`AuthService` 每次登录都通过它查询，不缓存，所以修改在所有 Pod 上从下一次登录起生效。数据库不可用时拒绝注册，不退回 YAML。
+- `DeploymentAdminService`（全局管理员，无需 `X-Workspace-ID`）：公网地址和 Dashboard 地址（ADR-0025）。`internal/publicurl` 的 `URLs` 按“平台单独的设置 → 统一设置 → YAML”的顺序给出每个用途的地址；Telegram 的 webhook 对账、Linear / Plane 的 App 与安装流程、MCP OAuth 都通过它的 `Lookup` 在使用时查询，不缓存。
 - `GitHostService`：Work Station 可以连接的 Git endpoint allowlist。
 
 除 `/ping`、OPTIONS 预检、MCP OAuth 回调、Telegram webhook、MCP Gateway、daemon connector 方法以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 之外，所有 HTTP/RPC 请求经过 `AuthMiddleware`。Telegram webhook、MCP Gateway 和 daemon connector 会在各自 handler 内执行专用鉴权。`AuthMiddleware` 的步骤：
@@ -703,7 +704,7 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 
 **PostgreSQL** 保存重启后必须还在的数据。表结构在 `internal/ent/schema` 声明，迁移内嵌在程序里，启动时自动执行。查询用到的字段是列，其余部分整体存为一个 `json` 文档：
 
-- 会话：`adk_sessions` / `adk_events`；`adk_blobs` 记录会话图片在 S3 里的对象。会话 ID 按 workspace 区分。
+- 会话：`adk_sessions` / `adk_events`；`adk_blobs` 记录会话图片在 S3 里的对象。`avatars` 同样记录用户头像和 Agent 图标的对象。会话 ID 按 workspace 区分。
 - 身份与租户：`users`（bcrypt password hash 与全局角色）、`login_providers`（管理员设置的 OAuth 登录方式，client secret 加密存放在单独的列；注册名单和登录时长在 `platform_settings`）、`workspaces`、`workspace_members`、`api_tokens`（`secret_hash` + `prefix` + `kind` + `scopes` + optional `expires_at` / `daemon_runtime_id`）。`workspace_deletions` 记录最近删除的 workspace，供清理任务补删。
 - 配置：`agents`、`agent_operations`（删除和恢复 Agent 的操作记录）、`git_hosts`，以及 `config_resources`（按 `kind` 区分 MCP Server、Remote Agent、Daemon Runtime、模型、模型组、通知组和 legacy Channel）。
 - 内容的元数据：`skills` / `skill_resources`、`agent_file_spaces` / `agent_files` / `agent_file_versions`；正文在 S3。
@@ -739,7 +740,7 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 - Proto TS 绑定通过 `buf.build/bufbuild/es`（`include_imports: true`）生成到 `front/src/gen/`，运行时类型走 `@bufbuild/protobuf`。
 - 后端镜像：`ghcr.io/<owner>/<repo>`（根 `Dockerfile`，distroless static + cosign 签名）。
 - 前端镜像：`ghcr.io/<owner>/<repo>-front`（`front/Dockerfile`，node:22-alpine 编译 + nginx:1.27-alpine 运行 + SPA fallback + `/healthz`）。
-- CI workflows：`.github/workflows/docker-publish.yml`（后端，cron + push + PR）与 `front-publish.yml`（前端，`paths: front/**` 过滤），均带 cosign keyless 签名。
+- CI workflows：`.github/workflows/docker-publish.yml`（后端，忽略只改 `front/`、`mobile/`、`docs/` 和 Markdown 的提交）与 `front-publish.yml`（前端，`paths: front/**` 过滤），均带 cosign keyless 签名。PR 只构建不推送，新提交会取消旧构建；main 推 `main`，版本 tag 推版本号，`nightly` 只来自每天的定时构建；其他分支没有 PR 就不构建。
 
 ## 关键约束
 

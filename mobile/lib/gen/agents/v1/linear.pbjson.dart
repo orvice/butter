@@ -608,14 +608,21 @@ const GetLinearSettingsResponse$json = {
       '6': '.agents.v1.LinearSettings',
       '10': 'settings'
     },
+    {
+      '1': 'effective_base_url',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'effectiveBaseUrl'
+    },
   ],
 };
 
 /// Descriptor for `GetLinearSettingsResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getLinearSettingsResponseDescriptor =
-    $convert.base64Decode(
-        'ChlHZXRMaW5lYXJTZXR0aW5nc1Jlc3BvbnNlEjUKCHNldHRpbmdzGAEgASgLMhkuYWdlbnRzLn'
-        'YxLkxpbmVhclNldHRpbmdzUghzZXR0aW5ncw==');
+final $typed_data.Uint8List getLinearSettingsResponseDescriptor = $convert.base64Decode(
+    'ChlHZXRMaW5lYXJTZXR0aW5nc1Jlc3BvbnNlEjUKCHNldHRpbmdzGAEgASgLMhkuYWdlbnRzLn'
+    'YxLkxpbmVhclNldHRpbmdzUghzZXR0aW5ncxIsChJlZmZlY3RpdmVfYmFzZV91cmwYAiABKAlS'
+    'EGVmZmVjdGl2ZUJhc2VVcmw=');
 
 @$core.Deprecated('Use updateLinearSettingsRequestDescriptor instead')
 const UpdateLinearSettingsRequest$json = {

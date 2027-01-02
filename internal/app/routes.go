@@ -20,6 +20,7 @@ import (
 	"go.orx.me/apps/butter/internal/mcpoauth"
 	workspacemcp "go.orx.me/apps/butter/internal/mcpserver"
 	"go.orx.me/apps/butter/internal/netguard"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo"
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	"go.orx.me/apps/butter/internal/repo/auth"
@@ -71,6 +72,8 @@ type Handlers struct {
 	mcpGatewaySvcServer      *application.MCPGatewayServiceServer
 	authSvcServer            *application.AuthServiceServer
 	signIn                   *signin.Settings
+	publicURLs               *publicurl.URLs
+	deploymentAdminSvcServer *application.DeploymentAdminServiceServer
 	workspaceSvcServer       *application.WorkspaceServiceServer
 	gitHostSvcServer         *application.GitHostServiceServer
 	butterBoxSvcServer       *application.ButterBoxServiceServer
@@ -88,6 +91,7 @@ type Handlers struct {
 	linearAppSvcServer       *application.LinearAppServiceServer
 	linearAdminSvcServer     *application.LinearAdminServiceServer
 	quotaSvcServer           *application.QuotaServiceServer
+	uploadSvc                *service.UploadService
 	linearProcSvcServer      *application.LinearProcessingServiceServer
 	planeAppSvcServer        *application.PlaneAppServiceServer
 	planeReceiver            *planeReceiverHolder
@@ -343,6 +347,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		h.skillSvcServer.SetSkillMDMaxBytes(result.SkillMDMaxBytes)
 		h.skillSvcServer.SetSkillResourceMaxCount(result.SkillResourceMaxCount)
 	}
+	if result.AvatarRepo != nil {
+		h.uploadSvc.SetAvatars(result.AvatarRepo, h.configStore, result.AuthRepo)
+	}
 	if result.AgentFileRepo != nil && h.workspaceMCPSvc != nil {
 		h.workspaceMCPSvc.SetAgentFileRepo(result.AgentFileRepo)
 	}
@@ -442,6 +449,18 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if result.OAuthHandoffRepo != nil {
 			h.authSvcServer.SetOAuthHandoffRepo(result.OAuthHandoffRepo)
 		}
+	}
+	if h.publicURLs != nil {
+		h.publicURLs.SetStores(publicurl.Stores{
+			Deployment: result.DeploymentSettingRepo, Telegram: result.TelegramSettingRepo,
+			Linear: result.LinearSettingRepo, Plane: result.PlaneSettingRepo,
+		})
+	}
+	if h.deploymentAdminSvcServer != nil && result.DeploymentSettingRepo != nil {
+		h.deploymentAdminSvcServer.SetRepo(result.DeploymentSettingRepo)
+	}
+	if result.MCPOAuthSvc != nil {
+		result.MCPOAuthSvc.SetBaseURLs(h.publicURLs.MCPOAuth, h.publicURLs.Dashboard)
 	}
 	if h.signIn != nil && result.AuthSettingRepo != nil && result.LoginProviderRepo != nil {
 		h.signIn.SetStores(result.AuthSettingRepo, result.LoginProviderRepo, secretbox.NewKeyring(result.CryptoKeyRepo))
@@ -577,8 +596,8 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if h.tgAdminSvcServer != nil && result.TelegramSettingRepo != nil {
 			h.tgAdminSvcServer.SetRepo(result.TelegramSettingRepo)
 		}
-		if h.tgChannelSvcServer != nil && result.TelegramSettingRepo != nil {
-			h.tgChannelSvcServer.SetSettingsRepo(result.TelegramSettingRepo)
+		if h.tgChannelSvcServer != nil {
+			h.tgChannelSvcServer.SetBaseURL(h.publicURLs.Telegram)
 		}
 
 		// The receive runtime only exists when Redis is available: Webhook
@@ -594,7 +613,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			lease := telegramqueue.NewLease(result.Redis,
 				telegramqueue.WebhookReconcilerLeaseKey, instanceID, telegramLeaseTTL)
 			h.tgReconciler = telegramruntime.NewReconciler(
-				result.TelegramRepo, result.TelegramSettingRepo, keyring, nil, lease,
+				result.TelegramRepo, h.publicURLs.Telegram, keyring, nil, lease,
 				telegramReconcileInterval)
 			h.tgReconciler.Start(context.Background())
 			h.tgChannelSvcServer.SetWebhookStatusSource(h.tgReconciler)
@@ -665,7 +684,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			h.linearAppSvcServer.SetRepo(result.LinearRepo)
 			h.linearAppSvcServer.SetKeyring(linearKeyring)
 			h.linearAppSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
-			h.linearAppSvcServer.SetSettingsRepo(result.LinearSettingRepo)
+			h.linearAppSvcServer.SetBaseURL(h.publicURLs.Linear)
 			h.linearAppSvcServer.SetInstallStateRepo(result.LinearStateRepo)
 		}
 		h.agentSvcServer.SetLinearGuard(application.NewLinearReferenceGuard(result.LinearRepo))
@@ -677,6 +696,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	}
 	if h.linearAdminSvcServer != nil && result.LinearSettingRepo != nil {
 		h.linearAdminSvcServer.SetRepo(result.LinearSettingRepo)
+		h.linearAdminSvcServer.SetBaseURL(h.publicURLs.Linear)
 	}
 	// Plane management and signed receive dependencies. Execution and its
 	// processing projection belong to the worker; authenticated permanent
@@ -691,7 +711,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			h.planeAppSvcServer.SetPlaneInstallStateRepo(result.PlaneInstallStateRepo)
 			h.planeAppSvcServer.SetKeyring(planeKeyring)
 			h.planeAppSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
-			h.planeAppSvcServer.SetPlaneSettingsRepo(result.PlaneSettingRepo)
+			h.planeAppSvcServer.SetBaseURL(h.publicURLs.Plane)
 			h.planeAppSvcServer.SetProfileProvider(planeProfileProvider(h.cfg))
 			if result.PlaneRuntime != nil {
 				h.planeAppSvcServer.SetPlaneDeliveryManagement(planeruntime.NewDeliveryManagement(result.PlaneRuntime.Publisher, result.PlaneDeliveryStore))
@@ -796,6 +816,9 @@ func (h *Handlers) SeedConfig(ctx context.Context, cfg *config.AppConfig) error 
 	if h.authSvcServer != nil {
 		h.authSvcServer.SetNativeReturnURIs(cfg.Auth.NativeReturnURIs)
 	}
+	if h.publicURLs != nil {
+		h.publicURLs.Configure(cfg)
+	}
 	if h.signIn != nil {
 		h.signIn.Configure(cfg.Auth)
 	}
@@ -883,9 +906,13 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	gateway := mcpgateway.New()
 	globalMCPSvcServer := application.NewGlobalMCPServerServiceServer(configStore, mcpSvcServer)
 	globalMCPConnectPath, globalMCPConnectHandler := agentsv1connect.NewGlobalMCPServerServiceHandler(globalMCPSvcServer, connectOpts...)
-	signIn := &signin.Settings{} // SeedConfig gives it cfg.Auth, and Wire the stores
+	// SeedConfig gives these two the configuration, and Wire the stores.
+	publicURLs := &publicurl.URLs{}
+	signIn := &signin.Settings{}
 	authSvcServer := application.NewAuthServiceServer(nil, signIn)
 	authConnectPath, authConnectHandler := agentsv1connect.NewAuthServiceHandler(authSvcServer, connectOpts...)
+	deploymentAdminSvcServer := application.NewDeploymentAdminServiceServer(publicURLs)
+	deploymentAdminConnectPath, deploymentAdminConnectHandler := agentsv1connect.NewDeploymentAdminServiceHandler(deploymentAdminSvcServer, connectOpts...)
 	authAdminConnectPath, authAdminConnectHandler := agentsv1connect.NewAuthAdminServiceHandler(application.NewAuthAdminServiceServer(signIn), connectOpts...)
 	workspaceSvcServer := application.NewWorkspaceServiceServer(nil)
 	workspaceConnectPath, workspaceConnectHandler := agentsv1connect.NewWorkspaceServiceHandler(workspaceSvcServer, connectOpts...)
@@ -915,8 +942,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	tgProcessingConnectPath, tgProcessingConnectHandler := agentsv1connect.NewTelegramProcessingServiceHandler(tgProcessingSvcServer, connectOpts...)
 	linearAppSvcServer := application.NewLinearAppServiceServer(nil)
 	linearAppSvcServer.SetAgentRepo(configStore)
-	// Lazy provider: SetupRoutes runs before core.New loads YAML into cfg.
-	linearAppSvcServer.SetDashboardBaseURL(func() string { return cfg.MCPOAuth.DashboardBaseURL })
+	linearAppSvcServer.SetDashboardBaseURL(publicURLs.Dashboard)
 	linearAppConnectPath, linearAppConnectHandler := agentsv1connect.NewLinearAppServiceHandler(linearAppSvcServer, connectOpts...)
 	linearAdminSvcServer := application.NewLinearAdminServiceServer(nil)
 	linearAdminConnectPath, linearAdminConnectHandler := agentsv1connect.NewLinearAdminServiceHandler(linearAdminSvcServer, connectOpts...)
@@ -926,7 +952,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	linearProcSvcServer := application.NewLinearProcessingServiceServer(nil)
 	linearProcConnectPath, linearProcConnectHandler := agentsv1connect.NewLinearProcessingServiceHandler(linearProcSvcServer, connectOpts...)
 	planeAppSvcServer := application.NewPlaneAppServiceServer(nil)
-	planeAppSvcServer.SetPlaneDashboardBaseURL(func() string { return cfg.MCPOAuth.DashboardBaseURL })
+	planeAppSvcServer.SetPlaneDashboardBaseURL(publicURLs.Dashboard)
 	planeAppSvcServer.SetAgentRepo(configStore)
 	planeAppConnectPath, planeAppConnectHandler := agentsv1connect.NewPlaneAppServiceHandler(planeAppSvcServer, connectOpts...)
 	planeAdminSvcServer := application.NewPlaneAdminServiceServer(nil)
@@ -936,6 +962,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	workspaceMCPSvc.SetAutomationService(automationSvcServer)
 
 	handlers := &Handlers{
+		uploadSvc:                uploadSvc,
 		a2aHandler:               a2aHandler,
 		openAIHandler:            openAIHandler,
 		aguiHandler:              aguiHandler,
@@ -958,6 +985,8 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		mcpGatewaySvcServer:      mcpGatewaySvcServer,
 		authSvcServer:            authSvcServer,
 		signIn:                   signIn,
+		publicURLs:               publicURLs,
+		deploymentAdminSvcServer: deploymentAdminSvcServer,
 		workspaceSvcServer:       workspaceSvcServer,
 		gitHostSvcServer:         gitHostSvcServer,
 		butterBoxSvcServer:       butterBoxSvcServer,
@@ -999,7 +1028,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		uploadHandler.Register(r)
 		httpHandler.RegisterWorkspaceMCP(r, workspaceMCPSvc.Handler(), handlers.workspaceRepoFromHolder)
 		httpHandler.RegisterMCPGateway(r, gateway)
-		httpHandler.NewMCPOAuthCallbackHandler(mcpSvcServer, func() string { return cfg.MCPOAuth.DashboardBaseURL }).Register(r)
+		httpHandler.NewMCPOAuthCallbackHandler(mcpSvcServer, publicURLs.Dashboard).Register(r)
 
 		// Connect handlers mount at /agents.v1.XxxService/ by default; we
 		// strip the /api prefix before forwarding so the public URLs
@@ -1033,6 +1062,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+memoriesConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", memoriesConnectHandler)))
 		r.Any("/api"+tgChannelConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgChannelConnectHandler)))
 		r.Any("/api"+tgDestinationConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgDestinationConnectHandler)))
+		r.Any("/api"+deploymentAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", deploymentAdminConnectHandler)))
 		r.Any("/api"+authAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", authAdminConnectHandler)))
 		r.Any("/api"+tgAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgAdminConnectHandler)))
 		r.Any("/api"+tgProcessingConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgProcessingConnectHandler)))

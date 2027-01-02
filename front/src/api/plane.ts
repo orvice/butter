@@ -10,6 +10,7 @@ import {
   type PlaneProcessingStatus,
   type PlaneProcessingRecord,
 } from '@/gen/agents/v1/plane_pb'
+import { DEPLOYMENT_SETTINGS_KEY } from './deployment-settings'
 import { makeClient } from './transport'
 
 const appClient = makeClient(PlaneAppService)
@@ -138,6 +139,7 @@ export function useUpdatePlaneSettings() {
       return res.settings
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: DEPLOYMENT_SETTINGS_KEY })
       qc.invalidateQueries({ queryKey: PLANE_SETTINGS_KEY })
       // Derived callback and webhook URLs depend on this.
       qc.invalidateQueries({ queryKey: PLANE_APPS_KEY })

@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go.orx.me/apps/butter/internal/repo/auth"
+	"go.orx.me/apps/butter/internal/repo/avatar"
 	"go.orx.me/apps/butter/internal/service"
 	"go.orx.me/apps/butter/internal/workspace"
 )
@@ -46,7 +48,7 @@ func (h *UploadHandler) UploadAvatar(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
 		return
 	}
-	h.handleAvatar(c, "user", user.GetId())
+	h.handleAvatar(c, avatar.Owner{UserID: user.GetId()}, "user", user.GetId())
 }
 
 // UploadAvatarFor uploads an avatar for an arbitrary owner.
@@ -62,7 +64,9 @@ func (h *UploadHandler) UploadAvatar(c *gin.Context) {
 //   - owner_kind=agent → any authenticated workspace member, matching
 //     AgentService.CreateAgent/UpdateAgent which only require a workspace
 //     context (no admin gate). Without this, regular members can create
-//     an agent but get 403 when uploading its icon.
+//     an agent but get 403 when uploading its icon. The agent need not
+//     exist: clients upload the icon before they create it. What bounds the
+//     icons is that few that no agent of the workspace shows are kept.
 //   - anything else (workspace, etc.) requires admin
 func (h *UploadHandler) UploadAvatarFor(c *gin.Context) {
 	if !h.enabled(c) {
@@ -97,7 +101,20 @@ func (h *UploadHandler) UploadAvatarFor(c *gin.Context) {
 			return
 		}
 	}
-	h.handleAvatar(c, ownerKind, ownerID)
+	h.handleAvatar(c, avatarOwner(ctx, ownerKind, ownerID), ownerKind, ownerID)
+}
+
+// avatarOwner returns for whom an avatar counts. There is nobody for the other kinds,
+// and for the icon of an agent without a workspace. Only admins can upload those.
+func avatarOwner(ctx context.Context, ownerKind, ownerID string) avatar.Owner {
+	switch ownerKind {
+	case "user":
+		return avatar.Owner{UserID: ownerID}
+	case "agent":
+		workspaceID, _ := workspace.FromContext(ctx)
+		return avatar.Owner{WorkspaceID: workspaceID}
+	}
+	return avatar.Owner{}
 }
 
 // UploadStatic uploads an arbitrary static asset. Admin only.
@@ -141,7 +158,7 @@ func (h *UploadHandler) UploadStatic(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-func (h *UploadHandler) handleAvatar(c *gin.Context, ownerKind, ownerID string) {
+func (h *UploadHandler) handleAvatar(c *gin.Context, owner avatar.Owner, ownerKind, ownerID string) {
 	file, err := c.FormFile("file")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "file field is required"})
@@ -158,7 +175,7 @@ func (h *UploadHandler) handleAvatar(c *gin.Context, ownerKind, ownerID string) 
 	}
 	defer f.Close()
 
-	res, err := h.svc.UploadAvatar(c.Request.Context(), ownerKind, ownerID, contentType, f)
+	res, err := h.svc.UploadAvatar(c.Request.Context(), owner, ownerKind, ownerID, contentType, f)
 	if err != nil {
 		writeUploadError(c, err)
 		return

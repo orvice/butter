@@ -297,13 +297,15 @@ func (s SkillsConfig) EffectiveMaxResourcesPerSkill() int {
 // MCPOAuthConfig controls the browser-based OAuth2 flow used for protected
 // remote MCP servers. Token material is always persisted server-side.
 type MCPOAuthConfig struct {
-	// CallbackBaseURL is the externally reachable base URL for this service.
+	// CallbackBaseURL is the externally reachable base URL for this service, unless
+	// an admin set one in the dashboard (internal/publicurl).
 	// The OAuth redirect URI is built as:
 	//   <callback_base_url>/api/mcp/oauth/callback
 	CallbackBaseURL string `yaml:"callback_base_url"`
 
-	// DashboardBaseURL is used as the fallback redirect target after a backend
-	// callback completes and the start request did not provide return_url.
+	// DashboardBaseURL is where the dashboard is, unless an admin set that in the
+	// dashboard (internal/publicurl). Browsers are sent there after the callbacks
+	// of MCP servers, Linear and Plane, and links from Linear lead there.
 	DashboardBaseURL string `yaml:"dashboard_base_url"`
 
 	// EncryptionKey protects stored token material. It may be raw 32-byte text,

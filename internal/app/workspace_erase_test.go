@@ -17,6 +17,7 @@ import (
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
+	"go.orx.me/apps/butter/internal/repo/avatar"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/runtime/plane"
 	"go.orx.me/apps/butter/internal/workspace"
@@ -38,9 +39,9 @@ func (c *flakyContent) Delete(ctx context.Context, keys []string) error {
 
 func TestEraseWorkspace(t *testing.T) {
 	client, db := pgtest.New(t)
-	objects, skills := objectstore.NewMemory(), &flakyContent{ContentStore: skillrepo.NewMemoryContentStore()}
+	objects, avatars, skills := objectstore.NewMemory(), objectstore.NewMemory(), &flakyContent{ContentStore: skillrepo.NewMemoryContentStore()}
 	st, cleanup := newPostgresStorage(client, nil, "owner", &config.AppConfig{}, postgresContent{
-		sessions: objects, skills: skills, agentFiles: agentfile.NewMemoryContentStore(),
+		sessions: objects, skills: skills, agentFiles: agentfile.NewMemoryContentStore(), avatars: avatars,
 	})
 	ctx := t.Context()
 	must := func(err error) {
@@ -56,7 +57,7 @@ func TestEraseWorkspace(t *testing.T) {
 		for table, where := range map[string]string{
 			"workspaces": "id = $1", "api_tokens": "workspace_id = $1", "invocations": "workspace_id = $1", "adk_sessions": "workspace_id = $1",
 			"skills": "workspace_id = $1", "agent_file_spaces": "workspace_id = $1", "workspace_deletions": "id = $1",
-			"adk_events": "workspace_id = $1", "adk_blobs": "workspace_id = $1", "plane_deliveries": "id = 'delivery of ' || $1",
+			"adk_events": "workspace_id = $1", "adk_blobs": "workspace_id = $1", "avatars": "workspace_id = $1", "plane_deliveries": "id = 'delivery of ' || $1",
 		} {
 			var n int
 			must(db.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE `+where, id).Scan(&n))
@@ -80,13 +81,14 @@ func TestEraseWorkspace(t *testing.T) {
 		image := session.NewEvent(ctx, "i")
 		image.Content = genai.NewContentFromBytes(bytes.Repeat([]byte{1}, 20<<10), "image/png", genai.RoleUser)
 		must(st.sessions.AppendEvent(ctx, created.Session, image))
+		must(st.avatarRepo.Store(ctx, avatar.Owner{WorkspaceID: id}, avatar.Picture{Key: "icon of " + id, Data: []byte("x")}, nil))
 		_, err = st.skillRepo.Create(ctx, id, &agentsv1.Skill{Name: "skill"}, "content")
 		must(err)
 		_, err = st.fileRepo.CreateSpace(ctx, id, &agentsv1.AgentFileSpace{Id: "space", Name: "space"})
 		must(err)
 	}
 	untouched := left("stays")
-	if len(untouched) != 9 || objects.Len() != 2 {
+	if len(untouched) != 10 || objects.Len() != 2 {
 		t.Fatalf("the workspace has only %v and there are %d images", untouched, objects.Len())
 	}
 
@@ -99,7 +101,7 @@ func TestEraseWorkspace(t *testing.T) {
 	if err := st.eraseWorkspace(ctx, "gone"); err == nil || !strings.Contains(err.Error(), "out of reach") {
 		t.Errorf("eraseWorkspace = %v", err)
 	}
-	if n := left("gone"); n["skills"] != 1 || n["adk_blobs"] != 1 || len(n) != 3 {
+	if n := left("gone"); n["skills"] != 1 || n["adk_blobs"] != 1 || n["avatars"] != 1 || len(n) != 4 {
 		t.Errorf("without the store of the skills there is %v", n)
 	}
 
@@ -117,8 +119,8 @@ func TestEraseWorkspace(t *testing.T) {
 			t.Errorf("after the janitor there is %v", n)
 		}
 	}
-	if objects.Len() != 1 {
-		t.Errorf("there are %d images, want that of the other workspace", objects.Len())
+	if objects.Len() != 1 || avatars.Len() != 1 {
+		t.Errorf("there are %d images and %d icons, want those of the other workspace", objects.Len(), avatars.Len())
 	}
 
 	// After a day nothing is left to be written, and the deletion is forgotten.

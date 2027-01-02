@@ -1,5 +1,7 @@
 name: Mobile
 
+# Only what the app itself is built from starts these jobs. The one check that
+# also depends on the Go backend is in mobile-contract.yml.
 on:
   workflow_dispatch:
   pull_request:
@@ -7,9 +9,6 @@ on:
       - 'mobile/**'
       - 'proto/**'
       - 'buf*'
-      - '**/*.go'
-      - 'go.mod'
-      - 'go.sum'
       - '.github/workflows/mobile.yml'
   push:
     branches: [main]
@@ -17,9 +16,6 @@ on:
       - 'mobile/**'
       - 'proto/**'
       - 'buf*'
-      - '**/*.go'
-      - 'go.mod'
-      - 'go.sum'
       - '.github/workflows/mobile.yml'
 
 permissions:
@@ -37,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [format, analyze, test, codegen, contract]
+        check: [format, analyze, test, codegen]
     defaults:
       run:
         working-directory: mobile
@@ -53,11 +49,6 @@ jobs:
         with:
           version: '1.71.0'
           github_token: ${{ github.token }}
-      - uses: actions/setup-go@v5
-        if: matrix.check == 'contract'
-        with:
-          go-version-file: go.mod
-          cache: true
       - name: Generated binding drift (including untracked files)
         if: matrix.check == 'codegen'
         run: bash tool/generate.sh --check

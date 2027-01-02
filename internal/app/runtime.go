@@ -116,7 +116,19 @@ func openPostgresContent(cfg *config.AppConfig) (postgresContent, error) {
 		sessions:   objectstore.NewS3(sessions, sessionsBucket, cfg.Sessions.KeyPrefix),
 		skills:     skillrepo.NewS3ContentStore(skillsBucket, skills, cfg.Skills.KeyPrefix),
 		agentFiles: agentfile.NewS3ContentStore(filesBucket, files, cfg.AgentFiles.KeyPrefix),
+		avatars:    avatarObjects(cfg),
 	}, nil
+}
+
+// avatarObjects returns the bucket for static files, or nil if there is none. The keys
+// of avatars include static.key_prefix, so those stored earlier are still found after
+// it changes.
+func avatarObjects(cfg *config.AppConfig) objectstore.Store {
+	client, bucket, ok := registeredS3(cfg.Static.S3Bucket)
+	if !ok {
+		return nil
+	}
+	return objectstore.NewS3(client, bucket, "")
 }
 
 // setupLangfuse initializes the Langfuse plugin if configured.

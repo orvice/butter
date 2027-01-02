@@ -1,10 +1,17 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
+	"go.orx.me/apps/butter/internal/repo/auth"
+	"go.orx.me/apps/butter/internal/repo/avatar"
+	avatarmemory "go.orx.me/apps/butter/internal/repo/avatar/memory"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 func TestNewUploadServiceDisabledWhenBucketEmpty(t *testing.T) {
@@ -101,6 +108,75 @@ func TestBuildAvatarKeyShape(t *testing.T) {
 	}
 	if !strings.HasSuffix(key, ".png") {
 		t.Fatalf("expected .png suffix, got %q", key)
+	}
+}
+
+// directory knows the agents and users that show avatars.
+type directory struct {
+	agents []*agentsv1.Agent
+	users  map[string]*agentsv1.User
+	err    error
+}
+
+func (d *directory) ListAgents(_ context.Context, workspaceID string) ([]*agentsv1.Agent, error) {
+	if workspaceID != "ws" {
+		return nil, nil
+	}
+	return d.agents, d.err
+}
+
+func (d *directory) GetUser(_ context.Context, id string) (*agentsv1.User, error) {
+	if user, ok := d.users[id]; ok {
+		return user, nil
+	}
+	return nil, auth.ErrUserNotFound
+}
+
+func TestUploadAvatarKeepsThoseInUse(t *testing.T) {
+	t.Parallel()
+	objects := objectstore.NewMemory()
+	known := &directory{users: map[string]*agentsv1.User{"ann": {}}}
+	s := NewUploadService(config.StaticConfig{S3Bucket: "assets", CDNBaseURL: "https://cdn.example.com"})
+	s.SetAvatars(avatarmemory.New(objects), known, known)
+	upload := func(owner avatar.Owner) *UploadResult {
+		t.Helper()
+		res, err := s.UploadAvatar(t.Context(), owner, "kind", "id", "image/png", strings.NewReader("image"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	ws, ann := avatar.Owner{WorkspaceID: "ws"}, avatar.Owner{UserID: "ann"}
+	icon, other, deleted, picture := upload(ws), upload(ws), upload(ws), upload(ann)
+	known.agents = []*agentsv1.Agent{
+		{Metadata: map[string]string{"icon_url": icon.URL}},
+		{Metadata: map[string]string{"avatar_url": other.URL, "note": "x"}},
+		{Metadata: map[string]string{"icon_url": deleted.URL}, LifecycleStatus: agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED},
+		{},
+	}
+	known.users["ann"].AvatarUrl = picture.URL
+	for range 2 * avatar.UnusedKept {
+		upload(ws)
+		upload(ann)
+		upload(avatar.Owner{UserID: "nobody"})
+	}
+	for _, res := range []*UploadResult{icon, other, deleted, picture} {
+		if data, err := objects.Get(t.Context(), res.Key); err != nil || string(data) != "image" {
+			t.Errorf("%s: %q, %v", res.Key, data, err)
+		}
+	}
+	if want := 4 + 3*avatar.UnusedKept; objects.Len() != want {
+		t.Errorf("there are %d avatars, want %d", objects.Len(), want)
+	}
+
+	// Without knowing what is in use nothing may be given up.
+	known.err = errors.New("the database is out of reach")
+	before := objects.Len()
+	if _, err := s.UploadAvatar(t.Context(), ws, "agent", "id", "image/png", strings.NewReader("image")); !errors.Is(err, known.err) {
+		t.Errorf("UploadAvatar = %v", err)
+	}
+	if objects.Len() != before {
+		t.Error("the upload was stored, or others were deleted")
 	}
 }
 

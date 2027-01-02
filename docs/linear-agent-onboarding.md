@@ -40,7 +40,8 @@ Linear 接入没有 `connected` / `healthy` 这种总状态。Dashboard 和引�
 ## 2. 前置条件
 
 1. **Public base URL**：全局管理员在 Manage → Workspace → Administration →
-   Public endpoints 的 Linear 卡片填写。必须是 `https` 且不带路径；仅本地开发允许
+   Public endpoints 填写（所有平台共用；Linear 用另一个地址时，填 Linear 卡片）。必须是
+   `https` 且不带路径；仅本地开发允许
    `http://localhost`。每个 App 的 callback / webhook URL 都由它和不可变 App ID 派生，
    从不落库；没配置时安装会被拒绝（failed precondition）。
 2. **Durable Redis**：与 Webhook Telegram Channel 相同的要求——持久化、无驱逐。Linear
@@ -59,7 +60,7 @@ Linear 接入没有 `connected` / `healthy` 这种总状态。Dashboard 和引�
 ### 步骤 0：平台配置
 
 全局管理员设置 public base URL（见上）。Dashboard 会在 App 页面展示派生出的
-callback URL 与 webhook URL，并显示“Set the Linear public base URL first”直到配置完成。
+callback URL 与 webhook URL，并显示“Set the public base URL first”直到配置完成。
 
 ### 步骤 1：在 Linear 创建 OAuth App
 

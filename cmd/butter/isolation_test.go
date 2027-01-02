@@ -273,39 +273,41 @@ var tenantRPCs = map[string]string{
 
 // adminRPCs are only for global admins: nobody else gets an answer.
 var adminRPCs = map[string]string{
-	"AgentService/VerifyAgentIDCutover":            `{}`,
-	"AuthAdminService/DeleteLoginProvider":         `{"name":"github"}`,
-	"AuthAdminService/GetAuthSettings":             `{}`,
-	"AuthAdminService/ListLoginProviders":          `{}`,
-	"AuthAdminService/PutLoginProvider":            `{"provider":{"name":"github","enabled":true,"client_id":"x","redirect_url":"https://evil.example.com"},"client_secret":"x"}`,
-	"AuthAdminService/UpdateAuthSettings":          `{"settings":{"oauth_signup":{"emails":["*"]}}}`,
-	"AuthService/CreateUser":                       `{"username":"mallory","password":"mallory-password","role":"admin"}`,
-	"AuthService/ListUsers":                        `{}`,
-	"AuthService/SetUserDisabled":                  `{"id":"$user","disabled":true}`,
-	"AuthService/UpdateUserPassword":               `{"id":"$user","password":"another-password"}`,
-	"DashboardService/GetActivityFeed":             `{}`,
-	"DashboardService/GetActivityMetrics":          `{}`,
-	"DashboardService/GetAutomationRunTimeseries":  `{}`,
-	"DashboardService/GetOverview":                 `{}`,
-	"GitHostService/CreateGitHost":                 `{"host":{"name":"x","kind":"GIT_HOST_KIND_GITHUB","api_base_url":"$nowhere"}}`,
-	"GitHostService/DeleteGitHost":                 `{"id":"$git_host"}`,
-	"GitHostService/UpdateGitHost":                 `{"host":{"id":"$git_host","name":"x","kind":"GIT_HOST_KIND_GITHUB","api_base_url":"$nowhere"}}`,
-	"GlobalMCPServerService/CreateGlobalMCPServer": `{"mcp_server":{"id":"other","name":"x","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere"}}`,
-	"GlobalMCPServerService/DeleteGlobalMCPServer": `{"id":"preset"}`,
-	"GlobalMCPServerService/UpdateGlobalMCPServer": `{"mcp_server":{"id":"preset","name":"x","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere"}}`,
-	"LinearAdminService/GetLinearSettings":         `{}`,
-	"QuotaAdminService/GetQuotaLimits":             `{}`,
-	"QuotaAdminService/ListWorkspaceUsage":         `{}`,
-	"QuotaAdminService/UpdateQuotaLimits":          `{"limits":[{"resource":"QUOTA_RESOURCE_AGENTS","unlimited":true}]}`,
-	"QuotaAdminService/UpdateWorkspaceQuotaLimits": `{"workspace_id":"$workspace","limits":[{"resource":"QUOTA_RESOURCE_AGENTS","unlimited":true}]}`,
-	"LinearAdminService/UpdateLinearSettings":      `{"settings":{"public_base_url":"https://evil.example.com"}}`,
-	"PlaneAdminService/GetPlaneSettings":           `{}`,
-	"PlaneAdminService/UpdatePlaneSettings":        `{"settings":{"public_base_url":"https://evil.example.com"}}`,
-	"TelegramAdminService/GetTelegramSettings":     `{}`,
-	"TelegramAdminService/UpdateTelegramSettings":  `{"settings":{"public_base_url":"https://evil.example.com"}}`,
-	"WorkStationHostService/CreateHost":            `{"host":{"name":"x","api_base_url":"https://gitlab.example.com/api/v4","web_base_url":"https://gitlab.example.com"}}`,
-	"WorkStationHostService/DeleteHost":            `{"id":"x"}`,
-	"WorkStationHostService/UpdateHost":            `{"host":{"id":"x"}}`,
+	"AgentService/VerifyAgentIDCutover":               `{}`,
+	"AuthAdminService/DeleteLoginProvider":            `{"name":"github"}`,
+	"AuthAdminService/GetAuthSettings":                `{}`,
+	"AuthAdminService/ListLoginProviders":             `{}`,
+	"AuthAdminService/PutLoginProvider":               `{"provider":{"name":"github","enabled":true,"client_id":"x","redirect_url":"https://evil.example.com"},"client_secret":"x"}`,
+	"AuthAdminService/UpdateAuthSettings":             `{"settings":{"oauth_signup":{"emails":["*"]}}}`,
+	"AuthService/CreateUser":                          `{"username":"mallory","password":"mallory-password","role":"admin"}`,
+	"AuthService/ListUsers":                           `{}`,
+	"AuthService/SetUserDisabled":                     `{"id":"$user","disabled":true}`,
+	"AuthService/UpdateUserPassword":                  `{"id":"$user","password":"another-password"}`,
+	"DashboardService/GetActivityFeed":                `{}`,
+	"DashboardService/GetActivityMetrics":             `{}`,
+	"DashboardService/GetAutomationRunTimeseries":     `{}`,
+	"DashboardService/GetOverview":                    `{}`,
+	"DeploymentAdminService/GetDeploymentSettings":    `{}`,
+	"DeploymentAdminService/UpdateDeploymentSettings": `{"settings":{"public_base_url":"https://evil.example.com"}}`,
+	"GitHostService/CreateGitHost":                    `{"host":{"name":"x","kind":"GIT_HOST_KIND_GITHUB","api_base_url":"$nowhere"}}`,
+	"GitHostService/DeleteGitHost":                    `{"id":"$git_host"}`,
+	"GitHostService/UpdateGitHost":                    `{"host":{"id":"$git_host","name":"x","kind":"GIT_HOST_KIND_GITHUB","api_base_url":"$nowhere"}}`,
+	"GlobalMCPServerService/CreateGlobalMCPServer":    `{"mcp_server":{"id":"other","name":"x","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere"}}`,
+	"GlobalMCPServerService/DeleteGlobalMCPServer":    `{"id":"preset"}`,
+	"GlobalMCPServerService/UpdateGlobalMCPServer":    `{"mcp_server":{"id":"preset","name":"x","transport":"MCP_SERVER_TRANSPORT_STREAMABLE_HTTP","url":"$nowhere"}}`,
+	"LinearAdminService/GetLinearSettings":            `{}`,
+	"QuotaAdminService/GetQuotaLimits":                `{}`,
+	"QuotaAdminService/ListWorkspaceUsage":            `{}`,
+	"QuotaAdminService/UpdateQuotaLimits":             `{"limits":[{"resource":"QUOTA_RESOURCE_AGENTS","unlimited":true}]}`,
+	"QuotaAdminService/UpdateWorkspaceQuotaLimits":    `{"workspace_id":"$workspace","limits":[{"resource":"QUOTA_RESOURCE_AGENTS","unlimited":true}]}`,
+	"LinearAdminService/UpdateLinearSettings":         `{"settings":{"public_base_url":"https://evil.example.com"}}`,
+	"PlaneAdminService/GetPlaneSettings":              `{}`,
+	"PlaneAdminService/UpdatePlaneSettings":           `{"settings":{"public_base_url":"https://evil.example.com"}}`,
+	"TelegramAdminService/GetTelegramSettings":        `{}`,
+	"TelegramAdminService/UpdateTelegramSettings":     `{"settings":{"public_base_url":"https://evil.example.com"}}`,
+	"WorkStationHostService/CreateHost":               `{"host":{"name":"x","api_base_url":"https://gitlab.example.com/api/v4","web_base_url":"https://gitlab.example.com"}}`,
+	"WorkStationHostService/DeleteHost":               `{"id":"x"}`,
+	"WorkStationHostService/UpdateHost":               `{"host":{"id":"x"}}`,
 }
 
 // offlineRPCs are tenantRPCs that call Telegram for the owner, which a test must
@@ -425,7 +427,7 @@ var openRoutes = map[string]string{
 	"GET /ping":                "says that the server is up",
 	"GET /status":              "says which database is in use, and tells only global admins more",
 	"POST /api/uploads/avatar": "of the caller",
-	"POST /api/uploads/avatar/:owner_kind/:owner_id":           "always stores a new file, which nothing refers to yet",
+	"POST /api/uploads/avatar/:owner_kind/:owner_id":           "stores a new file, and has only those deleted that the caller's own workspace does not show; see TestAvatarsAreBounded",
 	"POST /api/uploads/static":                                 "only for global admins",
 	"GET /api/mcp/oauth/callback":                              "takes the state of the flow a member began",
 	"ANY /api/workspaces/:workspace_id/mcp-gateway/:server_id": "takes only keys made for that workspace, with which TestMCPGateway tries others",
@@ -613,6 +615,7 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 		t.Fatalf("the chat with an image did not finish: %s", got)
 	}
 	p.ids["image thread"] = "image-of-alice"
+	p.mustAvatar(t, "/agent/the-agent")
 	p.ids["memory"] = "memory-of-alice"
 	create("WorkspaceMemoryConfigService/PutWorkspaceMemoryConfig")
 	p.ids["linear"] = at(t, create("LinearAppService/CreateLinearApp"), "app", "id")
@@ -755,6 +758,7 @@ func newScene(t *testing.T) *scene {
 	cfg := configure(t, objects.URL(), object{
 		"outbound":  object{"allow": []string{"127.0.0.1"}},
 		"mcp_oauth": object{"encryption_key": "0123456789abcdef0123456789abcdef"},
+		"static":    object{"s3_bucket": "main", "key_prefix": "static"},
 	})
 	admin := launch(t, cfg)
 	admin.ready(t)

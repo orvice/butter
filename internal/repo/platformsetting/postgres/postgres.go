@@ -1,7 +1,7 @@
 // Package postgres implements the settings of the whole platform backed by
 // PostgreSQL: telegramsetting.Repository, linearsetting.Repository,
-// planesetting.Repository and authsetting.Repository. They differ only in their
-// message.
+// planesetting.Repository, authsetting.Repository and
+// deploymentsetting.Repository. They differ only in their message.
 package postgres
 
 import (
@@ -16,6 +16,7 @@ import (
 	entsetting "go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/repo/authsetting"
+	"go.orx.me/apps/butter/internal/repo/deploymentsetting"
 	"go.orx.me/apps/butter/internal/repo/linearsetting"
 	"go.orx.me/apps/butter/internal/repo/planesetting"
 	"go.orx.me/apps/butter/internal/repo/telegramsetting"
@@ -29,10 +30,11 @@ type Store[M proto.Message] struct {
 }
 
 var (
-	_ telegramsetting.Repository = (*Store[*agentsv1.TelegramSettings])(nil)
-	_ linearsetting.Repository   = (*Store[*agentsv1.LinearSettings])(nil)
-	_ planesetting.Repository    = (*Store[*agentsv1.PlaneSettings])(nil)
-	_ authsetting.Repository     = (*Store[*agentsv1.AuthSettings])(nil)
+	_ telegramsetting.Repository   = (*Store[*agentsv1.TelegramSettings])(nil)
+	_ linearsetting.Repository     = (*Store[*agentsv1.LinearSettings])(nil)
+	_ planesetting.Repository      = (*Store[*agentsv1.PlaneSettings])(nil)
+	_ authsetting.Repository       = (*Store[*agentsv1.AuthSettings])(nil)
+	_ deploymentsetting.Repository = (*Store[*agentsv1.DeploymentSettings])(nil)
 )
 
 func NewTelegram(client *ent.Client) *Store[*agentsv1.TelegramSettings] {
@@ -49,6 +51,10 @@ func NewPlane(client *ent.Client) *Store[*agentsv1.PlaneSettings] {
 
 func NewAuth(client *ent.Client) *Store[*agentsv1.AuthSettings] {
 	return &Store[*agentsv1.AuthSettings]{client, "auth"}
+}
+
+func NewDeployment(client *ent.Client) *Store[*agentsv1.DeploymentSettings] {
+	return &Store[*agentsv1.DeploymentSettings]{client, "deployment"}
 }
 
 // Get returns the settings, or an empty message if there are none yet.

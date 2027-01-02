@@ -117,6 +117,18 @@ func (f AutomationStepRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AutomationStepRunMutation", m)
 }
 
+// The AvatarFunc type is an adapter to allow the use of ordinary
+// function as Avatar mutator.
+type AvatarFunc func(context.Context, *ent.AvatarMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AvatarFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AvatarMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AvatarMutation", m)
+}
+
 // The BarkDestinationFunc type is an adapter to allow the use of ordinary
 // function as BarkDestination mutator.
 type BarkDestinationFunc func(context.Context, *ent.BarkDestinationMutation) (ent.Value, error)

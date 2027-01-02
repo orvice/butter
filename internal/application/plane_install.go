@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"go.orx.me/apps/butter/internal/planeapi"
+	"go.orx.me/apps/butter/internal/publicurl"
 	authrepo "go.orx.me/apps/butter/internal/repo/auth"
 	planeinstallation "go.orx.me/apps/butter/internal/repo/planeinstallation"
 	planestate "go.orx.me/apps/butter/internal/repo/planestate"
@@ -26,9 +27,9 @@ func (s *PlaneAppServiceServer) SetPlaneInstallStateRepo(r planestate.Repository
 func (s *PlaneAppServiceServer) SetPlaneInstallationRepo(r planeinstallation.Repository) {
 	s.installRepo = r
 }
-func (s *PlaneAppServiceServer) SetPlaneHTTPClient(c *planeapi.Client)    { s.planeHTTPClient = c }
-func (s *PlaneAppServiceServer) SetPlaneClock(now func() time.Time)       { s.clock = now }
-func (s *PlaneAppServiceServer) SetPlaneDashboardBaseURL(f func() string) { s.dashboardBaseURL = f }
+func (s *PlaneAppServiceServer) SetPlaneHTTPClient(c *planeapi.Client)       { s.planeHTTPClient = c }
+func (s *PlaneAppServiceServer) SetPlaneClock(now func() time.Time)          { s.clock = now }
+func (s *PlaneAppServiceServer) SetPlaneDashboardBaseURL(f publicurl.Lookup) { s.dashboardBaseURL = f }
 func (s *PlaneAppServiceServer) planeNow() time.Time {
 	if s.clock != nil {
 		return s.clock()
@@ -78,14 +79,13 @@ func (s *PlaneAppServiceServer) BeginPlaneInstall(ctx context.Context, req *conn
 	if app.GetProviderProfile() != profile.Name {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Plane App provider profile does not match this deployment"))
 	}
-	if s.settingsRepo == nil {
+	if s.baseURL == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("configure the Plane public base URL before installing"))
 	}
-	settings, e := s.settingsRepo.Get(ctx)
+	publicBase, e := s.baseURL(ctx)
 	if e != nil {
 		return nil, connectx.InternalWith(e)
 	}
-	publicBase := strings.TrimRight(strings.TrimSpace(settings.GetPublicBaseUrl()), "/")
 	if e = planeapi.ValidateOrigin(publicBase); e != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("configure the Plane public base URL before installing"))
 	}
@@ -94,10 +94,8 @@ func (s *PlaneAppServiceServer) BeginPlaneInstall(ctx context.Context, req *conn
 		return nil, connectx.InternalWith(e)
 	}
 	base := publicBase
-	if s.dashboardBaseURL != nil {
-		if dashboard := strings.TrimRight(strings.TrimSpace(s.dashboardBaseURL()), "/"); dashboard != "" {
-			base = dashboard
-		}
+	if dashboard := dashboardBase(ctx, s.dashboardBaseURL); dashboard != "" {
+		base = dashboard
 	}
 	redirect := publicBase + "/api/plane/oauth/callback"
 	ret := sanitizePlaneReturn(req.Msg.GetReturnUrl(), base, app.GetId())

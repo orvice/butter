@@ -9,6 +9,7 @@ import {
   type LinearInstallation,
   type LinearSettings,
 } from '@/gen/agents/v1/linear_pb'
+import { DEPLOYMENT_SETTINGS_KEY } from './deployment-settings'
 import { makeClient } from './transport'
 
 const appClient = makeClient(LinearAppService)
@@ -44,6 +45,7 @@ export function useUpdateLinearSettings() {
       return res.settings
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: DEPLOYMENT_SETTINGS_KEY })
       qc.invalidateQueries({ queryKey: SETTINGS_KEY })
       // Every App's derived callback and webhook URLs depend on this.
       qc.invalidateQueries({ queryKey: LINEAR_APPS_KEY })

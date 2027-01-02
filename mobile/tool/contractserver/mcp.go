@@ -20,6 +20,7 @@ import (
 	"go.orx.me/apps/butter/internal/application"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
 	"go.orx.me/apps/butter/internal/mcpoauth"
+	"go.orx.me/apps/butter/internal/publicurl"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	mcpoauthmemory "go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
@@ -87,7 +88,6 @@ func newMCPFixture(agentRepo *configmemory.Store, wsRepo workspacerepo.Repositor
 	f.publicBase.Store("")
 	config := func() mcpoauth.Config {
 		return mcpoauth.Config{
-			CallbackBaseURL:   f.publicBase.Load().(string),
 			EncryptionKey:     mcpEncryptionKey,
 			AllowInsecureHTTP: true,
 		}
@@ -95,11 +95,13 @@ func newMCPFixture(agentRepo *configmemory.Store, wsRepo workspacerepo.Repositor
 	connections := mcpoauthmemory.New()
 	f.mcpSvc = application.NewMCPServerServiceServer(agentRepo)
 	f.mcpSvc.SetWorkspaceRepo(wsRepo)
-	f.mcpSvc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), config))
+	oauthSvc := mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), config)
+	oauthSvc.SetBaseURLs(func(context.Context) (string, error) { return f.publicBase.Load().(string), nil }, publicurl.Fixed(""))
+	f.mcpSvc.SetOAuthService(oauthSvc)
 	f.mcpSvc.SetMCPHTTPClientFactory(mcpoauth.NewResolver(connections, config))
 	f.globalSvc = application.NewGlobalMCPServerServiceServer(agentRepo, f.mcpSvc)
 	f.remoteSvc = application.NewRemoteAgentServiceServer(agentRepo)
-	f.callback = httpHandler.NewMCPOAuthCallbackHandler(f.mcpSvc, func() string { return "" })
+	f.callback = httpHandler.NewMCPOAuthCallbackHandler(f.mcpSvc, publicurl.Fixed(""))
 	return f
 }
 

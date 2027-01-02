@@ -1691,7 +1691,7 @@ class LinearSettings extends $pb.GeneratedMessage {
 
   /// Public base URL Linear reaches this deployment at, e.g.
   /// "https://butter.example.com". Callback and webhook URLs are derived from
-  /// it and immutable IDs.
+  /// it and immutable IDs. Empty means DeploymentSettings.public_base_url.
   /// @gotags: json:"public_base_url,omitempty" bson:"public_base_url,omitempty"
   @$pb.TagNumber(1)
   $core.String get publicBaseUrl => $_getSZ(0);
@@ -1762,9 +1762,11 @@ class GetLinearSettingsRequest extends $pb.GeneratedMessage {
 class GetLinearSettingsResponse extends $pb.GeneratedMessage {
   factory GetLinearSettingsResponse({
     LinearSettings? settings,
+    $core.String? effectiveBaseUrl,
   }) {
     final result = GetLinearSettingsResponse._();
     if (settings != null) result.settings = settings;
+    if (effectiveBaseUrl != null) result.effectiveBaseUrl = effectiveBaseUrl;
     return result;
   }
 
@@ -1783,6 +1785,7 @@ class GetLinearSettingsResponse extends $pb.GeneratedMessage {
       createEmptyInstance: GetLinearSettingsResponse.$_createMessage)
     ..aOM<LinearSettings>(1, _omitFieldNames ? '' : 'settings',
         subBuilder: LinearSettings.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'effectiveBaseUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1821,6 +1824,17 @@ class GetLinearSettingsResponse extends $pb.GeneratedMessage {
   void clearSettings() => $_clearField(1);
   @$pb.TagNumber(1)
   LinearSettings ensureSettings() => $_ensure(0);
+
+  /// The address in use: settings.public_base_url, or else the public base URL of
+  /// the deployment (DeploymentSettings). Empty if there is neither.
+  @$pb.TagNumber(2)
+  $core.String get effectiveBaseUrl => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set effectiveBaseUrl($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEffectiveBaseUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEffectiveBaseUrl() => $_clearField(2);
 }
 
 class UpdateLinearSettingsRequest extends $pb.GeneratedMessage {

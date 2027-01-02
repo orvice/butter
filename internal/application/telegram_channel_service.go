@@ -14,8 +14,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"butterfly.orx.me/core/log"
+	"go.orx.me/apps/butter/internal/publicurl"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
-	"go.orx.me/apps/butter/internal/repo/telegramsetting"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	telegramruntime "go.orx.me/apps/butter/internal/runtime/telegram"
 	"go.orx.me/apps/butter/internal/secretbox"
@@ -41,7 +41,7 @@ type TelegramChannelServiceServer struct {
 	botFactory telegramapi.Factory
 	// settings supplies the platform Webhook base URL, a prerequisite for
 	// enabling a Webhook Channel.
-	settings telegramsetting.Repository
+	baseURL publicurl.Lookup
 	// queue reports whether durable Redis Streams infrastructure is present.
 	// Webhook mode depends on it, so enabling without it would accept
 	// updates the fleet cannot durably hold.
@@ -85,9 +85,9 @@ func (s *TelegramChannelServiceServer) SetWorkspaceRepo(repo workspacerepo.Repos
 
 func (s *TelegramChannelServiceServer) SetKeyring(keyring *secretbox.Keyring) { s.keyring = keyring }
 
-// SetSettingsRepo wires the platform settings repository.
-func (s *TelegramChannelServiceServer) SetSettingsRepo(repo telegramsetting.Repository) {
-	s.settings = repo
+// SetBaseURL wires where Telegram delivers updates (publicurl.URLs.Telegram).
+func (s *TelegramChannelServiceServer) SetBaseURL(baseURL publicurl.Lookup) {
+	s.baseURL = baseURL
 }
 
 // SetQueueProbe wires the durable-queue readiness check.
@@ -546,14 +546,14 @@ func (s *TelegramChannelServiceServer) evaluate(ctx context.Context, workspaceID
 		// Webhook mode has infrastructure prerequisites that Long Polling
 		// does not: Telegram must have somewhere to deliver to, and the
 		// delivery must land somewhere durable before it is acknowledged.
-		if s.settings == nil {
+		if s.baseURL == nil {
 			blockers = append(blockers, "telegram platform settings are not available")
 		} else {
-			settings, settingsErr := s.settings.Get(ctx)
-			if settingsErr != nil {
-				return nil, nil, connectx.InternalWith(settingsErr)
+			baseURL, urlErr := s.baseURL(ctx)
+			if urlErr != nil {
+				return nil, nil, connectx.InternalWith(urlErr)
 			}
-			if strings.TrimSpace(settings.GetWebhookBaseUrl()) == "" {
+			if baseURL == "" {
 				blockers = append(blockers,
 					"no public webhook base URL is configured; a global administrator must set one")
 			}
@@ -665,10 +665,9 @@ func (s *TelegramChannelServiceServer) GetTelegramChannelStatus(ctx context.Cont
 			}
 		}
 	}
-	if status.GetWebhookUrl() == "" && s.settings != nil {
-		if settings, err := s.settings.Get(ctx); err == nil &&
-			strings.TrimSpace(settings.GetWebhookBaseUrl()) != "" {
-			status.WebhookUrl = telegramruntime.CallbackURL(settings.GetWebhookBaseUrl(), channel.GetId())
+	if status.GetWebhookUrl() == "" && s.baseURL != nil {
+		if baseURL, err := s.baseURL(ctx); err == nil && baseURL != "" {
+			status.WebhookUrl = telegramruntime.CallbackURL(baseURL, channel.GetId())
 		}
 	}
 	return connect.NewResponse(&agentsv1.GetTelegramChannelStatusResponse{Status: status}), nil

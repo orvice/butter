@@ -26,10 +26,12 @@ import (
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authredis "go.orx.me/apps/butter/internal/repo/auth/redis"
 	authsettingrepo "go.orx.me/apps/butter/internal/repo/authsetting"
+	avatarrepo "go.orx.me/apps/butter/internal/repo/avatar"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	cryptokeyrepo "go.orx.me/apps/butter/internal/repo/cryptokey"
+	deploymentsettingrepo "go.orx.me/apps/butter/internal/repo/deploymentsetting"
 	githostrepo "go.orx.me/apps/butter/internal/repo/githost"
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
@@ -90,6 +92,7 @@ type BootstrapResult struct {
 	OAuthStateRepo         oauthstate.Repository
 	OAuthHandoffRepo       oauthhandoff.Repository
 	AuthSettingRepo        authsettingrepo.Repository
+	DeploymentSettingRepo  deploymentsettingrepo.Repository
 	LoginProviderRepo      loginproviderrepo.Repository
 	APITokenRepo           apitoken.Repository
 	InvocationRepo         invocation.Repository
@@ -130,6 +133,7 @@ type BootstrapResult struct {
 	CryptoKeyRepo         cryptokeyrepo.Repository
 	AgentOperationRepo    agentoprepo.Repository
 	SkillRepo             skillrepo.Repository
+	AvatarRepo            avatarrepo.Repository
 	SkillMDMaxBytes       int64
 	SkillResourceMaxCount int
 	LangfuseHost          string
@@ -201,8 +205,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	}
 	oauthConfigProvider := func() mcpoauth.Config {
 		return mcpoauth.Config{
-			CallbackBaseURL:   cfg.MCPOAuth.CallbackBaseURL,
-			DashboardBaseURL:  cfg.MCPOAuth.DashboardBaseURL,
 			EncryptionKey:     cfg.MCPOAuth.EncryptionKey,
 			AllowInsecureHTTP: cfg.MCPOAuth.AllowInsecureHTTP,
 		}
@@ -400,6 +402,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		OAuthStateRepo:         st.oauthStateRepo,
 		OAuthHandoffRepo:       st.oauthHandoffRepo,
 		AuthSettingRepo:        st.authSettingRepo,
+		DeploymentSettingRepo:  st.deploymentSettingRepo,
 		LoginProviderRepo:      st.loginProviderRepo,
 		APITokenRepo:           st.tokenRepo,
 		InvocationRepo:         st.invRepo,
@@ -438,6 +441,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		CryptoKeyRepo:          st.cryptoKeyRepo,
 		AgentOperationRepo:     st.agentOpRepo,
 		SkillRepo:              st.skillRepo,
+		AvatarRepo:             st.avatarRepo,
 		SkillMDMaxBytes:        cfg.Skills.EffectiveMaxSkillMDBytes(),
 		SkillResourceMaxCount:  cfg.Skills.EffectiveMaxResourcesPerSkill(),
 		AgentFileMaxBytes:      cfg.AgentFiles.EffectiveMaxFileBytes(),

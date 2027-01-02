@@ -226,7 +226,7 @@ Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token
 - `GET /a2a/:agent_ref/.well-known/agent.json`：A2A agent card（仅有 agent_id 且 `enable_a2a: true` 的 Agent）；`:agent_ref` **即** agent_id（legacy name 匹配已移除），card 广告 agent_id URL。解析严格限定在**调用方所属 Workspace** 内（`X-Workspace-ID` 经成员校验，或 API token 绑定的 workspace）：缺少 workspace 返回 400，不同 Workspace 下相同的 `agent_id` 各自路由到本 Workspace 的 Agent，其他 Workspace 的 Agent 与不存在/未开启的 Agent 无法区分（404 / JSON-RPC `-32001`）。
 - `POST /a2a/:agent_ref`：A2A JSON-RPC `tasks/send`。
 - `GET /api/v1/models` / `POST /api/v1/chat/completions`：OpenAI 兼容 API（仅 `enable_openai_api: true` 的 Agent）；`model` 字段**即** agent_id（legacy name 查找已移除），`/v1/models` 只列出有 agent_id 的 agent。
-- `POST /api/uploads/*`：头像/静态资源 multipart 上传（REST，非 Connect）；见 `docs/storage.md`。
+- `POST /api/uploads/*`：头像/静态资源 multipart 上传（REST，非 Connect）。没有在用的头像和图标只保留最新 10 个；见 `docs/storage.md`。
 - `POST /api/agui/:agent_id`：AG-UI 协议入口，SSE 流式返回 AG-UI 事件；同一 thread 跨 Pod 串行。
   - **谁能访问哪个 Agent**：登录的 dashboard 用户可以访问 Workspace 内任何 runner 能运行的 Agent，不需要 `enable_agui`，所以 dashboard 的 Chat 能打开任何 Agent。API token 和 root token 只能访问 `enable_agui: true` 的 Agent：这个开关表示程序化 AG-UI 访问，与 `enable_a2a`、`enable_openai_api` 一样。其余情况，以及 runner 无法运行的 Agent（创建中、删除中、已删除或尚未加载），都在打开流之前返回 404。
   - **thread 跟随它的 Agent**：thread 首次运行时绑定该 Agent，之后通过其他 Agent 的路由运行它，会在打开流之前返回 403（“threadId belongs to another agent; start a new thread”），不运行，也不追加任何事件。A2UI 之前创建、没有绑定的 thread 不记录 Agent，仍可用任何 Agent 运行。
@@ -287,8 +287,8 @@ Telegram 由 **Telegram Channel**（一个 Bot 传输通道）和 **Telegram Des
 
 **建立流程**
 
-1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」的
-   Telegram 卡片填写公网 Webhook base URL（必须 https、不带路径）。每个 Channel 的回调地址由它和不可变的 Channel ID 派生。
+1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」填写
+   Public base URL（见 §11；Telegram 必须 https，也可以在 Telegram 卡片单独填一个）。每个 Channel 的回调地址由它和不可变的 Channel ID 派生。
 2. Workspace owner 提交 Bot Token 创建 Channel。Token 先经 `getMe` 校验才落库，
    Bot 身份从此**钉死**；轮换只接受同一个 Bot 的新 Token。Token 加密存储、只写不
    读，Dashboard 与 API 都不会再返回它。
@@ -335,8 +335,8 @@ app，固定路由到一个 Agent——它在 Linear 里的 app 用户就是这�
 
 **建立流程**
 
-1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」的
-   Linear 卡片填写公网 base URL（https、不带路径；本地开发可用 http://localhost）。每个 App 的 callback / webhook 地址由它和不可变的 App ID 派生。
+1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」填写
+   Public base URL（见 §11；也可以在 Linear 卡片单独填一个；本地开发可用 http://localhost）。每个 App 的 callback / webhook 地址由它和不可变的 App ID 派生。
 2. 在 Linear（Settings → API → OAuth applications）建 OAuth app，勾选 Agent session
    events。
 3. Workspace owner 在 Dashboard「Linear Apps」登记：client ID、路由的 Agent、准入
@@ -498,6 +498,12 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
   - 每一项都是先看这里设置的值，没有设置才用 YAML 的 `auth.oauth_signup_emails` / `auth.session_ttl` / `auth.oauth_providers`；页面会显示 YAML 里的值，并可随时退回。名单设为空表示谁都不能注册，与“没有设置”不同。
   - 修改从下一次登录起在所有 Pod 生效，不用重启。已登录的人保留原来的有效期。
   - 一个登录方式一旦在这里保存，就整体替代 YAML 里的同名配置，关闭时也不会退回 YAML。client secret 加密保存，只写不读；只改其他字段时可以留空，换 client ID 时必须重新填写。
+- **公网地址**（ADR-0025）：全局管理员在「Manage → Workspace → Administration → Public endpoints」（`/admin/endpoints`）设置 Public base URL 和 Dashboard base URL（https、不带路径；本地开发可用 http://localhost）。
+  - Telegram、Linear、Plane 的回调，MCP Server 的 OAuth 回调都用 Public base URL；跳回 Dashboard 的链接用 Dashboard base URL。
+  - 每个用途依次看：平台自己单独填的地址（只有 Telegram、Linear、Plane 有）、这里的统一地址、YAML（`mcp_oauth.callback_base_url`、`mcp_oauth.dashboard_base_url`）。页面列出每个用途现在用的地址和来源。
+  - 升级后不设置就和原来一样。设置后不用重启，所有 Pod 从下一次使用起生效。
+  - Linear、Plane 和手工建的 OAuth client 上登记的旧地址要自己去改；Telegram 由 Butter 在一分钟内更新。
+  - 清空 Telegram 自己的地址不再停掉所有 Bot 的 webhook，而是改用统一地址；要停用某个 Bot，请关闭该 Channel 的接收。
 - **Seed 行为**：启动时，`ConfigStore.InitFromConfig`（即 `SyncToConfig`）从数据库读取配置并同步到 `AppConfig`；**不会**把 YAML 中的 `agents` / `mcp_servers` 等字段写入数据库。如需初始化，请通过 RPC（带 `X-Workspace-ID`）写入。
 - **运行时热更新**：
   - Agent / MCP / RemoteAgent 变更触发 `ReloadRunner`，重建 agent registry，清空 runner 与 model override 缓存，并 reload channels。

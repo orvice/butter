@@ -82,17 +82,21 @@ func TestDeletedWorkspace(t *testing.T) {
 			t.Errorf("%s still gets in: %.300s", who, got)
 		}
 	}
-	// The record of the deletion remains for a day, the attachments until the
-	// janitor's next pass.
+	// The record of the deletion remains for a day, the attachments and icons until
+	// the janitor's next pass.
 	left := append(traces(t, db, alice.workspace), traces(t, db, "of-alice")...)
-	left = slices.DeleteFunc(left, func(table string) bool { return table == "workspace_deletions" || table == "adk_blobs" })
+	left = slices.DeleteFunc(left, func(table string) bool {
+		return table == "workspace_deletions" || table == "adk_blobs" || table == "avatars"
+	})
 	if len(left) > 0 {
 		t.Errorf("there is data of the workspace left in %v", left)
 	}
-	var kept int
-	check(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM adk_blobs WHERE delete_after IS NULL`).Scan(&kept))
-	if kept > 0 {
-		t.Errorf("%d attachments are kept", kept)
+	for _, table := range []string{"adk_blobs", "avatars"} {
+		var kept int
+		check(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM `+table+` WHERE delete_after IS NULL`).Scan(&kept))
+		if kept > 0 {
+			t.Errorf("%d of %s are kept", kept, table)
+		}
 	}
 	for _, key := range scene.objects.Keys("bucket", "") {
 		if strings.Contains(key, alice.workspace) {

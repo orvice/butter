@@ -63,6 +63,10 @@ static:
 | `public_base_url` | Non-CDN fallback (e.g. the bucket's direct https URL). |
 | `max_upload_bytes`| Per-request size limit. Default 5 MiB. |
 
+The S3 account needs permission to delete objects, because avatars that nothing
+shows are deleted (§7). Do not set a lifecycle rule that expires them: one that is in
+use can be of any age.
+
 Returned URLs are built as:
 
 ```
@@ -226,6 +230,11 @@ string (e.g. `user`, `agent`, `workspace`). Admins may upload for any owner.
 Non-admin users may upload their own `user` avatar and may upload `agent`
 icons in their current workspace.
 
+The agent need not exist: the dashboard uploads the icon before it creates the
+agent, and its ID can still change in the form. What an upload stores is bounded by
+what is kept (§7). Only what admins upload for other kinds of owners, or as the icon
+of an agent without `X-Workspace-ID`, is kept forever.
+
 ### `POST /api/uploads/static` (admin only)
 
 General-purpose static asset upload. Multipart form:
@@ -252,6 +261,26 @@ Returns the same shape as `/avatar`. Asset is placed at
 
 Keys include a timestamp + random suffix, so each upload produces a new
 cacheable URL — overwriting an old avatar is safe.
+
+**What is kept.** An upload is public at once and may belong to an agent that does
+not exist yet, so nothing is refused. Instead, with every upload,
+
+- a workspace keeps the icons its agents show (`metadata.icon_url` and
+  `metadata.avatar_url`, also of deleted agents that can be restored), and of the
+  others the 10 newest;
+- a user keeps the picture in `avatar_url`, and of the others the 10 newest.
+
+So save the URL soon after the upload, and use an icon only for agents of the workspace
+it was uploaded in. Nothing else keeps it, such as an agent of another workspace or a
+Discord target with the same address. What is not kept is
+deleted from S3 within minutes, and so are the icons of a deleted workspace. A CDN can
+serve its copy until that expires.
+
+The table `avatars` has a row for each of these objects, from before its upload until
+after its deletion, so an upload that breaks off leaves nothing behind. Avatars from
+before this table have no row. They are never deleted, and their URLs keep working.
+
+Avatars do not count for the storage limit of a workspace (ADR-0024).
 
 ## 8. Troubleshooting
 

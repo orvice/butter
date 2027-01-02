@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/planeapi"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
@@ -94,7 +95,7 @@ func newPlaneFixture(t *testing.T) *planeFixture {
 	apps.SetAgentRepo(configStore)
 	apps.SetKeyring(secretbox.NewKeyring(cryptokeymemory.New()))
 	apps.SetProfileProvider(provider)
-	apps.SetPlaneSettingsRepo(settings)
+	apps.SetBaseURL(publicurl.New(publicurl.Stores{Plane: settings}).Plane)
 	admin := NewPlaneAdminServiceServer(settings)
 	admin.SetProfileProvider(provider)
 	return &planeFixture{

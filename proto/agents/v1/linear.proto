@@ -298,7 +298,7 @@ service LinearAdminService {
 message LinearSettings {
   // Public base URL Linear reaches this deployment at, e.g.
   // "https://butter.example.com". Callback and webhook URLs are derived from
-  // it and immutable IDs.
+  // it and immutable IDs. Empty means DeploymentSettings.public_base_url.
   // @gotags: json:"public_base_url,omitempty" bson:"public_base_url,omitempty"
   string public_base_url = 1;
 
@@ -310,6 +310,10 @@ message GetLinearSettingsRequest {}
 
 message GetLinearSettingsResponse {
   LinearSettings settings = 1;
+
+  // The address in use: settings.public_base_url, or else the public base URL of
+  // the deployment (DeploymentSettings). Empty if there is neither.
+  string effective_base_url = 2;
 }
 
 message UpdateLinearSettingsRequest {

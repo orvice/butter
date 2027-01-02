@@ -190,6 +190,7 @@ butter/
 │   │   │   └── repository.go
 │   │   ├── telegram/            # Telegram Channels + Destinations, credential seam
 │   │   ├── telegramprocessing/  # Telegram processing records (ADR-0009)
+│   │   ├── deploymentsetting/   # public and dashboard base URL of the deployment
 │   │   ├── telegramsetting/     # platform Telegram settings (Webhook base URL)
 │   │   ├── workspace/           # workspaces + workspace_members
 │   │   │   ├── memory/
@@ -258,6 +259,9 @@ butter/
 │       ├── docker-publish.yml   # backend image → ghcr.io/<owner>/<repo>
 │       ├── daemon-publish.yml   # daemon image → ghcr.io/<owner>/<repo>-daemon
 │       ├── front-publish.yml    # frontend image → ghcr.io/<owner>/<repo>-front
+│       ├── mobile.yml           # Flutter app checks + Android debug build
+│       ├── mobile-contract.yml  # Flutter client against the Go handlers
+│       ├── mobile-ios.yml       # iOS simulator build, by hand only
 │       └── go.yml
 ├── .claude/
 ├── .codex/

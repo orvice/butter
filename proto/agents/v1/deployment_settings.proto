@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package agents.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
+
+// =============================================================================
+// DeploymentAdminService manages where this deployment is reached from outside
+// (ADR-0025).
+//
+// Telegram, Linear, Plane and the OAuth flows of MCP servers all call Butter at a
+// public address, which is usually the same one. It is set once here. A change holds from the next use on, at every Pod,
+// without a restart. Global administrators only: whoever sets these addresses
+// decides where callbacks and authorization codes go.
+// =============================================================================
+service DeploymentAdminService {
+  // GetDeploymentSettings returns what is set here, and the address that is in
+  // use for each purpose.
+  rpc GetDeploymentSettings(GetDeploymentSettingsRequest) returns (GetDeploymentSettingsResponse);
+
+  // UpdateDeploymentSettings replaces what is set here.
+  rpc UpdateDeploymentSettings(UpdateDeploymentSettingsRequest) returns (UpdateDeploymentSettingsResponse);
+}
+
+// DeploymentSettings are the addresses of the whole deployment. Both are an
+// origin such as "https://butter.example.com", without a path: https, or http
+// for localhost. Empty means not set.
+message DeploymentSettings {
+  // Where other services reach Butter.
+  string public_base_url = 1;
+
+  // Where people open the dashboard, if that is another address or not known
+  // from the configuration file.
+  string dashboard_base_url = 2;
+
+  // Output only.
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+// PublicAddressUse is what an address is for.
+enum PublicAddressUse {
+  reserved 5;
+  reserved "PUBLIC_ADDRESS_USE_GIT_WEBHOOKS";
+
+  PUBLIC_ADDRESS_USE_UNSPECIFIED = 0;
+  PUBLIC_ADDRESS_USE_TELEGRAM = 1;
+  PUBLIC_ADDRESS_USE_LINEAR = 2;
+  PUBLIC_ADDRESS_USE_PLANE = 3;
+  // The callback of the OAuth flows of MCP servers.
+  PUBLIC_ADDRESS_USE_MCP_OAUTH = 4;
+  // Links and redirects to the dashboard.
+  PUBLIC_ADDRESS_USE_DASHBOARD = 6;
+}
+
+// PublicAddressSource says where an address comes from.
+enum PublicAddressSource {
+  // There is none.
+  PUBLIC_ADDRESS_SOURCE_UNSPECIFIED = 0;
+  // The settings of that platform: TelegramSettings, LinearSettings or
+  // PlaneSettings.
+  PUBLIC_ADDRESS_SOURCE_PLATFORM = 1;
+  // DeploymentSettings.
+  PUBLIC_ADDRESS_SOURCE_DEPLOYMENT = 2;
+  // mcp_oauth.callback_base_url or mcp_oauth.dashboard_base_url of the
+  // configuration file.
+  PUBLIC_ADDRESS_SOURCE_CONFIGURATION = 3;
+}
+
+// PublicAddress is the address that is in use for one purpose. The sources are
+// asked in the order of PublicAddressSource, and the first that has one counts.
+message PublicAddress {
+  PublicAddressUse use = 1;
+
+  // Empty if there is none. For Telegram, which delivers only to https, a public
+  // base URL with http counts as none.
+  string base_url = 2;
+
+  PublicAddressSource source = 3;
+
+  // What the configuration file has for this purpose, in use or not.
+  string configuration_base_url = 4;
+}
+
+message GetDeploymentSettingsRequest {}
+
+message GetDeploymentSettingsResponse {
+  DeploymentSettings settings = 1;
+  // One for each PublicAddressUse.
+  repeated PublicAddress addresses = 2;
+}
+
+message UpdateDeploymentSettingsRequest {
+  DeploymentSettings settings = 1;
+}
+
+message UpdateDeploymentSettingsResponse {
+  DeploymentSettings settings = 1;
+  repeated PublicAddress addresses = 2;
+}

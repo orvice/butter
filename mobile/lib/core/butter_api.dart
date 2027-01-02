@@ -44,6 +44,15 @@ import '../gen/agents/v1/linear.pb.dart';
 import 'server_address.dart';
 import 'avatar.dart';
 
+/// The address in use. Servers from before the public base URL of the whole
+/// deployment know only the one of Linear itself.
+String? linearBaseUrl(GetLinearSettingsResponse reply) {
+  for (final url in [reply.effectiveBaseUrl, reply.settings.publicBaseUrl]) {
+    if (url.isNotEmpty) return url;
+  }
+  return null;
+}
+
 /// A disposable request scope. No retry interceptor or shared credentials.
 final class ButterApi {
   ButterApi(this.address) {
@@ -2359,15 +2368,16 @@ final class ButterApi {
     );
   }
 
+  /// Where Linear reaches the server, or null if that is not set or unknown.
   /// Global-admin only; members receive permission denied.
-  Future<LinearSettings?> getLinearSettings(String token) async {
+  Future<String?> getLinearBaseUrl(String token) async {
     try {
       final reply = await _linearAdmin.getLinearSettings(
         GetLinearSettingsRequest(),
         headers: _headers(token),
         signal: _deadline,
       );
-      return reply.hasSettings() ? reply.settings : null;
+      return linearBaseUrl(reply);
     } on connect.ConnectException catch (e) {
       if (e.code == connect.Code.permissionDenied) rethrow;
       return null;
