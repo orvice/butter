@@ -5,7 +5,7 @@ package telegram
 
 import (
 	"context"
-	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +17,7 @@ import (
 	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	telegramprocessingmemory "go.orx.me/apps/butter/internal/repo/telegramprocessing/memory"
 	"go.orx.me/apps/butter/internal/runtime/admission"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/telegramapi"
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -171,29 +172,43 @@ func TestAnUndeliveredRefusalIsSentLaterWithoutRunning(t *testing.T) {
 }
 
 // The limit on storage refuses a photo before the run. Trying again makes no room.
-func TestALimitOnAPhotoIsAnsweredWithoutRetries(t *testing.T) {
-	fx, records := newRecoveryFixture(t)
-	refused := &quota.ExceededError{Resource: agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES, Used: 1 << 30, Max: 1 << 30, Requested: 2048}
-	client := &fakeFileClient{
-		file:        telegramapi.File{FileID: "large", FilePath: "photos/file_1.jpg", FileSize: 2048},
-		downloadErr: fmt.Errorf("store the photo: %w", refused),
-	}
-	fx.orchestrator.SetFileClientFactory(func(context.Context, string, string) (telegramapi.FileClient, error) { return client, nil })
-	event := fx.eventForStored(photoUpdate("what is this?"))
-	for range 2 {
-		if err := fx.orchestrator.Handle(t.Context(), event); err != nil {
-			t.Fatalf("Handle = %v, want the event acknowledged", err)
-		}
-	}
-	if client.downloads != 1 || len(fx.agents.calls) != 0 {
-		t.Errorf("%d attempts and %d runs, want 1 and 0", client.downloads, len(fx.agents.calls))
-	}
-	sent := fx.bots.Sent()
-	if len(sent) != 1 || sent[0].Params.MessageThreadID != "42" {
-		t.Fatalf("sent = %+v, want one answer in the topic", sent)
-	}
-	record := onlyRecord(t, records)
-	if want := "Not run — " + refused.Error() + ". Try again when there is room."; record.GetOutput() != want || record.GetStatus() != succeeded {
-		t.Errorf("record = %+v, want it answered with %q", record, want)
+func TestAPhotoWithoutRoomIsAnsweredWithoutRetries(t *testing.T) {
+	for name, tc := range map[string]struct {
+		said      string // of the size
+		downloads int
+	}{"its size is known": {`,"file_size":20480`, 0}, "Telegram does not say its size": {"", 1}} {
+		t.Run(name, func(t *testing.T) {
+			fx, records := newRecoveryFixture(t)
+			limits := quotamemory.New()
+			if _, err := limits.Change(t.Context(), "", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: {Max: 1 << 10}}, nil); err != nil {
+				t.Fatal(err)
+			}
+			fx.orchestrator.SetImageCheck(storagequota.New(limits))
+			client := &fakeFileClient{file: telegramapi.File{FileID: "large", FilePath: "photos/file_1.png"}, data: append(slices.Clone(pngBytes), make([]byte, 20<<10)...)}
+			fx.orchestrator.SetFileClientFactory(func(context.Context, string, string) (telegramapi.FileClient, error) { return client, nil })
+			event := fx.eventForStored(strings.Replace(photoUpdate("what is this?"), `,"file_size":2048`, tc.said, 1))
+			for range 2 { // as the queue does with what is not acknowledged
+				if err := fx.orchestrator.Handle(t.Context(), event); err != nil {
+					t.Fatalf("Handle = %v, want the event acknowledged", err)
+				}
+			}
+			if client.downloads != tc.downloads || len(fx.agents.calls) != 0 {
+				t.Errorf("%d downloads and %d runs, want %d and none", client.downloads, len(fx.agents.calls), tc.downloads)
+			}
+			sent := fx.bots.Sent()
+			if len(sent) != 1 || sent[0].Params.MessageThreadID != "42" {
+				t.Fatalf("sent = %+v, want one answer in the topic", sent)
+			}
+			record := onlyRecord(t, records)
+			if out := record.GetOutput(); !strings.HasPrefix(out, "Not run — limit reached: at most 1.0 KiB of storage") || record.GetStatus() != succeeded {
+				t.Errorf("record = %+v, want it answered with the reason", record)
+			}
+			// A text needs no room.
+			text := fx.eventForStored(message(realUser, "hello", ""))
+			text.UpdateID++
+			if err := fx.orchestrator.Handle(t.Context(), text); err != nil || len(fx.agents.calls) != 1 {
+				t.Errorf("a text: %v, %d runs", err, len(fx.agents.calls))
+			}
+		})
 	}
 }

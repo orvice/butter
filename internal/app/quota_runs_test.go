@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -78,6 +79,8 @@ func newDirectRuns(t *testing.T) *directRuns {
 	}
 	handlers.Wire(&BootstrapResult{
 		RunnerSvc: runs, Admission: gate, SessionSvc: st.sessions, InvocationRepo: st.invRepo, WorkspaceRepo: st.wsRepo,
+		QuotaRepo: st.quotaRepo, AutomationDefRepo: st.automationDefRepo, SkillRepo: st.skillRepo, AgentOperationRepo: st.agentOpRepo,
+		AgentFileRepo: st.fileRepo, SessionImages: st.sessions,
 	})
 	engine := gin.New()
 	routes(engine)
@@ -117,16 +120,25 @@ func refusedRPC(t *testing.T, err error) {
 	if !errors.As(err, &cerr) || cerr.Code() != connect.CodeResourceExhausted {
 		t.Fatalf("err = %v, want resource_exhausted", err)
 	}
+	if exceeded := quotaDetail(err); exceeded.GetResource() != agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY || exceeded.GetUsed() != 2 || exceeded.GetMax() != 2 {
+		t.Errorf("the detail of %v = %v", cerr, exceeded)
+	}
+}
+
+// quotaDetail returns what an error says about a limit, or nil.
+func quotaDetail(err error) *agentsv1.QuotaExceeded {
+	cerr, ok := errors.AsType[*connect.Error](err)
+	if !ok {
+		return nil
+	}
 	for _, detail := range cerr.Details() {
-		value, err := detail.Value()
-		if exceeded, ok := value.(*agentsv1.QuotaExceeded); ok && err == nil {
-			if exceeded.GetResource() != agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY || exceeded.GetUsed() != 2 || exceeded.GetMax() != 2 {
-				t.Errorf("the detail = %v", exceeded)
+		if value, err := detail.Value(); err == nil {
+			if exceeded, ok := value.(*agentsv1.QuotaExceeded); ok {
+				return exceeded
 			}
-			return
 		}
 	}
-	t.Errorf("%v has no QuotaExceeded", cerr)
+	return nil
 }
 
 const reason = "limit reached: at most 2 agent runs in 24 hours per workspace, and 2 are in use"
@@ -256,5 +268,70 @@ func TestARefusedChatLeavesNoSession(t *testing.T) {
 	all, err := d.st.sessions.List(workspace.WithID(t.Context(), "ws-a"), &session.ListRequest{AppName: "agui"})
 	if err != nil || len(all.Sessions) > 0 {
 		t.Errorf("there are sessions: %v, %v", all, err)
+	}
+}
+
+// The entry points that take images refuse those that the storage has no room for,
+// before anything runs. Text, and images that are not kept in S3, still pass.
+func TestImagesWithoutRoom(t *testing.T) {
+	d := newDirectRuns(t)
+	if _, err := d.st.quotaRepo.Change(t.Context(), "", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: {Max: 100}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	large, small := make([]byte, 20<<10), make([]byte, 10<<10)
+	input := func(image []byte) []*agentsv1.InputPart {
+		return []*agentsv1.InputPart{
+			{Part: &agentsv1.InputPart_Text{Text: "hi"}},
+			{Part: &agentsv1.InputPart_InlineData{InlineData: &agentsv1.InlineData{MimeType: "image/png", Data: image}}},
+		}
+	}
+	for name, run := range map[string]func(image []byte) error{
+		"StreamAgent": func(image []byte) error {
+			stream, err := agentsv1connect.NewAgentServiceClient(d.http, d.url+"/api").StreamAgent(t.Context(), connect.NewRequest(&agentsv1.StreamAgentRequest{
+				AgentId: "helper", Parts: input(image), AppName: "api", UserId: "ann", SessionId: "s-1",
+			}))
+			if err != nil {
+				return err
+			}
+			defer stream.Close()
+			for stream.Receive() {
+			}
+			return stream.Err()
+		},
+		"ReplySession": func(image []byte) error {
+			_, err := agentsv1connect.NewSessionServiceClient(d.http, d.url+"/api").ReplySession(t.Context(), connect.NewRequest(&agentsv1.ReplySessionRequest{
+				AgentId: "helper", Parts: input(image), AppName: "api", UserId: "ann", SessionId: "s-2",
+			}))
+			return err
+		},
+		"AG-UI": func(image []byte) error {
+			_, body := d.post("/api/agui/helper", `{"threadId":"t-1","runId":"r-1","messages":[{"id":"m-1","role":"user","content":[{"type":"text","text":"hi"},
+				{"type":"image","source":{"type":"data","mimeType":"image/png","value":"`+base64.StdEncoding.EncodeToString(image)+`"}}]}]}`)
+			if strings.Contains(body, "hello there") {
+				return nil
+			}
+			if !strings.Contains(body, `"code":"quota_exceeded"`) {
+				t.Errorf("the stream = %s", body)
+			}
+			return &quota.ExceededError{}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			before := d.counted()
+			err := run(large)
+			if name == "AG-UI" {
+				if err == nil {
+					t.Error("the image was not refused")
+				}
+			} else if exceeded := quotaDetail(err); exceeded.GetResource() != agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES || exceeded.GetRequested() != int64(len(large)) {
+				t.Errorf("err = %v with %v", err, exceeded)
+			}
+			if got := d.counted(); got != before {
+				t.Errorf("%d runs began", got-before)
+			}
+			if err := run(small); err != nil {
+				t.Errorf("a small image: %v", err)
+			}
+		})
 	}
 }

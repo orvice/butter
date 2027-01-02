@@ -29,6 +29,7 @@ import (
 	"go.orx.me/apps/butter/internal/runtime/runstate"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
 	"go.orx.me/apps/butter/internal/runtime/streamorch"
+	"go.orx.me/apps/butter/internal/storagequota"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -86,6 +87,7 @@ type AGUIHandler struct {
 	sessionTitler AGUISessionTitler
 	invocations   invocation.Repository
 	runStates     runstate.Store
+	images        *storagequota.Checker
 	runLogs       runlog.Store
 	gate          *admission.Gate
 	maxRun        time.Duration
@@ -239,6 +241,19 @@ func (h *AGUIHandler) admission() *admission.Gate {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.gate
+}
+
+// SetImageCheck has a message with images ask first whether there is room for them.
+func (h *AGUIHandler) SetImageCheck(images *storagequota.Checker) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.images = images
+}
+
+func (h *AGUIHandler) imageCheck() *storagequota.Checker {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.images
 }
 
 func (h *AGUIHandler) runLogLimits() aguiRunLogLimits {

@@ -318,17 +318,6 @@ func (o *Orchestrator) resumeDelivery(ctx context.Context, event *telegramqueue.
 	return nil
 }
 
-// refusal is what to answer when err says that a limit of the workspace is reached,
-// and empty for any other error. The Agent has not run then: the limits are checked
-// before it starts, and what its tools run into goes to the model.
-func refusal(err error) string {
-	exceeded, ok := errors.AsType[*quota.ExceededError](err)
-	if !ok {
-		return ""
-	}
-	return fmt.Sprintf("Not run — %s. Try again when there is room.", exceeded)
-}
-
 // retryPreAgent runs a transient pre-Agent step with bounded backoff.
 //
 // Only this window retries automatically. Everything after it either succeeds
@@ -337,7 +326,7 @@ func (o *Orchestrator) retryPreAgent(ctx context.Context, what string, step func
 	var lastErr error
 	for attempt := 1; attempt <= preAgentAttempts; attempt++ {
 		lastErr = step()
-		if lastErr == nil || refusal(lastErr) != "" {
+		if lastErr == nil || quota.Refusal(lastErr) != "" {
 			return lastErr // trying again makes no room
 		}
 		if attempt == preAgentAttempts {

@@ -215,7 +215,7 @@ func (p *Processor) processControlled(ctx context.Context, app *agentsv1.PlaneAp
 	case RunStateStopped:
 		out = ""
 	case RunStateFailed:
-		out = refusal(runErr) // the only failure that the discussion is told
+		out = quota.Refusal(runErr) // the only failure that the discussion is told
 	}
 	if out != "" {
 		if durable, ok := p.publisher.(*DurablePublisher); ok {
@@ -289,17 +289,6 @@ func (p *Processor) processControlled(ctx context.Context, app *agentsv1.PlaneAp
 		return out, err
 	}
 	return out, runErr
-}
-
-// refusal is what to answer when err says that a limit of the workspace is reached,
-// and empty for any other error. The Agent has not run then: the limits are checked
-// before it starts, and what its tools run into goes to the model.
-func refusal(err error) string {
-	exceeded, ok := errors.AsType[*quota.ExceededError](err)
-	if !ok {
-		return ""
-	}
-	return fmt.Sprintf("Not run — %s. Try again when there is room.", exceeded)
 }
 
 func (p *Processor) keepControlled(ctx context.Context, e *Event, token string, claim planeprocessing.Claim, lost *atomic.Bool, cancel context.CancelCauseFunc) {

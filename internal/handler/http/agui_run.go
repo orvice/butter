@@ -327,12 +327,12 @@ func (r *aguiRun) prepare(ctx context.Context) *aguiRefusal {
 // admit gets the run its place, which it holds until it ends
 // (endRunState), and refuses a run that a limit does not let in.
 func (r *aguiRun) admit(ctx context.Context) *aguiRefusal {
-	gate := r.h.admission()
-	if gate == nil {
-		return nil
-	}
 	rc := r.rc
-	place, err := gate.Admit(ctx, rc.ctxInfo.GetWorkspaceId(), func() bool {
+	err := r.h.imageCheck().Check(ctx, rc.ctxInfo.GetWorkspaceId(), rc.parts)
+	if exceeded, ok := errors.AsType[*quota.ExceededError](err); ok {
+		return &aguiRefusal{exceeded: exceeded}
+	}
+	place, err := r.h.admission().Admit(ctx, rc.ctxInfo.GetWorkspaceId(), func() bool {
 		return rc.svc.AnswersInterrupt(ctx, rc.agentName, rc.parts, rc.ctxInfo)
 	})
 	if exceeded, ok := errors.AsType[*quota.ExceededError](err); ok {

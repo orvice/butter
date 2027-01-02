@@ -76,6 +76,10 @@ func (s *AgentServiceServer) StreamAgent(
 		return err
 	}
 
+	if err := s.images.Check(ctx, ctxInfo.GetWorkspaceId(), parts); err != nil {
+		return toConnectError(err)
+	}
+
 	logger := log.FromContext(ctx)
 	logger.Info("streaming agent started",
 		"workspace_id", ctxInfo.GetWorkspaceId(),

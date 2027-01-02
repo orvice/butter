@@ -37,6 +37,7 @@ import (
 	telegramruntime "go.orx.me/apps/butter/internal/runtime/telegram"
 	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/service"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/telegramapi"
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	"go.orx.me/apps/butter/internal/telegramsend"
@@ -278,6 +279,14 @@ func runningIn(ctx context.Context, gate *admission.Gate, workspaces workspace.R
 
 // Wire connects the bootstrap result to the handlers.
 func (h *Handlers) Wire(result *BootstrapResult) {
+	// What asks before a run whether the storage has room for its images.
+	var images *storagequota.Checker
+	if result.QuotaRepo != nil {
+		images = storagequota.New(result.QuotaRepo)
+	}
+	h.agentSvcServer.SetImageCheck(images)
+	h.sessionSvcServer.SetImageCheck(images)
+	h.aguiHandler.SetImageCheck(images)
 	if result == nil {
 		return
 	}
@@ -606,6 +615,7 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 				// Selections live in Redis rather than process memory: any Pod
 				// may handle the next message for the same destination, and a
 				// choice must outlive a restart.
+				orchestrator.SetImageCheck(images)
 				orchestrator.SetPreferenceStore(telegramruntime.NewRedisPreferenceStore(result.Redis))
 				// Media is downloaded on the worker immediately before
 				// invocation, so Redis never holds binary data.

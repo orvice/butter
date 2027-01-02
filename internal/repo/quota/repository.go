@@ -48,6 +48,17 @@ type ExceededError struct {
 	Requested int64 // bytes of storage; 0 for what is counted
 }
 
+// Refusal is what to answer in a conversation when err says that a limit kept a
+// message from running, and empty for any other error. The agent has not run then: the
+// limits are checked before it starts, and what its tools run into goes to the model.
+func Refusal(err error) string {
+	exceeded, ok := errors.AsType[*ExceededError](err)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("Not run — %s. Try again when there is room.", exceeded)
+}
+
 // Exceeded reports whether a limit on resource refused err's request.
 func Exceeded(err error, resource agentsv1.QuotaResource) bool {
 	var exceeded *ExceededError

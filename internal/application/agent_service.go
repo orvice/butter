@@ -23,6 +23,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/runtime/runner"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	"go.orx.me/apps/butter/internal/userinput"
 	"go.orx.me/apps/butter/internal/workspace"
@@ -67,6 +68,7 @@ type AgentServiceServer struct {
 	planeGuard *PlaneReferenceGuard
 
 	repo           configrepo.AgentRepository
+	images         *storagequota.Checker
 	modelGroups    configrepo.ModelGroupRepository
 	butterBoxRepo  butterboxrepo.Repository
 	runtime        ConfigRuntime
@@ -157,6 +159,9 @@ func (s *AgentServiceServer) SetRunnerService(svc *runner.Service) {
 	}
 	s.runnerSvc = svc
 }
+
+// SetImageCheck has a message with images ask first whether there is room for them.
+func (s *AgentServiceServer) SetImageCheck(images *storagequota.Checker) { s.images = images }
 
 // SetInvocationRepo wires the invocation repository used by
 // ListAgentInvocations.

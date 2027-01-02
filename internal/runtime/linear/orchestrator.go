@@ -19,6 +19,7 @@ import (
 	"go.orx.me/apps/butter/internal/linearapi"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	"go.orx.me/apps/butter/internal/repo/linearprocessing"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/runtime/linearconn"
 	"go.orx.me/apps/butter/internal/runtime/memoryhook"
 	"go.orx.me/apps/butter/internal/runtime/runner"
@@ -637,7 +638,7 @@ func (o *Orchestrator) run(ctx context.Context, t *turn, route routing, prompts 
 			// PROCESSING for the reclaim to settle honestly.
 			return ctx.Err()
 		}
-		if reason := refusal(err); reason != "" {
+		if reason := quota.Refusal(err); reason != "" {
 			logger.Info("a limit kept a linear turn from running", "err", err)
 			for _, p := range prompts {
 				if p.record != nil {
