@@ -7,7 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/repo/quota"
@@ -40,10 +44,11 @@ func (inWorkspaceA) RoundTrip(req *http.Request) (*http.Response, error) {
 // directRuns is the program as its clients see it, with an agent that every
 // protocol reaches, and the limits on its runs.
 type directRuns struct {
-	t    *testing.T
-	st   *storage
-	url  string
-	http *http.Client
+	t     *testing.T
+	st    *storage
+	model *openaifake.Backend
+	url   string
+	http  *http.Client
 }
 
 func newDirectRuns(t *testing.T) *directRuns {
@@ -86,7 +91,7 @@ func newDirectRuns(t *testing.T) *directRuns {
 	routes(engine)
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)
-	return &directRuns{t: t, st: st, url: server.URL, http: &http.Client{Transport: inWorkspaceA{}}}
+	return &directRuns{t: t, st: st, model: model, url: server.URL, http: &http.Client{Transport: inWorkspaceA{}}}
 }
 
 func (d *directRuns) counted() int64 {
@@ -268,6 +273,62 @@ func TestARefusedChatLeavesNoSession(t *testing.T) {
 	all, err := d.st.sessions.List(workspace.WithID(t.Context(), "ws-a"), &session.ListRequest{AppName: "agui"})
 	if err != nil || len(all.Sessions) > 0 {
 		t.Errorf("there are sessions: %v, %v", all, err)
+	}
+}
+
+// What is shown goes by the runs of the last 24 hours, as the limit does.
+func TestTheRunsOf24Hours(t *testing.T) {
+	d := newDirectRuns(t)
+	for id, age := range map[string]time.Duration{"old": 25 * time.Hour, "recent": 23 * time.Hour} {
+		if err := d.st.invRepo.Save(t.Context(), &agentsv1.Invocation{Id: id, WorkspaceId: "ws-a", StartedAt: timestamppb.New(time.Now().Add(-age))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := agentsv1connect.NewQuotaServiceClient(d.http, d.url+"/api").GetWorkspaceUsage(t.Context(), connect.NewRequest(&agentsv1.GetWorkspaceUsageRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(got.Msg.GetUsage(), func(u *agentsv1.QuotaUsage) bool {
+		return u.GetLimit().GetResource() == agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY
+	})
+	if i < 0 || got.Msg.GetUsage()[i].GetUsed() != 1 {
+		t.Errorf("the usage is %v, want one run", got.Msg)
+	}
+}
+
+// Several messages for one session all find room. They are stored one after the other,
+// so each is checked again when its turn comes.
+func TestImagesThatWaitForOneSession(t *testing.T) {
+	d := newDirectRuns(t)
+	if _, err := d.st.quotaRepo.Change(t.Context(), "", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: {Max: 50 << 10}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	waiting := make(chan struct{})
+	d.model.ScriptCall("model", func(w http.ResponseWriter, _ *http.Request, req openaifake.ChatCompletionRequest) {
+		<-waiting
+		openaifake.WriteReply(w, req, "hello there")
+	})
+	var replies sync.WaitGroup
+	var refused atomic.Int32
+	for range 6 {
+		replies.Go(func() {
+			_, err := agentsv1connect.NewSessionServiceClient(d.http, d.url+"/api").ReplySession(t.Context(), connect.NewRequest(&agentsv1.ReplySessionRequest{
+				AgentId: "helper", AppName: "api", UserId: "ann", SessionId: "s-1",
+				Parts: []*agentsv1.InputPart{{Part: &agentsv1.InputPart_InlineData{InlineData: &agentsv1.InlineData{MimeType: "image/png", Data: make([]byte, 20<<10)}}}},
+			}))
+			if quotaDetail(err).GetResource() == agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES {
+				refused.Add(1)
+			} else if err != nil {
+				t.Errorf("ReplySession = %v", err)
+			}
+		})
+	}
+	time.Sleep(200 * time.Millisecond) // until all of them wait
+	close(waiting)
+	replies.Wait()
+	used, err := d.st.quotaRepo.StorageUsed(t.Context(), "ws-a")
+	if err != nil || used["ws-a"] != 40<<10 || refused.Load() != 4 {
+		t.Errorf("%v bytes are stored, %v, and %d messages were refused", used, err, refused.Load())
 	}
 }
 

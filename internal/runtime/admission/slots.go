@@ -20,8 +20,9 @@ const (
 
 // Slots counts the running turns of each workspace, over all Pods.
 type Slots interface {
-	// Take takes a place for token unless most are taken, and returns how many were
-	// taken before. A negative most is no limit.
+	// Take takes a place for token unless others have most, and returns how many
+	// they have. A negative most is no limit. It can be called again for the same
+	// token: the Redis client does so by itself when a connection breaks.
 	Take(ctx context.Context, workspaceID, token string, most int64) (ok bool, used int64, err error)
 	// Renew keeps the place for another TTL, and takes it if it lapsed.
 	Renew(ctx context.Context, workspaceID, token string) error
@@ -68,6 +69,7 @@ func (m *Memory) Take(_ context.Context, workspaceID, token string, most int64) 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	taken := m.current(workspaceID)
+	delete(taken, token)
 	used := int64(len(taken))
 	if most >= 0 && used >= most {
 		return false, used, nil
@@ -128,6 +130,7 @@ local now = t[1] * 1000 + math.floor(t[2] / 1000)
 // takeScript: KEYS[1] the set; ARGV token, TTL in milliseconds, most.
 var takeScript = redis.NewScript(now + `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+redis.call('ZREM', KEYS[1], ARGV[1])
 local used = redis.call('ZCARD', KEYS[1])
 local most = tonumber(ARGV[3])
 if most >= 0 and used >= most then

@@ -24,13 +24,18 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
-// discardTimeout bounds deleting the text of a write that failed.
-const discardTimeout = 10 * time.Second
+const (
+	// discardTimeout bounds deleting the text of a write that failed.
+	discardTimeout = 10 * time.Second
+	// recordTimeout bounds the transaction of a write.
+	recordTimeout = time.Minute
+)
 
 // Store implements agentfile.Repository.
 type Store struct {
 	client  *ent.Client
 	content agentfile.ContentStore
+	turns   turns
 }
 
 var _ agentfile.Repository = (*Store)(nil)
@@ -297,6 +302,16 @@ func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content,
 	if err := s.content.Put(ctx, key, content, contentType); err != nil {
 		return nil, err
 	}
+	leave, err := s.turns.take(ctx, workspaceID)
+	if err != nil {
+		s.discard(ctx, key)
+		return nil, fileError(workspaceID, spaceID, clean, err)
+	}
+	defer leave()
+	// From here on the write does not end with its client. If it did so during the
+	// commit, nobody would know whether the text is needed, and it would stay.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
 	now := postgres.Now()
 	size := int64(len(content))
 	var file *ent.AgentFile

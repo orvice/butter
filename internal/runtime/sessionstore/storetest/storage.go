@@ -186,6 +186,33 @@ func RunStorage(t *testing.T, factory func(t *testing.T) (sessionstore.Store, qu
 		s.used(40 * kib)
 	})
 
+	// When a paused workflow goes on, ADK takes the output of a node from its event.
+	t.Run("TheNoteIsNotInTheOutputOfANode", func(t *testing.T) {
+		s := start(t)
+		s.limit(0)
+		sess := create(ws(t), t, s, "app", "u", "s", nil)
+		for _, of := range []*session.NodeInfo{{Path: "draw", MessageAsOutput: true}, {Path: "draw"}} {
+			hidden := picture(20 * kib)
+			hidden.Thought = true
+			evt := says("agent", &genai.Part{Text: "let me see", Thought: true}, hidden, &genai.Part{Text: "app"}, picture(20*kib), &genai.Part{Text: "rove"})
+			evt.Content.Role, evt.NodeInfo = genai.RoleModel, of
+			s.append(sess, evt)
+			if evt.Output != nil {
+				t.Error("storing the event changed the caller's")
+			}
+		}
+		events := getIn(ws(t), t, s, session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"}).Events()
+		if got := events.At(0); got.Output != "approve" || got.Content.Parts[3].Text != notSaved {
+			t.Errorf("the output is %v, of %+v", got.Output, got.Content.Parts)
+		}
+		if note := events.At(0).Content.Parts[1]; note.Text != notSaved || !note.Thought {
+			t.Errorf("instead of a thought there is %+v", note)
+		}
+		if got := events.At(1).Output; got != nil {
+			t.Errorf("a message that is no output has the output %v", got)
+		}
+	})
+
 	t.Run("ManyGeneratedAtOnceKeepToTheLimit", func(t *testing.T) {
 		s := start(t)
 		s.limit(70 * kib)

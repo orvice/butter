@@ -114,6 +114,7 @@ func TestRunQuotasAcrossProcesses(t *testing.T) {
 	user.ids["model"] = model.URL()
 	user.must(t, "ModelProviderService/CreateModelProvider", `{"model_provider":{"name":"p","type":"openai","api_key":"k","base_url":"`+model.URL()+`","models":[{"name":"model-a"}]}}`)
 	user.must(t, "AgentService/CreateAgent", `{"agent":{"name":"a","agent_id":"a","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`)
+	user.must(t, "AutomationService/CreateAutomation", `{"automation":{"name":"report","enabled":true,"trigger":{"type":"AUTOMATION_TRIGGER_TYPE_MANUAL"},"steps":[{"name":"ask","type":"AUTOMATION_STEP_TYPE_INVOKE_AGENT","invoke_agent":{"agent_id":"a","input":"hi"}}]}}`)
 	elsewhere := user.as(user.token, user.workspace)
 	elsewhere.url = second.url
 	second.token = first.token
@@ -130,15 +131,20 @@ func TestRunQuotasAcrossProcesses(t *testing.T) {
 			t.Errorf("one run too many: %s", got)
 		}
 	}
-	used := func(resource string) string {
+	usedIn := func(usage any, resource string) string {
 		t.Helper()
-		for _, usage := range elsewhere.must(t, "QuotaService/GetWorkspaceUsage", `{}`)["usage"].([]any) {
+		for _, usage := range usage.([]any) {
 			if u := usage.(map[string]any); at(t, u, "limit", "resource") == "QUOTA_RESOURCE_"+resource {
 				return fmt.Sprint(u["used"])
 			}
 		}
 		return "nothing about it"
 	}
+	used := func(resource string) string {
+		t.Helper()
+		return usedIn(elsewhere.must(t, "QuotaService/GetWorkspaceUsage", `{}`)["usage"], resource)
+	}
+	runNow := func() string { return elsewhere.rpc(t, "AutomationService/RunAutomationNow", `{"name":"report"}`) }
 
 	limit("CONCURRENT_RUNS", 1)
 	running := make(chan struct{})
@@ -159,6 +165,21 @@ func TestRunQuotasAcrossProcesses(t *testing.T) {
 	if got := used("CONCURRENT_RUNS"); got != "1" {
 		t.Errorf("%s runs go on, want 1", got)
 	}
+	inAll := 0
+	for _, ws := range second.must(t, "QuotaAdminService/ListWorkspaceUsage", `{}`)["workspaces"].([]any) {
+		if usedIn(ws.(map[string]any)["usage"], "CONCURRENT_RUNS") == "1" {
+			inAll++
+		}
+	}
+	if inAll != 1 {
+		t.Errorf("in the list of all workspaces a run goes on in %d of them, want 1", inAll)
+	}
+	// An automation is not refused. It waits for the place.
+	run := at(t, elsewhere.must(t, "AutomationService/RunAutomationNow", `{"name":"report"}`), "run", "id")
+	report := func() string {
+		t.Helper()
+		return at(t, elsewhere.must(t, "AutomationService/GetAutomationRun", `{"id":"`+run+`"}`), "run", "status")
+	}
 	check(t, first.cmd.Process.Kill())
 	answer(model, "fine")
 	killed := time.Now()
@@ -166,22 +187,32 @@ func TestRunQuotasAcrossProcesses(t *testing.T) {
 		if time.Since(killed) > admission.DefaultTTL+10*time.Second {
 			t.Fatalf("the place of the killed process is not free: %s", got)
 		}
+		if got := report(); got == "AUTOMATION_RUN_STATUS_FAILED" {
+			t.Fatal("the automation did not wait for the place")
+		}
 		time.Sleep(time.Second)
 	}
-
-	// That was the second run that began. What was refused does not count.
-	if got := used("RUNS_PER_DAY"); got != "2" {
-		t.Errorf("%s runs began, want 2", got)
+	for got := report(); got != "AUTOMATION_RUN_STATUS_SUCCEEDED"; got = report() {
+		if got != "AUTOMATION_RUN_STATUS_RUNNING" || time.Since(killed) > admission.DefaultTTL+20*time.Second {
+			t.Fatalf("the automation is %s", got)
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
-	limit("RUNS_PER_DAY", 3)
+
+	// With the one that was killed three runs began. What was refused does not count.
+	if got := used("RUNS_PER_DAY"); got != "3" {
+		t.Errorf("%s runs began, want 3", got)
+	}
+	limit("RUNS_PER_DAY", 4)
 	if got := invoke(elsewhere); !strings.HasPrefix(got, "200 ") {
 		t.Errorf("the last run: %s", got)
 	}
 	for range 2 {
 		refused(invoke(elsewhere), "in 24 hours")
+		refused(runNow(), "in 24 hours")
 	}
-	if got := used("RUNS_PER_DAY"); got != "3" {
-		t.Errorf("%s runs began, want 3", got)
+	if got := used("RUNS_PER_DAY"); got != "4" {
+		t.Errorf("%s runs began, want 4", got)
 	}
 }
 

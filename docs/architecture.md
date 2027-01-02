@@ -610,7 +610,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 - `MCPServerService`：共享 MCP server CRUD + `GetMCPServerStatus`（live probing）+ `ListMCPTools` + MCP OAuth2 流程（`StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`）。所有返回 MCP server 的方法都把 header 的值和 `client_secret` 换成 `***`（`hideMCPCredentials`），不分角色；`UpdateMCPServerKeepingCredentials` 保留没有重新填写的凭据。
 - `QuotaService` / `QuotaAdminService`：用量与上限（ADR-0024）。上限在 `quota_limits` 表里；检查不在服务层，而在各个存储创建记录的那个事务里：先写入，再按 workspace（或用户）加 advisory lock，然后计数，超出就回滚。被拒绝时返回 `resource_exhausted` 和 `QuotaExceeded` 详情。
   - **运行**：runner 在轮到会话之后、写任何记录之前询问 `internal/runtime/admission` 的 `Gate`。24 小时次数从 `invocations` 统计，同时运行数在 Redis 有序集合里，名额每 10 秒续期，30 秒过期。AG-UI 和自动化自己先询问，再用 `admission.With` 把名额交给 runner：前者因为 handler 在 runner 之前就写会话和记录，后者因为要等空位。
-  - **存储**：Agent 文件、Skill 和会话图片三个存储共用一个上限，各自在事务末尾调用 `quota/postgres.CheckStorage`，上传 S3 时不持有这把锁。用户的图片由 `internal/storagequota` 在运行前检查。
+  - **存储**：Agent 文件、Skill 和会话图片三个存储共用一个上限，各自在事务末尾调用 `quota/postgres.CheckStorage`，上传 S3 时不持有这把锁。用户的图片由 `internal/storagequota` 检查两次：入口收到消息时，以便立刻拒绝；runner 拿到名额后、写记录之前，因为同一会话里排队的消息会先后存入图片。
 - `MCPGatewayService`：MCP Gateway 的 key 与调用日志。成员可以列出 key，其余方法需要 owner、admin 或全局管理员。
 - `RemoteAgentService`：远程 agent CRUD + `GetRemoteAgentStatus`（A2A / Daemon / OpenCode HTTP live probing）。
 - `ChannelService`：**已废弃**的 generic `AgentChannel` 兼容 API，仅保留读取、状态查看和删除；创建/更新/重启/暂停/恢复均返回 `Unimplemented`。当前 Telegram 使用 `TelegramChannelService`、`TelegramDestinationService`、`TelegramAdminService` 与 `TelegramProcessingService`。

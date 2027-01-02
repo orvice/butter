@@ -14,6 +14,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/quota"
 	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	"go.orx.me/apps/butter/internal/runtime/admission"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -21,6 +22,7 @@ import (
 const (
 	concurrentRuns = agentsv1.QuotaResource_QUOTA_RESOURCE_CONCURRENT_RUNS
 	runsPerDay     = agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY
+	storage        = agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES
 )
 
 // limitedService is the approval workflow behind a gate that counts its runs.
@@ -43,6 +45,7 @@ func newLimitedService(t *testing.T) limitedService {
 	l.Service = buildWorkflowService(t, l.backend, approvalAgents(), []string{"drafter", "publisher"}, l.sessions)
 	l.SetInvocationRecorder(l.runs)
 	l.SetAdmission(admission.New(l.limits, l.runs, l.slots))
+	l.SetImageCheck(storagequota.New(l.limits))
 	return l
 }
 
@@ -133,5 +136,34 @@ func TestARunTakesThePlaceItWasGiven(t *testing.T) {
 		t.Errorf("another run with the same place = %v", err)
 	}
 	place.Release()
+	l.counted(1)
+}
+
+// Messages that wait for their session were all let through when there was still
+// room. What the ones before them stored counts when their turn comes.
+func TestImagesAreCheckedWhenTheTurnComes(t *testing.T) {
+	l := newLimitedService(t)
+	l.limit(storage, 30<<10)
+	image := genai.NewPartFromBytes(make([]byte, 20<<10), "image/png")
+	info := turnCtxInfo(&approvalAgents()[0])
+	before, err := l.acquireSessionTurn(t.Context(), "ws-a", info.GetChannelName(), info.GetUserId(), "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := make(chan error)
+	go func() {
+		_, err := l.turn(t.Context(), "s", image)
+		refused <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // until it waits
+	l.limits.AddStorage("ws-a", 20<<10)
+	before()
+	if err := <-refused; !quota.Exceeded(err, storage) {
+		t.Errorf("the image without room = %v", err)
+	}
+	l.counted(0)
+	if _, err := l.turn(t.Context(), "s", genai.NewPartFromText("hi")); err != nil {
+		t.Errorf("text = %v", err)
+	}
 	l.counted(1)
 }

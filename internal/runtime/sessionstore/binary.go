@@ -3,6 +3,7 @@ package sessionstore
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
@@ -87,9 +88,20 @@ func Generated(evt *session.Event) bool { return evt.Author != "user" }
 // returned.
 func NotSaved(evt *session.Event, large []BinaryPart) {
 	parts := evt.Content.Parts
+	// ADK takes the output of a workflow's node from the text of such an event when a
+	// paused workflow goes on. The note is no part of that.
+	if node := evt.NodeInfo; node != nil && node.MessageAsOutput && evt.Output == nil && evt.Content.Role == genai.RoleModel {
+		var output strings.Builder
+		for _, part := range parts {
+			if part != nil && !part.Thought {
+				output.WriteString(part.Text)
+			}
+		}
+		evt.Output = output.String()
+	}
 	for _, b := range large {
 		if b.ResponsePart == nil {
-			parts[b.Part] = &genai.Part{Text: notSaved}
+			parts[b.Part] = &genai.Part{Text: notSaved, Thought: parts[b.Part].Thought}
 			continue
 		}
 		response := parts[b.Part].FunctionResponse

@@ -100,9 +100,12 @@ limit cannot be read, there is no limit. A quota protects the platform's resourc
 is not a security boundary, and an outage of Redis should not become one of every chat.
 
 **An entry point can ask first** and hand its place to the runner in the context. The
-Chat does, because a Detached Run has its own record before it reaches the runner; the
-OpenAI-compatible endpoint does, because a stream cannot become a 429; automations do,
-because nobody is waiting for them: they wait up to 10 minutes for a place.
+Chat does, because a Detached Run has its own record before it reaches the runner;
+automations do, because nobody is waiting for them: they wait up to 10 minutes for a
+place. The OpenAI-compatible endpoint does not have to: it sends no headers before the
+first chunk, so a refusal by the runner can still be a 429. "Run now" asks only for the
+runs within 24 hours, if the automation begins with an agent, so that the user is told at
+once; a run that only has to wait for a place is accepted.
 
 **A refused message is answered and not kept.** Each protocol says it in its own way:
 `resource_exhausted` with the detail over RPC; `RUN_ERROR` with `quota_exceeded` in
@@ -128,12 +131,20 @@ storage is full.
 **Files are exact, images are not.** A file is stored by one request, which checks under
 the lock. An image comes with a message and is stored while the agent runs, so the
 message is checked before the run, and each run at the same time can add up to 20 MiB.
+The entry points check when the message arrives, so that it is refused at once, and the
+runner again when its turn in the session has come: messages for one session wait for each
+other, and together would pass the limit by any amount.
 
 **Nobody holds the lock of the workspace during an upload.** What is new is uploaded
 first and deleted again if it is refused. A Skill file is overwritten under a fixed key, so
 for one that grows the refusal has to come before: a short transaction raises its recorded
 size and checks that, and the upload goes on only while the size is still there. The
-janitor corrects what a failed upload leaves too high.
+janitor corrects what a failed upload leaves too high. What has been uploaded is recorded
+even if the client is gone, or it could leave content behind that counts for nothing.
+
+**Waiting for the lock costs a database connection**, so of the writes to one workspace's
+agent files only two at a time get that far in a Pod. A workspace that saves hundreds of
+files at once does not take the connections of the others.
 
 **An image that the model makes is dropped when the storage is full**, and the history
 says so. Otherwise messages with only text would go on filling it.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -375,6 +376,41 @@ func TestAFailedUploadGivesItsRoomBack(t *testing.T) {
 	s.Must(janitor())
 	s.Used(60)
 	s.Must(s.Add("other", 40))
+}
+
+// Otherwise a client could store any amount that counts for nothing: what it uploaded
+// would stay, without a row or with the size of the old content.
+func TestAClientThatLeavesDoesNotSeparateContentAndSize(t *testing.T) {
+	s, c, janitor := limited(t, 100)
+	leaving := func(save func(ctx context.Context) error) error {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		c.during = cancel
+		return save(ctx)
+	}
+	put := func(path string, size int) func(ctx context.Context) error {
+		return func(ctx context.Context) error {
+			_, err := s.PutResource(ctx, "ws", "pdf", &agentsv1.SkillResource{Path: path, ContentType: fmt.Sprint(size)}, make([]byte, size))
+			return err
+		}
+	}
+	s.Must(leaving(put("assets/a", 20)))
+	s.Must(leaving(put("assets/new", 20)))
+	s.Must(leaving(func(ctx context.Context) error {
+		_, err := s.Update(ctx, "ws", &agentsv1.Skill{Name: "pdf", Description: "20"}, strings.Repeat("x", 20))
+		return err
+	}))
+	s.Must(leaving(func(ctx context.Context) error {
+		_, err := s.Create(ctx, "ws", &agentsv1.Skill{Name: "other", Description: "20"}, strings.Repeat("x", 20))
+		return err
+	}))
+	s.Must(janitor())
+	s.Used(80)
+	s.Sizes("pdf", 20, "assets/a", 20)
+	s.Refused(s.Put("pdf", "assets/b", 21), 80, 100, 21)
+	if len(c.keys) != 4 {
+		t.Errorf("there is the content of %v", c.keys)
+	}
 }
 
 func TestARefusedResourceLeavesNoContent(t *testing.T) {

@@ -36,6 +36,7 @@ const (
 	concurrentRuns = agentsv1.QuotaResource_QUOTA_RESOURCE_CONCURRENT_RUNS
 	runsPerDay     = agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY
 
+	runRunning   = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_RUNNING
 	runSucceeded = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_SUCCEEDED
 	runFailed    = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_FAILED
 	runCancelled = agentsv1.AutomationRunStatus_AUTOMATION_RUN_STATUS_CANCELLED
@@ -242,6 +243,52 @@ func TestARunWithoutAPlaceFails(t *testing.T) {
 					steps[0].GetStatus() != agentsv1.AutomationStepRunStatus_AUTOMATION_STEP_RUN_STATUS_FAILED || steps[0].GetError() != run.GetError() {
 					t.Errorf("steps = %v, %v, want one that failed without an attempt", steps, err)
 				}
+			})
+		})
+	}
+}
+
+// Who presses "Run now" is told at once, and there is no run that could only fail.
+func TestRunNowWhenTheRunsOf24HoursAreUsedUp(t *testing.T) {
+	webhook := &agentsv1.AutomationStep{Name: "call", Type: agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_CALL_WEBHOOK, CallWebhook: &agentsv1.AutomationCallWebhookStep{Url: "https://example.com/hook"}}
+	onlyUrgent := []*agentsv1.AutomationCondition{{Selector: "payload.priority", Operator: agentsv1.AutomationConditionOperator_AUTOMATION_CONDITION_OPERATOR_EQUALS, Value: "urgent"}}
+	for name, tc := range map[string]struct {
+		limit  agentsv1.QuotaResource
+		change func(a *agentsv1.Automation)
+		want   agentsv1.AutomationRunStatus // unspecified if it is refused
+	}{
+		"the agent comes first":      {limit: runsPerDay},
+		"something else does":        {runsPerDay, func(a *agentsv1.Automation) { a.Steps = append([]*agentsv1.AutomationStep{webhook}, a.Steps...) }, runFailed},
+		"its conditions do not hold": {runsPerDay, func(a *agentsv1.Automation) { a.Conditions = onlyUrgent }, runSkipped},
+		"others have all the places": {limit: concurrentRuns, want: runRunning},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				l := newLimited(t, quota.Limits{tc.limit: {Max: 0}})
+				a := asks("report", nil, nil)
+				if tc.change != nil {
+					tc.change(a)
+				}
+				if err := l.defs.Create(t.Context(), a); err != nil {
+					t.Fatal(err)
+				}
+				e := l.engine(agentFunc(work(0)), nil)
+				run, err := e.RunNowAsync(t.Context(), "ws1", "report", `{"priority":"low"}`)
+				if refused := tc.want == 0; refused {
+					if !quota.Exceeded(err, runsPerDay) {
+						t.Errorf("RunNowAsync = %v, %v", run, err)
+					}
+					if runs, _, err := l.runs.List(t.Context(), "ws1", "report", 10, ""); err != nil || len(runs) > 0 {
+						t.Errorf("there are the runs %v, %v", runs, err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("RunNowAsync = %v", err)
+				}
+				synctest.Wait()
+				l.wantRun(run, tc.want)
+				time.Sleep(placePatience + time.Minute) // until nothing waits any more
 			})
 		})
 	}

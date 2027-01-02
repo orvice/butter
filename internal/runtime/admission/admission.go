@@ -96,15 +96,28 @@ func (g *Gate) Admit(ctx context.Context, workspaceID string, answers func() boo
 	if g == nil || workspaceID == "" {
 		return &Turn{}, nil
 	}
-	if limit := g.limit(ctx, workspaceID, runsPerDay); !limit.Unlimited {
-		n, err := g.runs.CountStartedSince(ctx, workspaceID, time.Now().Add(-Window))
-		if err != nil {
-			log.FromContext(ctx).Warn("the runs of a workspace could not be counted; the run starts anyway", "workspace_id", workspaceID, "err", err)
-		} else if err := limit.Check(runsPerDay, n[workspaceID]); err != nil && (answers == nil || !answers()) {
-			return nil, err
-		}
+	if err := g.CheckDay(ctx, workspaceID); err != nil && (answers == nil || !answers()) {
+		return nil, err
 	}
 	return g.take(ctx, workspaceID)
+}
+
+// CheckDay returns the *quota.ExceededError of Admit if the runs within 24 hours are
+// used up. It is for who can say so before the run is asked for, and takes no place.
+func (g *Gate) CheckDay(ctx context.Context, workspaceID string) error {
+	if g == nil || workspaceID == "" {
+		return nil
+	}
+	limit := g.limit(ctx, workspaceID, runsPerDay)
+	if limit.Unlimited {
+		return nil
+	}
+	n, err := g.runs.CountStartedSince(ctx, workspaceID, time.Now().Add(-Window))
+	if err != nil {
+		log.FromContext(ctx).Warn("the runs of a workspace could not be counted; the run starts anyway", "workspace_id", workspaceID, "err", err)
+		return nil
+	}
+	return limit.Check(runsPerDay, n[workspaceID])
 }
 
 // Wait is Admit for a run that nobody is waiting for. While other runs have all the
@@ -216,9 +229,13 @@ func (g *Gate) keep(ctx context.Context, workspaceID, token string) (release fun
 	}()
 	return sync.OnceFunc(func() {
 		close(stop)
-		<-stopped // a renewal after the release would take the place again
-		if err := within(ctx, takeTimeout, func(ctx context.Context) error { return g.slots.Release(ctx, workspaceID, token) }); err != nil {
-			log.FromContext(ctx).Warn("the place of a turn could not be given back; it lapses", "workspace_id", workspaceID, "err", err)
+		// Nobody waits longer than that for a Redis that hangs, but the place is given
+		// back even then, and after the renewal, which would take it again.
+		if err := within(ctx, takeTimeout, func(context.Context) error {
+			<-stopped
+			return g.slots.Release(ctx, workspaceID, token)
+		}); err != nil {
+			log.FromContext(ctx).Warn("the place of a turn is not given back in time; it lapses otherwise", "workspace_id", workspaceID, "err", err)
 		}
 	})
 }

@@ -65,6 +65,7 @@ func testSlots(t *testing.T, s Slots) {
 	take(t, s, "a", "2", 2, true, 1)
 	take(t, s, "a", "3", 2, false, 2)
 	take(t, s, "b", "1", 1, true, 0) // another workspace
+	take(t, s, "b", "1", 1, true, 0) // again, as the client does when it got no answer
 	take(t, s, "a", "3", -1, true, 2)
 	take(t, s, "a", "4", 0, false, 3)
 	count(t, s, map[string]int64{"a": 3, "b": 1}, "a", "b", "c")

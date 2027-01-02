@@ -218,6 +218,11 @@ func (e *Engine) RunNowAsync(ctx context.Context, workspaceID, name, triggerPayl
 	if err := e.checkExecutable(a); err != nil {
 		return nil, err
 	}
+	if e.startsWithAgent(a, triggerPayloadJSON) {
+		if err := e.gate.CheckDay(ctx, a.GetWorkspaceId()); err != nil {
+			return nil, err
+		}
+	}
 	run := e.newRun(a, agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_MANUAL, triggerPayloadJSON)
 	// Save on the request context so an acceptance failure surfaces to the
 	// caller instead of into a log.
@@ -227,6 +232,22 @@ func (e *Engine) RunNowAsync(ctx context.Context, workspaceID, name, triggerPayl
 	accepted := proto.Clone(run).(*agentsv1.AutomationRun)
 	go e.executeManaged(e.baseCtx, a, run, triggerPayloadJSON)
 	return accepted, nil
+}
+
+// startsWithAgent reports whether a manual run would do nothing before it invokes an
+// agent. Without one left in 24 hours such a run can only fail, so it is refused. One
+// that does something else first, or nothing, as its conditions do not hold, can run.
+func (e *Engine) startsWithAgent(a *agentsv1.Automation, triggerPayloadJSON string) bool {
+	if len(a.GetSteps()) == 0 || a.GetSteps()[0].GetType() != agentsv1.AutomationStepType_AUTOMATION_STEP_TYPE_INVOKE_AGENT {
+		return false
+	}
+	payload, err := parseJSONPayload(triggerPayloadJSON)
+	if err != nil {
+		return false
+	}
+	state := newExecutionState(a, agentsv1.AutomationTriggerType_AUTOMATION_TRIGGER_TYPE_MANUAL, payload)
+	skipped, _, err := conditionsSkipped(a.GetConditions(), state.roots)
+	return err == nil && !skipped
 }
 
 func (e *Engine) loadEnabled(ctx context.Context, workspaceID, name string) (*agentsv1.Automation, error) {

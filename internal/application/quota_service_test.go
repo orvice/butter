@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"butterfly.orx.me/core/log"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
@@ -150,6 +151,44 @@ func TestQuotaLimitsAndUsage(t *testing.T) {
 	}
 	check("after following", usageOf(t, own.Msg.GetWorkspace().GetUsage(), quotaAgents), &agentsv1.QuotaUsage{Limit: atMost(quotaAgents, 5), Source: fromGlobal, Used: 7})
 	check("what was not changed", usageOf(t, own.Msg.GetWorkspace().GetUsage(), quotaSkills), usage[2])
+}
+
+// One count that is out of reach does not take the others with it, and is not shown as 0.
+func TestUsageThatIsNotKnown(t *testing.T) {
+	f := newQuotaFixture(t, "a")
+	f.SetRepos(f.limits, f.workspaces, map[agentsv1.QuotaResource]CountByWorkspace{
+		quotaAgents: func(context.Context, string) (map[string]int64, error) { return map[string]int64{"a": 7}, nil },
+		quotaSkills: func(context.Context, string) (map[string]int64, error) {
+			return nil, fmt.Errorf("%w: down", quota.ErrUnknown)
+		},
+	})
+	seen, err := f.GetWorkspaceUsage(workspace.WithID(t.Context(), "a"), connect.NewRequest(&agentsv1.GetWorkspaceUsageRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := f.ListWorkspaceUsage(ctxAsUser("admin", "root"), connect.NewRequest(&agentsv1.ListWorkspaceUsageRequest{}))
+	if err != nil || len(all.Msg.GetWorkspaces()) != 1 {
+		t.Fatalf("ListWorkspaceUsage = %v, %v", all, err)
+	}
+	for _, usage := range [][]*agentsv1.QuotaUsage{seen.Msg.GetUsage(), all.Msg.GetWorkspaces()[0].GetUsage()} {
+		if agents := usageOf(t, usage, quotaAgents); agents.GetUsed() != 7 || agents.GetUsedUnknown() {
+			t.Errorf("agents = %v", agents)
+		}
+		if skills := usageOf(t, usage, quotaSkills); !skills.GetUsedUnknown() {
+			t.Errorf("skills = %v", skills)
+		}
+	}
+}
+
+// A script can cause any number of refusals, which are nothing to look into.
+func TestRefusalsAreNotLoggedAsErrors(t *testing.T) {
+	var out strings.Builder
+	ctx := log.WithLogger(t.Context(), slog.New(slog.NewTextHandler(&out, nil)))
+	logFailure(ctx, "refused", fmt.Errorf("run: %w", &quota.ExceededError{Resource: quotaAgents, Max: 1}))
+	logFailure(ctx, "broken", errors.New("down"))
+	if got := out.String(); !strings.Contains(got, "level=INFO msg=refused") || !strings.Contains(got, "level=ERROR msg=broken") {
+		t.Errorf("logged %s", got)
+	}
 }
 
 func TestQuotaLimitsAreChecked(t *testing.T) {

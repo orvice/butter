@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	pgplumbing "go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
@@ -273,6 +274,78 @@ func TestARefusedWriteLeavesNoText(t *testing.T) {
 
 // Writes and deletions of the same files at once, and the janitor, must leave every
 // version with its text, and no text without a version.
+// inTurn is a store with a limit, and the turn of the workspace "ws" is taken, as by a
+// write of another Pod, until done.
+func inTurn(t *testing.T) (s *postgres.Store, c *contents, db *sql.DB, done func()) {
+	t.Helper()
+	client, db := pgtest.New(t)
+	c = newContents()
+	s = postgres.New(client, c)
+	if _, err := quotapostgres.New(client).Change(t.Context(), "", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: {Max: 1000}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, ws := range []string{"ws", "other"} {
+		if _, err := s.CreateSpace(t.Context(), ws, &agentsv1.AgentFileSpace{Id: "docs", Name: "Docs"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := client.Tx(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = first.Rollback() })
+	if err := quotapostgres.CheckStorage(t.Context(), first, "ws", 1); err != nil {
+		t.Fatal(err)
+	}
+	return s, c, db, func() {
+		if err := first.Rollback(); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestAWriteThatIsRecordedDoesNotEndWithItsClient(t *testing.T) {
+	s, c, db, done := inTurn(t)
+	ctx, leave := context.WithCancel(t.Context())
+	written := make(chan error)
+	go func() {
+		_, err := s.WriteFile(ctx, "ws", "docs", "a", "text", "", nil)
+		written <- err
+	}()
+	time.Sleep(300 * time.Millisecond) // until it waits for its turn
+	leave()
+	done()
+	if err := <-written; err != nil {
+		t.Errorf("WriteFile = %v", err)
+	}
+	if extra, missing := c.orphans(t, db); len(extra)+len(missing) > 0 {
+		t.Errorf("there is the text of %v, and that of %v is missing", extra, missing)
+	}
+}
+
+// Writes take turns in a workspace with a limit. Those who wait must leave connections
+// for everybody else.
+func TestWritesThatWaitLeaveConnections(t *testing.T) {
+	s, _, db, done := inTurn(t)
+	db.SetMaxOpenConns(5)
+	var writes sync.WaitGroup
+	for i := range 20 {
+		writes.Go(func() {
+			if _, err := s.WriteFile(t.Context(), "ws", "docs", fmt.Sprint(i), "text", "", nil); err != nil {
+				t.Errorf("writing: %v", err)
+			}
+		})
+	}
+	time.Sleep(300 * time.Millisecond) // until they wait
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if _, err := s.WriteFile(ctx, "other", "docs", "a", "text", "", nil); err != nil {
+		t.Errorf("another workspace has to wait: %v", err)
+	}
+	done()
+	writes.Wait()
+}
+
 func TestWritesAndDeletionsAtOnce(t *testing.T) {
 	s, c, db := setup(t)
 	var wg sync.WaitGroup

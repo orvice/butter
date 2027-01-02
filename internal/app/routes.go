@@ -279,6 +279,9 @@ func runningIn(ctx context.Context, gate *admission.Gate, workspaces workspace.R
 
 // Wire connects the bootstrap result to the handlers.
 func (h *Handlers) Wire(result *BootstrapResult) {
+	if result == nil {
+		return
+	}
 	// What asks before a run whether the storage has room for its images.
 	var images *storagequota.Checker
 	if result.QuotaRepo != nil {
@@ -287,10 +290,8 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	h.agentSvcServer.SetImageCheck(images)
 	h.sessionSvcServer.SetImageCheck(images)
 	h.aguiHandler.SetImageCheck(images)
-	if result == nil {
-		return
-	}
 	if result.RunnerSvc != nil {
+		result.RunnerSvc.SetImageCheck(images)
 		h.a2aHandler.SetRunnerService(result.RunnerSvc)
 		h.openAIHandler.SetRunnerService(result.RunnerSvc)
 		h.aguiHandler.SetRunnerService(result.RunnerSvc)

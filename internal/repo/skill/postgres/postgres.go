@@ -44,6 +44,16 @@ func New(client *ent.Client, content skillrepo.ContentStore) *Store {
 	return &Store{client: client, content: content}
 }
 
+// saveTimeout bounds a change with its uploads.
+const saveTimeout = time.Minute
+
+// toTheEnd is the context for a change that uploads. It does not end with the request:
+// a client that leaves between the upload and the commit would leave content behind
+// that has no row, or the size of the old content, and so does not count.
+func toTheEnd(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+}
+
 func mapError(workspaceID, name string, err error) error {
 	if _, dup := postgres.UniqueViolation(err); dup {
 		err = skillrepo.ErrAlreadyExists
@@ -126,6 +136,8 @@ func (s *Store) GetSkillMD(ctx context.Context, workspaceID, name string) (strin
 // Create uploads before it takes the locks of the limits, so that nobody who creates
 // a skill waits, with a database connection, for the upload of another.
 func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
+	ctx, cancel := toTheEnd(ctx)
+	defer cancel()
 	now, size := postgres.Now(), int64(len(skillMD))
 	spec, err := encodeSkill(sk, size, now)
 	if err != nil {
@@ -234,6 +246,8 @@ func (s *Store) takeRoom(ctx context.Context, workspaceID string, file growing) 
 }
 
 func (s *Store) Update(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
+	ctx, cancel := toTheEnd(ctx)
+	defer cancel()
 	size := int64(len(skillMD))
 	spec, err := encodeSkill(sk, size, postgres.Now())
 	if err != nil {
@@ -358,6 +372,8 @@ func (s *Store) GetResource(ctx context.Context, workspaceID, skillName, path st
 }
 
 func (s *Store) PutResource(ctx context.Context, workspaceID, skillName string, resource *agentsv1.SkillResource, content []byte) (*agentsv1.SkillResource, error) {
+	ctx, cancel := toTheEnd(ctx)
+	defer cancel()
 	now, size := postgres.Now(), int64(len(content))
 	path := resource.GetPath()
 	stored := proto.Clone(resource).(*agentsv1.SkillResource)

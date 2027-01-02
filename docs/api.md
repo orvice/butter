@@ -4704,7 +4704,9 @@ the run stays `RUNNING`; if there is still none, it ends as `FAILED` and says so
 `error`. When the runs of 24 hours are used up it fails at once. Neither is retried under
 `policy.retry`, and both are delivered according to `notify_on`. Waiting counts for no
 `policy.timeout`. `attempt_count` of a step run has only the attempts that ran.
-`RunAutomationNow` accepts the run in any case; a refusal is in the run's record.
+`RunAutomationNow` answers `resource_exhausted` with the detail, and creates no run, when
+the runs of 24 hours are used up and the first step invokes an agent. It accepts every
+other run; what a limit refuses later is in the run's record.
 
 Manages workspace-scoped automation workflows and is the **only** scheduled-job
 API (the former `CronJobService` and its `CronJob` / `CronExecution` messages
@@ -4845,7 +4847,9 @@ background**: the response carries the accepted run in `RUNNING` state, and
 clients follow progress through `GetAutomationRun` / `ListAutomationStepRuns`
 until the run reaches a terminal status (or `WAITING_INPUT`). Disconnecting
 after acceptance does not cancel the run. Conditions are evaluated before
-steps; failed conditions produce a skipped run and no step runs.
+steps; failed conditions produce a skipped run and no step runs. A run that
+would begin with an agent is refused when the workspace has none of its
+[runs in 24 hours](#quotas) left.
 
 **Request:**
 
@@ -5864,10 +5868,10 @@ if (exceeded) {
 ```
 
 It holds for `CreateWorkspace`, `CreateAgent`, `RestoreAgent`, `RetryAgentOperation`,
-`CreateAutomation` and `CreateSkill`; for runs, `InvokeAgent`, `StreamAgent` and
-`ReplySession`; for storage, `WriteAgentFile`, `CreateSkill`, `UpdateSkill` and
+`CreateAutomation` and `CreateSkill`; for runs, `InvokeAgent`, `StreamAgent`,
+`ReplySession` and `RunAutomationNow`; for storage, `WriteAgentFile`, `CreateSkill`, `UpdateSkill` and
 `PutSkillResource`, and a message with images. Over the workspace MCP server,
-`create_automation` fails with the message. The OpenAI-compatible API answers HTTP 429
+`create_automation` and `run_automation` fail with the message. The OpenAI-compatible API answers HTTP 429
 with `x-should-retry: false` and type and code `insufficient_quota`, also to a request
 with `stream: true`.
 

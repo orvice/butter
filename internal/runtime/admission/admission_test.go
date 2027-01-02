@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"go.orx.me/apps/butter/internal/repo/quota"
@@ -147,6 +148,63 @@ func TestAPlaceIsKept(t *testing.T) {
 	count(t, slots, map[string]int64{"a": 1}, "a")
 	turn.Release()
 	time.Sleep(slots.TTL() / 2)
+	count(t, slots, map[string]int64{}, "a")
+}
+
+// slow are slots whose renewals hang, as with a server that is frozen.
+type slow struct {
+	Slots
+	hang  chan struct{}
+	calls chan string
+}
+
+func (s slow) Renew(context.Context, string, string) error {
+	<-s.hang
+	s.calls <- "renewed"
+	return nil
+}
+
+func (s slow) Release(context.Context, string, string) error {
+	s.calls <- "released"
+	return nil
+}
+
+// Who waits for the answer of a run must not wait for Redis. The place is still given
+// back after the renewal, which would take it again otherwise.
+func TestTheEndOfARunDoesNotWaitForARenewal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		slots := slow{NewMemory(DefaultTTL), make(chan struct{}), make(chan string, 9)}
+		turn := admit(t, gate(t, nil, &runs{}, slots), "a")
+		time.Sleep(DefaultTTL/3 + time.Second)
+		start := time.Now()
+		turn.Release()
+		if took := time.Since(start); took > takeTimeout {
+			t.Errorf("the run waited %v", took)
+		}
+		close(slots.hang)
+		synctest.Wait()
+		close(slots.calls)
+		var last string
+		for last = range slots.calls {
+		}
+		if last != "released" {
+			t.Errorf("the last call is %q", last)
+		}
+	})
+}
+
+// It is asked before something that should not be there if the run is refused.
+func TestTheLimitOf24HoursAlone(t *testing.T) {
+	slots := NewMemory(time.Minute)
+	g := gate(t, quota.Limits{concurrentRuns: {Max: 0}, runsPerDay: {Max: 2}}, &runs{n: 1}, slots)
+	if err := g.CheckDay(t.Context(), "a"); err != nil {
+		t.Errorf("CheckDay = %v", err)
+	}
+	refused(t, gate(t, quota.Limits{runsPerDay: {Max: 2}}, &runs{n: 2}, slots).CheckDay(t.Context(), "a"), runsPerDay, 2)
+	var none *Gate
+	if err := none.CheckDay(t.Context(), "a"); err != nil {
+		t.Errorf("without a gate: %v", err)
+	}
 	count(t, slots, map[string]int64{}, "a")
 }
 
