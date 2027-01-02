@@ -287,8 +287,8 @@ Telegram 由 **Telegram Channel**（一个 Bot 传输通道）和 **Telegram Des
 
 **建立流程**
 
-1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」的
-   Telegram 卡片填写公网 Webhook base URL（必须 https、不带路径）。每个 Channel 的回调地址由它和不可变的 Channel ID 派生。
+1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」填写
+   Public base URL（见 §11；Telegram 必须 https，也可以在 Telegram 卡片单独填一个）。每个 Channel 的回调地址由它和不可变的 Channel ID 派生。
 2. Workspace owner 提交 Bot Token 创建 Channel。Token 先经 `getMe` 校验才落库，
    Bot 身份从此**钉死**；轮换只接受同一个 Bot 的新 Token。Token 加密存储、只写不
    读，Dashboard 与 API 都不会再返回它。
@@ -335,8 +335,8 @@ app，固定路由到一个 Agent——它在 Linear 里的 app 用户就是这�
 
 **建立流程**
 
-1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」的
-   Linear 卡片填写公网 base URL（https、不带路径；本地开发可用 http://localhost）。每个 App 的 callback / webhook 地址由它和不可变的 App ID 派生。
+1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」填写
+   Public base URL（见 §11；也可以在 Linear 卡片单独填一个；本地开发可用 http://localhost）。每个 App 的 callback / webhook 地址由它和不可变的 App ID 派生。
 2. 在 Linear（Settings → API → OAuth applications）建 OAuth app，勾选 Agent session
    events。
 3. Workspace owner 在 Dashboard「Linear Apps」登记：client ID、路由的 Agent、准入
@@ -498,6 +498,12 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
   - 每一项都是先看这里设置的值，没有设置才用 YAML 的 `auth.oauth_signup_emails` / `auth.session_ttl` / `auth.oauth_providers`；页面会显示 YAML 里的值，并可随时退回。名单设为空表示谁都不能注册，与“没有设置”不同。
   - 修改从下一次登录起在所有 Pod 生效，不用重启。已登录的人保留原来的有效期。
   - 一个登录方式一旦在这里保存，就整体替代 YAML 里的同名配置，关闭时也不会退回 YAML。client secret 加密保存，只写不读；只改其他字段时可以留空，换 client ID 时必须重新填写。
+- **公网地址**（ADR-0025）：全局管理员在「Manage → Workspace → Administration → Public endpoints」（`/admin/endpoints`）设置 Public base URL 和 Dashboard base URL（https、不带路径；本地开发可用 http://localhost）。
+  - Telegram、Linear、Plane 的回调，MCP Server 的 OAuth 回调和 Git webhook 都用 Public base URL；跳回 Dashboard 的链接用 Dashboard base URL。
+  - 每个用途依次看：平台自己单独填的地址（只有 Telegram、Linear、Plane 有）、这里的统一地址、YAML（`mcp_oauth.callback_base_url`、`git.webhook_base_url`、`mcp_oauth.dashboard_base_url`）。页面列出每个用途现在用的地址和来源。
+  - 升级后不设置就和原来一样。设置后不用重启，所有 Pod 从下一次使用起生效。
+  - Linear、Plane、Git 平台和手工建的 OAuth client 上登记的旧地址要自己去改；Telegram 由 Butter 在一分钟内更新。
+  - 清空 Telegram 自己的地址不再停掉所有 Bot 的 webhook，而是改用统一地址；要停用某个 Bot，请关闭该 Channel 的接收。
 - **Seed 行为**：启动时，`ConfigStore.InitFromConfig`（即 `SyncToConfig`）从数据库读取配置并同步到 `AppConfig`；**不会**把 YAML 中的 `agents` / `mcp_servers` 等字段写入数据库。如需初始化，请通过 RPC（带 `X-Workspace-ID`）写入。
 - **运行时热更新**：
   - Agent / MCP / RemoteAgent 变更触发 `ReloadRunner`，重建 agent registry，清空 runner 与 model override 缓存，并 reload channels。
@@ -578,7 +584,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 - Chat 的消息渲染在 `front/src/components/chat`：同一个 Markdown 渲染器（GFM，链接在新标签页打开，行内代码、代码块和表格有样式），用户消息也按 Markdown 显示并保留输入的换行；每条回答带 Agent 的头像和名称；工具调用默认折叠成名称和状态，展开后显示参数和结果。`render_ui` 调用不单独显示，回答里显示它画出的卡片，调用失败时才显示这次调用；`adk_request_input` 显示为 Human Input 问题卡。这两个工具通过 assistant-ui toolkit 的 `backend` 条目注册，只负责渲染，不会作为前端工具发给 agent。AG-UI 不会把 `adk_request_input` 作为工具调用发出（问题以 Interrupt 到达），所以这张问题卡已不会出现：只有 AG-UI 之前的 Chat 收到过这个调用。加载历史时显示骨架，没有消息的 thread 显示 Agent 介绍，composer 下方提示 “Butter can make mistakes”。某条消息渲染失败时，只有这条换成一行提示，其余对话照常；整段对话渲染失败时显示 “Try again”，composer 仍可用。
 - Chat 消息里的图片不会自动加载（Agent 回复和用户消息都一样）：只显示替代文字和完整地址，点 “Load image” 才去请求，并且不带 Referer，刷新页面后要重新点。原因是 Agent 读到恶意文字后，可能把看到的数据拼进图片地址，自动加载等于替它发出去。移动端只显示文字，不提供加载。
 - 全部页面消费上面 12-16 节描述的 RPC；细节见 `docs/api.md`。
-- 仓库绑定页（`/repo-binding`）的 Webhook 卡片生成或替换仓库 webhook 的密钥，只有 workspace 的 owner、admin 和全局管理员可以操作。密钥只在生成后的对话框里显示一次，旁边是要填到 GitHub 或 GitLab 的地址；没有配置 `git.webhook_base_url` 时用当前页面的地址，并提示核对。替换前需要确认，因为旧密钥立即失效。
+- 仓库绑定页（`/repo-binding`）的 Webhook 卡片生成或替换仓库 webhook 的密钥，只有 workspace 的 owner、admin 和全局管理员可以操作。密钥只在生成后的对话框里显示一次，旁边是要填到 GitHub 或 GitLab 的地址；没有设置公网地址时用当前页面的地址，并提示核对。替换前需要确认，因为旧密钥立即失效。
 - Chat（`/chat`，`front/src/features/agui-chat`）是 dashboard 唯一的聊天（#409），基于 `@ag-ui/client` HttpAgent + assistant-ui，并用 `@a2ui/react` / `@a2ui/web_core` 0.12.0 按 dashboard 设计系统渲染 `butter-basic-v1`。卡片出现在产生它的回答里，同一卡片的更新原地刷新；无法渲染的 surface 只显示其可读 fallback，不影响文字和工具调用。表单提交中禁用按钮、失败保留草稿并显示字段错误、成功后以一条可读回复出现在对话里并变为不可再提交。打开哪个 thread 由 URL 决定：`?thread=<id>` 打开该 thread，Agent 取自 thread 的 binding（thread 一旦存在，Agent 就固定）；没有 `thread` 时是新对话草稿，显示 Agent 头像和可搜索的 Agent 选择器（`?agent=<agent_id>` 预选，否则预选本 Workspace 上次选过的 Agent），第一条消息创建 thread，并以 replace 方式把 `?thread=` 写进 URL。旧地址 `/agui-chat` 带着原查询参数（如 `?thread=`、`?agent=`）重定向到 `/chat`；AG-UI 之前的 Chat 的参数（`session`、`new`、`pending_message`、`invocation`）进入新对话草稿：那时的 `web-chat` 会话不迁移，也没有只读视图（由 #411 清理）。打开 thread 时依次可能显示加载中、加载失败（可 Retry）或找不到：会话不存在、binding 属于其他 Workspace、或指向本 Workspace 无法运行的 Agent，都显示“Thread not found”和“Start a new chat”；发送时服务端以 403 拒绝该 thread（`threadId is not available` / `threadId belongs to another agent`）也显示同一状态。thread 顶栏显示标题（无标题时用 Agent 名）、Agent 头像和名称，可就地重命名，菜单里可删除；删除当前 thread 后回到新对话草稿。打开 thread（包括刷新、切换到旧 thread）时，同时读取历史和 UI 快照：对话文字按顺序还原，工具调用带结果；卡片和未答表单回到产生它的那条回答里；未回答的问题仍是可直接作答的提示。问题一次回答一个：某个问题的文字提示只回答它自己（请求只带这一条 `resume`），其余问题保持待回答，run 结束时服务端会再次列出；有问题待回答时，composer 发出的消息不带 `resume`，服务端把它当作最早那个问题的回答（ADR-0002），composer 上方会提示这一点。找不到所属回答的卡片单独显示在“Restored from earlier in this conversation”下。之后再接收增量；打开另一个 thread 或点 “New thread” 会清掉上一个 thread 的 UI，切换 Workspace 会离开当前 thread，回到新对话草稿。thread 列表在全局侧边栏的 “Threads” 区，它就是 Chat 的历史，页面本身没有 thread 列表；窄屏时从侧边栏抽屉进入，点开 thread 后抽屉收起。它列出当前用户在本 Workspace 的全部 thread，不分 Agent：读完所有分页的 `agui` 会话，只保留 A2UI binding 属于本 Workspace 的（A2UI 之前创建、没有 binding 的 thread 无法归属，不列出）。按 Today / Previous 7 days / Older 分组，可按标题搜索；每行显示 binding 所指 Agent 的头像和标题（无标题时用 Agent 名），链接到 `?thread=`，当前打开的 thread 高亮，可重命名、删除。“New thread” 打开新对话草稿，沿用当前 thread 或草稿的 Agent。侧边栏和 thread 顶栏的删除是同一流程：删除当前 thread 时，页面只是不再跟随进行中的 run，停止它由服务端的删除完成，之后回到该 Agent 的新对话草稿。未提交的草稿不跨刷新保存。
 - Chat 可以附加图片：thread 的 composer 里点回形针选择文件、粘贴，或把图片拖到对话上；新对话草稿的第一条消息也可以带图片。发送前显示缩略图，可逐个移除。限制与服务端一致（JPEG / PNG / GIF / WebP，单张 10 MiB，最多 10 张，合计 20 MiB，见 `front/src/lib/image-attachments.ts`）：超限或类型不对的文件在加入时就被拒绝并提示原因，不会发送。图片作为 AG-UI `image` 内容片段（`data` source）随用户消息发送，可以只发图片；有问题待回答时，composer 发出的回答带上所附图片，但回答必须有文字。每次请求只带服务端会读取的消息：最后一条用户消息，或末尾的工具结果（`ButterAGUIAgent`），所以之前的图片不会重发，请求体不会因历史图片超过 32 MiB 上限。用户消息的图片显示在文字上方，刷新后从 thread 历史还原。
 - Chat 的 run 不随页面结束（ADR-0016）：每次 run 都请求 detach（`forwardedProps.butterRun`），离开页面、刷新、切换 thread 或点 “New thread” 都只是不再跟随，run 在服务端继续直到结束。Stop 按钮先调用 stop 端点，服务端接受（或回答没有进行中的 run）后再在本地结束这次流；服务端拒绝时提示原因，run 仍显示为进行中，可以再点一次。被停止的 run 以 `code: "stopped"` 的 `RUN_ERROR` 结束，不作为失败提示。打开仍有 run 在进行的 thread 时（run 进行中刷新、回到这个 thread、在另一个标签页打开），页面显示到触发这次 run 的那一轮为止的对话，在回复的位置显示运行中，并实时重新接入这次 run（#407）：先从 Run Log 重放它已产生的部分，再随 run 继续流式显示，和本页发起的 run 一样，文字不会重复出现。工具调用带结果，卡片出现在产生它的回复里、更新时原地刷新，共享状态随 run 变化，run 停在问题上时显示问题的输入框或表单。run 失败或被停止时显示下面的提示，引用触发这次 run 的那一轮，失败时同时弹出错误 toast。重新接入期间 composer 可以输入；Stop 先调用 stop 端点，服务端接受后在本地结束这条流。接入返回 204 或失败、流以 `butter.fallback` 标记结束或中途断开、流重放的不是历史报告的那次 run，或者只有 UI 快照报告 `running`（这次 run 在读取历史之后才开始，历史里没有它的那一轮）时，改为等待 run 结束（#406）：composer 禁用，带退避（1 秒起，每次翻倍，最长 5 秒）重新读取 thread 历史，直到历史不再报告 `running`，再连同 UI 快照显示 run 留下的回复、卡片和表单，取代已流式显示的部分。等到的 run 失败或被停止时，结束等待的那次读取所带的 `lastRun` 会直接显示下面的提示，不必刷新。等待期间 Stop 照常可用：stop 端点接受后立即重新读取，直到历史显示 run 已结束。等待中的读取遇到 502、503、504 或没有响应时下次重试，遇到 409 和其他失败则结束等待，显示加载失败（可 Retry）；打开 thread 时的那次读取失败也不自动重试，任何读取都不会因 409 重试。本页发起的 run，如果它自己的 POST 流以 `butter.fallback` 标记结束（Run Log 被截断、过期或丢失，run 仍在继续），也这样等待（#409）：回复保留已流式显示的部分并显示为运行中，不再接入 Run Log（它会以同样方式结束），等 run 结束后由读取到的回复取代；等待期间 Stop 照常可用。

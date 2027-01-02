@@ -333,7 +333,7 @@ Agents → **Linear** manages workspace Linear Apps (OAuth app registration rout
 | Install / list / remove Installation | `BeginLinearInstall`, `ListLinearInstallations`, `DeleteLinearInstallation` | Detail → Install; installation rows | `linear_contract_test` (OAuth callback via `tool/contractserver/linear.go` + lineartest fake) |
 | Inbound toggle and preflight | `UpdateLinearApp` | Editor inbound switch | `linear_contract_test` |
 | Processing list / detail / resend | `LinearProcessingService` | Deliveries list and detail | `linear_contract_test` |
-| Public base URL (read-only) | `LinearAdminService.GetLinearSettings` (global admin); derived URLs on each App for members | List banner; App callback/webhook fields | `linear_contract_test`, `linear_widget_test` |
+| Public base URL in use (read-only) | `LinearAdminService.GetLinearSettings`, `effective_base_url` (global admin); derived URLs on each App for members | List banner; App callback/webhook fields | `linear_contract_test`, `linear_widget_test` |
 
 Members read Apps, installations and processing records; owners and admins mutate. Resend posts a persisted `FAILED` reply only (`ResendLinearReply`); there is no rerun. `NEEDS_REINSTALL` installations are shown with the server’s sanitized reason. Platform endpoint editing stays in the Web global-admin console.
 

@@ -167,6 +167,11 @@ outbound:
 # OAuth2-protected MCP servers. Required only when you connect MCP servers
 # with auth.type = MCP_SERVER_AUTH_TYPE_OAUTH2. Generate a unique 32-byte
 # encryption key for production; the value below is a development placeholder.
+#
+# An admin can set both addresses in the dashboard, too, under /admin/endpoints,
+# without a restart. What is set there comes first (ADR-0025). callback_base_url is
+# where browsers reach this server, dashboard_base_url where they reach the
+# dashboard.
 mcp_oauth:
   callback_base_url: "http://localhost:8080"
   dashboard_base_url: "http://localhost:5173"
@@ -182,7 +187,8 @@ git:
   max_file_bytes: 262144                 # 256 KiB; 0 = use default
   max_workspace_cache_bytes: 20971520   # 20 MiB; 0 = use default
   # The address of this server as the Git host reaches it. It is part of the
-  # webhook address that Butter shows for a repository binding.
+  # webhook address that Butter shows for a repository binding. The public base URL
+  # under /admin/endpoints comes first.
   # webhook_base_url: "https://butter.example.com"
 
 # Langfuse observability (optional — disabled when keys are empty)

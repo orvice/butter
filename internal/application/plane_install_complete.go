@@ -14,15 +14,15 @@ import (
 
 func (s *PlaneAppServiceServer) CompletePlaneInstall(ctx context.Context, state, installationID, oauthErr string) string {
 	if s.installStates == nil {
-		return s.planeInstallRedirect("", "error", "state_invalid", "")
+		return s.planeInstallRedirect(ctx, "", "error", "state_invalid", "")
 	}
 	entry, e := s.installStates.Consume(ctx, state, s.planeNow())
 	if e != nil {
-		return s.planeInstallRedirect("", "error", "state_invalid", "")
+		return s.planeInstallRedirect(ctx, "", "error", "state_invalid", "")
 	}
 	fail := func(reason string, err error) string {
 		log.FromContext(ctx).Warn("plane install failed", "workspace_id", entry.WorkspaceID, "app_id", entry.AppID, "reason", reason, "err", err)
-		return s.planeInstallRedirect(entry.ReturnURL, "error", reason, "")
+		return s.planeInstallRedirect(ctx, entry.ReturnURL, "error", reason, "")
 	}
 	checkCtx := authrepo.WithAuthenticated(ctx, &agentsv1.User{Id: entry.UserID}, nil)
 	if e = requireWorkspaceManageRole(checkCtx, s.workspaceRepo, entry.WorkspaceID, "plane"); e != nil {
@@ -80,11 +80,11 @@ func (s *PlaneAppServiceServer) CompletePlaneInstall(ctx context.Context, state,
 	if e != nil {
 		return fail("storage_failed", e)
 	}
-	return s.planeInstallRedirect(entry.ReturnURL, "success", "", stored.GetId())
+	return s.planeInstallRedirect(ctx, entry.ReturnURL, "success", "", stored.GetId())
 }
-func (s *PlaneAppServiceServer) planeInstallRedirect(raw, outcome, reason, id string) string {
+func (s *PlaneAppServiceServer) planeInstallRedirect(ctx context.Context, raw, outcome, reason, id string) string {
 	if raw == "" {
-		raw = s.dashboardBaseURLPath()
+		raw = dashboardBase(ctx, s.dashboardBaseURL) + "/plane-apps"
 	}
 	u, e := url.Parse(raw)
 	if e != nil {
@@ -100,10 +100,4 @@ func (s *PlaneAppServiceServer) planeInstallRedirect(raw, outcome, reason, id st
 	}
 	u.RawQuery = q.Encode()
 	return u.String()
-}
-func (s *PlaneAppServiceServer) dashboardBaseURLPath() string {
-	if s.dashboardBaseURL != nil {
-		return strings.TrimRight(s.dashboardBaseURL(), "/") + "/plane-apps"
-	}
-	return "/plane-apps"
 }

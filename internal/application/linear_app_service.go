@@ -15,9 +15,9 @@ import (
 
 	"butterfly.orx.me/core/log"
 	"go.orx.me/apps/butter/internal/linearapi"
+	"go.orx.me/apps/butter/internal/publicurl"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
-	"go.orx.me/apps/butter/internal/repo/linearsetting"
 	"go.orx.me/apps/butter/internal/repo/linearstate"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/secretbox"
@@ -47,12 +47,12 @@ type LinearAppServiceServer struct {
 	workspaceRepo workspacerepo.Repository
 	agentRepo     configrepo.AgentRepository
 	keyring       *secretbox.Keyring
-	settings      linearsetting.Repository
+	baseURL       publicurl.Lookup
 	// states holds single-use install flow states; linear calls Linear.
 	states           linearstate.Repository
 	linear           *linearapi.Client
 	clock            func() time.Time
-	dashboardBaseURL func() string
+	dashboardBaseURL publicurl.Lookup
 	// queue reports whether the durable receive queue is usable: inbound
 	// depends on it, so enabling without it would accept deliveries the
 	// fleet cannot durably hold.
@@ -90,8 +90,9 @@ func (s *LinearAppServiceServer) requireDurableQueue(ctx context.Context) error 
 	return nil
 }
 
-// SetSettingsRepo wires the platform Linear settings the URLs derive from.
-func (s *LinearAppServiceServer) SetSettingsRepo(repo linearsetting.Repository) { s.settings = repo }
+// SetBaseURL wires where Linear reaches this deployment (publicurl.URLs.Linear),
+// which the URLs derive from.
+func (s *LinearAppServiceServer) SetBaseURL(baseURL publicurl.Lookup) { s.baseURL = baseURL }
 
 func (s *LinearAppServiceServer) requireReady() error {
 	if s.repo == nil {
@@ -126,15 +127,15 @@ func mapLinearRepoErr(err error) *connect.Error {
 
 // linearBaseURL returns the configured public base URL, or "" when unset.
 func (s *LinearAppServiceServer) linearBaseURL(ctx context.Context) string {
-	if s.settings == nil {
+	if s.baseURL == nil {
 		return ""
 	}
-	settings, err := s.settings.Get(ctx)
+	baseURL, err := s.baseURL(ctx)
 	if err != nil {
-		log.FromContext(ctx).Warn("could not read linear settings", "err", err)
+		log.FromContext(ctx).Warn("could not read the public base URL for linear", "err", err)
 		return ""
 	}
-	return strings.TrimRight(settings.GetPublicBaseUrl(), "/")
+	return baseURL
 }
 
 // LinearCallbackURL derives the OAuth callback URL from the base URL.

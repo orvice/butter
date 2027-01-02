@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"go.orx.me/apps/butter/internal/publicurl"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
@@ -98,7 +99,7 @@ func newTelegramFixture(t *testing.T) *telegramFixture {
 	}); err != nil {
 		t.Fatalf("seed telegram settings: %v", err)
 	}
-	channels.SetSettingsRepo(settings)
+	channels.SetBaseURL(publicurl.New(publicurl.Stores{Telegram: settings}).Telegram)
 	queue := &stubQueueProbe{available: true}
 	channels.SetQueueProbe(queue)
 

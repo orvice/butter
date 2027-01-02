@@ -22,6 +22,7 @@ import (
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/linearapi"
 	"go.orx.me/apps/butter/internal/linearapi/lineartest"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
@@ -83,7 +84,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 	svc.SetWorkspaceRepo(wsRepo)
 	svc.SetAgentRepo(agents)
 	svc.SetKeyring(keyring)
-	svc.SetSettingsRepo(settings)
+	svc.SetBaseURL(publicurl.New(publicurl.Stores{Linear: settings}).Linear)
 	svc.SetInstallStateRepo(linearstatememory.New())
 	svc.SetLinearClient(fake.Client())
 	svc.SetClock(func() time.Time { return fx.now })
@@ -326,7 +327,7 @@ func TestBeginLinearInstallPreconditions(t *testing.T) {
 func TestBeginLinearInstallNeedsTheBaseURL(t *testing.T) {
 	fx := newInstallFixture(t)
 	settings := linearsettingmemory.New()
-	fx.svc.SetSettingsRepo(settings)
+	fx.svc.SetBaseURL(publicurl.New(publicurl.Stores{Linear: settings}).Linear)
 	_, err := fx.svc.BeginLinearInstall(linearCtx("owner"), connect.NewRequest(&agentsv1.BeginLinearInstallRequest{AppId: fx.app.GetId()}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("begin without base URL = %v, want FailedPrecondition", err)

@@ -14,6 +14,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/planeapi"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	"go.orx.me/apps/butter/internal/publicurl"
 	planerepo "go.orx.me/apps/butter/internal/repo/plane"
 	planepostgres "go.orx.me/apps/butter/internal/repo/plane/postgres"
 	installationmemory "go.orx.me/apps/butter/internal/repo/planeinstallation/memory"
@@ -30,7 +31,7 @@ func installFixture(t *testing.T) (*planeFixture, *agentsv1.PlaneApp, *installat
 	fx.apps.SetPlaneInstallStateRepo(statememory.New())
 	installs := installationmemory.New()
 	fx.apps.SetPlaneInstallationRepo(installs)
-	fx.apps.SetPlaneDashboardBaseURL(func() string { return "https://dashboard.example" })
+	fx.apps.SetPlaneDashboardBaseURL(publicurl.Fixed("https://dashboard.example"))
 	if _, err := fx.settings.Put(t.Context(), &agentsv1.PlaneSettings{PublicBaseUrl: "https://backend.example"}); err != nil {
 		t.Fatal(err)
 	}

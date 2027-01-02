@@ -12,6 +12,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
@@ -87,10 +88,10 @@ func registerLinearFixture(
 	apps.SetWorkspaceRepo(wsRepo)
 	apps.SetAgentRepo(agentRepo)
 	apps.SetKeyring(keyring)
-	apps.SetSettingsRepo(settings)
+	apps.SetBaseURL(publicurl.New(publicurl.Stores{Linear: settings}).Linear)
 	apps.SetInstallStateRepo(states)
 	apps.SetQueueProbe(linearQueueProbe{})
-	apps.SetDashboardBaseURL(func() string { return "http://127.0.0.1" })
+	apps.SetDashboardBaseURL(publicurl.Fixed("http://127.0.0.1"))
 
 	fake := newContractLinearFake()
 	apps.SetLinearClient(fake.Client())

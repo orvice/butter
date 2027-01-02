@@ -24,6 +24,7 @@ import (
 	"butterfly.orx.me/core/log"
 	"go.orx.me/apps/butter/internal/agentcontent"
 	"go.orx.me/apps/butter/internal/gitprovider"
+	"go.orx.me/apps/butter/internal/publicurl"
 	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
@@ -75,7 +76,7 @@ type RepoBindingServiceServer struct {
 	configRuntime ConfigRuntime
 	// webhookBaseURL is the externally reachable base URL for webhook
 	// callbacks, e.g. "https://butter.example.com".
-	webhookBaseURL func() string
+	webhookBaseURL publicurl.Lookup
 	// publishMu serializes publication per workspace (single-instance; a
 	// distributed lease would replace this for multi-instance deployments).
 	publishMu sync.Map // workspace_id → *sync.Mutex
@@ -148,7 +149,7 @@ func (s *RepoBindingServiceServer) SetConfigRuntime(rt ConfigRuntime) {
 }
 
 // SetWebhookBaseURL wires the lazy webhook callback base URL provider.
-func (s *RepoBindingServiceServer) SetWebhookBaseURL(fn func() string) {
+func (s *RepoBindingServiceServer) SetWebhookBaseURL(fn publicurl.Lookup) {
 	if fn != nil {
 		s.webhookBaseURL = fn
 	}
@@ -1376,6 +1377,16 @@ func (s *RepoBindingServiceServer) ConfigureWebhookSecret(ctx context.Context, _
 		return nil, mapRepoBindingErr(err)
 	}
 
+	// Before the secret is stored: nobody would get to see it if this failed after.
+	callbackURL := "/api/webhooks/repository/" + ws
+	if s.webhookBaseURL != nil {
+		base, err := s.webhookBaseURL(ctx)
+		if err != nil {
+			return nil, connectx.InternalWith(err)
+		}
+		callbackURL = base + callbackURL
+	}
+
 	secret := make([]byte, 32)
 	if _, err := rand.Read(secret); err != nil {
 		return nil, connectx.Internal("failed to generate webhook secret")
@@ -1399,13 +1410,6 @@ func (s *RepoBindingServiceServer) ConfigureWebhookSecret(ctx context.Context, _
 	stored, err := s.repo.Put(ctx, ws, binding)
 	if err != nil {
 		return nil, mapRepoBindingErr(err)
-	}
-
-	callbackURL := "/api/webhooks/repository/" + ws
-	if s.webhookBaseURL != nil {
-		if base := s.webhookBaseURL(); base != "" {
-			callbackURL = strings.TrimRight(base, "/") + callbackURL
-		}
 	}
 
 	log.FromContext(ctx).Info("webhook secret configured", "workspace_id", ws)

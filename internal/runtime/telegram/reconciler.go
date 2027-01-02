@@ -10,8 +10,8 @@ import (
 
 	"butterfly.orx.me/core/log"
 
+	"go.orx.me/apps/butter/internal/publicurl"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
-	"go.orx.me/apps/butter/internal/repo/telegramsetting"
 	"go.orx.me/apps/butter/internal/secretbox"
 	"go.orx.me/apps/butter/internal/telegramapi"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -47,7 +47,7 @@ type ReconcileState struct {
 // desired actually differ — so a steady-state fleet issues no writes at all.
 type Reconciler struct {
 	repo       telegramrepo.Repository
-	settings   telegramsetting.Repository
+	baseURL    publicurl.Lookup
 	keyring    *secretbox.Keyring
 	newClient  func(token string) telegramapi.WebhookClient
 	lease      Leader
@@ -60,11 +60,12 @@ type Reconciler struct {
 	holdsLease bool
 }
 
-// NewReconciler builds the reconciler. `newClient` is injectable so tests can
+// NewReconciler builds the reconciler. `baseURL` returns where Telegram is to
+// deliver, "" for nowhere, and is asked at every tick. `newClient` is injectable so tests can
 // substitute a fake Bot API.
 func NewReconciler(
 	repo telegramrepo.Repository,
-	settings telegramsetting.Repository,
+	baseURL publicurl.Lookup,
 	keyring *secretbox.Keyring,
 	newClient func(token string) telegramapi.WebhookClient,
 	lease Leader,
@@ -78,7 +79,7 @@ func NewReconciler(
 	}
 	return &Reconciler{
 		repo:      repo,
-		settings:  settings,
+		baseURL:   baseURL,
 		keyring:   keyring,
 		newClient: newClient,
 		lease:     lease,
@@ -147,12 +148,11 @@ func (r *Reconciler) tick(ctx context.Context) {
 		logger.Error("telegram webhook reconciler could not list channels", "err", err)
 		return
 	}
-	settings, err := r.settings.Get(ctx)
+	baseURL, err := r.baseURL(ctx)
 	if err != nil {
-		logger.Error("telegram webhook reconciler could not read settings", "err", err)
+		logger.Error("telegram webhook reconciler could not read the public address", "err", err)
 		return
 	}
-	baseURL := strings.TrimRight(strings.TrimSpace(settings.GetWebhookBaseUrl()), "/")
 
 	for _, channel := range channels {
 		r.reconcileChannel(ctx, channel, baseURL)

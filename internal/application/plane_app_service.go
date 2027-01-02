@@ -14,12 +14,12 @@ import (
 
 	"butterfly.orx.me/core/log"
 	planeapi "go.orx.me/apps/butter/internal/planeapi"
+	"go.orx.me/apps/butter/internal/publicurl"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	planerepo "go.orx.me/apps/butter/internal/repo/plane"
 	planeinstallation "go.orx.me/apps/butter/internal/repo/planeinstallation"
 	planeprocessing "go.orx.me/apps/butter/internal/repo/planeprocessing"
 	planeprocessingmemory "go.orx.me/apps/butter/internal/repo/planeprocessing/memory"
-	planesetting "go.orx.me/apps/butter/internal/repo/planesetting"
 	planestate "go.orx.me/apps/butter/internal/repo/planestate"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
 	plane "go.orx.me/apps/butter/internal/runtime/plane"
@@ -56,12 +56,12 @@ type PlaneAppServiceServer struct {
 	profile          func() (planeapi.Profile, error)
 	installStates    planestate.Repository
 	clock            func() time.Time
-	dashboardBaseURL func() string
+	dashboardBaseURL publicurl.Lookup
 	installRepo      planeinstallation.Repository
 	processingRepo   planeprocessing.Repository
 	delivery         *plane.DeliveryManagement
 	planeHTTPClient  *planeapi.Client
-	settingsRepo     planesetting.Repository
+	baseURL          publicurl.Lookup
 }
 
 func NewPlaneAppServiceServer(repo planerepo.Repository) *PlaneAppServiceServer {
@@ -83,19 +83,17 @@ func (s *PlaneAppServiceServer) SetPlaneProcessingRepo(repo planeprocessing.Repo
 	s.processingRepo = repo
 }
 
-func (s *PlaneAppServiceServer) SetPlaneSettingsRepo(repo planesetting.Repository) {
-	s.settingsRepo = repo
-}
+// SetBaseURL wires where Plane reaches this deployment (publicurl.URLs.Plane).
+func (s *PlaneAppServiceServer) SetBaseURL(baseURL publicurl.Lookup) { s.baseURL = baseURL }
 
 func (s *PlaneAppServiceServer) decorateApp(ctx context.Context, app *agentsv1.PlaneApp) *agentsv1.PlaneApp {
-	if app == nil || s.settingsRepo == nil {
+	if app == nil || s.baseURL == nil {
 		return app
 	}
-	settings, err := s.settingsRepo.Get(ctx)
-	if err != nil || strings.TrimSpace(settings.GetPublicBaseUrl()) == "" {
+	base, err := s.baseURL(ctx)
+	if err != nil || base == "" {
 		return app
 	}
-	base := strings.TrimRight(strings.TrimSpace(settings.GetPublicBaseUrl()), "/")
 	app.CallbackUrl = base + "/api/plane/oauth/callback"
 	app.WebhookUrl = base + "/api/plane/webhook/" + app.GetId()
 	return app

@@ -534,11 +534,12 @@ The header is required for most methods on these app-facing services:
 | `RemoteAgentService` | Workspace remote agent config/status |
 | `TelegramChannelService` | Telegram bot transports: create, rotate credential, enable, status |
 | `TelegramDestinationService` | Telegram addresses (chat + optional forum topic), policy, test send |
-| `TelegramAdminService` | Platform Telegram settings (webhook base URL); global admin only |
+| `TelegramAdminService` | Platform Telegram settings (webhook base URL, if it is not that of the deployment); global admin only |
 | `TelegramProcessingService` | Telegram update processing records and reply resend |
+| `DeploymentAdminService` | Where the deployment is reached from outside: public and dashboard base URL; global admin only |
 | `AuthAdminService` | How people sign in to the deployment: sign-up list, session time, OAuth providers; global admin only |
 | `LinearAppService` | Linear Apps (a Linear OAuth app routed to one Agent): CRUD, write-only secrets, install, installations |
-| `LinearAdminService` | Platform Linear settings (public base URL); global admin only |
+| `LinearAdminService` | Platform Linear settings (public base URL, if it is not that of the deployment); global admin only |
 | `LinearProcessingService` | Linear delivery processing records and reply resend |
 | `ChannelService` | **Deprecated.** Legacy generic channels: read and delete only |
 | `AutomationService` | Workspace automation definitions, runs, and step runs |
@@ -548,8 +549,8 @@ The header is required for most methods on these app-facing services:
 | `WorkspaceRepoBindingService` | Workspace Git repository binding and Agent Content |
 | `ButterBoxService` | Workspace ButterBoxes (pi / Cursor agent VMs): CRUD, write-only token, status, pi and Cursor model catalogs |
 
-The header is not required for `AuthService`, `AuthAdminService`, `WorkspaceService`,
-or `DashboardService`. `SessionService` creates, reads, lists,
+The header is not required for `AuthService`, `AuthAdminService`,
+`DeploymentAdminService`, `WorkspaceService`, or `DashboardService`. `SessionService` creates, reads, lists,
 and deletes sessions by workspace, `app_name`, `user_id` and `session_id`;
 without the header a caller reaches only their own sessions (see
 [Session access](#session-access)). `ReplySession` requires `X-Workspace-ID`,
@@ -2260,6 +2261,48 @@ is refused at redeem. A web sign-in (no `native`) is unchanged.
 | `disabled` | bool | Whether login is disabled |
 | `created_at` | timestamp | RFC3339 timestamp |
 | `updated_at` | timestamp | RFC3339 timestamp |
+
+---
+
+### DeploymentAdminService
+
+Where the deployment is reached from outside
+([ADR-0025](adr/0025-platform-settings-before-the-configuration-file.md)). For global
+admins and the root token only; others get `permission_denied`. No `X-Workspace-ID`. A
+change holds from the next use on, at every Pod, without a restart. The dashboard has it
+at `/admin/endpoints`.
+
+```
+POST /api/agents.v1.DeploymentAdminService/GetDeploymentSettings
+POST /api/agents.v1.DeploymentAdminService/UpdateDeploymentSettings
+```
+
+**Request:** `{}` / `{ "settings": DeploymentSettings }`
+
+**Response:** `{ "settings": DeploymentSettings, "addresses": PublicAddress[] }`
+
+| DeploymentSettings | Type | Description |
+|-------|------|-------------|
+| `public_base_url` | string | Where Telegram, Linear, Plane, Git hosts and the authorization servers of MCP servers reach Butter |
+| `dashboard_base_url` | string | Where people open the dashboard |
+| `updated_at` | Timestamp | Output only |
+
+Both are an origin without a path, `https`, or `http` for localhost. Empty means not set.
+`UpdateDeploymentSettings` replaces both; without `settings` it answers
+`invalid_argument`.
+
+`addresses` has one entry for each purpose:
+
+| PublicAddress | Type | Description |
+|-------|------|-------------|
+| `use` | enum | `PUBLIC_ADDRESS_USE_TELEGRAM`, `…_LINEAR`, `…_PLANE`, `…_MCP_OAUTH`, `…_GIT_WEBHOOKS`, `…_DASHBOARD` |
+| `base_url` | string | The address in use; empty if there is none |
+| `source` | enum | `PUBLIC_ADDRESS_SOURCE_PLATFORM` (`TelegramSettings`, `LinearSettings` or `PlaneSettings`), `…_DEPLOYMENT` (these settings), `…_CONFIGURATION` (`mcp_oauth.callback_base_url`, `git.webhook_base_url`, `mcp_oauth.dashboard_base_url`), or `…_UNSPECIFIED` for none. They are asked in this order |
+| `configuration_base_url` | string | What the configuration file has for this purpose, in use or not. It has nothing for Telegram, Linear and Plane |
+
+A `public_base_url` with `http` does not count for Telegram, which delivers only to
+`https`. What is registered at Linear, Plane, a Git host, or an OAuth client made by hand
+does not change with these settings. Telegram is told by Butter within a minute.
 
 ---
 
@@ -4248,9 +4291,12 @@ persists `group:<group_id>` in preferences.
 
 #### TelegramAdminService
 
-`GetTelegramSettings` / `UpdateTelegramSettings` manage the public webhook
-base URL. Global admin only; must be `https` with no path. Per-channel
-callback URLs are derived from it and the immutable channel ID.
+`GetTelegramSettings` / `UpdateTelegramSettings` manage the webhook base URL of
+Telegram alone. Global admin only; must be `https` with no path. Empty means the
+public base URL of the deployment
+([`DeploymentAdminService`](#deploymentadminservice)), if that is `https`.
+Per-channel callback URLs are derived from the one in use and the immutable
+channel ID.
 
 #### TelegramProcessingService
 
@@ -4302,9 +4348,11 @@ Members read; workspace owners and admins manage; global admins bypass.
 
 #### Setting up a Linear App
 
-1. A global admin sets the Linear public base URL
-   (`LinearAdminService.UpdateLinearSettings`): `https` with no path, or plain
-   `http` for `localhost`.
+1. A global admin sets the public base URL of the deployment
+   ([`DeploymentAdminService`](#deploymentadminservice)), or one for Linear alone
+   (`LinearAdminService.UpdateLinearSettings`), which comes first: `https` with
+   no path, or plain `http` for `localhost`. `GetLinearSettings` returns the one
+   in use as `effective_base_url`.
 2. In Linear (Settings → API → OAuth applications), create an OAuth app and
    enable **Agent session events**.
 3. `CreateLinearApp` with the app's `client_id`, the routed `agent_id`, and
@@ -5728,7 +5776,7 @@ Manages the current workspace's repository binding (zero or one per workspace). 
 | `RollbackAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/RollbackAgentContent` | Restores content from a published revision |
 | `PurgeAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/PurgeAgentContent` | Permanently removes an Agent's managed files |
 
-**Repository webhook:** `POST /api/webhooks/repository/:workspace_id` takes push events, so that a push is synced at once rather than at the next reconciliation (every 5 minutes by default). It needs no Butter login. The Git host authenticates with the secret of `ConfigureWebhookSecret`: GitHub signs the body with it (`X-Hub-Signature-256`), GitLab sends it as `X-Gitlab-Token`. Set `git.webhook_base_url` in the server configuration, or `callback_url` is only a path.
+**Repository webhook:** `POST /api/webhooks/repository/:workspace_id` takes push events, so that a push is synced at once rather than at the next reconciliation (every 5 minutes by default). It needs no Butter login. The Git host authenticates with the secret of `ConfigureWebhookSecret`: GitHub signs the body with it (`X-Hub-Signature-256`), GitLab sends it as `X-Gitlab-Token`. Without a public base URL ([`DeploymentAdminService`](#deploymentadminservice), or `git.webhook_base_url` in the server configuration), `callback_url` is only a path.
 
 | Status | Meaning |
 |--------|---------|

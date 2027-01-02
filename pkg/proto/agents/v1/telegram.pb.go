@@ -2720,7 +2720,7 @@ type TelegramSettings struct {
 	// Public base URL Telegram callbacks are delivered to, e.g.
 	// "https://butter.example.com". Per-Channel callback URLs are derived from
 	// this and the immutable Channel ID, so rotating the host does not require
-	// touching any Channel.
+	// touching any Channel. Empty means DeploymentSettings.public_base_url.
 	// @gotags: json:"webhook_base_url,omitempty" bson:"webhook_base_url,omitempty"
 	WebhookBaseUrl string `protobuf:"bytes,1,opt,name=webhook_base_url,json=webhookBaseUrl,proto3" json:"webhook_base_url,omitempty" bson:"webhook_base_url,omitempty"`
 	// @gotags: json:"updated_at,omitempty" bson:"updated_at,omitempty"

@@ -142,6 +142,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		telegramRepo:           telegrampostgres.New(client),
 		cryptoKeyRepo:          cryptoKeys,
 		authSettingRepo:        platformsettingpostgres.NewAuth(client),
+		deploymentSettingRepo:  platformsettingpostgres.NewDeployment(client),
 		loginProviderRepo:      loginproviderpostgres.New(client),
 		telegramSettingRepo:    platformsettingpostgres.NewTelegram(client),
 		telegramProcessingRepo: telegramprocessingpostgres.New(client),

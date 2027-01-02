@@ -176,7 +176,7 @@ test('without a public address, says that it is the one of this page', async ({
   await expect(dialog.getByLabel('Payload URL', { exact: true })).toHaveValue(
     new URL(PATH, page.url()).href
   )
-  await expect(dialog.getByRole('alert')).toContainText('git.webhook_base_url')
+  await expect(dialog.getByRole('alert')).toContainText('set the public base URL')
 })
 
 test('a failure is reported and can be tried again', async ({ page }) => {

@@ -1113,7 +1113,7 @@ export type PlaneSettings = Message<"agents.v1.PlaneSettings"> & {
   /**
    * Public base URL Plane reaches this deployment at, e.g.
    * "https://butter.example.com". Callback and webhook URLs are derived from
-   * it and immutable IDs.
+   * it and immutable IDs. Empty means DeploymentSettings.public_base_url.
    * @gotags: json:"public_base_url,omitempty" bson:"public_base_url,omitempty"
    *
    * @generated from field: string public_base_url = 1;
