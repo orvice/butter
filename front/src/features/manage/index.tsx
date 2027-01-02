@@ -26,6 +26,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  PanelsTopLeft,
   Plane,
   Plug,
   Satellite,
@@ -97,6 +98,13 @@ const CONNECTION_SECTIONS: ManageSection[] = [
         description: 'Review the tool calls that came through the gateway.',
         to: '/mcp-gateway-log',
         icon: ScrollText,
+      },
+      {
+        title: 'Work Station',
+        description:
+          'Choose the GitHub, GitLab, Linear and Plane work this workspace can read.',
+        to: '/work-station/connections',
+        icon: PanelsTopLeft,
       },
       {
         title: 'Agent Files',

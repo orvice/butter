@@ -58,7 +58,7 @@ name the executed commands and distinguish skipped live tests.
 | B12 fencing/recovery | shared late publish/error/epoch/key/scope/delete tests; independent-process takeover on a real database and late writes | Actual two deployed Pods, real lease duration, shutdown/restart/network failure observations |
 | B13 durable intent/budgets | controlled-clock reconciler and durable-batch resume tests; independent processes share Refresh/cooldown/budget state in the database across restart | Actual two-Pod scheduling/cross-workspace account budgets and provider Retry-After |
 | B14 reclamation | memory+PostgreSQL shared reclamation contracts: physical rows, delayed cleanup, >1,000 orphan batch drain, current/hidden/other-source preservation | Long-running deployment footprint and crash-during-staging observation |
-| B15 outbound/UI safety | confined provider client, fixture unsafe URL/path/redirect checks, no-write audit; Dashboard renders descriptions as text | Deployment DNS/egress policy; real source links and no external image/private attachment fetch inspection |
+| B15 outbound/UI safety | confined provider client, fixture unsafe URL/path/redirect checks, no-write audit; Dashboard renders descriptions without HTML, images or unsafe links | Deployment DNS/egress policy; real source links and no external image/private attachment fetch inspection |
 | B16 query pagination | shared source choice/window/keyset/filter-bound tokens; the database query matches memory behavior | Static real dataset pagination comparison; dynamic result sets do not promise an unimplemented read snapshot |
 
 ## Live target read runner
