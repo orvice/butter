@@ -251,6 +251,46 @@ void main() {
       expect(chat.messages.map((m) => m.text), ['hi', 'ok']);
     });
 
+    test('a refused answer leaves the question of the agent open', () async {
+      final (r, chat) = await opened();
+      r.chat.script = (post, res) async {
+        await res.event(runStarted(post.threadId, post.runId));
+        await res.event({
+          ...runFinished(post.threadId, post.runId),
+          'outcome': {
+            'type': 'interrupt',
+            'interrupts': [
+              {'id': 'i1', 'reason': 'human_input', 'message': 'Which one?'},
+            ],
+          },
+        });
+        await res.finish();
+      };
+      await chat.send('start');
+      await idle(chat);
+
+      r.chat.script = refuse;
+      await chat.send('the first');
+      await idle(chat);
+      expect(chat.notice?.kind, NoticeKind.refused);
+      expect(chat.restorableInput?.text, 'the first');
+      expect(chat.interrupts.single.message, 'Which one?');
+
+      r.chat.script = (post, res) =>
+          res.fail(429, {'code': 'quota_exceeded', 'error': serverText});
+      expect(await chat.send('the first'), isFalse);
+      expect(chat.sendError, shown);
+      expect(chat.notice?.kind, NoticeKind.waitingInput);
+      expect(chat.interrupts.single.message, 'Which one?');
+
+      r.chat.script = null;
+      await chat.send('the first');
+      await idle(chat);
+      expect(chat.notice, isNull);
+      expect(chat.interrupts, isEmpty);
+      expect(chat.messages.map((m) => m.text), ['start', 'the first', 'ok']);
+    });
+
     test('a refused answer stays in its form and can be sent again', () async {
       final (r, chat) = await opened();
       r.chat.script = (post, res) async {

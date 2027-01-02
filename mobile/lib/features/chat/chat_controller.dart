@@ -566,7 +566,14 @@ class ChatController extends ChangeNotifier {
     _runStream = opened;
     _bindRunEffects();
     final fold = RunFold(_effects);
-    final ended = await _streamRun(conv, opened, runId, fold, fromPost: true);
+    final ended = await _streamRun(
+      conv,
+      opened,
+      runId,
+      fold,
+      fromPost: true,
+      open: interrupts,
+    );
     if (conv != _conv || _disposed) return;
     if (fold.outcome case RunOutcome(end: RunEnd.refused, :final message?)) {
       // The question is still open, so the form keeps the answer and says why.
@@ -736,6 +743,7 @@ class ChatController extends ChangeNotifier {
       return false;
     }
     final conv = ++_conv;
+    final open = interrupts;
     notice = null;
     interrupts = const [];
     final turn = ChatMessage(
@@ -779,8 +787,10 @@ class ChatController extends ChangeNotifier {
         return true;
       }
       // Refused or never sent: the run did not start, so the turn goes back
-      // to the composer.
+      // to the composer, and a question it would have answered is still open.
       _messages.remove(turn);
+      interrupts = open;
+      if (open.isNotEmpty) notice = _waitingNotice;
       if (!_expired(failure)) {
         sendError = failure is AguiNotSent
             ? 'Could not reach the server. Nothing was sent.'
@@ -798,9 +808,14 @@ class ChatController extends ChangeNotifier {
     _runStream = opened;
     _bindRunEffects();
     unawaited(
-      _streamRun(conv, opened, runId, RunFold(_effects), fromPost: true).then((
-        ended,
-      ) async {
+      _streamRun(
+        conv,
+        opened,
+        runId,
+        RunFold(_effects),
+        fromPost: true,
+        open: open,
+      ).then((ended) async {
         if (!ended &&
             conv == _conv &&
             !_disposed &&
@@ -875,12 +890,14 @@ class ChatController extends ChangeNotifier {
   }
 
   /// Streams one run's events. Returns true when the run ended in-stream.
+  /// [open] are the questions from before it, which a refused run leaves open.
   Future<bool> _streamRun(
     int conv,
     AguiRun run,
     String expectedRunId,
     RunFold fold, {
     required bool fromPost,
+    List<InterruptInfo> open = const [],
   }) async {
     final completer = Completer<bool>();
     late final StreamSubscription<SseEvent> sub;
@@ -960,7 +977,7 @@ class ChatController extends ChangeNotifier {
             outcome.fallbackReason == 'truncated') {
           _skipAttach = true;
         }
-        interrupts = outcome.interrupts;
+        interrupts = outcome.end == RunEnd.refused ? open : outcome.interrupts;
         final ending = _noticeForOutcome(outcome);
         finish(ending, commit: true, ended: outcome.end != RunEnd.fallback);
       },
