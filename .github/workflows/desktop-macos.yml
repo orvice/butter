@@ -37,5 +37,16 @@ jobs:
       - name: Test with the race detector
         run: CGO_ENABLED=1 go test -race ./...
 
-      - name: Build the app, signed ad hoc
-        run: make app
+      # As it is released, but signed ad hoc: macOS opens it on another Mac
+      # only after its quarantine is removed.
+      - name: Build and check the universal app and its disk image
+        run: make dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: butter-desktop-unsigned
+          path: |
+            desktop/build/darwin-universal/*.dmg
+            desktop/build/darwin-universal/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

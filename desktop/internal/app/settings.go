@@ -35,45 +35,48 @@ func (a *App) viewSettings() {
 		panel.Label("设置").Style(s.Width(440), s.Gap(16))
 		ui.Text("设置").Style(s.FontSize(16), s.FontWeight(s.Bold)).Role(ui.RoleHeading).Level(1)
 
-		section("外观", func() {
-			ui.Segmented(a.theme, "跟随系统", "浅色", "深色").FillEqually().Label("外观")
-		})
-		section("文字和界面大小", func() {
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Button("缩小").OnClick(func() { a.zoomBy(-1) })
-				ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.zoom.Get()*100) }).Role(ui.RoleStatus)
-				ui.Button("放大").OnClick(func() { a.zoomBy(1) })
+		// In a small window the sections scroll, and the rest stays in view.
+		ui.ScrollView().Style(s.Width(s.Fill), s.Gap(16), s.MaxHeight(func() float32 { return max(a.ui.Size().Get().Height-180, 80) })).Children(func() {
+			section("外观", func() {
+				ui.Segmented(a.theme, "跟随系统", "浅色", "深色").FillEqually().Label("外观")
 			})
-			ui.Text("窗口太窄时按能放下的大小显示。").Style(fine)
-		})
-		// Made anew as the account changes: it is a handful of texts.
-		ui.Dynamic(func() {
-			st := a.state.Get()
-			section("服务器", func() {
-				if st.Server == "" {
-					ui.Text("还没有连接服务器").Style(small)
+			section("文字和界面大小", func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Button("缩小").OnClick(func() { a.zoomBy(-1) })
+					ui.Text(func() string { return fmt.Sprintf("%.0f%%", a.zoom.Get()*100) }).Role(ui.RoleStatus)
+					ui.Button("放大").OnClick(func() { a.zoomBy(1) })
+				})
+				ui.Text("窗口太窄时按能放下的大小显示。").Style(fine)
+			})
+			// Made anew as the account changes: it is a handful of texts.
+			ui.Dynamic(func() {
+				st := a.state.Get()
+				section("服务器", func() {
+					if st.Server == "" {
+						ui.Text("还没有连接服务器").Style(small)
+						return
+					}
+					ui.Text(st.Server).Selectable()
+					ui.Text("要连接另一台服务器，请先退出登录。").Style(fine)
+				})
+				if !st.SignedIn() {
 					return
 				}
-				ui.Text(st.Server).Selectable()
-				ui.Text("要连接另一台服务器，请先退出登录。").Style(fine)
-			})
-			if !st.SignedIn() {
-				return
-			}
-			section("账号", func() {
-				name := st.User.Username
-				if st.User.DisplayName != "" && st.User.DisplayName != name {
-					name = st.User.DisplayName + "（" + name + "）"
-				}
-				ui.Text(name).Selectable()
-				if ws := workspaceLabel(st); ws != "" {
-					ui.Textf("工作区：%s", ws).Style(small)
-				}
-				if !st.ExpiresAt.IsZero() {
-					ui.Textf("登录有效期至 %s，到期后需要重新登录", st.ExpiresAt.Local().Format("2006-01-02 15:04")).Style(small)
-				}
-				ui.Row().Children(func() {
-					ui.Button("退出登录").AccessDisabled(a.busy).OnClick(a.signOut)
+				section("账号", func() {
+					name := st.User.Username
+					if st.User.DisplayName != "" && st.User.DisplayName != name {
+						name = st.User.DisplayName + "（" + name + "）"
+					}
+					ui.Text(name).Selectable()
+					if ws := workspaceLabel(st); ws != "" {
+						ui.Textf("工作区：%s", ws).Style(small)
+					}
+					if !st.ExpiresAt.IsZero() {
+						ui.Textf("登录有效期至 %s，到期后需要重新登录", st.ExpiresAt.Local().Format("2006-01-02 15:04")).Style(small)
+					}
+					ui.Row().Children(func() {
+						ui.Button("退出登录").AccessDisabled(a.busy).OnClick(a.signOut)
+					})
 				})
 			})
 		})

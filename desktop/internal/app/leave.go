@@ -19,7 +19,8 @@ type host struct {
 }
 
 // closing is called when the window is to be closed, which quits the app,
-// and reports whether it may. A turn that is on its way would be lost
+// and reports whether it may. The system calls it, outside an update of the
+// window, so what it changes goes through one. A turn that is on its way would be lost
 // without a word: the server drops a request whose client is gone. What was
 // written and not sent is kept nowhere else.
 func (a *App) closing() bool {
@@ -30,11 +31,11 @@ func (a *App) closing() bool {
 		if !a.waiting {
 			a.waiting = true
 			a.host.hide()
-			a.awaitSent(time.Now().Add(leaveLimit))
+			a.update(func() { a.awaitSent(time.Now().Add(leaveLimit)) })
 		}
 		return false
 	case a.unsent():
-		a.leaving.Set(true)
+		a.update(func() { a.leaving.Set(true) })
 		return false
 	}
 	return true

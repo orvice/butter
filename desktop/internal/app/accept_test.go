@@ -226,8 +226,8 @@ func TestTheMenuBar(t *testing.T) {
 
 // close is what the window does when it is to be closed.
 func (w *window) close() (closed bool) {
-	w.ctx.Post(func() { closed = w.app.closing() })
-	w.Frame()
+	closed = w.app.closing()
+	w.rest()
 	return closed
 }
 
@@ -351,6 +351,21 @@ func TestTheComposerStaysInView(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Nor do the settings grow out of it.
+func TestTheSettingsFit(t *testing.T) {
+	_, w := plan(t, said("hello", "hi"))
+	w.Resize(680, 412)
+	w.Key(ui.Cmd, ui.KeyComma)
+	w.Advance(time.Second)
+	for _, name := range []string{"完成", "跟随系统"} {
+		if a, ok := w.AccessNamed(name); !ok || a.UnclippedBounds.Y < 0 || a.UnclippedBounds.Y+a.UnclippedBounds.H > 412 {
+			t.Errorf("%s is at %+v", name, a.UnclippedBounds)
+		}
+	}
+	w.press("退出登录") // scrolls to it
+	w.until("已退出登录")
 }
 
 func TestContrast(t *testing.T) {
