@@ -39,6 +39,12 @@ sign-in lasts, and the OAuth providers (`AuthAdminService`, `/admin/sign-in`).
   ([ADR-0022](0022-addresses-users-enter-lead-outside.md)), the provider profile of
   Plane, `apiToken`, `auth.allow_unauthenticated`, `mcp_oauth.allow_insecure_http` and
   `auth.native_return_uris`, which says where sign-in codes for apps may go.
+- **A key is no setting.** `mcp_oauth.encryption_key` cannot be set or seen in the
+  dashboard, but is not needed any more either: without it, the master key of the
+  database seals the tokens of MCP servers, as it does other credentials. Where it is
+  set it is used, and nothing is moved to the other key, since a key that is kept apart
+  from the database protects more. What the master key sealed says so, by the ID of the
+  key before the ciphertext, and stays readable when a key is configured later.
 
 ## Alternatives considered
 

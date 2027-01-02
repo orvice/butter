@@ -77,11 +77,7 @@ func TestServiceStartAndCompleteStoresEncryptedConnection(t *testing.T) {
 	if strings.Contains(stored.EncryptedToken, "access-1") || strings.Contains(stored.EncryptedToken, "refresh-1") {
 		t.Fatalf("token payload was not encrypted")
 	}
-	cipher, err := NewCipher(testKey)
-	if err != nil {
-		t.Fatalf("cipher: %v", err)
-	}
-	payload, err := decryptTokenPayload(cipher, stored.EncryptedToken)
+	payload, err := testKeys.openToken(t.Context(), stored.EncryptedToken)
 	if err != nil {
 		t.Fatalf("decrypt token: %v", err)
 	}
@@ -200,11 +196,7 @@ func TestResolverInjectsBearerAndPersistsRotatedRefreshToken(t *testing.T) {
 	defer target.Close()
 
 	store := memory.New()
-	cipher, err := NewCipher(testKey)
-	if err != nil {
-		t.Fatalf("cipher: %v", err)
-	}
-	encrypted, err := encryptTokenPayload(cipher, TokenPayload{
+	encrypted, err := testKeys.sealToken(t.Context(), TokenPayload{
 		AccessToken:  "access-1",
 		RefreshToken: "refresh-1",
 		TokenType:    "Bearer",
@@ -252,7 +244,7 @@ func TestResolverInjectsBearerAndPersistsRotatedRefreshToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get stored: %v", err)
 	}
-	payload, err := decryptTokenPayload(cipher, stored.EncryptedToken)
+	payload, err := testKeys.openToken(t.Context(), stored.EncryptedToken)
 	if err != nil {
 		t.Fatalf("decrypt stored: %v", err)
 	}
@@ -267,11 +259,7 @@ func TestResolverMarksReauthorizationRequiredOnRefreshFailure(t *testing.T) {
 	}))
 	defer authServer.Close()
 	store := memory.New()
-	cipher, err := NewCipher(testKey)
-	if err != nil {
-		t.Fatalf("cipher: %v", err)
-	}
-	encrypted, err := encryptTokenPayload(cipher, TokenPayload{
+	encrypted, err := testKeys.sealToken(t.Context(), TokenPayload{
 		AccessToken:  "access-1",
 		RefreshToken: "refresh-1",
 		Expiry:       time.Now().Add(-time.Minute),

@@ -156,11 +156,7 @@ func TestAFlowExpires(t *testing.T) {
 func TestAFlowFromBeforeAddresses(t *testing.T) {
 	f := newFlowFixture(t)
 	s := f.pod(NewMemoryFlowStore())
-	cipher, err := NewCipher(testKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.putFlow(t.Context(), cipher, &Flow{State: "state", WorkspaceID: "ws", ServerID: "srv", TokenURL: f.server.URL, ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
+	if err := s.putFlow(t.Context(), &Flow{State: "state", WorkspaceID: "ws", ServerID: "srv", TokenURL: f.server.URL, ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CompleteByState(t.Context(), "state", "code"); err == nil || len(f.exchanges) > 0 || f.connected() {

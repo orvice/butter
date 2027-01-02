@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"go.orx.me/apps/butter/internal/netguard"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
+	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"golang.org/x/oauth2"
 )
@@ -27,9 +28,11 @@ const (
 )
 
 type Config struct {
-	CallbackBaseURL   string
-	DashboardBaseURL  string
+	CallbackBaseURL  string
+	DashboardBaseURL string
+	// EncryptionKey seals what is stored. Without it, Keyring does.
 	EncryptionKey     string
+	Keyring           *secretbox.Keyring
 	AllowInsecureHTTP bool
 }
 
@@ -84,8 +87,7 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 		return nil, err
 	}
 	// Without a key the callback could not store a token either.
-	cipher, err := NewCipher(cfg.EncryptionKey)
-	if err != nil {
+	if err := cfg.keys().check(ctx); err != nil {
 		return nil, err
 	}
 	endpoints, err := Discover(ctx, s.client, srv, cfg.AllowInsecureHTTP)
@@ -136,7 +138,7 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 		CreatedAt:     createdAt,
 		ExpiresAt:     createdAt.Add(s.flowTTL),
 	}
-	if err := s.putFlow(ctx, cipher, flow); err != nil {
+	if err := s.putFlow(ctx, flow); err != nil {
 		return nil, err
 	}
 
@@ -163,12 +165,12 @@ var errInvalidState = errors.New("invalid or expired oauth state")
 
 // putFlow stores the flow encrypted: it holds the client secret and the PKCE
 // verifier.
-func (s *Service) putFlow(ctx context.Context, cipher *Cipher, flow *Flow) error {
+func (s *Service) putFlow(ctx context.Context, flow *Flow) error {
 	data, err := json.Marshal(flow)
 	if err != nil {
 		return fmt.Errorf("encode oauth flow: %w", err)
 	}
-	sealed, err := cipher.Encrypt(data)
+	sealed, err := s.currentConfig().keys().seal(ctx, data)
 	if err != nil {
 		return fmt.Errorf("encrypt oauth flow: %w", err)
 	}
@@ -188,11 +190,7 @@ func (s *Service) takeFlow(ctx context.Context, state string) (*Flow, error) {
 	if !ok {
 		return nil, errInvalidState
 	}
-	cipher, err := NewCipher(s.currentConfig().EncryptionKey)
-	if err != nil {
-		return nil, err
-	}
-	data, err := cipher.Decrypt(sealed)
+	data, err := s.currentConfig().keys().open(ctx, sealed)
 	if err != nil {
 		return nil, fmt.Errorf("decrypt oauth flow: %w", err)
 	}
@@ -251,8 +249,8 @@ func (s *Service) CompleteByState(ctx context.Context, state, code string) (*Cal
 	return &CallbackResult{Connection: conn, ReturnURL: flow.ReturnURL}, nil
 }
 
-// Status returns the connection of srv as it is for srv: one for another address
-// has to be authorized again.
+// Status returns the connection of srv as it is for srv: one for another address,
+// or whose key is gone, has to be authorized again.
 func (s *Service) Status(ctx context.Context, workspaceID string, srv *agentsv1.MCPServer) (*repo.Connection, error) {
 	if s == nil || s.repo == nil {
 		return nil, fmt.Errorf("mcp oauth service is not configured")
@@ -262,11 +260,21 @@ func (s *Service) Status(ctx context.Context, workspaceID string, srv *agentsv1.
 		return nil, err
 	}
 	conn.LastCheckedAt = s.now()
-	if conn.State == agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED && !isFor(conn, netguard.AddressOf(srv.GetUrl())) {
-		conn.State = agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED
-		conn.ReauthorizationRequired = true
-		conn.LastError = errMoved.Error()
+	if conn.State != agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_CONNECTED {
+		return conn, nil
 	}
+	var unusable error
+	switch {
+	case !isFor(conn, netguard.AddressOf(srv.GetUrl())):
+		unusable = errMoved
+	case s.currentConfig().keys().gone(conn.EncryptedToken):
+		unusable = errKeyGone
+	default:
+		return conn, nil
+	}
+	conn.State = agentsv1.MCPOAuthConnectionState_MCPO_AUTH_CONNECTION_STATE_REAUTHORIZATION_REQUIRED
+	conn.ReauthorizationRequired = true
+	conn.LastError = unusable.Error()
 	return conn, nil
 }
 
@@ -295,9 +303,9 @@ func (s *Service) Disconnect(ctx context.Context, workspaceID, serverID string) 
 }
 
 func (s *Service) exchangeAndSave(ctx context.Context, flow *Flow, code string) (*repo.Connection, error) {
-	cfg := s.currentConfig()
-	cipher, err := NewCipher(cfg.EncryptionKey)
-	if err != nil {
+	// A code can only be exchanged once, so a token must not fail to be stored.
+	keys := s.currentConfig().keys()
+	if err := keys.check(ctx); err != nil {
 		return nil, err
 	}
 	oauthCfg := oauth2.Config{
@@ -322,13 +330,13 @@ func (s *Service) exchangeAndSave(ctx context.Context, flow *Flow, code string) 
 		return nil, fmt.Errorf("oauth token response did not include an access token")
 	}
 	payload := tokenPayloadFromOAuth(tok, flow.Scopes)
-	encryptedToken, err := encryptTokenPayload(cipher, payload)
+	encryptedToken, err := keys.sealToken(ctx, payload)
 	if err != nil {
 		return nil, fmt.Errorf("encrypt token payload: %w", err)
 	}
 	encryptedClientSecret := ""
 	if flow.ClientSecret != "" {
-		encryptedClientSecret, err = cipher.Encrypt([]byte(flow.ClientSecret))
+		encryptedClientSecret, err = keys.seal(ctx, []byte(flow.ClientSecret))
 		if err != nil {
 			return nil, fmt.Errorf("encrypt client secret: %w", err)
 		}

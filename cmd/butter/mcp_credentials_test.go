@@ -21,8 +21,9 @@ import (
 // the address of that server, for the workspace of that server.
 func TestMCPCredentialsStayWithTheirServer(t *testing.T) {
 	admin := launch(t, configure(t, s3fake.New(t).URL(), object{
-		"outbound":  object{"allow": []string{"127.0.0.1"}},
-		"mcp_oauth": object{"encryption_key": "0123456789abcdef0123456789abcdef", "callback_base_url": "http://localhost", "allow_insecure_http": true},
+		"outbound": object{"allow": []string{"127.0.0.1"}},
+		// Without an encryption_key, the master key of the database seals the tokens.
+		"mcp_oauth": object{"callback_base_url": "http://localhost", "allow_insecure_http": true},
 	}))
 	admin.ready(t)
 	admin.login(t)
