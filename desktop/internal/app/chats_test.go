@@ -56,6 +56,17 @@ type server struct {
 	// gate holds back the messages of a thread, or "the list", until it is
 	// closed.
 	gate map[string]chan struct{}
+
+	// runs answer the turns that are sent, one after the other; posted has
+	// their bodies. stop is the status of a Stop.
+	runs   []*run
+	posted []string
+	stop   int
+	// turnGate holds the answers back until it is closed.
+	turnGate chan struct{}
+	open     int
+	// agents are there besides agent.
+	agents []*agentsv1.Agent
 }
 
 func serve(t *testing.T) *server {
@@ -67,6 +78,12 @@ func serve(t *testing.T) *server {
 	path, h = agentsv1connect.NewAgentServiceHandler(s)
 	mux.Handle("/api"+path, http.StripPrefix("/api", h))
 	mux.HandleFunc("GET /api/agui/helper/threads/{id}/{what}", s.thread)
+	mux.HandleFunc("POST /api/agui/helper", s.post)
+	mux.HandleFunc("POST /api/agui/helper/threads/{id}/stop", func(w http.ResponseWriter, _ *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		w.WriteHeader(s.stop)
+	})
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		status := s.status
@@ -78,7 +95,10 @@ func serve(t *testing.T) *server {
 		}
 		mux.ServeHTTP(w, r)
 	}))
-	t.Cleanup(s.Close)
+	t.Cleanup(func() {
+		s.CloseClientConnections()
+		s.Close()
+	})
 	return s
 }
 
@@ -118,7 +138,7 @@ func (s *server) set(change func()) {
 func (s *server) ListAgents(context.Context, *connect.Request[agentsv1.ListAgentsRequest]) (*connect.Response[agentsv1.ListAgentsResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return connect.NewResponse(&agentsv1.ListAgentsResponse{Agents: []*agentsv1.Agent{s.agent}}), nil
+	return connect.NewResponse(&agentsv1.ListAgentsResponse{Agents: append([]*agentsv1.Agent{s.agent}, s.agents...)}), nil
 }
 
 func (s *server) ListSessions(_ context.Context, r *connect.Request[agentsv1.ListSessionsRequest]) (*connect.Response[agentsv1.ListSessionsResponse], error) {
@@ -232,16 +252,16 @@ func TestOpenAConversation(t *testing.T) {
 			{"id":"b","component":"CodeBlock","title":"x.go","code":"package x"},{"id":"d","component":"Divider"},
 			{"id":"r","component":"Row","justify":"spaceBetween","children":["d2"]},{"id":"d2","component":"Divider","axis":"vertical"}]}}]},
 		{"surfaceId":"bad","kind":"card","fallback":"as plain text","envelopes":[{"version":"v0.9.1","updateComponents":{"components":[{"id":"root","component":"Script"}]}}]},
-		{"surfaceId":"form","kind":"form","form":{"interruptId":"i","title":"Deploy","question":"Which env?","fields":[{"name":"e","label":"Env","required":true,"options":[{"label":"Prod"},{"label":"Dev"}]}]},"envelopes":[]}]}`
+		{"surfaceId":"form","kind":"form","form":{"interruptId":"i","token":"t","revision":1,"title":"Deploy","question":"Which env?","fields":[{"name":"e","label":"Env","type":"single_choice","required":true,"options":[{"value":"p","label":"Prod"},{"value":"d","label":"Dev"}]}]},"envelopes":[{"version":"v0.9.1","updateComponents":{"components":[{"id":"root","component":"Text","text":"x"}]}}]}]}`
 
 	w := signIn(t, srv, Options{}, nil)
-	w.until("Plan", "Notes", "选择左侧的一个对话")
+	w.until("Plan", "Notes", "选择左侧的一个对话，或开始一个新对话")
 	w.click("Plan")
 	w.until("上一次回复失败了")
 	w.Resize(1080, 3000) // all rows at once
 	w.until("# as typed", "图片无法显示", "Title", "some bold text", "工具 search · 完成", "工具 lookup · 失败",
 		"Weather", "3 m/s", "Fine", "25%", "1.5", "package x", "AI 工作负载",
-		"这张卡片无法显示", "as plain text", "Which env?", "· Env（必填）：Prod、Dev", "请在网页版里填写",
+		"这张卡片无法显示", "as plain text", "Which env?", "Env（必填）", "Prod", "Dev", "提交",
 		"model is down", "当时的消息：go on")
 	w.gone("Agent 在等待回答", "这部分内容无法显示", "hits")
 
@@ -269,7 +289,7 @@ func TestOpenAConversation(t *testing.T) {
 	defer srv.mu.Unlock()
 	for _, r := range srv.asked {
 		if !strings.HasPrefix(r, "GET ") && !strings.HasPrefix(r, "POST /api/agents.v1.AgentService/List") && !strings.HasPrefix(r, "POST /api/agents.v1.SessionService/List") {
-			t.Errorf("M1 only reads, but sent %s", r)
+			t.Errorf("reading sent %s", r)
 		}
 	}
 }
@@ -493,8 +513,8 @@ func TestAPanicStaysWhereItIs(t *testing.T) {
 	srv.messages["Plan"], srv.messages["Other"] = said("hello"), said("fine")
 	was := layOut
 	t.Cleanup(func() { layOut = was })
-	layOut = func(c *chat.Conversation) []transcript.Row {
-		return append(was(c),
+	layOut = func(_ *transcript.Layout, c *chat.Conversation, _ string) []transcript.Row {
+		return append(was(new(transcript.Layout), c, ""),
 			transcript.Row{Key: "no surface", Kind: transcript.Surface},
 			transcript.Row{Key: "no child", Kind: transcript.Surface, Surface: &a2ui.Surface{Fallback: "its text", Root: &a2ui.Node{Component: "Card", Children: []*a2ui.Node{nil}}}},
 			transcript.Row{Key: "last", Kind: transcript.UserText, Text: "after them"})
@@ -504,9 +524,11 @@ func TestAPanicStaysWhereItIs(t *testing.T) {
 	w.click("Plan")
 	w.until("hello", "这部分内容无法显示", "这张卡片无法显示", "its text", "after them")
 
-	layOut = func(*chat.Conversation) []transcript.Row { panic("parser") }
+	w.rest()
+	layOut = func(*transcript.Layout, *chat.Conversation, string) []transcript.Row { panic("parser") }
 	w.Key(ui.Cmd, ui.KeyR)
 	w.until("这个对话的内容无法显示")
+	w.rest()
 	layOut = was
 	w.click("Other")
 	w.until("fine")
@@ -655,7 +677,7 @@ func TestPicturesOfEveryFormat(t *testing.T) {
 		if h := pictureHeight(tt.data); h != tt.height {
 			t.Errorf("%s: %v high", name, h)
 		}
-		if _, err := decode(tt.data); err != nil {
+		if _, err := decode(tt.data, maxPictureSide); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

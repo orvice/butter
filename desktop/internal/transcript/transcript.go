@@ -9,6 +9,7 @@ package transcript
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -43,8 +44,10 @@ const (
 	CardsFailed
 	// LastRun says how the last run ended.
 	LastRun
-	// Running says that a run is going on.
+	// Running says what is going on.
 	Running
+	// Unsaved says that the reply after it is not on the server.
+	Unsaved
 )
 
 // Row is one row. Which fields are set depends on its Kind.
@@ -54,6 +57,8 @@ type Row struct {
 	Kind Kind
 	// User is whether an Author is the user.
 	User bool
+	// ID is that of a Question.
+	ID   string
 	Text string
 	// Definitions are those of the links in a Markdown block, as Markdown.
 	// They go before its Text, since one can be cut off in the middle.
@@ -66,19 +71,60 @@ type Row struct {
 	Tool    *chat.ToolCall
 	Surface *a2ui.Surface
 	LastRun *chat.LastRun
+	// Restorable is whether what the last run was to answer can be sent
+	// again.
+	Restorable bool
+	// Live is whether a Markdown block is of a run that was followed here.
+	// Its text can grow, or become another block's, and the row stays.
+	Live bool
 }
 
 // Link is a picture on the web.
 type Link struct{ Alt, URL string }
 
-// Equal reports whether both rows show the same.
-func (r Row) Equal(o Row) bool { return reflect.DeepEqual(r, o) }
+// Equal reports whether both rows are the same to the list, which makes a
+// row anew when it changes. For a growing one it would do so many times a
+// second, and what is selected in it would be lost. Its text is therefore
+// left out, and has to be updated in place.
+func (r Row) Equal(o Row) bool {
+	if r.Live && o.Live {
+		r.Text, r.Definitions, o.Text, o.Definitions = "", "", "", ""
+	}
+	return reflect.DeepEqual(r, o)
+}
+
+// maxRepeated is how much the definitions of a text may add up to, each
+// block having all of them.
+const maxRepeated = 1 << 20
 
 // maxUserText is about how much of a user's text one row holds.
 const maxUserText = 4000
 
-// Rows lays c out.
-func Rows(c *chat.Conversation) []Row {
+// Layout lays a conversation out again and again, as it grows. It is not
+// safe for concurrent use.
+type Layout struct {
+	// cut has the blocks of each text of the last time.
+	cut map[string][]Row
+}
+
+// Rows lays c out once.
+func Rows(c *chat.Conversation) []Row { return new(Layout).Rows(c, "") }
+
+// Rows lays c out. now says what is going on in it, if anything is.
+func (l *Layout) Rows(c *chat.Conversation, now string) []Row {
+	before := l.cut
+	l.cut = map[string][]Row{}
+	markdown := func(text string) []Row {
+		b, ok := l.cut[text]
+		if !ok {
+			if b, ok = before[text]; !ok {
+				b = blocks(text)
+			}
+			l.cut[text] = b
+		}
+		return b
+	}
+
 	var rows []Row
 	add := func(key string, r Row) {
 		r.Key = key
@@ -91,47 +137,79 @@ func Rows(c *chat.Conversation) []Row {
 		user := m.Role == chat.RoleUser
 		// Not its position, which changes when a message before it that has
 		// only cards is missing, because they could not be read.
-		id := m.ID
-		if n := seen[m.ID]; n > 0 {
-			id = fmt.Sprintf("%s#%d", m.ID, n)
+		id := m.Name()
+		if n := seen[id]; n > 0 {
+			id = fmt.Sprintf("%s#%d", id, n)
 		}
-		seen[m.ID]++
-		add("message "+id, Row{Kind: Author, User: user})
+		seen[m.Name()]++
+		if m.Unsaved && !user {
+			add("message "+id, Row{Kind: Unsaved})
+		} else {
+			add("message "+id, Row{Kind: Author, User: user})
+		}
+		// The blocks are counted over all texts and not by part: a reply
+		// has its parts in another order once the server has it.
 		var text []Row
-		for j, p := range m.Parts {
-			key := fmt.Sprintf("message %s.%d", id, j)
+		blocks, pictures := 0, 0
+		tools := map[string]int{}
+		placed := map[string]bool{}
+		// What was not placed comes before the text, and forms after it.
+		surfaces := func(form bool) {
+			for _, s := range m.Surfaces {
+				if (s.Form != nil) == form && !placed[s.ID] {
+					surface(s)
+				}
+			}
+		}
+		for _, p := range m.Parts {
+			if place, ok := p.(chat.Place); ok {
+				placed[string(place)] = true
+			}
+		}
+		if m.Live {
+			surfaces(false)
+		}
+		for _, p := range m.Parts {
 			switch p := p.(type) {
 			case chat.Text:
 				if user {
-					for k, piece := range pieces(string(p), maxUserText) {
-						add(fmt.Sprintf("%s.%d", key, k), Row{Kind: UserText, Text: piece})
+					for _, piece := range pieces(string(p), maxUserText) {
+						add(fmt.Sprintf("message %s.text.%d", id, blocks), Row{Kind: UserText, Text: piece})
+						blocks++
 					}
 					continue
 				}
-				for k, b := range blocks(string(p)) {
-					b.Kind, b.Key = Markdown, fmt.Sprintf("%s.%d", key, k)
-					text = append(text, b)
+				for _, b := range markdown(string(p)) {
+					b.Kind, b.Key, b.Live = Markdown, fmt.Sprintf("message %s.text.%d", id, blocks), m.Live
+					blocks++
+					if m.Live {
+						rows = append(rows, b)
+					} else {
+						text = append(text, b)
+					}
 				}
 			case chat.Image:
-				add(key, Row{Kind: Picture, Picture: p})
+				add(fmt.Sprintf("message %s.picture.%d", id, pictures), Row{Kind: Picture, Picture: p})
+				pictures++
 			case *chat.ToolCall:
-				add(key, Row{Kind: Tool, Tool: p})
+				add(fmt.Sprintf("message %s.tool.%s.%d", id, p.ID, tools[p.ID]), Row{Kind: Tool, Tool: p})
+				tools[p.ID]++
+			case chat.Place:
+				for _, s := range m.Surfaces {
+					if s.ID == string(p) {
+						surface(s)
+					}
+				}
 			}
 		}
 		// The history does not tell where in a reply its tools and cards
 		// were. Most often the text is the answer that comes after them, and
 		// a form comes last, since the run waits for it.
-		for _, s := range m.Surfaces {
-			if s.Form == nil {
-				surface(s)
-			}
+		if !m.Live {
+			surfaces(false)
 		}
 		rows = append(rows, text...)
-		for _, s := range m.Surfaces {
-			if s.Form != nil {
-				surface(s)
-			}
-		}
+		surfaces(true)
 	}
 	if len(c.Loose) > 0 {
 		add("earlier", Row{Kind: Earlier})
@@ -140,16 +218,17 @@ func Rows(c *chat.Conversation) []Row {
 		}
 	}
 	for _, q := range c.Questions {
-		add("question "+q.ID, Row{Kind: Question, Text: q.Text})
+		add("question "+q.ID, Row{Kind: Question, Text: q.Text, ID: q.ID})
 	}
 	if c.SurfacesErr != nil {
 		add("cards failed", Row{Kind: CardsFailed})
 	}
 	if c.LastRun != nil {
-		add("last run", Row{Kind: LastRun, LastRun: c.LastRun})
+		_, ok := c.Restorable()
+		add("last run", Row{Kind: LastRun, LastRun: c.LastRun, Restorable: ok})
 	}
-	if c.Running != nil {
-		add("running", Row{Kind: Running})
+	if now != "" {
+		add("running", Row{Kind: Running, Text: now})
 	}
 	return rows
 }
@@ -211,6 +290,9 @@ func blocks(src string) []Row {
 	definitions.WriteString(between)
 
 	defs := strings.TrimSpace(definitions.String())
+	if len(defs)*len(out) > maxRepeated {
+		return []Row{{Text: src, Images: images(d, 0)}}
+	}
 	for i := range out {
 		if defs != "" && strings.Contains(out[i].Text, "[") {
 			out[i].Definitions = defs
@@ -326,7 +408,17 @@ func Plain(c *chat.Conversation, agent string) string {
 		if m.Role == chat.RoleUser {
 			author = "我"
 		}
+		if m.Unsaved {
+			author += "（没有保存到服务器）"
+		}
 		add("## " + author)
+		card := func(placed func(id string) bool) {
+			for _, s := range m.Surfaces {
+				if placed(s.ID) {
+					add(s.Fallback)
+				}
+			}
+		}
 		for _, p := range m.Parts {
 			switch p := p.(type) {
 			case chat.Text:
@@ -335,11 +427,11 @@ func Plain(c *chat.Conversation, agent string) string {
 				add("［图片］")
 			case *chat.ToolCall:
 				add("［工具：" + p.Name + "］")
+			case chat.Place:
+				card(func(id string) bool { return id == string(p) })
 			}
 		}
-		for _, s := range m.Surfaces {
-			add(s.Fallback)
-		}
+		card(func(id string) bool { return !slices.Contains(m.Parts, chat.Part(chat.Place(id))) })
 	}
 	for _, s := range c.Loose {
 		add(s.Fallback)

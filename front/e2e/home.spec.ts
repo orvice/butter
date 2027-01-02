@@ -257,7 +257,9 @@ test('shows what goes on, and not a run that was stopped', async ({ page }) => {
   const now = section(page, 'Running now')
   await expect(now.getByRole('listitem')).toHaveCount(2)
   await expect(now).toContainText('Compare the vendors')
+  // Stopped by hand, it neither goes on nor needs anybody.
   await expect(page.getByText('Stopped')).toHaveCount(0)
+  await expect(headline(page, 'Nothing needs you')).toBeVisible()
 
   const finished = section(page, 'Finished')
   await expect(finished.getByRole('link', { name: /Digest/ })).toHaveAttribute(
