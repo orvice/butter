@@ -1,22 +1,29 @@
 import { useId, useRef, useState } from 'react'
+import { QuotaResource } from '@/gen/agents/v1/quota_pb'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { toast } from 'sonner'
+import { useMyUsage } from '@/api/quotas'
+import { limitOf } from '@/lib/quota'
 import { slugify } from '@/lib/workspace-slug'
 import { useWorkspace } from '@/context/workspace-provider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { RequestError } from '@/components/request-error'
 
 /** Creates a workspace, which then is the selected one. */
 export function WorkspaceCreateForm({
   suggestedName = '',
   suggestedSlug = '',
   onCreated,
+  onLeave,
 }: {
   suggestedName?: string
   suggestedSlug?: string
   onCreated?: () => void
+  /** Runs when a link leads elsewhere. Without it there is none. */
+  onLeave?: () => void
 }) {
   const { createWorkspace, isCreating } = useWorkspace()
   const id = useId()
@@ -24,6 +31,7 @@ export function WorkspaceCreateForm({
   const [name, setName] = useState(suggestedName)
   const [description, setDescription] = useState('')
   const [slugError, setSlugError] = useState('')
+  const [error, setError] = useState<Error>()
   // The slug follows the name until the user edits it.
   const [editedSlug, setEditedSlug] = useState<string | null>(null)
   const slug =
@@ -32,6 +40,7 @@ export function WorkspaceCreateForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    setError(undefined)
     try {
       await createWorkspace({
         name: name.trim(),
@@ -46,11 +55,7 @@ export function WorkspaceCreateForm({
         slugInput.current?.focus()
         return
       }
-      toast.error(
-        err instanceof ConnectError
-          ? err.rawMessage
-          : 'Failed to create workspace'
-      )
+      setError(ConnectError.from(err))
     }
   }
 
@@ -112,9 +117,36 @@ export function WorkspaceCreateForm({
           readOnly={isCreating}
         />
       </div>
+      {error ? (
+        <RequestError
+          title='The workspace was not created'
+          error={error}
+          linksToUsage={onLeave !== undefined}
+          onLeave={onLeave}
+        />
+      ) : (
+        <CreatedWorkspaces />
+      )}
       <Button type='submit' disabled={isCreating}>
         {isCreating ? 'Creating…' : 'Create workspace'}
       </Button>
     </form>
+  )
+}
+
+/** How many workspaces the user has created, if there is a limit. */
+function CreatedWorkspaces() {
+  const { data } = useMyUsage()
+  const usage = data?.find(
+    ({ limit }) => limit?.resource === QuotaResource.WORKSPACES_PER_USER
+  )
+  const limit = limitOf(usage?.limit)
+  if (!usage || limit === null) return null
+  const isFull = usage.used >= limit
+  return (
+    <p className='text-sm text-muted-foreground'>
+      You have created {String(usage.used)} of {limit} workspaces.
+      {isFull && ' For another one, delete one and wait for 24 hours.'}
+    </p>
   )
 }

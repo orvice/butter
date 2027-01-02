@@ -216,7 +216,6 @@ export function AutomationDetailPage() {
           replace: true,
         })
       },
-      onError: (err) => toast.error(err.message),
     })
   }
 

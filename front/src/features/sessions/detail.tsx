@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearch } from '@tanstack/react-router'
-import { useSession } from '@/api/sessions'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { toast } from 'sonner'
+import { useDeleteSession, useSession } from '@/api/sessions'
 import { parseSessionEventsFull, type FullParsedEvent } from '@/lib/session-events'
 import { Page, PageScroll } from '@/components/butter/page-parts'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DeleteDialog } from '@/components/delete-dialog'
 import {
   Dialog,
   DialogContent,
@@ -24,6 +26,7 @@ import {
   ExternalLink,
   Maximize2,
   History,
+  Trash2,
 } from 'lucide-react'
 
 const RECENT_EVENTS_LIMIT = 50
@@ -153,6 +156,9 @@ export function SessionDetailPage() {
   const [showAllEvents, setShowAllEvents] = useState(false)
   const [logExpanded, setLogExpanded] = useState(false)
   const [expandedEvent, setExpandedEvent] = useState<FullParsedEvent | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const deleteSession = useDeleteSession()
+  const navigate = useNavigate()
   const { data, isLoading } = useSession(appName, userId, sessionId, showAllEvents ? 0 : RECENT_EVENTS_LIMIT)
 
   const detail = data?.session_detail
@@ -202,6 +208,9 @@ export function SessionDetailPage() {
           <div className='flex items-center gap-2'>
             <Button size='sm' variant='outline' onClick={() => setShowAllEvents((v) => !v)}>
               {showAllEvents ? `Show recent ${RECENT_EVENTS_LIMIT}` : 'Show full history'}
+            </Button>
+            <Button size='sm' variant='outline' onClick={() => setDeleting(true)}>
+              <Trash2 className='h-4 w-4' /> Delete
             </Button>
             <Button size='icon' variant='ghost' className='size-7' aria-label='Expand event log' onClick={() => setLogExpanded(true)}>
               <Maximize2 className='h-4 w-4' />
@@ -318,6 +327,25 @@ export function SessionDetailPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <DeleteDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title='Delete session'
+        description='Delete this session with its messages and images? This cannot be undone.'
+        loading={deleteSession.isPending}
+        onConfirm={() =>
+          deleteSession.mutate(
+            { app_name: appName, user_id: userId, session_id: sessionId },
+            {
+              onSuccess: () => {
+                toast.success('Session deleted')
+                void navigate({ to: '/sessions' })
+              },
+            },
+          )
+        }
+      />
     </Page>
   )
 }

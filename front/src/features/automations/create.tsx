@@ -16,7 +16,6 @@ export function AutomationCreatePage() {
         toast.success('Automation created')
         navigate({ to: '/automations' })
       },
-      onError: (err) => toast.error(err.message),
     })
   }
 

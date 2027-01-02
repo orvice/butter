@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight, Filter, Lock } from 'lucide-react'
+import { Filter, Lock } from 'lucide-react'
 import {
   useMCPGatewayCalls,
   useMCPGatewayKeys,
@@ -25,8 +25,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { EmptyState } from '@/components/empty-state'
+import { LoadError } from '@/components/load-error'
+import { TokenPager } from '@/components/token-pager'
 import { CallTable } from './call-table'
-import { LoadError } from './load-error'
 import {
   CALL_RESULT_NAMES,
   CALL_RESULTS,
@@ -122,7 +123,6 @@ function CallLog({ workspaceId, search }: CallLogProps) {
     tokens[tokens.length - 1]
   )
   const isFiltered = Object.values(search).some(Boolean)
-  const nextToken = data?.nextPageToken
 
   return (
     <section aria-label='Calls' aria-busy={isFetching}>
@@ -157,34 +157,12 @@ function CallLog({ workspaceId, search }: CallLogProps) {
       {data && data.calls.length > 0 && (
         <CallTable calls={data.calls} search={search} />
       )}
-      {(tokens.length > 1 || nextToken) && (
-        <nav
-          aria-label='Pages of the log'
-          className='mt-3 flex items-center justify-end gap-2 text-xs text-muted-foreground'
-        >
-          <Button
-            type='button'
-            size='icon'
-            variant='outline'
-            aria-label='Previous page'
-            disabled={tokens.length === 1}
-            onClick={() => setTokens(tokens.slice(0, -1))}
-          >
-            <ChevronLeft />
-          </Button>
-          <span aria-live='polite'>Page {tokens.length}</span>
-          <Button
-            type='button'
-            size='icon'
-            variant='outline'
-            aria-label='Next page'
-            disabled={!nextToken}
-            onClick={() => nextToken && setTokens([...tokens, nextToken])}
-          >
-            <ChevronRight />
-          </Button>
-        </nav>
-      )}
+      <TokenPager
+        label='Pages of the log'
+        tokens={tokens}
+        nextToken={data?.nextPageToken}
+        onChange={setTokens}
+      />
     </section>
   )
 }

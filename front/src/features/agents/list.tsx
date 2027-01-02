@@ -61,6 +61,7 @@ import {
   type RunStatus,
 } from '@/components/butter/primitives'
 import { DeleteDialog } from '@/components/delete-dialog'
+import { RequestError } from '@/components/request-error'
 import { agentIconUrl } from './icon-utils'
 
 type RuntimeState = 'running' | 'idle' | 'failed'
@@ -395,7 +396,6 @@ export function AgentList() {
               onClick={() =>
                 reloadMutation.mutate(undefined, {
                   onSuccess: () => toast.success('Agents reloaded'),
-                  onError: (err) => toast.error(err.message),
                 })
               }
               disabled={reloadMutation.isPending}
@@ -486,6 +486,7 @@ export function AgentList() {
                     onDelete={() => setDeleteTarget(a)}
                     onRun={() => {
                       setInvokeTarget(a)
+                      invokeMutation.reset()
                       setInvokeResult(null)
                       setInvokeInput('')
                     }}
@@ -493,7 +494,6 @@ export function AgentList() {
                       if (!a.agent_id) return
                       restoreMutation.mutate(a.agent_id, {
                         onSuccess: () => toast.success('Agent restored'),
-                        onError: (err) => toast.error(err.message),
                       })
                     }}
                     restoring={
@@ -527,7 +527,6 @@ export function AgentList() {
                   toast.success('Agent deleted')
                   setDeleteTarget(null)
                 },
-                onError: (err) => toast.error(err.message),
               }
             )
           }
@@ -565,6 +564,12 @@ export function AgentList() {
                 value={invokeInput}
                 onChange={(e) => setInvokeInput(e.target.value)}
               />
+              {invokeMutation.error && (
+                <RequestError
+                  title='The agent did not answer'
+                  error={invokeMutation.error}
+                />
+              )}
             </div>
           ) : (
             <div className='space-y-2'>
@@ -597,10 +602,7 @@ export function AgentList() {
                         agent_id: invokeTarget.agent_id ?? '',
                         input: invokeInput.trim(),
                       },
-                      {
-                        onSuccess: (res) => setInvokeResult(res),
-                        onError: (err) => toast.error(err.message),
-                      }
+                      { onSuccess: (res) => setInvokeResult(res) }
                     )
                   }
                 >

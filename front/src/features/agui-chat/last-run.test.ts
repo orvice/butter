@@ -204,6 +204,13 @@ describe('lastRunOfRunError', () => {
     ).toEqual({ status: 'stopped', error: '', input })
   })
 
+  it('is a refused run when the RUN_ERROR carries the code of a limit', () => {
+    const message = 'limit reached: at most 5 agent runs at the same time'
+    expect(
+      lastRunOfRunError({ message, code: 'quota_exceeded' }, input)
+    ).toEqual({ status: 'refused', error: message, input })
+  })
+
   it('is nothing for the abort that only detaches the page', () => {
     expect(
       lastRunOfRunError({ message: 'Request aborted', code: 'abort' }, input)

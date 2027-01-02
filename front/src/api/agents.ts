@@ -407,6 +407,7 @@ export function useInvokeAgent() {
       qc.invalidateQueries({ queryKey: ["agent-invocations"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+    onError: () => undefined, // the dialog reports it
   });
 }
 

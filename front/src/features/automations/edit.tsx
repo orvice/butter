@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { ConnectError } from '@connectrpc/connect'
 import { toast } from 'sonner'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { isVersionConflict, useAutomation, useUpdateAutomation } from '@/api/automations'
@@ -28,7 +29,7 @@ export function AutomationEditPage() {
           toast.error(
             isVersionConflict(err)
               ? 'This automation was changed elsewhere. The latest version is loaded; review it and save again.'
-              : err.message,
+              : ConnectError.from(err).rawMessage,
           ),
       },
     )

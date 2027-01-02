@@ -26,8 +26,13 @@ function errorMessage(err: unknown): string {
 // (docs/api.md "Stopping a run").
 export const STOPPED_CODE = 'stopped'
 
+// QUOTA_CODE is the code of the RUN_ERROR of a run that a limit of the
+// workspace kept from starting (docs/api.md "Quotas"). The message names the
+// limit.
+export const QUOTA_CODE = 'quota_exceeded'
+
 // RunErrorEvent is what the page reads of a RUN_ERROR: its message, and its
-// code, STOPPED_CODE when a person stopped the run.
+// code, such as STOPPED_CODE when a person stopped the run.
 export interface RunErrorEvent {
   message?: string
   code?: string
@@ -38,9 +43,17 @@ export interface RunErrorEvent {
 // RUN_ERROR as an Error that carries the event's code. A stopped run did not
 // fail, so it is not reported as a failure.
 export function runStopped(err: unknown): boolean {
-  return (
-    err instanceof Error && (err as { code?: unknown }).code === STOPPED_CODE
-  )
+  return codeOf(err) === STOPPED_CODE
+}
+
+// runRefused reports whether err is that of a run that a limit refused. Its
+// notice under the conversation says so, with a link that helps.
+export function runRefused(err: unknown): boolean {
+  return codeOf(err) === QUOTA_CODE
+}
+
+function codeOf(err: unknown): unknown {
+  return err instanceof Error ? (err as { code?: unknown }).code : undefined
 }
 
 // runErrorOf is the Error the AG-UI runtime reports for a RUN_ERROR: the

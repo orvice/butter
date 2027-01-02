@@ -186,6 +186,7 @@ export function useWriteAgentFile() {
       qc.invalidateQueries({ queryKey: ["agent-files", input.spaceId] });
       qc.invalidateQueries({ queryKey: ["agent-file", input.spaceId, input.path] });
     },
+    onError: () => undefined, // the dialog reports it
   });
 }
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { errorReporter, runErrorOf, runStopped, threadRefusal } from './errors'
+import {
+  errorReporter,
+  runErrorOf,
+  runRefused,
+  runStopped,
+  threadRefusal,
+} from './errors'
 
 // httpError is how the AG-UI client rejects a run the server answered with
 // a non-2xx status: the status and the parsed JSON body ride on the Error.
@@ -60,6 +66,15 @@ describe('runStopped', () => {
     expect(runStopped({ code: 'stopped' })).toBe(false)
     expect(runStopped('stopped')).toBe(false)
     expect(runStopped(undefined)).toBe(false)
+  })
+})
+
+describe('runRefused', () => {
+  it('names a run that a limit refused, and no other failure', () => {
+    expect(runRefused(runError('at most 5 runs', 'quota_exceeded'))).toBe(true)
+    expect(runRefused(runError('the box is full'))).toBe(false)
+    expect(runRefused(runError('stopped by user', 'stopped'))).toBe(false)
+    expect(runRefused(undefined)).toBe(false)
   })
 })
 
