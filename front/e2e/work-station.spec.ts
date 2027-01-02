@@ -300,6 +300,8 @@ test('the open item is in the URL, Back closes it, and focus returns to its row'
   await expect(sheet).toHaveCount(0)
   await expect(page).toHaveURL(/\/work-station$/)
   await row(page, /Fix the queue/).click()
+  // Escape before the sheet is there would close nothing.
+  await expect(sheet.getByRole('heading', { name: 'Fix the queue' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)
   await expect(page).toHaveURL(/\/work-station$/)
