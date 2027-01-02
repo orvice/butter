@@ -34,6 +34,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { AnswerRun } from './answer-run'
 import { automationRunStatus, isRunSettled, stepRunStatus } from './run-status'
 import { describeTrigger, isSimpleJob } from './simple-job'
 
@@ -130,10 +131,13 @@ function RunPanel({ run, defaultOpen = false }: { run: AutomationRun; defaultOpe
             {run.id}
           </code>
         </div>
-        <span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
-          <Clock className='size-3.5' />
-          {status === 'running' ? 'In progress' : formatDuration(run.durationMs)}
-        </span>
+        {/* A run that waits has no duration yet. */}
+        {status !== 'waiting' && (
+          <span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
+            <Clock className='size-3.5' />
+            {status === 'running' ? 'In progress' : formatDuration(run.durationMs)}
+          </span>
+        )}
       </div>
 
       {run.error && (
@@ -148,19 +152,7 @@ function RunPanel({ run, defaultOpen = false }: { run: AutomationRun; defaultOpe
         </div>
       )}
 
-      {status === 'waiting' && (
-        <div className='border-b border-border bg-warning-muted/40 px-4 py-3'>
-          <div className='flex items-start gap-2 text-sm'>
-            <TriangleAlert className='mt-0.5 size-4 shrink-0 text-warning-foreground' />
-            <div>
-              <p className='font-medium text-warning-foreground'>Waiting for human input</p>
-              <p className='mt-0.5 text-foreground'>
-                This run paused at a human-input step. Reply in the linked chat session to resume it.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      {status === 'waiting' && <AnswerRun run={run} />}
 
       <button
         type='button'
