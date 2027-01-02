@@ -119,7 +119,7 @@ test('sends the bot token write-only when creating a channel', async ({ page }) 
   })
 
   await page.goto('/telegram-channels/create')
-  await page.getByLabel('Key').fill('ops-bot')
+  await page.getByLabel('Key', { exact: true }).fill('ops-bot')
   await page.getByLabel('Bot token').fill('111111:secret-token')
   await page.getByRole('button', { name: 'Validate and save' }).click()
 
@@ -136,7 +136,7 @@ test('surfaces a rejected bot token as a validation error', async ({ page }) => 
   })
 
   await page.goto('/telegram-channels/create')
-  await page.getByLabel('Key').fill('ops-bot')
+  await page.getByLabel('Key', { exact: true }).fill('ops-bot')
   await page.getByLabel('Bot token').fill('bad-token')
   await page.getByRole('button', { name: 'Validate and save' }).click()
 
