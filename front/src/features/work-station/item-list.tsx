@@ -4,6 +4,7 @@ import type { WorkStationSearch } from '@/routes/_authenticated/work-station'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isNumbered } from './labels'
 import { Ago, Assignees, ItemStatusBadge, ProviderIcon } from './parts'
 
 const FRAME = 'divide-y overflow-hidden rounded-[0.6rem] bg-card shadow-card'
@@ -63,8 +64,7 @@ export function ItemList({
               className='flex min-w-0 text-muted-foreground [grid-area:id]'
               title={`${item.scopeName} ${item.identifier}`}
             >
-              {/* The number names an item only together with its repository. */}
-              {item.identifier.startsWith('#') && (
+              {isNumbered(item.identifier) && (
                 <span className='me-1 truncate'>{item.scopeName}</span>
               )}
               <span className='shrink-0 tabular-nums'>{item.identifier}</span>

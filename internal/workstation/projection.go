@@ -64,8 +64,9 @@ func Project(records []Record, observations []Observation, q Query) []*v1.WorkSt
 		item.Sources = append(item.Sources, &v1.WorkStationSource{ConnectionId: o.ConnectionID, ScopeId: o.ScopeID})
 	}
 	result := []*v1.WorkStationItem{}
+	kinds := q.Kinds()
 	for _, item := range groups {
-		if !Retained(item, q.Now) || (q.ID != "" && item.Id != q.ID) || (q.Kind != "" && item.Kind != q.Kind) {
+		if !Retained(item, q.Now) || (q.ID != "" && item.Id != q.ID) || (kinds != nil && !slices.Contains(kinds, item.Kind)) {
 			continue
 		}
 		if (q.Provider != "" && item.Provider != q.Provider) || (q.ProjectID != "" && item.ProjectId != q.ProjectID) {

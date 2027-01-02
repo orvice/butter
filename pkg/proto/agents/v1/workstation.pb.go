@@ -1177,7 +1177,8 @@ type WorkStationServiceListItemsRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// ISSUE (default), PULL_REQUEST or MERGE_REQUEST. Source fields remain separate.
+	// ISSUE (default), PULL_REQUEST, MERGE_REQUEST, or CHANGE_REQUEST for both of
+	// these. An item itself is never a CHANGE_REQUEST.
 	Kind         string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
 	ScopeId      string `protobuf:"bytes,3,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`

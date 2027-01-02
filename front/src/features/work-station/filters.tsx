@@ -41,13 +41,14 @@ import {
   scopeState,
   SORTS,
   statusOptions,
+  type Kind,
 } from './labels'
 import { Note, ProviderIcon } from './parts'
 import { useFacet } from './use-facet'
 import { UNCACHED, type Station } from './use-station'
 
 export type Filters = {
-  kind: string
+  kind: Kind
   status: string
   provider: string
   connection: string

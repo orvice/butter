@@ -18,7 +18,7 @@ func (s *Service) FilterPage(ctx context.Context, w string, q Query, dimension, 
 	if q.Kind == "" {
 		q.Kind = "ISSUE"
 	}
-	if !slices.Contains([]string{"ISSUE", "PULL_REQUEST", "MERGE_REQUEST", "ALL"}, q.Kind) {
+	if q.Kind != "ALL" && !validKind(q.Kind) {
 		return nil, "", ErrInvalid
 	}
 	if limit == 0 {

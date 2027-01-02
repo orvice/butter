@@ -119,7 +119,8 @@ message WorkStationServiceRefreshResponse {
   google.protobuf.Timestamp next_attempt_at = 2;
 }
 message WorkStationServiceListItemsRequest {
-  // ISSUE (default), PULL_REQUEST or MERGE_REQUEST. Source fields remain separate.
+  // ISSUE (default), PULL_REQUEST, MERGE_REQUEST, or CHANGE_REQUEST for both of
+  // these. An item itself is never a CHANGE_REQUEST.
   string kind = 1;
   string connection_id = 2;
   string scope_id = 3;

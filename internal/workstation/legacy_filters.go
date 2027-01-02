@@ -15,7 +15,7 @@ func (s *Service) FilterOptions(ctx context.Context, w string, q Query) (*Filter
 	if q.Kind == "" {
 		q.Kind = "ISSUE"
 	}
-	if q.Kind != "ISSUE" && q.Kind != "PULL_REQUEST" && q.Kind != "MERGE_REQUEST" {
+	if !validKind(q.Kind) {
 		return nil, ErrInvalid
 	}
 	q.Status = "all"

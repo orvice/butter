@@ -27,7 +27,7 @@ async function station(page: Page, { connections = [connection()], items = [item
     if (url.includes('WorkStationService/ListConnections')) return fulfillProto(route, w.WorkStationServiceListConnectionsResponseSchema, { connections })
     if (url.includes('WorkStationService/ListItems')) {
       const { kind } = requestOf(route, w.WorkStationServiceListItemsRequestSchema)
-      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: items.filter((i) => i.kind === kind) })
+      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: items.filter((i) => (i.kind === 'ISSUE') === (kind === 'ISSUE')) })
     }
     if (url.includes('WorkStationService/GetItem')) {
       const { id } = requestOf(route, w.WorkStationServiceGetItemRequestSchema)
@@ -221,6 +221,44 @@ test('a GitHub sign-in is enough to know who is who at GitHub', async ({ page })
   await page.getByRole('button', { name: 'Your accounts' }).click()
   await expect(page.getByRole('button', { name: 'You: your GitHub sign-in' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Forget/ })).toHaveCount(0)
+})
+
+test('pull and merge requests are one list', async ({ page }) => {
+  const requests: w.WorkStationServiceListItemsRequest[] = []
+  const gitlab = connection({ id: 'c2', name: 'GitLab', provider: 'gitlab', webBaseUrl: 'https://gitlab.com', scopes: [scope({ id: '7', name: 'team/app' })] })
+  const items = [
+    item({ id: 'pr', kind: 'PULL_REQUEST', identifier: '#12', title: 'Pull this', status: 'OPEN' }),
+    item({ id: 'mr', kind: 'MERGE_REQUEST', provider: 'gitlab', scopeId: '7', scopeName: 'team/app', identifier: '!12', title: 'Merge this', status: 'OPEN', url: 'https://gitlab.com/team/app/-/merge_requests/12', sources: [create(w.WorkStationSourceSchema, { connectionId: 'c2', scopeId: '7' })] }),
+  ]
+  await station(page, { connections: [connection(), gitlab], extra: async (route, url) => {
+    if (!url.includes('WorkStationService/ListItems')) return false
+    const req = requestOf(route, w.WorkStationServiceListItemsRequestSchema); requests.push(req)
+    const found = req.kind === 'CHANGE_REQUEST' ? items.filter((i) => !req.provider || i.provider === req.provider) : []
+    return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: found, total: found.length })
+  } })
+  await page.goto('/work-station')
+  await expect(page.getByRole('tab')).toHaveCount(2)
+  await page.getByRole('tab', { name: 'Pull & merge requests' }).click()
+  // Both have the number 12, so each says of what.
+  await expect(row(page, /Pull this/)).toContainText('org/repo#12')
+  await expect(row(page, /Merge this/)).toContainText('team/app!12')
+  await expect(page.getByText('2 requests', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/work-station\?kind=CHANGE_REQUEST$/)
+
+  // A link to one of the tabs there were shows what it did.
+  for (const [kind, provider, shown, hidden] of [['PULL_REQUEST', 'github', /Pull this/, /Merge this/], ['MERGE_REQUEST', 'gitlab', /Merge this/, /Pull this/]] as const) {
+    await page.goto(`/work-station?kind=${kind}`)
+    await expect(row(page, shown)).toBeVisible()
+    await expect(row(page, hidden)).toHaveCount(0)
+    expect([requests.at(-1)?.kind, requests.at(-1)?.provider]).toEqual(['CHANGE_REQUEST', provider])
+  }
+  await page.getByRole('button', { name: 'Clear source filter' }).click()
+  await expect(row(page, /Pull this/)).toBeVisible()
+  await expect(row(page, /Merge this/)).toBeVisible()
+  // What is no kind, and only looks like a key of something, is the default.
+  await page.goto('/work-station?kind=constructor')
+  await expect(page.getByText('No open issues')).toBeVisible()
+  expect([requests.at(-1)?.kind, requests.at(-1)?.provider]).toEqual(['ISSUE', ''])
 })
 
 test('the order is in the URL, and the rows show the time it goes by', async ({ page }) => {
@@ -426,7 +464,7 @@ test('paging, tabs, filters, search and refresh work', async ({ page }) => {
   await station(page, { extra: async (route, url) => {
     if (url.includes('WorkStationService/ListItems')) {
       const req = requestOf(route, w.WorkStationServiceListItemsRequestSchema); requests.push(req)
-      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: [req.pageToken ? item({ id: 'second', title: 'Second page', kind: req.kind }) : item({ kind: req.kind })], nextPageToken: req.pageToken ? '' : 'next-page' })
+      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: [item({ kind: req.kind === 'ISSUE' ? 'ISSUE' : 'PULL_REQUEST', ...(req.pageToken && { id: 'second', title: 'Second page' }) })], nextPageToken: req.pageToken ? '' : 'next-page' })
     }
     if (url.includes('WorkStationService/Refresh')) return fulfillProto(route, w.WorkStationServiceRefreshResponseSchema, { status: 'DEFERRED', nextAttemptAt: timestampFromMs(Date.now() + 20_000) })
     return false
@@ -438,7 +476,7 @@ test('paging, tabs, filters, search and refresh work', async ({ page }) => {
   // Only the platforms of this workspace have a tab.
   await expect(page.getByRole('tab', { name: 'Merge requests' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Pull requests' }).click()
-  await expect.poll(() => requests.at(-1)?.kind).toBe('PULL_REQUEST')
+  await expect.poll(() => requests.at(-1)?.kind).toBe('CHANGE_REQUEST')
   await expect(row(page, /Fix the queue/)).toBeVisible()
   await page.getByRole('button', { name: 'Status: Open' }).press('Enter')
   await expect(page.getByRole('menuitemradio', { name: 'Open' })).toBeFocused()
@@ -461,7 +499,7 @@ test('paging, tabs, filters, search and refresh work', async ({ page }) => {
   expect(requests.filter((r) => r.keyword && r.keyword !== 'queue')).toEqual([])
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search title or ID')).toHaveValue('')
-  await expect(page).toHaveURL(/\/work-station\?kind=PULL_REQUEST$/)
+  await expect(page).toHaveURL(/\/work-station\?kind=CHANGE_REQUEST$/)
 })
 
 for (const role of ['member', 'admin']) {
@@ -689,7 +727,7 @@ test('merge-request tab and paginated searched facets read the local projection'
     if (url.includes('WorkStationService/DiscoverScopes')) { discoveries++; return fulfillProto(route, w.WorkStationServiceDiscoverScopesResponseSchema, {}) }
     if (url.includes('WorkStationService/ListItems')) {
       listRequest = requestOf(route, w.WorkStationServiceListItemsRequestSchema)
-      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: [item({ provider: 'gitlab', kind: listRequest.kind, title: 'Review the merge', draft: true })] })
+      return fulfillProto(route, w.WorkStationServiceListItemsResponseSchema, { items: [item({ provider: 'gitlab', kind: listRequest.kind === 'ISSUE' ? 'ISSUE' : 'MERGE_REQUEST', title: 'Review the merge', draft: true })] })
     }
     return false
   } })
@@ -699,7 +737,7 @@ test('merge-request tab and paginated searched facets read the local projection'
   await expect.poll(() => listRequest?.connectionId).toBe('c2')
   // Linear has no merge requests, so its filter does not follow to that tab.
   await page.getByRole('tab', { name: 'Merge requests' }).click()
-  await expect.poll(() => listRequest?.kind).toBe('MERGE_REQUEST')
+  await expect.poll(() => listRequest?.kind).toBe('CHANGE_REQUEST')
   expect(listRequest?.connectionId).toBe('')
   await expect(row(page, /Review the merge/)).toContainText('Draft')
   expect(facetRequests).toEqual([])
@@ -714,7 +752,7 @@ test('merge-request tab and paginated searched facets read the local projection'
   await page.getByLabel('Search assignee').fill('morgan')
   await expect(page.getByRole('option')).toHaveText(['Morgan'])
   expect(facetRequests.some((request) => request.pageToken === 'assignee-page-2')).toBe(true)
-  expect(facetRequests.some((request) => request.search === 'morgan' && request.kind === 'MERGE_REQUEST')).toBe(true)
+  expect(facetRequests.some((request) => request.search === 'morgan' && request.kind === 'CHANGE_REQUEST')).toBe(true)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Clear assignee filter' }).click()
   await expect.poll(() => listRequest?.assignee).toBe('')
