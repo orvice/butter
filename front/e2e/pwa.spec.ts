@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 // Runs against the production build: `npm run build && npm run test:pwa`.
 
@@ -7,6 +7,25 @@ async function waitForController(page: Page) {
   // First load is not controlled yet; the worker claims clients on activate.
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
 }
+
+async function openControlledSignIn(page: Page) {
+  await page.goto('/sign-in')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await waitForController(page)
+}
+
+/** Goes offline and navigates, which the worker answers with the offline page. */
+async function openOfflinePage(page: Page, context: BrowserContext) {
+  await context.setOffline(true)
+  await page.goto('/sign-in').catch(() => undefined)
+  await expect(
+    page.getByRole('heading', { name: 'You are offline' })
+  ).toBeVisible()
+}
+
+const signInHeading = (page: Page) =>
+  page.getByRole('heading', { name: 'Sign in to Butter' })
 
 test('serves a valid web app manifest with icons', async ({ page, request }) => {
   await page.goto('/sign-in')
@@ -54,10 +73,7 @@ test('service worker caches only public static assets', async ({ page }) => {
       body: '{"secret":"chat"}',
     })
   )
-  await page.goto('/sign-in')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.reload()
-  await waitForController(page)
+  await openControlledSignIn(page)
 
   // An authenticated API call and a same-origin static fetch through the worker.
   await page.evaluate(async () => {
@@ -88,26 +104,49 @@ test('service worker caches only public static assets', async ({ page }) => {
   expect(cached).not.toContain('/sign-in')
 })
 
-test('shows the offline page for navigations and an in-app banner', async ({
+test('shows an in-app banner while offline', async ({ page, context }) => {
+  await openControlledSignIn(page)
+  const banner = page.getByRole('status').filter({ hasText: 'You are offline' })
+
+  await context.setOffline(true)
+  await expect(banner).toBeVisible()
+  await context.setOffline(false)
+  await expect(banner).toHaveCount(0)
+})
+
+// The offline page has two ways back: it reloads itself on `online`, and it has
+// a Retry button. Whether and when the browser sends `online` after
+// `setOffline(false)` differs between Chromium versions (151 never does on this
+// page, 156 does at once), so each test decides about the event itself.
+
+test('answers an offline navigation with a page whose Retry goes back', async ({
   page,
   context,
 }) => {
-  await page.goto('/sign-in')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.reload()
-  await waitForController(page)
+  await openControlledSignIn(page)
+  // Keep `online` from the page, so that only the button can bring it back.
+  // Listeners run in the order they were added, so this one has to be first.
+  await page.addInitScript(() =>
+    window.addEventListener('online', (e) => e.stopImmediatePropagation())
+  )
+  await openOfflinePage(page, context)
 
-  // Offline while the app is open: the banner appears and goes away again.
-  await context.setOffline(true)
-  await expect(page.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible()
-  await context.setOffline(false)
-  await expect(page.getByRole('status').filter({ hasText: 'You are offline' })).toHaveCount(0)
-
-  // Offline cold navigation: the worker answers with the offline page.
-  await context.setOffline(true)
-  await page.goto('/sign-in').catch(() => undefined)
-  await expect(page.getByRole('heading', { name: 'You are offline' })).toBeVisible()
   await context.setOffline(false)
   await page.getByRole('button', { name: 'Retry' }).click()
-  await expect(page.getByRole('heading', { name: 'You are offline' })).toHaveCount(0)
+  await expect(signInHeading(page)).toBeVisible()
+})
+
+test('leaves the offline page by itself when the connection is back', async ({
+  page,
+  context,
+}) => {
+  await openControlledSignIn(page)
+  await openOfflinePage(page, context)
+
+  await context.setOffline(false)
+  // A reload may interrupt the call, or come before the worker is online too.
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(signInHeading(page)).toBeVisible({ timeout: 1000 })
+  }).toPass()
 })

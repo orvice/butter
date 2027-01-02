@@ -189,7 +189,7 @@ test('an owner goes from bot creation to failure recovery', async ({ page }) => 
 
   // 2. The owner registers the bot with a write-only token.
   await page.goto('/telegram-channels/create')
-  await page.getByLabel('Key').fill('ops-bot')
+  await page.getByLabel('Key', { exact: true }).fill('ops-bot')
   await page.getByLabel('Bot token').fill('111111:secret-token')
   await page.getByRole('button', { name: 'Validate and save' }).click()
   await expect(page).toHaveURL(/\/telegram-channels\/ch-1/)
@@ -201,7 +201,7 @@ test('an owner goes from bot creation to failure recovery', async ({ page }) => 
 
   // 4. The owner binds one exact forum topic.
   await page.goto('/telegram-channels/ch-1/destinations/create')
-  await page.getByLabel('Key').fill('incidents')
+  await page.getByLabel('Key', { exact: true }).fill('incidents')
   await page.getByLabel('Chat ID').fill('-1001234567890')
   await page.getByLabel('Topic ID (optional)').fill('42')
   await page.getByRole('combobox', { name: 'Default agent' }).click()
