@@ -76,7 +76,6 @@ type AgentServiceServer struct {
 	invRepo        invocation.Repository
 	wsRepo         workspacerepo.Repository
 	opRepo         agentoprepo.Repository
-	content        agentContentCoordinator
 	aguiRuns       AGUIRunStopper
 	cutoverSources *AgentCutoverSources
 	sessionAuth    sessionAuthorizer
@@ -124,26 +123,19 @@ func (s *AgentServiceServer) authorizeTurn(ctx context.Context, appName, userID,
 	return s.sessionAuth.AuthorizeTurn(ctx, appName, userID, sessionID)
 }
 
-// SetOperationRepo wires the durable Agent lifecycle operation store used by
-// the create/save/delete/restore Sagas (issue #218).
+// SetOperationRepo wires the durable store of the operations that delete and
+// restore agents (issue #218).
 func (s *AgentServiceServer) SetOperationRepo(repo agentoprepo.Repository) {
 	s.opRepo = repo
 }
 
-// SetContentCoordinator wires the Agent Content write/publish seam (satisfied
-// by *RepoBindingServiceServer) used by the lifecycle Sagas.
-func (s *AgentServiceServer) SetContentCoordinator(c agentContentCoordinator) {
-	s.content = c
-}
-
-// coordinator builds the Saga coordinator from the wired dependencies, or
-// returns nil when lifecycle Sagas are unavailable (ops repo / content seam
-// not wired) so callers fall back to the single-step path.
+// coordinator runs the operations that delete and restore agents, or is nil
+// without a store for them.
 func (s *AgentServiceServer) coordinator() *agentOperationCoordinator {
-	if s.opRepo == nil || s.content == nil {
+	if s.opRepo == nil {
 		return nil
 	}
-	return newAgentOperationCoordinator(s.repo, s.opRepo, s.content, s.reloadRuntime)
+	return newAgentOperationCoordinator(s.repo, s.opRepo, s.reloadRuntime)
 }
 
 func (s *AgentServiceServer) SetRuntime(runtime ConfigRuntime) {
@@ -289,40 +281,6 @@ func (s *AgentServiceServer) validateTurnModelOverride(ctx context.Context, wsID
 	return ValidateWorkspaceGroupModelRef(ctx, wsID, ref, "model_override", s.modelGroups)
 }
 
-// overlayActiveContent replaces description/instruction/global_instruction on
-// agents whose content is Git-owned. When the workspace has no binding or no
-// published Active Revision the agents pass through unchanged. A published
-// revision whose exact snapshot is unavailable is an error, never a DB fallback.
-func (s *AgentServiceServer) overlayActiveContent(ctx context.Context, wsID string, agents ...*agentsv1.Agent) error {
-	if s.content == nil {
-		return nil
-	}
-	snap, err := s.content.GetActiveSnapshot(ctx, wsID)
-	if err != nil {
-		return err
-	}
-	if snap == nil || len(snap.Entries) == 0 {
-		return nil
-	}
-	for _, a := range agents {
-		agentID := a.GetAgentId()
-		if agentID == "" {
-			continue
-		}
-		c, ok := snap.Entries[agentID]
-		if !ok {
-			continue
-		}
-		a.Description = c.Description
-		if a.Config == nil {
-			a.Config = &agentsv1.AgentConfig{}
-		}
-		a.Config.Instruction = c.Instruction
-		a.Config.GlobalInstruction = c.GlobalInstruction
-	}
-	return nil
-}
-
 func (s *AgentServiceServer) ListAgents(ctx context.Context, req *connect.Request[agentsv1.ListAgentsRequest]) (*connect.Response[agentsv1.ListAgentsResponse], error) {
 	wsID, err := requireWorkspace(ctx)
 	if err != nil {
@@ -331,10 +289,6 @@ func (s *AgentServiceServer) ListAgents(ctx context.Context, req *connect.Reques
 	agents, err := s.repo.ListAgents(ctx, wsID)
 	if err != nil {
 		return nil, toConnectError(err)
-	}
-
-	if err := s.overlayActiveContent(ctx, wsID, agents...); err != nil {
-		return nil, connectx.InternalWith(err)
 	}
 
 	sort.SliceStable(agents, func(i, j int) bool {
@@ -402,9 +356,6 @@ func (s *AgentServiceServer) GetAgent(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, toConnectError(err)
 	}
-	if err := s.overlayActiveContent(ctx, wsID, a); err != nil {
-		return nil, connectx.InternalWith(err)
-	}
 	return connect.NewResponse(&agentsv1.GetAgentResponse{Agent: a}), nil
 }
 
@@ -470,39 +421,6 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 	}
 
 	logger := log.FromContext(ctx)
-	coord := s.coordinator()
-	bound := false
-	if coord != nil {
-		bound, err = s.content.HasBinding(ctx, wsID)
-		if err != nil {
-			return nil, connectx.InternalWith(err)
-		}
-		if bound {
-			if err := s.requireOwnerOrAdmin(ctx, wsID); err != nil {
-				return nil, err
-			}
-			initial := req.Msg.GetInitialContent()
-			if agentTypeRequiresPrompt(agent.GetType()) && strings.TrimSpace(initial.GetPrompt()) == "" {
-				return nil, connectx.RequiredArgument("initial_content.prompt")
-			}
-			reqJSON, err := createOperationRequestJSON(agent, initial)
-			if err != nil {
-				return nil, connectx.InternalWith(err)
-			}
-			created, op, vErrs, found, err := coord.resumeExisting(ctx, wsID, req.Msg.GetOperationId(),
-				agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_CREATE, agent.GetAgentId(), reqJSON, 0, "")
-			if found {
-				if err != nil {
-					return nil, operationError(err, op)
-				}
-				if len(vErrs) > 0 {
-					return nil, operationError(contentValidationError(vErrs), op)
-				}
-				return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op, AgentIdReused: s.agentIDReused(ctx, wsID, agent.GetAgentId())}), nil
-			}
-		}
-	}
-
 	// Pre-flight ID check for friendlier diagnostics; the unique
 	// (workspace_id, agent_id) index still closes the race on insert.
 	existing, err := s.repo.GetAgent(ctx, wsID, agent.GetAgentId())
@@ -518,28 +436,6 @@ func (s *AgentServiceServer) CreateAgent(ctx context.Context, req *connect.Reque
 			fmt.Errorf("agent_id %q is already in use in this workspace", agent.GetAgentId()))
 	case !errors.Is(err, configrepo.ErrNotFound):
 		return nil, toConnectError(err)
-	}
-
-	// Git-bound workspace with a Saga coordinator: create through the durable
-	// lifecycle Saga (PROVISIONING → commit content → publish → ACTIVE).
-	if coord != nil {
-		if bound {
-			// Before there is an operation: one that is refused would stay forever,
-			// and could be retried when the ID has long been taken by another agent.
-			if err := s.repo.RoomForAgent(ctx, wsID); err != nil {
-				return nil, toConnectError(err)
-			}
-			initial := req.Msg.GetInitialContent()
-			logger.Info("creating bound agent via saga", "workspace_id", wsID, "agent", agent.GetName())
-			created, op, vErrs, err := coord.RunCreate(ctx, wsID, agent, initial, req.Msg.GetOperationId())
-			if err != nil {
-				return nil, operationError(err, op)
-			}
-			if len(vErrs) > 0 {
-				return nil, operationError(contentValidationError(vErrs), op)
-			}
-			return connect.NewResponse(&agentsv1.CreateAgentResponse{Agent: created, Operation: op, AgentIdReused: s.agentIDReused(ctx, wsID, agent.GetAgentId())}), nil
-		}
 	}
 
 	logger.Info("creating agent", "workspace_id", wsID, "agent", agent.GetName(), "type", agent.GetType().String())
@@ -585,8 +481,7 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 
 // UpdateAgentIfVersion is UpdateAgent for a caller that changed an agent it
 // read with GetAgent: it aborts when the agent is no longer at that version. It
-// also refuses what UpdateAgent leaves out without an error, which are changes
-// of a deleted agent and of content that the workspace's Git repository owns.
+// also refuses changes of a deleted agent.
 func (s *AgentServiceServer) UpdateAgentIfVersion(ctx context.Context, agent *agentsv1.Agent, version int64) (*agentsv1.Agent, error) {
 	return s.updateAgent(ctx, agent, &version)
 }
@@ -646,40 +541,6 @@ func (s *AgentServiceServer) updateAgent(ctx context.Context, agent *agentsv1.Ag
 	update.LegacyName = prev.GetLegacyName()
 	update.CreatedAt = prev.GetCreatedAt()
 	update.DeletedAt = prev.GetDeletedAt()
-	if s.content != nil {
-		// Content is only read-only through this API once it is Git-owned (bound
-		// AND an Active Revision published). A bound-but-not-yet-onboarded
-		// workspace stays database-owned, so its content remains editable here —
-		// which is also what lets an operator fix content and re-run a failed
-		// EXPORT_CURRENT onboarding through the normal API (#219).
-		gitOwned, bindErr := s.content.IsContentGitOwned(ctx, wsID)
-		if bindErr != nil {
-			return nil, connectx.InternalWith(bindErr)
-		}
-		if gitOwned {
-			if _, snapshotErr := s.content.GetActiveSnapshot(ctx, wsID); snapshotErr != nil {
-				return nil, connectx.InternalWith(snapshotErr)
-			}
-			if expectedVersion != nil {
-				shown := proto.Clone(prev).(*agentsv1.Agent)
-				if err := s.overlayActiveContent(ctx, wsID, shown); err != nil {
-					return nil, connectx.InternalWith(err)
-				}
-				if !equalAgentContent(update, shown) {
-					return nil, connect.NewError(connect.CodeFailedPrecondition,
-						errors.New("description, instruction and global_instruction come from the workspace's Git repository; change them there"))
-				}
-			}
-			update.Description = prev.GetDescription()
-			if update.Config == nil && prev.GetConfig() != nil {
-				update.Config = &agentsv1.AgentConfig{}
-			}
-			if update.Config != nil {
-				update.Config.Instruction = prev.GetConfig().GetInstruction()
-				update.Config.GlobalInstruction = prev.GetConfig().GetGlobalInstruction()
-			}
-		}
-	}
 
 	// Embedded sub_agents are read-only legacy state: a historical record
 	// round-trips unchanged, but the embedded tree cannot be mutated.
@@ -736,23 +597,12 @@ func (s *AgentServiceServer) updateAgent(ctx context.Context, agent *agentsv1.Ag
 		return nil, toConnectError(err)
 	}
 	logger.Info("agent updated", "workspace_id", wsID, "agent", a.GetName())
-	if err := s.overlayActiveContent(ctx, wsID, a); err != nil {
-		return nil, connectx.InternalWith(err)
-	}
 	return a, nil
 }
 
 func errAgentVersionChanged() *connect.Error {
 	return connect.NewError(connect.CodeAborted,
 		errors.New("agent version changed since it was read; re-read and retry"))
-}
-
-// equalAgentContent compares the fields that a Git-bound workspace keeps in its
-// repository.
-func equalAgentContent(a, b *agentsv1.Agent) bool {
-	return a.GetDescription() == b.GetDescription() &&
-		a.GetConfig().GetInstruction() == b.GetConfig().GetInstruction() &&
-		a.GetConfig().GetGlobalInstruction() == b.GetConfig().GetGlobalInstruction()
 }
 
 func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Request[agentsv1.DeleteAgentRequest]) (*connect.Response[agentsv1.DeleteAgentResponse], error) {
@@ -792,8 +642,8 @@ func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Reque
 		if jsonErr != nil {
 			return nil, connectx.InternalWith(jsonErr)
 		}
-		_, op, _, found, resumeErr := coord.resumeExisting(ctx, wsID, req.Msg.GetOperationId(),
-			agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_DELETE, prev.GetAgentId(), reqJSON, 0, "")
+		_, op, found, resumeErr := coord.resumeExisting(ctx, wsID, req.Msg.GetOperationId(),
+			agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_DELETE, prev.GetAgentId(), reqJSON)
 		if found {
 			if resumeErr != nil {
 				return nil, operationError(resumeErr, op)
@@ -819,9 +669,9 @@ func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Reque
 
 	logger.Info("deleting (tombstoning) agent", "workspace_id", wsID, "agent", agentName)
 
-	// Soft delete: with a Saga coordinator the delete is a durable TOMBSTONE
+	// Soft delete: with a store for operations the delete is a durable TOMBSTONE
 	// operation that flips lifecycle to DELETED while retaining the Agent ID
-	// and any Git content (issue #218). Restore reactivates the same entity.
+	// (issue #218). Restore reactivates the same entity.
 	if coord != nil {
 		op, err := coord.RunDelete(ctx, wsID, prev, req.Msg.GetOperationId())
 		if err != nil {
@@ -832,8 +682,7 @@ func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Reque
 		return connect.NewResponse(&agentsv1.DeleteAgentResponse{Operation: op}), nil
 	}
 
-	// No coordinator (unbound / legacy wiring): tombstone directly via the
-	// single-step mutation seam.
+	// Without one, tombstone directly via the single-step mutation seam.
 	tombstone := proto.Clone(prev).(*agentsv1.Agent)
 	tombstone.LifecycleStatus = agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED
 	tombstone.DeletedAt = timestamppb.New(time.Now())
@@ -1227,19 +1076,12 @@ func (s *AgentServiceServer) MigrateAgentsV2(context.Context, *connect.Request[a
 		errors.New("MigrateAgentsV2 is retired: use VerifyAgentIDCutover (issue #241)"))
 }
 
-// ── Agent lifecycle Saga RPCs (issue #218) ───────────────────────────────────
+// ── Agent lifecycle operation RPCs (issue #218) ──────────────────────────────
 
 // agentTypeRequiresPrompt reports whether an agent type requires a non-empty
 // prompt (LLM agents; UNSPECIFIED defaults to LLM).
 func agentTypeRequiresPrompt(t agentsv1.AgentType) bool {
 	return t == agentsv1.AgentType_AGENT_TYPE_LLM || t == agentsv1.AgentType_AGENT_TYPE_UNSPECIFIED
-}
-
-// contentValidationError wraps content validation messages as a
-// FailedPrecondition Connect error.
-func contentValidationError(vErrs []string) error {
-	return connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Errorf("agent content invalid: %s", strings.Join(vErrs, "; ")))
 }
 
 func operationError(err error, op *agentsv1.AgentOperation) *connect.Error {
@@ -1258,109 +1100,12 @@ func (s *AgentServiceServer) requireCoordinator() (*agentOperationCoordinator, e
 	coord := s.coordinator()
 	if coord == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("agent lifecycle operations are not available (no repository binding configured)"))
+			errors.New("agent operations are not available"))
 	}
 	return coord, nil
 }
 
-// UpdateAgentConfiguration is the composite-save command: it coordinates an
-// operational config patch (DB) with Agent Content changes (Git) under one
-// durable operation, with optimistic concurrency on the agent version.
-func (s *AgentServiceServer) UpdateAgentConfiguration(ctx context.Context, req *connect.Request[agentsv1.UpdateAgentConfigurationRequest]) (*connect.Response[agentsv1.UpdateAgentConfigurationResponse], error) {
-	wsID, err := requireWorkspace(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.requireOwnerOrAdmin(ctx, wsID); err != nil {
-		return nil, err
-	}
-	patch := proto.Clone(req.Msg.GetAgentPatch()).(*agentsv1.Agent)
-	if patch.GetAgentId() == "" {
-		return nil, connectx.RequiredArgument("agent_patch.agent_id")
-	}
-	if err := internalagent.ValidateContextGuard(patch); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err := internalagent.ValidateMemoryConfig(patch); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err := internalagent.ValidateMCPCodeMode(patch); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err := internalagent.ValidateMCPToolSearch(patch); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err := internalagent.ValidateResultCardConfig(patch); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err := internalagent.ValidateWorkflowAgent(patch); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err := s.validateBoxAgentWrite(ctx, wsID, patch); err != nil {
-		return nil, err
-	}
-	if err := s.validateAgentModelWrite(ctx, wsID, patch); err != nil {
-		return nil, err
-	}
-	coord, err := s.requireCoordinator()
-	if err != nil {
-		return nil, err
-	}
-	reqJSON, err := updateOperationRequestJSON(patch, req.Msg.GetContentChanges(), req.Msg.GetExpectedAgentVersion(), req.Msg.GetBaseCommitSha())
-	if err != nil {
-		return nil, connectx.InternalWith(err)
-	}
-	agent, op, vErrs, found, err := coord.resumeExisting(ctx, wsID, req.Msg.GetOperationId(),
-		agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION, patch.GetAgentId(), reqJSON,
-		req.Msg.GetExpectedAgentVersion(), req.Msg.GetBaseCommitSha())
-	if found {
-		if err != nil {
-			return nil, operationError(err, op)
-		}
-		return connect.NewResponse(&agentsv1.UpdateAgentConfigurationResponse{
-			Agent: agent, Operation: op, ValidationErrors: vErrs,
-		}), nil
-	}
-	prev, err := s.repo.GetAgent(ctx, wsID, patch.GetAgentId())
-	if err != nil {
-		return nil, operationError(err, op)
-	}
-	if prev.GetLifecycleStatus() == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("agent is deleted; restore it before updating its configuration"))
-	}
-	// Fast-fail on a stale version before doing any Git work; the DB patch step
-	// re-checks atomically via UpdateAgentCAS.
-	if prev.GetVersion() != req.Msg.GetExpectedAgentVersion() {
-		return nil, connect.NewError(connect.CodeAborted,
-			fmt.Errorf("agent version changed since it was read (have %d, expected %d); re-read and retry",
-				prev.GetVersion(), req.Msg.GetExpectedAgentVersion()))
-	}
-	if len(patch.GetChildAgentIds()) > 0 {
-		pool, err := s.repo.ListAgents(ctx, wsID)
-		if err != nil {
-			return nil, toConnectError(err)
-		}
-		check := proto.Clone(patch).(*agentsv1.Agent)
-		check.Name = prev.GetName()
-		check.WorkspaceId = wsID
-		if err := internalagent.ValidateAgentRelationships(check, pool); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
-		}
-	}
-
-	agent, op, vErrs, err = coord.RunUpdateConfiguration(ctx, wsID, prev, patch,
-		req.Msg.GetContentChanges(), req.Msg.GetExpectedAgentVersion(), req.Msg.GetBaseCommitSha(), req.Msg.GetOperationId())
-	if err != nil {
-		return nil, operationError(err, op)
-	}
-	return connect.NewResponse(&agentsv1.UpdateAgentConfigurationResponse{
-		Agent: agent, Operation: op, ValidationErrors: vErrs,
-	}), nil
-}
-
-// RestoreAgent reactivates a tombstoned agent from its retained configuration
-// and Agent Content.
+// RestoreAgent reactivates a tombstoned agent from its retained configuration.
 func (s *AgentServiceServer) RestoreAgent(ctx context.Context, req *connect.Request[agentsv1.RestoreAgentRequest]) (*connect.Response[agentsv1.RestoreAgentResponse], error) {
 	wsID, err := requireWorkspace(ctx)
 	if err != nil {
@@ -1380,15 +1125,13 @@ func (s *AgentServiceServer) RestoreAgent(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, connectx.InternalWith(err)
 	}
-	agent, op, vErrs, found, err := coord.resumeExisting(ctx, wsID, req.Msg.GetOperationId(),
-		agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_RESTORE, req.Msg.GetAgentId(), reqJSON, 0, "")
+	agent, op, found, err := coord.resumeExisting(ctx, wsID, req.Msg.GetOperationId(),
+		agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_RESTORE, req.Msg.GetAgentId(), reqJSON)
 	if found {
 		if err != nil {
 			return nil, operationError(err, op)
 		}
-		return connect.NewResponse(&agentsv1.RestoreAgentResponse{
-			Agent: agent, Operation: op, ValidationErrors: vErrs,
-		}), nil
+		return connect.NewResponse(&agentsv1.RestoreAgentResponse{Agent: agent, Operation: op}), nil
 	}
 	prev, err := s.repo.GetAgent(ctx, wsID, req.Msg.GetAgentId())
 	if err != nil {
@@ -1398,16 +1141,16 @@ func (s *AgentServiceServer) RestoreAgent(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("agent is not deleted; nothing to restore"))
 	}
-	if err := s.repo.RoomForAgent(ctx, wsID); err != nil { // as in CreateAgent
+	// Before there is an operation: one that is refused would stay forever, and
+	// could be retried when the ID has long been taken by another agent.
+	if err := s.repo.RoomForAgent(ctx, wsID); err != nil {
 		return nil, toConnectError(err)
 	}
-	agent, op, vErrs, err = coord.RunRestore(ctx, wsID, prev, req.Msg.GetOperationId())
+	agent, op, err = coord.RunRestore(ctx, wsID, prev, req.Msg.GetOperationId())
 	if err != nil {
 		return nil, operationError(err, op)
 	}
-	return connect.NewResponse(&agentsv1.RestoreAgentResponse{
-		Agent: agent, Operation: op, ValidationErrors: vErrs,
-	}), nil
+	return connect.NewResponse(&agentsv1.RestoreAgentResponse{Agent: agent, Operation: op}), nil
 }
 
 // GetAgentOperation returns a durable lifecycle operation record.
@@ -1458,15 +1201,11 @@ func (s *AgentServiceServer) RetryAgentOperation(ctx context.Context, req *conne
 	if err != nil {
 		return nil, err
 	}
-	agent, op, vErrs, err := coord.Retry(ctx, wsID, req.Msg.GetOperationId())
+	agent, op, err := coord.Retry(ctx, wsID, req.Msg.GetOperationId())
 	if err != nil {
 		return nil, operationError(err, op)
 	}
-	created := op.GetType() == agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_CREATE && agent != nil
-	return connect.NewResponse(&agentsv1.RetryAgentOperationResponse{
-		Agent: agent, Operation: op, ValidationErrors: vErrs,
-		AgentIdReused: created && s.agentIDReused(ctx, wsID, agent.GetAgentId()),
-	}), nil
+	return connect.NewResponse(&agentsv1.RetryAgentOperationResponse{Agent: agent, Operation: op}), nil
 }
 
 // requireOwnerOrAdmin checks that the caller is a global admin or holds

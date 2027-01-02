@@ -55,7 +55,7 @@ func TestDeletedWorkspace(t *testing.T) {
 	// Bob's things have the names of alice's.
 	for range 2 { // an agent needs the model provider, which comes later
 		for name, body := range tenantRPCs {
-			if creates(name) && !strings.HasPrefix(name, "WorkspaceRepoBinding") {
+			if creates(name) {
 				bob.rpc(t, name, alice.expand(t, strings.ReplaceAll(body, "$mark", "bobs-own")))
 			}
 		}

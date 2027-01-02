@@ -43,7 +43,6 @@ type AppConfig struct {
 	AgentFiles     AgentFilesConfig  `yaml:"agent_files"`
 	Skills         SkillsConfig      `yaml:"skills"`
 	MCPOAuth       MCPOAuthConfig    `yaml:"mcp_oauth"`
-	Git            GitConfig         `yaml:"git"`
 	AGUI           AGUIConfig        `yaml:"agui"`
 	StorageBackend string            `yaml:"storage_backend"` // see Backend
 	Postgres       PostgresConfig    `yaml:"postgres"`
@@ -323,51 +322,6 @@ type OutboundConfig struct {
 	// addresses: IP addresses, networks such as 10.1.0.0/16, host names, and
 	// *.domain for every name below it. See internal/netguard.
 	Allow []string `yaml:"allow"`
-}
-
-// GitConfig configures workspace repository bindings (issue #214).
-type GitConfig struct {
-	// EncryptionKey protects stored repository PATs. It may be raw 32-byte
-	// text, hex-encoded bytes, or base64-encoded bytes. When empty, binding
-	// credentials cannot be set or validated.
-	EncryptionKey string `yaml:"encryption_key"`
-
-	// MaxFileBytes caps one Markdown blob cached during repository sync.
-	// Zero uses the default 256 KiB.
-	MaxFileBytes int64 `yaml:"max_file_bytes"`
-
-	// MaxWorkspaceCacheBytes caps total Markdown content in one workspace
-	// snapshot. Zero uses the default 20 MiB.
-	MaxWorkspaceCacheBytes int64 `yaml:"max_workspace_cache_bytes"`
-
-	// WebhookBaseURL is the externally reachable base URL for webhook
-	// callbacks. The callback URL is <webhook_base_url>/api/webhooks/repository/<workspace_id>.
-	WebhookBaseURL string `yaml:"webhook_base_url"`
-
-	// ReconcileInterval is how often the background reconciler checks all
-	// repository bindings for drift. Zero uses the default of 5 minutes.
-	ReconcileInterval time.Duration `yaml:"reconcile_interval"`
-}
-
-func (g GitConfig) EffectiveMaxFileBytes() int64 {
-	if g.MaxFileBytes <= 0 {
-		return 256 * 1024
-	}
-	return g.MaxFileBytes
-}
-
-func (g GitConfig) EffectiveMaxWorkspaceCacheBytes() int64 {
-	if g.MaxWorkspaceCacheBytes <= 0 {
-		return 20 * 1024 * 1024
-	}
-	return g.MaxWorkspaceCacheBytes
-}
-
-func (g GitConfig) EffectiveReconcileInterval() time.Duration {
-	if g.ReconcileInterval <= 0 {
-		return 5 * time.Minute
-	}
-	return g.ReconcileInterval
 }
 
 type HTTPConfig struct {

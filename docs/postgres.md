@@ -90,7 +90,6 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 | 使用 `X-Workspace-ID` 的客户端 | 换成新的工作区 ID |
 | Telegram | 重建 Channel 和 Destination；Webhook 由 Butter 重新注册 |
 | Linear、Plane | 重建 App 并重新安装；Webhook 地址包含 App ID，要在对方后台更新 |
-| 仓库绑定 | 重新绑定并填写 PAT |
 | 长期记忆（mem0） | mem0 中的数据还在，但按旧的工作区 ID 保存，新工作区查不到 |
 | 会话和运行历史 | 不保留 |
 
@@ -132,6 +131,15 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 - `20270102013100_storage_quota` 给 `skills` 和 `skill_resources` 加了 `size_bytes`，给 `agent_file_versions` 加了 `dropped`，
   并重建了两个索引。滚动升级期间，旧 Pod 不检查存储上限，也不写 `size_bytes`，每分钟的清理任务会补上。
   - **升级后每个 Agent 文件只保留最近 20 个版本**，更早的由清理任务分批永久删除，和有没有设置上限无关。
+- `20270102081500` 去掉了 Agent 内容的 Git 同步（[ADR-0026](adr/0026-agent-content-lives-only-in-the-database.md)）：先把每个已绑定
+  workspace 正在生效的描述和指令写回 `agents`（包括已删除的 Agent），再删除 `workspace_repo_bindings`、
+  `agent_content_snapshots`、`repo_cache_snapshots` 和 `repo_cache_files`。没有绑定仓库的 workspace 内容不变。
+  - **升级后不能回退到旧版本**，需要回退时只能恢复升级前的备份。滚动升级期间，旧 Pod 上读取和修改 Agent 会失败，
+    已经加载的 Agent 仍能运行。
+  - 如果启动时报 `takes the texts of its agents from commit ...`，说明那个 workspace 正在生效的内容不在数据库里，迁移
+    没有改动任何数据。请启动旧版本，在那里重新同步或解除绑定，然后再升级。
+  - 通过 Git 创建和保存 Agent 的操作记录会一起删除。创建到一半的 Agent 会补上当时填写的内容并变为可用。
+  - 配置文件里的 `git` 一节不再起作用，可以删掉。Git 仓库本身不受影响；仓库里的 webhook 和 PAT 请自行删除。
 
 ### 数据保留
 

@@ -30,7 +30,6 @@ import { Route as AuthenticatedMcpGatewayLogRouteImport } from './routes/_authen
 import { Route as AuthenticatedMemoryRouteImport } from './routes/_authenticated/memory'
 import { Route as AuthenticatedOperationsRouteImport } from './routes/_authenticated/operations'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
-import { Route as AuthenticatedRepoBindingRouteImport } from './routes/_authenticated/repo-binding'
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedTelegramUpdatesRouteImport } from './routes/_authenticated/telegram-updates'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
@@ -204,12 +203,6 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedRepoBindingRoute =
-  AuthenticatedRepoBindingRouteImport.update({
-    id: '/repo-binding',
-    path: '/repo-binding',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedSettingsRouteRoute =
   AuthenticatedSettingsRouteRouteImport.update({
     id: '/settings',
@@ -613,7 +606,6 @@ export interface FileRoutesByFullPath {
   '/memory': typeof AuthenticatedMemoryRoute
   '/operations': typeof AuthenticatedOperationsRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/users': typeof AuthenticatedUsersRoute
@@ -698,7 +690,6 @@ export interface FileRoutesByTo {
   '/memory': typeof AuthenticatedMemoryRoute
   '/operations': typeof AuthenticatedOperationsRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/users': typeof AuthenticatedUsersRoute
@@ -787,7 +778,6 @@ export interface FileRoutesById {
   '/_authenticated/memory': typeof AuthenticatedMemoryRoute
   '/_authenticated/operations': typeof AuthenticatedOperationsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
-  '/_authenticated/repo-binding': typeof AuthenticatedRepoBindingRoute
   '/_authenticated/telegram-updates': typeof AuthenticatedTelegramUpdatesRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
@@ -877,7 +867,6 @@ export interface FileRouteTypes {
     | '/memory'
     | '/operations'
     | '/profile'
-    | '/repo-binding'
     | '/telegram-updates'
     | '/usage'
     | '/users'
@@ -962,7 +951,6 @@ export interface FileRouteTypes {
     | '/memory'
     | '/operations'
     | '/profile'
-    | '/repo-binding'
     | '/telegram-updates'
     | '/usage'
     | '/users'
@@ -1050,7 +1038,6 @@ export interface FileRouteTypes {
     | '/_authenticated/memory'
     | '/_authenticated/operations'
     | '/_authenticated/profile'
-    | '/_authenticated/repo-binding'
     | '/_authenticated/telegram-updates'
     | '/_authenticated/usage'
     | '/_authenticated/users'
@@ -1275,13 +1262,6 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/repo-binding': {
-      id: '/_authenticated/repo-binding'
-      path: '/repo-binding'
-      fullPath: '/repo-binding'
-      preLoaderRoute: typeof AuthenticatedRepoBindingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -1768,7 +1748,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMemoryRoute: typeof AuthenticatedMemoryRoute
   AuthenticatedOperationsRoute: typeof AuthenticatedOperationsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
-  AuthenticatedRepoBindingRoute: typeof AuthenticatedRepoBindingRoute
   AuthenticatedTelegramUpdatesRoute: typeof AuthenticatedTelegramUpdatesRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
@@ -1846,7 +1825,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMemoryRoute: AuthenticatedMemoryRoute,
   AuthenticatedOperationsRoute: AuthenticatedOperationsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
-  AuthenticatedRepoBindingRoute: AuthenticatedRepoBindingRoute,
   AuthenticatedTelegramUpdatesRoute: AuthenticatedTelegramUpdatesRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,

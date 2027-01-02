@@ -131,7 +131,7 @@ class ChatController extends ChangeNotifier {
   String get query => _query;
 
   /// The Workspace's agents a person can talk to. The server refuses a run on
-  /// an agent that is not active (provisioning, deleting, deleted).
+  /// an agent that is not active (deleting, deleted).
   List<Agent> get agents => List.unmodifiable([
     for (final a in _agents)
       if (a.lifecycleStatus ==

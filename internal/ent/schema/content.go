@@ -10,34 +10,6 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// AgentContentSnapshot is the text a workspace's agents take from one commit of
-// its repository. It is read and written whole, so it is one row.
-type AgentContentSnapshot struct{ ent.Schema }
-
-func (AgentContentSnapshot) Annotations() []schema.Annotation {
-	return table("agent_content_snapshots")
-}
-
-// AgentContent is one agent's part of a snapshot.
-type AgentContent struct {
-	Description       string `json:"description,omitempty"`
-	Instruction       string `json:"instruction,omitempty"`
-	GlobalInstruction string `json:"global_instruction,omitempty"`
-}
-
-func (AgentContentSnapshot) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("workspace_id").Immutable().NotEmpty(),
-		field.String("commit_sha").Immutable().NotEmpty(),
-		// By agent ID.
-		field.JSON("entries", map[string]AgentContent{}).SchemaType(map[string]string{dialect.Postgres: "json"}),
-	}
-}
-
-func (AgentContentSnapshot) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("workspace_id", "commit_sha").Unique()}
-}
-
 // storedBytes is how much of the storage a file of a skill takes. Before a file grows
 // this does, which takes the room before the old content is overwritten.
 func storedBytes() ent.Field { return field.Int64("size_bytes").Default(0) }

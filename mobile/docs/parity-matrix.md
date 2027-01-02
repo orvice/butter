@@ -57,15 +57,14 @@ Legend:
 | Agent avatar in chat | — | Initial letter only | — | **GAP**: Web shows configured avatar |
 | Frontend tools | — | Not declared | `run_request_test` | N/A (by design) |
 
-## Agents, workflow, lifecycle, content (#451–#452, #459)
+## Agents, workflow, lifecycle (#451–#452, #459)
 
 | Web operation | RPC / REST | App entry | Tests | Status |
 | --- | --- | --- | --- | --- |
 | List/get/create/edit agents (LLM/composite) | `AgentService` | Agents hub | `agent_*`, `workflow_draft_test` | OK |
 | Workflow structured edit | `AgentConfig.workflow` | Agent editor | `workflow_draft_test`, `workflow_runtime_test.go` | OK (no drag canvas) |
 | Pi/Cursor leaves | `AgentService` + box | Agent editor | `box_*` | OK |
-| Tombstone/restore/purge/operations | `AgentService` lifecycle RPCs | Agent detail | `agent_lifecycle_*` (reference-blocked delete, confirm dialogs) | OK |
-| Git Agent Content / CAS save | `UpdateAgentConfiguration`, commits | Edit Agent / Git content | `agent_lifecycle_contract_test` | **GAP**: real Git-bound deployment overlay not verified here |
+| Tombstone/restore/operations | `AgentService` lifecycle RPCs | Agent detail | `agent_lifecycle_*` (reference-blocked delete, confirm dialogs) | OK |
 | Skill association | `ListSkills` + config | Agent editor checkboxes | `agent_association_test` | READ (pick only) |
 
 ## Model providers, MCP, remote, daemon, boxes (#450, #453–#455)
@@ -79,7 +78,7 @@ Legend:
 | ButterBox CRUD, catalogs | `ButterBoxService` | ButterBoxes | `box_*` | OK |
 | Daemon runtime/tasks/tokens | `DaemonService`, `APITokenService` | Daemon execution | `daemon_*` | OK; **GAP**: plain member can mint worker token but not revoke (server) |
 
-## Files, memory, Git (#456–#458)
+## Files, memory (#456–#457)
 
 | Web operation | RPC / REST | App entry | Tests | Status |
 | --- | --- | --- | --- | --- |
@@ -87,8 +86,6 @@ Legend:
 | Agent mounts / associations | `AgentService` | Agent editor | `agent_association_test`, `files_runtime_test.go` | OK |
 | Workspace memory config + browse | `WorkspaceMemoryConfigService`, `WorkspaceMemoryService` | Memory | `memory_*` (key replace/clear, bad creds, unreachable warning, delete config vs memories) | OK |
 | Agent memory / result cards | `Agent.config` | Agent editor | `memory_draft_test`, `agent_contract_test` | OK |
-| Git binding onboarding/detach | `WorkspaceRepoBindingService` | Git repository | `repo_binding_*` | OK (fake git provider in contract) |
-| List Git hosts | `GitHostService` | Host picker | `repo_binding_contract_test` | READ (list/get only) |
 
 ## Sessions, automation, notify (#463, #467)
 
@@ -136,10 +133,9 @@ Where a limit of the server refuses something, the App says in its own words whi
 1. **Cross-environment**: Web↔App on same thread with multi-Pod Redis (attach, Stop, fallback, form recovery, resend-only)—requires live deployment; not verified in CI.
 2. **Device-only**: secure storage, background/lock/kill, OAuth browser return, images, accessibility, iOS ATS with real HTTPS.
 3. **Chat**: remote Agent avatar image; optional camera entry undecided.
-4. **Git Agent Content**: Active Revision overlay on real Git-bound server (#451 follow-up in ticket-469 notes).
-5. **Avatar**: multipart to production object storage.
-6. **Automation**: non-manual/schedule triggers disabled in UI (server does not run them).
-7. **Daemon worker tokens**: member mint vs owner revoke asymmetry (server behavior, documented in README).
-8. **Product/release**: App ID, min OS, languages, tablet target, distribution, signing owner, macOS CI access—**pending PO** (see `release.md`).
+4. **Avatar**: multipart to production object storage.
+5. **Automation**: non-manual/schedule triggers disabled in UI (server does not run them).
+6. **Daemon worker tokens**: member mint vs owner revoke asymmetry (server behavior, documented in README).
+7. **Product/release**: App ID, min OS, languages, tablet target, distribution, signing owner, macOS CI access—**pending PO** (see `release.md`).
 
 Detailed per-ticket mappings remain in `mobile/README.md` sections; this matrix is the audit rollup for #469.

@@ -10,23 +10,16 @@ Multi-tenant agent orchestration service: proto/YAML-configured agents built on 
 A workspace-scoped, independently managed unit of behaviour instantiated as an ADK agent. Typed as LLM, Loop, Sequential, Parallel, or Workflow, and identified by an immutable Agent ID.
 
 **Agent ID**:
-An immutable, workspace-unique slug that identifies an Agent in APIs, relationships, and repository paths. The display name may change without changing the Agent ID.
+An immutable, workspace-unique slug that identifies an Agent in APIs and relationships. The display name may change without changing the Agent ID.
 _Avoid_: agent name, agent UUID
 
 **Sub-agent**:
 An independent Agent referenced by another Agent as a child. It is not embedded in the parent configuration, and an Agent may have at most one parent relationship.
 _Avoid_: nested agent, embedded agent
 
-**Agent Content**:
-The human-authored description and prompt text of an Agent. A repository-bound workspace treats the bound repository as the source of truth for this content.
-_Avoid_: agent config
-
 **Deleted Agent**:
 An Agent that was deleted and can still be restored, with its Agent ID reserved. A workspace keeps the 50 deleted last; the older ones are purged, which cannot be undone and frees the Agent ID.
 _Avoid_: archived agent
-
-**Effective Agent**:
-The runnable Agent produced by combining its operational configuration with the currently active Agent Content revision.
 
 **Model Context Capacity**:
 Optional operator-supplied metadata describing a provider Model's input context window in tokens. Zero or absent means the embedded model registry remains authoritative. It does not configure maximum output tokens or change the provider's actual limit.
@@ -73,17 +66,8 @@ The most there may be of a resource: Workspaces per user, or Agents, automations
 _Avoid_: rate limit, plan
 
 **Git Host**:
-A platform-admin-configured Git service endpoint (GitHub, GitHub Enterprise, GitLab, or self-hosted GitLab) with a fixed API base URL. Workspaces bind repositories only on configured hosts; workspace input can never introduce an arbitrary URL.
+A platform-admin-configured Git service endpoint (GitHub, GitHub Enterprise, GitLab, or self-hosted GitLab) with a fixed API base URL. Work Station connects to configured hosts only; workspace input can never introduce an arbitrary URL.
 _Avoid_: git provider config, git server
-
-**Workspace Repository Binding**:
-The association between a Workspace and one repository location, consisting of a Git host, repository, branch, and root path. The binding determines where that workspace reads and writes Agent Content. Each binding owns an independently encrypted PAT that is write-only through the API (ADR-0005).
-
-**Observed Revision**:
-The most recent repository revision known to Butter, whether or not its Agent Content passed validation.
-
-**Active Revision**:
-The last validated repository revision used to build Effective Agents. It remains active when a newer observed revision is invalid or temporarily unavailable.
 
 **Remote Agent**:
 An externally hosted agent (A2A, OpenCode HTTP, or Daemon protocol) referenced by ID from a shared registry and attached as a sub-agent.

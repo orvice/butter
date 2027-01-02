@@ -31,8 +31,8 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // GitHostService manages the platform-level allowlist of Git hosts.
-// List/Get are available to any authenticated user (workspace owners need
-// them to configure a binding); Create/Update/Delete require global admin.
+// List/Get are available to any authenticated user (members need them to
+// connect an account); Create/Update/Delete require global admin.
 type GitHostServiceClient interface {
 	ListGitHosts(ctx context.Context, in *ListGitHostsRequest, opts ...grpc.CallOption) (*ListGitHostsResponse, error)
 	GetGitHost(ctx context.Context, in *GetGitHostRequest, opts ...grpc.CallOption) (*GetGitHostResponse, error)
@@ -104,8 +104,8 @@ func (c *gitHostServiceClient) DeleteGitHost(ctx context.Context, in *DeleteGitH
 // for forward compatibility.
 //
 // GitHostService manages the platform-level allowlist of Git hosts.
-// List/Get are available to any authenticated user (workspace owners need
-// them to configure a binding); Create/Update/Delete require global admin.
+// List/Get are available to any authenticated user (members need them to
+// connect an account); Create/Update/Delete require global admin.
 type GitHostServiceServer interface {
 	ListGitHosts(context.Context, *ListGitHostsRequest) (*ListGitHostsResponse, error)
 	GetGitHost(context.Context, *GetGitHostRequest) (*GetGitHostResponse, error)

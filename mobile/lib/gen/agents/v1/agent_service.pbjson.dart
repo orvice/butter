@@ -16,19 +16,18 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import 'package:protobuf/well_known_types/google/protobuf/duration.pbjson.dart'
-    as $7;
-import 'package:protobuf/well_known_types/google/protobuf/struct.pbjson.dart'
     as $6;
+import 'package:protobuf/well_known_types/google/protobuf/struct.pbjson.dart'
+    as $5;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $1;
 
 import 'agent.pbjson.dart' as $0;
-import 'agent_file.pbjson.dart' as $9;
+import 'agent_file.pbjson.dart' as $8;
 import 'agent_operation.pbjson.dart' as $3;
-import 'agentchannel.pbjson.dart' as $5;
+import 'agentchannel.pbjson.dart' as $4;
 import 'content.pbjson.dart' as $2;
-import 'dashboard.pbjson.dart' as $8;
-import 'repobinding.pbjson.dart' as $4;
+import 'dashboard.pbjson.dart' as $7;
 
 @$core.Deprecated('Use agentRuntimeStateDescriptor instead')
 const AgentRuntimeState$json = {
@@ -578,24 +577,18 @@ const CreateAgentRequest$json = {
       '6': '.agents.v1.Agent',
       '10': 'agent'
     },
-    {
-      '1': 'initial_content',
-      '3': 2,
-      '4': 1,
-      '5': 11,
-      '6': '.agents.v1.AgentContentInput',
-      '10': 'initialContent'
-    },
-    {'1': 'operation_id', '3': 3, '4': 1, '5': 9, '10': 'operationId'},
   ],
+  '9': [
+    {'1': 2, '2': 3},
+    {'1': 3, '2': 4},
+  ],
+  '10': ['initial_content', 'operation_id'],
 };
 
 /// Descriptor for `CreateAgentRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List createAgentRequestDescriptor = $convert.base64Decode(
     'ChJDcmVhdGVBZ2VudFJlcXVlc3QSJgoFYWdlbnQYASABKAsyEC5hZ2VudHMudjEuQWdlbnRSBW'
-    'FnZW50EkUKD2luaXRpYWxfY29udGVudBgCIAEoCzIcLmFnZW50cy52MS5BZ2VudENvbnRlbnRJ'
-    'bnB1dFIOaW5pdGlhbENvbnRlbnQSIQoMb3BlcmF0aW9uX2lkGAMgASgJUgtvcGVyYXRpb25JZA'
-    '==');
+    'FnZW50SgQIAhADSgQIAxAEUg9pbml0aWFsX2NvbnRlbnRSDG9wZXJhdGlvbl9pZA==');
 
 @$core.Deprecated('Use createAgentResponseDescriptor instead')
 const CreateAgentResponse$json = {
@@ -609,118 +602,19 @@ const CreateAgentResponse$json = {
       '6': '.agents.v1.Agent',
       '10': 'agent'
     },
-    {
-      '1': 'operation',
-      '3': 2,
-      '4': 1,
-      '5': 11,
-      '6': '.agents.v1.AgentOperation',
-      '10': 'operation'
-    },
     {'1': 'agent_id_reused', '3': 3, '4': 1, '5': 8, '10': 'agentIdReused'},
   ],
+  '9': [
+    {'1': 2, '2': 3},
+  ],
+  '10': ['operation'],
 };
 
 /// Descriptor for `CreateAgentResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List createAgentResponseDescriptor = $convert.base64Decode(
     'ChNDcmVhdGVBZ2VudFJlc3BvbnNlEiYKBWFnZW50GAEgASgLMhAuYWdlbnRzLnYxLkFnZW50Ug'
-    'VhZ2VudBI3CglvcGVyYXRpb24YAiABKAsyGS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25SCW9w'
-    'ZXJhdGlvbhImCg9hZ2VudF9pZF9yZXVzZWQYAyABKAhSDWFnZW50SWRSZXVzZWQ=');
-
-@$core.Deprecated('Use agentContentInputDescriptor instead')
-const AgentContentInput$json = {
-  '1': 'AgentContentInput',
-  '2': [
-    {'1': 'description', '3': 1, '4': 1, '5': 9, '10': 'description'},
-    {'1': 'prompt', '3': 2, '4': 1, '5': 9, '10': 'prompt'},
-    {'1': 'global_prompt', '3': 3, '4': 1, '5': 9, '10': 'globalPrompt'},
-  ],
-};
-
-/// Descriptor for `AgentContentInput`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List agentContentInputDescriptor = $convert.base64Decode(
-    'ChFBZ2VudENvbnRlbnRJbnB1dBIgCgtkZXNjcmlwdGlvbhgBIAEoCVILZGVzY3JpcHRpb24SFg'
-    'oGcHJvbXB0GAIgASgJUgZwcm9tcHQSIwoNZ2xvYmFsX3Byb21wdBgDIAEoCVIMZ2xvYmFsUHJv'
-    'bXB0');
-
-@$core.Deprecated('Use updateAgentConfigurationRequestDescriptor instead')
-const UpdateAgentConfigurationRequest$json = {
-  '1': 'UpdateAgentConfigurationRequest',
-  '2': [
-    {
-      '1': 'agent_patch',
-      '3': 1,
-      '4': 1,
-      '5': 11,
-      '6': '.agents.v1.Agent',
-      '10': 'agentPatch'
-    },
-    {
-      '1': 'content_changes',
-      '3': 2,
-      '4': 3,
-      '5': 11,
-      '6': '.agents.v1.ContentFileAction',
-      '10': 'contentChanges'
-    },
-    {
-      '1': 'expected_agent_version',
-      '3': 3,
-      '4': 1,
-      '5': 3,
-      '10': 'expectedAgentVersion'
-    },
-    {'1': 'base_commit_sha', '3': 4, '4': 1, '5': 9, '10': 'baseCommitSha'},
-    {'1': 'operation_id', '3': 5, '4': 1, '5': 9, '10': 'operationId'},
-  ],
-};
-
-/// Descriptor for `UpdateAgentConfigurationRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List updateAgentConfigurationRequestDescriptor = $convert.base64Decode(
-    'Ch9VcGRhdGVBZ2VudENvbmZpZ3VyYXRpb25SZXF1ZXN0EjEKC2FnZW50X3BhdGNoGAEgASgLMh'
-    'AuYWdlbnRzLnYxLkFnZW50UgphZ2VudFBhdGNoEkUKD2NvbnRlbnRfY2hhbmdlcxgCIAMoCzIc'
-    'LmFnZW50cy52MS5Db250ZW50RmlsZUFjdGlvblIOY29udGVudENoYW5nZXMSNAoWZXhwZWN0ZW'
-    'RfYWdlbnRfdmVyc2lvbhgDIAEoA1IUZXhwZWN0ZWRBZ2VudFZlcnNpb24SJgoPYmFzZV9jb21t'
-    'aXRfc2hhGAQgASgJUg1iYXNlQ29tbWl0U2hhEiEKDG9wZXJhdGlvbl9pZBgFIAEoCVILb3Blcm'
-    'F0aW9uSWQ=');
-
-@$core.Deprecated('Use updateAgentConfigurationResponseDescriptor instead')
-const UpdateAgentConfigurationResponse$json = {
-  '1': 'UpdateAgentConfigurationResponse',
-  '2': [
-    {
-      '1': 'agent',
-      '3': 1,
-      '4': 1,
-      '5': 11,
-      '6': '.agents.v1.Agent',
-      '10': 'agent'
-    },
-    {
-      '1': 'operation',
-      '3': 2,
-      '4': 1,
-      '5': 11,
-      '6': '.agents.v1.AgentOperation',
-      '10': 'operation'
-    },
-    {
-      '1': 'validation_errors',
-      '3': 3,
-      '4': 3,
-      '5': 9,
-      '10': 'validationErrors'
-    },
-  ],
-};
-
-/// Descriptor for `UpdateAgentConfigurationResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List updateAgentConfigurationResponseDescriptor =
-    $convert.base64Decode(
-        'CiBVcGRhdGVBZ2VudENvbmZpZ3VyYXRpb25SZXNwb25zZRImCgVhZ2VudBgBIAEoCzIQLmFnZW'
-        '50cy52MS5BZ2VudFIFYWdlbnQSNwoJb3BlcmF0aW9uGAIgASgLMhkuYWdlbnRzLnYxLkFnZW50'
-        'T3BlcmF0aW9uUglvcGVyYXRpb24SKwoRdmFsaWRhdGlvbl9lcnJvcnMYAyADKAlSEHZhbGlkYX'
-        'Rpb25FcnJvcnM=');
+    'VhZ2VudBImCg9hZ2VudF9pZF9yZXVzZWQYAyABKAhSDWFnZW50SWRSZXVzZWRKBAgCEANSCW9w'
+    'ZXJhdGlvbg==');
 
 @$core.Deprecated('Use restoreAgentRequestDescriptor instead')
 const RestoreAgentRequest$json = {
@@ -756,21 +650,18 @@ const RestoreAgentResponse$json = {
       '6': '.agents.v1.AgentOperation',
       '10': 'operation'
     },
-    {
-      '1': 'validation_errors',
-      '3': 3,
-      '4': 3,
-      '5': 9,
-      '10': 'validationErrors'
-    },
   ],
+  '9': [
+    {'1': 3, '2': 4},
+  ],
+  '10': ['validation_errors'],
 };
 
 /// Descriptor for `RestoreAgentResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List restoreAgentResponseDescriptor = $convert.base64Decode(
     'ChRSZXN0b3JlQWdlbnRSZXNwb25zZRImCgVhZ2VudBgBIAEoCzIQLmFnZW50cy52MS5BZ2VudF'
     'IFYWdlbnQSNwoJb3BlcmF0aW9uGAIgASgLMhkuYWdlbnRzLnYxLkFnZW50T3BlcmF0aW9uUglv'
-    'cGVyYXRpb24SKwoRdmFsaWRhdGlvbl9lcnJvcnMYAyADKAlSEHZhbGlkYXRpb25FcnJvcnM=');
+    'cGVyYXRpb25KBAgDEARSEXZhbGlkYXRpb25fZXJyb3Jz');
 
 @$core.Deprecated('Use getAgentOperationRequestDescriptor instead')
 const GetAgentOperationRequest$json = {
@@ -888,23 +779,20 @@ const RetryAgentOperationResponse$json = {
       '6': '.agents.v1.AgentOperation',
       '10': 'operation'
     },
-    {
-      '1': 'validation_errors',
-      '3': 3,
-      '4': 3,
-      '5': 9,
-      '10': 'validationErrors'
-    },
-    {'1': 'agent_id_reused', '3': 4, '4': 1, '5': 8, '10': 'agentIdReused'},
   ],
+  '9': [
+    {'1': 3, '2': 4},
+    {'1': 4, '2': 5},
+  ],
+  '10': ['validation_errors', 'agent_id_reused'],
 };
 
 /// Descriptor for `RetryAgentOperationResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List retryAgentOperationResponseDescriptor = $convert.base64Decode(
     'ChtSZXRyeUFnZW50T3BlcmF0aW9uUmVzcG9uc2USJgoFYWdlbnQYASABKAsyEC5hZ2VudHMudj'
     'EuQWdlbnRSBWFnZW50EjcKCW9wZXJhdGlvbhgCIAEoCzIZLmFnZW50cy52MS5BZ2VudE9wZXJh'
-    'dGlvblIJb3BlcmF0aW9uEisKEXZhbGlkYXRpb25fZXJyb3JzGAMgAygJUhB2YWxpZGF0aW9uRX'
-    'Jyb3JzEiYKD2FnZW50X2lkX3JldXNlZBgEIAEoCFINYWdlbnRJZFJldXNlZA==');
+    'dGlvblIJb3BlcmF0aW9uSgQIAxAESgQIBBAFUhF2YWxpZGF0aW9uX2Vycm9yc1IPYWdlbnRfaW'
+    'RfcmV1c2Vk');
 
 @$core.Deprecated('Use updateAgentRequestDescriptor instead')
 const UpdateAgentRequest$json = {
@@ -3489,11 +3377,6 @@ const $core.Map<$core.String, $core.dynamic> AgentServiceBase$json = {
       '3': '.agents.v1.VerifyAgentIDCutoverResponse'
     },
     {
-      '1': 'UpdateAgentConfiguration',
-      '2': '.agents.v1.UpdateAgentConfigurationRequest',
-      '3': '.agents.v1.UpdateAgentConfigurationResponse'
-    },
-    {
       '1': 'RestoreAgent',
       '2': '.agents.v1.RestoreAgentRequest',
       '3': '.agents.v1.RestoreAgentResponse'
@@ -3537,7 +3420,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.MCPServerAuth': $0.MCPServerAuth$json,
   '.agents.v1.MCPServerOAuth2Config': $0.MCPServerOAuth2Config$json,
   '.agents.v1.ContextGuardConfig': $0.ContextGuardConfig$json,
-  '.agents.v1.AgentFileMount': $9.AgentFileMount$json,
+  '.agents.v1.AgentFileMount': $8.AgentFileMount$json,
   '.agents.v1.MemoryConfig': $0.MemoryConfig$json,
   '.agents.v1.ResultCardConfig': $0.ResultCardConfig$json,
   '.agents.v1.WorkflowConfig': $0.WorkflowConfig$json,
@@ -3553,14 +3436,13 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.GetAgentRequest': GetAgentRequest$json,
   '.agents.v1.GetAgentResponse': GetAgentResponse$json,
   '.agents.v1.CreateAgentRequest': CreateAgentRequest$json,
-  '.agents.v1.AgentContentInput': AgentContentInput$json,
   '.agents.v1.CreateAgentResponse': CreateAgentResponse$json,
-  '.agents.v1.AgentOperation': $3.AgentOperation$json,
-  '.agents.v1.AgentOperationStep': $3.AgentOperationStep$json,
   '.agents.v1.UpdateAgentRequest': UpdateAgentRequest$json,
   '.agents.v1.UpdateAgentResponse': UpdateAgentResponse$json,
   '.agents.v1.DeleteAgentRequest': DeleteAgentRequest$json,
   '.agents.v1.DeleteAgentResponse': DeleteAgentResponse$json,
+  '.agents.v1.AgentOperation': $3.AgentOperation$json,
+  '.agents.v1.AgentOperationStep': $3.AgentOperationStep$json,
   '.agents.v1.InvokeAgentRequest': InvokeAgentRequest$json,
   '.agents.v1.InvokeAgentResponse': InvokeAgentResponse$json,
   '.agents.v1.ListAgentInvocationsRequest': ListAgentInvocationsRequest$json,
@@ -3599,11 +3481,6 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.VerifyAgentIDCutoverRequest': VerifyAgentIDCutoverRequest$json,
   '.agents.v1.VerifyAgentIDCutoverResponse': VerifyAgentIDCutoverResponse$json,
   '.agents.v1.AgentIDCutoverFinding': AgentIDCutoverFinding$json,
-  '.agents.v1.UpdateAgentConfigurationRequest':
-      UpdateAgentConfigurationRequest$json,
-  '.agents.v1.ContentFileAction': $4.ContentFileAction$json,
-  '.agents.v1.UpdateAgentConfigurationResponse':
-      UpdateAgentConfigurationResponse$json,
   '.agents.v1.RestoreAgentRequest': RestoreAgentRequest$json,
   '.agents.v1.RestoreAgentResponse': RestoreAgentResponse$json,
   '.agents.v1.GetAgentInvocationRequest': GetAgentInvocationRequest$json,
@@ -3644,18 +3521,16 @@ final $typed_data.Uint8List agentServiceDescriptor = $convert.base64Decode(
     'lncmF0ZUFnZW50c1YyEiEuYWdlbnRzLnYxLk1pZ3JhdGVBZ2VudHNWMlJlcXVlc3QaIi5hZ2Vu'
     'dHMudjEuTWlncmF0ZUFnZW50c1YyUmVzcG9uc2UiA4gCARJnChRWZXJpZnlBZ2VudElEQ3V0b3'
     'ZlchImLmFnZW50cy52MS5WZXJpZnlBZ2VudElEQ3V0b3ZlclJlcXVlc3QaJy5hZ2VudHMudjEu'
-    'VmVyaWZ5QWdlbnRJREN1dG92ZXJSZXNwb25zZRJzChhVcGRhdGVBZ2VudENvbmZpZ3VyYXRpb2'
-    '4SKi5hZ2VudHMudjEuVXBkYXRlQWdlbnRDb25maWd1cmF0aW9uUmVxdWVzdBorLmFnZW50cy52'
-    'MS5VcGRhdGVBZ2VudENvbmZpZ3VyYXRpb25SZXNwb25zZRJPCgxSZXN0b3JlQWdlbnQSHi5hZ2'
-    'VudHMudjEuUmVzdG9yZUFnZW50UmVxdWVzdBofLmFnZW50cy52MS5SZXN0b3JlQWdlbnRSZXNw'
-    'b25zZRJhChJHZXRBZ2VudEludm9jYXRpb24SJC5hZ2VudHMudjEuR2V0QWdlbnRJbnZvY2F0aW'
-    '9uUmVxdWVzdBolLmFnZW50cy52MS5HZXRBZ2VudEludm9jYXRpb25SZXNwb25zZRJeChFHZXRB'
-    'Z2VudE9wZXJhdGlvbhIjLmFnZW50cy52MS5HZXRBZ2VudE9wZXJhdGlvblJlcXVlc3QaJC5hZ2'
-    'VudHMudjEuR2V0QWdlbnRPcGVyYXRpb25SZXNwb25zZRJkChNMaXN0QWdlbnRPcGVyYXRpb25z'
-    'EiUuYWdlbnRzLnYxLkxpc3RBZ2VudE9wZXJhdGlvbnNSZXF1ZXN0GiYuYWdlbnRzLnYxLkxpc3'
-    'RBZ2VudE9wZXJhdGlvbnNSZXNwb25zZRJkChNSZXRyeUFnZW50T3BlcmF0aW9uEiUuYWdlbnRz'
-    'LnYxLlJldHJ5QWdlbnRPcGVyYXRpb25SZXF1ZXN0GiYuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcG'
-    'VyYXRpb25SZXNwb25zZQ==');
+    'VmVyaWZ5QWdlbnRJREN1dG92ZXJSZXNwb25zZRJPCgxSZXN0b3JlQWdlbnQSHi5hZ2VudHMudj'
+    'EuUmVzdG9yZUFnZW50UmVxdWVzdBofLmFnZW50cy52MS5SZXN0b3JlQWdlbnRSZXNwb25zZRJh'
+    'ChJHZXRBZ2VudEludm9jYXRpb24SJC5hZ2VudHMudjEuR2V0QWdlbnRJbnZvY2F0aW9uUmVxdW'
+    'VzdBolLmFnZW50cy52MS5HZXRBZ2VudEludm9jYXRpb25SZXNwb25zZRJeChFHZXRBZ2VudE9w'
+    'ZXJhdGlvbhIjLmFnZW50cy52MS5HZXRBZ2VudE9wZXJhdGlvblJlcXVlc3QaJC5hZ2VudHMudj'
+    'EuR2V0QWdlbnRPcGVyYXRpb25SZXNwb25zZRJkChNMaXN0QWdlbnRPcGVyYXRpb25zEiUuYWdl'
+    'bnRzLnYxLkxpc3RBZ2VudE9wZXJhdGlvbnNSZXF1ZXN0GiYuYWdlbnRzLnYxLkxpc3RBZ2VudE'
+    '9wZXJhdGlvbnNSZXNwb25zZRJkChNSZXRyeUFnZW50T3BlcmF0aW9uEiUuYWdlbnRzLnYxLlJl'
+    'dHJ5QWdlbnRPcGVyYXRpb25SZXF1ZXN0GiYuYWdlbnRzLnYxLlJldHJ5QWdlbnRPcGVyYXRpb2'
+    '5SZXNwb25zZQ==');
 
 const $core.Map<$core.String, $core.dynamic> MCPServerServiceBase$json = {
   '1': 'MCPServerService',
@@ -3745,15 +3620,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       UpdateMCPServerKeepingCredentialsResponse$json,
   '.agents.v1.DeleteMCPServerRequest': DeleteMCPServerRequest$json,
   '.agents.v1.DeleteMCPServerResponse': DeleteMCPServerResponse$json,
-  '.agents.v1.GetMCPServerStatusRequest': $8.GetMCPServerStatusRequest$json,
-  '.agents.v1.GetMCPServerStatusResponse': $8.GetMCPServerStatusResponse$json,
-  '.agents.v1.MCPServerStatus': $8.MCPServerStatus$json,
+  '.agents.v1.GetMCPServerStatusRequest': $7.GetMCPServerStatusRequest$json,
+  '.agents.v1.GetMCPServerStatusResponse': $7.GetMCPServerStatusResponse$json,
+  '.agents.v1.MCPServerStatus': $7.MCPServerStatus$json,
   '.google.protobuf.Timestamp': $1.Timestamp$json,
-  '.agents.v1.ListMCPToolsRequest': $8.ListMCPToolsRequest$json,
-  '.agents.v1.ListMCPToolsResponse': $8.ListMCPToolsResponse$json,
-  '.agents.v1.MCPTool': $8.MCPTool$json,
+  '.agents.v1.ListMCPToolsRequest': $7.ListMCPToolsRequest$json,
+  '.agents.v1.ListMCPToolsResponse': $7.ListMCPToolsResponse$json,
+  '.agents.v1.MCPTool': $7.MCPTool$json,
   '.agents.v1.ListMCPToolsResponse.ErrorsEntry':
-      $8.ListMCPToolsResponse_ErrorsEntry$json,
+      $7.ListMCPToolsResponse_ErrorsEntry$json,
   '.agents.v1.StartMCPServerOAuthRequest': StartMCPServerOAuthRequest$json,
   '.agents.v1.StartMCPServerOAuthResponse': StartMCPServerOAuthResponse$json,
   '.agents.v1.CompleteMCPServerOAuthRequest':
@@ -4104,10 +3979,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.UpdateRemoteAgentResponse': UpdateRemoteAgentResponse$json,
   '.agents.v1.DeleteRemoteAgentRequest': DeleteRemoteAgentRequest$json,
   '.agents.v1.DeleteRemoteAgentResponse': DeleteRemoteAgentResponse$json,
-  '.agents.v1.GetRemoteAgentStatusRequest': $8.GetRemoteAgentStatusRequest$json,
+  '.agents.v1.GetRemoteAgentStatusRequest': $7.GetRemoteAgentStatusRequest$json,
   '.agents.v1.GetRemoteAgentStatusResponse':
-      $8.GetRemoteAgentStatusResponse$json,
-  '.agents.v1.RemoteAgentStatus': $8.RemoteAgentStatus$json,
+      $7.GetRemoteAgentStatusResponse$json,
+  '.agents.v1.RemoteAgentStatus': $7.RemoteAgentStatus$json,
   '.google.protobuf.Timestamp': $1.Timestamp$json,
 };
 
@@ -4181,13 +4056,13 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     ChannelServiceBase$messageJson = {
   '.agents.v1.ListChannelsRequest': ListChannelsRequest$json,
   '.agents.v1.ListChannelsResponse': ListChannelsResponse$json,
-  '.agents.v1.AgentChannel': $5.AgentChannel$json,
-  '.agents.v1.AgentTrigger': $5.AgentTrigger$json,
-  '.agents.v1.AgentDelivery': $5.AgentDelivery$json,
-  '.agents.v1.AgentSessionBinding': $5.AgentSessionBinding$json,
-  '.agents.v1.TelegramChannelConfig': $5.TelegramChannelConfig$json,
-  '.agents.v1.DiscordChannelConfig': $5.DiscordChannelConfig$json,
-  '.agents.v1.AgentChannel.MetadataEntry': $5.AgentChannel_MetadataEntry$json,
+  '.agents.v1.AgentChannel': $4.AgentChannel$json,
+  '.agents.v1.AgentTrigger': $4.AgentTrigger$json,
+  '.agents.v1.AgentDelivery': $4.AgentDelivery$json,
+  '.agents.v1.AgentSessionBinding': $4.AgentSessionBinding$json,
+  '.agents.v1.TelegramChannelConfig': $4.TelegramChannelConfig$json,
+  '.agents.v1.DiscordChannelConfig': $4.DiscordChannelConfig$json,
+  '.agents.v1.AgentChannel.MetadataEntry': $4.AgentChannel_MetadataEntry$json,
   '.agents.v1.GetChannelRequest': GetChannelRequest$json,
   '.agents.v1.GetChannelResponse': GetChannelResponse$json,
   '.agents.v1.CreateChannelRequest': CreateChannelRequest$json,
@@ -4196,9 +4071,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.UpdateChannelResponse': UpdateChannelResponse$json,
   '.agents.v1.DeleteChannelRequest': DeleteChannelRequest$json,
   '.agents.v1.DeleteChannelResponse': DeleteChannelResponse$json,
-  '.agents.v1.GetChannelStatusRequest': $8.GetChannelStatusRequest$json,
-  '.agents.v1.GetChannelStatusResponse': $8.GetChannelStatusResponse$json,
-  '.agents.v1.ChannelStatus': $8.ChannelStatus$json,
+  '.agents.v1.GetChannelStatusRequest': $7.GetChannelStatusRequest$json,
+  '.agents.v1.GetChannelStatusResponse': $7.GetChannelStatusResponse$json,
+  '.agents.v1.ChannelStatus': $7.ChannelStatus$json,
   '.google.protobuf.Timestamp': $1.Timestamp$json,
   '.agents.v1.RestartChannelRequest': RestartChannelRequest$json,
   '.agents.v1.RestartChannelResponse': RestartChannelResponse$json,
@@ -4275,10 +4150,10 @@ const $core.Map<$core.String, $core.dynamic> SessionServiceBase$json = {
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     SessionServiceBase$messageJson = {
   '.agents.v1.CreateSessionRequest': CreateSessionRequest$json,
-  '.google.protobuf.Struct': $6.Struct$json,
-  '.google.protobuf.Struct.FieldsEntry': $6.Struct_FieldsEntry$json,
-  '.google.protobuf.Value': $6.Value$json,
-  '.google.protobuf.ListValue': $6.ListValue$json,
+  '.google.protobuf.Struct': $5.Struct$json,
+  '.google.protobuf.Struct.FieldsEntry': $5.Struct_FieldsEntry$json,
+  '.google.protobuf.Value': $5.Value$json,
+  '.google.protobuf.ListValue': $5.ListValue$json,
   '.agents.v1.CreateSessionResponse': CreateSessionResponse$json,
   '.agents.v1.SessionInfo': SessionInfo$json,
   '.google.protobuf.Timestamp': $1.Timestamp$json,
@@ -4286,7 +4161,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.agents.v1.GetSessionResponse': GetSessionResponse$json,
   '.agents.v1.SessionDetail': SessionDetail$json,
   '.agents.v1.SessionEvent': SessionEvent$json,
-  '.google.protobuf.Duration': $7.Duration$json,
+  '.google.protobuf.Duration': $6.Duration$json,
   '.agents.v1.ListSessionsRequest': ListSessionsRequest$json,
   '.agents.v1.ListSessionsResponse': ListSessionsResponse$json,
   '.agents.v1.DeleteSessionRequest': DeleteSessionRequest$json,

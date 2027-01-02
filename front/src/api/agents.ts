@@ -1,12 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { create, fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
+import { fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
 import { AgentSchema } from "@/gen/agents/v1/agent_pb";
 import { AgentOperationStatus, type AgentOperation } from "@/gen/agents/v1/agent_operation_pb";
-import {
-  ContentFileActionSchema,
-  ContentFileOperation,
-  type ContentFileAction,
-} from "@/gen/agents/v1/repobinding_pb";
 import {
   AgentRuntimeStatusSchema,
   AgentService,
@@ -87,81 +82,16 @@ async function getAgent(agentId: string): Promise<{ agent: Agent }> {
   return { agent: agentFromProto(res.agent) };
 }
 
-export interface CreateAgentParams {
-  agent: Agent;
-  initial_content: {
-    description?: string;
-    prompt?: string;
-    global_prompt?: string;
-  };
-  operation_id: string;
-}
-
 // id_reused: an agent that was deleted for good had the ID, and the new one
 // continues what is stored under it.
-async function createAgent(params: CreateAgentParams): Promise<{ agent: Agent; id_reused: boolean }> {
-  const res = await client.createAgent({
-    agent: agentToProto(params.agent),
-    initialContent: {
-      description: params.initial_content.description ?? "",
-      prompt: params.initial_content.prompt ?? "",
-      globalPrompt: params.initial_content.global_prompt ?? "",
-    },
-    operationId: params.operation_id,
-  });
+async function createAgent(agent: Agent): Promise<{ agent: Agent; id_reused: boolean }> {
+  const res = await client.createAgent({ agent: agentToProto(agent) });
   if (!res.agent) throw new Error("create returned nothing");
   return { agent: agentFromProto(res.agent), id_reused: res.agentIdReused };
 }
 
-export interface UpdateAgentParams {
-  agent: Agent;
-  previous_agent: Agent;
-  repository_bound: boolean;
-  base_commit_sha?: string;
-  operation_id: string;
-}
-
-function contentAction(path: string, content: string): ContentFileAction {
-  return create(ContentFileActionSchema, {
-    path,
-    operation: content === "" ? ContentFileOperation.DELETE : ContentFileOperation.PUT,
-    content,
-  });
-}
-
-function agentContentChanges(previous: Agent, next: Agent): ContentFileAction[] {
-  const agentID = next.agent_id ?? previous.agent_id;
-  if (!agentID) return [];
-
-  const fields = [
-    [`agents/${agentID}/description.md`, previous.description ?? "", next.description ?? ""],
-    [`agents/${agentID}/prompt.md`, previous.config?.instruction ?? "", next.config?.instruction ?? ""],
-    [
-      `agents/${agentID}/global-prompt.md`,
-      previous.config?.global_instruction ?? "",
-      next.config?.global_instruction ?? "",
-    ],
-  ] as const;
-  return fields.filter(([, before, after]) => before !== after).map(([path, , content]) => contentAction(path, content));
-}
-
-async function updateAgent(params: UpdateAgentParams): Promise<{ agent: Agent }> {
-  if (!params.repository_bound) {
-    const res = await client.updateAgent({ agent: agentToProto(params.agent) });
-    if (!res.agent) throw new Error("update returned nothing");
-    return { agent: agentFromProto(res.agent) };
-  }
-
-  const res = await client.updateAgentConfiguration({
-    agentPatch: agentToProto(params.agent),
-    contentChanges: agentContentChanges(params.previous_agent, params.agent),
-    expectedAgentVersion: BigInt(params.previous_agent.version ?? 0),
-    baseCommitSha: params.base_commit_sha ?? "",
-    operationId: params.operation_id,
-  });
-  if (res.validationErrors.length > 0) {
-    throw new Error(res.validationErrors.join("; "));
-  }
+async function updateAgent(agent: Agent): Promise<{ agent: Agent }> {
+  const res = await client.updateAgent({ agent: agentToProto(agent) });
   if (!res.agent) throw new Error("update returned nothing");
   return { agent: agentFromProto(res.agent) };
 }
@@ -210,10 +140,10 @@ async function getAgentOperation(operationId: string): Promise<AgentOperation> {
   return res.operation;
 }
 
-async function retryAgentOperation(operationId: string): Promise<{ operation: AgentOperation; id_reused: boolean }> {
+async function retryAgentOperation(operationId: string): Promise<AgentOperation> {
   const res = await client.retryAgentOperation({ operationId });
   if (!res.operation) throw new Error("retry returned no operation");
-  return { operation: res.operation, id_reused: res.agentIdReused };
+  return res.operation;
 }
 
 interface InvokeAgentParams {
@@ -334,11 +264,7 @@ export function useUpdateAgent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updateAgent,
-    onSuccess: (_data, params) => {
-      qc.invalidateQueries({ queryKey: ["agents"] });
-      qc.invalidateQueries({ queryKey: ["agents", agentRefKey(params.agent)] });
-      qc.invalidateQueries({ queryKey: ["agent-operations"] });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["agents"] }),
   });
 }
 
@@ -391,7 +317,7 @@ export function useRetryAgentOperation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: retryAgentOperation,
-    onSuccess: ({ operation }) => {
+    onSuccess: (operation) => {
       qc.setQueryData(["agent-operations", operation.id], operation);
       qc.invalidateQueries({ queryKey: ["agent-operations"] });
       qc.invalidateQueries({ queryKey: ["agents"] });

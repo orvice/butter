@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -25,11 +23,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
-	"go.orx.me/apps/butter/internal/agentcontent"
 	"go.orx.me/apps/butter/internal/app"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/postgres"
-	agentcontentpostgres "go.orx.me/apps/butter/internal/repo/agentcontent/postgres"
 	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
 	cryptokeypostgres "go.orx.me/apps/butter/internal/repo/cryptokey/postgres"
@@ -44,8 +40,6 @@ import (
 	planeinstallationpostgres "go.orx.me/apps/butter/internal/repo/planeinstallation/postgres"
 	planeprocessingpostgres "go.orx.me/apps/butter/internal/repo/planeprocessing/postgres"
 	planeprogresspostgres "go.orx.me/apps/butter/internal/repo/planeprogress/postgres"
-	"go.orx.me/apps/butter/internal/repo/repocache"
-	repocachepostgres "go.orx.me/apps/butter/internal/repo/repocache/postgres"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	telegrampostgres "go.orx.me/apps/butter/internal/repo/telegram/postgres"
 	telegramprocessingpostgres "go.orx.me/apps/butter/internal/repo/telegramprocessing/postgres"
@@ -98,7 +92,6 @@ var tenantRPCs = map[string]string{
 	"AgentService/RetryAgentOperation":         `{"operation_id":"$operation"}`,
 	"AgentService/StreamAgent":                 `{"agent_id":"$agent","message":"hi","app_name":"api","user_id":"$user","session_id":"$session"}`,
 	"AgentService/UpdateAgent":                 `{"agent":{"name":"$agent","agent_id":"$agent","description":"$mark","workspace_id":"$workspace","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`,
-	"AgentService/UpdateAgentConfiguration":    `{"agent_patch":{"agent_id":"$agent","name":"$agent","description":"$mark","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`,
 	"AutomationService/CreateAutomation":       `{"automation":{"name":"$automation","workspace_id":"$workspace","enabled":true,"metadata":{"note":"$mark"},"trigger":{"type":"AUTOMATION_TRIGGER_TYPE_MANUAL"},"steps":[{"name":"ask","type":"AUTOMATION_STEP_TYPE_INVOKE_AGENT","invoke_agent":{"agent_id":"$agent","input":"hi"}}]}}`,
 	"AutomationService/DeleteAutomation":       `{"name":"$automation"}`,
 	"AutomationService/GetAutomation":          `{"name":"$automation"}`,
@@ -267,23 +260,6 @@ var tenantRPCs = map[string]string{
 	"WorkspaceMemoryService/DeleteWorkspaceMemory":               `{"memory_id":"$memory"}`,
 	"WorkspaceMemoryService/ListWorkspaceMemories":               `{"scope":"WORKSPACE_MEMORY_SCOPE_WORKSPACE"}`,
 	"WorkspaceMemoryService/SearchWorkspaceMemories":             `{"query":"secret","scope":"WORKSPACE_MEMORY_SCOPE_WORKSPACE"}`,
-
-	"WorkspaceRepoBindingService/AcceptRepositoryBaseline":          `{}`,
-	"WorkspaceRepoBindingService/CommitAgentContent":                `{"actions":[{"path":"agents/$agent/AGENT.md","operation":"CONTENT_FILE_OPERATION_PUT","content":"$mark"}],"message":"x"}`,
-	"WorkspaceRepoBindingService/ConfigureWebhookSecret":            `{}`,
-	"WorkspaceRepoBindingService/DeleteWorkspaceRepoBinding":        `{}`,
-	"WorkspaceRepoBindingService/GetRepositoryFile":                 `{"path":"agents/README.md"}`,
-	"WorkspaceRepoBindingService/GetRepositorySyncStatus":           `{}`,
-	"WorkspaceRepoBindingService/GetWorkspaceRepoBinding":           `{}`,
-	"WorkspaceRepoBindingService/ListRepositoryEntries":             `{"path":"agents"}`,
-	"WorkspaceRepoBindingService/OnboardWorkspaceRepository":        `{"mode":"REPO_BINDING_ONBOARDING_MODE_EXPORT_CURRENT"}`,
-	"WorkspaceRepoBindingService/PublishWorkspaceRepository":        `{}`,
-	"WorkspaceRepoBindingService/PurgeAgentContent":                 `{"agent_id":"$deleted"}`,
-	"WorkspaceRepoBindingService/PutWorkspaceRepoBinding":           `{"binding":{"git_host_id":"$git_host","repository":"team/repository","branch":"main","write_mode":"REPO_BINDING_WRITE_MODE_DIRECT_COMMIT","workspace_id":"$workspace"}}`,
-	"WorkspaceRepoBindingService/RollbackAgentContent":              `{"target_commit_sha":"0123456789012345678901234567890123456789"}`,
-	"WorkspaceRepoBindingService/SetWorkspaceRepoBindingCredential": `{"pat":"$mark"}`,
-	"WorkspaceRepoBindingService/SyncWorkspaceRepository":           `{}`,
-	"WorkspaceRepoBindingService/ValidateWorkspaceRepoBinding":      `{}`,
 
 	"WorkspaceService/AddWorkspaceMember":    `{"workspace_id":"$workspace","username":"bob","role":"owner"}`,
 	"WorkspaceService/DeleteWorkspace":       `{"id":"$workspace"}`,
@@ -458,7 +434,6 @@ var openRoutes = map[string]string{
 	"POST /api/linear/webhook/:app_id":                         "signed by Linear",
 	"POST /api/plane/webhook/:app_id":                          "signed by Plane",
 	"POST /api/telegram/webhook/:channel_id":                   "carries the secret of the channel",
-	"POST /api/webhooks/repository/:workspace_id":              "signed by the Git host",
 }
 
 // party is one user with a workspace of their own.
@@ -616,7 +591,7 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 		t.Fatalf("the gateway answers %s", got)
 	}
 	p.ids["box"] = at(t, create("ButterBoxService/CreateButterBox"), "butter_box", "id")
-	p.must(t, "AgentService/CreateAgent", p.expand(t, `{"agent":{"name":"$agent","agent_id":"$agent","description":"$mark","type":"AGENT_TYPE_LLM","enable_a2a":true,"enable_openai_api":true,"enable_agui":true,"config":{"model":"model-a","instruction":"$mark","skills":["$skill"],"file_mounts":[{"space_id":"$space","mount_path":"/notes"}]}},"operation_id":"$operation"}`))
+	p.must(t, "AgentService/CreateAgent", p.expand(t, `{"agent":{"name":"$agent","agent_id":"$agent","description":"$mark","type":"AGENT_TYPE_LLM","enable_a2a":true,"enable_openai_api":true,"enable_agui":true,"config":{"model":"model-a","instruction":"$mark","skills":["$skill"],"file_mounts":[{"space_id":"$space","mount_path":"/notes"}]}}}`))
 	p.ids["other agent"] = "agent-only-alice-has"
 	p.must(t, "AgentService/CreateAgent", `{"agent":{"name":"agent-only-alice-has","agent_id":"agent-only-alice-has","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`)
 	p.must(t, "AgentService/CreateAgent", p.expand(t, `{"agent":{"name":"$deleted","agent_id":"$deleted","description":"$mark","type":"AGENT_TYPE_LLM","config":{"model":"model-a"}}}`))
@@ -646,13 +621,6 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 	for _, ref := range references {
 		p.must(t, ref.name, p.expand(t, ref.body))
 	}
-	// From here on the agents' content is in Git, which is out of reach.
-	create("WorkspaceRepoBindingService/PutWorkspaceRepoBinding")
-	create("WorkspaceRepoBindingService/SetWorkspaceRepoBindingCredential")
-	binding := sha256.Sum256([]byte(strings.Join([]string{p.ids["git_host"], "team/repository", "main", "", "1"}, "\x00")))
-	check(t, repocachepostgres.New(postgres.NewClient(db)).PutSnapshot(t.Context(), p.workspace, repocache.SnapshotMetadata{BindingKey: hex.EncodeToString(binding[:]), CommitSHA: "c"},
-		[]*agentsv1.RepoCacheEntry{{Path: "agents/README.md", Kind: agentsv1.RepoCacheEntryKind_REPO_CACHE_ENTRY_KIND_FILE}},
-		[]repocache.CachedBlob{{Path: "agents/README.md", Content: []byte(mark)}}))
 	for deadline := time.Now().Add(20 * time.Second); !strings.Contains(p.rpc(t, "AutomationService/GetAutomationRun", p.expand(t, `{"id":"$run"}`)), "finished_at"); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the automation run did not finish")
@@ -701,7 +669,6 @@ func (p *party) receive(t *testing.T, db *sql.DB) {
 	check(t, planediagnosticpostgres.New(client).Put(ctx, &plane.DiagnosticRecord{Key: "k", WorkspaceID: p.workspace, AppID: p.ids["plane"], Summary: mark, CreatedAt: now}))
 	check(t, planeprogresspostgres.New(client).EmitProgress(ctx, &plane.Event{WorkspaceID: p.workspace, AppID: p.ids["plane"]}, plane.ProgressEvent{Key: "k", Sequence: 1, Error: mark}))
 	check(t, mcpoauthpostgres.New(client).Save(ctx, &mcpoauth.Connection{WorkspaceID: p.workspace, ServerID: "another", LastError: mark}))
-	check(t, agentcontentpostgres.New(client).PutSnapshot(ctx, p.workspace, agentcontent.Snapshot{CommitSHA: "sha"}))
 
 	station := repotest.NewService(workstationpostgres.New(client), &repotest.Provider{})
 	connection, err := station.Create(ctx, p.workspace, mark, p.ids["github"], mark)
@@ -787,7 +754,6 @@ func newScene(t *testing.T) *scene {
 	objects, model := s3fake.New(t), openaifake.New(t)
 	cfg := configure(t, objects.URL(), object{
 		"outbound":  object{"allow": []string{"127.0.0.1"}},
-		"git":       object{"encryption_key": "0123456789abcdef0123456789abcdef", "reconcile_interval": "24h"},
 		"mcp_oauth": object{"encryption_key": "0123456789abcdef0123456789abcdef"},
 	})
 	admin := launch(t, cfg)
@@ -834,19 +800,12 @@ func TestWorkspaceIsolation(t *testing.T) {
 			}
 		})
 	}
-	// Anybody can say that they use alice's Git repository.
-	t.Run("bob, with alice's repository", func(t *testing.T) {
-		bob.must(t, "WorkspaceRepoBindingService/PutWorkspaceRepoBinding", i.request(t, tenantRPCs["WorkspaceRepoBindingService/PutWorkspaceRepoBinding"]))
-		bob.must(t, "WorkspaceRepoBindingService/SetWorkspaceRepoBindingCredential", `{"pat":"bobs-own"}`)
-		i.attack(t, &bob.server, false)
-	})
 	// Bob names his things as alice names hers, and works with those.
 	for who, s := range map[string]*server{"bob, with namesakes": &bob.server, "bob's API token, with namesakes": token} {
 		t.Run(who, func(t *testing.T) {
-			bob.rpc(t, "WorkspaceRepoBindingService/DeleteWorkspaceRepoBinding", `{"recovery":"REPO_BINDING_DETACH_RECOVERY_KEEP_DATABASE"}`)
 			for range 2 { // an agent needs the model provider, which comes later
 				for _, name := range slices.Sorted(maps.Keys(tenantRPCs)) {
-					if creates(name) && !strings.HasPrefix(name, "WorkspaceRepoBinding") {
+					if creates(name) {
 						s.rpc(t, name, i.request(t, tenantRPCs[name]))
 					}
 				}

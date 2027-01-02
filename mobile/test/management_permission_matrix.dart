@@ -6,8 +6,8 @@
 ///   workspace **admin** membership alone does **not** grant workspace write.
 /// - Many resource RPCs (Agents, Model providers, MCP, files, Automations, …): any
 ///   workspace member may write; the App does not add owner-only gates there.
-/// - Owner, workspace admin, or global admin: Memory connection, Git binding,
-///   Telegram/Linear, personal API token create/revoke, memory delete.
+/// - Owner, workspace admin, or global admin: Memory connection, Telegram/Linear,
+///   personal API token create/revoke, memory delete.
 library;
 
 enum WorkspaceRole { member, workspaceAdmin, owner }

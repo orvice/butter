@@ -118,7 +118,6 @@ export function AgentCreate() {
   const createMutation = useCreateAgent()
   const { data: mcpData, isLoading: isLoadingMCPServers } = useMCPServers()
   const { data: remoteData, isLoading: isLoadingRemoteAgents } = useRemoteAgents()
-  const [operation, setOperation] = useState<{ request: string; id: string } | null>(null)
 
   const form = useForm<AgentFormValues>({
     resolver: zodResolver(agentSchema),
@@ -202,32 +201,14 @@ export function AgentCreate() {
     let agent: Agent = baseAgent
     if (isPi) agent = asPiAgent(baseAgent, values.pi)
     else if (isCursor) agent = asCursorAgent(baseAgent, values.cursor)
-    const initialContent = {
-      description: values.description ?? '',
-      prompt: isPi || isCursor ? '' : (values.instruction ?? ''),
-      global_prompt: '',
-    }
-    const request = JSON.stringify({ agent, initialContent })
-    let requestOperation = operation
-    if (!requestOperation || requestOperation.request !== request) {
-      requestOperation = { request, id: crypto.randomUUID() }
-      setOperation(requestOperation)
-    }
 
-    createMutation.mutate(
-      {
-        agent,
-        initial_content: initialContent,
-        operation_id: requestOperation.id,
+    createMutation.mutate(agent, {
+      onSuccess: ({ agent, id_reused }) => {
+        if (id_reused) toastReusedId(agent.agent_id ?? '')
+        else toast.success('Agent created')
+        navigate({ to: '/agents' })
       },
-      {
-        onSuccess: ({ agent, id_reused }) => {
-          if (id_reused) toastReusedId(agent.agent_id ?? '')
-          else toast.success('Agent created')
-          navigate({ to: '/agents' })
-        },
-      },
-    )
+    })
   }
 
   return (

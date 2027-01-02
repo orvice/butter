@@ -239,9 +239,7 @@ The booleans are phrased so their zero values are the defaults: enabling
 memory turns on recall and capture, while the tools stay off until requested.
 Out-of-range `top_k` / `threshold` values are rejected with
 `invalid_argument`. `AGENT_TYPE_PI` and `AGENT_TYPE_CURSOR` Agents reject the
-field, because their behavior is configured on the ButterBox. The field is
-operational config, stored in the database and never in Git-backed Agent
-Content.
+field, because their behavior is configured on the ButterBox.
 
 **Only the invocation's root Agent's `memory` applies.** A memory-enabled
 Agent running as another Agent's sub-agent follows its root's settings. A
@@ -330,8 +328,7 @@ as before.
 
 Unknown enum values are rejected with `invalid_argument`. `AGENT_TYPE_PI` and
 `AGENT_TYPE_CURSOR` Agents reject the field, while composite Agents accept it
-to narrow their subtree. Like `memory`, it is operational config, stored in
-the database and never in Git-backed Agent Content.
+to narrow their subtree.
 
 ### Plain JSON examples
 
@@ -544,8 +541,7 @@ The header is required for most methods on these app-facing services:
 | `AutomationService` | Workspace automation definitions, runs, and step runs |
 | `APITokenService` | Tokens are listed within the selected workspace; only owners/admins create or revoke them |
 | `DaemonService` | Workspace daemon configs, credentials, online daemon/task views |
-| `GitHostService` | Platform Git endpoint allowlist |
-| `WorkspaceRepoBindingService` | Workspace Git repository binding and Agent Content |
+| `GitHostService` | Platform Git endpoint allowlist for Work Station |
 | `ButterBoxService` | Workspace ButterBoxes (pi / Cursor agent VMs): CRUD, write-only token, status, pi and Cursor model catalogs |
 
 The header is not required for `AuthService`, `AuthAdminService`, `WorkspaceService`,
@@ -725,8 +721,8 @@ plus `X-Workspace-ID`. Which agents a caller reaches depends on the token:
   as `enable_a2a` and `enable_openai_api` do for their protocols.
 
 Every other request for an agent returns `404` before the stream opens. An
-agent the runner cannot run (one that is provisioning, being deleted or
-deleted, or not loaded yet) is `404` too, whoever asks. The
+agent the runner cannot run (one that is being deleted or deleted, or not
+loaded yet) is `404` too, whoever asks. The
 [UI snapshot](#ui-snapshot), [thread history](#thread-history),
 [stop](#stopping-a-run) and [attach](#attaching-to-a-run) endpoints follow the
 same rules.
@@ -1756,8 +1752,6 @@ value clears a field.
 - Inline `mcp_servers`, `metadata`, and the switches `enable_a2a`,
   `enable_openai_api` and `enable_agui` are changed in the Dashboard. The first two
   can hold credentials, which `get_agent` redacts; an update leaves them as they are.
-- In a workspace whose Agent Content comes from a Git repository, `description`,
-  `instruction` and `global_instruction` are refused and have to be changed there.
 - Agents cannot be created, deleted or restored here.
 
 #### Updating an automation
@@ -2385,7 +2379,7 @@ POST /api/agents.v1.AgentService/CreateAgent
 | Field | Type | Description |
 |-------|------|-------------|
 | `agent` | Agent | Created agent |
-| `agent_id_reused` | bool | An agent with this ID was deleted for good before (see `DeleteAgent`). The new one continues what is stored under the ID: content in Git, memories and run history. Tell the user |
+| `agent_id_reused` | bool | An agent with this ID was deleted for good before (see `DeleteAgent`). The new one continues what is stored under the ID: memories and run history. Tell the user |
 
 With as many agents as the workspace may have: `resource_exhausted` with a
 [`QuotaExceeded`](#quotas) detail.
@@ -2734,17 +2728,15 @@ The migration-era RPCs `AssignAgentID`, `GetMigrationReadiness`, and
 
 #### Agent lifecycle operations
 
-Agent lifecycle changes that span database configuration and Git-owned Agent
-Content use durable, retryable operations. They require a workspace owner/admin
-when they mutate state:
+Deleting and restoring an Agent are durable operations, which can be retried.
+Restoring and retrying require a workspace owner or admin:
 
 | RPC | Path | Notes |
 |-----|------|-------|
-| `UpdateAgentConfiguration` | `POST /api/agents.v1.AgentService/UpdateAgentConfiguration` | Composite operational/content save; requires `expected_agent_version` |
 | `RestoreAgent` | `POST /api/agents.v1.AgentService/RestoreAgent` | Reactivates a deleted Agent. Like a creation, it needs a place among the agents the workspace may have: otherwise `resource_exhausted` with a [`QuotaExceeded`](#quotas) detail |
 | `GetAgentOperation` | `POST /api/agents.v1.AgentService/GetAgentOperation` | Reads one durable operation |
 | `ListAgentOperations` | `POST /api/agents.v1.AgentService/ListAgentOperations` | Lists operations in the current workspace |
-| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step. Limited like `RestoreAgent` where a deleted agent comes back. Has `agent_id_reused` like `CreateAgent`. `already_exists` if it would create an agent whose ID another one has by now |
+| `RetryAgentOperation` | `POST /api/agents.v1.AgentService/RetryAgentOperation` | Resumes a failed operation from its first unfinished step. Limited like `RestoreAgent` where a deleted agent comes back. |
 
 The operation ID is the idempotency key. A failed operation is not silently
 replayed; clients must call `RetryAgentOperation` explicitly.
@@ -5525,9 +5517,8 @@ data: it waits up to 30 seconds for that. On PostgreSQL the cleanup, which runs
 every minute, goes on where this ends, and for a day also deletes what a turn
 that still ran has written since. Linear access tokens are revoked.
 
-What is kept elsewhere stays: memories on a mem0 server, agent content in a Git
-repository, data on a ButterBox, webhooks registered at other services, and
-uploaded avatars.
+What is kept elsewhere stays: memories on a mem0 server, data on a ButterBox,
+webhooks registered at other services, and uploaded avatars.
 
 **Request:** `{ "id": "<workspace-id>" }`
 
@@ -5677,7 +5668,7 @@ Workspace-registered [ButterBoxes](https://github.com/orvice/butter-box) — age
 
 ### GitHostService
 
-Platform-level allowlist of Git hosts that workspaces may bind repositories from (GitHub.com, GitHub Enterprise, GitLab.com, self-hosted GitLab). No `X-Workspace-ID` required. Reads are open to any authenticated user; mutations require the global `admin` role — workspace input can never introduce an arbitrary API base URL.
+Platform-level allowlist of Git hosts that Work Station may connect to (GitHub.com, GitHub Enterprise, GitLab.com, self-hosted GitLab). No `X-Workspace-ID` required. Reads are open to any authenticated user; mutations require the global `admin` role — workspace input can never introduce an arbitrary API base URL.
 
 | RPC | Path | Notes |
 |-----|------|-------|
@@ -5698,61 +5689,6 @@ Platform-level allowlist of Git hosts that workspaces may bind repositories from
 | `web_base_url` | string | Optional web UI base for dashboard links |
 
 ---
-
-### WorkspaceRepoBindingService
-
-Manages the current workspace's repository binding (zero or one per workspace). Requires `X-Workspace-ID`. `GetWorkspaceRepoBinding` is available to every workspace member; the mutating RPCs require the workspace `owner` or `admin` role (global admins bypass, audited). The PAT is write-only: it is encrypted at rest (`git.encryption_key` server config) and never returned by any RPC.
-
-| RPC | Path | Notes |
-|-----|------|-------|
-| `GetWorkspaceRepoBinding` | `POST /api/agents.v1.WorkspaceRepoBindingService/GetWorkspaceRepoBinding` | `{ "binding": WorkspaceRepoBinding?, "overlaps": RepoBindingOverlap[] }`; `binding` is unset when none exists |
-| `PutWorkspaceRepoBinding` | `POST /api/agents.v1.WorkspaceRepoBindingService/PutWorkspaceRepoBinding` | Creates or replaces the binding; server-owned fields on input are ignored and the status resets to `UNVALIDATED` |
-| `DeleteWorkspaceRepoBinding` | `POST /api/agents.v1.WorkspaceRepoBindingService/DeleteWorkspaceRepoBinding` | Removes the binding and its stored credential |
-| `OnboardWorkspaceRepository` | `POST /api/agents.v1.WorkspaceRepoBindingService/OnboardWorkspaceRepository` | `EXPORT_CURRENT` or `IMPORT_REPOSITORY`; publishes only after validation |
-| `SetWorkspaceRepoBindingCredential` | `POST /api/agents.v1.WorkspaceRepoBindingService/SetWorkspaceRepoBindingCredential` | `{ "pat": "..." }` — write-only; resets status to `UNVALIDATED` |
-| `ValidateWorkspaceRepoBinding` | `POST /api/agents.v1.WorkspaceRepoBindingService/ValidateWorkspaceRepoBinding` | Probes the repository with the stored credential and persists the outcome |
-| `SyncWorkspaceRepository` | `POST /api/agents.v1.WorkspaceRepoBindingService/SyncWorkspaceRepository` | Reads the managed tree into the workspace cache |
-| `GetRepositorySyncStatus` | `POST /api/agents.v1.WorkspaceRepoBindingService/GetRepositorySyncStatus` | Reads sync state without triggering sync |
-| `ListRepositoryEntries` | `POST /api/agents.v1.WorkspaceRepoBindingService/ListRepositoryEntries` | Lists cached managed-tree entries |
-| `GetRepositoryFile` | `POST /api/agents.v1.WorkspaceRepoBindingService/GetRepositoryFile` | Reads one cached Markdown file |
-| `PublishWorkspaceRepository` | `POST /api/agents.v1.WorkspaceRepoBindingService/PublishWorkspaceRepository` | Validates and advances the Active Revision |
-| `ConfigureWebhookSecret` | `POST /api/agents.v1.WorkspaceRepoBindingService/ConfigureWebhookSecret` | Generates a repository webhook secret, shown once, and returns the `callback_url` for the Git host. The previous secret stops working at once |
-| `AcceptRepositoryBaseline` | `POST /api/agents.v1.WorkspaceRepoBindingService/AcceptRepositoryBaseline` | Accepts a force-pushed HEAD as the new baseline |
-| `CommitAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/CommitAgentContent` | Commits a validated Agent Content changeset |
-| `RollbackAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/RollbackAgentContent` | Restores content from a published revision |
-| `PurgeAgentContent` | `POST /api/agents.v1.WorkspaceRepoBindingService/PurgeAgentContent` | Permanently removes an Agent's managed files |
-
-**Repository webhook:** `POST /api/webhooks/repository/:workspace_id` takes push events, so that a push is synced at once rather than at the next reconciliation (every 5 minutes by default). It needs no Butter login. The Git host authenticates with the secret of `ConfigureWebhookSecret`: GitHub signs the body with it (`X-Hub-Signature-256`), GitLab sends it as `X-Gitlab-Token`. Set `git.webhook_base_url` in the server configuration, or `callback_url` is only a path.
-
-| Status | Meaning |
-|--------|---------|
-| `200` | Accepted; the sync runs in the background. Pushes that arrive during a sync lead to one more sync after it |
-| `400` | The body could not be read |
-| `403` | Signature or token missing or wrong, or no webhook secret for this workspace |
-| `413` | Larger than 25 MiB |
-
-`WorkspaceRepoBinding` fields:
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `git_host_id` | string | References a configured GitHost |
-| `repository` | string | `owner/repo` (GitHub) or `group[/subgroup]/project` (GitLab) |
-| `branch` | string | Bound branch |
-| `root_path` | string | Repository-relative directory holding the managed `agents/` subtree; empty = repo root |
-| `write_mode` | enum | `REPO_BINDING_WRITE_MODE_DIRECT_COMMIT` (default) or `REPO_BINDING_WRITE_MODE_CHANGE_REQUEST` (PR/MR) |
-| `content_schema_version` | int | Repository layout version; `1` |
-| `credential_set` | bool | Whether an encrypted PAT is stored (server-owned) |
-| `credential_updated_at` | timestamp | When the PAT was last set/replaced (server-owned) |
-| `status` | RepoBindingStatus | Last validation outcome (server-owned) |
-
-`RepoBindingStatus.state` is `UNVALIDATED` / `OK` / `FAILED`; `checks[]` reports the individual probes (`repository_read`, `branch_exists`, `write_capability`, `change_request_capability`) with `ok`, `required`, and a credential-free `detail`. Validation requirements follow the write mode: read, branch, and write capability always gate; change-request capability gates only in `CHANGE_REQUEST` mode.
-
-`DeleteWorkspaceRepoBinding` is a safe detach, not a raw delete: it first
-materializes the Active Revision into database-managed Agent fields and reloads
-the runtime. Without a valid snapshot it refuses by default; callers may choose
-`KEEP_DATABASE` explicitly. Remote Git history is never changed by detaching.
-
-`overlaps[]` lists other workspaces bound to the same effective location (same host, repository, branch, and root path). Overlap is allowed and means those workspaces intentionally share Agent Content: a commit is also validated against their agents, and `PurgeAgentContent` refuses while one of their agents still claims the content. Only bindings in the `OK` state count, on either side. Anybody can name a repository, so until `ValidateWorkspaceRepoBinding` found write access, a workspace neither sees the others nor is seen or considered by them.
 
 ### WorkspaceMemoryConfigService
 

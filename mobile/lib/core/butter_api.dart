@@ -33,10 +33,6 @@ import '../gen/agents/v1/dashboard.connect.client.dart';
 import '../gen/agents/v1/dashboard.pb.dart';
 import '../gen/agents/v1/telegram.connect.client.dart';
 import '../gen/agents/v1/telegram.pb.dart';
-import '../gen/agents/v1/githost.connect.client.dart';
-import '../gen/agents/v1/githost.pb.dart';
-import '../gen/agents/v1/repobinding.connect.client.dart';
-import '../gen/agents/v1/repobinding.pb.dart';
 import '../gen/agents/v1/skill.connect.client.dart';
 import '../gen/agents/v1/skill.pb.dart';
 import '../gen/agents/v1/workspace.connect.client.dart';
@@ -61,8 +57,6 @@ final class ButterApi {
     _workspaces = WorkspaceServiceClient(transport);
     _agents = AgentServiceClient(transport);
     _files = AgentFileServiceClient(transport);
-    _repoBindings = WorkspaceRepoBindingServiceClient(transport);
-    _gitHosts = GitHostServiceClient(transport);
     _skills = SkillServiceClient(transport);
     _modelProviders = ModelProviderServiceClient(transport);
     _sessions = SessionServiceClient(transport);
@@ -93,8 +87,6 @@ final class ButterApi {
   late final WorkspaceServiceClient _workspaces;
   late final AgentServiceClient _agents;
   late final AgentFileServiceClient _files;
-  late final WorkspaceRepoBindingServiceClient _repoBindings;
-  late final GitHostServiceClient _gitHosts;
   late final SkillServiceClient _skills;
   late final ModelProviderServiceClient _modelProviders;
   late final SessionServiceClient _sessions;
@@ -239,184 +231,6 @@ final class ButterApi {
     return reply.hasStatus() ? reply.status : null;
   }
 
-  Future<WorkspaceRepoBinding?> repositoryBinding(
-    String token,
-    String workspace,
-  ) async {
-    final snap = await workspaceRepoBinding(token, workspace);
-    return snap.binding;
-  }
-
-  Future<({WorkspaceRepoBinding? binding, List<RepoBindingOverlap> overlaps})>
-  workspaceRepoBinding(String token, String workspace) async {
-    final reply = await _repoBindings.getWorkspaceRepoBinding(
-      GetWorkspaceRepoBindingRequest(),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    return (
-      binding: reply.hasBinding() ? reply.binding : null,
-      overlaps: reply.overlaps,
-    );
-  }
-
-  Future<List<GitHost>> gitHosts(String token) async {
-    final reply = await _gitHosts.listGitHosts(
-      ListGitHostsRequest(),
-      headers: _headers(token),
-      signal: _deadline,
-    );
-    return reply.hosts;
-  }
-
-  Future<WorkspaceRepoBinding> putWorkspaceRepoBinding(
-    String token,
-    String workspace,
-    WorkspaceRepoBinding binding,
-  ) async {
-    final reply = await _repoBindings.putWorkspaceRepoBinding(
-      PutWorkspaceRepoBindingRequest(binding: binding),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasBinding()) {
-      throw connect.ConnectException(connect.Code.internal, 'Binding missing.');
-    }
-    return reply.binding;
-  }
-
-  Future<WorkspaceRepoBinding> setRepoBindingCredential(
-    String token,
-    String workspace,
-    String pat,
-  ) async {
-    final reply = await _repoBindings.setWorkspaceRepoBindingCredential(
-      SetWorkspaceRepoBindingCredentialRequest(pat: pat),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasBinding()) {
-      throw connect.ConnectException(connect.Code.internal, 'Binding missing.');
-    }
-    return reply.binding;
-  }
-
-  Future<WorkspaceRepoBinding> validateRepoBinding(
-    String token,
-    String workspace,
-  ) async {
-    final reply = await _repoBindings.validateWorkspaceRepoBinding(
-      ValidateWorkspaceRepoBindingRequest(),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasBinding()) {
-      throw connect.ConnectException(connect.Code.internal, 'Binding missing.');
-    }
-    return reply.binding;
-  }
-
-  Future<OnboardWorkspaceRepositoryResponse> onboardWorkspaceRepository(
-    String token,
-    String workspace,
-    RepoBindingOnboardingMode mode,
-  ) async {
-    return _repoBindings.onboardWorkspaceRepository(
-      OnboardWorkspaceRepositoryRequest(mode: mode),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-  }
-
-  Future<SyncWorkspaceRepositoryResponse> syncWorkspaceRepository(
-    String token,
-    String workspace,
-  ) async {
-    return _repoBindings.syncWorkspaceRepository(
-      SyncWorkspaceRepositoryRequest(),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-  }
-
-  Future<WorkspaceRepoBinding> publishWorkspaceRepository(
-    String token,
-    String workspace,
-  ) async {
-    final reply = await _repoBindings.publishWorkspaceRepository(
-      PublishWorkspaceRepositoryRequest(),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasBinding()) {
-      throw connect.ConnectException(connect.Code.internal, 'Binding missing.');
-    }
-    return reply.binding;
-  }
-
-  Future<int> deleteWorkspaceRepoBinding(
-    String token,
-    String workspace,
-    RepoBindingDetachRecovery recovery,
-  ) async {
-    final reply = await _repoBindings.deleteWorkspaceRepoBinding(
-      DeleteWorkspaceRepoBindingRequest(recovery: recovery),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    return reply.agentsMaterialized;
-  }
-
-  Future<ConfigureWebhookSecretResponse> configureRepoWebhookSecret(
-    String token,
-    String workspace,
-  ) async {
-    return _repoBindings.configureWebhookSecret(
-      ConfigureWebhookSecretRequest(),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-  }
-
-  Future<WorkspaceRepoBinding> acceptRepositoryBaseline(
-    String token,
-    String workspace,
-  ) async {
-    final reply = await _repoBindings.acceptRepositoryBaseline(
-      AcceptRepositoryBaselineRequest(),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-    if (!reply.hasBinding()) {
-      throw connect.ConnectException(connect.Code.internal, 'Binding missing.');
-    }
-    return reply.binding;
-  }
-
-  Future<ListRepositoryEntriesResponse> listRepositoryEntries(
-    String token,
-    String workspace,
-    String path,
-  ) async {
-    return _repoBindings.listRepositoryEntries(
-      ListRepositoryEntriesRequest(path: path),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-  }
-
-  Future<GetRepositoryFileResponse> getRepositoryFile(
-    String token,
-    String workspace,
-    String path,
-  ) async {
-    return _repoBindings.getRepositoryFile(
-      GetRepositoryFileRequest(path: path),
-      headers: _headers(token, workspace),
-      signal: _deadline,
-    );
-  }
-
   /// Read-only catalog for Agent associations, not standalone Skill management.
   Future<List<String>> skillNames(String token, String workspace) async => [
     for (final skill in (await _skills.listSkills(
@@ -434,67 +248,18 @@ final class ButterApi {
     String workspace,
     Agent agent, {
     required bool create,
-    bool contentGitOwned = false,
-    String baseCommitSha = '',
-    Agent? previous,
     void Function()? onIdReused,
   }) async {
     final headers = _headers(token, workspace);
     final Agent? saved;
     if (create) {
       final reply = await _agents.createAgent(
-        CreateAgentRequest(
-          agent: agent,
-          initialContent: AgentContentInput(
-            description: agent.description,
-            prompt: agent.config.instruction,
-            globalPrompt: agent.config.globalInstruction,
-          ),
-        ),
+        CreateAgentRequest(agent: agent),
         headers: headers,
         signal: _deadline,
       );
       saved = reply.hasAgent() ? reply.agent : null;
       if (reply.agentIdReused) onIdReused?.call();
-    } else if (contentGitOwned) {
-      if (previous == null || previous.agentId != agent.agentId) {
-        throw const FormatException('Reload this Agent before editing.');
-      }
-      final fields = [
-        ('description.md', previous.description, agent.description),
-        ('prompt.md', previous.config.instruction, agent.config.instruction),
-        (
-          'global-prompt.md',
-          previous.config.globalInstruction,
-          agent.config.globalInstruction,
-        ),
-      ];
-      final reply = await _agents.updateAgentConfiguration(
-        UpdateAgentConfigurationRequest(
-          agentPatch: agent,
-          expectedAgentVersion: previous.version,
-          baseCommitSha: baseCommitSha,
-          contentChanges: [
-            for (final field in fields)
-              if (field.$2 != field.$3)
-                ContentFileAction(
-                  path: 'agents/${agent.agentId}/${field.$1}',
-                  content: field.$3,
-                  operation: field.$3.isEmpty
-                      ? ContentFileOperation.CONTENT_FILE_OPERATION_DELETE
-                      : ContentFileOperation.CONTENT_FILE_OPERATION_PUT,
-                ),
-          ],
-        ),
-        headers: headers,
-        signal: _deadline,
-      );
-      if (reply.validationErrors.isNotEmpty) {
-        throw const FormatException(
-          'Agent Content failed server validation. Review the prompt and references before saving.',
-        );
-      }
-      saved = reply.hasAgent() ? reply.agent : null;
     } else {
       final reply = await _agents.updateAgent(
         UpdateAgentRequest(agent: agent),
@@ -507,18 +272,6 @@ final class ButterApi {
       throw connect.ConnectException(
         connect.Code.unknown,
         'Agent reply missing.',
-      );
-    }
-    if (!create &&
-        !contentGitOwned &&
-        (saved.description != agent.description ||
-            saved.config.instruction != agent.config.instruction ||
-            saved.config.globalInstruction != agent.config.globalInstruction)) {
-      // Ownership may have changed between discovery and the write. Some
-      // operational fields may already have saved; never call that success.
-      throw connect.ConnectException(
-        connect.Code.unknown,
-        'Agent Content was not confirmed.',
       );
     }
     return saved;
@@ -583,42 +336,6 @@ final class ButterApi {
     String operationId,
   ) => _agents.retryAgentOperation(
     RetryAgentOperationRequest(operationId: operationId),
-    headers: _headers(token, workspace),
-    signal: _deadline,
-  );
-
-  Future<CommitAgentContentResponse> commitAgentContent(
-    String token,
-    String workspace, {
-    required List<ContentFileAction> actions,
-    String message = '',
-    String baseRevision = '',
-  }) => _repoBindings.commitAgentContent(
-    CommitAgentContentRequest(
-      actions: actions,
-      message: message,
-      baseRevision: baseRevision,
-    ),
-    headers: _headers(token, workspace),
-    signal: _deadline,
-  );
-
-  Future<RollbackAgentContentResponse> rollbackAgentContent(
-    String token,
-    String workspace,
-    String targetCommitSha,
-  ) => _repoBindings.rollbackAgentContent(
-    RollbackAgentContentRequest(targetCommitSha: targetCommitSha),
-    headers: _headers(token, workspace),
-    signal: _deadline,
-  );
-
-  Future<PurgeAgentContentResponse> purgeAgentContent(
-    String token,
-    String workspace,
-    String agentId,
-  ) => _repoBindings.purgeAgentContent(
-    PurgeAgentContentRequest(agentId: agentId),
     headers: _headers(token, workspace),
     signal: _deadline,
   );

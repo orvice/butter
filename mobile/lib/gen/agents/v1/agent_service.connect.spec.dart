@@ -164,21 +164,8 @@ abstract final class AgentService {
     agentsv1agent_service.VerifyAgentIDCutoverResponse.new,
   );
 
-  /// UpdateAgentConfiguration is the composite-save command: it coordinates an
-  /// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-  /// under a single durable operation while keeping ownership separate. The
-  /// patch is applied with optimistic concurrency (expected_agent_version); a
-  /// mismatch aborts. Returns the operation record for status/retry.
-  static const updateAgentConfiguration = connect.Spec(
-    '/$name/UpdateAgentConfiguration',
-    connect.StreamType.unary,
-    agentsv1agent_service.UpdateAgentConfigurationRequest.new,
-    agentsv1agent_service.UpdateAgentConfigurationResponse.new,
-  );
-
   /// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-  /// retained configuration and Agent Content, flipping it from DELETED back to
-  /// ACTIVE and re-publishing the retained content.
+  /// retained configuration, flipping it from DELETED back to ACTIVE.
   static const restoreAgent = connect.Spec(
     '/$name/RestoreAgent',
     connect.StreamType.unary,

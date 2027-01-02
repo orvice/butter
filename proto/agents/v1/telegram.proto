@@ -21,9 +21,9 @@ option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
 //
 // The Bot Token is intentionally not a field of TelegramChannel: it is
 // encrypted at rest and handled through a separate repository credential seam
-// (the same pattern as WorkspaceRepoBinding PATs, ADR-0005) so plaintext
-// credentials can never appear in API responses, logs, or persisted public
-// models. `credential_state` only reports whether a usable one exists.
+// so plaintext credentials can never appear in API responses, logs, or
+// persisted public models. `credential_state` only reports whether a usable one
+// exists.
 //
 // Telegram-native identifiers (bot ID, chat ID, thread ID, user IDs) are
 // carried as canonical decimal strings so JSON clients never lose int64

@@ -22,7 +22,6 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAgentOperations, useRetryAgentOperation } from '@/api/agents'
-import { toastReusedId } from '@/features/agents/reused-id'
 import { cn } from '@/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -59,21 +58,14 @@ const STATUS_FILTERS: Array<{
 
 const OPERATION_LABELS: Record<AgentOperationType, string> = {
   [AgentOperationType.UNSPECIFIED]: 'Unknown',
-  [AgentOperationType.CREATE]: 'Create',
-  [AgentOperationType.UPDATE_CONFIGURATION]: 'Update configuration',
   [AgentOperationType.DELETE]: 'Delete',
   [AgentOperationType.RESTORE]: 'Restore',
 }
 
 const STEP_LABELS: Record<AgentOperationStepKind, string> = {
   [AgentOperationStepKind.UNSPECIFIED]: 'Unknown step',
-  [AgentOperationStepKind.DB_PROVISION]: 'Provision database record',
-  [AgentOperationStepKind.CONTENT_COMMIT]: 'Commit agent content',
-  [AgentOperationStepKind.SYNC_PUBLISH]: 'Sync and publish',
-  [AgentOperationStepKind.ACTIVATE]: 'Activate agent',
   [AgentOperationStepKind.TOMBSTONE]: 'Tombstone agent',
   [AgentOperationStepKind.RESTORE_DB]: 'Restore database record',
-  [AgentOperationStepKind.DB_PATCH]: 'Apply configuration patch',
 }
 
 function formatTimestamp(value: AgentOperation['updatedAt']): string {
@@ -217,10 +209,7 @@ function RetryButton({ operation }: { operation: AgentOperation }) {
       disabled={retry.isPending}
       onClick={() =>
         retry.mutate(operation.id, {
-          onSuccess: ({ id_reused }) => {
-            if (id_reused) toastReusedId(operation.agentId)
-            else toast.success('Operation retry completed')
-          },
+          onSuccess: () => toast.success('Operation retry completed'),
         })
       }
     >

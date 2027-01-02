@@ -107,12 +107,6 @@ func (m *AgentOperation) validate(all bool) error {
 
 	// no validation rules for RequestJson
 
-	// no validation rules for BaseCommitSha
-
-	// no validation rules for ExpectedAgentVersion
-
-	// no validation rules for CommittedSha
-
 	if all {
 		switch v := interface{}(m.GetCreatedAt()).(type) {
 		case interface{ ValidateAll() error }:

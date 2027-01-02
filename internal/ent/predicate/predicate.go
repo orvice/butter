@@ -12,9 +12,6 @@ type APIToken func(*sql.Selector)
 // Agent is the predicate function for agent builders.
 type Agent func(*sql.Selector)
 
-// AgentContentSnapshot is the predicate function for agentcontentsnapshot builders.
-type AgentContentSnapshot func(*sql.Selector)
-
 // AgentFile is the predicate function for agentfile builders.
 type AgentFile func(*sql.Selector)
 
@@ -105,12 +102,6 @@ type PurgedAgentID func(*sql.Selector)
 // QuotaLimit is the predicate function for quotalimit builders.
 type QuotaLimit func(*sql.Selector)
 
-// RepoCacheFile is the predicate function for repocachefile builders.
-type RepoCacheFile func(*sql.Selector)
-
-// RepoCacheSnapshot is the predicate function for repocachesnapshot builders.
-type RepoCacheSnapshot func(*sql.Selector)
-
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 
@@ -170,6 +161,3 @@ type WorkspaceMember func(*sql.Selector)
 
 // WorkspaceMemoryConfig is the predicate function for workspacememoryconfig builders.
 type WorkspaceMemoryConfig func(*sql.Selector)
-
-// WorkspaceRepoBinding is the predicate function for workspacerepobinding builders.
-type WorkspaceRepoBinding func(*sql.Selector)

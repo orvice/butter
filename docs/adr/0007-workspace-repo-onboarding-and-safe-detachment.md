@@ -1,5 +1,8 @@
 # Workspace onboarding/offboarding for repository-owned Agent Content
 
+> Superseded by [ADR-0026](0026-agent-content-lives-only-in-the-database.md) (2027-01-02):
+> there are no repository bindings any more.
+
 Issue #219 (PRD Phase 4) completes the Git-backed Agent Content lifecycle from
 issue #210. The binding, sync, cache, publication, editing, and Saga seams
 (#214–#218) already let a bound workspace treat Git as the source of truth. What

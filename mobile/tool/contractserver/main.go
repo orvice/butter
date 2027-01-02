@@ -276,21 +276,9 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	opts := connectx.HandlerOptions()
 	_, authHandler := agentsv1connect.NewAuthServiceHandler(authSvc, opts...)
 	_, wsHandler := agentsv1connect.NewWorkspaceServiceHandler(application.NewWorkspaceServiceServer(wsRepo), opts...)
-	repoFx, err := newRepoBindingFixture(ctx, wsRepo, agentRepo)
-	if err != nil {
-		return nil, nil, err
-	}
-	// beta is bound but has no Active Revision: Agent Content remains
-	// database-owned for existing Agent edits, including member writes.
-	if _, err := repoFx.binding.Put(ctx, "beta", &agentsv1.WorkspaceRepoBinding{
-		GitHostId: repoBindingGitHostID, Repository: "owner/repo", Branch: "main",
-	}); err != nil {
-		return nil, nil, err
-	}
 	agentSvc := application.NewAgentServiceServer(agentRepo)
 	agentSvc.SetWorkspaceRepo(wsRepo)
 	agentSvc.SetOperationRepo(agentopmemory.New())
-	agentSvc.SetContentCoordinator(repoFx.svc)
 	agentSvc.SetTelegramGuard(application.NewTelegramReferenceGuard(telegramRepo))
 	bx := newBoxFixture(agentRepo)
 	agentSvc.SetButterBoxRepo(bx.repo)
@@ -356,7 +344,6 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 		agentsv1connect.AgentServiceGetAgentProcedure,
 		agentsv1connect.AgentServiceCreateAgentProcedure,
 		agentsv1connect.AgentServiceUpdateAgentProcedure,
-		agentsv1connect.AgentServiceUpdateAgentConfigurationProcedure,
 		agentsv1connect.AgentServiceDeleteAgentProcedure,
 		agentsv1connect.AgentServiceRestoreAgentProcedure,
 		agentsv1connect.AgentServiceGetAgentOperationProcedure,
@@ -372,7 +359,6 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	// Skill selection is read-only; no standalone CRUD or content/resource API.
 	r.POST("/api"+agentsv1connect.SkillServiceListSkillsProcedure,
 		gin.WrapH(http.StripPrefix("/api", skillHandler)))
-	repoFx.register(r, opts)
 	for _, procedure := range []string{
 		agentsv1connect.ModelProviderServiceListModelProvidersProcedure,
 		agentsv1connect.ModelProviderServiceGetModelProviderProcedure,

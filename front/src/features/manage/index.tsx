@@ -225,12 +225,6 @@ const WORKSPACE_SECTION: ManageSection = {
       icon: Building2,
     },
     {
-      title: 'Repository binding',
-      description: 'Bind this workspace to a Git repository for agent content.',
-      to: '/repo-binding',
-      icon: GitBranch,
-    },
-    {
       title: 'Memory',
       description: 'Connect this workspace to a mem0 server for agent memory.',
       to: '/memory',
@@ -274,8 +268,7 @@ const ADMIN_ITEMS: ManageItem[] = [
   },
   {
     title: 'Git hosts',
-    description:
-      'Manage the platform allowlist of Git hosts for repository bindings.',
+    description: 'Manage the Git hosts that Work Station may connect to.',
     to: '/admin/git-hosts',
     icon: GitBranch,
   },

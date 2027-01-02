@@ -95,9 +95,6 @@ const (
 	// AgentServiceVerifyAgentIDCutoverProcedure is the fully-qualified name of the AgentService's
 	// VerifyAgentIDCutover RPC.
 	AgentServiceVerifyAgentIDCutoverProcedure = "/agents.v1.AgentService/VerifyAgentIDCutover"
-	// AgentServiceUpdateAgentConfigurationProcedure is the fully-qualified name of the AgentService's
-	// UpdateAgentConfiguration RPC.
-	AgentServiceUpdateAgentConfigurationProcedure = "/agents.v1.AgentService/UpdateAgentConfiguration"
 	// AgentServiceRestoreAgentProcedure is the fully-qualified name of the AgentService's RestoreAgent
 	// RPC.
 	AgentServiceRestoreAgentProcedure = "/agents.v1.AgentService/RestoreAgent"
@@ -344,15 +341,8 @@ type AgentServiceClient interface {
 	// automations) carry Agent IDs, and no runtime-name
 	// conflict violates the runner's naming constraints. Global admins only.
 	VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error)
-	// UpdateAgentConfiguration is the composite-save command: it coordinates an
-	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-	// under a single durable operation while keeping ownership separate. The
-	// patch is applied with optimistic concurrency (expected_agent_version); a
-	// mismatch aborts. Returns the operation record for status/retry.
-	UpdateAgentConfiguration(context.Context, *connect.Request[v1.UpdateAgentConfigurationRequest]) (*connect.Response[v1.UpdateAgentConfigurationResponse], error)
 	// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-	// retained configuration and Agent Content, flipping it from DELETED back to
-	// ACTIVE and re-publishing the retained content.
+	// retained configuration, flipping it from DELETED back to ACTIVE.
 	RestoreAgent(context.Context, *connect.Request[v1.RestoreAgentRequest]) (*connect.Response[v1.RestoreAgentResponse], error)
 	// GetAgentInvocation returns the authoritative state of one invocation by
 	// its ID, scoped by workspace and user ownership.
@@ -474,12 +464,6 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("VerifyAgentIDCutover")),
 			connect.WithClientOptions(opts...),
 		),
-		updateAgentConfiguration: connect.NewClient[v1.UpdateAgentConfigurationRequest, v1.UpdateAgentConfigurationResponse](
-			httpClient,
-			baseURL+AgentServiceUpdateAgentConfigurationProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("UpdateAgentConfiguration")),
-			connect.WithClientOptions(opts...),
-		),
 		restoreAgent: connect.NewClient[v1.RestoreAgentRequest, v1.RestoreAgentResponse](
 			httpClient,
 			baseURL+AgentServiceRestoreAgentProcedure,
@@ -531,7 +515,6 @@ type agentServiceClient struct {
 	getMigrationReadiness    *connect.Client[v1.GetMigrationReadinessRequest, v1.GetMigrationReadinessResponse]
 	migrateAgentsV2          *connect.Client[v1.MigrateAgentsV2Request, v1.MigrateAgentsV2Response]
 	verifyAgentIDCutover     *connect.Client[v1.VerifyAgentIDCutoverRequest, v1.VerifyAgentIDCutoverResponse]
-	updateAgentConfiguration *connect.Client[v1.UpdateAgentConfigurationRequest, v1.UpdateAgentConfigurationResponse]
 	restoreAgent             *connect.Client[v1.RestoreAgentRequest, v1.RestoreAgentResponse]
 	getAgentInvocation       *connect.Client[v1.GetAgentInvocationRequest, v1.GetAgentInvocationResponse]
 	getAgentOperation        *connect.Client[v1.GetAgentOperationRequest, v1.GetAgentOperationResponse]
@@ -625,11 +608,6 @@ func (c *agentServiceClient) VerifyAgentIDCutover(ctx context.Context, req *conn
 	return c.verifyAgentIDCutover.CallUnary(ctx, req)
 }
 
-// UpdateAgentConfiguration calls agents.v1.AgentService.UpdateAgentConfiguration.
-func (c *agentServiceClient) UpdateAgentConfiguration(ctx context.Context, req *connect.Request[v1.UpdateAgentConfigurationRequest]) (*connect.Response[v1.UpdateAgentConfigurationResponse], error) {
-	return c.updateAgentConfiguration.CallUnary(ctx, req)
-}
-
 // RestoreAgent calls agents.v1.AgentService.RestoreAgent.
 func (c *agentServiceClient) RestoreAgent(ctx context.Context, req *connect.Request[v1.RestoreAgentRequest]) (*connect.Response[v1.RestoreAgentResponse], error) {
 	return c.restoreAgent.CallUnary(ctx, req)
@@ -719,15 +697,8 @@ type AgentServiceHandler interface {
 	// automations) carry Agent IDs, and no runtime-name
 	// conflict violates the runner's naming constraints. Global admins only.
 	VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error)
-	// UpdateAgentConfiguration is the composite-save command: it coordinates an
-	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-	// under a single durable operation while keeping ownership separate. The
-	// patch is applied with optimistic concurrency (expected_agent_version); a
-	// mismatch aborts. Returns the operation record for status/retry.
-	UpdateAgentConfiguration(context.Context, *connect.Request[v1.UpdateAgentConfigurationRequest]) (*connect.Response[v1.UpdateAgentConfigurationResponse], error)
 	// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-	// retained configuration and Agent Content, flipping it from DELETED back to
-	// ACTIVE and re-publishing the retained content.
+	// retained configuration, flipping it from DELETED back to ACTIVE.
 	RestoreAgent(context.Context, *connect.Request[v1.RestoreAgentRequest]) (*connect.Response[v1.RestoreAgentResponse], error)
 	// GetAgentInvocation returns the authoritative state of one invocation by
 	// its ID, scoped by workspace and user ownership.
@@ -845,12 +816,6 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("VerifyAgentIDCutover")),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentServiceUpdateAgentConfigurationHandler := connect.NewUnaryHandler(
-		AgentServiceUpdateAgentConfigurationProcedure,
-		svc.UpdateAgentConfiguration,
-		connect.WithSchema(agentServiceMethods.ByName("UpdateAgentConfiguration")),
-		connect.WithHandlerOptions(opts...),
-	)
 	agentServiceRestoreAgentHandler := connect.NewUnaryHandler(
 		AgentServiceRestoreAgentProcedure,
 		svc.RestoreAgent,
@@ -915,8 +880,6 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceMigrateAgentsV2Handler.ServeHTTP(w, r)
 		case AgentServiceVerifyAgentIDCutoverProcedure:
 			agentServiceVerifyAgentIDCutoverHandler.ServeHTTP(w, r)
-		case AgentServiceUpdateAgentConfigurationProcedure:
-			agentServiceUpdateAgentConfigurationHandler.ServeHTTP(w, r)
 		case AgentServiceRestoreAgentProcedure:
 			agentServiceRestoreAgentHandler.ServeHTTP(w, r)
 		case AgentServiceGetAgentInvocationProcedure:
@@ -998,10 +961,6 @@ func (UnimplementedAgentServiceHandler) MigrateAgentsV2(context.Context, *connec
 
 func (UnimplementedAgentServiceHandler) VerifyAgentIDCutover(context.Context, *connect.Request[v1.VerifyAgentIDCutoverRequest]) (*connect.Response[v1.VerifyAgentIDCutoverResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.VerifyAgentIDCutover is not implemented"))
-}
-
-func (UnimplementedAgentServiceHandler) UpdateAgentConfiguration(context.Context, *connect.Request[v1.UpdateAgentConfigurationRequest]) (*connect.Response[v1.UpdateAgentConfigurationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.AgentService.UpdateAgentConfiguration is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) RestoreAgent(context.Context, *connect.Request[v1.RestoreAgentRequest]) (*connect.Response[v1.RestoreAgentResponse], error) {

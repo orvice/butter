@@ -7,7 +7,6 @@ import "agents/v1/agent_operation.proto";
 import "agents/v1/agentchannel.proto";
 import "agents/v1/content.proto";
 import "agents/v1/dashboard.proto";
-import "agents/v1/repobinding.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
@@ -79,16 +78,8 @@ service AgentService {
   // conflict violates the runner's naming constraints. Global admins only.
   rpc VerifyAgentIDCutover(VerifyAgentIDCutoverRequest) returns (VerifyAgentIDCutoverResponse);
 
-  // UpdateAgentConfiguration is the composite-save command: it coordinates an
-  // Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-  // under a single durable operation while keeping ownership separate. The
-  // patch is applied with optimistic concurrency (expected_agent_version); a
-  // mismatch aborts. Returns the operation record for status/retry.
-  rpc UpdateAgentConfiguration(UpdateAgentConfigurationRequest) returns (UpdateAgentConfigurationResponse);
-
   // RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-  // retained configuration and Agent Content, flipping it from DELETED back to
-  // ACTIVE and re-publishing the retained content.
+  // retained configuration, flipping it from DELETED back to ACTIVE.
   rpc RestoreAgent(RestoreAgentRequest) returns (RestoreAgentResponse);
 
   // GetAgentInvocation returns the authoritative state of one invocation by
@@ -367,69 +358,22 @@ message GetAgentResponse {
 }
 
 message CreateAgentRequest {
+  reserved 2, 3;
+  reserved "initial_content", "operation_id";
+
   Agent agent = 1;
-
-  // Initial Agent Content for a Git-bound workspace. When the workspace has a
-  // repository binding and this is set, the agent is created through the create
-  // Saga: the DB row starts in PROVISIONING, the content is committed and
-  // published, and the agent activates only after publication succeeds. For an
-  // LLM agent, prompt must be non-empty. Ignored for unbound workspaces (which
-  // keep content in the DB and activate immediately).
-  AgentContentInput initial_content = 2;
-
-  // Optional caller-supplied operation ID for idempotent retries of the create
-  // Saga. When empty the server generates one.
-  string operation_id = 3;
 }
 
 message CreateAgentResponse {
-  Agent agent = 1;
+  reserved 2;
+  reserved "operation";
 
-  // The lifecycle operation record, set when the create ran as a Saga (bound
-  // workspace). Nil for the immediate single-step path (unbound workspace).
-  AgentOperation operation = 2;
+  Agent agent = 1;
 
   // An agent with this agent_id was deleted for good before, which happens to
-  // all but the 50 deleted last. Its content in Git, its memories and its run
-  // history are found under the ID, so the new agent continues them. Clients
-  // should tell the user.
+  // all but the 50 deleted last. Its memories and its run history are found
+  // under the ID, so the new agent continues them. Clients should tell the user.
   bool agent_id_reused = 3;
-}
-
-// AgentContentInput carries the reserved Markdown files for an agent, mapped to
-// agents/{agent-id}/{description.md, prompt.md, global-prompt.md}.
-message AgentContentInput {
-  string description = 1;
-  string prompt = 2;
-  string global_prompt = 3;
-}
-
-// UpdateAgentConfigurationRequest is the composite-save command. The agent
-// patch and the content changes retain separate ownership (DB vs Git); the
-// operation coordinates them but does not claim a distributed transaction.
-message UpdateAgentConfigurationRequest {
-  // The full operational config to write (DB-owned). Identity fields
-  // (agent_id, lifecycle_status, legacy_name) are server-enforced.
-  Agent agent_patch = 1;
-
-  // Git content changes to apply as a single commit before the DB patch.
-  repeated ContentFileAction content_changes = 2;
-
-  // The agent version the caller observed. A mismatch aborts with Aborted.
-  int64 expected_agent_version = 3;
-
-  // The cached base revision SHA (informational; last-write-wins applies).
-  string base_commit_sha = 4;
-
-  // Optional caller-supplied operation ID for idempotent retries.
-  string operation_id = 5;
-}
-
-message UpdateAgentConfigurationResponse {
-  Agent agent = 1;
-  AgentOperation operation = 2;
-  // Per-agent content validation errors that blocked the commit (empty on success).
-  repeated string validation_errors = 3;
 }
 
 message RestoreAgentRequest {
@@ -439,9 +383,11 @@ message RestoreAgentRequest {
 }
 
 message RestoreAgentResponse {
+  reserved 3;
+  reserved "validation_errors";
+
   Agent agent = 1;
   AgentOperation operation = 2;
-  repeated string validation_errors = 3;
 }
 
 message GetAgentOperationRequest {
@@ -469,12 +415,11 @@ message RetryAgentOperationRequest {
 }
 
 message RetryAgentOperationResponse {
+  reserved 3, 4;
+  reserved "validation_errors", "agent_id_reused";
+
   Agent agent = 1;
   AgentOperation operation = 2;
-  repeated string validation_errors = 3;
-
-  // As in CreateAgentResponse, if the operation created the agent.
-  bool agent_id_reused = 4;
 }
 
 message UpdateAgentRequest {

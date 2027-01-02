@@ -12,7 +12,6 @@
 
 import 'dart:core' as $core;
 
-import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $0;
@@ -23,12 +22,10 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'agent_operation.pbenum.dart';
 
-/// AgentOperation is the durable record of a cross-system Agent lifecycle Saga
-/// (create, composite save, tombstone, restore, or content purge). It exposes a
+/// AgentOperation is the durable record of an Agent lifecycle change (tombstone
+/// or restore), which writes the database and reloads the runner. It exposes a
 /// stable operation ID, an explicit status, and per-step progress so partial
-/// failures are visible and operations can be retried idempotently. It does not
-/// claim a distributed transaction across MongoDB and Git: each step records its
-/// own outcome and the compensation policy is best-effort.
+/// failures are visible and operations can be retried idempotently.
 class AgentOperation extends $pb.GeneratedMessage {
   factory AgentOperation({
     $core.String? id,
@@ -40,9 +37,6 @@ class AgentOperation extends $pb.GeneratedMessage {
     $core.Iterable<AgentOperationStep>? steps,
     $core.String? error,
     $core.String? requestJson,
-    $core.String? baseCommitSha,
-    $fixnum.Int64? expectedAgentVersion,
-    $core.String? committedSha,
     $0.Timestamp? createdAt,
     $0.Timestamp? updatedAt,
     $core.String? workspaceId,
@@ -57,10 +51,6 @@ class AgentOperation extends $pb.GeneratedMessage {
     if (steps != null) result.steps.addAll(steps);
     if (error != null) result.error = error;
     if (requestJson != null) result.requestJson = requestJson;
-    if (baseCommitSha != null) result.baseCommitSha = baseCommitSha;
-    if (expectedAgentVersion != null)
-      result.expectedAgentVersion = expectedAgentVersion;
-    if (committedSha != null) result.committedSha = committedSha;
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (workspaceId != null) result.workspaceId = workspaceId;
@@ -92,9 +82,6 @@ class AgentOperation extends $pb.GeneratedMessage {
         subBuilder: AgentOperationStep.$_createMessage)
     ..aOS(8, _omitFieldNames ? '' : 'error')
     ..aOS(9, _omitFieldNames ? '' : 'requestJson')
-    ..aOS(10, _omitFieldNames ? '' : 'baseCommitSha')
-    ..aInt64(11, _omitFieldNames ? '' : 'expectedAgentVersion')
-    ..aOS(12, _omitFieldNames ? '' : 'committedSha')
     ..aOM<$0.Timestamp>(30, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<$0.Timestamp>(31, _omitFieldNames ? '' : 'updatedAt',
@@ -159,7 +146,7 @@ class AgentOperation extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearAgentName() => $_clearField(3);
 
-  /// Which lifecycle Saga this record drives.
+  /// Which lifecycle change this record drives.
   /// @gotags: json:"type,omitempty" yaml:"type,omitempty" bson:"type,omitempty"
   @$pb.TagNumber(4)
   AgentOperationType get type => $_getN(3);
@@ -219,78 +206,43 @@ class AgentOperation extends $pb.GeneratedMessage {
   @$pb.TagNumber(9)
   void clearRequestJson() => $_clearField(9);
 
-  /// The base commit SHA carried into content steps (informational; the content
-  /// layer applies last-write-wins against the live branch HEAD).
-  /// @gotags: json:"base_commit_sha,omitempty" yaml:"base_commit_sha,omitempty" bson:"base_commit_sha,omitempty"
-  @$pb.TagNumber(10)
-  $core.String get baseCommitSha => $_getSZ(9);
-  @$pb.TagNumber(10)
-  set baseCommitSha($core.String value) => $_setString(9, value);
-  @$pb.TagNumber(10)
-  $core.bool hasBaseCommitSha() => $_has(9);
-  @$pb.TagNumber(10)
-  void clearBaseCommitSha() => $_clearField(10);
-
-  /// The agent version the caller expected (optimistic concurrency for saves).
-  /// @gotags: json:"expected_agent_version,omitempty" yaml:"expected_agent_version,omitempty" bson:"expected_agent_version,omitempty"
-  @$pb.TagNumber(11)
-  $fixnum.Int64 get expectedAgentVersion => $_getI64(10);
-  @$pb.TagNumber(11)
-  set expectedAgentVersion($fixnum.Int64 value) => $_setInt64(10, value);
-  @$pb.TagNumber(11)
-  $core.bool hasExpectedAgentVersion() => $_has(10);
-  @$pb.TagNumber(11)
-  void clearExpectedAgentVersion() => $_clearField(11);
-
-  /// The SHA produced by the content-commit step once it succeeds. Guards a
-  /// retry from re-committing identical content.
-  /// @gotags: json:"committed_sha,omitempty" yaml:"committed_sha,omitempty" bson:"committed_sha,omitempty"
-  @$pb.TagNumber(12)
-  $core.String get committedSha => $_getSZ(11);
-  @$pb.TagNumber(12)
-  set committedSha($core.String value) => $_setString(11, value);
-  @$pb.TagNumber(12)
-  $core.bool hasCommittedSha() => $_has(11);
-  @$pb.TagNumber(12)
-  void clearCommittedSha() => $_clearField(12);
-
   /// @gotags: json:"created_at,omitempty" yaml:"created_at,omitempty" bson:"created_at,omitempty"
   @$pb.TagNumber(30)
-  $0.Timestamp get createdAt => $_getN(12);
+  $0.Timestamp get createdAt => $_getN(9);
   @$pb.TagNumber(30)
   set createdAt($0.Timestamp value) => $_setField(30, value);
   @$pb.TagNumber(30)
-  $core.bool hasCreatedAt() => $_has(12);
+  $core.bool hasCreatedAt() => $_has(9);
   @$pb.TagNumber(30)
   void clearCreatedAt() => $_clearField(30);
   @$pb.TagNumber(30)
-  $0.Timestamp ensureCreatedAt() => $_ensure(12);
+  $0.Timestamp ensureCreatedAt() => $_ensure(9);
 
   /// @gotags: json:"updated_at,omitempty" yaml:"updated_at,omitempty" bson:"updated_at,omitempty"
   @$pb.TagNumber(31)
-  $0.Timestamp get updatedAt => $_getN(13);
+  $0.Timestamp get updatedAt => $_getN(10);
   @$pb.TagNumber(31)
   set updatedAt($0.Timestamp value) => $_setField(31, value);
   @$pb.TagNumber(31)
-  $core.bool hasUpdatedAt() => $_has(13);
+  $core.bool hasUpdatedAt() => $_has(10);
   @$pb.TagNumber(31)
   void clearUpdatedAt() => $_clearField(31);
   @$pb.TagNumber(31)
-  $0.Timestamp ensureUpdatedAt() => $_ensure(13);
+  $0.Timestamp ensureUpdatedAt() => $_ensure(10);
 
   /// ID of the workspace this operation belongs to.
   /// @gotags: json:"workspace_id,omitempty" yaml:"workspace_id,omitempty" bson:"workspace_id,omitempty"
   @$pb.TagNumber(100)
-  $core.String get workspaceId => $_getSZ(14);
+  $core.String get workspaceId => $_getSZ(11);
   @$pb.TagNumber(100)
-  set workspaceId($core.String value) => $_setString(14, value);
+  set workspaceId($core.String value) => $_setString(11, value);
   @$pb.TagNumber(100)
-  $core.bool hasWorkspaceId() => $_has(14);
+  $core.bool hasWorkspaceId() => $_has(11);
   @$pb.TagNumber(100)
   void clearWorkspaceId() => $_clearField(100);
 }
 
-/// AgentOperationStep records the outcome of one step within a lifecycle Saga.
+/// AgentOperationStep records the outcome of one step of an operation.
 class AgentOperationStep extends $pb.GeneratedMessage {
   factory AgentOperationStep({
     AgentOperationStepKind? kind,

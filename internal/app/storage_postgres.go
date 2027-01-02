@@ -12,7 +12,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent"
 	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/postgres"
-	agentcontentpostgres "go.orx.me/apps/butter/internal/repo/agentcontent/postgres"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	agentfilepostgres "go.orx.me/apps/butter/internal/repo/agentfile/postgres"
 	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
@@ -42,8 +41,6 @@ import (
 	planestateredis "go.orx.me/apps/butter/internal/repo/planestate/redis"
 	platformsettingpostgres "go.orx.me/apps/butter/internal/repo/platformsetting/postgres"
 	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
-	repobindingpostgres "go.orx.me/apps/butter/internal/repo/repobinding/postgres"
-	repocachepostgres "go.orx.me/apps/butter/internal/repo/repocache/postgres"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	skillpostgres "go.orx.me/apps/butter/internal/repo/skill/postgres"
 	telegrampostgres "go.orx.me/apps/butter/internal/repo/telegram/postgres"
@@ -131,9 +128,6 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		barkRepo:               barkpostgres.New(client),
 		workStationRepo:        workstationpostgres.New(client),
 		memoryConfigRepo:       memoryconfigpostgres.New(client),
-		bindingRepo:            repobindingpostgres.New(client),
-		cacheRepo:              repocachepostgres.New(client),
-		contentRepo:            agentcontentpostgres.New(client),
 		agentOpRepo:            agentoppostgres.New(client),
 		telegramRepo:           telegrampostgres.New(client),
 		cryptoKeyRepo:          cryptoKeys,

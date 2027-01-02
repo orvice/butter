@@ -14,17 +14,11 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-/// AgentOperationType selects which lifecycle Saga a record drives.
+/// AgentOperationType selects which lifecycle change a record drives.
 class AgentOperationType extends $pb.ProtobufEnum {
   static const AgentOperationType AGENT_OPERATION_TYPE_UNSPECIFIED =
       AgentOperationType._(
           0, _omitEnumNames ? '' : 'AGENT_OPERATION_TYPE_UNSPECIFIED');
-  static const AgentOperationType AGENT_OPERATION_TYPE_CREATE =
-      AgentOperationType._(
-          1, _omitEnumNames ? '' : 'AGENT_OPERATION_TYPE_CREATE');
-  static const AgentOperationType AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION =
-      AgentOperationType._(
-          2, _omitEnumNames ? '' : 'AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION');
   static const AgentOperationType AGENT_OPERATION_TYPE_DELETE =
       AgentOperationType._(
           3, _omitEnumNames ? '' : 'AGENT_OPERATION_TYPE_DELETE');
@@ -34,21 +28,18 @@ class AgentOperationType extends $pb.ProtobufEnum {
 
   static const $core.List<AgentOperationType> values = <AgentOperationType>[
     AGENT_OPERATION_TYPE_UNSPECIFIED,
-    AGENT_OPERATION_TYPE_CREATE,
-    AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION,
     AGENT_OPERATION_TYPE_DELETE,
     AGENT_OPERATION_TYPE_RESTORE,
   ];
 
-  static final $core.List<AgentOperationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
-  static AgentOperationType? valueOf($core.int value) =>
-      value < 0 || value >= _byValue.length ? null : _byValue[value];
+  static final $core.Map<$core.int, AgentOperationType> _byValue =
+      $pb.ProtobufEnum.initByValue(values);
+  static AgentOperationType? valueOf($core.int value) => _byValue[value];
 
   const AgentOperationType._(super.value, super.name);
 }
 
-/// AgentOperationStatus is the overall state of a lifecycle Saga.
+/// AgentOperationStatus is the overall state of an operation.
 class AgentOperationStatus extends $pb.ProtobufEnum {
   static const AgentOperationStatus AGENT_OPERATION_STATUS_UNSPECIFIED =
       AgentOperationStatus._(
@@ -90,31 +81,11 @@ class AgentOperationStatus extends $pb.ProtobufEnum {
   const AgentOperationStatus._(super.value, super.name);
 }
 
-/// AgentOperationStepKind identifies a Saga step.
+/// AgentOperationStepKind identifies a step of an operation.
 class AgentOperationStepKind extends $pb.ProtobufEnum {
   static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_UNSPECIFIED =
       AgentOperationStepKind._(
           0, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_UNSPECIFIED');
-
-  /// Create the DB row in PROVISIONING.
-  static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_DB_PROVISION =
-      AgentOperationStepKind._(
-          1, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_DB_PROVISION');
-
-  /// Write Agent Content as a single Git commit.
-  static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT =
-      AgentOperationStepKind._(
-          2, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT');
-
-  /// Sync the repository and publish the Active Revision.
-  static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH =
-      AgentOperationStepKind._(
-          3, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH');
-
-  /// Flip lifecycle to ACTIVE and reload the runner.
-  static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_ACTIVATE =
-      AgentOperationStepKind._(
-          4, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_ACTIVATE');
 
   /// Flip lifecycle to DELETED (tombstone) and reload the runner.
   static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_TOMBSTONE =
@@ -126,33 +97,21 @@ class AgentOperationStepKind extends $pb.ProtobufEnum {
       AgentOperationStepKind._(
           6, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_RESTORE_DB');
 
-  /// Apply an operational config patch to the DB (composite save) with
-  /// optimistic concurrency, then reload the runner.
-  static const AgentOperationStepKind AGENT_OPERATION_STEP_KIND_DB_PATCH =
-      AgentOperationStepKind._(
-          7, _omitEnumNames ? '' : 'AGENT_OPERATION_STEP_KIND_DB_PATCH');
-
   static const $core.List<AgentOperationStepKind> values =
       <AgentOperationStepKind>[
     AGENT_OPERATION_STEP_KIND_UNSPECIFIED,
-    AGENT_OPERATION_STEP_KIND_DB_PROVISION,
-    AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT,
-    AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH,
-    AGENT_OPERATION_STEP_KIND_ACTIVATE,
     AGENT_OPERATION_STEP_KIND_TOMBSTONE,
     AGENT_OPERATION_STEP_KIND_RESTORE_DB,
-    AGENT_OPERATION_STEP_KIND_DB_PATCH,
   ];
 
-  static final $core.List<AgentOperationStepKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
-  static AgentOperationStepKind? valueOf($core.int value) =>
-      value < 0 || value >= _byValue.length ? null : _byValue[value];
+  static final $core.Map<$core.int, AgentOperationStepKind> _byValue =
+      $pb.ProtobufEnum.initByValue(values);
+  static AgentOperationStepKind? valueOf($core.int value) => _byValue[value];
 
   const AgentOperationStepKind._(super.value, super.name);
 }
 
-/// AgentOperationStepStatus is the outcome of a single Saga step.
+/// AgentOperationStepStatus is the outcome of a single step.
 class AgentOperationStepStatus extends $pb.ProtobufEnum {
   static const AgentOperationStepStatus
       AGENT_OPERATION_STEP_STATUS_UNSPECIFIED = AgentOperationStepStatus._(

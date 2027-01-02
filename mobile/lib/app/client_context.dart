@@ -16,7 +16,6 @@ import '../features/agents/associations.dart';
 import '../features/daemons/daemon_controller.dart';
 import '../features/files/file_controller.dart';
 import '../features/memory/memory_controller.dart';
-import '../features/repo_binding/repo_binding_controller.dart';
 import '../features/automation/automation_controller.dart';
 import '../features/ops/workspace_ops_controller.dart';
 import '../features/notify_groups/notify_group_controller.dart';
@@ -128,17 +127,13 @@ final class ClientContext extends ChangeNotifier {
   ChoiceSet agentMcp = const ChoiceSet.unloaded();
   ChoiceSet agentRemote = const ChoiceSet.unloaded();
   ChoiceSet agentSpaces = const ChoiceSet.unloaded();
-  bool agentContentGitOwned = false;
   bool agentEditorReady = false;
-  bool agentRepositoryBound = false;
   bool _agentEditorShown = false;
 
   void _clearAgentEditor() {
     agentChoices = const [];
     agentModelChoices = const [];
     agentEditorReady = false;
-    agentRepositoryBound = false;
-    agentContentGitOwned = false;
     agentSkills = const ChoiceSet.unloaded();
     agentMcp = const ChoiceSet.unloaded();
     agentRemote = const ChoiceSet.unloaded();
@@ -422,10 +417,9 @@ final class ClientContext extends ChangeNotifier {
     );
   }
 
-  RepoBindingController? _repoBinding;
   AgentLifecycleController? _agentLifecycle;
 
-  /// Agent lifecycle operations and Git content commits (#459).
+  /// Agent lifecycle operations (#459).
   AgentLifecycleController? get agentLifecycle {
     final api = address;
     final token = _token;
@@ -443,7 +437,6 @@ final class ClientContext extends ChangeNotifier {
         }
       },
       onAgentsChanged: () => unawaited(refreshAgents()),
-      onBindingChanged: () => unawaited(refreshAgentBindingFlags()),
     );
   }
 
@@ -467,43 +460,6 @@ final class ClientContext extends ChangeNotifier {
         }
       },
     );
-  }
-
-  /// Git repository binding and cache browser (#458). [RepoBindingController]
-  /// exposes [RepoBindingController.agentContentGitOwned] for Agent Content (#459).
-  RepoBindingController? get repoBinding {
-    final api = address;
-    final token = _token;
-    final id = workspace?.id;
-    if (_disposed || api == null || token == null || id == null) return null;
-    return _repoBinding ??= RepoBindingController(
-      newApi: () => ButterApi(api),
-      token: token,
-      workspaceId: id,
-      canManage: () => canManageWorkspaceResources,
-      onUnauthenticated: () {
-        final self = _repoBinding;
-        if (self != null && !self.disposed && _token == token) {
-          unawaited(_expire());
-        }
-      },
-      onBindingChanged: () => unawaited(refreshAgentBindingFlags()),
-    );
-  }
-
-  /// Re-read binding flags used by the Agent editor after Git operations.
-  Future<void> refreshAgentBindingFlags() async {
-    if (_token == null || workspace == null) return;
-    final generation = scope;
-    try {
-      final binding = await _api!.repositoryBinding(_token!, workspace!.id);
-      if (scope != generation) return;
-      agentRepositoryBound = binding != null;
-      agentContentGitOwned = binding?.activeCommitSha.isNotEmpty ?? false;
-      notifyListeners();
-    } catch (_) {
-      // Reads fail closed; Agent saves re-read binding themselves.
-    }
   }
 
   /// File spaces and their files for the current server, user and Workspace.
@@ -541,9 +497,6 @@ final class ClientContext extends ChangeNotifier {
     final oldFiles = _fileSpaces;
     _fileSpaces = null;
     oldFiles?.dispose();
-    final oldRepo = _repoBinding;
-    _repoBinding = null;
-    oldRepo?.dispose();
     final oldLifecycle = _agentLifecycle;
     _agentLifecycle = null;
     oldLifecycle?.dispose();
@@ -578,7 +531,7 @@ final class ClientContext extends ChangeNotifier {
       (user?.role == 'admin' ||
           members.any((m) => m.userId == user?.id && m.role == 'owner'));
 
-  /// Owner, workspace admin, or global admin — matches repo-binding and similar RPC gates.
+  /// Owner, workspace admin, or global admin — matches the memory and similar RPC gates.
   bool get canManageWorkspaceResources =>
       managedWorkspace != null &&
       (user?.role == 'admin' ||
@@ -1052,7 +1005,6 @@ final class ClientContext extends ChangeNotifier {
     _remoteAgents?.suspend();
     _daemons?.suspend();
     _fileSpaces?.suspend();
-    _repoBinding?.suspend();
     _agentLifecycle?.suspend();
     _memory?.suspend();
     _sessions?.suspend();
@@ -1090,43 +1042,39 @@ final class ClientContext extends ChangeNotifier {
     // Provider wording applies only while the provider reads run; identity,
     // Workspace management and Agent failures keep the generic handling.
     var readingProviders = false;
-    await _run(
-      generation,
-      () async {
-        await _identity(generation);
+    await _run(generation, () async {
+      await _identity(generation);
+      if (!_current(generation)) return;
+      final managedId = managedWorkspace?.id;
+      if (managedId != null) {
+        _clearManagement();
+        await _loadWorkspace(generation, managedId);
         if (!_current(generation)) return;
-        final managedId = managedWorkspace?.id;
-        if (managedId != null) {
-          _clearManagement();
-          await _loadWorkspace(generation, managedId);
+      }
+      if (workspace != null) {
+        agents = const [];
+        _nextPage = '';
+        await _loadAgents(generation, '');
+        if (!_current(generation)) return;
+        if (_agentEditorShown) {
+          await _loadAgentEditor(generation);
           if (!_current(generation)) return;
         }
-        if (workspace != null) {
-          agents = const [];
-          _nextPage = '';
-          await _loadAgents(generation, '');
+        final openAgent = _agentId;
+        if (openAgent != null) {
+          await _loadAgent(generation, openAgent);
           if (!_current(generation)) return;
-          if (_agentEditorShown) {
-            await _loadAgentEditor(generation);
-            if (!_current(generation)) return;
-          }
-          final openAgent = _agentId;
-          if (openAgent != null) {
-            await _loadAgent(generation, openAgent);
-            if (!_current(generation)) return;
-          }
-          if (_providersShown) {
-            readingProviders = true;
-            await _loadModelProviders(generation);
-            final open = _providerName;
-            if (open != null && _current(generation)) {
-              await _loadModelProvider(generation, open);
-            }
+        }
+        if (_providersShown) {
+          readingProviders = true;
+          await _loadModelProviders(generation);
+          final open = _providerName;
+          if (open != null && _current(generation)) {
+            await _loadModelProvider(generation, open);
           }
         }
-      },
-      describe: (failure) => readingProviders ? _describeLoad(failure) : null,
-    );
+      }
+    }, describe: (failure) => readingProviders ? _describeLoad(failure) : null);
     // Read-only too: only what a lost connection left uncertain is read again.
     unawaited(_chat?.recover());
     // MCP and Remote Agent screens re-read what the suspension dropped and look
@@ -1135,7 +1083,6 @@ final class ClientContext extends ChangeNotifier {
     unawaited(_remoteAgents?.recover());
     unawaited(_daemons?.recover());
     unawaited(_fileSpaces?.recover());
-    unawaited(_repoBinding?.recover());
     unawaited(_memory?.recover());
     unawaited(_sessions?.recover());
     unawaited(_ops?.recover());
@@ -1252,8 +1199,6 @@ final class ClientContext extends ChangeNotifier {
     } while (page.isNotEmpty);
     final providers = await api.modelProviders(token, ws);
     if (!_current(generation)) return;
-    final binding = await api.repositoryBinding(token, ws);
-    if (!_current(generation)) return;
     final skills = await _associationChoices(
       generation,
       () async => [
@@ -1291,8 +1236,6 @@ final class ClientContext extends ChangeNotifier {
         for (final m in p.models)
           if (m.alias.isNotEmpty) m.alias else if (m.name.isNotEmpty) m.name,
     });
-    agentRepositoryBound = binding != null;
-    agentContentGitOwned = binding?.activeCommitSha.isNotEmpty ?? false;
     agentSkills = skills;
     agentMcp = mcp;
     agentRemote = remote;
@@ -1328,53 +1271,20 @@ final class ClientContext extends ChangeNotifier {
   /// deleted for good had it. The new one continues what is stored under it.
   String? reusedAgentId;
 
-  Future<bool> saveAgent(Agent draft, {required bool create, Agent? previous}) {
+  Future<bool> saveAgent(Agent draft, {required bool create}) {
     reusedAgentId = null;
     final ws = workspace?.id;
     if (ws == null) return Future.value(false);
     return _write((generation) async {
-      final api = _api!;
-      final token = _token!;
-      // Re-read binding for each explicit save; a failed read must never route
-      // a Git-owned prompt through UpdateAgent, where it would be ignored.
-      final binding = await api.repositoryBinding(token, ws);
-      if (!_current(generation)) return;
-      final gitOwned = binding?.activeCommitSha.isNotEmpty ?? false;
-      var saved = await api.saveAgent(
-        token,
+      final saved = await _api!.saveAgent(
+        _token!,
         ws,
         draft,
         create: create,
-        contentGitOwned: gitOwned,
-        baseCommitSha: binding?.activeCommitSha ?? '',
-        previous: previous,
         onIdReused: () => reusedAgentId = draft.agentId,
       );
 
       if (!_current(generation)) return;
-      if (gitOwned && !create) {
-        // A composite save answers with the stored DB record, whose
-        // description and instructions are not the Git content it just
-        // saved. Only an authoritative read carries the Active Revision.
-        // This is a read: the write is never repeated.
-        try {
-          saved = await api.agent(token, ws, saved.agentId);
-        } catch (failure) {
-          if (!_current(generation)) return;
-          if (failure is ConnectException &&
-              failure.code == Code.unauthenticated) {
-            rethrow;
-          }
-          // The save went through; show nothing rather than the DB record.
-          managedAgent = null;
-          agentStatus = null;
-          _agentId = saved.agentId;
-          throw const FormatException(
-            'The change was saved, but the Agent could not be reloaded. Reload it before editing again.',
-          );
-        }
-        if (!_current(generation)) return;
-      }
       managedAgent = saved;
       _agentId = saved.agentId;
       agents = List.unmodifiable([

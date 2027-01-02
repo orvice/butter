@@ -154,27 +154,13 @@ class AgentLifecycleStatus extends $pb.ProtobufEnum {
       AgentLifecycleStatus._(
           2, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED');
 
-  /// The DB row exists but the agent's initial Agent Content has not yet been
-  /// committed, validated, and published. A create Saga holds the agent here
-  /// until it activates. Not runnable.
-  static const AgentLifecycleStatus AGENT_LIFECYCLE_STATUS_PROVISIONING =
-      AgentLifecycleStatus._(
-          3, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_PROVISIONING');
-
-  /// A lifecycle Saga left the agent in a partial state (e.g. content committed
-  /// but publication failed). Recoverable via RetryAgentOperation. Not runnable.
-  static const AgentLifecycleStatus AGENT_LIFECYCLE_STATUS_ERROR =
-      AgentLifecycleStatus._(
-          4, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_ERROR');
-
   /// A soft-delete (tombstone) is in progress. Not runnable.
   static const AgentLifecycleStatus AGENT_LIFECYCLE_STATUS_DELETING =
       AgentLifecycleStatus._(
           5, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_DELETING');
 
-  /// The agent is soft-deleted (tombstone). Its Agent ID stays reserved and its
-  /// Git Agent Content is retained; RestoreAgent reactivates the same entity.
-  /// Not runnable.
+  /// The agent is soft-deleted (tombstone). Its Agent ID stays reserved;
+  /// RestoreAgent reactivates the same entity. Not runnable.
   static const AgentLifecycleStatus AGENT_LIFECYCLE_STATUS_DELETED =
       AgentLifecycleStatus._(
           6, _omitEnumNames ? '' : 'AGENT_LIFECYCLE_STATUS_DELETED');
@@ -183,8 +169,6 @@ class AgentLifecycleStatus extends $pb.ProtobufEnum {
     AGENT_LIFECYCLE_STATUS_UNSPECIFIED,
     AGENT_LIFECYCLE_STATUS_ACTIVE,
     AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED,
-    AGENT_LIFECYCLE_STATUS_PROVISIONING,
-    AGENT_LIFECYCLE_STATUS_ERROR,
     AGENT_LIFECYCLE_STATUS_DELETING,
     AGENT_LIFECYCLE_STATUS_DELETED,
   ];

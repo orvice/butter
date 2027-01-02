@@ -14,8 +14,7 @@ provides a dashboard-oriented backend for operating agents across workspaces.
   tokens, sessions, skills, and execution history by workspace.
 - Connects agents to MCP servers, remote agents, Telegram destinations, and
   daemon workers.
-- Supports agentskills.io skill bundles and optional Git-backed workspace
-  content via repository bindings.
+- Supports agentskills.io skill bundles.
 - Persists sessions, memory, auth, workspace data, cron jobs, and invocation
   history in PostgreSQL.
 - Uses Redis for dashboard auth sessions, Telegram inbound queues/leases, and
@@ -192,7 +191,6 @@ make buf
 - [docs/linear-agent-onboarding.md](docs/linear-agent-onboarding.md) - Linear Agent setup, verification and troubleshooting
 - [docs/daemon.md](docs/daemon.md) - daemon worker setup and deployment
 - [docs/storage.md](docs/storage.md) - object storage, static assets, and artifacts
-- [docs/repo-binding-migration.md](docs/repo-binding-migration.md) - Git-backed workspace content
 - [docs/project-structure.md](docs/project-structure.md) - repository layout
 - [docs/adr/](docs/adr/) - architecture decision records
 

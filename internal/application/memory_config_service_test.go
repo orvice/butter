@@ -7,7 +7,6 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/config/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -63,14 +62,6 @@ func TestAgentService_MemoryConfigValidationRunsOnEveryWritePath(t *testing.T) {
 		svc := NewAgentServiceServer(store)
 		_, err := svc.UpdateAgent(testCtx(), connect.NewRequest(&agentsv1.UpdateAgentRequest{
 			Agent: memoryAgent("invalid-update", invalid()),
-		}))
-		requireInvalidArgument(t, err, "config.memory.top_k")
-	})
-
-	t.Run("repository-bound composite update", func(t *testing.T) {
-		svc := NewAgentServiceServer(memory.New())
-		_, err := svc.UpdateAgentConfiguration(auth.WithAdmin(testCtx()), connect.NewRequest(&agentsv1.UpdateAgentConfigurationRequest{
-			AgentPatch: memoryAgent("invalid-composite", invalid()),
 		}))
 		requireInvalidArgument(t, err, "config.memory.top_k")
 	})

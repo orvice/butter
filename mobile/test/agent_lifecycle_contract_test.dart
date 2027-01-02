@@ -4,7 +4,7 @@ import 'package:butter_mobile/features/agents/agent_lifecycle_controller.dart';
 import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// mobile-test is owner; no Git repo binding (restore/delete sagas skip publish).
+/// mobile-test is owner.
 const workspace = 'daemon';
 
 void main() {
