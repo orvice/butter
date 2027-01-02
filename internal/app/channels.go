@@ -27,6 +27,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authredis "go.orx.me/apps/butter/internal/repo/auth/redis"
+	avatarrepo "go.orx.me/apps/butter/internal/repo/avatar"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
@@ -134,6 +135,7 @@ type BootstrapResult struct {
 	AgentContentRepo      agentcontentrepo.Repository
 	AgentOperationRepo    agentoprepo.Repository
 	SkillRepo             skillrepo.Repository
+	AvatarRepo            avatarrepo.Repository
 	SkillMDMaxBytes       int64
 	SkillResourceMaxCount int
 	LangfuseHost          string
@@ -451,6 +453,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		AgentContentRepo:       st.contentRepo,
 		AgentOperationRepo:     st.agentOpRepo,
 		SkillRepo:              st.skillRepo,
+		AvatarRepo:             st.avatarRepo,
 		SkillMDMaxBytes:        cfg.Skills.EffectiveMaxSkillMDBytes(),
 		SkillResourceMaxCount:  cfg.Skills.EffectiveMaxResourcesPerSkill(),
 		AgentFileMaxBytes:      cfg.AgentFiles.EffectiveMaxFileBytes(),

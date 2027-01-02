@@ -66,7 +66,7 @@ func newDirectRuns(t *testing.T) *directRuns {
 		}},
 		ModelProviders: []agentsv1.ModelProvider{{WorkspaceId: "ws-a", Name: "fake", Type: "openai", BaseUrl: model.URL(), Models: []*agentsv1.ModelConfig{{Name: "model"}}}},
 	}
-	st := newMemoryStorage("pod")
+	st := newMemoryStorage("pod", nil)
 	if _, err := st.wsRepo.CreateWorkspace(t.Context(), &agentsv1.Workspace{Id: "ws-a", Slug: "ws-a"}); err != nil {
 		t.Fatal(err)
 	}

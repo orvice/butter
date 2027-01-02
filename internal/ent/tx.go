@@ -34,6 +34,8 @@ type Tx struct {
 	AutomationRun *AutomationRunClient
 	// AutomationStepRun is the client for interacting with the AutomationStepRun builders.
 	AutomationStepRun *AutomationStepRunClient
+	// Avatar is the client for interacting with the Avatar builders.
+	Avatar *AvatarClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -265,6 +267,7 @@ func (tx *Tx) init() {
 	tx.Automation = NewAutomationClient(tx.config)
 	tx.AutomationRun = NewAutomationRunClient(tx.config)
 	tx.AutomationStepRun = NewAutomationStepRunClient(tx.config)
+	tx.Avatar = NewAvatarClient(tx.config)
 	tx.BarkDestination = NewBarkDestinationClient(tx.config)
 	tx.ButterBox = NewButterBoxClient(tx.config)
 	tx.ConfigResource = NewConfigResourceClient(tx.config)

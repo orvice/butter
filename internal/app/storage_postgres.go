@@ -18,6 +18,7 @@ import (
 	agentoppostgres "go.orx.me/apps/butter/internal/repo/agentop/postgres"
 	apitokenpostgres "go.orx.me/apps/butter/internal/repo/apitoken/postgres"
 	authpostgres "go.orx.me/apps/butter/internal/repo/auth/postgres"
+	avatarpostgres "go.orx.me/apps/butter/internal/repo/avatar/postgres"
 	barkpostgres "go.orx.me/apps/butter/internal/repo/bark/postgres"
 	butterboxpostgres "go.orx.me/apps/butter/internal/repo/butterbox/postgres"
 	configpostgres "go.orx.me/apps/butter/internal/repo/config/postgres"
@@ -99,6 +100,7 @@ type postgresContent struct {
 	sessions   objectstore.Store
 	skills     skillrepo.ContentStore
 	agentFiles agentfile.ContentStore
+	avatars    objectstore.Store // nil without a bucket for static files
 }
 
 // newPostgresStorage returns the stores and the tasks that delete what they no
@@ -111,6 +113,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 	configs := configpostgres.New(client, secretbox.NewKeyring(cryptoKeys))
 	files := agentfilepostgres.New(client, content.agentFiles)
 	skills := skillpostgres.New(client, content.skills)
+	avatars := avatarpostgres.New(client, content.avatars)
 	st := &storage{
 		sessions:               sessions,
 		userRepo:               authpostgres.New(client),
@@ -123,6 +126,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		mcpGatewayRepo:         mcpgatewaypostgres.New(client),
 		fileRepo:               files,
 		skillRepo:              skills,
+		avatarRepo:             avatars,
 		oauthStateRepo:         oauthstateredis.New(rdb),
 		oauthHandoffRepo:       oauthhandoffredis.New(rdb),
 		gitHostRepo:            githostpostgres.New(client),
@@ -158,6 +162,7 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 	runs := cfg.Invocations.EffectiveRetention()
 	return st, slices.Concat(
 		sessions.CleanupTasks(cfg.Sessions.EffectiveRetention()),
+		avatars.CleanupTasks(),
 		invocationpostgres.CleanupTasks(runs),
 		mcpgatewaypostgres.CleanupTasks(),
 		planeprocessingpostgres.CleanupTasks(runs),

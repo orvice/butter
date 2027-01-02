@@ -27,8 +27,8 @@ func TestEveryTableOfWorkspacesIsErased(t *testing.T) {
 		return out
 	}
 	covered := append(slices.Clone(erasedTables),
-		"workspace_members",                                                      // go with the workspace
-		"adk_sessions", "adk_events", "adk_blobs", "skills", "agent_file_spaces", // their stores delete them
+		"workspace_members",                                                                 // go with the workspace
+		"adk_sessions", "adk_events", "adk_blobs", "skills", "agent_file_spaces", "avatars", // their stores delete them
 	)
 	for i := 0; i < len(covered); i++ { // also what goes with a row of these
 		covered = append(covered, names(`SELECT conrelid::regclass::text FROM pg_constraint

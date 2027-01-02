@@ -320,6 +320,39 @@ var (
 			},
 		},
 	}
+	// AvatarsColumns holds the columns for the "avatars" table.
+	AvatarsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "size", Type: field.TypeInt64},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "delete_after", Type: field.TypeTime, Nullable: true},
+	}
+	// AvatarsTable holds the schema information for the "avatars" table.
+	AvatarsTable = &schema.Table{
+		Name:       "avatars",
+		Columns:    AvatarsColumns,
+		PrimaryKey: []*schema.Column{AvatarsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "avatar_workspace_id_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{AvatarsColumns[1], AvatarsColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "delete_after IS NULL",
+				},
+			},
+			{
+				Name:    "avatar_delete_after",
+				Unique:  false,
+				Columns: []*schema.Column{AvatarsColumns[5]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "delete_after IS NOT NULL",
+				},
+			},
+		},
+	}
 	// BarkDestinationsColumns holds the columns for the "bark_destinations" table.
 	BarkDestinationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1628,6 +1661,7 @@ var (
 		AutomationsTable,
 		AutomationRunsTable,
 		AutomationStepRunsTable,
+		AvatarsTable,
 		BarkDestinationsTable,
 		ButterBoxesTable,
 		ConfigResourcesTable,
@@ -1709,6 +1743,9 @@ func init() {
 	AutomationStepRunsTable.ForeignKeys[0].RefTable = AutomationRunsTable
 	AutomationStepRunsTable.Annotation = &entsql.Annotation{
 		Table: "automation_step_runs",
+	}
+	AvatarsTable.Annotation = &entsql.Annotation{
+		Table: "avatars",
 	}
 	BarkDestinationsTable.Annotation = &entsql.Annotation{
 		Table: "bark_destinations",

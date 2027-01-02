@@ -15,7 +15,7 @@ import (
 // deleted: first what acts on its own. What is in a table without a
 // workspace_id, or belongs to a row of one of these, goes with that row.
 //
-// Sessions, skills and agent files are missing. Their stores delete them,
+// Sessions, skills, agent files and avatars are missing. Their stores delete them,
 // together with what they keep in S3.
 var erasedTables = []string{
 	"api_tokens",

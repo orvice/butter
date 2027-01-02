@@ -18,6 +18,9 @@ import (
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/repo/auth"
+	"go.orx.me/apps/butter/internal/repo/avatar"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // ErrUploadDisabled is returned when static upload is not configured.
@@ -59,6 +62,25 @@ type UploadResult struct {
 // permanently disabled even after `static.s3_bucket` is set in config.yaml.
 type UploadService struct {
 	provider func() config.StaticConfig
+	avatars  avatar.Repository
+	agents   AgentLister
+	users    UserGetter
+}
+
+// AgentLister lists the agents of a workspace, also those that can be restored.
+type AgentLister interface {
+	ListAgents(ctx context.Context, workspaceID string) ([]*agentsv1.Agent, error)
+}
+
+// UserGetter returns a user, or auth.ErrUserNotFound.
+type UserGetter interface {
+	GetUser(ctx context.Context, id string) (*agentsv1.User, error)
+}
+
+// SetAvatars gives the service the store for the avatars of users and agents, which
+// is opened after the routes are set up, and those who know which are in use.
+func (s *UploadService) SetAvatars(avatars avatar.Repository, agents AgentLister, users UserGetter) {
+	s.avatars, s.agents, s.users = avatars, agents, users
 }
 
 // NewUploadService builds an UploadService bound to the given static
@@ -112,10 +134,13 @@ func (s *UploadService) PublicURL(key string) string {
 	return s.cfg().PublicURL(key)
 }
 
-// UploadAvatar stores an avatar image for the given owner (user id, agent
-// name, etc.) and returns its public URL. The caller is expected to have
-// validated that the requester may write avatars for ownerID.
-func (s *UploadService) UploadAvatar(ctx context.Context, ownerKind, ownerID string, contentType string, body io.Reader) (*UploadResult, error) {
+// UploadAvatar stores an avatar image for the given ownerKind and ownerID (a user
+// ID, an agent ID, etc.), which name it, and returns its public URL. The caller is
+// expected to have validated that the requester may write avatars for them.
+//
+// It counts for owner, of whose avatars that nothing shows only the newest are kept.
+// Without an owner it stays forever, so only global admins may leave it out.
+func (s *UploadService) UploadAvatar(ctx context.Context, owner avatar.Owner, ownerKind, ownerID string, contentType string, body io.Reader) (*UploadResult, error) {
 	if !s.Enabled() {
 		return nil, ErrUploadDisabled
 	}
@@ -133,7 +158,50 @@ func (s *UploadService) UploadAvatar(ctx context.Context, ownerKind, ownerID str
 	}
 
 	key := s.buildAvatarKey(cfg, ownerKind, ownerID, ext)
-	return s.putObject(ctx, cfg, key, contentType, buf)
+	if owner == (avatar.Owner{}) {
+		return s.putObject(ctx, cfg, key, contentType, buf)
+	}
+	if s.avatars == nil {
+		return nil, ErrUploadDisabled
+	}
+	inUse, err := s.avatarsInUse(ctx, owner)
+	if err != nil {
+		return nil, fmt.Errorf("upload: find the avatars in use: %w", err)
+	}
+	err = s.avatars.Store(ctx, owner, avatar.Picture{Key: key, ContentType: contentType, Data: buf}, inUse)
+	if errors.Is(err, avatar.ErrNoBucket) {
+		return nil, errNoClient(cfg)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("upload: %w", err)
+	}
+	return &UploadResult{Key: key, URL: cfg.PublicURL(key), ContentType: contentType, Size: int64(len(buf))}, nil
+}
+
+// avatarsInUse returns the addresses of the avatars that the user or the agents of the
+// workspace show. Agents that were deleted count, as they can be restored.
+func (s *UploadService) avatarsInUse(ctx context.Context, owner avatar.Owner) ([]string, error) {
+	if owner.WorkspaceID == "" {
+		user, err := s.users.GetUser(ctx, owner.UserID)
+		if errors.Is(err, auth.ErrUserNotFound) {
+			return nil, nil
+		}
+		return []string{user.GetAvatarUrl()}, err
+	}
+	agents, err := s.agents.ListAgents(ctx, owner.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	var inUse []string
+	for _, agent := range agents {
+		// The dashboard shows the second where there is no first.
+		for _, field := range []string{"icon_url", "avatar_url"} {
+			if address := agent.GetMetadata()[field]; address != "" {
+				inUse = append(inUse, address)
+			}
+		}
+	}
+	return inUse, nil
 }
 
 // UploadStatic stores an arbitrary static asset under the configured prefix.
@@ -159,10 +227,14 @@ func (s *UploadService) UploadStatic(ctx context.Context, name, contentType stri
 	return s.putObject(ctx, cfg, key, contentType, buf)
 }
 
+func errNoClient(cfg config.StaticConfig) error {
+	return fmt.Errorf("upload: s3 client %q is not configured (check store.s3.%s)", cfg.S3Bucket, cfg.S3Bucket)
+}
+
 func (s *UploadService) putObject(ctx context.Context, cfg config.StaticConfig, key, contentType string, body []byte) (*UploadResult, error) {
 	client := s3.GetClient(cfg.S3Bucket)
 	if client == nil {
-		return nil, fmt.Errorf("upload: s3 client %q is not configured (check store.s3.%s)", cfg.S3Bucket, cfg.S3Bucket)
+		return nil, errNoClient(cfg)
 	}
 	bucket := s3.GetBucket(cfg.S3Bucket)
 	if bucket == "" {

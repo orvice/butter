@@ -87,6 +87,7 @@ type Handlers struct {
 	linearAppSvcServer       *application.LinearAppServiceServer
 	linearAdminSvcServer     *application.LinearAdminServiceServer
 	quotaSvcServer           *application.QuotaServiceServer
+	uploadSvc                *service.UploadService
 	linearProcSvcServer      *application.LinearProcessingServiceServer
 	planeAppSvcServer        *application.PlaneAppServiceServer
 	planeReceiver            *planeReceiverHolder
@@ -342,6 +343,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		h.skillSvcServer.SetRepo(result.SkillRepo)
 		h.skillSvcServer.SetSkillMDMaxBytes(result.SkillMDMaxBytes)
 		h.skillSvcServer.SetSkillResourceMaxCount(result.SkillResourceMaxCount)
+	}
+	if result.AvatarRepo != nil {
+		h.uploadSvc.SetAvatars(result.AvatarRepo, h.configStore, result.AuthRepo)
 	}
 	if result.AgentFileRepo != nil && h.workspaceMCPSvc != nil {
 		h.workspaceMCPSvc.SetAgentFileRepo(result.AgentFileRepo)
@@ -974,6 +978,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	workspaceMCPSvc.SetAutomationService(automationSvcServer)
 
 	handlers := &Handlers{
+		uploadSvc:                uploadSvc,
 		a2aHandler:               a2aHandler,
 		openAIHandler:            openAIHandler,
 		aguiHandler:              aguiHandler,

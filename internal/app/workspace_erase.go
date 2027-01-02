@@ -37,6 +37,7 @@ func (st *storage) eraseWorkspace(ctx context.Context, id string) error {
 	for _, s := range spaces {
 		failed("file space", st.fileRepo.DeleteSpace(ctx, id, s.GetId()))
 	}
+	failed("avatars", st.avatarRepo.DeleteWorkspace(ctx, id))
 	return errors.Join(errs...)
 }
 
