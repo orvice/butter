@@ -97,6 +97,49 @@ func TestDashboard_ActivityMetrics(t *testing.T) {
 	}
 }
 
+func TestDashboard_ActivityFeedKinds(t *testing.T) {
+	ctx := auth.WithAdmin(context.Background())
+	now := time.Now().UTC()
+	tests := []struct {
+		status      agentsv1.InvocationStatus
+		errText     string
+		wantKind    string
+		wantMessage string
+	}{
+		{agentsv1.InvocationStatus_INVOCATION_STATUS_QUEUED, "", "invocation", "hello"},
+		{agentsv1.InvocationStatus_INVOCATION_STATUS_RUNNING, "", "invocation", "hello"},
+		{agentsv1.InvocationStatus_INVOCATION_STATUS_SUCCEEDED, "", "execution_completed", "hello"},
+		{agentsv1.InvocationStatus_INVOCATION_STATUS_FAILED, "boom", "error", "boom"},
+		{agentsv1.InvocationStatus_INVOCATION_STATUS_CANCELLED, "", "execution_cancelled", "hello"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.status.String(), func(t *testing.T) {
+			inv := invocationmemory.New()
+			if err := inv.Save(ctx, &agentsv1.Invocation{
+				Id: "inv-1", AgentName: "agent-a", Input: "hello", Error: tt.errText,
+				StartedAt: timestamppb.New(now), Status: tt.status,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			svc := NewDashboardServiceServer(nil, nil)
+			svc.SetInvocationRepo(inv)
+
+			resp, err := svc.GetActivityFeed(ctx, connect.NewRequest(&agentsv1.GetActivityFeedRequest{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			events := resp.Msg.GetEvents()
+			if len(events) != 1 {
+				t.Fatalf("events = %d, want 1", len(events))
+			}
+			if events[0].GetKind() != tt.wantKind || events[0].GetMessage() != tt.wantMessage {
+				t.Errorf("kind = %q, message = %q, want %q and %q",
+					events[0].GetKind(), events[0].GetMessage(), tt.wantKind, tt.wantMessage)
+			}
+		})
+	}
+}
+
 func isPermissionDenied(err error) bool {
 	twerr, ok := err.(*connect.Error)
 	return ok && twerr.Code() == connect.CodePermissionDenied

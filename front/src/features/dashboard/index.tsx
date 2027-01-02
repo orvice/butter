@@ -12,6 +12,7 @@ import {
   Check,
   CheckCircle2,
   CircleDashed,
+  CircleStop,
   Clock3,
   Database,
   HardDrive,
@@ -321,6 +322,8 @@ function activityTone(kind: string): { tone: Tone; icon: ReactNode } {
       return { tone: 'danger', icon: <AlertTriangle /> }
     case 'execution_completed':
       return { tone: 'success', icon: <Check /> }
+    case 'execution_cancelled':
+      return { tone: 'muted', icon: <CircleStop /> }
     case 'invocation':
       return { tone: 'running', icon: <Loader2 className='animate-spin' /> }
     case 'channel':
