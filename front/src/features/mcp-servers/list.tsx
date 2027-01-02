@@ -60,6 +60,10 @@ export function MCPServerList() {
   const { data, isLoading } = useMCPServers()
   const { data: toolsData } = useMCPTools()
   const deleteMutation = useDeleteMCPServer()
+  // Not in the menu: it unmounts on a click, and the callbacks of a mutate()
+  // call do not run once its component is gone.
+  const startOAuth = useStartMCPServerOAuth()
+  const disconnectOAuth = useDisconnectMCPServerOAuth()
   const navigate = useNavigate()
   const { canManage } = useCanManageWorkspace()
   const { mcp_oauth: oauthResult } = useSearch({ from: '/_authenticated/mcp-servers/' })
@@ -78,6 +82,16 @@ export function MCPServerList() {
       search: (prev) => ({ ...prev, mcp_oauth: undefined, server_id: undefined }),
     })
   }, [oauthResult, navigate])
+
+  const connect = (serverId: string) =>
+    startOAuth.mutate(
+      { serverId, returnUrl: `${window.location.origin}/mcp-servers` },
+      { onSuccess: (started) => window.location.assign(started.authorization_url) }
+    )
+  const disconnect = (serverId: string) =>
+    disconnectOAuth.mutate(serverId, {
+      onSuccess: () => toast.success('OAuth connection disconnected'),
+    })
 
   const servers = data?.mcp_servers ?? []
   const tools = toolsData?.tools ?? []
@@ -146,7 +160,22 @@ export function MCPServerList() {
               >
                 <Pencil className='mr-2 h-4 w-4' /> Edit
               </DropdownMenuItem>
-              <OAuthMenuItems server={row} />
+              {authType(row) === 'MCP_SERVER_AUTH_TYPE_OAUTH2' && row.id && (
+                <>
+                  <DropdownMenuItem
+                    disabled={startOAuth.isPending}
+                    onClick={() => connect(row.id ?? '')}
+                  >
+                    <LogIn className='mr-2 h-4 w-4' /> Connect OAuth
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={disconnectOAuth.isPending}
+                    onClick={() => disconnect(row.id ?? '')}
+                  >
+                    <Unplug className='mr-2 h-4 w-4' /> Disconnect OAuth
+                  </DropdownMenuItem>
+                </>
+              )}
               {canManage && (
                 <DropdownMenuItem asChild>
                   <Link {...gatewayLogLink({ server: row.id })}>
@@ -254,43 +283,6 @@ export function MCPServerList() {
         }}
       />
     </Page>
-  )
-}
-
-function OAuthMenuItems({ server }: { server: MCPServer }) {
-  const startMutation = useStartMCPServerOAuth()
-  const disconnectMutation = useDisconnectMCPServerOAuth()
-  if (authType(server) !== 'MCP_SERVER_AUTH_TYPE_OAUTH2' || !server.id) return null
-  return (
-    <>
-      <DropdownMenuItem
-        disabled={startMutation.isPending}
-        onClick={() => {
-          startMutation.mutate(
-            { serverId: server.id ?? '', returnUrl: `${window.location.origin}/mcp-servers` },
-            {
-              onSuccess: (data) => {
-                window.location.assign(data.authorization_url)
-              },
-              onError: (err) => toast.error(err.message),
-            }
-          )
-        }}
-      >
-        <LogIn className='mr-2 h-4 w-4' /> Connect OAuth
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={disconnectMutation.isPending}
-        onClick={() => {
-          disconnectMutation.mutate(server.id ?? '', {
-            onSuccess: () => toast.success('OAuth connection disconnected'),
-            onError: (err) => toast.error(err.message),
-          })
-        }}
-      >
-        <Unplug className='mr-2 h-4 w-4' /> Disconnect OAuth
-      </DropdownMenuItem>
-    </>
   )
 }
 
