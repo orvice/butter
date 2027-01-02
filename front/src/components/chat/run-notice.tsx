@@ -39,7 +39,7 @@ export function RunNotice({
     <div
       role={failed ? 'alert' : 'status'}
       className={cn(
-        'mb-4 rounded-lg border px-3.5 py-3 text-sm',
+        'mb-4 rounded-2xl border px-4 py-3.5 text-sm',
         failed
           ? 'border-destructive/35 bg-destructive/5'
           : 'border-border/70 bg-muted/30'
@@ -73,7 +73,7 @@ export function RunNotice({
           <button
             type='button'
             onClick={onRestore}
-            className='inline-flex touch-manipulation items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium transition-[background-color,scale] hover:bg-muted active:scale-[0.97] motion-reduce:active:scale-100'
+            className='inline-flex touch-manipulation items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium transition-[background-color,scale] hover:bg-muted active:scale-[0.97] motion-reduce:active:scale-100'
           >
             <Undo2 className='size-3.5' />
             Restore input
