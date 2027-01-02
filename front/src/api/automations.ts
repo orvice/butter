@@ -1,14 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { create } from '@bufbuild/protobuf'
 import { FieldMaskSchema } from '@bufbuild/protobuf/wkt'
 import {
   type Automation,
+  AutomationRunStatus,
   AutomationService,
   type AutomationRun,
   type AutomationStepRun,
 } from '@/gen/agents/v1/automation_pb'
+import { openQuestions } from '@/features/automations/open-questions'
 import { isRunSettled } from '@/features/automations/run-status'
+import { getSession, replySession } from './sessions'
 import { makeClient } from './transport'
 
 const client = makeClient(AutomationService)
@@ -21,8 +24,9 @@ export function isVersionConflict(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.Aborted
 }
 
-export function useAutomations() {
+export function useAutomations(options: { enabled?: boolean; meta?: QueryMeta } = {}) {
   return useQuery({
+    ...options,
     queryKey: AUTOMATIONS_KEY,
     queryFn: async (): Promise<Automation[]> => (await client.listAutomations({})).automations,
   })
@@ -102,13 +106,18 @@ export function useRunAutomationNow() {
   })
 }
 
-export function useAutomationRuns(automationName?: string, pageSize = 100) {
+export function useAutomationRuns(
+  automationName?: string,
+  pageSize = 100,
+  options: { enabled?: boolean; refetchInterval?: number; meta?: QueryMeta } = {}
+) {
   return useQuery({
     queryKey: [...RUNS_KEY, { automationName: automationName ?? '', pageSize }],
     queryFn: async (): Promise<AutomationRun[]> =>
       (await client.listAutomationRuns({ automationName: automationName ?? '', pageSize, pageToken: '' })).runs,
     // Runs started elsewhere (schedule, MCP, mobile) show up without a reload.
     refetchInterval: 15_000,
+    ...options,
   })
 }
 
@@ -124,8 +133,40 @@ export function useAutomationRun(id?: string) {
     },
     refetchInterval: (query) => {
       const run = query.state.data
+      // A run that waits goes on when somebody answers it, here or elsewhere.
+      if (run?.status === AutomationRunStatus.WAITING_INPUT) return 15_000
       return run && isRunSettled(run.status) ? false : 2_000
     },
+  })
+}
+
+/**
+ * Answers the question that a run waits for. The server gives a reply to the
+ * oldest open question, and would start a new turn on a session that is gone,
+ * so what is open is read again first: questionId has to be the one still.
+ */
+export function useAnswerRun() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ run, questionId, answer }: { run: AutomationRun; questionId: string; answer: string }) => {
+      const session = {
+        app_name: run.sessionAppName,
+        user_id: run.sessionUserId,
+        session_id: run.sessionId,
+      }
+      const { session_detail } = await getSession(session)
+      if (openQuestions(session_detail.events)[0]?.id !== questionId) {
+        throw new Error('Somebody else answered this question in the meantime.')
+      }
+      await replySession({ ...session, agent_id: run.agentId, message: answer })
+    },
+    onError: () => undefined, // shown with the answer, which stays
+    // A reply that failed can have been taken all the same.
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: RUNS_KEY }),
+        qc.invalidateQueries({ queryKey: ['sessions'] }),
+      ]),
   })
 }
 

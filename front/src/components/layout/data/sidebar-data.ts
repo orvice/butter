@@ -1,8 +1,7 @@
 import {
   Bot,
   CalendarClock,
-  LayoutDashboard,
-  ListTodo,
+  House,
   PanelsTopLeft,
   MessageSquare,
   Sparkles,
@@ -27,9 +26,9 @@ export const sidebarData: SidebarData = {
       title: 'General',
       items: [
         {
-          title: 'Dashboard',
+          title: 'Home',
           url: '/',
-          icon: LayoutDashboard,
+          icon: House,
         },
         {
           title: 'Chat',
@@ -45,11 +44,6 @@ export const sidebarData: SidebarData = {
           title: 'Agents',
           url: '/agents',
           icon: Bot,
-        },
-        {
-          title: 'Operations',
-          url: '/operations',
-          icon: ListTodo,
         },
         {
           title: 'Automations',

@@ -1,6 +1,6 @@
-// Package chat reads the conversations of the signed-in account: the list
-// of them, one conversation with its cards, and the run that is going on in
-// one. It changes nothing on the server.
+// Package chat is the client for the conversations of the signed-in account:
+// the list of them, one conversation with its cards, and the runs in one. It
+// sends each request once; what to do next is for package live.
 //
 // A conversation is an AG-UI thread. On the server it is the session
 // "agui-<thread>" of the app "agui", and the UI binding in that session's
@@ -82,10 +82,21 @@ type Thread struct {
 	Running bool
 }
 
-// Threads returns the account's conversations in the workspace, the one
-// used last first. Those from before conversations were bound to an agent
-// are left out, since they cannot be opened.
-func (c *Client) Threads(ctx context.Context) ([]Thread, error) {
+// Agent is one that a conversation can be started with.
+type Agent struct{ ID, Name string }
+
+// List is what the sidebar shows.
+type List struct {
+	// Threads are the account's conversations in the workspace, the one
+	// used last first. Those from before conversations were bound to an
+	// agent are left out, since they cannot be opened.
+	Threads []Thread
+	// Agents are in the order of their names.
+	Agents []Agent
+}
+
+// List returns the conversations and the agents.
+func (c *Client) List(ctx context.Context) (List, error) {
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
 
@@ -93,6 +104,7 @@ func (c *Client) Threads(ctx context.Context) ([]Thread, error) {
 		name string
 		gone bool
 	}
+	var list List
 	agents := map[string]agent{}
 	err := pages(func(token string) (string, error) {
 		res, err := c.agents.ListAgents(ctx, connect.NewRequest(&agentsv1.ListAgentsRequest{PageSize: 100, PageToken: token}))
@@ -105,16 +117,19 @@ func (c *Client) Threads(ctx context.Context) ([]Thread, error) {
 				name = a.GetName()
 			}
 			status := a.GetLifecycleStatus()
+			if a.GetAgentId() != "" && (status == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE ||
+				status == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_UNSPECIFIED) {
+				list.Agents = append(list.Agents, Agent{ID: a.GetAgentId(), Name: name})
+			}
 			agents[a.GetAgentId()] = agent{name, status == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETING ||
 				status == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED}
 		}
 		return res.Msg.GetNextPageToken(), nil
 	})
 	if err != nil {
-		return nil, err
+		return List{}, err
 	}
 
-	var out []Thread
 	seen := map[string]bool{}
 	err = pages(func(token string) (string, error) {
 		res, err := c.sessions.ListSessions(ctx, connect.NewRequest(&agentsv1.ListSessionsRequest{
@@ -137,7 +152,7 @@ func (c *Client) Threads(ctx context.Context) ([]Thread, error) {
 			}
 			seen[id] = true
 			a, known := agents[agentID]
-			out = append(out, Thread{
+			list.Threads = append(list.Threads, Thread{
 				ID: id, AgentID: agentID, AgentName: a.name, AgentGone: a.gone || !known,
 				Title:   strings.TrimSpace(s.GetTitle()),
 				Updated: s.GetLastUpdateTime().AsTime(),
@@ -148,10 +163,13 @@ func (c *Client) Threads(ctx context.Context) ([]Thread, error) {
 		return res.Msg.GetNextPageToken(), nil
 	})
 	if err != nil {
-		return nil, err
+		return List{}, err
 	}
-	slices.SortStableFunc(out, func(a, b Thread) int { return b.Updated.Compare(a.Updated) })
-	return out, nil
+	slices.SortStableFunc(list.Threads, func(a, b Thread) int { return b.Updated.Compare(a.Updated) })
+	slices.SortStableFunc(list.Agents, func(a, b Agent) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return list, nil
 }
 
 // pages calls read with the token of each page, beginning with "".
@@ -187,10 +205,10 @@ func binding(s *agentsv1.SessionInfo, workspaceID string) (threadID, agentID str
 	return threadID, b.AgentID, true
 }
 
-// get requests resource of a thread. The caller closes the body.
-func (c *Client) get(ctx context.Context, t Thread, resource, accept string) (*http.Response, error) {
+// do sends a request for resource of a thread. The caller closes the body.
+func (c *Client) do(ctx context.Context, method string, t Thread, resource, accept string) (*http.Response, error) {
 	address := fmt.Sprintf("%s/agui/%s/threads/%s/%s", c.access.APIBase(), url.PathEscape(t.AgentID), url.PathEscape(t.ID), resource)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	req, err := http.NewRequestWithContext(ctx, method, address, nil)
 	if err != nil {
 		return nil, authapi.Classify(resource, err)
 	}
@@ -206,7 +224,7 @@ func (c *Client) get(ctx context.Context, t Thread, resource, accept string) (*h
 func (c *Client) getJSON(ctx context.Context, t Thread, resource string, limit int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
-	res, err := c.get(ctx, t, resource, "application/json")
+	res, err := c.do(ctx, http.MethodGet, t, resource, "application/json")
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +237,12 @@ func (c *Client) getJSON(ctx context.Context, t Thread, resource string, limit i
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
-		return nil, authapi.Classify(resource, err)
+		// The answer broke off. HTTP/2 has errors of its own for that,
+		// which do not tell that they are of the network.
+		if err = authapi.Classify(resource, err); authapi.Is(err, authapi.KindNotButter) {
+			err = &authapi.Error{Kind: authapi.KindNetwork, Op: resource, Err: err}
+		}
+		return nil, err
 	}
 	if int64(len(raw)) > limit {
 		return nil, &authapi.Error{Kind: authapi.KindUnknown, Op: resource, Err: fmt.Errorf("the answer has more than %d bytes", limit)}

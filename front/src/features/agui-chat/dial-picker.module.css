@@ -1,0 +1,143 @@
+/* While a dial is open, what it stands in front of goes out of focus: every
+ * .backdrop in the .scope the dial is in. It comes back as the dial goes. */
+.backdrop {
+  transition:
+    opacity 200ms ease-out 120ms,
+    filter 200ms ease-out 120ms;
+}
+
+.scope:has([data-dial='open']) .backdrop {
+  opacity: 0.07;
+  pointer-events: none;
+  transition-delay: 0s;
+
+  @media (prefers-reduced-motion: no-preference) {
+    filter: blur(10px);
+  }
+}
+
+/* The stage takes the place above the composer it belongs to. It fades in
+ * any case, so that the end of its animation can take it away. */
+.stage {
+  --cell: 128px;
+  --step: calc(var(--cell) / 8);
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  z-index: 20;
+  padding-block-end: 1.25rem;
+  animation: stage-in 200ms ease-out backwards;
+}
+
+/* A pick lets the tape come to rest under the needle before it goes. */
+.stage[data-dial='closing'] {
+  animation: stage-out 160ms ease-in 120ms forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage {
+    animation-name: stage-in, stage-focus;
+  }
+
+  .stage[data-dial='closing'] {
+    animation-name: stage-out, stage-blur;
+  }
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes stage-focus {
+  from {
+    filter: blur(10px);
+  }
+}
+
+@keyframes stage-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes stage-blur {
+  to {
+    filter: blur(10px);
+  }
+}
+
+.glow {
+  position: absolute;
+  inset-block: 2.5rem 1rem;
+  inset-inline: 10%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--signal) 11%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* The tape: one cell per option, which the needle points at the middle of. */
+.tape {
+  position: relative;
+  display: flex;
+  padding-inline: calc(50% - var(--cell) / 2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: none;
+  cursor: grab;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 28%,
+    black 72%,
+    transparent
+  );
+}
+
+.tape[data-dragging] {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.cell {
+  position: relative;
+  flex: none;
+  width: var(--cell);
+  padding-block-start: 1.5rem;
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+}
+
+/* Eight steps to a cell, the fourth of them under the option's own mark. */
+.ticks {
+  display: block;
+  height: 1.75rem;
+  background:
+    linear-gradient(currentColor, currentColor) calc(var(--step) * 4) bottom /
+      1px 1rem no-repeat,
+    repeating-linear-gradient(
+        to right,
+        color-mix(in oklch, currentColor 45%, transparent) 0 1px,
+        transparent 1px var(--step)
+      )
+      left bottom / 100% 0.5rem no-repeat;
+  opacity: 0.45;
+}
+
+.needle {
+  position: absolute;
+  inset-block-start: 1.25rem;
+  inset-inline-start: calc(50% - 1px);
+  width: 2px;
+  height: 2rem;
+  border-radius: 1px;
+  background: var(--signal);
+  pointer-events: none;
+}
