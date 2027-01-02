@@ -7,6 +7,7 @@ import 'package:markdown/markdown.dart' as md;
 
 import 'agent_avatar.dart';
 import 'chat_model.dart';
+import 'chat_motion.dart';
 
 /// How much of a tool's arguments and result is drawn. The full text stays in
 /// the message; a very long result must not stall scrolling.
@@ -16,29 +17,34 @@ const _resultShown = 4000;
 String _clip(String text, int limit) =>
     text.length <= limit ? text : '${text.substring(0, limit)}…';
 
-/// One message: a user turn (right) or the agent's reply (left, with the
-/// agent's icon and name).
+/// One message. What the user sent is in a quiet bubble on the right; the
+/// agent's reply is the page itself: its icon and name, then the words, as wide
+/// as there is room.
 class MessageView extends StatelessWidget {
   const MessageView({
     super.key,
     required this.message,
     required this.agentName,
     this.agentIcon,
+    this.live = false,
   });
   final ChatMessage message;
   final String agentName;
   final Uri? agentIcon;
 
+  /// Whether the run that writes this reply is still going.
+  final bool live;
+
   @override
   Widget build(BuildContext context) {
     final user = message.role == ChatRole.user;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final part in message.parts)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
+            padding: const EdgeInsets.symmetric(vertical: 3),
             child: switch (part) {
               TextPart() =>
                 user ? Text(part.text) : ChatMarkdown(data: part.text),
@@ -47,52 +53,52 @@ class MessageView extends StatelessWidget {
                 avatar: Icon(Icons.broken_image_outlined, size: 18),
                 label: Text('Image unavailable'),
               ),
-              ToolPart() => ToolCard(tool: part),
+              ToolPart() => ToolCard(tool: part, live: live),
             },
           ),
       ],
     );
-    return Align(
-      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * (user ? 0.85 : 0.95),
-        ),
-        child: Card(
-          color: user ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!user)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AgentAvatar(
-                          name: agentName,
-                          icon: agentIcon,
-                          radius: 10,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            agentName,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                body,
-              ],
+    if (user) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.8,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(20),
+              ).copyWith(bottomRight: const Radius.circular(6)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: body,
             ),
           ),
         ),
-      ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            AgentAvatar(name: agentName, icon: agentIcon, radius: 9),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                agentName,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        body,
+      ],
     );
   }
 }
@@ -112,6 +118,7 @@ class ChatMarkdown extends StatelessWidget {
     // The code block draws its own background; the default one would show
     // behind its rounded corners and as strips above and below it.
     styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+      p: Theme.of(context).textTheme.bodyMedium,
       codeblockDecoration: const BoxDecoration(),
       codeblockPadding: EdgeInsets.zero,
     ),
@@ -155,7 +162,7 @@ class _CodeBlock extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,26 +209,53 @@ class _CodeBlock extends StatelessWidget {
 /// A tool call: its name and status in the header, the arguments and result
 /// when opened.
 class ToolCard extends StatelessWidget {
-  const ToolCard({super.key, required this.tool});
+  const ToolCard({super.key, required this.tool, this.live = false});
   final ToolPart tool;
+
+  /// Whether a result can still come. Without one, a run that ended leaves the
+  /// call as it was.
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
     final status = switch (tool.status) {
+      ToolStatus.done => 'Done',
+      _ when !live => 'No result',
       ToolStatus.calling => 'Calling…',
       ToolStatus.running => 'Running…',
-      ToolStatus.done => 'Done',
     };
-    final label = Theme.of(context).textTheme.labelSmall;
+    final theme = Theme.of(context);
+    final label = theme.textTheme.labelSmall;
     return Card(
-      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         dense: true,
-        leading: const Icon(Icons.build_outlined, size: 18),
-        title: Text(tool.name),
-        trailing: Text(status),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+        minTileHeight: 44,
+        leading: tool.status == ToolStatus.done
+            ? Icon(
+                Icons.check_rounded,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              )
+            : PulseGlyph(active: live),
+        title: Text(
+          tool.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        trailing: FocusSwitcher(
+          alignment: Alignment.centerRight,
+          child: Text(status, key: ValueKey(status), style: label),
+        ),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
         children: [
           Text('Arguments', style: label),
           SelectableText(
@@ -284,7 +318,7 @@ class _MessageImageState extends State<MessageImage> {
     final bytes = _bytes;
     if (bytes == null) return unavailable;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       child: Image.memory(
         bytes,
         width: 220,

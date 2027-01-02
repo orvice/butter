@@ -243,6 +243,17 @@ Delivery rules: the SSE parser accepts arbitrary UTF-8 chunking, LF/CRLF/CR, mul
 
 Scope notes: tool-role results only answer client-declared frontend tools, and this App declares none, so a run request carries exactly one user message. An Agent's icon is the only remote image that chat fetches. Its address is part of the Agent's configuration, never text that a model wrote; it has to be an absolute `https` address (`http` in debug builds), and the request carries no token, Workspace or cookie. As in Web, the host of that address sees the device's IP address. While it loads, when it fails and when there is none, the initial of the name shows.
 
+### How Chat looks and moves
+
+Chat has its own look (`chat_theme.dart`, light and dark), which every Chat page, panel and dialog is wrapped in; cards, forms and Markdown take it from there. Surfaces are neutral. Amber means that something is going on, and red that something failed.
+
+- **Conversation:** what the user sent is in a quiet bubble on the right. A reply has none: the Agent's icon and name, then the words over the whole width.
+- **Composer (`composer.dart`):** one card with the text, its images, what the thread is doing (`chatActivity`: "Thinking…", "Using search_docs…", "Writing…", "Stopping…") and one button that changes between Send and Stop. There is no other progress indicator.
+- **Notice (`notice_card.dart`):** why a run ended or what it waits for, above the composer. It is given what it says, because while it fades out the controller has already moved on. A long error scrolls inside it.
+- **Motion (`chat_motion.dart`):** what changes does so in place, out of and back into focus, in 160 ms (`FocusSwitcher`); a new message rises once (`Entrance`); a choice opens over the blurred page (`showFocusPanel`). With the system's "reduce motion" none of these animate. Use these parts for new things in Chat, and never `AnimatedSize` with a duration of zero, which Flutter does not allow.
+
+Tests have to let a change finish (300 ms) before they tap what it brings: until then both states are in the tree.
+
 ## A2UI result cards and Human Input (#462)
 
 Native **butter-basic-v1** / A2UI v0.9.1: read-only Result Cards and server-built Human Input forms. Negotiation is declared only after client validation (`forwardedProps.butterA2UI`). Cards are not links or HTML; form buttons only submit through `butter.submitForm`.
