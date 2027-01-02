@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   QuotaAdminService,
   type QuotaLimitSchema,
@@ -33,8 +33,9 @@ const toProto = (
   }))
 
 /** What the selected workspace uses of each limit. */
-export function useWorkspaceUsage(workspaceId: string) {
+export function useWorkspaceUsage(workspaceId: string, meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: [...QUOTAS_KEY, 'workspace', workspaceId],
     staleTime: 0, // people come here to see what their last change did
     queryFn: async () => (await client.getWorkspaceUsage({})).usage,

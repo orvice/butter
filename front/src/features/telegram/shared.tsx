@@ -2,7 +2,7 @@ import {
   TelegramCredentialState,
   type TelegramDestination,
 } from '@/gen/agents/v1/telegram_pb'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/butter/primitives'
 import { CREDENTIAL_STATE_LABELS } from './labels'
 
 /**
@@ -24,12 +24,16 @@ export function AddressLabel({ destination }: { destination: TelegramDestination
 }
 
 export function CredentialStateBadge({ state }: { state: TelegramCredentialState }) {
-  const label = CREDENTIAL_STATE_LABELS[state] ?? 'Unknown'
-  const variant =
+  const status =
     state === TelegramCredentialState.VALID
-      ? 'bg-success-muted text-success-foreground'
+      ? 'success'
       : state === TelegramCredentialState.INVALID
-        ? 'bg-destructive/10 text-destructive'
-        : 'bg-muted text-muted-foreground'
-  return <Badge className={variant}>{label}</Badge>
+        ? 'failed'
+        : 'never'
+  return (
+    <StatusBadge
+      status={status}
+      label={CREDENTIAL_STATE_LABELS[state] ?? 'Unknown'}
+    />
+  )
 }

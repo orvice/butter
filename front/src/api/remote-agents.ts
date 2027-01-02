@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import {
   RemoteAgentProtocol,
@@ -125,8 +125,8 @@ async function getRemoteAgentStatus(id: string): Promise<{ status: RemoteAgentSt
   return { status: statusFromProto(res.status) };
 }
 
-export function useRemoteAgents() {
-  return useQuery({ queryKey: ["remote-agents"], queryFn: listRemoteAgents });
+export function useRemoteAgents(meta?: QueryMeta) {
+  return useQuery({ meta, queryKey: ["remote-agents"], queryFn: listRemoteAgents });
 }
 
 export function useRemoteAgent(id: string) {

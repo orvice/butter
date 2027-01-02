@@ -14,8 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDot,
-  Clock3,
-  LoaderCircle,
   RefreshCw,
   RotateCcw,
   XCircle,
@@ -24,7 +22,6 @@ import { toast } from 'sonner'
 import { useAgentOperations, useRetryAgentOperation } from '@/api/agents'
 import { cn } from '@/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -37,6 +34,7 @@ import {
 } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { StatusBadge, type RunStatus } from '@/components/butter/primitives'
 
 type StatusFilter = 'all' | 'pending' | 'running' | 'succeeded' | 'failed'
 
@@ -78,74 +76,35 @@ function shortID(value: string): string {
   return `${value.slice(0, 8)}…${value.slice(-6)}`
 }
 
+const OPERATION_STATUS: Record<
+  AgentOperationStatus,
+  { label: string; status: RunStatus }
+> = {
+  [AgentOperationStatus.UNSPECIFIED]: { label: 'Unknown', status: 'never' },
+  [AgentOperationStatus.PENDING]: { label: 'Pending', status: 'never' },
+  [AgentOperationStatus.RUNNING]: { label: 'Running', status: 'running' },
+  [AgentOperationStatus.SUCCEEDED]: { label: 'Succeeded', status: 'success' },
+  [AgentOperationStatus.FAILED]: { label: 'Failed', status: 'failed' },
+}
+
 function OperationStatusBadge({ status }: { status: AgentOperationStatus }) {
-  const config = {
-    [AgentOperationStatus.UNSPECIFIED]: {
-      label: 'Unknown',
-      icon: CircleDot,
-      className: 'border-border bg-muted text-muted-foreground',
-    },
-    [AgentOperationStatus.PENDING]: {
-      label: 'Pending',
-      icon: Clock3,
-      className:
-        'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    },
-    [AgentOperationStatus.RUNNING]: {
-      label: 'Running',
-      icon: LoaderCircle,
-      className:
-        'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-    },
-    [AgentOperationStatus.SUCCEEDED]: {
-      label: 'Succeeded',
-      icon: CheckCircle2,
-      className:
-        'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    },
-    [AgentOperationStatus.FAILED]: {
-      label: 'Failed',
-      icon: XCircle,
-      className: 'border-destructive/35 bg-destructive/10 text-destructive',
-    },
-  }[status]
-  const Icon = config.icon
-  return (
-    <Badge variant='outline' className={config.className}>
-      <Icon
-        className={cn(
-          status === AgentOperationStatus.RUNNING && 'motion-safe:animate-spin'
-        )}
-      />
-      {config.label}
-    </Badge>
-  )
+  return <StatusBadge {...OPERATION_STATUS[status]} />
 }
 
 function StepStatusIcon({ status }: { status: AgentOperationStepStatus }) {
   if (status === AgentOperationStepStatus.SUCCEEDED) {
     return (
-      <CheckCircle2
-        className='size-4 text-emerald-600 dark:text-emerald-400'
-        aria-label='Succeeded'
-      />
+      <CheckCircle2 className='size-4 text-success' aria-label='Succeeded' />
     )
   }
   if (status === AgentOperationStepStatus.FAILED) {
-    return <XCircle className='size-4 text-destructive' aria-label='Failed' />
+    return <XCircle className='size-4 text-danger' aria-label='Failed' />
   }
-  if (status === AgentOperationStepStatus.PENDING) {
-    return (
-      <Clock3
-        className='size-4 text-amber-600 dark:text-amber-400'
-        aria-label='Pending'
-      />
-    )
-  }
+  const pending = status === AgentOperationStepStatus.PENDING
   return (
     <CircleDot
       className='size-4 text-muted-foreground'
-      aria-label='Not started'
+      aria-label={pending ? 'Pending' : 'Not started'}
     />
   )
 }

@@ -2,7 +2,6 @@ import type { LinkProps } from '@tanstack/react-router'
 import {
   Bell,
   BellRing,
-  Blocks,
   Box,
   Brain,
   Building2,
@@ -16,6 +15,7 @@ import {
   ListTodo,
   ListTree,
   LogIn,
+  Palette,
   PanelsTopLeft,
   Plane,
   Satellite,
@@ -24,6 +24,7 @@ import {
   Server,
   ShieldCheck,
   SquareKanban,
+  UserRound,
   Users,
   Workflow,
   type LucideIcon,
@@ -40,22 +41,13 @@ export type ManageItem = {
 
 export type ManageSection = {
   title: string
-  description: string
   items: ManageItem[]
 }
 
-export const CONNECTION_SECTIONS: ManageSection[] = [
+const SECTIONS: ManageSection[] = [
   {
-    title: 'Tools and data',
-    description:
-      'Connect external capabilities and control how agents access them.',
+    title: 'Tools',
     items: [
-      {
-        title: 'Integrations',
-        description: 'Monitor MCP tools and remote agent connections.',
-        to: '/integrations',
-        icon: Blocks,
-      },
       {
         title: 'MCP Servers',
         description:
@@ -77,6 +69,12 @@ export const CONNECTION_SECTIONS: ManageSection[] = [
         icon: ScrollText,
       },
       {
+        title: 'Remote Agents',
+        description: 'Register A2A and daemon-backed remote agents.',
+        to: '/remote-agents',
+        icon: Satellite,
+      },
+      {
         title: 'Work Station connections',
         description:
           'Choose the GitHub, GitLab, Linear and Plane work this workspace can read.',
@@ -93,8 +91,6 @@ export const CONNECTION_SECTIONS: ManageSection[] = [
   },
   {
     title: 'Messaging',
-    description:
-      'Configure inbound channels and outbound notification targets.',
     items: [
       {
         title: 'Telegram',
@@ -132,13 +128,8 @@ export const CONNECTION_SECTIONS: ManageSection[] = [
       },
     ],
   },
-]
-
-export const MODEL_SECTIONS: ManageSection[] = [
   {
-    title: 'Models and execution',
-    description:
-      'Configure model access and the runtimes that execute agent work.',
+    title: 'Models and runtime',
     items: [
       {
         title: 'Model Providers',
@@ -154,12 +145,6 @@ export const MODEL_SECTIONS: ManageSection[] = [
         icon: Layers,
       },
       {
-        title: 'Remote Agents',
-        description: 'Register A2A and daemon-backed remote agents.',
-        to: '/remote-agents',
-        icon: Satellite,
-      },
-      {
         title: 'ButterBoxes',
         description: 'Register agent VMs that host pi coding-agent sessions.',
         to: '/butterboxes',
@@ -171,20 +156,12 @@ export const MODEL_SECTIONS: ManageSection[] = [
         to: '/daemons',
         icon: Cpu,
       },
-      {
-        title: 'Sessions',
-        description: 'Browse and inspect agent execution history.',
-        to: '/sessions',
-        icon: ListTree,
-      },
     ],
   },
 ]
 
-export const WORKSPACE_SECTION: ManageSection = {
-  title: 'Workspace and access',
-  description:
-    'Manage workspace membership, shared infrastructure, and access.',
+const WORKSPACE_SECTION: ManageSection = {
+  title: 'Workspace',
   items: [
     {
       title: 'Workspaces',
@@ -206,6 +183,12 @@ export const WORKSPACE_SECTION: ManageSection = {
       icon: Gauge,
     },
     {
+      title: 'Sessions',
+      description: 'Browse and inspect agent execution history.',
+      to: '/sessions',
+      icon: ListTree,
+    },
+    {
       title: 'Agent operations',
       description: 'See agents being deleted and restored, and retry them.',
       to: '/operations',
@@ -220,7 +203,7 @@ export const WORKSPACE_SECTION: ManageSection = {
   ],
 }
 
-export const ADMIN_ITEMS: ManageItem[] = [
+const ADMIN_ITEMS: ManageItem[] = [
   {
     title: 'Users',
     description: 'Manage dashboard accounts and global access.',
@@ -261,3 +244,28 @@ export const ADMIN_ITEMS: ManageItem[] = [
     icon: Gauge,
   },
 ]
+
+const YOUR_ITEMS: ManageItem[] = [
+  {
+    title: 'Profile',
+    description: 'Update your name and avatar.',
+    to: '/profile',
+    icon: UserRound,
+  },
+  {
+    title: 'Preferences',
+    description: 'Theme, font and layout on this device.',
+    to: '/settings',
+    icon: Palette,
+  },
+]
+
+/** What the user can get to. Only global admins administer the deployment. */
+export function manageSections(isAdmin: boolean): ManageSection[] {
+  return [
+    ...SECTIONS,
+    WORKSPACE_SECTION,
+    { title: 'You', items: YOUR_ITEMS },
+    ...(isAdmin ? [{ title: 'Administration', items: ADMIN_ITEMS }] : []),
+  ]
+}

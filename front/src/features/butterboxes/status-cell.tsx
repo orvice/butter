@@ -1,5 +1,5 @@
 import { useButterBoxStatus } from '@/api/butterboxes'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge, StatusPending } from '@/components/butter/primitives'
 
 /**
  * Reachability badge for one ButterBox. Unreachable is data, not an
@@ -7,28 +7,15 @@ import { Badge } from '@/components/ui/badge'
  */
 export function BoxStatusBadge({ id }: { id: string }) {
   const { data, isLoading } = useButterBoxStatus(id)
-  if (isLoading || !data)
-    return (
-      <Badge variant='outline' className='text-xs'>
-        …
-      </Badge>
-    )
-  if (data.reachable) {
-    return (
-      <Badge className='bg-success-muted text-success-foreground'>
-        <span className='h-1.5 w-1.5 rounded-full bg-current' />
-        Reachable
-      </Badge>
-    )
-  }
-  return (
-    <Badge
-      className='bg-danger-muted text-danger-foreground'
+  if (isLoading || !data) return <StatusPending />
+  return data.reachable ? (
+    <StatusBadge status='success' label='Reachable' />
+  ) : (
+    <StatusBadge
+      status='failed'
+      label='Unreachable'
       title={data.error || undefined}
-    >
-      <span className='h-1.5 w-1.5 rounded-full bg-current' />
-      Unreachable
-    </Badge>
+    />
   )
 }
 

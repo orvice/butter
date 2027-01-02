@@ -3,10 +3,11 @@ import { Navigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { UserPlus, LockKeyhole, Ban, CheckCircle2 } from "lucide-react";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
+import { StatusBadge } from "@/components/butter/primitives";
 import { DataTable, type Column } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -156,9 +157,9 @@ export function UserListPage() {
       header: "Status",
       cell: (u) =>
         u.disabled ? (
-          <Badge className="bg-danger-muted text-danger-foreground">Disabled</Badge>
+          <StatusBadge status="disabled" />
         ) : (
-          <Badge className="bg-success-muted text-success-foreground">Active</Badge>
+          <StatusBadge status="success" label="Active" />
         ),
     },
     {
@@ -199,15 +200,7 @@ export function UserListPage() {
         }
       />
       <PageScroll>
-        <Card>
-          <CardHeader>
-            <CardTitle>Dashboard Users</CardTitle>
-            <CardDescription>Accounts that can sign in to this dashboard.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DataTable columns={columns} data={users} isLoading={isLoading} emptyMessage="No users found." />
-          </CardContent>
-        </Card>
+        <DataTable columns={columns} data={users} isLoading={isLoading} emptyMessage="No users found." />
       </PageScroll>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

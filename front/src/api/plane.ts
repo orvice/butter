@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   PlaneAdminService,
   PlaneAppService,
@@ -149,8 +149,9 @@ export function useUpdatePlaneSettings() {
 
 // --- Plane Apps -------------------------------------------------------------
 
-export function usePlaneApps() {
+export function usePlaneApps(meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: PLANE_APPS_KEY,
     queryFn: async (): Promise<PlaneApp[]> => {
       const res = await appClient.listPlaneApps({})

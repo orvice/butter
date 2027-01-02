@@ -20,7 +20,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import {
   Cloud,
-  KeyRound,
   Pencil,
   Plus,
   Radio,
@@ -451,10 +450,7 @@ function AuthBadge({ server }: { server: MCPServer }) {
   const type = authTypeFromServer(server);
   if (type === "MCP_SERVER_AUTH_TYPE_OAUTH2") {
     return (
-      <Badge className="bg-success-muted text-success-foreground">
-        <KeyRound className="mr-1 h-3 w-3" />
-        OAuth 2.0
-      </Badge>
+      <Badge variant="outline">OAuth 2.0</Badge>
     );
   }
   return <span className="text-sm text-muted-foreground">None</span>;

@@ -48,12 +48,16 @@ export function DataTable<T>({ columns, data, isLoading, emptyMessage = "No data
     return <EmptyState title={emptyMessage} description={emptyDescription} action={emptyAction} />;
   }
 
+  const [lead, ...rest] = columns;
+  // What can be done with a row comes last.
+  const actions = rest.find((col) => !col.header || col.header === "Actions");
+  const facts = rest.filter((col) => col !== actions);
   return (
-    <div className="rounded-[0.6rem] border border-transparent bg-card shadow-card">
-      <div className="hidden overflow-x-auto lg:block">
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="hidden lg:block">
         <Table className="min-w-full whitespace-nowrap">
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               {columns.map((col) => (
                 <TableHead key={col.header}>{col.header}</TableHead>
               ))}
@@ -63,22 +67,31 @@ export function DataTable<T>({ columns, data, isLoading, emptyMessage = "No data
             {data.map((row, i) => (
               <TableRow key={i}>
                 {columns.map((col) => (
-                  <TableCell key={col.header}>
-                    {renderCell(row, col)}
-                  </TableCell>
+                  <TableCell key={col.header}>{renderCell(row, col)}</TableCell>
                 ))}
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+      {/* On a narrow screen each row is a block: what it is, then the rest of
+          it with its names on the left. */}
       <div className="divide-y lg:hidden">
         {data.map((row, i) => (
-          <div key={i} className="space-y-3 p-4">
-            {columns.map((col) => (
-              <div key={col.header} className="grid gap-1 text-sm">
-                <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{col.header}</div>
-                <div className="min-w-0 break-words text-card-foreground">{renderCell(row, col)}</div>
+          <div key={i} className="space-y-2.5 p-4">
+            <div className="flex items-start justify-between gap-3">
+              {lead && (
+                <div className="min-w-0 flex-1 text-sm break-words">{renderCell(row, lead)}</div>
+              )}
+              {actions && <div className="shrink-0">{renderCell(row, actions)}</div>}
+            </div>
+            {facts.map((col) => (
+              <div
+                key={col.header}
+                className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-3 text-sm"
+              >
+                <div className="text-xs text-muted-foreground">{col.header}</div>
+                <div className="min-w-0 break-words">{renderCell(row, col)}</div>
               </div>
             ))}
           </div>

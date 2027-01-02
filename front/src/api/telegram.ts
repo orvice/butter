@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   TelegramAdminService,
   TelegramProcessingService,
@@ -58,8 +58,9 @@ export function useUpdateTelegramSettings() {
 
 // --- Channels ---------------------------------------------------------------
 
-export function useTelegramChannels() {
+export function useTelegramChannels(meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: CHANNELS_KEY,
     queryFn: async (): Promise<TelegramChannel[]> => {
       const res = await channelClient.listTelegramChannels({})

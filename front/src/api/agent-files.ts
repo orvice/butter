@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import {
   AgentFileService,
@@ -128,8 +128,8 @@ async function searchAgentFiles(
   return { results: res.results.map(searchResultFromProto) };
 }
 
-export function useAgentFileSpaces() {
-  return useQuery({ queryKey: ["agent-file-spaces"], queryFn: listAgentFileSpaces });
+export function useAgentFileSpaces(meta?: QueryMeta) {
+  return useQuery({ meta, queryKey: ["agent-file-spaces"], queryFn: listAgentFileSpaces });
 }
 
 export function useCreateAgentFileSpace() {

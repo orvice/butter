@@ -38,7 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import type { DaemonRuntime, DaemonStatus, DaemonTaskInFlight } from "@/types/api";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
-import { AlertCircle, Cpu, MemoryStick, Activity, X, Terminal, Router, Copy, KeyRound, Plus, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { AlertCircle, Cpu, Activity, X, Router, Copy, KeyRound, Plus, MoreVertical, Pencil, Trash2 } from "lucide-react";
 
 const DAEMON_URL = `${window.location.hostname || "localhost"}:9090`;
 
@@ -119,6 +119,18 @@ function DaemonStateBadge({ state }: { state?: DaemonStatus["state"] }) {
     label: "Unknown",
   };
   return <StatusBadge status={meta.status} label={meta.label} />;
+}
+
+function Figure({ name, value, detail }: { name: string; value: string | number; detail?: string }) {
+  return (
+    <div className="px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{name}</dt>
+      <dd className="mt-0.5 flex items-baseline gap-2">
+        <span className="text-xl font-semibold tabular-nums">{value}</span>
+        {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+      </dd>
+    </div>
+  );
 }
 
 export function DaemonListPage() {
@@ -401,70 +413,40 @@ export function DaemonListPage() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 border-b bg-muted/30 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Router className="h-4 w-4 text-muted-foreground" />
-            Daemon Runtimes
-          </CardTitle>
-          <Button className="w-full sm:w-auto" onClick={openCreateRuntime}>
-            <Plus className="mr-2 h-4 w-4" />
+      <section>
+        <div className="mb-2.5 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold">Daemon Runtimes</h2>
+          <Button size="sm" onClick={openCreateRuntime}>
+            <Plus className="size-4" />
             Add Runtime
           </Button>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={runtimeCols}
-            data={runtimes}
-            isLoading={loadingRuntimes}
-            emptyMessage="No daemon runtimes configured."
-          />
-        </CardContent>
-      </Card>
+        </div>
+        <DataTable
+          columns={runtimeCols}
+          data={runtimes}
+          isLoading={loadingRuntimes}
+          emptyMessage="No daemon runtimes configured."
+        />
+      </section>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground">Active Daemons</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {onlineCount}
-              <span className="text-base text-muted-foreground"> / {daemons.length}</span>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground"><Activity className="h-4 w-4" /> Active Tasks</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold">{tasks.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground"><Cpu className="h-4 w-4" /> Router CPU</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{(diag?.cpu_percent ?? 0).toFixed(1)}%</div>
-            <p className="text-xs text-muted-foreground">{diag?.goroutines ?? 0} goroutines</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground"><MemoryStick className="h-4 w-4" /> Router Memory</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{fmtBytes(diag?.memory_used_bytes)}</div>
-          </CardContent>
-        </Card>
-      </div>
+      <dl className="grid overflow-hidden rounded-xl border bg-card max-xl:[&>*:nth-child(even)]:border-s max-xl:[&>*:nth-child(n+3)]:border-t grid-cols-2 xl:grid-cols-4 xl:divide-x">
+        <Figure name="Active Daemons" value={onlineCount} detail={`of ${daemons.length}`} />
+        <Figure name="Active Tasks" value={tasks.length} />
+        <Figure
+          name="Router CPU"
+          value={`${(diag?.cpu_percent ?? 0).toFixed(1)}%`}
+          detail={`${diag?.goroutines ?? 0} goroutines`}
+        />
+        <Figure name="Router Memory" value={fmtBytes(diag?.memory_used_bytes)} />
+      </dl>
+
+      <section>
+        <h2 className="mb-2.5 text-sm font-semibold">Connected Daemons</h2>
+        <DataTable columns={daemonCols} data={daemons} isLoading={loadingDaemons} emptyMessage="No daemons connected." />
+      </section>
 
       <Card>
-        <CardHeader className="border-b bg-muted/30 pb-4">
-          <CardTitle className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-muted-foreground" />
-            Connected Daemons
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable columns={daemonCols} data={daemons} isLoading={loadingDaemons} emptyMessage="No daemons connected." />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="border-b bg-muted/30 pb-4">
+        <CardHeader className="border-b pb-4">
           <CardTitle className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-muted-foreground" />
             Active Tasks

@@ -9,7 +9,6 @@ import { useMCPServers } from '@/api/mcp-servers'
 import { useWorkspaceMembers } from '@/api/workspaces'
 import { useWorkspace } from '@/hooks/use-workspace'
 import { useCanManageWorkspace } from '@/hooks/use-workspace-role'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { StatusBadge, type RunStatus } from '@/components/butter/primitives'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type Column } from '@/components/data-table'
 import { LoadError } from '@/components/load-error'
@@ -25,19 +25,10 @@ import { effectiveGrants, keyStatus, type KeyStatus } from './grants'
 import { CreateKeyDialog, EditKeyDialog } from './key-dialogs'
 import { gatewayLogLink, gatewayURL } from './links'
 
-const STATUS: Record<KeyStatus, { label: string; className: string }> = {
-  active: {
-    label: 'Active',
-    className: 'bg-success-muted text-success-foreground',
-  },
-  expired: {
-    label: 'Expired',
-    className: 'bg-warning-muted text-warning-foreground',
-  },
-  revoked: {
-    label: 'Revoked',
-    className: 'bg-danger-muted text-danger-foreground',
-  },
+const STATUS: Record<KeyStatus, { label: string; status: RunStatus }> = {
+  active: { label: 'Active', status: 'success' },
+  expired: { label: 'Expired', status: 'disabled' },
+  revoked: { label: 'Revoked', status: 'disabled' },
 }
 
 type OpenDialog =
@@ -113,10 +104,7 @@ export function GatewayKeysPage() {
     },
     {
       header: 'Status',
-      cell: (key) => {
-        const { label, className } = STATUS[keyStatus(key)]
-        return <Badge className={className}>{label}</Badge>
-      },
+      cell: (key) => <StatusBadge {...STATUS[keyStatus(key)]} />,
     },
   ]
   if (canManage) {

@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { SettingsAppearance } from '@/features/settings/appearance'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Every preference is on one page, at /settings.
 export const Route = createFileRoute('/_authenticated/settings/appearance')({
-  component: SettingsAppearance,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings', replace: true })
+  },
 })

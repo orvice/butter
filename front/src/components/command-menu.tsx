@@ -13,12 +13,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
-import {
-  ADMIN_ITEMS,
-  CONNECTION_SECTIONS,
-  MODEL_SECTIONS,
-  WORKSPACE_SECTION,
-} from '@/features/manage/items'
+import { manageSections } from '@/features/manage/items'
 import { sidebarData } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
 
@@ -27,12 +22,7 @@ export function CommandMenu() {
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
   const { isAdmin } = useAuth()
-  const manage = [
-    ...CONNECTION_SECTIONS,
-    ...MODEL_SECTIONS,
-    WORKSPACE_SECTION,
-    ...(isAdmin ? [{ title: 'Administration', items: ADMIN_ITEMS }] : []),
-  ]
+  const manage = manageSections(isAdmin)
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {

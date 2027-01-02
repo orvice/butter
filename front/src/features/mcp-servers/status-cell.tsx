@@ -1,31 +1,23 @@
 import { useMCPServerStatus } from '@/api/mcp-servers'
 import type { MCPServerState } from '@/types/api'
-import { Badge } from '@/components/ui/badge'
+import {
+  StatusBadge,
+  StatusPending,
+  type RunStatus,
+} from '@/components/butter/primitives'
 
-const PALETTE: Record<MCPServerState, { cls: string; label: string }> = {
-  STATE_UNSPECIFIED: { cls: 'bg-muted text-muted-foreground', label: 'Unknown' },
-  STATE_CONFIGURED: { cls: 'bg-muted text-muted-foreground', label: 'Configured' },
-  STATE_CONNECTED: { cls: 'bg-success-muted text-success-foreground', label: 'Connected' },
-  STATE_DISCONNECTED: { cls: 'bg-danger-muted text-danger-foreground', label: 'Disconnected' },
-  STATE_ERROR: { cls: 'bg-danger-muted text-danger-foreground', label: 'Error' },
+const STATES: Record<MCPServerState, { status: RunStatus; label: string }> = {
+  STATE_UNSPECIFIED: { status: 'never', label: 'Unknown' },
+  STATE_CONFIGURED: { status: 'never', label: 'Configured' },
+  STATE_CONNECTED: { status: 'success', label: 'Connected' },
+  STATE_DISCONNECTED: { status: 'failed', label: 'Disconnected' },
+  STATE_ERROR: { status: 'failed', label: 'Error' },
 }
 
 export function ServerStatusBadge({ id }: { id: string }) {
   const { data, isLoading } = useMCPServerStatus(id)
-  if (isLoading || !data)
-    return (
-      <Badge variant='outline' className='text-xs'>
-        …
-      </Badge>
-    )
-  const state = (data.status.state ?? 'STATE_UNSPECIFIED') as MCPServerState
-  const p = PALETTE[state]
-  return (
-    <Badge className={p.cls}>
-      <span className='h-1.5 w-1.5 rounded-full bg-current' />
-      {p.label}
-    </Badge>
-  )
+  if (isLoading || !data) return <StatusPending />
+  return <StatusBadge {...STATES[data.status.state ?? 'STATE_UNSPECIFIED']} />
 }
 
 export function ServerStatusInline({ id }: { id: string }) {

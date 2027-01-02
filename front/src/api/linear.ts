@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   LinearAdminService,
   LinearAppService,
@@ -55,8 +55,9 @@ export function useUpdateLinearSettings() {
 
 // --- Linear Apps --------------------------------------------------------------
 
-export function useLinearApps() {
+export function useLinearApps(meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: LINEAR_APPS_KEY,
     queryFn: async (): Promise<LinearApp[]> => {
       const res = await appClient.listLinearApps({})

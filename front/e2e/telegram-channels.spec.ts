@@ -97,7 +97,7 @@ test('lists registered bots with their pinned identity', async ({ page }) => {
 
   await page.goto('/telegram-channels')
 
-  const card = page.getByTestId('telegram-channel-ops-bot')
+  const card = page.getByRole('row').filter({ hasText: 'Ops bot' })
   await expect(card).toContainText('Ops bot')
   await expect(card).toContainText('@opsbot')
   await expect(card).toContainText('111111')

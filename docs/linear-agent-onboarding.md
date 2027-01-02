@@ -39,7 +39,7 @@ Linear 接入没有 `connected` / `healthy` 这种总状态。Dashboard 和引�
 
 ## 2. 前置条件
 
-1. **Public base URL**：全局管理员在 Manage → Workspace → Administration →
+1. **Public base URL**：全局管理员在 Manage → Administration →
    Public endpoints 填写（所有平台共用；Linear 用另一个地址时，填 Linear 卡片）。必须是
    `https` 且不带路径；仅本地开发允许
    `http://localhost`。每个 App 的 callback / webhook URL 都由它和不可变 App ID 派生，

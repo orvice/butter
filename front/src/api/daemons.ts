@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { WORKSPACE_KEY } from "@/lib/constants";
@@ -190,9 +190,10 @@ export function useDaemons() {
   });
 }
 
-export function useDaemonRuntimes() {
+export function useDaemonRuntimes(meta?: QueryMeta) {
   const workspaceId = localStorage.getItem(WORKSPACE_KEY);
   return useQuery({
+    meta,
     queryKey: ["daemon-runtimes", workspaceId],
     queryFn: listDaemonRuntimes,
     enabled: !!workspaceId,

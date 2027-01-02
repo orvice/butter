@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   ModelGroupMemberSchema,
   ModelGroupSchema,
@@ -86,8 +86,8 @@ async function deleteModelGroup(groupId: string): Promise<void> {
   await client.deleteModelGroup({ groupId })
 }
 
-export function useModelGroups() {
-  return useQuery({ queryKey: ['model-groups'], queryFn: listModelGroups })
+export function useModelGroups(meta?: QueryMeta) {
+  return useQuery({ meta, queryKey: ['model-groups'], queryFn: listModelGroups })
 }
 
 export function useModelGroup(groupId: string) {

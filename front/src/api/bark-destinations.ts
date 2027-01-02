@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   BarkDestinationSchema,
   BarkDestinationService,
@@ -11,8 +11,9 @@ const client = makeClient(BarkDestinationService)
 
 const KEY = ['bark-destinations'] as const
 
-export function useBarkDestinations() {
+export function useBarkDestinations(meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: KEY,
     queryFn: async (): Promise<BarkDestination[]> => {
       const res = await client.listBarkDestinations({})

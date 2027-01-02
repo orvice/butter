@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   MCPGatewayService,
   type MCPGatewayCallResult,
@@ -41,8 +41,9 @@ export interface MCPGatewayCallFilter {
 const toTimestamp = (time: string | undefined) =>
   time ? timestampFromDate(new Date(time)) : undefined
 
-export function useMCPGatewayKeys(workspaceId: string, enabled = true) {
+export function useMCPGatewayKeys(workspaceId: string, enabled = true, meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: [...KEYS_KEY, workspaceId],
     enabled,
     queryFn: async () => (await client.listMCPGatewayKeys({})).keys,

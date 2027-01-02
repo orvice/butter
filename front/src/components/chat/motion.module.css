@@ -104,7 +104,8 @@
   color: var(--success);
 }
 
-.signal:is([data-state='failed'], [data-state='done']) > span:nth-child(2) {
+.signal:is([data-state='failed'], [data-state='done'], [data-state='off'])
+  > span:nth-child(2) {
   background: currentColor;
 }
 
