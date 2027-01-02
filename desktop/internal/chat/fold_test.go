@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -235,7 +236,7 @@ func TestFollowingWhatIsShown(t *testing.T) {
 	messages := func(reply, more string) string {
 		return `{"messages":[{"id":"0","role":"user","content":"hi"},{"id":"1","role":"assistant","content":"ho"},{"id":"2","role":"user","content":"find it"}` + reply + `]` + more + `}`
 	}
-	tool := `,"toolCalls":[{"id":"c","function":{"name":"find","arguments":"{}"}}]},{"role":"tool","toolCallId":"c","content":"1"}`
+	tool := `,"toolCalls":[{"id":"c","function":{"name":"find","arguments":"{\"n\":1}"}}]},{"role":"tool","toolCallId":"c","content":"1"}`
 
 	// The same reply keeps its name and the order in which it came.
 	shown := sent.WithReply(fold(sent, started, delta("Before."), call("c", "find"), result("c", "1"), delta("After."), finished))
@@ -249,7 +250,7 @@ func TestFollowingWhatIsShown(t *testing.T) {
 		t.Errorf("read again:\n%s", names(got))
 	}
 	// Where the server has something else, it is right.
-	if got := read(t, messages(`,{"id":"3","role":"assistant","content":"Before.\n\nAfter all."`+tool, ""), noUI).Following(shown); names(got) != before+"turn r1: \"find it\"\nreply r1: \"Before.\\n\\nAfter all.\" find({})1:done" {
+	if got := read(t, messages(`,{"id":"3","role":"assistant","content":"Before.\n\nAfter all."`+tool, ""), noUI).Following(shown); names(got) != before+"turn r1: \"find it\"\nreply r1: \"Before.\\n\\nAfter all.\" find({\"n\":1})1:done" {
 		t.Errorf("another reply:\n%s", names(got))
 	}
 
@@ -257,7 +258,7 @@ func TestFollowingWhatIsShown(t *testing.T) {
 	shown = sent.WithReply(fold(sent, started, delta("Before."), call("c", "find"), result("c", "1"), delta("Afte"), `{"type":"RUN_ERROR","code":"stopped"}`))
 	stopped := `,"lastRun":{"status":"cancelled","input":"find it"}`
 	got = read(t, messages(`,{"id":"3","role":"assistant","content":"Before."`+tool, stopped), noUI).Following(shown)
-	want = before + "turn r1: \"find it\"\nreply r1: \"Before.\" find({})1:done\nunsaved reply r1: \"Afte\""
+	want = before + "turn r1: \"find it\"\nreply r1: \"Before.\" find({\"n\":1})1:done\nunsaved reply r1: \"Afte\""
 	for range 2 {
 		if names(got) != want || !got.Messages[4].Unsaved || got.LastRun == nil {
 			t.Fatalf("a reply that broke off:\n%s\nwant\n%s", names(got), want)
@@ -277,21 +278,147 @@ func TestFollowingWhatIsShown(t *testing.T) {
 	}
 }
 
+// How the server's texts are joined is no difference, and neither a reason to
+// say that something was not saved.
+func TestFollowingInDetail(t *testing.T) {
+	quote := func(s string) string { raw, _ := json.Marshal(s); return string(raw) }
+	result42 := func(text string) string {
+		return `{"id":"2","role":"assistant","content":` + quote(text) + `,"toolCalls":[{"id":"c","function":{"name":"find","arguments":"{}"}}]},{"role":"tool","toolCallId":"c","content":"42"}`
+	}
+	const failed, cancelled = `{"type":"RUN_ERROR","message":"boom"}`, `{"type":"RUN_ERROR","code":"stopped"}`
+	for name, tt := range map[string]struct {
+		live  []any
+		reply string // the server's, after the turn
+		last  string // the status of its last run
+		want  string
+	}{
+		"blank lines around a tool": {[]any{delta("Let me check.\n\n"), call("c", "find"), result("c", "42"), delta("\nIt is 42."), finished},
+			result42("Let me check.\n\n\n\n\nIt is 42."), "", `"Let me check." find({})42:done "It is 42."`},
+		"two agents in a row": {[]any{delta("First."), delta("Second."), finished},
+			`{"id":"2","role":"assistant","content":"First.\n\nSecond."}`, "", `"First.\n\nSecond."`},
+		"two agents, and the third fails": {[]any{delta("First."), delta("Second."), failed},
+			`{"id":"2","role":"assistant","content":"First.\n\nSecond."}`, "failed", `"First.\n\nSecond."`},
+		"and the third had begun": {[]any{delta("First."), delta("Second."), delta("Third par"), failed},
+			`{"id":"2","role":"assistant","content":"First.\n\nSecond."}`, "failed", `"First.\n\nSecond." | ? "Third par"`},
+		"agents at the same time": {[]any{delta("One"), delta("A"), delta(" two"), delta(" B"), failed},
+			`{"id":"2","role":"assistant","content":"One two\n\nA B"}`, "failed", `"One two\n\nA B"`},
+		"a result that came after the stream": {[]any{delta("Before."), call("c", "find")},
+			result42("Before."), "", `"Before." find({})42:done`},
+		"a call that was cut off": {[]any{delta("Before."), call("c", "pay"), cancelled},
+			`{"id":"2","role":"assistant","content":"Before."}`, "cancelled", `"Before." | ? pay({"n":1}):lost`},
+		"a card that failed": {[]any{call("u", "render_ui"), result("u", `{"error":"bad"}`), delta("Sorry."), finished},
+			`{"id":"2","role":"assistant","content":"Sorry."}`, "", `render_ui({"n":1}){"error":"bad"}:failed "Sorry."`},
+		"nothing was saved": {[]any{delta("Par"), failed}, "", "failed", `? "Par"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := Blank().WithTurn(Turn{RunID: "r1", Text: "go"})
+			shown := sent.WithReply(fold(sent, append([]any{started}, tt.live...)...))
+			history := `{"messages":[{"id":"1","role":"user","content":"go"}`
+			if tt.reply != "" {
+				history += "," + tt.reply
+			}
+			history += `]`
+			if tt.last != "" {
+				history += `,"lastRun":{"status":"` + tt.last + `","input":"go"}`
+			}
+			for range 3 { // as it is read again and again
+				shown = read(t, history+"}", noUI).Following(shown)
+				var got []string
+				for _, m := range shown.Messages[1:] {
+					line := outline(m)
+					if m.Unsaved {
+						line = "? " + line
+					}
+					got = append(got, line)
+				}
+				if s := strings.Join(got, " | "); s != tt.want {
+					t.Fatalf("got %s\nwant %s", s, tt.want)
+				}
+			}
+		})
+	}
+}
+
+// A run can end before the server stored what it was to answer.
+func TestATurnThatTheServerNeverStored(t *testing.T) {
+	old := read(t, `{"messages":[{"id":"0","role":"user","content":"hi"},{"id":"1","role":"assistant","content":"ho"}]}`, noUI)
+	after := func(input string) *Conversation {
+		return read(t, `{"messages":[{"id":"0","role":"user","content":"hi"},{"id":"1","role":"assistant","content":"ho"}],"lastRun":{"status":"cancelled","input":"`+input+`"}}`, noUI)
+	}
+	for _, text := range []string{"look", ""} {
+		sent := old.WithTurn(Turn{RunID: "r1", Text: text, Images: []Image{{MIMEType: "image/png", Data: png}}})
+		shown := sent.WithReply(fold(sent, started, state, `{"type":"RUN_ERROR","code":"stopped"}`))
+		for range 2 {
+			shown = after(text).Following(shown)
+			if got, ok := shown.Restorable(); len(shown.Messages) != 3 || !ok || got.Text != text || len(got.Images) != 1 {
+				t.Errorf("%q: %d messages, restores %+v", text, len(shown.Messages), got)
+			}
+		}
+		if next := shown.WithTurn(Turn{RunID: "r2", Text: "next"}); len(next.Messages) != 3 {
+			t.Errorf("%d messages after the next turn", len(next.Messages))
+		}
+	}
+	// The last run was of another turn.
+	sent := old.WithTurn(Turn{RunID: "r1", Text: "look"})
+	if got := after("else").Following(sent); len(got.Messages) != 2 {
+		t.Errorf("keeps %s", last(got))
+	}
+}
+
+// The same text again, from another client, is another turn.
+func TestARepeatedTurnIsAnother(t *testing.T) {
+	const first = `{"id":"2","role":"user","content":"continue"},{"id":"3","role":"assistant","content":"First answer"}`
+	shown := read(t, `{"messages":[`+first+`]}`, noUI)
+	got := read(t, `{"messages":[`+first+`,{"id":"4","role":"user","content":"continue"}],"lastRun":{"status":"failed","input":"continue"}}`, noUI).Following(shown)
+	names := ""
+	for _, m := range got.Messages {
+		names += m.Name() + " "
+	}
+	if names != "2 3 4 " {
+		t.Errorf("messages %s", names)
+	}
+}
+
+// The answer to one question is no message that could be sent again.
+func TestAnAnswerIsNotRestored(t *testing.T) {
+	old := read(t, `{"messages":[{"id":"0","role":"user","content":"hi"}],"interrupts":[{"id":"i","message":"Sure?"}]}`, noUI)
+	sent := old.WithTurn(Turn{RunID: "r1", Text: "yes", Answer: &Answer{QuestionID: "i"}})
+	shown := sent.WithReply(fold(sent, started, state, `{"type":"RUN_ERROR","message":"boom"}`))
+	if got, ok := shown.Restorable(); ok {
+		t.Errorf("restores %+v", got)
+	}
+	shown = read(t, `{"messages":[{"id":"0","role":"user","content":"hi"},{"id":"1","role":"user","content":"yes"}],"lastRun":{"status":"failed"}}`, noUI).Following(shown)
+	if got, ok := shown.Restorable(); ok || shown.Messages[1].Name() != "turn r1" {
+		t.Errorf("restores %+v", got)
+	}
+}
+
 // A turn whose fate is not known is found by what the server has now.
 func TestHas(t *testing.T) {
 	before := read(t, `{"messages":[{"id":"0","role":"user","content":"again"}]}`, noUI)
 	turn := Turn{RunID: "r", Text: " again "}
+	picture := Turn{RunID: "r", Images: []Image{{MIMEType: "image/png", Data: png}}}
+	one := `{"type":"image","source":{"type":"data","value":"` + base64.StdEncoding.EncodeToString(png) + `"}}`
+	failedBefore := read(t, `{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, noUI)
 	for name, tt := range map[string]struct {
 		messages string
+		turn     Turn
+		before   *Conversation
 		want     bool
 	}{
-		"nothing new":        {`{"messages":[{"id":"0","role":"user","content":"again"}]}`, false},
-		"the same text":      {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"}]}`, true},
-		"another":            {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"else"}]}`, false},
-		"failed early":       {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, true},
-		"failed, of another": {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"else"}}`, false},
+		"nothing new":             {`{"messages":[{"id":"0","role":"user","content":"again"}]}`, turn, before, false},
+		"the same text":           {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"}]}`, turn, before, true},
+		"another":                 {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"else"}]}`, turn, before, false},
+		"failed early":            {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, before, true},
+		"failed, of another":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"else"}}`, turn, before, false},
+		"had failed already":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, failedBefore, false},
+		"a picture":               {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `]}]}`, picture, before, true},
+		"two pictures":            {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `,` + one + `]}]}`, picture, before, false},
+		"a picture, no text":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":""}}`, picture, before, false},
+		"an answer, no text":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"yes"}}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, false},
+		"an answer that is there": {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"yes"}]}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, true},
 	} {
-		if got := read(t, tt.messages, noUI).Has(turn, before); got != tt.want {
+		if got := read(t, tt.messages, noUI).Has(tt.turn, tt.before); got != tt.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}

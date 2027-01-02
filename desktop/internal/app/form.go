@@ -43,14 +43,14 @@ func (v *conversation) viewAsk(title, question, id string) {
 		w.note.Set("")
 		if v.start(chat.Turn{RunID: uuid.New().String(), Text: text.Peek(), Answer: &chat.Answer{QuestionID: id}}) {
 			text.Set("")
+			v.focusComposer() // this field goes
 		}
 	}
 	ui.Column().Style(box, s.Gap(8)).Children(func() {
 		ui.Text(title).Style(s.FontWeight(s.Semibold))
 		ui.Text(question)
-		ui.TextArea(text).Lines(1, 6).Placeholder("写下回答").OnTextKey(sendKey(answer)).
-			ReadOnly(v.busy).
-			Label("回答："+clip(question, 80)).Style(s.MinHeight(0), s.Width(s.Fill))
+		w.words = ui.TextArea(text).Lines(1, 6).Placeholder("写下回答").OnTextKey(sendKey(answer)).ReadOnly(v.busy)
+		w.inputs[""] = w.words.Label("回答："+clip(question, 80)).Style(s.MinHeight(0), s.Width(s.Fill))
 		v.viewAnswerNote(w)
 		ui.Row().Children(func() {
 			ui.Button("回答").Label("提交回答：" + clip(question, 80)).Disabled(v.busy).OnClick(answer)
@@ -93,7 +93,7 @@ func (v *conversation) viewForm(sf *a2ui.Surface) {
 			ui.Text(f.Question)
 		}
 		for i := range f.Fields {
-			v.viewField(&f.Fields[i], w, submit)
+			w.inputs[f.Fields[i].Name] = v.viewField(&f.Fields[i], w, submit)
 		}
 		v.viewAnswerNote(w)
 		ui.Row().Children(func() {
@@ -103,7 +103,7 @@ func (v *conversation) viewForm(sf *a2ui.Surface) {
 	form.Disabled(v.busy).Role(ui.RoleForm).Label(title)
 }
 
-func (v *conversation) viewField(f *a2ui.Field, w *answer, submit func()) {
+func (v *conversation) viewField(f *a2ui.Field, w *answer, submit func()) (input ui.Element) {
 	value, problem := signalOf(w.values, f.Name), signalOf(w.errors, f.Name)
 	// What is corrected is not wrong any more.
 	onChange(value.Get, func(string) { problem.Set("") })
@@ -114,7 +114,7 @@ func (v *conversation) viewField(f *a2ui.Field, w *answer, submit func()) {
 	field := ui.Field(label, func() {
 		switch {
 		case f.Type == a2ui.FieldChoice && len(f.Options) <= 6:
-			ui.RadioGroup(func() {
+			input = ui.RadioGroup(func() {
 				for _, o := range f.Options {
 					ui.Radio(value, o.Value, o.Label)
 				}
@@ -130,16 +130,16 @@ func (v *conversation) viewField(f *a2ui.Field, w *answer, submit func()) {
 			for _, o := range f.Options {
 				values = append(values, o.Value)
 			}
-			ui.SelectNamed(value, values, func(v string) string {
+			input = ui.SelectNamed(value, values, func(v string) string {
 				if i := slices.IndexFunc(f.Options, func(o a2ui.Option) bool { return o.Value == v }); i >= 0 {
 					return f.Options[i].Label
 				}
 				return "请选择"
 			})
 		case f.MaxLength > 0 && f.MaxLength <= 200:
-			ui.TextInput(value).OnSubmit(submit)
+			input = ui.TextInput(value).OnSubmit(submit).Element
 		default:
-			ui.TextArea(value).Lines(2, 8).Style(s.MinHeight(0))
+			input = ui.TextArea(value).Lines(2, 8).Style(s.MinHeight(0))
 		}
 	})
 	field.Description(f.Hint)
@@ -153,6 +153,7 @@ func (v *conversation) viewField(f *a2ui.Field, w *answer, submit func()) {
 		}
 		return ""
 	})
+	return input
 }
 
 func fieldProblem(f *a2ui.Field, p a2ui.Problem, value string) string {
@@ -185,10 +186,13 @@ func (v *conversation) submit(sf *a2ui.Surface, w *answer) {
 	}
 	if wrong {
 		w.note.Set("请先修改标出的内容")
+		w.focus(&chat.Answer{Form: f})
 		return
 	}
 	w.note.Set("")
-	v.start(chat.Turn{RunID: uuid.New().String(), Answer: &chat.Answer{
+	if v.start(chat.Turn{RunID: uuid.New().String(), Answer: &chat.Answer{
 		QuestionID: f.InterruptID, SurfaceID: sf.ID, Form: f, Values: values,
-	}})
+	}}) {
+		v.focusComposer() // the form goes
+	}
 }

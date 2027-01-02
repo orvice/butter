@@ -286,7 +286,7 @@ func (a *App) signOut() {
 			}
 			a.closeChats()
 			clear(a.opened)
-			clear(a.drafts)
+			a.drafts = map[string]*draft{} // what still comes back is lost
 			a.settings.Set(false)
 			a.errText.Set("") // of a session that expired meanwhile
 			a.state.Set(account.State{Server: a.server.Peek()})

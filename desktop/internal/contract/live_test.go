@@ -134,7 +134,7 @@ func TestTalkToTheServer(t *testing.T) {
 	server := startServer(t)
 	l := newLine(t, server)
 	// in opens workspace ws over the line that can break.
-	in := func(ws string) (live.API, *seeder) {
+	in := func(t *testing.T, ws string) (live.API, *seeder) {
 		t.Helper()
 		m := account.New(credentials.NewMemory(), nil)
 		m.PreferWorkspace(ws)
@@ -151,15 +151,17 @@ func TestTalkToTheServer(t *testing.T) {
 		token, _ := m.Token()
 		return live.Client(chat.New(access)), newSeeder(t, server, token, ws)
 	}
-	api, s := in("chat")
-	start := func(api live.API, agent string) (*live.Session, *window, chat.Thread) {
+	api, s := in(t, "chat")
+	s.formAgent("approval")
+	release := s.boxAgent("slow")
+	start := func(t *testing.T, api live.API, agent string) (*live.Session, *window, chat.Thread) {
 		w, th := &window{t: t}, chat.Thread{ID: uuid.New().String(), AgentID: agent}
 		w.session = live.New(api, th, w)
 		t.Cleanup(w.session.Close)
 		return w.session, w, th
 	}
 	// reload is the conversation as another window reads it.
-	reload := func(th chat.Thread) *chat.Conversation {
+	reload := func(t *testing.T, th chat.Thread) *chat.Conversation {
 		t.Helper()
 		c, err := api.Read(t.Context(), th)
 		if err != nil {
@@ -169,14 +171,14 @@ func TestTalkToTheServer(t *testing.T) {
 	}
 
 	t.Run("a conversation with pictures", func(t *testing.T) {
-		session, w, th := start(api, "talker")
+		session, w, th := start(t, api, "talker")
 		pic, _ := base64.StdEncoding.DecodeString(pixel)
 		first := turn(" markdown, look ")
 		first.Images = []chat.Image{{MIMEType: "image/png", Data: pic}}
 		session.Send(first)
 		c := w.idle()
-		if len(c.Messages) != 2 || !c.Messages[1].Live || said(c) != said(reload(th)) {
-			t.Errorf("shows %q, the server has %q", said(c), said(reload(th)))
+		if len(c.Messages) != 2 || !c.Messages[1].Live || said(c) != said(reload(t, th)) {
+			t.Errorf("shows %q, the server has %q", said(c), said(reload(t, th)))
 		}
 		if got := kinds(c); got != "author user picture author markdown markdown markdown" {
 			t.Errorf("shows %s", got)
@@ -194,17 +196,16 @@ func TestTalkToTheServer(t *testing.T) {
 	})
 
 	t.Run("a card", func(t *testing.T) {
-		session, w, th := start(api, "talker")
+		session, w, th := start(t, api, "talker")
 		session.Send(turn(card))
 		c := w.idle()
-		if got := kinds(c); got != "author user author surface markdown" || got != kinds(reload(th)) {
-			t.Errorf("shows %s, and %s when it is read", got, kinds(reload(th)))
+		if got := kinds(c); got != "author user author surface markdown" || got != kinds(reload(t, th)) {
+			t.Errorf("shows %s, and %s when it is read", got, kinds(reload(t, th)))
 		}
 	})
 
 	t.Run("a form", func(t *testing.T) {
-		s.formAgent("approval")
-		session, w, th := start(api, "approval")
+		session, w, th := start(t, api, "approval")
 		session.Send(turn("write a post"))
 		c := w.idle()
 		sf := c.Messages[len(c.Messages)-1].Surfaces[0]
@@ -245,8 +246,8 @@ func TestTalkToTheServer(t *testing.T) {
 			return s.Phase == live.Idle && strings.Contains(said(s.Conversation), ">Deploy approval\nEnvironment: Production\nReason: now")
 		})
 		c = w.idle()
-		if said(c) != said(reload(th)) || strings.Contains(kinds(c), "surface") {
-			t.Errorf("shows %q (%s), the server has %q", said(c), kinds(c), said(reload(th)))
+		if said(c) != said(reload(t, th)) || strings.Contains(kinds(c), "surface") {
+			t.Errorf("shows %q (%s), the server has %q", said(c), kinds(c), said(reload(t, th)))
 		}
 		submit(sf.Form, map[string]string{"env": "prod"})
 		if e := refused(3); e.Code != "form_answered" {
@@ -255,7 +256,7 @@ func TestTalkToTheServer(t *testing.T) {
 	})
 
 	t.Run("an answer in words", func(t *testing.T) {
-		session, w, th := start(api, "approval")
+		session, w, th := start(t, api, "approval")
 		session.Send(turn("write a post"))
 		c := w.idle()
 		if q, ok := c.Oldest(); !ok || q.Text != "Deploy this draft?" {
@@ -265,8 +266,8 @@ func TestTalkToTheServer(t *testing.T) {
 		w.until("answered", func(s live.State, _ []error) bool {
 			return s.Phase == live.Idle && strings.Contains(said(s.Conversation), ">prod")
 		})
-		if c = w.idle(); said(c) != said(reload(th)) {
-			t.Errorf("shows %q, the server has %q", said(c), said(reload(th)))
+		if c = w.idle(); said(c) != said(reload(t, th)) {
+			t.Errorf("shows %q, the server has %q", said(c), said(reload(t, th)))
 		}
 		if _, ok := c.Oldest(); ok {
 			t.Error("still asks")
@@ -274,8 +275,7 @@ func TestTalkToTheServer(t *testing.T) {
 	})
 
 	t.Run("a broken line", func(t *testing.T) {
-		release := s.boxAgent("slow")
-		session, w, th := start(api, "slow")
+		session, w, th := start(t, api, "slow")
 		before := l.posts.Load()
 		session.Send(turn("take your time"))
 		follows := func(s live.State, _ []error) bool { return s.Phase == live.Replying }
@@ -310,8 +310,8 @@ func TestTalkToTheServer(t *testing.T) {
 		c = w.until("failed", func(s live.State, _ []error) bool {
 			return s.Phase == live.Idle && s.Conversation.LastRun != nil && !s.Conversation.LastRun.Stopped
 		}).Conversation
-		if c = w.idle(); said(c) != ">take your time | >once more" || said(reload(th)) != said(c) {
-			t.Errorf("shows %q, the server has %q", said(c), said(reload(th)))
+		if c = w.idle(); said(c) != ">take your time | >once more" || said(reload(t, th)) != said(c) {
+			t.Errorf("shows %q, the server has %q", said(c), said(reload(t, th)))
 		}
 		if n := l.posts.Load() - before; n != 2 {
 			t.Errorf("sent %d times", n)
@@ -327,8 +327,8 @@ func TestTalkToTheServer(t *testing.T) {
 	})
 
 	t.Run("no runs left", func(t *testing.T) {
-		spent, _ := in("quota-spent")
-		session, w, _ := start(spent, "spender")
+		spent, _ := in(t, "quota-spent")
+		session, w, _ := start(t, spent, "spender")
 		session.Send(turn("hi"))
 		w.until("returned", func(s live.State, r []error) bool { return len(r) == 1 && s.CanSend() })
 		s, r := w.now()

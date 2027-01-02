@@ -119,13 +119,13 @@ func (v *conversation) viewLastRun(row transcript.Row) {
 		if r.Input != "" {
 			ui.Textf("当时的消息：%s", clip(r.Input, 300)).Style(small)
 		}
-		if row.Restorable {
+		if row.Restorable && !v.gone.Peek() {
 			ui.Text("再次发送会重新运行 Agent，它对外部系统做过的操作可能会重复。").Style(fine)
 			ui.Row().Children(func() {
 				ui.Button("恢复输入").Tooltip("会替换输入框里现有的内容").OnClick(func() {
 					if turn, ok := v.shown.Restorable(); ok {
 						v.draft.restore(v.c.a, turn)
-						v.composer.Focus()
+						v.focusComposer()
 					}
 				})
 			})
@@ -294,7 +294,13 @@ func pictureHeight(data []byte) float32 {
 	return max(1, min(h, maxPictureHeight))
 }
 
+// decoding bounds how many pictures are decoded at the same time: a small
+// file can be a picture of hundreds of megabytes.
+var decoding = make(chan struct{}, 2)
+
 func decode(data []byte, side int) (img ui.ImageSource, err error) {
+	decoding <- struct{}{}
+	defer func() { <-decoding }()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("app: decode a picture: %v", r)

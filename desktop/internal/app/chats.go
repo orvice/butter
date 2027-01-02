@@ -32,6 +32,9 @@ type chats struct {
 	a      *App
 	access *account.Access
 	api    *chat.Client
+	// drafts are App.drafts of this session: after signing out they are
+	// others.
+	drafts map[string]*draft
 
 	threads  *ui.Signal[[]chat.Thread]
 	agents   *ui.Signal[[]chat.Agent]
@@ -51,7 +54,7 @@ type chats struct {
 
 func newChats(a *App, access *account.Access) *chats {
 	return &chats{
-		a: a, access: access, api: chat.New(access),
+		a: a, access: access, api: chat.New(access), drafts: a.drafts,
 		threads:  ui.NewSignalFunc(nil, slices.Equal[[]chat.Thread]),
 		agents:   ui.NewSignalFunc(nil, slices.Equal[[]chat.Agent]),
 		loading:  ui.NewSignal(false),
@@ -112,8 +115,16 @@ func (c *chats) list() {
 					c.selected.Set(c.a.opened[c.place()])
 				}
 			}
+			if d := c.drafts[c.draftKey("")]; d != nil && d.thread != nil && c.index(d.thread.ID) >= 0 {
+				// It has begun after all: its first turn had arrived.
+				c.drafts[c.draftKey(d.thread.ID)], d.thread = d, nil
+				delete(c.drafts, c.draftKey(""))
+			}
 			if v := c.open.Peek(); v != nil {
 				if i := c.index(v.thread.ID); i >= 0 {
+					if v.fresh.Peek() {
+						v.session.Refresh()
+					}
 					v.thread = threads[i]
 					v.title.Set(title(threads[i]))
 					v.agent.Set(agentLabel(threads[i]))
@@ -144,7 +155,7 @@ func (c *chats) show(id string) {
 		return
 	}
 	c.a.opened[c.place()] = id
-	c.openThis(c.newConversation(c.threads.Peek()[i], c.a.draft(c.draftKey(id)), false))
+	c.openThis(c.newConversation(c.threads.Peek()[i], c.draft(id), false))
 }
 
 // listed reports whether the conversation is in the list. A new one is not.
@@ -159,16 +170,75 @@ func (c *chats) openThis(v *conversation) {
 
 func (c *chats) draftKey(id string) string { return c.place() + " " + id }
 
+// draft returns what is written in conversation id, or in the next new one.
+func (c *chats) draft(id string) *draft {
+	key := c.draftKey(id)
+	d, ok := c.drafts[key]
+	if !ok {
+		d = newDraft()
+		c.drafts[key] = d
+	}
+	return d
+}
+
 // compose opens a conversation that has not begun, or goes back to it.
 func (c *chats) compose() {
 	if v := c.open.Peek(); v != nil && v.fresh.Peek() {
-		v.composer.Focus()
+		v.focusComposer()
 		return
 	}
-	t := chat.Thread{ID: uuid.New().String()}
-	c.openThis(c.newConversation(t, c.a.draft(c.draftKey("")), true))
-	c.open.Peek().choose(c.likely())
+	d := c.draft("")
+	if d.thread == nil {
+		d.thread = &chat.Thread{ID: uuid.New().String()}
+	}
+	v := c.newConversation(*d.thread, d, true)
+	c.openThis(v)
+	if v.thread.AgentID == "" {
+		v.choose(c.likely())
+	}
+	for _, r := range d.returned.Peek() {
+		if r.unknown && r.thread.ID == v.thread.ID {
+			v.session.Look(r.turn)
+		}
+	}
 	c.selected.Set("")
+}
+
+// sending is called with the first turn of a new conversation: its draft is
+// its own from now on, and the next conversation begins with another.
+func (c *chats) sending(v *conversation) {
+	if key := c.draftKey(""); c.drafts[key] == v.draft {
+		delete(c.drafts, key)
+	}
+	c.drafts[c.draftKey(v.thread.ID)] = v.draft
+}
+
+// notBegun returns the draft that takes a turn of v back. A conversation
+// that has not begun is not in the list, so its draft is that of the next
+// new one again, unless something is written there by now.
+func (c *chats) notBegun(v *conversation) *draft {
+	if !v.fresh.Peek() {
+		return v.draft
+	}
+	key := c.draftKey("")
+	if next := c.drafts[key]; next != nil && next != v.draft {
+		if open := c.open.Peek(); !next.empty() || open != nil && open.draft == next {
+			return next
+		}
+	}
+	t := v.thread
+	v.draft.thread = &t
+	delete(c.drafts, c.draftKey(v.thread.ID))
+	c.drafts[key] = v.draft
+	return v.draft
+}
+
+// refreshOther reads the conversation that is open if it is the one of v,
+// opened again meanwhile.
+func (c *chats) refreshOther(v *conversation) {
+	if open := c.open.Peek(); open != nil && open != v && open.thread.ID == v.thread.ID {
+		open.session.Refresh()
+	}
 }
 
 // likely is the agent that a new conversation is probably with: the one
@@ -184,18 +254,6 @@ func (c *chats) likely() string {
 		return agents[0].ID
 	}
 	return ""
-}
-
-// began is called once the server has a new conversation: its draft is its
-// own from now on.
-func (c *chats) began(v *conversation) {
-	if key := c.draftKey(""); c.a.drafts[key] == v.draft {
-		delete(c.a.drafts, key)
-	}
-	c.a.drafts[c.draftKey(v.thread.ID)] = v.draft
-	if c.open.Peek() == v {
-		c.a.opened[c.place()] = v.thread.ID
-	}
 }
 
 // shown is the list as the search field leaves it.
@@ -330,6 +388,8 @@ func (c *chats) viewList() {
 
 func agentLabel(t chat.Thread) string {
 	switch {
+	case t.AgentID == "": // not chosen yet
+		return ""
 	case t.AgentName == "":
 		return "Agent 已删除"
 	case t.AgentGone:

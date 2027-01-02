@@ -9,7 +9,8 @@ import (
 
 // In Chat the App has only these texts to tell which limit refused a run, so it
 // reads the resource and the numbers from them. Who changes one here has to change
-// mobile/lib/core/quota_errors.dart and its test, too.
+// mobile/lib/core/quota_errors.dart and its test, too, and the texts that the
+// macOS client reads in desktop/internal/app/draft.go.
 func TestTheAppCanReadWhichLimitRefusedARun(t *testing.T) {
 	for want, refusal := range map[string]quota.ExceededError{
 		"limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use": {

@@ -64,7 +64,7 @@ type Observer interface {
 	// Returned hands back a turn that did not run. why is a *Limit or a
 	// *chat.SendError, whose Unknown says that it may have run after all;
 	// sending it again under the same RunID is safe. It is also called
-	// after Close.
+	// after Close, as is Began.
 	Returned(turn chat.Turn, why error)
 	// Found takes back a Returned with Unknown: the turn had arrived.
 	Found(turn chat.Turn)
@@ -125,6 +125,8 @@ const (
 	stopLimit = 5 * time.Second
 	// readings is how often reading is tried before the failure is shown.
 	readings = 3
+	// admitLimit is how long a stream may take to say whether its run began.
+	admitLimit = 30 * time.Second
 	// busyTries is how often a turn is sent again that was refused because
 	// of a run that has ended.
 	busyTries = 5
@@ -156,6 +158,8 @@ type Session struct {
 	doubt *sent
 	// lost has the runs that the server cannot follow to their end.
 	lost map[string]bool
+	// stop calls off a Stop that is on its way.
+	stop context.CancelFunc
 	// task is what is being done.
 	task   *task
 	closed bool
@@ -164,8 +168,6 @@ type Session struct {
 type sent struct {
 	turn   chat.Turn
 	before *chat.Conversation
-	// began is whether the server has taken it.
-	began bool
 }
 
 var errBroken = errors.New("live: the stream broke off")
@@ -185,16 +187,32 @@ type task struct {
 
 // Open opens conversation t and reads it.
 func Open(api API, t chat.Thread, on Observer) *Session {
-	s := &Session{api: api, thread: t, on: on, lost: map[string]bool{}}
+	s := newSession(api, t, on)
 	s.Refresh()
 	return s
 }
 
+func newSession(api API, t chat.Thread, on Observer) *Session {
+	return &Session{api: api, thread: t, on: on, lost: map[string]bool{}, stop: func() {}}
+}
+
 // New opens a conversation that does not exist yet: the first turn makes it.
 func New(api API, t chat.Thread, on Observer) *Session {
-	s := &Session{api: api, thread: t, on: on, lost: map[string]bool{}, fresh: true, base: chat.Blank()}
+	s := newSession(api, t, on)
+	s.fresh, s.base = true, chat.Blank()
 	s.state.Conversation = s.base
 	return s
+}
+
+// Look looks for turn, which may have made this conversation, before the
+// user sends it again or another one.
+func (s *Session) Look(turn chat.Turn) {
+	s.mu.Lock()
+	if s.fresh && s.doubt == nil {
+		s.doubt = &sent{turn, s.base}
+	}
+	s.mu.Unlock()
+	s.Refresh()
 }
 
 // State returns the state as it is now.
@@ -211,7 +229,7 @@ func (s *Session) begin(fn func(*task)) {
 	}
 	ctx, end := context.WithCancel(context.Background())
 	t := &task{s: s, ctx: ctx, end: end, hurry: make(chan struct{}, 1), spent: map[string]bool{}}
-	s.task, s.state.Stopping, s.state.StopErr = t, false, nil
+	s.task = t
 	go func() {
 		defer end()
 		s.show()
@@ -219,17 +237,26 @@ func (s *Session) begin(fn func(*task)) {
 	}()
 }
 
+// over ends the run that went on, as far as the session is concerned. A
+// Stop names no run, so one that is late must not reach the next. The caller
+// holds mu.
+func (s *Session) over() {
+	s.stop()
+	s.runID, s.reply = "", nil
+	s.state.Stopping = false
+}
+
 // Refresh reads the conversation again, and attaches anew to the run that
 // goes on. It does nothing while a turn is being sent, nor in a
-// conversation that does not exist yet.
+// conversation that cannot exist yet.
 func (s *Session) Refresh() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.fresh || s.state.Phase == Sending {
+	if s.closed || s.fresh && s.doubt == nil || s.state.Phase == Sending {
 		return
 	}
 	s.state.Reading = true
-	s.begin(func(t *task) { t.follow(nil, nil) })
+	s.begin(func(t *task) { t.follow(nil) })
 }
 
 // Send sends turn. It reports false, and does nothing, if the conversation
@@ -240,10 +267,15 @@ func (s *Session) Send(turn chat.Turn) bool {
 	if s.closed || !s.state.CanSend() {
 		return false
 	}
-	before := s.state.Conversation
-	s.base, s.reply, s.doubt, s.runID = before.WithTurn(turn), nil, nil, turn.RunID
+	own := sent{turn, s.state.Conversation}
+	if d := s.doubt; d != nil && d.turn.RunID == turn.RunID {
+		own.before, own.turn.Doubtful = d.before, true
+	}
+	s.over()
+	s.base, s.doubt, s.runID = s.state.Conversation.WithTurn(turn), nil, turn.RunID
 	s.state = State{Conversation: s.base, Phase: Sending}
-	s.begin(func(t *task) { t.send(sent{turn: turn, before: before}) })
+	back := own.before
+	s.begin(func(t *task) { t.send(own, back) })
 	return true
 }
 
@@ -251,43 +283,51 @@ func (s *Session) Send(turn chat.Turn) bool {
 func (s *Session) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t := s.task
 	if s.closed || s.state.Stopping || (s.state.Phase != Replying && s.state.Phase != Waiting) {
 		return
 	}
 	s.state.Stopping, s.state.StopErr = true, nil
 	runID := s.runID
-	go func() {
+	ctx, end := context.WithCancel(context.Background())
+	s.stop = end
+	// change is for what the server answered, if that run still goes on.
+	change := func(fn func(*State)) {
+		s.mu.Lock()
+		if s.closed || s.runID != runID {
+			s.mu.Unlock()
+			return
+		}
+		fn(&s.state)
+		s.mu.Unlock()
 		s.show()
-		ok, err := s.api.Stop(context.Background(), s.thread)
+	}
+	go func() {
+		defer end()
+		s.show()
+		ok, err := s.api.Stop(ctx, s.thread)
 		if err != nil {
-			t.set(func(st *State) {
-				if s.runID == runID {
-					st.Stopping, st.StopErr = false, err
-				}
-			})
+			change(func(st *State) { st.Stopping, st.StopErr = false, err })
 			return
 		}
 		if ok {
 			// It ends by itself, which its stream says.
-			t.wake()
+			change(func(*State) { s.task.wake() })
 			select {
-			case <-t.ctx.Done():
+			case <-ctx.Done():
 				return
 			case <-time.After(stopLimit):
 			}
 		}
 		// It has ended already, or does not say so: reading tells.
-		t.set(func(st *State) {
-			if s.runID == runID && st.Phase == Replying && t.cut != nil {
+		change(func(st *State) {
+			t := s.task
+			if t.cut != nil {
 				t.spent[runID] = true
 				t.cut()
 			}
-			if !ok && s.runID == runID {
-				st.Stopping = false
-			}
+			st.Stopping = ok
+			t.wake()
 		})
-		t.wake()
 	}()
 }
 
@@ -350,31 +390,19 @@ func (t *task) pause(attempt int) (hurried bool) {
 
 // follow reads the conversation until no run goes on in it, and follows
 // the runs it finds. It begins with events, if there is a stream already,
-// which is that of the run that own started.
-func (t *task) follow(events Events, own *sent) {
+// which is that of a turn sent here.
+func (t *task) follow(events Events) {
 	s := t.s
+	own := events != nil
 	failures, attempt := 0, 0
 	settling := false // whether a run has just ended
 	for {
 		if events != nil {
-			var refused *Limit
-			refused, settling = t.play(events, own)
-			if refused != nil {
-				t.giveBack(*own, refused)
-			}
-			if refused != nil || own != nil && own.began {
-				own = nil
-			}
-			events, attempt = nil, 0
+			settling = t.play(events, own)
+			events, own, attempt = nil, false, 0
 		}
 		if t.ctx.Err() != nil {
 			return
-		}
-		s.mu.Lock()
-		nothing := s.fresh && s.state.Phase == Idle
-		s.mu.Unlock()
-		if nothing {
-			return // its first turn was refused
 		}
 		conv, err := s.api.Read(t.ctx, s.thread)
 		if t.ctx.Err() != nil {
@@ -386,16 +414,14 @@ func (t *task) follow(events Events, own *sent) {
 			t.set(func(st *State) {
 				again = passing(err) && (st.Phase != Idle || settling && failures < readings)
 				if !again {
-					st.Phase, st.Stopping, s.runID = Idle, false, ""
+					st.Phase = Idle
+					s.over()
 				}
 				if !again || failures >= readings {
 					st.Err, st.Reading = err, false
 				}
 			})
 			if !again {
-				if own != nil {
-					t.giveBack(*own, &chat.SendError{Unknown: true, Err: err})
-				}
 				return
 			}
 			if t.pause(attempt) {
@@ -406,15 +432,6 @@ func (t *task) follow(events Events, own *sent) {
 			continue
 		}
 		failures = 0
-		if own != nil {
-			// The stream broke off before it said whether the run began.
-			if arrived(conv, *own) {
-				t.accepted(own)
-			} else {
-				t.giveBack(*own, &chat.SendError{Unknown: true, Err: errBroken})
-			}
-			own = nil
-		}
 		if !t.read(conv) {
 			return
 		}
@@ -446,10 +463,11 @@ func (t *task) follow(events Events, own *sent) {
 func (t *task) read(conv *chat.Conversation) bool {
 	s := t.s
 	var found *sent
-	var ended, last = false, chat.Finished
+	var ended, began, last = false, false, chat.Finished
 	ok := t.set(func(st *State) {
 		if d := s.doubt; d != nil && arrived(conv, *d) {
 			s.doubt, found = nil, d
+			began, s.fresh = s.fresh, false
 		}
 		s.base = conv.Following(st.Conversation)
 		st.Conversation, st.Err, st.Reading = s.base, nil, false
@@ -462,11 +480,13 @@ func (t *task) read(conv *chat.Conversation) bool {
 					last = chat.Stopped
 				}
 			}
-			st.Phase, st.Stopping, st.StopErr, s.runID, s.reply = Idle, false, nil, "", nil
+			st.Phase, st.StopErr = Idle, nil
+			s.over()
 			return
 		}
 		if s.runID != conv.Running.RunID {
-			s.runID, s.reply, st.Stopping, st.StopErr = conv.Running.RunID, nil, false, nil
+			s.over()
+			s.runID, st.StopErr = conv.Running.RunID, nil
 		}
 		if s.reply != nil { // what was seen of it stays until there is more
 			st.Conversation = s.base.WithReply(s.reply)
@@ -475,6 +495,9 @@ func (t *task) read(conv *chat.Conversation) bool {
 			st.Phase = Waiting
 		}
 	})
+	if began {
+		s.on.Began(found.turn)
+	}
 	if found != nil {
 		s.on.Found(found.turn)
 	}
@@ -495,8 +518,8 @@ func passing(err error) bool {
 
 // play shows the run of events until it ends, and reports whether it did.
 // Otherwise the stream broke off, or is of another run than the one that
-// goes on, or the run was refused.
-func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
+// goes on. own is whether it is that of a turn sent here.
+func (t *task) play(events Events, own bool) (ended bool) {
 	s := t.s
 	type next struct {
 		chat.Event
@@ -514,7 +537,7 @@ func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
 	}) {
 		stop()
 		_ = events.Close()
-		return nil, false
+		return false
 	}
 	defer func() {
 		stop()
@@ -541,7 +564,7 @@ func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
 	// A reply is shown a few times a second, and less often if that takes
 	// long, as with a very long one.
 	wait := frame
-	if own == nil {
+	if !own {
 		wait = replay
 	}
 	var due <-chan time.Time
@@ -557,23 +580,23 @@ func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
 				st.Stopping = false
 			}
 		})
-		wait = min(max(frame, 4*time.Since(begin)), time.Second)
+		wait = min(max(frame, 4*time.Since(begin)), 5*time.Second)
 		return ok
 	}
 	for {
 		select {
 		case <-cut.Done():
-			return nil, false
+			return false
 		case <-due:
 			if !show() {
-				return nil, false
+				return false
 			}
 		case n := <-stream:
 			if n.err != nil {
 				if due != nil {
 					show()
 				}
-				return nil, false
+				return false
 			}
 			if n.Lost() {
 				s.mu.Lock()
@@ -582,14 +605,11 @@ func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
 				if due != nil {
 					show()
 				}
-				return nil, false
+				return false
 			}
 			fold.Apply(n.Event)
 			if fold.RunID() != runID {
-				return nil, false
-			}
-			if own != nil && !own.began && fold.Began() {
-				t.accepted(own)
+				return false
 			}
 			if !n.Ends() {
 				if due == nil {
@@ -598,16 +618,13 @@ func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
 				continue
 			}
 			end := fold.End()
-			switch {
-			case end == chat.Going, end == chat.Refused && own == nil:
-				return nil, false
-			case end == chat.Refused:
-				return &Limit{Text: fold.Reply().Error}, false
+			if end == chat.Going || end == chat.Refused {
+				return false
 			}
 			if !show() {
-				return nil, false
+				return false
 			}
-			if own != nil {
+			if own {
 				// The server takes the next turn once the stream is over.
 				limit := time.After(release)
 			drain:
@@ -624,59 +641,138 @@ func (t *task) play(events Events, own *sent) (refused *Limit, ended bool) {
 					}
 				}
 			}
-			if t.set(func(st *State) { st.Phase, s.runID, s.reply = Idle, "", nil }) {
+			if t.set(func(st *State) { st.Phase = Idle; s.over() }) {
 				s.on.Ended(end)
 			}
-			return nil, true
+			return true
 		}
 	}
 }
 
 // --- Sending ------------------------------------------------------------------
 
-// send sends a turn and follows its run. The turn goes on its way also when
-// the conversation is left meanwhile: the server drops a request whose
-// client is gone, and nobody would know.
-func (t *task) send(own sent) {
+// send sends a turn and follows its run; back is what is shown if it is not
+// taken. The turn goes on its way also when the conversation is left
+// meanwhile: the server drops a request whose client is gone, and nobody
+// would know.
+func (t *task) send(own sent, back *chat.Conversation) {
 	s := t.s
 	detached := context.WithoutCancel(t.ctx)
 	for attempt := 1; ; attempt++ {
 		events, err := s.api.Start(detached, s.thread, own.turn)
 		if err == nil {
+			events, err = admit(events)
+		}
+		if err == nil {
+			t.accepted(own)
 			if t.ctx.Err() != nil {
 				_ = events.Close()
 				return
 			}
-			t.follow(events, &own)
+			t.follow(events)
+			return
+		}
+		var limit *Limit
+		if errors.As(err, &limit) {
+			// The server asks first whether the turn ran already, so this
+			// one did not.
+			t.giveBack(own, back, limit)
+			t.reread()
 			return
 		}
 		var why *chat.SendError
 		if !errors.As(err, &why) {
 			why = &chat.SendError{Err: err}
 		}
-		switch {
-		case why.Ran(): // it was sent before, and did arrive
-			t.accepted(&own)
-			t.follow(nil, nil)
+		if why.Ran() {
+			// It was sent before, and did arrive. What is shown may have it
+			// already, so it is not shown once more until it is read.
+			t.set(func(st *State) { s.base, st.Conversation = back, back })
+			t.accepted(own)
+			t.follow(nil)
 			return
-		case why.Busy() && attempt < busyTries:
-			// A run that has ended holds the conversation a moment longer.
-			if conv, err := s.api.Read(detached, s.thread); err == nil && conv.Running == nil {
+		}
+		if why.Unknown {
+			time.Sleep(busyPause) // it may be at the server's door
+		}
+		if why.Unknown || why.Busy() {
+			conv, err := s.api.Read(detached, s.thread)
+			if err == nil && arrived(conv, own) {
+				t.accepted(own)
+				t.follow(nil)
+				return
+			}
+			if why.Busy() && err == nil && conv.Running == nil && attempt < busyTries {
+				// A run that has ended holds the conversation a moment longer.
 				time.Sleep(time.Duration(attempt) * busyPause)
 				continue
 			}
-		case why.Unknown:
-			time.Sleep(busyPause) // it may be at the server's door
-			if conv, err := s.api.Read(detached, s.thread); err == nil && arrived(conv, own) {
-				t.accepted(&own)
-				t.follow(nil, nil)
-				return
-			}
 		}
-		t.giveBack(own, why)
-		t.follow(nil, nil)
+		reachable := why.Unknown || why.Status != 0
+		if own.turn.Doubtful && !why.Unknown {
+			// That it was not taken now says nothing of the time before.
+			again := *why
+			again.Unknown = true
+			why = &again
+		}
+		t.giveBack(own, back, why)
+		if reachable { // else there is nothing to read either
+			t.reread()
+		}
 		return
 	}
+}
+
+// reread reads the conversation after a turn was not taken, unless there is
+// none.
+func (t *task) reread() {
+	t.s.mu.Lock()
+	nothing := t.s.fresh && t.s.doubt == nil
+	t.s.mu.Unlock()
+	if !nothing {
+		t.follow(nil)
+	}
+}
+
+// admit waits until the run of events has begun. It fails with a *Limit if
+// a quota refused it, and with an Unknown *chat.SendError if the stream does
+// not say.
+func admit(events Events) (Events, error) {
+	late := time.AfterFunc(admitLimit, func() { _ = events.Close() })
+	defer late.Stop()
+	fold := chat.Blank().NewFold()
+	var first []chat.Event
+	for {
+		e, err := events.Next()
+		if err != nil {
+			_ = events.Close()
+			return nil, &chat.SendError{Unknown: true, Err: errBroken}
+		}
+		first = append(first, e)
+		fold.Apply(e)
+		switch {
+		case fold.End() == chat.Refused:
+			_ = events.Close()
+			return nil, &Limit{Text: fold.Reply().Error}
+		case fold.Began(), e.Lost():
+			return &replayed{events, first}, nil
+		}
+	}
+}
+
+// replayed gives the events that were read already once more.
+type replayed struct {
+	Events
+	first []chat.Event
+}
+
+func (r *replayed) Next() (chat.Event, error) {
+	if len(r.first) > 0 {
+		e := r.first[0]
+		r.first = r.first[1:]
+		return e, nil
+	}
+	return r.Events.Next()
 }
 
 // arrived reports whether conv, read after a turn was sent, has it.
@@ -684,20 +780,21 @@ func arrived(conv *chat.Conversation, own sent) bool {
 	return conv.Running != nil && conv.Running.RunID == own.turn.RunID || conv.Has(own.turn, own.before)
 }
 
-func (t *task) accepted(own *sent) {
-	own.began = true
+func (t *task) accepted(own sent) {
 	t.s.mu.Lock()
 	t.s.fresh = false
 	t.s.mu.Unlock()
+	t.set(func(st *State) { st.Phase = Replying })
 	t.s.on.Began(own.turn)
 }
 
 // giveBack takes back a turn that did not run.
-func (t *task) giveBack(own sent, why error) {
+func (t *task) giveBack(own sent, back *chat.Conversation, why error) {
 	s := t.s
 	t.set(func(st *State) {
-		s.base, s.reply, s.runID = own.before, nil, ""
-		*st = State{Conversation: own.before}
+		s.over()
+		s.base = back
+		*st = State{Conversation: back}
 		var e *chat.SendError
 		if errors.As(why, &e) && e.Unknown {
 			s.doubt = &own

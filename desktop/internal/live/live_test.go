@@ -391,7 +391,7 @@ func TestSendAndFollow(t *testing.T) {
 		}
 		synctest.Wait()
 		sc.after(0, "sending: >a <b >hi")
-		sc.after(time.Millisecond, "replying: >a <b >hi")
+		sc.after(time.Millisecond, "sending: >a <b >hi") // it can still be refused
 		sc.heardOnly("")
 		w.send(started, state, says("He"))
 		sc.after(frame, "replying: >a <b >hi <He")
@@ -525,7 +525,7 @@ func TestAttachingIsNotPossible(t *testing.T) {
 func TestARunWhoseTurnIsMissing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sc := &scene{T: t, server: &server{t: t, history: has("", ">a")}}
-		s := &Session{api: unplaced{sc.server}, thread: thread, on: &sc.window, lost: map[string]bool{}}
+		s := newSession(unplaced{sc.server}, thread, &sc.window)
 		s.Refresh()
 		sc.after(500*time.Millisecond, "waiting: >a")
 		sc.asked("attach", 0)
@@ -609,6 +609,19 @@ func TestATurnThatIsNotTaken(t *testing.T) {
 		sc.after(5*time.Millisecond, "idle: >a")
 		sc.heardOnly("returned hi false, returned hi false")
 		sc.asked("start", 2)
+	})
+}
+
+// Without a connection there is nothing to read either, and no second error.
+func TestSendingWithoutAConnection(t *testing.T) {
+	scenario(t, has("", ">a"), func(sc *scene) {
+		sc.start = append(sc.start, fails(&chat.SendError{Err: network}))
+	}, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.set("", network)
+		sc.after(time.Second, "idle: >a")
+		sc.heardOnly("returned hi false")
+		sc.asked("read", 1)
 	})
 }
 
@@ -748,17 +761,165 @@ func TestLeaving(t *testing.T) {
 		sc.heardOnly("returned hi false")
 		sc.asked("start", 1)
 	})
+	// What the stream says about it counts as well.
+	for heard, events := range map[string][]string{
+		"began": {started, state}, "returned hi false": {started, refused}, "returned hi true": {started, "broken"},
+	} {
+		w := newWire(events...)
+		scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, w.open) }, func(sc *scene) {
+			sc.session.Send(hi("r"))
+			synctest.Wait()
+			sc.session.Close()
+			sc.after(time.Minute, "sending: >a >hi")
+			if sc.heardOnly(heard); !w.isClosed() {
+				t.Error("the stream is still open")
+			}
+		})
+	}
+	// A stream that says nothing does not stay open for ever.
 	w = newWire(started)
 	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, w.open) }, func(sc *scene) {
 		sc.session.Send(hi("r"))
-		synctest.Wait()
-		sc.session.Close()
-		time.Sleep(time.Second)
-		synctest.Wait()
-		if sc.heardOnly(""); !w.isClosed() {
+		sc.after(time.Minute, "idle: >a")
+		if sc.heardOnly("returned hi true"); !w.isClosed() {
 			t.Error("the stream is still open")
 		}
 	})
+}
+
+// A turn in doubt stays in doubt until the conversation or the server tells.
+func TestDoubt(t *testing.T) {
+	away := fails(&chat.SendError{Err: network})
+	// Sent again without a connection: it may still have arrived before.
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), away, fails(notNow)) }, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.set("", network)
+		sc.after(time.Second, "idle+error: >a")
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle+error: >a")
+		sc.heardOnly("returned hi true, returned hi true, returned hi true")
+		sc.set(has("", ">a", ">hi", "done"), nil)
+		sc.session.Refresh()
+		sc.after(time.Second, "idle: >a >hi <done")
+		sc.heardOnly("returned hi true, returned hi true, returned hi true, found hi")
+	})
+	// Also in a session that has not seen the first attempt.
+	again := hi("r")
+	again.Doubtful = true
+	limit := newWire(started, refused)
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, away, limit.open) }, func(sc *scene) {
+		sc.session.Send(again)
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(again) // a quota comes after the question whether it ran
+		sc.after(time.Second, "idle: >a")
+		sc.heardOnly("returned hi true, returned hi false")
+	})
+	// Sent again while it runs: the conversation is busy with that very turn.
+	run := newWire(started, state, says("Hello"))
+	scenario(t, has("", ">a"), func(sc *scene) {
+		sc.start, sc.attach = append(sc.start, fails(lost), fails(busy)), append(sc.attach, run.open)
+	}, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle: >a")
+		sc.set(has(running, ">a", ">hi"), nil)
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "replying: >a >hi <Hello")
+		sc.heardOnly("returned hi true, began")
+	})
+	// Sent again although it is there, and had failed.
+	const failed = `,"lastRun":{"status":"failed","error":"boom","input":"hi"}`
+	scenario(t, has(failed, ">a", ">hi"), func(sc *scene) { sc.start = append(sc.start, fails(ran)) }, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle: >a >hi !boom")
+	})
+	// Only the run names the turn, which is not stored yet.
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.set(has(running, ">a"), nil)
+		sc.after(900*time.Millisecond, "waiting: >a")
+		sc.heardOnly("began")
+	})
+}
+
+// The first turn of a conversation is looked for as well.
+func TestDoubtInANewConversation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sc := &scene{T: t, server: &server{t: t, err: network}}
+		sc.start = append(sc.start, fails(lost))
+		sc.session = New(sc.server, thread, &sc.window)
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle+error:")
+		sc.set(has(""), nil)
+		sc.session.Refresh()
+		sc.after(time.Second, "idle:")
+		sc.set(has("", ">hi", "done"), nil)
+		sc.session.Refresh()
+		sc.after(time.Second, "idle: >hi <done")
+		sc.heardOnly("returned hi true, began, found hi")
+		sc.session.Close()
+	})
+}
+
+// A Stop names no run, so it must not reach the one after.
+func TestALateStop(t *testing.T) {
+	first := newWire(started, state, says("x"))
+	var end error
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, first.open) }, func(sc *scene) {
+		sc.session.api = slowStop{sc.server, &end}
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "replying: >a >hi <x")
+		sc.session.Stop()
+		first.send(finished)
+		first.end()
+		sc.set(has("", ">a", ">hi", "x"), nil)
+		sc.after(time.Second, "idle: >a >hi <x")
+		if end == nil {
+			t.Error("the Stop is still on its way")
+		}
+	})
+	// A refresh in between does not hide that it failed.
+	second := newWire(started, state, says("x"))
+	scenario(t, has("", ">a"), func(sc *scene) {
+		sc.start, sc.attach = append(sc.start, second.open), append(sc.attach, none)
+	}, func(sc *scene) {
+		sc.stop = func() (bool, error) { time.Sleep(time.Second); return false, network }
+		sc.session.Send(hi("r"))
+		sc.after(100*time.Millisecond, "replying: >a >hi <x")
+		sc.set(has(running, ">a", ">hi"), nil)
+		sc.session.Stop()
+		sc.session.Refresh()
+		sc.after(500*time.Millisecond, "waiting+stopping: >a >hi <x")
+		sc.after(time.Second, "waiting+not stopped: >a >hi <x")
+	})
+}
+
+type slowStop struct {
+	*server
+	end *error
+}
+
+func (s slowStop) Stop(ctx context.Context, _ chat.Thread) (bool, error) {
+	select {
+	case <-ctx.Done():
+		*s.end = ctx.Err()
+		return false, ctx.Err()
+	case <-time.After(time.Minute):
+		return true, nil
+	}
+}
+
+// What can pass is waited out, whatever it is.
+func TestPollingGetsOverFailures(t *testing.T) {
+	for _, kind := range []authapi.Kind{authapi.KindNetwork, authapi.KindTimeout, authapi.KindUnavailable, authapi.KindServer} {
+		scenario(t, has(running, ">a"), nil, func(sc *scene) {
+			sc.set("", &authapi.Error{Kind: kind, Err: errors.New("x")})
+			sc.after(time.Minute, "waiting+error: >a")
+			sc.set(has("", ">a", "done"), nil)
+			sc.after(6*time.Second, "idle: >a <done")
+		})
+	}
 }
 
 // Refreshing during a run attaches anew, as after the Mac slept.

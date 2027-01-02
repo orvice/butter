@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
@@ -430,4 +432,57 @@ func TestAttachWithoutARun(t *testing.T) {
 			t.Errorf("%d: %v, %v", status, s, err)
 		}
 	}
+}
+
+// A body that breaks off is the network's fault, also over HTTP/2.
+func TestAnAnswerThatBreaksOff(t *testing.T) {
+	for _, h2 := range []bool{false, true} {
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"messages":[`)
+			_ = http.NewResponseController(w).Flush()
+			panic(http.ErrAbortHandler)
+		}))
+		srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+		srv.EnableHTTP2 = h2
+		srv.StartTLS()
+		t.Cleanup(srv.Close)
+		_, err := New(tlsAccess{fakeAccess{srv.URL + "/api"}, srv.Client()}).Read(t.Context(), thread)
+		if !authapi.Is(err, authapi.KindNetwork) {
+			t.Errorf("HTTP/2 %v: %v is of kind %v", h2, err, authapi.KindOf(err))
+		}
+	}
+}
+
+type tlsAccess struct {
+	fakeAccess
+	http *http.Client
+}
+
+func (a tlsAccess) Do(r *http.Request) (*http.Response, error) { return a.http.Do(r) }
+
+// A silent connection is dead; the heartbeats of a quiet run keep it.
+func TestAStreamThatFallsSilent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r, w := io.Pipe()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		context.AfterFunc(ctx, func() { _ = r.CloseWithError(ctx.Err()) }) // as the transport does
+		s := newStream(&http.Response{Body: r}, cancel)
+		defer s.Close()
+		go func() {
+			for range 10 {
+				time.Sleep(streamIdle - time.Second)
+				_, _ = io.WriteString(w, ": heartbeat\n\n")
+			}
+			_, _ = io.WriteString(w, "data: {\"type\":\"X\"}\n\n")
+		}()
+		if e, err := s.Next(); err != nil || e.Type != "X" {
+			t.Errorf("heartbeats did not keep it: %v", err)
+		}
+		begin := time.Now()
+		if _, err := s.Next(); err == nil || time.Since(begin) != streamIdle {
+			t.Errorf("ended after %v with %v", time.Since(begin), err)
+		}
+	})
 }

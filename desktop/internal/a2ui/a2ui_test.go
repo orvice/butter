@@ -92,10 +92,12 @@ func TestABrokenSurfaceStaysAlone(t *testing.T) {
 		"contains itself":   surface("x", `[{"id":"root","component":"Card","child":"root"}]`, ""),
 		"too deep":          surface("x", deep+`]`, ""),
 		"too many":          surface("x", wide+`,{"id":"c12","component":"Text","text":"x"}]`, ""),
-		"another version":   strings.ReplaceAll(surface("x", `[{"id":"root","component":"Text","text":"a"}]`, ""), "v0.9.1", "v2"),
-		"bad envelopes":     `{"surfaceId":"x","fallback":"as text","envelopes":[1]}`,
-		"bad shape":         `{"surfaceId":"x","fallback":"as text","envelopes":{}}`,
-		"nothing at all":    `{"surfaceId":"x","fallback":"as text"}`,
+		"too much text": surface("x", `[{"id":"root","component":"Column","children":[`+strings.Repeat(`"t",`, 99)+`"t"]},{"id":"t","component":"Text","text":{"path":"/"}}]`,
+			`{"a":"`+strings.Repeat("x", 20000)+`"}`),
+		"another version": strings.ReplaceAll(surface("x", `[{"id":"root","component":"Text","text":"a"}]`, ""), "v0.9.1", "v2"),
+		"bad envelopes":   `{"surfaceId":"x","fallback":"as text","envelopes":[1]}`,
+		"bad shape":       `{"surfaceId":"x","fallback":"as text","envelopes":{}}`,
+		"nothing at all":  `{"surfaceId":"x","fallback":"as text"}`,
 	}
 	good := surface("good", `[{"id":"root","component":"Text","text":"fine"}]`, "")
 	for name, bad := range broken {

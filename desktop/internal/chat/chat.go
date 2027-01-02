@@ -237,7 +237,12 @@ func (c *Client) getJSON(ctx context.Context, t Thread, resource string, limit i
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
-		return nil, authapi.Classify(resource, err)
+		// The answer broke off. HTTP/2 has errors of its own for that,
+		// which do not tell that they are of the network.
+		if err = authapi.Classify(resource, err); authapi.Is(err, authapi.KindNotButter) {
+			err = &authapi.Error{Kind: authapi.KindNetwork, Op: resource, Err: err}
+		}
+		return nil, err
 	}
 	if int64(len(raw)) > limit {
 		return nil, &authapi.Error{Kind: authapi.KindUnknown, Op: resource, Err: fmt.Errorf("the answer has more than %d bytes", limit)}

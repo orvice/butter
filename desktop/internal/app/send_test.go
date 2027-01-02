@@ -21,6 +21,7 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 
 	"go.orx.me/apps/butter/desktop/internal/chat"
 	"go.orx.me/apps/butter/desktop/internal/credentials"
@@ -37,7 +38,19 @@ type run struct {
 
 func refuses(status int, body string) *run { return &run{status: status, body: body} }
 
-func newRun() *run { return &run{events: make(chan string, 1000)} }
+func newRun() *run {
+	r := &run{events: make(chan string, 1000)}
+	r.events <- `{"type":"STATE_SNAPSHOT","snapshot":{}}`
+	return r
+}
+
+// limited is a run that a quota refuses.
+func limited(text string) *run {
+	r := &run{events: make(chan string, 1)}
+	r.events <- fmt.Sprintf(`{"type":"RUN_ERROR","code":"quota_exceeded","message":%q}`, text)
+	close(r.events)
+	return r
+}
 
 func (r *run) say(text string) {
 	r.events <- fmt.Sprintf(`{"type":"TEXT_MESSAGE_CONTENT","delta":%q}`, text)
@@ -62,7 +75,9 @@ func (s *server) post(w http.ResponseWriter, req *http.Request) {
 	r := s.runs[0]
 	s.runs = s.runs[1:]
 	gate := s.turnGate
+	s.open++
 	s.mu.Unlock()
+	defer s.set(func() { s.open-- })
 	if gate != nil {
 		<-gate
 	}
@@ -88,6 +103,13 @@ func (s *server) post(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
+// streams is how many turns are being answered.
+func (s *server) streams() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.open
+}
+
 // bodies are the turns that were sent, without the IDs made for them.
 func (s *server) bodies() []string {
 	s.mu.Lock()
@@ -98,8 +120,6 @@ func (s *server) bodies() []string {
 	}
 	return out
 }
-
-const snapshot = `{"type":"STATE_SNAPSHOT","snapshot":{}}`
 
 // plan opens the conversation Plan, which has messages, on a server that
 // answers with runs.
@@ -150,7 +170,6 @@ func TestSendAMessage(t *testing.T) {
 		t.Errorf("the composer still has %q", w.composer())
 	}
 	w.Key(0, ui.KeyEnter) // nothing to send
-	r.events <- snapshot
 	r.say("first ")
 	w.until("first")
 	before := w.Stats().Made
@@ -205,9 +224,7 @@ func TestReturnWhileComposing(t *testing.T) {
 }
 
 func TestATurnComesBack(t *testing.T) {
-	quota := newRun()
-	quota.events <- `{"type":"RUN_ERROR","code":"quota_exceeded","message":"limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use"}`
-	close(quota.events)
+	quota := limited("limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use")
 	srv, w := plan(t, said("hello", "hi"), refuses(503, `{"error":"session lock unavailable"}`), quota)
 	w.write("keep me")
 	w.until("没有发送：服务器暂时不可用，请稍后重试")
@@ -266,7 +283,6 @@ func TestATurnThatMayHaveArrived(t *testing.T) {
 		t.Error("it could be sent as another one by accident")
 	}
 	w.click("再发一次")
-	again.events <- snapshot
 	again.say("fine")
 	w.until("fine")
 	w.gone("服务器没有确认")
@@ -283,7 +299,6 @@ func TestStopTheRun(t *testing.T) {
 	srv, w := plan(t, said("hello", "hi"), r)
 	srv.set(func() { srv.stop = http.StatusServiceUnavailable })
 	w.write("go on")
-	r.events <- snapshot
 	r.say("half a sen")
 	w.until("half a sen")
 	w.Key(ui.Cmd, ui.KeyPeriod)
@@ -301,7 +316,9 @@ func TestStopTheRun(t *testing.T) {
 	w.gone("正在停止", "没能停止")
 	w.click("恢复输入")
 	w.Frame()
-	if w.composer() != "go on" {
+	w.Type("!")
+	w.Frame()
+	if w.composer() != "go on!" {
 		t.Errorf("the composer has %q", w.composer())
 	}
 }
@@ -356,8 +373,10 @@ func TestFillInAForm(t *testing.T) {
 	w.click("提交")
 	w.until("Deploy\nEnv: Prod\nWhy: now x")
 	w.gone("Env（必填）") // it is answered
-	w.want("Sure?")   // and the other is not
-	done.events <- snapshot
+	if !w.Focused("消息") {
+		t.Error("nothing has the focus")
+	}
+	w.want("Sure?") // and the other is not
 	done.say("deployed")
 	w.until("deployed")
 	got := srv.bodies()
@@ -368,9 +387,7 @@ func TestFillInAForm(t *testing.T) {
 
 // A form that is refused is there again with what was filled in.
 func TestARefusedFormKeepsItsValues(t *testing.T) {
-	quota := newRun()
-	quota.events <- `{"type":"RUN_ERROR","code":"quota_exceeded","message":"limit reached: at most 9 agent runs in 24 hours per workspace, and 9 are in use"}`
-	close(quota.events)
+	quota := limited("limit reached: at most 9 agent runs in 24 hours per workspace, and 9 are in use")
 	srv, w := formWindow(t, quota)
 	w.click("Dev")
 	w.click("Why")
@@ -393,7 +410,6 @@ func TestAnswerAQuestion(t *testing.T) {
 	w.typeInto("回答：Sure?", "yes")
 	w.Key(0, ui.KeyEnter)
 	w.until("yes")
-	first.events <- snapshot
 	srv.set(func() {
 		srv.messages["Plan"] = strings.Replace(formHistory, `{"id":"i1","message":"Sure?"},`, "", 1)
 	})
@@ -461,7 +477,6 @@ func TestStartANewConversation(t *testing.T) {
 		srv.threads, srv.titles[id] = []string{id}, ""
 		srv.messages[id] = said("hello there", "welcome")
 	})
-	r.events <- snapshot
 	r.say("welcome")
 	w.until("welcome", "未命名对话")
 	r.end()
@@ -472,13 +487,19 @@ func TestStartANewConversation(t *testing.T) {
 	w.until("Greetings")
 	w.want("welcome")
 
-	// The next one begins empty.
+	// The next one begins empty, and what is written stays here.
+	w.typeInto("消息", "for greetings")
 	w.click("新对话")
 	w.Frame()
 	w.want("选择一个 Agent，然后写下第一条消息")
 	w.gone("welcome")
 	if w.composer() != "" {
 		t.Errorf("it begins with %q", w.composer())
+	}
+	w.click("Greetings")
+	w.until("welcome")
+	if w.composer() != "for greetings" {
+		t.Errorf("Greetings has %q", w.composer())
 	}
 }
 
@@ -562,6 +583,378 @@ func TestATurnComesBackToWhereItWasWritten(t *testing.T) {
 	w.until("plan text", "没有发送")
 	if w.composer() != "for plan" {
 		t.Errorf("Plan has %q", w.composer())
+	}
+}
+
+// open2 signs in to a server with the conversations Plan and Notes, and
+// opens Plan.
+func open2(t *testing.T, runs ...*run) (*server, *window) {
+	t.Helper()
+	srv := serve(t)
+	srv.threads, srv.runs = []string{"Plan", "Notes"}, runs
+	srv.messages["Plan"], srv.messages["Notes"] = said("p", "plan text"), said("n", "notes text")
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.until("plan text")
+	return srv, w
+}
+
+func (w *window) conversation() *conversation { return w.app.chats.Peek().open.Peek() }
+
+// threadOf is the conversation of turn i.
+func (s *server) threadOf(i int) (thread, run, agent string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var in struct{ ThreadID, RunID string }
+	_ = json.Unmarshal([]byte(s.posted[i]), &in)
+	return in.ThreadID, in.RunID, ""
+}
+
+// The server knows a turn that is sent again by its conversation.
+func TestANewConversationInDoubt(t *testing.T) {
+	again := newRun()
+	srv, w := open2(t, refuses(502, "<html>"), again)
+	w.Key(ui.Cmd, ui.KeyN)
+	w.until("选择一个 Agent，然后写下第一条消息")
+	w.write("pay the bill")
+	w.until("服务器没有确认这条消息")
+	w.click("Plan")
+	w.until("plan text")
+	w.gone("服务器没有确认")
+	w.click("新对话")
+	w.until("服务器没有确认这条消息", "pay the bill")
+	if info, _ := w.AccessNamed("Agent"); !info.Disabled {
+		t.Error("another agent can be chosen")
+	}
+	w.untilThat("read", func() bool { return !w.conversation().loading.Peek() })
+	w.click("再发一次")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 2 })
+	again.say("paid")
+	w.until("paid")
+	thread1, run1, _ := srv.threadOf(0)
+	if thread2, run2, _ := srv.threadOf(1); thread1 != thread2 || run1 != run2 {
+		t.Errorf("sent to %s as %s, and again to %s as %s", thread1, run1, thread2, run2)
+	}
+}
+
+// Its first turn had arrived: the list has the conversation, and so has the
+// window.
+func TestANewConversationThatHadBegun(t *testing.T) {
+	srv, w := open2(t, refuses(502, "<html>"))
+	w.Key(ui.Cmd, ui.KeyN)
+	w.until("选择一个 Agent，然后写下第一条消息")
+	w.write("pay the bill")
+	w.until("服务器没有确认这条消息")
+	id, _, _ := srv.threadOf(0)
+	srv.set(func() {
+		srv.threads, srv.titles[id] = append(srv.threads, id), "Bills"
+		srv.messages[id] = said("pay the bill", "paid")
+	})
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("Bills", "paid")
+	w.rest()
+	w.gone("服务器没有确认", "选择一个 Agent，然后写下第一条消息")
+}
+
+// Two new conversations do not share what is written.
+func TestASecondNewConversation(t *testing.T) {
+	r := newRun()
+	srv, w := open2(t)
+	release := srv.holdTurns(t, r)
+	srv.set(func() { srv.agents = []*agentsv1.Agent{{AgentId: "bee", Name: "Bee"}} })
+	w.Key(ui.Cmd, ui.KeyR)
+	w.rest()
+	w.Key(ui.Cmd, ui.KeyN)
+	w.Frame()
+	w.conversation().choose("bee")
+	w.typeInto("消息", "for the bee")
+	w.click("Plan")
+	w.until("plan text")
+	w.Key(ui.Cmd, ui.KeyN)
+	w.Frame()
+	if v := w.conversation(); v.thread.AgentID != "bee" || w.composer() != "for the bee" {
+		t.Errorf("%q is for %s", w.composer(), v.thread.AgentID)
+	}
+	w.conversation().choose("helper")
+	w.typeInto("消息", "first")
+	w.Key(0, ui.KeyEnter)
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.click("Plan")
+	w.until("plan text")
+	w.Key(ui.Cmd, ui.KeyN)
+	w.Frame()
+	w.typeInto("消息", "second")
+	lists := srv.requests("ListSessions")
+	release()
+	w.untilThat("listed", func() bool { return srv.requests("ListSessions") > lists })
+	w.rest()
+	if w.composer() != "second" {
+		t.Errorf("the second one has %q", w.composer())
+	}
+}
+
+// A quota refuses in the stream, when the conversation may be left already.
+func TestARefusalAfterLeaving(t *testing.T) {
+	srv, w := open2(t)
+	release := srv.holdTurns(t, limited("limit reached: something"))
+	w.write("for plan")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.click("Notes")
+	w.until("notes text")
+	release()
+	w.rest()
+	w.click("Plan")
+	w.until("plan text", "没有开始：已达到使用上限")
+	if w.composer() != "for plan" {
+		t.Errorf("the composer has %q", w.composer())
+	}
+}
+
+// There and back while a turn is on its way: the window catches up.
+func TestBackBeforeTheAnswer(t *testing.T) {
+	srv, w := open2(t)
+	release := srv.holdTurns(t, newRun())
+	w.write("go on")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.click("Notes")
+	w.until("notes text")
+	w.click("Plan")
+	w.until("plan text")
+	w.gone("go on")
+	srv.set(func() { srv.messages["Plan"] = said("p", "plan text", "go on", "gone on") })
+	release()
+	w.until("go on", "gone on")
+}
+
+// Leaving a reply ends its stream, and nothing more of it is asked for.
+func TestLeavingEndsTheStream(t *testing.T) {
+	r := newRun()
+	srv, w := open2(t, r)
+	w.write("go on")
+	r.say("some")
+	w.until("some")
+	if srv.streams() != 1 {
+		t.Fatalf("%d streams", srv.streams())
+	}
+	w.click("Notes")
+	w.until("notes text")
+	w.untilThat("closed", func() bool { return srv.streams() == 0 })
+	w.gone("some", "停止")
+	if srv.requests("/stop") != 0 {
+		t.Error("it was stopped")
+	}
+}
+
+// What came back goes only when the user says so.
+func TestTurnsThatCameBackStay(t *testing.T) {
+	srv, w := plan(t, said("hello", "hi"))
+	release := srv.holdTurns(t, refuses(413, `{"error":"too large"}`))
+	w.write("keep me")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.Type("something new")
+	release()
+	w.until("没有发送：消息太大", "keep me")
+	w.conversation().draft.add(w.app, source{"a.txt", func() ([]byte, error) { return []byte("text"), nil }})
+	w.until("a.txt：不是支持的图片")
+	w.want("keep me")
+	next := newRun()
+	srv.set(func() { srv.runs, srv.turnGate = []*run{next}, nil })
+	w.Key(0, ui.KeyEnter)
+	next.say("fine")
+	w.until("fine")
+	w.want("keep me", "没有发送：消息太大")
+	next.end()
+	w.rest()
+	w.click("放回输入框")
+	w.Type("!")
+	w.Frame()
+	if w.composer() != "keep me!" {
+		t.Errorf("the composer has %q", w.composer())
+	}
+	w.gone("没有发送：消息太大")
+}
+
+func TestPuttingATurnInDoubtBack(t *testing.T) {
+	_, w := plan(t, said("hello", "hi"), refuses(502, "<html>"))
+	w.write("once")
+	w.until("服务器没有确认这条消息")
+	w.click("放回输入框")
+	w.Frame()
+	w.want("现在发送是一次新的运行，Agent 做过的操作可能会重复")
+	w.gone("服务器没有确认这条消息")
+}
+
+// What an input method composes is not lost for a turn that comes back.
+func TestATurnComesBackWhileComposing(t *testing.T) {
+	srv, w := plan(t, said("hello", "hi"))
+	release := srv.holdTurns(t, refuses(413, `{"error":"too large"}`))
+	w.write("first")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.Compose("ni hao", 6)
+	release()
+	w.until("没有发送：消息太大")
+	w.Type("你好")
+	w.Frame()
+	if w.composer() != "你好" {
+		t.Errorf("the composer has %q", w.composer())
+	}
+	w.want("first")
+}
+
+// An answer in words comes back to its question, and so does the focus.
+func TestARefusedAnswer(t *testing.T) {
+	srv, w := formWindow(t, refuses(503, `{"error":"x"}`), limited("limit reached: something"), refuses(502, "<html>"))
+	answer := func(want string) {
+		t.Helper()
+		w.Key(0, ui.KeyEnter)
+		w.until(want)
+		w.rest()
+	}
+	w.typeInto("回答：Sure?", "yes")
+	for _, want := range []string{"没有发送：服务器暂时不可用", "没有开始：已达到使用上限"} {
+		answer(want)
+		if got := w.conversation().draft.answer("i1").values[""].Peek(); got != "yes" || !w.Focused("回答：Sure?") {
+			t.Errorf("the answer is %q", got)
+		}
+	}
+	answer("服务器没有确认这条消息")
+	w.want("yes", "再发一次")
+	w.gone("放回输入框")
+	if n := len(srv.bodies()); n != 3 {
+		t.Errorf("sent %d times", n)
+	}
+}
+
+// Somebody else was faster: the form goes, and the reason must not.
+func TestAFormThatWasAnsweredElsewhere(t *testing.T) {
+	srv, w := formWindow(t)
+	release := srv.holdTurns(t, refuses(409, `{"error":"x","code":"form_answered"}`))
+	w.click("Dev")
+	w.click("提交")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	srv.set(func() { srv.messages["Plan"], srv.ui["Plan"] = said("deploy", "Draft", "Env: Prod"), "" })
+	release()
+	w.until("Env: Prod", "这个表单已经提交过了")
+	w.rest()
+	w.want("这个表单已经提交过了")
+	w.gone("Env（必填）")
+}
+
+func TestTheFocusAfterAForm(t *testing.T) {
+	_, w := formWindow(t, refuses(422, `{"error":"x","code":"form_invalid","fieldErrors":{"why":"must be at most 3 characters"}}`))
+	w.click("Dev")
+	w.click("Why")
+	w.Type("now")
+	w.Key(0, ui.KeyEnter)
+	w.until("最多 3 个字符")
+	w.rest()
+	w.Type("!")
+	w.Frame()
+	if got := w.conversation().draft.answer("i2").values["why"].Peek(); got != "now!" {
+		t.Errorf("the field that is wrong has %q", got)
+	}
+}
+
+// People who use a screen reader hear how it went.
+func TestAnnouncements(t *testing.T) {
+	r := newRun()
+	srv := serve(t)
+	srv.threads, srv.runs = []string{"Plan"}, []*run{r}
+	srv.messages["Plan"] = said("hello", "hi")
+	w := signIn(t, srv, Options{}, nil)
+	w.UseScreenReader()
+	w.until("Plan")
+	w.click("Plan")
+	w.until("hi")
+	w.write("go")
+	w.until("停止")
+	w.rest()
+	srv.set(func() { srv.messages["Plan"], srv.ui["Plan"] = formHistory, formUI })
+	r.events <- `{"type":"RUN_FINISHED","outcome":{"type":"interrupt","interrupts":[{"id":"i1","message":"Sure?"}]}}`
+	close(r.events)
+	w.until("Env（必填）")
+	w.rest()
+	if got := strings.Join(w.Announcements(), ", "); got != "正在回复, Agent 在等待回答：Sure?" {
+		t.Errorf("heard %q", got)
+	}
+}
+
+func TestAConversationWhoseAgentIsGone(t *testing.T) {
+	srv := serve(t)
+	srv.agent.LifecycleStatus = agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETING
+	srv.threads = []string{"Plan"}
+	srv.messages["Plan"] = strings.TrimSuffix(said("hello"), "}") + `,"lastRun":{"status":"failed","input":"hello"}}`
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.until("上一次回复失败了", "这个对话的 Agent 已删除，不能继续发送消息。")
+	w.gone("恢复输入")
+	if _, ok := w.AccessByRole(ui.RoleButton, "发送"); ok {
+		t.Error("something can be sent")
+	}
+	w.click("新对话")
+	w.Frame()
+	w.want("这个工作区还没有可用的 Agent")
+}
+
+// Before an agent is chosen, none is deleted.
+func TestNoAgentIsChosenYet(t *testing.T) {
+	srv := serve(t)
+	srv.agents = []*agentsv1.Agent{{AgentId: "bee", Name: "Bee"}}
+	w := signIn(t, srv, Options{}, nil)
+	w.until("还没有对话")
+	w.click("新对话")
+	w.Frame()
+	w.want("请选择 Agent")
+	w.gone("已删除")
+	w.write("hello")
+	w.Frame()
+	w.want("请先选择一个 Agent。")
+	if len(srv.bodies()) != 0 {
+		t.Error("it was sent to nobody")
+	}
+}
+
+// Back at the window after a while, the open conversation is read as well.
+func TestComingBackReadsTheConversation(t *testing.T) {
+	srv, w := plan(t, said("hello", "hi"))
+	srv.set(func() { srv.messages["Plan"] = said("hello", "hi", "from the phone", "sure") })
+	w.app.chats.Peek().refreshed = time.Now().Add(-2 * time.Minute)
+	w.app.returned()
+	w.until("from the phone", "sure")
+}
+
+func TestNotBeforeThePicturesAreRead(t *testing.T) {
+	srv, w := plan(t, said("hello", "hi"), newRun())
+	gate := make(chan struct{})
+	w.conversation().draft.add(w.app, source{"slow.png", func() ([]byte, error) { <-gate; return somePNG(), nil }})
+	w.write("look")
+	w.Frame()
+	w.want("图片还在读取")
+	close(gate)
+	w.until("slow.png")
+	w.Key(0, ui.KeyEnter)
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	if !strings.Contains(srv.bodies()[0], "image/png") {
+		t.Error("without the picture")
+	}
+}
+
+func TestAVeryLongLineIsNotPasted(t *testing.T) {
+	_, w := plan(t, said("hello", "hi"))
+	if err := w.Focus("消息"); err != nil {
+		t.Fatal(err)
+	}
+	w.SetClipboard(strings.Repeat("x", maxLine+1))
+	w.Key(ui.Cmd, ui.KeyV)
+	w.Frame()
+	w.want("没有粘贴：其中有一行太长")
+	w.SetClipboard(strings.Repeat("line\n", maxLine/4))
+	w.Key(ui.Cmd, ui.KeyV)
+	w.Frame()
+	if len(w.composer()) < maxLine {
+		t.Errorf("%d bytes were pasted", len(w.composer()))
 	}
 }
 

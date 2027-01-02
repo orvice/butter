@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"go.orx.me/apps/butter/desktop/internal/a2ui"
 )
@@ -255,7 +257,7 @@ func (c *Conversation) WithReply(r *Reply) *Conversation {
 	case Failed, Stopped:
 		out.LastRun = &LastRun{Stopped: r.End == Stopped, Error: r.Error}
 		if i := lastTurn(c.turns); i >= 0 {
-			out.LastRun.Input = recorded(c.turns[i].Parts)
+			out.LastRun.Input = recorded(c.turns[i])
 		}
 	}
 	out.arrange()
@@ -276,7 +278,7 @@ func (c *Conversation) Has(t Turn, before *Conversation) bool {
 	if i := lastTurn(c.turns); i >= 0 && userTurns(c.turns) > userTurns(before.turns) && sameTurn(c.turns[i], m) {
 		return true
 	}
-	return c.LastRun != nil && before.LastRun == nil && t.Answer == nil && c.LastRun.Input != "" && c.LastRun.Input == recorded(m.Parts)
+	return c.LastRun != nil && before.LastRun == nil && t.Answer == nil && c.LastRun.Input != "" && c.LastRun.Input == recorded(m)
 }
 
 func userTurns(ms []Message) int {
@@ -294,7 +296,7 @@ func userTurns(ms []Message) int {
 //
 // The server gives what was sent or streamed here other IDs, and has a
 // reply as all its tools and then one text. What is the same keeps its name
-// and order. What broke off is kept, since the server does not have it.
+// and order. What the server lost with a run that failed is kept.
 func (c *Conversation) Following(shown *Conversation) *Conversation {
 	if shown == nil {
 		return c
@@ -303,52 +305,101 @@ func (c *Conversation) Following(shown *Conversation) *Conversation {
 	out.turns = slices.Clone(c.turns)
 	had := map[string]Message{}
 	for _, m := range shown.turns {
-		if !m.Unsaved {
-			had[m.ID] = m
-		}
+		had[m.ID] = m
 	}
 	for i := range out.turns {
 		if m, ok := had[out.turns[i].ID]; ok {
 			out.turns[i].goOnFrom(m)
 		}
 	}
-	// The last turn, and the reply to it.
-	now, before := lastTurn(out.turns), lastTurn(shown.turns)
-	if now < 0 || before < 0 || !sameTurn(out.turns[now], shown.turns[before]) {
-		out.arrange()
+	defer out.arrange()
+
+	// The last turn that is shown, and the reply to it.
+	before := lastTurn(shown.turns)
+	if before < 0 {
 		return &out
 	}
-	out.turns[now].goOnFrom(shown.turns[before])
-	reply := len(out.turns) - 1
-	for _, m := range shown.turns[before+1:] {
-		if m.Role != RoleAssistant {
-			continue
-		}
-		if reply > now && !m.Unsaved {
-			out.turns[reply].goOnFrom(m)
-		}
-		if c.LastRun == nil {
-			continue
-		}
-		if lost := missing(m, out.turns[now+1:]); len(lost) > 0 {
-			id := m.ID
-			if !m.Unsaved {
-				id = "unsaved " + id
-			}
-			out.turns = append(out.turns, Message{ID: id, Role: RoleAssistant, Live: true, Unsaved: true, Parts: lost})
+	turn := shown.turns[before]
+	now := slices.IndexFunc(out.turns, func(m Message) bool { return m.ID == turn.ID })
+	if last := lastTurn(out.turns); now < 0 && last >= 0 {
+		// One that was sent here is a turn that was not there before.
+		if _, old := had[out.turns[last].ID]; !old && sameTurn(out.turns[last], turn) {
+			now = last
+			out.turns[now].goOnFrom(turn)
 		}
 	}
-	out.arrange()
+	if now < 0 {
+		if c.LastRun == nil || !strings.HasPrefix(turn.ID, localTurn) || recorded(turn) != c.LastRun.Input {
+			return &out
+		}
+		// The run ended before the server stored what it was to answer.
+		turn.Unsaved = true
+		now = len(out.turns)
+		out.turns = append(out.turns, turn)
+	}
+
+	// The messages up to the next turn are the reply.
+	end := now + 1
+	for end < len(out.turns) && out.turns[end].Role != RoleUser {
+		end++
+	}
+	var lost []Part
+	id := ""
+	for _, m := range shown.turns[before+1:] {
+		switch {
+		case m.Unsaved: // as it was found missing before
+			if !strings.Contains(squash(joined(partsOf(out.turns[now+1:end]))), squash(joined(m.Parts))) || joined(m.Parts) == "" {
+				lost = append(lost, m.Parts...)
+			}
+			id = m.ID
+		case m.Live:
+			lost = append(lost, missing(m, out.turns[now+1:end])...)
+			id = "unsaved " + m.ID
+			if now+1 < end {
+				out.turns[now+1].goOnFrom(m)
+			}
+		}
+	}
+	if c.LastRun != nil && len(lost) > 0 && end == len(out.turns) {
+		out.turns = append(out.turns, Message{ID: id, Role: RoleAssistant, Live: true, Unsaved: true, Parts: lost})
+	}
 	return &out
 }
 
-// goOnFrom gives m the name of old, which shows the same message, and its
-// order if it has one.
+// goOnFrom gives m the name of old, which shows the same message, and the
+// order of its parts if both say the same. What they are is the server's.
 func (m *Message) goOnFrom(old Message) {
-	m.Key = old.Name()
-	if old.Live && !old.Unsaved && texts(m.Parts) == texts(old.Parts) && len(calls(m.Parts)) == len(calls(old.Parts)) {
-		m.Parts, m.Live = old.Parts, true
+	m.Key, m.Answer = old.Name(), old.Answer
+	text := joined(m.Parts)
+	if !old.Live || old.Unsaved || squash(text) != squash(joined(old.Parts)) {
+		return
 	}
+	calls := calls(m.Parts)
+	var parts []Part
+	for _, p := range old.Parts {
+		switch p := p.(type) {
+		case Text:
+			// The server puts a blank line where one agent follows another.
+			var own string
+			own, text = cutLike(text, string(p))
+			if own = strings.TrimSpace(own); own != "" {
+				parts = append(parts, Text(own))
+			}
+		case *ToolCall:
+			if i := slices.IndexFunc(calls, func(c *ToolCall) bool { return c.ID == p.ID }); i >= 0 {
+				parts = append(parts, calls[i])
+				calls = slices.Delete(calls, i, i+1)
+			} else if p.Name == hidden {
+				parts = append(parts, p)
+			}
+		default:
+			parts = append(parts, p)
+		}
+	}
+	for _, c := range calls {
+		parts = append(parts, c)
+	}
+	m.Parts, m.Live = parts, true
 }
 
 func lastTurn(ms []Message) int {
@@ -362,47 +413,107 @@ func lastTurn(ms []Message) int {
 
 // sameTurn reports whether a and b are one turn, as far as they tell.
 func sameTurn(a, b Message) bool {
-	return a.ID == b.ID || texts(a.Parts) == texts(b.Parts) && len(turnOf(a).Images) == len(turnOf(b).Images)
+	return squash(joined(a.Parts)) == squash(joined(b.Parts)) && len(turnOf(a).Images) == len(turnOf(b).Images)
 }
 
-// texts are the texts of a message as the history joins them.
-func texts(parts []Part) string {
+// joined is the text of a message in one piece, as the history has it.
+func joined(parts []Part) string {
 	var out []string
 	for _, p := range parts {
 		if t, ok := p.(Text); ok {
-			if s := strings.TrimSpace(string(t)); s != "" {
-				out = append(out, s)
-			}
+			out = append(out, string(t))
 		}
 	}
 	return strings.Join(out, "\n\n")
 }
 
+// squash leaves the white space out: where the texts of a run are joined,
+// the events and the history have a different amount of it.
+func squash(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, text)
+}
+
+// cutLike cuts from text what has as much in it as like, without white
+// space.
+func cutLike(text, like string) (own, rest string) {
+	return cutRunes(text, utf8.RuneCountInString(squash(like)))
+}
+
 func calls(parts []Part) []*ToolCall {
 	var out []*ToolCall
 	for _, p := range parts {
-		if c, ok := p.(*ToolCall); ok && c.Name != hidden {
+		if c, ok := p.(*ToolCall); ok {
 			out = append(out, c)
 		}
 	}
 	return out
 }
 
-// missing returns the texts of m that none of have contains.
+func partsOf(ms []Message) []Part {
+	var out []Part
+	for _, m := range ms {
+		out = append(out, m.Parts...)
+	}
+	return out
+}
+
+// missing returns what m has of a reply and have, the server's, has not:
+// the end of the text, and calls without a result. Somebody should know of
+// those, since they may have done something.
 func missing(m Message, have []Message) []Part {
-	var all strings.Builder
-	for _, h := range have {
-		if h.Role == RoleAssistant {
-			all.WriteString(texts(h.Parts) + "\n\n")
+	known := calls(partsOf(have))
+	saved, live := squash(joined(partsOf(have))), squash(joined(m.Parts))
+	skip := 0 // how much of the live text is saved, in runes
+	for i, r := range live {
+		if s, n := utf8.DecodeRuneInString(saved[min(i, len(saved)):]); n == 0 || s != r {
+			break
 		}
+		skip++
+	}
+	if len(live) <= len(saved) {
+		skip = len(live) // agents that talk at the same time are in another order
 	}
 	var out []Part
 	for _, p := range m.Parts {
-		if t, ok := p.(Text); ok {
-			if s := strings.TrimSpace(string(t)); s != "" && !strings.Contains(all.String(), s) {
-				out = append(out, t)
+		switch p := p.(type) {
+		case Text:
+			rest := string(p)
+			if n := utf8.RuneCountInString(squash(rest)); skip >= n {
+				skip -= n
+				continue
+			} else if skip > 0 {
+				_, rest = cutRunes(rest, skip)
+				skip = 0
+			}
+			if strings.TrimSpace(rest) != "" {
+				out = append(out, Text(rest))
+			}
+		case *ToolCall:
+			if i := slices.IndexFunc(known, func(c *ToolCall) bool { return c.ID == p.ID }); i >= 0 {
+				known = slices.Delete(known, i, i+1)
+			} else if p.State == ToolLost {
+				out = append(out, p)
 			}
 		}
 	}
 	return out
+}
+
+// cutRunes cuts text after n runes that are no white space.
+func cutRunes(text string, n int) (string, string) {
+	for i, r := range text {
+		if unicode.IsSpace(r) {
+			continue
+		}
+		if n == 0 {
+			return text[:i], text[i:]
+		}
+		n--
+	}
+	return text, ""
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui/markdown/parser"
 
@@ -268,6 +269,30 @@ func FuzzBlocks(f *testing.F) {
 			t.Errorf("%q shows\n%s\nnot\n%s", src, got, want)
 		}
 	})
+}
+
+// Many definitions in many blocks would be parsed over and over.
+func TestManyDefinitions(t *testing.T) {
+	var b strings.Builder
+	for i := range 1000 {
+		fmt.Fprintf(&b, "[r%d] text\n\n[r%d]: https://example.com/%d\n\n", i, i, i)
+	}
+	begin := time.Now()
+	if got := blocks(b.String()); len(got) != 1 || got[0].Text != b.String() {
+		t.Errorf("%d rows", len(got))
+	}
+	if d := time.Since(begin); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
+}
+
+func TestPlainHasCardsWhereTheyCame(t *testing.T) {
+	got := Plain(&chat.Conversation{Messages: []chat.Message{{Role: chat.RoleAssistant, Live: true,
+		Parts:    []chat.Part{chat.Text("Here it is:"), chat.Place("s"), chat.Text("Done."), chat.Place("gone")},
+		Surfaces: []a2ui.Surface{{ID: "t", Fallback: "other"}, {ID: "s", Fallback: "CARD"}}}}}, "Helper")
+	if got != "## Helper\n\nHere it is:\n\nCARD\n\nDone.\n\nother\n" {
+		t.Errorf("got %q", got)
+	}
 }
 
 func TestPlainIsWhatWasSaid(t *testing.T) {

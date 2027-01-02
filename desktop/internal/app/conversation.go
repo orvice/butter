@@ -100,15 +100,23 @@ func (c *chats) newConversation(t chat.Thread, d *draft, fresh bool) *conversati
 	return v
 }
 
+// doubtful reports whether a turn of this conversation may have arrived. It
+// belongs to the agent that it was for.
+func (v *conversation) doubtful() bool {
+	return slices.ContainsFunc(v.draft.returned.Get(), func(r *returned) bool { return r.unknown && r.thread.ID == v.thread.ID })
+}
+
 // choose makes another agent that of a conversation that has not begun.
 func (v *conversation) choose(agentID string) {
 	i := slices.IndexFunc(v.c.agents.Peek(), func(a chat.Agent) bool { return a.ID == agentID })
-	if !v.fresh.Peek() || i < 0 || agentID == v.thread.AgentID || v.phase.Peek() != live.Idle {
+	if !v.fresh.Peek() || i < 0 || agentID == v.thread.AgentID || v.phase.Peek() != live.Idle || v.doubtful() {
 		return
 	}
 	v.session.Close()
 	// Another one: a refused turn can have bound the first to its agent.
 	v.thread = chat.Thread{ID: uuid.New().String(), AgentID: agentID, AgentName: v.c.agents.Peek()[i].Name}
+	t := v.thread
+	v.draft.thread = &t
 	v.agent.Set(agentLabel(v.thread))
 	v.agentID.Set(agentID)
 	v.session = live.New(live.Client(v.c.api), v.thread, v)
@@ -196,19 +204,23 @@ func (v *conversation) laidOut(st live.State) (rows []transcript.Row, err error)
 	return layOut(&v.back.layout, st.Conversation, now), nil
 }
 
-// Returned gives a turn back to the draft, also when another conversation
-// is open by now.
+// Returned gives a turn back to where it was written, also when another
+// conversation is open by now.
 func (v *conversation) Returned(turn chat.Turn, why error) {
-	v.c.a.update(func() { v.draft.returned(v.c.a, turn, why) })
+	v.c.a.update(func() {
+		v.c.notBegun(v).takeBack(v.c.a, v.thread, turn, why)
+		// Its row is there again, and had the focus before. Unless the user
+		// writes something else by now, it goes on there.
+		if turn.Answer != nil && v.c.open.Peek() == v && v.draft.blank() {
+			v.draft.answer(turn.Answer.QuestionID).focus(turn.Answer)
+		}
+		v.c.refreshOther(v)
+	})
 }
 
 // Found takes back that a turn may not have arrived.
 func (v *conversation) Found(turn chat.Turn) {
-	v.c.a.update(func() {
-		if n := v.draft.note.Peek(); n != nil && n.turn != nil && n.turn.RunID == turn.RunID {
-			v.draft.note.Set(nil)
-		}
-	})
+	v.c.a.update(func() { v.draft.drop(turn.RunID) })
 }
 
 // Began shows a conversation in the list that it was not in before.
@@ -217,16 +229,16 @@ func (v *conversation) Began(turn chat.Turn) {
 		if turn.Answer != nil {
 			delete(v.draft.answers, turn.Answer.QuestionID)
 		}
+		v.draft.thread = nil
+		v.fresh.Set(false)
 		if !v.c.access.Current() {
 			return
 		}
-		if v.fresh.Peek() {
-			v.fresh.Set(false)
-			v.c.began(v)
-		}
 		if v.c.open.Peek() == v {
+			v.c.a.opened[v.c.place()] = v.thread.ID
 			v.say("正在回复")
 		}
+		v.c.refreshOther(v)
 		v.c.list()
 	})
 }
@@ -241,11 +253,19 @@ func (v *conversation) Ended(end chat.End) {
 		if v.c.open.Peek() != v {
 			return
 		}
-		switch end {
-		case chat.Stopped:
+		question, asks := "", false
+		if v.shown != nil {
+			var q chat.Question
+			q, asks = v.shown.Oldest()
+			question = clip(q.Text, 300)
+		}
+		switch {
+		case end == chat.Stopped:
 			v.say("回复已停止")
-		case chat.Failed:
+		case end == chat.Failed:
 			v.say("回复失败")
+		case asks:
+			v.say("Agent 在等待回答：" + question)
 		default:
 			v.say("回复完成")
 		}
@@ -314,7 +334,7 @@ func (v *conversation) send() {
 		problem = "文字和图片合计超过 20 MB，请减少一些。"
 	}
 	if problem != "" {
-		d.note.Set(&note{text: problem})
+		d.note.Set(problem)
 		return
 	}
 	if v.start(turn) {
@@ -331,7 +351,11 @@ func (v *conversation) start(turn chat.Turn) bool {
 	// At once, and not with the answer of the session: a second key press
 	// comes sooner.
 	v.phase.Set(live.Sending)
-	v.draft.note.Set(nil)
+	v.draft.note.Set("")
+	v.draft.drop(turn.RunID)
+	if v.fresh.Peek() {
+		v.c.sending(v)
+	}
 	if v.list != nil && v.list.Valid() {
 		v.list.ScrollToEnd()
 	}
@@ -445,11 +469,7 @@ func (v *conversation) viewStart() {
 				}
 				return "请选择 Agent"
 			}).Label("Agent").Style(s.Width(280)).
-				// A turn that may have arrived belongs to the agent it was for.
-				Disabled(func() bool {
-					n := v.draft.note.Get()
-					return v.phase.Get() != live.Idle || n != nil && n.unknown
-				})
+				Disabled(func() bool { return v.phase.Get() != live.Idle || v.doubtful() })
 		})
 	})
 }

@@ -25,10 +25,12 @@ func (v *conversation) viewComposer() {
 
 func (v *conversation) viewWriting() {
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(760), s.Gap(8)).Children(func() {
-		ui.DynamicOn(v.draft.note.Get, func(n *note) {
-			if n != nil {
-				v.viewNote(n)
-			}
+		ui.For(v.draft.returned, func(r *returned) *returned { return r }, v.viewReturned)
+		ui.Show(func() bool { return v.draft.note.Get() != "" }, func() {
+			ui.Row().Style(box, s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Text(v.draft.note).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0)).Selectable().Role(ui.RoleAlert)
+				ui.Button("关闭").Label("关闭提示").OnClick(func() { v.draft.note.Set("") })
+			})
 		})
 		ui.Show(func() bool { return v.stopErr.Get() != "" }, func() {
 			ui.Text(v.stopErr).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
@@ -43,37 +45,58 @@ func (v *conversation) viewWriting() {
 	})
 }
 
-func (v *conversation) viewNote(n *note) {
+// viewReturned shows a turn that came back, until the user says what to do
+// with it.
+func (v *conversation) viewReturned(r *returned) {
+	idle := func() bool { return v.phase.Get() == live.Idle && v.loaded.Get() }
 	ui.Column().Style(box, s.Gap(8)).Children(func() {
-		ui.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
-			ui.Text(n.text).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0)).Selectable().Role(ui.RoleAlert)
-			if !n.unknown {
-				ui.Button("关闭").Label("关闭提示").OnClick(func() { v.draft.note.Set(nil) })
-			}
-		})
-		if n.turn == nil {
-			return
-		}
-		if text := clip(turnText(*n.turn), 300); text != "" {
+		ui.Text(r.why).Style(s.FontSize(12)).Selectable().Role(ui.RoleAlert)
+		if text := clip(turnText(r.turn), 300); text != "" {
 			ui.Text(text).Style(small)
 		}
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			idle := func() bool { return v.phase.Get() == live.Idle && v.loaded.Get() }
-			if n.unknown {
-				ui.Button("再发一次").Disabled(func() bool { return !idle() }).OnClick(func() { v.start(*n.turn) })
+			if r.unknown {
+				ui.Button("再发一次").Disabled(func() bool { return !idle() }).OnClick(func() { v.again(r) })
 			}
-			if n.turn.Answer == nil {
+			if r.turn.Answer == nil {
 				ui.Button("放回输入框").Tooltip("会替换输入框里现有的内容").OnClick(func() {
-					v.draft.restore(v.c.a, *n.turn)
-					v.draft.note.Set(nil)
-					v.composer.Focus()
+					v.draft.drop(r.turn.RunID)
+					v.draft.restore(v.c.a, r.turn)
+					v.draft.note.Set("")
+					if r.unknown {
+						v.draft.note.Set("这条消息可能已经送达。现在发送是一次新的运行，Agent 做过的操作可能会重复。")
+					}
+					v.focusComposer()
 				})
 			}
-			if n.unknown {
-				ui.Button("不再提示").OnClick(func() { v.draft.note.Set(nil) })
-			}
+			ui.Button("丢弃").Label("丢弃这条消息").OnClick(func() {
+				v.draft.drop(r.turn.RunID)
+				v.focusComposer()
+			})
 		})
 	})
+}
+
+// again sends a turn again that may have arrived. It has to go to the
+// conversation that it was for, where the server knows it.
+func (v *conversation) again(r *returned) {
+	if r.thread.ID == v.thread.ID {
+		v.start(r.turn)
+		return
+	}
+	v.draft.drop(r.turn.RunID)
+	d := newDraft()
+	d.thread = &r.thread
+	other := v.c.newConversation(r.thread, d, true)
+	v.c.openThis(other)
+	v.c.selected.Set("")
+	other.start(r.turn)
+}
+
+func (v *conversation) focusComposer() {
+	if v.composer != nil && v.composer.Valid() {
+		v.composer.Focus()
+	}
 }
 
 // turnText is a turn in a few words.
@@ -126,6 +149,7 @@ func (v *conversation) viewInput() {
 		v.composer = ui.TextArea(d.text).Lines(1, 8).Placeholder("写消息；按 Return 发送，Shift+Return 换行").
 			OnTextKey(sendKey(v.send)).
 			OnPaste(func(text string) bool { return d.paste(v.c.a, ctx.Clipboard(), text) })
+		d.input = v.composer
 		input := v.composer.Label("消息").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))
 		if v.fresh.Peek() {
 			// Not for the others: arrow keys go on through the list.
@@ -135,7 +159,10 @@ func (v *conversation) viewInput() {
 			if !idle {
 				ui.Button("停止").Label("停止回复").Tooltip("⌘.").
 					Disabled(func() bool { return v.phase.Get() == live.Sending || v.stopping.Get() }).
-					OnClick(v.stop)
+					OnClick(func() {
+						v.stop()
+						v.focusComposer() // the button goes with the run
+					})
 				return
 			}
 			ui.PrimaryButton("发送").Disabled(func() bool {
@@ -144,7 +171,7 @@ func (v *conversation) viewInput() {
 				return empty || !v.loaded.Get()
 			}).OnClick(func() {
 				v.send()
-				v.composer.Focus()
+				v.focusComposer()
 			})
 		})
 	})

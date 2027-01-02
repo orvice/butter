@@ -36,6 +36,9 @@ type Turn struct {
 	RunID  string
 	Text   string
 	Images []Image
+	// Doubtful is whether it was sent before under this RunID, and may have
+	// arrived then.
+	Doubtful bool
 	// Answer is set for the answer to one question. Without it, the server
 	// takes a message as the answer to the oldest one, if there is any.
 	Answer *Answer
@@ -51,9 +54,13 @@ type Answer struct {
 	Values    map[string]string
 }
 
+// localTurn begins the ID of a turn that was sent here, until the server's
+// is known.
+const localTurn = "turn "
+
 // Message is the turn as the server will show it in the history.
 func (t Turn) Message() Message {
-	m := Message{ID: "turn " + t.RunID, Key: "turn " + t.RunID, Role: RoleUser}
+	m := Message{ID: localTurn + t.RunID, Role: RoleUser, Answer: t.Answer != nil}
 	text := strings.TrimSpace(t.Text)
 	if t.Answer != nil && t.Answer.Form != nil {
 		text = t.Answer.Form.Readable(t.Answer.Values)
@@ -225,11 +232,15 @@ func newStream(res *http.Response, cancel context.CancelFunc) *Stream {
 }
 
 // recorded is a turn's text as the server notes it for a run that fails:
-// the texts joined, and cut after 4096 bytes.
-func recorded(parts []Part) string {
+// the texts joined, and cut after 4096 bytes. It notes none for the answer
+// to one question.
+func recorded(m Message) string {
 	const limit = 4096
+	if m.Answer {
+		return ""
+	}
 	var texts []string
-	for _, p := range parts {
+	for _, p := range m.Parts {
 		if t, ok := p.(Text); ok {
 			texts = append(texts, string(t))
 		}
@@ -255,9 +266,10 @@ func (c *Conversation) Restorable() (Turn, bool) {
 		if c.turns[i].Role != RoleUser {
 			continue
 		}
-		// An answer to one question is not noted, and cannot be sent as a
-		// message.
-		if recorded(c.turns[i].Parts) != c.LastRun.Input {
+		if c.turns[i].Answer {
+			return Turn{}, false
+		}
+		if recorded(c.turns[i]) != c.LastRun.Input {
 			break
 		}
 		turn := turnOf(c.turns[i])

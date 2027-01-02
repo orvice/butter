@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,17 +31,25 @@ type draft struct {
 	pictures *ui.Signal[[]*attachment]
 	// reading is how many pictures are still being read.
 	reading *ui.Signal[int]
-	note    *ui.Signal[*note]
+	// note is what is wrong, or why a turn is in the composer again.
+	note *ui.Signal[string]
+	// returned are the turns that came back and are not in the composer.
+	returned *ui.Signal[[]*returned]
 	// answers are those to questions and forms, by the question's ID.
 	answers map[string]*answer
+	// input is where the text is written while it is shown.
+	input *ui.TextAreaElement
+	// thread is the conversation as long as it has not begun. It has to
+	// stay the same: the server knows a turn that is sent again by it.
+	thread *chat.Thread
 }
 
-// note says what became of something that was not sent, above the composer.
-type note struct {
-	text string
-	// turn is offered to be put back, or to be sent again if it may have
-	// arrived.
-	turn    *chat.Turn
+// returned is a turn that did not run, or may not have run. It goes only
+// when the user says so, or once it turns out to have arrived.
+type returned struct {
+	turn    chat.Turn
+	thread  chat.Thread
+	why     string
 	unknown bool
 }
 
@@ -49,6 +58,10 @@ type answer struct {
 	values map[string]*ui.Signal[string]
 	errors map[string]*ui.Signal[string]
 	note   *ui.Signal[string]
+	// inputs are where it is written, by field, as they were shown last.
+	inputs map[string]ui.Element
+	// words is that of an answer in words.
+	words *ui.TextAreaElement
 }
 
 func newDraft() *draft {
@@ -56,28 +69,35 @@ func newDraft() *draft {
 		text:     ui.NewSignal(""),
 		pictures: ui.NewSignalFunc[[]*attachment](nil, slices.Equal[[]*attachment]),
 		reading:  ui.NewSignal(0),
-		note:     ui.NewSignal[*note](nil),
+		note:     ui.NewSignal(""),
+		returned: ui.NewSignalFunc[[]*returned](nil, slices.Equal[[]*returned]),
 		answers:  map[string]*answer{},
 	}
-}
-
-// draft returns what is written under key.
-func (a *App) draft(key string) *draft {
-	d, ok := a.drafts[key]
-	if !ok {
-		d = newDraft()
-		a.drafts[key] = d
-	}
-	return d
 }
 
 func (d *draft) answer(question string) *answer {
 	w, ok := d.answers[question]
 	if !ok {
-		w = &answer{values: map[string]*ui.Signal[string]{}, errors: map[string]*ui.Signal[string]{}, note: ui.NewSignal("")}
+		w = &answer{values: map[string]*ui.Signal[string]{}, errors: map[string]*ui.Signal[string]{}, note: ui.NewSignal(""), inputs: map[string]ui.Element{}}
 		d.answers[question] = w
 	}
 	return w
+}
+
+// focus gives the focus to the first field that is wrong, or else to the
+// first one.
+func (w *answer) focus(a *chat.Answer) {
+	name := "" // that of an answer in words
+	if a.Form != nil {
+		for i := len(a.Form.Fields) - 1; i >= 0; i-- {
+			if f := a.Form.Fields[i].Name; i == 0 && name == "" || signalOf(w.errors, f).Peek() != "" {
+				name = f
+			}
+		}
+	}
+	if input := w.inputs[name]; input.Valid() {
+		input.Focus()
+	}
 }
 
 func signalOf(m map[string]*ui.Signal[string], key string) *ui.Signal[string] {
@@ -89,44 +109,73 @@ func signalOf(m map[string]*ui.Signal[string], key string) *ui.Signal[string] {
 	return sig
 }
 
+// blank reports whether nothing is written. What an input method composes is
+// not in the text yet.
 func (d *draft) blank() bool {
-	return strings.TrimSpace(d.text.Peek()) == "" && len(d.pictures.Peek()) == 0
+	return strings.TrimSpace(d.text.Peek()) == "" && len(d.pictures.Peek()) == 0 && !composing(d.input)
 }
 
-// returned takes back a turn that did not run.
-func (d *draft) returned(a *App, turn chat.Turn, why error) {
+func composing(input *ui.TextAreaElement) bool {
+	return input != nil && input.Valid() && input.Composing()
+}
+
+// empty reports whether there is nothing at all to lose.
+func (d *draft) empty() bool {
+	return d.blank() && len(d.returned.Peek()) == 0 && d.reading.Peek() == 0
+}
+
+// takeBack takes back a turn of conversation t that did not run.
+func (d *draft) takeBack(a *App, t chat.Thread, turn chat.Turn, why error) {
 	var e *chat.SendError
-	unknown := errors.As(why, &e) && e.Unknown
-	if turn.Answer != nil {
-		w := d.answer(turn.Answer.QuestionID)
-		w.note.Set(sendMessage(why))
-		if turn.Answer.Form == nil {
-			if text := signalOf(w.values, ""); text.Peek() == "" {
-				text.Set(turn.Text)
-			}
-		} else if e != nil {
-			for name, text := range e.Fields {
-				signalOf(w.errors, name).Set(fieldMessage(text))
-			}
-		}
-		if unknown {
-			// Only what has the same name is safe to be sent again.
-			d.note.Set(&note{text: sendMessage(why), turn: &turn, unknown: true})
-			w.note.Set("")
-		}
+	_ = errors.As(why, &e)
+	if e != nil && e.Unknown {
+		turn.Doubtful = true
+		d.keep(&returned{turn: turn, thread: t, why: sendMessage(why), unknown: true})
 		return
 	}
-	n := &note{text: sendMessage(why), turn: &turn, unknown: unknown}
-	if !unknown && d.blank() {
-		d.restore(a, turn)
-		n.turn = nil
+	if turn.Answer == nil {
+		if d.blank() {
+			d.restore(a, turn)
+			d.note.Set(sendMessage(why))
+			return
+		}
+		d.keep(&returned{turn: turn, thread: t, why: sendMessage(why)})
+		return
 	}
-	d.note.Set(n)
+	w := d.answer(turn.Answer.QuestionID)
+	if e != nil && (e.Code == "form_answered" || e.Code == "form_unknown") {
+		d.note.Set(sendMessage(why)) // the form is not there any more
+	} else {
+		w.note.Set(sendMessage(why))
+	}
+	if turn.Answer.Form == nil {
+		if text := signalOf(w.values, ""); text.Peek() == "" && !composing(w.words) {
+			text.Set(turn.Text)
+		}
+	} else if e != nil {
+		for name, text := range e.Fields {
+			signalOf(w.errors, name).Set(fieldMessage(text))
+		}
+	}
+}
+
+// keep adds r, in place of an earlier one of the same turn.
+func (d *draft) keep(r *returned) {
+	d.drop(r.turn.RunID)
+	d.returned.Set(append(slices.Clone(d.returned.Peek()), r))
+}
+
+func (d *draft) drop(runID string) {
+	d.returned.Set(slices.DeleteFunc(slices.Clone(d.returned.Peek()), func(r *returned) bool { return r.turn.RunID == runID }))
 }
 
 // restore puts turn into the composer, in place of what is there.
 func (d *draft) restore(a *App, turn chat.Turn) {
-	d.text.Set(turn.Text)
+	if d.input != nil && d.input.Valid() {
+		d.input.ReplaceText(0, math.MaxInt, turn.Text) // the caret goes to its end
+	} else {
+		d.text.Set(turn.Text)
+	}
 	var pics []*attachment
 	for i, img := range turn.Images {
 		pics = append(pics, a.attach(fmt.Sprintf("图片 %d", i+1), img))
@@ -222,21 +271,18 @@ func (d *draft) add(a *App, sources ...source) {
 	d.reading.Update(func(n int) int { return n + 1 })
 	go func() {
 		type result struct {
-			at  *attachment
-			err error
+			name string
+			img  chat.Image
+			err  error
 		}
 		var got []result
 		for _, src := range sources {
-			data, err := src.read()
-			var img chat.Image
-			if err == nil {
-				img, err = checkPicture(data)
+			r := result{name: src.name}
+			var data []byte
+			if data, r.err = src.read(); r.err == nil {
+				r.img, r.err = checkPicture(data)
 			}
-			if err != nil {
-				got = append(got, result{err: fmt.Errorf("%s：%w", src.name, err)})
-				continue
-			}
-			got = append(got, result{at: a.attach(src.name, img)})
+			got = append(got, r)
 		}
 		a.update(func() {
 			d.reading.Update(func(n int) int { return n - 1 })
@@ -249,25 +295,21 @@ func (d *draft) add(a *App, sources ...source) {
 			for _, r := range got {
 				switch {
 				case r.err != nil:
-					problems = append(problems, r.err.Error())
+					problems = append(problems, r.name+"："+r.err.Error())
 				case len(pics) >= chat.MaxImages:
 					dropped++
-				case total+len(r.at.image.Data) > chat.MaxTurnBytes:
-					problems = append(problems, r.at.name+"：图片合计超过 20 MB，没有添加")
+				case total+len(r.img.Data) > chat.MaxTurnBytes:
+					problems = append(problems, r.name+"：图片合计超过 20 MB，没有添加")
 				default:
-					pics = append(pics, r.at)
-					total += len(r.at.image.Data)
+					pics = append(pics, a.attach(r.name, r.img))
+					total += len(r.img.Data)
 				}
 			}
 			if dropped > 0 {
 				problems = append(problems, fmt.Sprintf("一条消息最多 %d 张图片，其余 %d 张没有添加", chat.MaxImages, dropped))
 			}
 			d.pictures.Set(pics)
-			if len(problems) > 0 {
-				d.note.Set(&note{text: strings.Join(problems, "\n")})
-			} else if n := d.note.Peek(); n != nil && n.turn == nil {
-				d.note.Set(nil)
-			}
+			d.note.Set(strings.Join(problems, "\n"))
 		})
 	}()
 }
@@ -284,9 +326,20 @@ func (a *App) pickPictures() ([]string, error) {
 	})
 }
 
+// maxLine is how long a line may be that is pasted, in bytes. MyGo lays a
+// line out in a time that grows with the square of its length, at every key:
+// this much takes half a second, and twice as much two.
+const maxLine = 50_000
+
 // paste adds the pictures of the clipboard, and reports false if there are
 // none, so that its text is pasted.
 func (d *draft) paste(a *App, cb ui.Clipboard, text string) bool {
+	for line := range strings.Lines(text) {
+		if len(line) > maxLine {
+			d.note.Set("没有粘贴：其中有一行太长，会让窗口停住。请先把它分成几行。")
+			return true
+		}
+	}
 	formats := cb.Formats()
 	// Files first: the Finder adds their names as text.
 	if slices.Contains(formats, transfer.FileList) {
@@ -344,7 +397,7 @@ func sendMessage(why error) string {
 	}
 	switch {
 	case e.Unknown:
-		return "服务器没有确认这条消息，它可能已经送达，也可能没有。“再发一次”不会让 Agent 重复执行。"
+		return "服务器没有确认这条消息，它可能已经送达，也可能没有。点“再发一次”不会让 Agent 重复执行。"
 	case e.Busy():
 		return "没有发送：这个对话正在进行另一次回复，等它结束后再发送。"
 	case e.Code == "thread_unbound":

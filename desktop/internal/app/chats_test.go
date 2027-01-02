@@ -64,6 +64,9 @@ type server struct {
 	stop   int
 	// turnGate holds the answers back until it is closed.
 	turnGate chan struct{}
+	open     int
+	// agents are there besides agent.
+	agents []*agentsv1.Agent
 }
 
 func serve(t *testing.T) *server {
@@ -92,7 +95,10 @@ func serve(t *testing.T) *server {
 		}
 		mux.ServeHTTP(w, r)
 	}))
-	t.Cleanup(s.Close)
+	t.Cleanup(func() {
+		s.CloseClientConnections()
+		s.Close()
+	})
 	return s
 }
 
@@ -132,7 +138,7 @@ func (s *server) set(change func()) {
 func (s *server) ListAgents(context.Context, *connect.Request[agentsv1.ListAgentsRequest]) (*connect.Response[agentsv1.ListAgentsResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return connect.NewResponse(&agentsv1.ListAgentsResponse{Agents: []*agentsv1.Agent{s.agent}}), nil
+	return connect.NewResponse(&agentsv1.ListAgentsResponse{Agents: append([]*agentsv1.Agent{s.agent}, s.agents...)}), nil
 }
 
 func (s *server) ListSessions(_ context.Context, r *connect.Request[agentsv1.ListSessionsRequest]) (*connect.Response[agentsv1.ListSessionsResponse], error) {

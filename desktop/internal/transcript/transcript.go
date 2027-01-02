@@ -9,6 +9,7 @@ package transcript
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -91,6 +92,10 @@ func (r Row) Equal(o Row) bool {
 	}
 	return reflect.DeepEqual(r, o)
 }
+
+// maxRepeated is how much the definitions of a text may add up to, each
+// block having all of them.
+const maxRepeated = 1 << 20
 
 // maxUserText is about how much of a user's text one row holds.
 const maxUserText = 4000
@@ -285,6 +290,9 @@ func blocks(src string) []Row {
 	definitions.WriteString(between)
 
 	defs := strings.TrimSpace(definitions.String())
+	if len(defs)*len(out) > maxRepeated {
+		return []Row{{Text: src, Images: images(d, 0)}}
+	}
 	for i := range out {
 		if defs != "" && strings.Contains(out[i].Text, "[") {
 			out[i].Definitions = defs
@@ -404,6 +412,13 @@ func Plain(c *chat.Conversation, agent string) string {
 			author += "（没有保存到服务器）"
 		}
 		add("## " + author)
+		card := func(placed func(id string) bool) {
+			for _, s := range m.Surfaces {
+				if placed(s.ID) {
+					add(s.Fallback)
+				}
+			}
+		}
 		for _, p := range m.Parts {
 			switch p := p.(type) {
 			case chat.Text:
@@ -412,11 +427,11 @@ func Plain(c *chat.Conversation, agent string) string {
 				add("［图片］")
 			case *chat.ToolCall:
 				add("［工具：" + p.Name + "］")
+			case chat.Place:
+				card(func(id string) bool { return id == string(p) })
 			}
 		}
-		for _, s := range m.Surfaces {
-			add(s.Fallback)
-		}
+		card(func(id string) bool { return !slices.Contains(m.Parts, chat.Part(chat.Place(id))) })
 	}
 	for _, s := range c.Loose {
 		add(s.Fallback)

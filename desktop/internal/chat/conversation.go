@@ -97,9 +97,12 @@ type Message struct {
 	// Live is whether Parts came from a run that was followed here. They
 	// are then in the order in which they came.
 	Live bool
-	// Unsaved is a reply, or the end of one, that broke off, so that the
-	// server does not have it.
-	Unsaved  bool
+	// Unsaved is what the server does not have because its run failed or was
+	// stopped: a reply, or the end of one, or the turn itself.
+	Unsaved bool
+	// Answer is whether it answers one question and no other. It cannot be
+	// sent as a message.
+	Answer   bool
 	Parts    []Part
 	Surfaces []a2ui.Surface
 }

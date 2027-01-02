@@ -27,6 +27,9 @@ const (
 	maxNodes  = 2000
 	maxDepth  = 32
 	maxPoints = 24
+	// maxText is for all texts together: a small surface can show the same
+	// one in many places.
+	maxText = 1 << 20
 )
 
 // Kind is what a surface is for.
@@ -93,6 +96,8 @@ type builder struct {
 	// nodes is how many may still be made: a component can be the child of
 	// several, so a small surface can unfold into a large tree.
 	nodes int
+	// bytes is how much text there is so far.
+	bytes int
 }
 
 // node resolves component id. path holds its ancestors.
@@ -148,6 +153,9 @@ func (b *builder) node(id string, path []string) (*Node, error) {
 	default:
 		return nil, fmt.Errorf("component %q is not supported", n.Component)
 	}
+	if b.bytes > maxText {
+		return nil, errors.New("too much text")
+	}
 	for _, child := range children {
 		cn, err := b.node(child, path)
 		if err != nil {
@@ -188,6 +196,15 @@ func (b *builder) value(v any) any {
 }
 
 func (b *builder) text(v any) string {
+	if b.bytes > maxText {
+		return "" // node says so
+	}
+	s := b.asText(v)
+	b.bytes += len(s)
+	return s
+}
+
+func (b *builder) asText(v any) string {
 	switch v := b.value(v).(type) {
 	case nil:
 		return ""
