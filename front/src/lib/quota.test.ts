@@ -76,6 +76,44 @@ describe('describeExceeded', () => {
     expect(text).toMatch(/1020 MiB of 1 GiB.* 6 MiB/)
   })
 
+  it.each([
+    [AGENTS, 50n, 50n, 'Delete one to make room.'],
+    [AGENTS, 4n, 2n, 'Delete 3 to make room.'],
+    [AUTOMATIONS, 5n, 4n, 'Delete 2 to make room.'],
+    [SKILLS, 9n, 1n, 'Delete 9 to make room.'],
+    [CONCURRENT_RUNS, 5n, 5n, 'Try again when one has ended.'],
+    [CONCURRENT_RUNS, 5n, 2n, 'Try again when 4 have ended.'],
+    [RUNS_PER_DAY, 700n, 500n, 'Try again later.'],
+  ])('resource %i with %i of %i: %s', (resource, used, max, advice) => {
+    const { text } = describeRefusal({ resource, used, max })
+    expect(text.endsWith(` ${advice}`)).toBe(true)
+  })
+
+  it('does not advise to make room where none can be made', () => {
+    const advice = 'An administrator has to raise the limit.'
+    for (const resource of [
+      WORKSPACES_PER_USER,
+      AGENTS,
+      AUTOMATIONS,
+      SKILLS,
+      CONCURRENT_RUNS,
+      RUNS_PER_DAY,
+      STORAGE_BYTES,
+    ]) {
+      const { text } = describeRefusal({ resource, used: 0n, max: 0n })
+      expect(text.endsWith(`. ${advice}`)).toBe(true)
+      expect(text).not.toMatch(/delete|try again/i)
+    }
+    // A file that is larger than all the storage.
+    const { text } = describeRefusal({
+      resource: STORAGE_BYTES,
+      used: 1024n,
+      max: 2048n,
+      requested: 4096n,
+    })
+    expect(text).toMatch(/needs 4 KiB more\. An administrator/)
+  })
+
   it('has words for a resource of a newer server', () => {
     const resource = 99 as QuotaResource
     expect(describeRefusal({ resource, used: 3n, max: 3n })).toEqual({

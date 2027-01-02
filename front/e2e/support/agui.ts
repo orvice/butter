@@ -49,6 +49,19 @@ export function sse(events: Array<Record<string, unknown>>): string {
   return events.map((ev) => `data: ${JSON.stringify(ev)}\n\n`).join('')
 }
 
+// refusedRun is the stream of a run that a limit of the workspace refused. The
+// server keeps nothing of such a run, not even the session of a new thread.
+export function refusedRun(
+  message = 'limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use'
+): string {
+  return sse([
+    { type: 'RUN_STARTED', threadId: 't', runId: 'refused' },
+    { type: 'RUN_ERROR', code: QUOTA_CODE, message },
+  ])
+}
+
+const QUOTA_CODE = 'quota_exceeded'
+
 // A run answered with an HTTP error before any stream opens.
 export interface RunRejection {
   status: number
@@ -533,7 +546,8 @@ export async function setupAGUI(
     state.runURLs.push(request.url())
     const next = state.runs.shift() ?? sse([])
     const threadId = String(input.threadId ?? '')
-    if (typeof next === 'string' || !('status' in next)) {
+    const refused = typeof next === 'string' && next.includes(QUOTA_CODE)
+    if (!refused && (typeof next === 'string' || !('status' in next))) {
       // The server creates a new thread's session before the stream opens.
       const agentId = decodeURIComponent(path.split('/').at(-1) ?? '')
       const workspaceId =
@@ -652,7 +666,10 @@ async function answerSessions(
     const req = fromBinary(DeleteSessionRequestSchema, body)
     calls.deletes.push({ sessionId: req.sessionId, appName: req.appName })
     const at = sessions.findIndex((s) => s.sessionId === req.sessionId)
-    if (at >= 0) sessions.splice(at, 1)
+    if (at < 0) {
+      return fulfillConnectError(route, 'not_found', 'session not found')
+    }
+    sessions.splice(at, 1)
     return fulfillProto(route, DeleteSessionResponseSchema, {})
   }
   if (url.endsWith('/GenerateSessionTitle')) {

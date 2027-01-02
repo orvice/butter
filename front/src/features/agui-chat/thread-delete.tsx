@@ -68,20 +68,24 @@ export function ThreadDeleteProvider({ children }: { children: ReactNode }) {
     // reply as cancelled rather than failed.
     const run = isOpen ? openRun.current : null
     if (run?.canCancel()) run.cancel()
-    deleteMutation.mutate(target.session, {
-      onSuccess: () => {
-        toast.success('Thread deleted')
-        setTarget(null)
-        if (isOpen) {
-          void navigate({
-            to: '/chat',
-            search: target.agentId ? { agent: target.agentId } : {},
-            replace: true,
-          })
-        }
-      },
-      onError: (err) => toast.error(err.message),
-    })
+    // A thread whose only run was refused has no session to delete. Any other
+    // failure is reported as for every request.
+    deleteMutation.mutate(
+      { ...target.session, allow_missing: true },
+      {
+        onSuccess: () => {
+          toast.success('Thread deleted')
+          setTarget(null)
+          if (isOpen) {
+            void navigate({
+              to: '/chat',
+              search: target.agentId ? { agent: target.agentId } : {},
+              replace: true,
+            })
+          }
+        },
+      }
+    )
   }
 
   return (

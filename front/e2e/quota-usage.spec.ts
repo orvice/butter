@@ -6,9 +6,11 @@ import {
 import {
   DeleteSessionRequestSchema,
   GetSessionResponseSchema,
+  ListSessionsResponseSchema,
 } from '../src/gen/agents/v1/agent_service_pb'
 import { ListWorkspaceMembersResponseSchema } from '../src/gen/agents/v1/workspace_pb'
 import { fromBinary } from '@bufbuild/protobuf'
+import { aguiSession } from './support/agui'
 import { fulfillProto } from './support/connect'
 import { GIB, MIB, Resource, setupQuotas } from './support/quotas'
 
@@ -223,6 +225,47 @@ test('storage opens to what takes it, with links to where it can be deleted', as
   expect(deletedSessions).toEqual(['agui-1'])
 })
 
+test('a thread that is deleted in the sidebar leaves the numbers, too', async ({
+  page,
+}) => {
+  const state = await setupQuotas(page, {
+    storage,
+    limits: { [Resource.STORAGE_BYTES]: GIB },
+    workspaces: [
+      {
+        id: 'default',
+        name: 'Default',
+        used: { [Resource.STORAGE_BYTES]: 812 * MIB },
+      },
+    ],
+  })
+  await page.route('**/api/agents.v1.SessionService/*', (route) => {
+    const url = route.request().url()
+    if (url.endsWith('ListSessions')) {
+      return fulfillProto(route, ListSessionsResponseSchema, {
+        sessions: [aguiSession('1', 'Floor plans', { agentId: 'writer' })],
+      })
+    }
+    if (url.endsWith('DeleteSession')) {
+      state.workspaces[0].used[Resource.STORAGE_BYTES] = 312 * MIB
+      state.storage.sessions = []
+    }
+    return route.fallback()
+  })
+  await open(page)
+  await expect(item(page, 'Storage')).toContainText('812 MiB of 1 GiB')
+  const row = page
+    .getByRole('navigation', { name: 'Threads' })
+    .locator('[data-sidebar="menu-item"]')
+    .filter({ hasText: 'Floor plans' })
+  await row.hover()
+  await row.getByRole('button', { name: 'Thread actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('alertdialog').getByText('Delete', { exact: true }).click()
+  await expect(page.getByText('Thread deleted')).toBeVisible()
+  await expect(item(page, 'Storage')).toContainText('312 MiB of 1 GiB')
+})
+
 test('a member is told that only their own sessions are listed', async ({
   page,
 }) => {
@@ -366,6 +409,24 @@ test('the dialog for a new workspace tells how many the user has', async ({
   )
   // It counts for the user, so the page of the workspace does not have it.
   await expect(item(page, 'Workspaces per user')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  state.created = 5
+  await openCreateDialog(page)
+  await expect(dialog).toContainText(
+    'You have created 5 of 3 workspaces. For another one, delete 3 and wait for 24 hours.'
+  )
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  state.created = 0
+  state.limits[Resource.WORKSPACES_PER_USER] = 0
+  await openCreateDialog(page)
+  await expect(dialog).toContainText(
+    'You have created 0 of 0 workspaces. An administrator has to raise the limit.'
+  )
+  await expect(dialog).not.toContainText('delete')
 })
 
 test('the dialog for a new workspace is silent without a limit', async ({

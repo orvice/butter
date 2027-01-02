@@ -3,7 +3,7 @@ import { QuotaResource } from '@/gen/agents/v1/quota_pb'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { toast } from 'sonner'
 import { useMyUsage } from '@/api/quotas'
-import { limitOf } from '@/lib/quota'
+import { excessOf, limitOf, RAISE_LIMIT } from '@/lib/quota'
 import { slugify } from '@/lib/workspace-slug'
 import { useWorkspace } from '@/context/workspace-provider'
 import { Button } from '@/components/ui/button'
@@ -16,14 +16,14 @@ import { RequestError } from '@/components/request-error'
 export function WorkspaceCreateForm({
   suggestedName = '',
   suggestedSlug = '',
+  linksToUsage,
   onCreated,
-  onLeave,
 }: {
   suggestedName?: string
   suggestedSlug?: string
+  /** Whether the usage page can be opened from here. */
+  linksToUsage?: boolean
   onCreated?: () => void
-  /** Runs when a link leads elsewhere. Without it there is none. */
-  onLeave?: () => void
 }) {
   const { createWorkspace, isCreating } = useWorkspace()
   const id = useId()
@@ -121,8 +121,7 @@ export function WorkspaceCreateForm({
         <RequestError
           title='The workspace was not created'
           error={error}
-          linksToUsage={onLeave !== undefined}
-          onLeave={onLeave}
+          linksToUsage={linksToUsage}
         />
       ) : (
         <CreatedWorkspaces />
@@ -142,11 +141,14 @@ function CreatedWorkspaces() {
   )
   const limit = limitOf(usage?.limit)
   if (!usage || limit === null) return null
-  const isFull = usage.used >= limit
+  const used = Number(usage.used)
   return (
     <p className='text-sm text-muted-foreground'>
-      You have created {String(usage.used)} of {limit} workspaces.
-      {isFull && ' For another one, delete one and wait for 24 hours.'}
+      You have created {used} of {limit} workspaces.{' '}
+      {used >= limit &&
+        (limit === 0
+          ? RAISE_LIMIT
+          : `For another one, delete ${excessOf(used, limit)} and wait for 24 hours.`)}
     </p>
   )
 }
