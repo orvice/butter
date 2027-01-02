@@ -659,7 +659,8 @@ class ActivityEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
 
-  /// Kind of event: invocation | execution_completed | error.
+  /// Kind of event: invocation (queued or running) | execution_completed |
+  /// execution_cancelled | error.
   @$pb.TagNumber(2)
   $core.String get kind => $_getSZ(1);
   @$pb.TagNumber(2)

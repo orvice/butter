@@ -5215,7 +5215,7 @@ Recent invocations rendered as a feed.
 | ActivityEvent | Type | Description |
 |-------|------|-------------|
 | `id` | string | Invocation id |
-| `kind` | string | `invocation` / `execution_completed` / `error` |
+| `kind` | string | `invocation` (queued or running) / `execution_completed` / `execution_cancelled` (stopped) / `error` |
 | `actor` | string | Agent name |
 | `message` | string | Input or error message |
 | `timestamp` | timestamp | finished_at or started_at |

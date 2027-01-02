@@ -281,7 +281,8 @@ export type ActivityEvent = Message<"agents.v1.ActivityEvent"> & {
   id: string;
 
   /**
-   * Kind of event: invocation | execution_completed | error.
+   * Kind of event: invocation (queued or running) | execution_completed |
+   * execution_cancelled | error.
    *
    * @generated from field: string kind = 2;
    */
