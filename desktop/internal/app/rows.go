@@ -1,0 +1,229 @@
+//go:build darwin
+
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/url"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
+	_ "golang.org/x/image/webp" // for ui.DecodeBitmapScaled
+
+	"go.orx.me/apps/butter/desktop/internal/chat"
+	"go.orx.me/apps/butter/desktop/internal/transcript"
+)
+
+var (
+	warning = s.LightDark(s.Hex("#9a6700"), s.Hex("#d29922"))
+	box     = s.Of(s.Padding(10, 12), s.Gap(6), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+	oneLine = s.SingleLine(true)
+	mono    = s.Of(s.Font("monospace"), s.FontSize(12), s.BreakAll(true))
+)
+
+// row shows one row of the conversation.
+func (v *conversation) row(r transcript.Row, md *markdown.Options) {
+	switch r.Kind {
+	case transcript.Author:
+		name := agentLabel(v.thread)
+		if r.User {
+			name = "我"
+		}
+		ui.Text(name).Unselectable().Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 0))
+	case transcript.UserText:
+		ui.Column().Style(s.Padding(8, 12), s.Radius(8), s.Background(s.Palette.Surface)).Children(func() {
+			ui.Text(r.Text)
+		})
+	case transcript.Markdown:
+		markdown.View(r.Text, md)
+		for _, l := range r.Images {
+			viewLink(l)
+		}
+	case transcript.Picture:
+		v.viewPicture(r)
+	case transcript.Tool:
+		v.viewTool(r.Key, r.Tool)
+	case transcript.Surface:
+		viewSurface(r.Surface)
+	case transcript.Earlier:
+		ui.Text("这个对话之前的卡片").Style(small, s.Padding(12, 0, 0))
+	case transcript.Question:
+		ui.Column().Style(box).Children(func() {
+			ui.Text("Agent 在等待回答").Style(s.FontWeight(s.Semibold))
+			ui.Text(r.Text)
+			ui.Text("请在网页版里回答。").Style(fine)
+		})
+	case transcript.CardsFailed:
+		ui.Row().Style(box, s.Align(s.Center)).Children(func() {
+			ui.Text("这个对话的卡片和表单没能读取。").Style(small, s.Grow(1), s.MinWidth(0))
+			ui.Button("重试").Label("重新读取卡片").Disabled(v.loading).OnClick(v.load)
+		})
+	case transcript.LastRun:
+		viewLastRun(r.LastRun)
+	case transcript.Running:
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(8, 0)).Children(func() {
+			ui.Spinner().Label("正在回复")
+			ui.Text("正在回复，完成后会自动显示。").Style(small)
+		})
+	}
+}
+
+// viewLink names a picture in a reply. It is not loaded: whoever wrote the
+// reply could have put what it knows into the address (BUTTER-46).
+func viewLink(l transcript.Link) {
+	ui.Column().Style(box, s.Margin(4, 0)).Children(func() {
+		ui.Text("外部图片，没有自动加载").Style(fine)
+		ui.Text(l.URL).Style(mono)
+		if u, err := url.Parse(l.URL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			return
+		}
+		name := "在浏览器中打开图片"
+		if l.Alt != "" {
+			name += "：" + l.Alt
+		}
+		ui.Row().Children(func() {
+			ui.Button("在浏览器中打开").Label(name).OnClick(func() { ui.Current().OpenURL(l.URL) })
+		})
+	})
+}
+
+func viewLastRun(r *chat.LastRun) {
+	ui.Column().Style(box).Children(func() {
+		if r.Stopped {
+			ui.Text("上一次回复被停止了").Style(s.FontWeight(s.Semibold))
+		} else {
+			ui.Text("上一次回复失败了").Style(s.FontWeight(s.Semibold), s.TextColor(s.Palette.Danger))
+			if r.Error != "" {
+				ui.Text(clip(r.Error, 1000)).Style(small)
+			}
+		}
+		if r.Input != "" {
+			ui.Textf("当时的消息：%s", clip(r.Input, 300)).Style(small)
+		}
+	})
+}
+
+// --- Tool calls ---------------------------------------------------------------
+
+// maxToolText is how much of a tool's arguments or result is shown.
+const maxToolText = 4000
+
+func (v *conversation) viewTool(key string, t *chat.ToolCall) {
+	label := "工具 " + t.Name
+	switch t.State {
+	case chat.ToolDone:
+		label += " · 完成"
+	case chat.ToolFailed:
+		label += " · 失败"
+	case chat.ToolWaiting:
+		label += " · 等待结果"
+	}
+	open := v.fold(key)
+	// Or the list would scroll to its end.
+	onChange(open.Get, func(bool) { v.list.HoldPlace() })
+	fold := ui.Collapsible(label, open, func() {
+		ui.Column().Style(s.Padding(4, 0, 4, 16), s.Gap(8)).Children(func() {
+			viewToolText("参数", t.Args)
+			if t.State != chat.ToolWaiting {
+				viewToolText("结果", t.Result)
+			}
+		})
+	})
+	if t.State == chat.ToolFailed {
+		fold.Style(s.TextColor(s.Palette.Danger))
+	}
+}
+
+func viewToolText(name, raw string) {
+	text := indent(raw)
+	ui.Column().Style(box, s.TextColor(s.Palette.Text)).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+			ui.Text(name).Style(fine)
+			ui.Button("复制").Label("复制" + name).OnClick(func() { ui.Current().WriteClipboard(text) })
+		})
+		shown := clip(text, maxToolText)
+		ui.Text(shown).Style(mono)
+		if shown != text {
+			ui.Textf("只显示了开头；全文有 %d 个字符，可以复制查看。", len([]rune(text))).Style(fine)
+		}
+	})
+}
+
+// indent lays JSON out over lines; other text stays as it is.
+func indent(raw string) string {
+	var b bytes.Buffer
+	if json.Indent(&b, []byte(raw), "", "  ") != nil {
+		return raw
+	}
+	return b.String()
+}
+
+// clip is the first limit characters of text.
+func clip(text string, limit int) string {
+	n := 0
+	for i := range text {
+		if n++; n > limit {
+			return text[:i] + "…"
+		}
+	}
+	return text
+}
+
+// --- Pictures -----------------------------------------------------------------
+
+// picture is one that the user sent, decoded when it is first in view.
+type picture struct {
+	image  *ui.Signal[ui.ImageSource]
+	failed *ui.Signal[bool]
+}
+
+// maxPictureSide bounds the decoded picture, which takes 4 bytes a pixel.
+const maxPictureSide = 1280
+
+func (v *conversation) viewPicture(r transcript.Row) {
+	p, ok := v.pictures[r.Key]
+	if !ok {
+		p = &picture{image: ui.NewSignal[ui.ImageSource](nil), failed: ui.NewSignal(len(r.Picture.Data) == 0)}
+		v.pictures[r.Key] = p
+		if !p.failed.Peek() {
+			go func() {
+				img, err := decode(r.Picture.Data)
+				v.c.a.update(func() {
+					if err != nil {
+						p.failed.Set(true)
+						return
+					}
+					p.image.Set(img)
+				})
+			}()
+		}
+	}
+	ui.Show(p.failed, func() {
+		ui.Row().Style(box).Children(func() { ui.Text("图片无法显示").Style(small) })
+	}, func() {
+		ui.Show(func() bool { return p.image.Get() != nil }, func() {
+			ui.Row().Children(func() {
+				ui.Image(func() ui.ImageSource { return p.image.Get() }).Fit(ui.Contain).
+					Style(s.MaxWidth(s.Percent(100)), s.MaxHeight(360), s.Radius(8)).Label("用户发送的图片")
+			})
+		}, func() {
+			ui.Row().Style(s.Height(120), s.Align(s.Center)).Children(func() { ui.Spinner().Label("正在读取图片") })
+		})
+	})
+}
+
+func decode(data []byte) (img ui.ImageSource, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("app: decode a picture: %v", r)
+		}
+	}()
+	b, err := ui.DecodeBitmapScaled(data, maxPictureSide)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}

@@ -1,7 +1,12 @@
-.PHONY: test vet vet-darwin build run app tidy
+.PHONY: test contract vet vet-darwin build run app tidy
 
 test:
 	go test ./...
+
+# The client against the server's own handlers. -count=1, because go test does
+# not see that the server changed.
+contract:
+	BUTTER_CONTRACT=1 go test -count=1 -timeout 5m ./internal/contract
 
 vet:
 	go vet ./...

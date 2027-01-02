@@ -63,6 +63,18 @@ func NewHTTPClient() *http.Client {
 	}
 }
 
+// NewStreamClient returns NewHTTPClient without its time limit, which would
+// also cut short a stream or a long conversation. The server still has to
+// begin its answer in time; the rest is the caller's to limit.
+func NewStreamClient() *http.Client {
+	c := NewHTTPClient()
+	c.Timeout = 0
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 30 * time.Second
+	c.Transport = t
+	return c
+}
+
 // New builds a client for apiBase, for example
 // "https://butter.example.com/api". A nil httpClient uses NewHTTPClient.
 func New(apiBase string, httpClient connect.HTTPClient) *Client {

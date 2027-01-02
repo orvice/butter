@@ -263,7 +263,7 @@ func TestFailuresOnTheWay(t *testing.T) {
 		{"no such page", answer(404, "text/html", "<html>"), KindNotButter, KindNotButter},
 		{"empty JSON", answer(200, "application/json", "{}"), KindNotButter, KindNotButter},
 		{"a proxy refuses", answer(403, "text/html", "<html>"), KindServer, KindServer},
-		{"a proxy has no backend", answer(502, "text/html", "<html>"), KindServer, KindServer},
+		{"a proxy has no backend", answer(502, "text/html", "<html>"), KindUnavailable, KindUnavailable},
 		{"a proxy wants its own sign-in", answer(401, "text/html", "<html>"), KindServer, KindSessionExpired},
 		// What Butter's AuthMiddleware sends.
 		{"plain 401", answer(401, "application/json", `{"error":"unauthorized"}`), KindInvalidCredentials, KindSessionExpired},

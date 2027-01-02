@@ -1,0 +1,51 @@
+name: Desktop contract
+
+# Runs the macOS client's own code against the production Go handlers, without
+# its window. As with mobile-contract.yml, a change of the backend alone is
+# checked once it is on main. To check one earlier: Actions > Desktop contract >
+# Run workflow, or `gh workflow run desktop-contract.yml --ref <branch>`.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'pkg/proto/**'
+      - 'mobile/tool/contractserver/**'
+      - '.github/workflows/desktop-contract.yml'
+  push:
+    branches: [main]
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'desktop/**'
+      - '.github/workflows/desktop-contract.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Desktop / contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            desktop/go.sum
+            go.sum
+
+      - name: Read what other clients wrote
+        run: make contract
