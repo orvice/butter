@@ -2,6 +2,7 @@ import { createContext, useContext, type ComponentProps } from 'react'
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
+import { ImageText, MessageImage } from './message-image'
 import { remarkLineBreaks } from './remark-line-breaks'
 import { workItemText } from './work-item'
 import { WorkItemBlock } from './work-item-block'
@@ -9,7 +10,8 @@ import { WorkItemBlock } from './work-item-block'
 // Markdown is the one renderer of chat messages, in every chat: GitHub
 // Flavored Markdown, links that open in a new tab, and styled code, code
 // blocks and tables. keepLines keeps the lines someone typed, which Markdown
-// would otherwise join, and folds a work item in it.
+// would otherwise join, and folds a work item in it. No image in a message
+// loads by itself (MessageImage).
 export function Markdown({
   text,
   keepLines = false,
@@ -44,8 +46,12 @@ const KEEP_LINES_PLUGINS = [remarkGfm, remarkLineBreaks]
 // without a language has no class name to tell them apart.
 const InCodeBlock = createContext(false)
 
+// InLink tells an image in a link from one on its own.
+const InLink = createContext(false)
+
 const COMPONENTS: Components = {
   a: MarkdownLink,
+  img: MarkdownImage,
   code: MarkdownCode,
   pre: MarkdownPre,
   table: MarkdownTable,
@@ -106,12 +112,23 @@ function MarkdownLink({
   ...props
 }: ComponentProps<'a'> & ExtraProps) {
   return (
-    <a
-      {...props}
-      target='_blank'
-      rel='noopener noreferrer'
-      className='font-medium underline underline-offset-2 hover:opacity-80'
-    />
+    <InLink.Provider value>
+      <a
+        {...props}
+        target='_blank'
+        rel='noopener noreferrer'
+        className='font-medium underline underline-offset-2 hover:opacity-80'
+      />
+    </InLink.Provider>
+  )
+}
+
+function MarkdownImage({ src, alt }: ComponentProps<'img'> & ExtraProps) {
+  const inLink = useContext(InLink)
+  return inLink ? (
+    <ImageText alt={alt} />
+  ) : (
+    <MessageImage src={typeof src === 'string' ? src : undefined} alt={alt} />
   )
 }
 
