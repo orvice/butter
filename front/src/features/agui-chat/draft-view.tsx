@@ -24,14 +24,19 @@ export interface DraftMessage {
 // with, the selector to change that agent, and the composer. Nothing exists
 // on the server yet; the first message starts the thread. Images attach as
 // in a thread's composer: picked, pasted, or dropped on the draft, held to
-// the same limits.
+// the same limits. about is what the message is about, if anything: it takes
+// words to say what the agent should do with that, and it has to be ready.
 export function DraftView({
   agent,
   agentSelector,
+  about,
+  aboutReady = false,
   onSend,
 }: {
   agent: Agent | null
   agentSelector: ReactNode
+  about?: ReactNode
+  aboutReady?: boolean
   onSend: (message: DraftMessage) => void
 }) {
   const [draft, setDraft] = useState('')
@@ -51,7 +56,9 @@ export function DraftView({
     handleFileInputChange,
     fileAccept,
   } = useImageAttachments('draft')
-  const canSend = !!agent && (draft.trim().length > 0 || images.length > 0)
+  const hasText = draft.trim().length > 0
+  const canSend =
+    !!agent && (about ? aboutReady && hasText : hasText || images.length > 0)
 
   function send() {
     if (!canSend) return
@@ -114,6 +121,8 @@ export function DraftView({
             )}
           </div>
 
+          {about && <div className='mb-3'>{about}</div>}
+
           {images.length > 0 && (
             <div className='mb-3 flex flex-wrap gap-1.5'>
               {images.map((file, index) => (
@@ -157,7 +166,9 @@ export function DraftView({
               aria-label='Message'
               placeholder={
                 agent
-                  ? `Message ${agent.name}…`
+                  ? about
+                    ? `What should ${agent.name} do with it?`
+                    : `Message ${agent.name}…`
                   : 'Choose an agent above to start chatting…'
               }
               className='max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-[0.9rem] leading-5 outline-none placeholder:text-muted-foreground/75'

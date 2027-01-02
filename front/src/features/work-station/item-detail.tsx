@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import type {
   WorkStationConnection,
   WorkStationItem,
 } from '@/gen/agents/v1/workstation_pb'
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, MessageSquare } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -91,18 +92,23 @@ export function ItemSheet({
                   : 'Unable to load this item'
                 : 'Loading item…')}
           </SheetTitle>
-          {item && isApprovedLink(item, connections) && (
-            <Button
-              variant='outline'
-              size='sm'
-              className='mt-1 self-start'
-              asChild
-            >
-              <a href={item.url} target='_blank' rel='noopener noreferrer'>
-                Open on {providerName(item.provider)}
-                <ExternalLink aria-hidden />
-              </a>
-            </Button>
+          {item && (
+            <div className='mt-1 flex flex-wrap gap-2'>
+              <Button variant='outline' size='sm' asChild>
+                <Link to='/chat' search={{ work_item: item.id }}>
+                  <MessageSquare aria-hidden />
+                  Ask an agent
+                </Link>
+              </Button>
+              {isApprovedLink(item, connections) && (
+                <Button variant='outline' size='sm' asChild>
+                  <a href={item.url} target='_blank' rel='noopener noreferrer'>
+                    Open on {providerName(item.provider)}
+                    <ExternalLink aria-hidden />
+                  </a>
+                </Button>
+              )}
+            </div>
           )}
         </SheetHeader>
         <div className='p-4'>

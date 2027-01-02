@@ -508,6 +508,8 @@ func (m *CreateAPITokenRequest) validate(all bool) error {
 
 	// no validation rules for McpAutomationEditor
 
+	// no validation rules for McpAgentEditor
+
 	if len(errors) > 0 {
 		return CreateAPITokenRequestMultiError(errors)
 	}

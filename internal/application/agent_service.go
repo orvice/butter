@@ -576,11 +576,27 @@ func (s *AgentServiceServer) agentIDReused(ctx context.Context, workspaceID, age
 }
 
 func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Request[agentsv1.UpdateAgentRequest]) (*connect.Response[agentsv1.UpdateAgentResponse], error) {
+	a, err := s.updateAgent(ctx, req.Msg.GetAgent(), nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentsv1.UpdateAgentResponse{Agent: a}), nil
+}
+
+// UpdateAgentIfVersion is UpdateAgent for a caller that changed an agent it
+// read with GetAgent: it aborts when the agent is no longer at that version. It
+// also refuses what UpdateAgent leaves out without an error, which are changes
+// of a deleted agent and of content that the workspace's Git repository owns.
+func (s *AgentServiceServer) UpdateAgentIfVersion(ctx context.Context, agent *agentsv1.Agent, version int64) (*agentsv1.Agent, error) {
+	return s.updateAgent(ctx, agent, &version)
+}
+
+func (s *AgentServiceServer) updateAgent(ctx context.Context, agent *agentsv1.Agent, expectedVersion *int64) (*agentsv1.Agent, error) {
 	wsID, err := requireWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}
-	update := proto.Clone(req.Msg.GetAgent()).(*agentsv1.Agent)
+	update := proto.Clone(agent).(*agentsv1.Agent)
 	if err := internalagent.ValidateContextGuard(update); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -608,12 +624,21 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 	logger := log.FromContext(ctx)
 	// agent_id is the only lookup key (issue #241); the runtime name is
 	// server-controlled and never selects the record.
-	if req.Msg.GetAgent().GetAgentId() == "" {
+	if agent.GetAgentId() == "" {
 		return nil, connectx.RequiredArgument("agent.agent_id")
 	}
-	prev, err := s.repo.GetAgent(ctx, wsID, req.Msg.GetAgent().GetAgentId())
+	prev, err := s.repo.GetAgent(ctx, wsID, agent.GetAgentId())
 	if err != nil {
 		return nil, toConnectError(err)
+	}
+	if expectedVersion != nil {
+		if prev.GetVersion() != *expectedVersion {
+			return nil, errAgentVersionChanged()
+		}
+		if prev.GetLifecycleStatus() == agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED {
+			return nil, connect.NewError(connect.CodeFailedPrecondition,
+				errors.New("agent is deleted; restore it before updating it"))
+		}
 	}
 
 	update.Name = prev.GetName()
@@ -634,6 +659,16 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 		if gitOwned {
 			if _, snapshotErr := s.content.GetActiveSnapshot(ctx, wsID); snapshotErr != nil {
 				return nil, connectx.InternalWith(snapshotErr)
+			}
+			if expectedVersion != nil {
+				shown := proto.Clone(prev).(*agentsv1.Agent)
+				if err := s.overlayActiveContent(ctx, wsID, shown); err != nil {
+					return nil, connectx.InternalWith(err)
+				}
+				if !equalAgentContent(update, shown) {
+					return nil, connect.NewError(connect.CodeFailedPrecondition,
+						errors.New("description, instruction and global_instruction come from the workspace's Git repository; change them there"))
+				}
 			}
 			update.Description = prev.GetDescription()
 			if update.Config == nil && prev.GetConfig() != nil {
@@ -694,10 +729,9 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 		},
 	)
 	if err != nil {
-		logger.Error("update agent failed", "workspace_id", wsID, "agent", req.Msg.GetAgent().GetName(), "err", err)
+		logger.Error("update agent failed", "workspace_id", wsID, "agent", agent.GetName(), "err", err)
 		if errors.Is(err, configrepo.ErrVersionConflict) {
-			return nil, connect.NewError(connect.CodeAborted,
-				errors.New("agent version changed since it was read; re-read and retry"))
+			return nil, errAgentVersionChanged()
 		}
 		return nil, toConnectError(err)
 	}
@@ -705,7 +739,20 @@ func (s *AgentServiceServer) UpdateAgent(ctx context.Context, req *connect.Reque
 	if err := s.overlayActiveContent(ctx, wsID, a); err != nil {
 		return nil, connectx.InternalWith(err)
 	}
-	return connect.NewResponse(&agentsv1.UpdateAgentResponse{Agent: a}), nil
+	return a, nil
+}
+
+func errAgentVersionChanged() *connect.Error {
+	return connect.NewError(connect.CodeAborted,
+		errors.New("agent version changed since it was read; re-read and retry"))
+}
+
+// equalAgentContent compares the fields that a Git-bound workspace keeps in its
+// repository.
+func equalAgentContent(a, b *agentsv1.Agent) bool {
+	return a.GetDescription() == b.GetDescription() &&
+		a.GetConfig().GetInstruction() == b.GetConfig().GetInstruction() &&
+		a.GetConfig().GetGlobalInstruction() == b.GetConfig().GetGlobalInstruction()
 }
 
 func (s *AgentServiceServer) DeleteAgent(ctx context.Context, req *connect.Request[agentsv1.DeleteAgentRequest]) (*connect.Response[agentsv1.DeleteAgentResponse], error) {

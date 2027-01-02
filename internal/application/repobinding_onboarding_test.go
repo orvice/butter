@@ -486,3 +486,46 @@ func TestRepositoryMigrationEndToEnd(t *testing.T) {
 		t.Fatalf("binding should be removed after detach: %v", err)
 	}
 }
+
+// TestUpdateAgentIfVersionRefusesGitOwnedContent: UpdateAgent leaves out a
+// change of Git-owned content without a word, which a caller that asked for
+// just that change would take for success.
+func TestUpdateAgentIfVersionRefusesGitOwnedContent(t *testing.T) {
+	fx, rt := newPublicationFixture(t)
+	ctx := ownerCtx()
+	agentSvc := NewAgentServiceServer(fx.agentRepo)
+	agentSvc.SetWorkspaceRepo(fx.wsRepo)
+	agentSvc.SetRuntime(rt)
+	agentSvc.SetContentCoordinator(fx.svc)
+	if _, err := fx.svc.SyncWorkspaceRepository(ctx, connect.NewRequest(&agentsv1.SyncWorkspaceRepositoryRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	read := func() *agentsv1.Agent {
+		t.Helper()
+		res, err := agentSvc.GetAgent(ctx, connect.NewRequest(&agentsv1.GetAgentRequest{AgentId: "my-agent"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetAgent()
+	}
+	fromGit := read().GetConfig().GetInstruction()
+	if fromGit == "" {
+		t.Fatal("the fixture's repository has no instruction")
+	}
+
+	agent := read()
+	agent.Config.Instruction = "changed here"
+	if _, err := agentSvc.UpdateAgentIfVersion(ctx, agent, agent.GetVersion()); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("err = %v, want FailedPrecondition", err)
+	}
+
+	agent = read()
+	agent.DisplayName = "Mine"
+	updated, err := agentSvc.UpdateAgentIfVersion(ctx, agent, agent.GetVersion())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.GetDisplayName() != "Mine" || updated.GetConfig().GetInstruction() != fromGit {
+		t.Fatalf("updated = %v", updated)
+	}
+}

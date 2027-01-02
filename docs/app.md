@@ -185,6 +185,15 @@ Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token
 - Butter 自己的 Agent 不经过 gateway，它们的 MCP 调用不在这份日志里。
 - Flutter App 没有 key 管理和日志页面。
 
+### 3.2 Workspace MCP（让外部客户端读写 Butter）
+
+`/api/workspaces/<workspace_id>/mcp` 把 workspace 本身作为一个 MCP Server 提供给 Claude Code 等客户端：可以查看 Agent、MCP Server、Automation 及其运行记录和 Agent 文件。写入需要专用 token，由 workspace owner 或全局管理员在 Dashboard 的 **API Tokens** 里勾选后生成，两项可以同时勾选：
+
+- **Allow editing automations through MCP**（`mcp:automations:write`）：创建、运行、修改 Automation。
+- **Allow editing agents through MCP**（`mcp:agents:write`）：用 `update_agent` 修改已有 Agent 的指令、模型、工具引用等配置，从下一轮对话起生效。校验与 Dashboard 相同；如果在读取之后有人保存过，会拒绝写入并要求重新读取；Agent 无法用新配置重建时自动回滚。
+
+`update_agent` 不能创建或删除 Agent，也不能修改内联 `mcp_servers`、`metadata` 和对外协议开关（A2A / OpenAI / AG-UI），这些请在 Dashboard 里改。Agent Content 由 Git 仓库管理的 workspace 里，描述和指令要在仓库里改。能改 Agent 的 token 可以让 Agent 使用 workspace 里的任何 MCP Server 和 Skill，请像 owner 权限一样保管。
+
 ## 4. Skills（技能）
 
 - **什么是 Skill**：workspace 级共享的能力包，遵循 agentskills.io 规范——一个 `SKILL.md`（frontmatter + 指令正文）加可选的资源文件（`references/`、`assets/`、`scripts/` 三类目录）。通过 `SkillService` CRUD 管理，内容存储遵循 ADR 0004（元数据入数据库、正文与资源入 ContentStore/S3）。
@@ -638,6 +647,6 @@ cmd/butter-daemon (客户端)
 
 ## Work Station（四平台只读预览）
 
-认证路由 `/work-station` 提供 Workspace 共享的 Linear/Plane Issues、GitHub Issues/PR 和 GitLab Issues/MR 列表、详情、本地筛选候选与刷新；筛选条件、排序和打开的事项写在 URL 里，可以分享。可以按更新或创建时间排序，并显示符合条件的总数。“Assigned to me” 只看分配给自己的事项：每个人在每个来源选一次自己的账号（只有本人可见），用 GitHub 登录 Butter 的人会自动匹配 GitHub.com 账号。owner/全局管理员在 `/work-station/connections` 管理独立连接和明确选中的 Team/Project/Repository，清空 Key、删除连接、移除范围都要先确认；Workspace admin 和 member 只能浏览、刷新。连接暂停或范围不可读时，列表上方会说明哪些来源的事项没有显示。Plane Host 在 Admin 的 Git Hosts 区管理，只有全局管理员能变更；Plane Key 继承创建者权限的风险在连接表单明示。
+认证路由 `/work-station` 提供 Workspace 共享的 Linear/Plane Issues、GitHub Issues/PR 和 GitLab Issues/MR 列表、详情、本地筛选候选与刷新；筛选条件、排序和打开的事项写在 URL 里，可以分享。可以按更新或创建时间排序，并显示符合条件的总数。“Assigned to me” 只看分配给自己的事项：每个人在每个来源选一次自己的账号（只有本人可见），用 GitHub 登录 Butter 的人会自动匹配 GitHub.com 账号。在事项侧边栏点 “Ask an agent” 会打开一个带上该事项的新对话：选 Agent、写明要做什么再发送，不会自动运行；事项内容由外部人员撰写，随消息注明是资料而非指令，但不能完全排除提示注入，敏感工具较多的 Agent 请谨慎使用。owner/全局管理员在 `/work-station/connections` 管理独立连接和明确选中的 Team/Project/Repository，清空 Key、删除连接、移除范围都要先确认；Workspace admin 和 member 只能浏览、刷新。连接暂停或范围不可读时，列表上方会说明哪些来源的事项没有显示。Plane Host 在 Admin 的 Git Hosts 区管理，只有全局管理员能变更；Plane Key 继承创建者权限的风险在连接表单明示。
 
 Key 通过数据库 Keyring 加密；清空/轮换、移除范围和删除连接立即撤销旧来源可见性。四平台完整扫描可按已注册游标跨重启继续，未完成 staging 不可见；数据库中共享的预算与 fencing 在运行时生效。GitHub 支持重叠增量与隔离的 ETag；其余平台仍做可恢复完整核对。真实平台版本/凭证/受控数据集和实际两 Pod 门禁尚未通过，详见 [实现范围与限制](work-station.md)。

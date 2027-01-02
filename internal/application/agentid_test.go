@@ -309,3 +309,45 @@ func TestUpdateAgent_PreservesAgentID(t *testing.T) {
 		t.Fatalf("expected description updated, got %q", updated.Msg.GetAgent().GetDescription())
 	}
 }
+
+// TestUpdateAgentIfVersion: the update of a caller that read the agent first
+// never overwrites what somebody else saved since, and brings nothing back.
+func TestUpdateAgentIfVersion(t *testing.T) {
+	store := memory.New()
+	svc := NewAgentServiceServer(store)
+	ctx := testCtx()
+	seedAgentWithID(t, store, wsTest, "planner", "planner")
+	read := func() *agentsv1.Agent {
+		t.Helper()
+		res, err := svc.GetAgent(ctx, connect.NewRequest(&agentsv1.GetAgentRequest{AgentId: "planner"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetAgent()
+	}
+
+	stale := read()
+	current := read()
+	current.Description = "second"
+	updated, err := svc.UpdateAgentIfVersion(ctx, current, current.GetVersion())
+	if err != nil || updated.GetDescription() != "second" || updated.GetVersion() == stale.GetVersion() {
+		t.Fatalf("update = %v, %v", updated, err)
+	}
+	stale.Description = "first"
+	if _, err := svc.UpdateAgentIfVersion(ctx, stale, stale.GetVersion()); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale update: err = %v, want Aborted", err)
+	}
+	if got := read().GetDescription(); got != "second" {
+		t.Fatalf("description = %q, want the one saved first", got)
+	}
+
+	deleted := read()
+	deleted.LifecycleStatus = agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED
+	if _, err := store.UpdateAgent(ctx, wsTest, deleted); err != nil {
+		t.Fatal(err)
+	}
+	deleted = read()
+	if _, err := svc.UpdateAgentIfVersion(ctx, deleted, deleted.GetVersion()); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("update of a deleted agent: err = %v, want FailedPrecondition", err)
+	}
+}

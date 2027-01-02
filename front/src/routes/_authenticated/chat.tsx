@@ -3,10 +3,12 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AGUIChatPage } from '@/features/agui-chat'
 
 // thread opens that thread; without it the page is a new-chat draft, and
-// agent preselects the agent the draft starts with.
+// agent preselects the agent the draft starts with. work_item is the ID of a
+// Work Station item that the draft's first message is about.
 const searchSchema = z.object({
   thread: z.string().optional(),
   agent: z.string().optional(),
+  work_item: z.string().optional(),
 })
 
 // The parameters of the Chat that came before AG-UI (#409). Its links, as

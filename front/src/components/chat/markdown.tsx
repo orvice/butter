@@ -4,11 +4,14 @@ import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
 import { ImageText, MessageImage } from './message-image'
 import { remarkLineBreaks } from './remark-line-breaks'
+import { workItemText } from './work-item'
+import { WorkItemBlock } from './work-item-block'
 
 // Markdown is the one renderer of chat messages, in every chat: GitHub
 // Flavored Markdown, links that open in a new tab, and styled code, code
 // blocks and tables. keepLines keeps the lines someone typed, which Markdown
-// would otherwise join. No image in a message loads by itself (MessageImage).
+// would otherwise join, and folds a work item in it. No image in a message
+// loads by itself (MessageImage).
 export function Markdown({
   text,
   keepLines = false,
@@ -19,7 +22,7 @@ export function Markdown({
   return (
     <ReactMarkdown
       remarkPlugins={keepLines ? KEEP_LINES_PLUGINS : REPLY_PLUGINS}
-      components={COMPONENTS}
+      components={keepLines ? USER_COMPONENTS : COMPONENTS}
     >
       {text}
     </ReactMarkdown>
@@ -89,6 +92,18 @@ const COMPONENTS: Components = {
       {children}
     </h3>
   ),
+}
+
+// What a user sent can begin with a work item (Work Station, "Ask an agent").
+const USER_COMPONENTS: Components = { ...COMPONENTS, pre: UserPre }
+
+function UserPre(props: ComponentProps<'pre'> & ExtraProps) {
+  const workItem = workItemText(props.children)
+  return workItem === null ? (
+    <MarkdownPre {...props} />
+  ) : (
+    <WorkItemBlock text={workItem} />
+  )
 }
 
 function MarkdownLink({
