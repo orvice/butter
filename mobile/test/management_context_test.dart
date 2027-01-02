@@ -88,6 +88,7 @@ void main() {
       final entered = Completer<void>();
       final release = Completer<void>();
       server.beforeMembers = () async {
+        if (entered.isCompleted) return; // beta's, with its selection
         entered.complete();
         await release.future;
       };
@@ -184,4 +185,52 @@ void main() {
       );
     },
   );
+
+  group('the role in the chosen Workspace', () {
+    Future<void> choose(String role) async {
+      server.role = role;
+      await client.selectWorkspace('alpha');
+    }
+
+    test('is known without opening Manage Workspace', () async {
+      await choose('owner');
+      expect(client.managedWorkspace, isNull);
+      expect(client.canManageWorkspaceResources, isTrue);
+    });
+
+    test('does not let a member manage', () async {
+      await choose('member');
+      expect(client.workspaceRole, 'member');
+      expect(client.canManageWorkspaceResources, isFalse);
+    });
+
+    test(
+      'does not come from another Workspace that is being managed',
+      () async {
+        await choose('member');
+        // Alice owns beta and looks at it, while alpha stays the chosen one.
+        server.role = 'owner';
+        await client.openWorkspace('beta');
+        expect(client.canManageWorkspace, isTrue, reason: 'beta');
+        expect(client.canManageWorkspaceResources, isFalse, reason: 'alpha');
+      },
+    );
+
+    test('follows a change that Manage Workspace reads', () async {
+      await choose('member');
+      server.role = 'admin';
+      await client.openWorkspace('alpha');
+      expect(client.canManageWorkspaceResources, isTrue);
+    });
+
+    test('ends with the Workspace and with the sign-in', () async {
+      await choose('owner');
+      await client.refreshWorkspaces();
+      expect(client.canManageWorkspaceResources, isFalse);
+      await choose('owner');
+      await client.logout();
+      expect(client.workspaceRole, isNull);
+      expect(client.canManageWorkspaceResources, isFalse);
+    });
+  });
 }

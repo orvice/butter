@@ -6,6 +6,7 @@ import '../../app/client_context.dart';
 import '../../core/cells.dart';
 import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
+import '../../core/rebuild_on.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import '../../gen/agents/v1/linear.pb.dart';
 import '../agents/leaf_draft.dart';
@@ -110,24 +111,11 @@ class LinearListPage extends StatefulWidget {
   State<LinearListPage> createState() => _LinearListPageState();
 }
 
-class _LinearListPageState extends State<LinearListPage> {
+class _LinearListPageState extends State<LinearListPage> with RebuildOn {
   LinearController? get _linear => widget.client.linear;
 
   @override
-  void initState() {
-    super.initState();
-    _linear?.addListener(_onChange);
-  }
-
-  @override
-  void dispose() {
-    _linear?.removeListener(_onChange);
-    super.dispose();
-  }
-
-  void _onChange() {
-    if (mounted) setState(() {});
-  }
+  Iterable<Listenable?> get watched => [widget.client, _linear];
 
   @override
   Widget build(BuildContext context) {
@@ -265,25 +253,17 @@ class LinearDetailPage extends StatefulWidget {
   State<LinearDetailPage> createState() => _LinearDetailPageState();
 }
 
-class _LinearDetailPageState extends State<LinearDetailPage> {
+class _LinearDetailPageState extends State<LinearDetailPage> with RebuildOn {
   LinearController? get _linear => widget.client.linear;
+
+  @override
+  Iterable<Listenable?> get watched => [widget.client, _linear];
 
   @override
   void initState() {
     super.initState();
-    _linear?.addListener(_onChange);
     unawaited(_linear?.loadApp(widget.appId));
     unawaited(_linear?.loadInstallations(widget.appId));
-  }
-
-  @override
-  void dispose() {
-    _linear?.removeListener(_onChange);
-    super.dispose();
-  }
-
-  void _onChange() {
-    if (mounted) setState(() {});
   }
 
   Future<void> _confirmDelete(LinearApp app) async {
@@ -641,7 +621,7 @@ class _LinearEditorPageState extends State<LinearEditorPage> {
   Widget build(BuildContext context) {
     final linear = widget.client.linear;
     return ListenableBuilder(
-      listenable: linear ?? ValueNotifier<int>(0),
+      listenable: Listenable.merge([widget.client, linear]),
       builder: (context, _) => _LinearPage(
         linear: linear,
         title: widget.creating ? 'Register Linear App' : 'Edit Linear App',
@@ -907,7 +887,7 @@ class _LinearProcessingDetailPageState
     final linear = widget.client.linear;
     if (linear == null) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: linear,
+      listenable: Listenable.merge([widget.client, linear]),
       builder: (context, _) {
         // The controller may still hold what another page read.
         final r = linear.selectedRecord?.id == widget.recordId

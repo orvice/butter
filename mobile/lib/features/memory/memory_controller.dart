@@ -101,6 +101,8 @@ class MemoryController extends ChangeNotifier {
     final tick = ++_clock;
     configState = MemoryLoad.loading;
     configError = null;
+    // What was refused before is answered by what is read now.
+    if (!unconfirmed && !writing) writeError = null;
     _emit();
     try {
       final loaded = await _api.workspaceMemoryConfig(token, workspaceId);

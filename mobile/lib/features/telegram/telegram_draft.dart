@@ -43,15 +43,16 @@ class TelegramChannelDraft {
   String name = '';
   TelegramReceiveMode receiveMode =
       TelegramReceiveMode.TELEGRAM_RECEIVE_MODE_WEBHOOK;
-  String botToken = '';
 
   late final String _initial;
 
-  String snapshot() => [key, name, receiveMode.value, botToken].join('\u0001');
+  String snapshot() => [key, name, receiveMode.value].join('\u0001');
 
   bool get dirty => snapshot() != _initial;
 
-  String? validateCreate() {
+  /// [botToken] is never part of the draft: it goes to the server once and is
+  /// forgotten.
+  String? validateCreate(String botToken) {
     if (key.trim().isEmpty) return 'Enter a channel key.';
     if (botToken.trim().isEmpty) return 'Enter the Bot token from BotFather.';
     return null;
