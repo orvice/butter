@@ -88,7 +88,7 @@ func stage(ctx context.Context, tx *ent.Tx, k snapshotKey, items []*v1.WorkStati
 			}
 			row := tx.WorkStationObservation.Create().
 				SetSnapshotID(snapshot).SetWorkspaceID(k.workspaceID).SetItemID(item.GetId()).
-				SetUpdated(micros(item.GetSourceUpdatedAt().AsTime())).SetObserved(item.GetObservedAt().AsTime()).
+				SetUpdated(micros(item.GetSourceUpdatedAt().AsTime())).SetCreated(micros(ws.CreatedAt(item))).SetObserved(item.GetObservedAt().AsTime()).
 				SetTerminal(item.GetTerminal()).SetKind(text(item.GetKind())).SetStatus(text(item.GetStatus())).SetProvider(text(item.GetProvider())).
 				SetProjectID(text(item.GetProjectId())).SetProjectName(text(item.GetProjectName())).SetScopeName(text(item.GetScopeName())).
 				SetAssignees(assignees).SetSearch(search(item)).SetPayload(payload)
@@ -264,10 +264,32 @@ func chosen(workspaceID string, q ws.Query, live liveSnapshots, columns string) 
 	if q.Keyword != "" {
 		st.add(` AND strpos(o.search, ?) > 0`, strings.ToLower(q.Keyword))
 	}
+	if q.Mine != nil {
+		connections, accounts := make([]string, 0, len(q.Mine)), make([]string, 0, len(q.Mine))
+		for _, person := range q.Mine {
+			connections, accounts = append(connections, person.ConnectionID), append(accounts, person.ExternalID)
+		}
+		st.add(` AND EXISTS (
+			SELECT 1 FROM unnest(?::text[], ?::text[]) AS mine (connection_id, account_id), jsonb_array_elements_text(o.assignees) AS a (person)
+			WHERE mine.connection_id = l.connection_id AND mine.account_id = split_part(a.person, ':', 1)
+		)`, connections, accounts)
+	}
 	if q.AfterID != "" {
-		st.add(` AND (o.updated, o.item_id) < (?, ?)`, micros(q.AfterTime), q.AfterID)
+		after := ` AND (` + sortColumn(q.Sort) + `, o.item_id) < (?, ?)`
+		if q.Sort.Ascending() {
+			after = strings.Replace(after, "<", ">", 1)
+		}
+		st.add(after, micros(q.AfterTime), q.AfterID)
 	}
 	return st
+}
+
+func sortColumn(sort ws.Sort) string {
+	if sort.ByCreated() {
+		// Rows from before the column have none until the next scan.
+		return "coalesce(o.created, o.updated)"
+	}
+	return "o.updated"
 }
 
 func (s *Store) Query(ctx context.Context, workspaceID string, q ws.Query) ([]*v1.WorkStationItem, error) {
@@ -277,7 +299,11 @@ func (s *Store) Query(ctx context.Context, workspaceID string, q ws.Query) ([]*v
 		FROM work_station_observations o2 JOIN live l2 ON l2.id = o2.snapshot_id
 		WHERE o2.workspace_id = o.workspace_id AND o2.item_id = o.item_id
 	)`, func(st *statement) {
-		st.add(` ORDER BY o.updated DESC, o.item_id DESC`)
+		direction := " DESC"
+		if q.Sort.Ascending() {
+			direction = " ASC"
+		}
+		st.add(` ORDER BY ` + sortColumn(q.Sort) + direction + `, o.item_id` + direction)
 		if q.Limit > 0 {
 			st.add(` LIMIT ?`, q.Limit)
 		}
@@ -305,6 +331,15 @@ func (s *Store) Query(ctx context.Context, workspaceID string, q ws.Query) ([]*v
 		return nil, fmt.Errorf("query work station items: %w", err)
 	}
 	return out, nil
+}
+
+func (s *Store) Count(ctx context.Context, workspaceID string, q ws.Query) (n int, err error) {
+	q.AfterID = ""
+	err = s.choose(ctx, workspaceID, q, "count(*)", func(*statement) {}, func(rows *stdsql.Rows) error { return rows.Scan(&n) })
+	if err != nil {
+		return 0, fmt.Errorf("count work station items: %w", err)
+	}
+	return n, nil
 }
 
 // facets are the value and the name of every filter dimension.

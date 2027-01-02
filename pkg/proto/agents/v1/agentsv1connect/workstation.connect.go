@@ -71,6 +71,12 @@ const (
 	// WorkStationServiceGetItemProcedure is the fully-qualified name of the WorkStationService's
 	// GetItem RPC.
 	WorkStationServiceGetItemProcedure = "/agents.v1.WorkStationService/GetItem"
+	// WorkStationServiceListMyAccountsProcedure is the fully-qualified name of the WorkStationService's
+	// ListMyAccounts RPC.
+	WorkStationServiceListMyAccountsProcedure = "/agents.v1.WorkStationService/ListMyAccounts"
+	// WorkStationServiceSetMyAccountProcedure is the fully-qualified name of the WorkStationService's
+	// SetMyAccount RPC.
+	WorkStationServiceSetMyAccountProcedure = "/agents.v1.WorkStationService/SetMyAccount"
 	// WorkStationHostServiceListHostsProcedure is the fully-qualified name of the
 	// WorkStationHostService's ListHosts RPC.
 	WorkStationHostServiceListHostsProcedure = "/agents.v1.WorkStationHostService/ListHosts"
@@ -102,6 +108,10 @@ type WorkStationServiceClient interface {
 	Refresh(context.Context, *connect.Request[v1.WorkStationServiceRefreshRequest]) (*connect.Response[v1.WorkStationServiceRefreshResponse], error)
 	ListItems(context.Context, *connect.Request[v1.WorkStationServiceListItemsRequest]) (*connect.Response[v1.WorkStationServiceListItemsResponse], error)
 	GetItem(context.Context, *connect.Request[v1.WorkStationServiceGetItemRequest]) (*connect.Response[v1.WorkStationServiceGetItemResponse], error)
+	// Who the caller is at each source of the workspace. Nobody else sees it, and
+	// it gives no access: it only says which items assigned_to_me means.
+	ListMyAccounts(context.Context, *connect.Request[v1.WorkStationServiceListMyAccountsRequest]) (*connect.Response[v1.WorkStationServiceListMyAccountsResponse], error)
+	SetMyAccount(context.Context, *connect.Request[v1.WorkStationServiceSetMyAccountRequest]) (*connect.Response[v1.WorkStationServiceSetMyAccountResponse], error)
 }
 
 // NewWorkStationServiceClient constructs a client for the agents.v1.WorkStationService service. By
@@ -187,6 +197,18 @@ func NewWorkStationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(workStationServiceMethods.ByName("GetItem")),
 			connect.WithClientOptions(opts...),
 		),
+		listMyAccounts: connect.NewClient[v1.WorkStationServiceListMyAccountsRequest, v1.WorkStationServiceListMyAccountsResponse](
+			httpClient,
+			baseURL+WorkStationServiceListMyAccountsProcedure,
+			connect.WithSchema(workStationServiceMethods.ByName("ListMyAccounts")),
+			connect.WithClientOptions(opts...),
+		),
+		setMyAccount: connect.NewClient[v1.WorkStationServiceSetMyAccountRequest, v1.WorkStationServiceSetMyAccountResponse](
+			httpClient,
+			baseURL+WorkStationServiceSetMyAccountProcedure,
+			connect.WithSchema(workStationServiceMethods.ByName("SetMyAccount")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -204,6 +226,8 @@ type workStationServiceClient struct {
 	refresh           *connect.Client[v1.WorkStationServiceRefreshRequest, v1.WorkStationServiceRefreshResponse]
 	listItems         *connect.Client[v1.WorkStationServiceListItemsRequest, v1.WorkStationServiceListItemsResponse]
 	getItem           *connect.Client[v1.WorkStationServiceGetItemRequest, v1.WorkStationServiceGetItemResponse]
+	listMyAccounts    *connect.Client[v1.WorkStationServiceListMyAccountsRequest, v1.WorkStationServiceListMyAccountsResponse]
+	setMyAccount      *connect.Client[v1.WorkStationServiceSetMyAccountRequest, v1.WorkStationServiceSetMyAccountResponse]
 }
 
 // ListConnections calls agents.v1.WorkStationService.ListConnections.
@@ -266,6 +290,16 @@ func (c *workStationServiceClient) GetItem(ctx context.Context, req *connect.Req
 	return c.getItem.CallUnary(ctx, req)
 }
 
+// ListMyAccounts calls agents.v1.WorkStationService.ListMyAccounts.
+func (c *workStationServiceClient) ListMyAccounts(ctx context.Context, req *connect.Request[v1.WorkStationServiceListMyAccountsRequest]) (*connect.Response[v1.WorkStationServiceListMyAccountsResponse], error) {
+	return c.listMyAccounts.CallUnary(ctx, req)
+}
+
+// SetMyAccount calls agents.v1.WorkStationService.SetMyAccount.
+func (c *workStationServiceClient) SetMyAccount(ctx context.Context, req *connect.Request[v1.WorkStationServiceSetMyAccountRequest]) (*connect.Response[v1.WorkStationServiceSetMyAccountResponse], error) {
+	return c.setMyAccount.CallUnary(ctx, req)
+}
+
 // WorkStationServiceHandler is an implementation of the agents.v1.WorkStationService service.
 type WorkStationServiceHandler interface {
 	ListConnections(context.Context, *connect.Request[v1.WorkStationServiceListConnectionsRequest]) (*connect.Response[v1.WorkStationServiceListConnectionsResponse], error)
@@ -280,6 +314,10 @@ type WorkStationServiceHandler interface {
 	Refresh(context.Context, *connect.Request[v1.WorkStationServiceRefreshRequest]) (*connect.Response[v1.WorkStationServiceRefreshResponse], error)
 	ListItems(context.Context, *connect.Request[v1.WorkStationServiceListItemsRequest]) (*connect.Response[v1.WorkStationServiceListItemsResponse], error)
 	GetItem(context.Context, *connect.Request[v1.WorkStationServiceGetItemRequest]) (*connect.Response[v1.WorkStationServiceGetItemResponse], error)
+	// Who the caller is at each source of the workspace. Nobody else sees it, and
+	// it gives no access: it only says which items assigned_to_me means.
+	ListMyAccounts(context.Context, *connect.Request[v1.WorkStationServiceListMyAccountsRequest]) (*connect.Response[v1.WorkStationServiceListMyAccountsResponse], error)
+	SetMyAccount(context.Context, *connect.Request[v1.WorkStationServiceSetMyAccountRequest]) (*connect.Response[v1.WorkStationServiceSetMyAccountResponse], error)
 }
 
 // NewWorkStationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -361,6 +399,18 @@ func NewWorkStationServiceHandler(svc WorkStationServiceHandler, opts ...connect
 		connect.WithSchema(workStationServiceMethods.ByName("GetItem")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workStationServiceListMyAccountsHandler := connect.NewUnaryHandler(
+		WorkStationServiceListMyAccountsProcedure,
+		svc.ListMyAccounts,
+		connect.WithSchema(workStationServiceMethods.ByName("ListMyAccounts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workStationServiceSetMyAccountHandler := connect.NewUnaryHandler(
+		WorkStationServiceSetMyAccountProcedure,
+		svc.SetMyAccount,
+		connect.WithSchema(workStationServiceMethods.ByName("SetMyAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/agents.v1.WorkStationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkStationServiceListConnectionsProcedure:
@@ -387,6 +437,10 @@ func NewWorkStationServiceHandler(svc WorkStationServiceHandler, opts ...connect
 			workStationServiceListItemsHandler.ServeHTTP(w, r)
 		case WorkStationServiceGetItemProcedure:
 			workStationServiceGetItemHandler.ServeHTTP(w, r)
+		case WorkStationServiceListMyAccountsProcedure:
+			workStationServiceListMyAccountsHandler.ServeHTTP(w, r)
+		case WorkStationServiceSetMyAccountProcedure:
+			workStationServiceSetMyAccountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -442,6 +496,14 @@ func (UnimplementedWorkStationServiceHandler) ListItems(context.Context, *connec
 
 func (UnimplementedWorkStationServiceHandler) GetItem(context.Context, *connect.Request[v1.WorkStationServiceGetItemRequest]) (*connect.Response[v1.WorkStationServiceGetItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.WorkStationService.GetItem is not implemented"))
+}
+
+func (UnimplementedWorkStationServiceHandler) ListMyAccounts(context.Context, *connect.Request[v1.WorkStationServiceListMyAccountsRequest]) (*connect.Response[v1.WorkStationServiceListMyAccountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.WorkStationService.ListMyAccounts is not implemented"))
+}
+
+func (UnimplementedWorkStationServiceHandler) SetMyAccount(context.Context, *connect.Request[v1.WorkStationServiceSetMyAccountRequest]) (*connect.Response[v1.WorkStationServiceSetMyAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.WorkStationService.SetMyAccount is not implemented"))
 }
 
 // WorkStationHostServiceClient is a client for the agents.v1.WorkStationHostService service.

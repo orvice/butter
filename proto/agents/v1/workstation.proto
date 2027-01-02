@@ -20,6 +20,10 @@ service WorkStationService {
   rpc Refresh(WorkStationServiceRefreshRequest) returns (WorkStationServiceRefreshResponse);
   rpc ListItems(WorkStationServiceListItemsRequest) returns (WorkStationServiceListItemsResponse);
   rpc GetItem(WorkStationServiceGetItemRequest) returns (WorkStationServiceGetItemResponse);
+  // Who the caller is at each source of the workspace. Nobody else sees it, and
+  // it gives no access: it only says which items assigned_to_me means.
+  rpc ListMyAccounts(WorkStationServiceListMyAccountsRequest) returns (WorkStationServiceListMyAccountsResponse);
+  rpc SetMyAccount(WorkStationServiceSetMyAccountRequest) returns (WorkStationServiceSetMyAccountResponse);
 }
 message WorkStationServiceDeleteConnectionResponse {}
 message WorkStationServiceListConnectionsRequest {}
@@ -127,10 +131,18 @@ message WorkStationServiceListItemsRequest {
   string page_token = 8;
   string provider = 9;
   string project_id = 10;
+  // Only what is assigned to the caller's accounts, see ListMyAccounts. Nothing
+  // from a source where the caller has none.
+  bool assigned_to_me = 11;
+  // UPDATED_DESC (default), UPDATED_ASC, CREATED_DESC or CREATED_ASC.
+  string sort = 12;
+  bool include_total = 13;
 }
 message WorkStationServiceListItemsResponse {
   repeated WorkStationItem items = 1;
   string next_page_token = 2;
+  // How many items match on all pages. Only with include_total.
+  optional int32 total = 3;
 }
 message WorkStationServiceGetItemRequest {
   string id = 1;
@@ -177,6 +189,7 @@ message WorkStationServiceGetConnectionResponse {
   WorkStationConnection connection = 1;
 }
 message WorkStationServiceListFilterOptionsRequest {
+  // As for ListItems, or ALL.
   string kind = 1;
   string connection_id = 2;
   string scope_id = 3;
@@ -186,6 +199,8 @@ message WorkStationServiceListFilterOptionsRequest {
   string search = 6;
   int32 page_size = 7;
   string page_token = 8;
+  // Only the connections of this source, see WorkStationAccount.
+  string source_id = 9;
 }
 message WorkStationFilterOption {
   string value = 1;
@@ -199,6 +214,36 @@ message WorkStationServiceListFilterOptionsResponse {
   repeated WorkStationFilterOption labels = 3;
   repeated WorkStationFilterOption options = 4;
   string next_page_token = 5;
+}
+
+// WorkStationAccount is the caller's account at one source: a provider, its
+// instance and the tenant there. An account ID means nothing at another source.
+message WorkStationAccount {
+  string source_id = 1;
+  string provider = 2;
+  string instance_url = 3;
+  string external_tenant_id = 4;
+  // The connections of the workspace that read this source.
+  repeated string connection_ids = 5;
+  // Empty while the caller has not chosen one.
+  string external_id = 6;
+  // The name the account had when it was chosen.
+  string name = 7;
+  // Not chosen, but the GitHub account the caller signs in to Butter with.
+  bool automatic = 8;
+}
+message WorkStationServiceListMyAccountsRequest {}
+message WorkStationServiceListMyAccountsResponse {
+  repeated WorkStationAccount accounts = 1;
+}
+message WorkStationServiceSetMyAccountRequest {
+  string source_id = 1;
+  // The part before the colon of an assignee. Empty forgets the choice.
+  string external_id = 2;
+  string name = 3;
+}
+message WorkStationServiceSetMyAccountResponse {
+  WorkStationAccount account = 1;
 }
 
 // Global admin approved Plane v2 endpoints. Contains no workspace credential.

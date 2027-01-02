@@ -18,7 +18,7 @@ func (s *Service) FilterPage(ctx context.Context, w string, q Query, dimension, 
 	if q.Kind == "" {
 		q.Kind = "ISSUE"
 	}
-	if !slices.Contains([]string{"ISSUE", "PULL_REQUEST", "MERGE_REQUEST"}, q.Kind) {
+	if !slices.Contains([]string{"ISSUE", "PULL_REQUEST", "MERGE_REQUEST", "ALL"}, q.Kind) {
 		return nil, "", ErrInvalid
 	}
 	if limit == 0 {
@@ -30,6 +30,9 @@ func (s *Service) FilterPage(ctx context.Context, w string, q Query, dimension, 
 	q.Status = "all"
 	q.Limit = limit
 	fp := fingerprint(w, q) + "/" + dimension + "/" + search
+	if q.Kind == "ALL" {
+		q.Kind = ""
+	}
 	after := ""
 	if page != "" {
 		if len(page) > 4096 {

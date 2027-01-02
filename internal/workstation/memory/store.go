@@ -21,10 +21,12 @@ type Store struct {
 	Clock        func() time.Time
 	hosts        map[string]ws.Host
 	budgets      map[string]time.Time
+	// accounts are by workspace and user, then by source.
+	accounts map[string]map[string]ws.Account
 }
 
 func New() *Store {
-	return &Store{records: map[string]ws.Record{}, hosts: map[string]ws.Host{}, budgets: map[string]time.Time{}, Clock: time.Now}
+	return &Store{records: map[string]ws.Record{}, hosts: map[string]ws.Host{}, budgets: map[string]time.Time{}, accounts: map[string]map[string]ws.Account{}, Clock: time.Now}
 }
 func key(w, id string) string { return w + "\x00" + id }
 func clone(r ws.Record) ws.Record {
@@ -118,6 +120,11 @@ func (s *Store) Query(_ context.Context, w string, q ws.Query) ([]*v1.WorkStatio
 	}
 	obs := append([]ws.Observation(nil), s.observations...)
 	return ws.Project(rs, obs, q), nil
+}
+func (s *Store) Count(ctx context.Context, w string, q ws.Query) (int, error) {
+	q.Limit, q.AfterID = 0, ""
+	items, err := s.Query(ctx, w, q)
+	return len(items), err
 }
 func (s *Store) HostInUse(_ context.Context, id string) (bool, error) {
 	s.mu.Lock()

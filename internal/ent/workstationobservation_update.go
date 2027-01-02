@@ -86,6 +86,9 @@ func (_u *WorkStationObservationUpdate) sqlSave(ctx context.Context) (_node int,
 			}
 		}
 	}
+	if _u.mutation.CreatedCleared() {
+		_spec.ClearField(workstationobservation.FieldCreated, field.TypeTime)
+	}
 	if _u.mutation.EndedCleared() {
 		_spec.ClearField(workstationobservation.FieldEnded, field.TypeTime)
 	}
@@ -201,6 +204,9 @@ func (_u *WorkStationObservationUpdateOne) sqlSave(ctx context.Context) (_node *
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.CreatedCleared() {
+		_spec.ClearField(workstationobservation.FieldCreated, field.TypeTime)
 	}
 	if _u.mutation.EndedCleared() {
 		_spec.ClearField(workstationobservation.FieldEnded, field.TypeTime)

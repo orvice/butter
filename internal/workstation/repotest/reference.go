@@ -49,7 +49,9 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 	now = now.Truncate(time.Millisecond) // the coarsest precision a backend keeps
 
 	statuses := []string{"NOT_STARTED", "IN_PROGRESS", "DONE", "CANCELED"}
-	people := []string{"ann", "Bob", "王伟", "o'neil", `a"b`}
+	people := []string{"ann", "Bob", "王伟", "o'neil", `a"b`, "1:ann", "1:Ann B", "2:ann", "12:x:y"}
+	accounts := []string{"ann", "1", "2", "12", "12:x", "1:ann", "王伟", ""}
+	sorts := []ws.Sort{"", ws.SortUpdatedDesc, ws.SortUpdatedAsc, ws.SortCreatedDesc, ws.SortCreatedAsc}
 	words := []string{"fix", "Login", "ÉCLAIR", "登录", "100%", "a_b", `back\slash`, "[x]"}
 	workspaces := []string{"A", "B"}
 	records := map[string][]ws.Record{}
@@ -74,8 +76,11 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 							ScopeId: scope.ID, ScopeName: pick(r, "Name a", "Name b"), ProjectId: pick(r, "", "p-1", "p-2"), ProjectName: pick(r, "Eins", "eins", "Zwei"),
 							SourceUpdatedAt: timestamppb.New(now.Add(-time.Duration(r.IntN(6)) * time.Hour)), ObservedAt: timestamppb.New(now.Add(-time.Duration(r.IntN(3)) * time.Minute)),
 						}
+						if r.IntN(5) > 0 {
+							observed.SourceCreatedAt = timestamppb.New(now.Add(-time.Duration(r.IntN(6)) * time.Hour))
+						}
 						for _, name := range people {
-							if r.IntN(4) == 0 {
+							if r.IntN(6) == 0 {
 								observed.Assignees = append(observed.Assignees, name)
 							}
 						}
@@ -122,12 +127,28 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 		maybe(func() { q.ProjectID = pick(r, "p-1", "p-2") })
 		maybe(func() { q.Status = pick(r, append(statuses, "open", "all")...) })
 		maybe(func() { q.Assignee = pick(r, append(people, "an")...) })
+		maybe(func() {
+			q.Mine = []ws.Person{}
+			for _, record := range records[w] {
+				if r.IntN(2) == 0 {
+					q.Mine = append(q.Mine, ws.Person{ConnectionID: record.ID, ExternalID: pick(r, accounts...)})
+				}
+			}
+		})
+		q.Sort = pick(r, sorts...)
 		maybe(func() { q.Keyword = pick(r, "login", "éclair", "登", "100%", "A_B", `\`, "[X]", "#1", "%") })
 		maybe(func() { q.ID = fmt.Sprintf("%s-item-%02d", w, r.IntN(30)) })
 		maybe(func() {
 			q.AfterID, q.AfterTime = fmt.Sprintf("%s-item-%02d", w, r.IntN(30)), now.Add(-time.Duration(r.IntN(6))*time.Hour)
 		})
 		all := ws.Project(records[w], slices.Clone(observations[w]), q)
+		unpaged := q
+		unpaged.AfterID = ""
+		count, err := repo.Count(ctx, w, q)
+		must(t, err)
+		if want := len(ws.Project(records[w], slices.Clone(observations[w]), unpaged)); count != want {
+			t.Fatalf("%+v: %d items counted, want %d", q, count, want)
+		}
 		maybe(func() { q.Limit = 1 + r.IntN(5) })
 		want := all
 		if q.Limit > 0 && len(want) > q.Limit {

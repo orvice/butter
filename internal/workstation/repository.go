@@ -5,6 +5,7 @@ package workstation
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	v1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -85,10 +86,51 @@ type Query struct {
 	AllowedConnections                                         []string
 	ID, Kind, ConnectionID, ScopeID, Status, Assignee, Keyword string
 	Provider, ProjectID                                        string
-	Limit                                                      int
-	AfterID                                                    string
-	AfterTime                                                  time.Time
-	Now                                                        time.Time
+	// SourceID restricts the connections to one source. The service resolves it
+	// into AllowedConnections, which is all a repository looks at.
+	SourceID string
+	// Mine keeps the items assigned to one of these. Nil is no restriction, and
+	// empty is nobody.
+	Mine  []Person
+	Sort  Sort
+	Limit int
+	// The item after which to go on, and its SortTime.
+	AfterID   string
+	AfterTime time.Time
+	Now       time.Time
+}
+
+// Sort is an order of items. Items of the same time are in the order of their
+// IDs, in the same direction.
+type Sort string
+
+const (
+	SortUpdatedDesc Sort = "UPDATED_DESC"
+	SortUpdatedAsc  Sort = "UPDATED_ASC"
+	SortCreatedDesc Sort = "CREATED_DESC"
+	SortCreatedAsc  Sort = "CREATED_ASC"
+)
+
+func (s Sort) Valid() bool {
+	return slices.Contains([]Sort{"", SortUpdatedDesc, SortUpdatedAsc, SortCreatedDesc, SortCreatedAsc}, s)
+}
+func (s Sort) Ascending() bool { return s == SortUpdatedAsc || s == SortCreatedAsc }
+func (s Sort) ByCreated() bool { return s == SortCreatedDesc || s == SortCreatedAsc }
+
+// SortTime is what the order compares first.
+func (s Sort) SortTime(item *v1.WorkStationItem) time.Time {
+	if s.ByCreated() {
+		return CreatedAt(item)
+	}
+	return item.GetSourceUpdatedAt().AsTime()
+}
+
+// CreatedAt is when the item was created, or at least that it was there.
+func CreatedAt(item *v1.WorkStationItem) time.Time {
+	if item.GetSourceCreatedAt() == nil {
+		return item.GetSourceUpdatedAt().AsTime()
+	}
+	return item.GetSourceCreatedAt().AsTime()
 }
 
 // Repository's CAS checks version and, for publication/error writes, the lease
@@ -97,6 +139,7 @@ type Query struct {
 type Repository interface {
 	BudgetRepository
 	HostRepository
+	AccountRepository
 	Facets(context.Context, string, Query, string, string, string, int) ([]*v1.WorkStationFilterOption, error)
 	Now(context.Context) (time.Time, error)
 	List(context.Context, string) ([]Record, error)
@@ -110,6 +153,8 @@ type Repository interface {
 	// current": another publisher may already be staging or publishing a successor.
 	PruneSnapshot(context.Context, string, string, string, string) error
 	Query(context.Context, string, Query) ([]*v1.WorkStationItem, error)
+	// Count is how many items Query returns without Limit and AfterID.
+	Count(context.Context, string, Query) (int, error)
 	HostInUse(context.Context, string) (bool, error)
 	// Collect drains expired orphan batches until empty or context cancellation.
 	// References (including hidden/paused ones) and recent staging are retained.

@@ -30,6 +30,8 @@ func visible(r Record, o Observation) bool {
 // query: restrict sources, choose one whole observation, filter, keyset.
 func Project(records []Record, observations []Observation, q Query) []*v1.WorkStationItem {
 	groups := map[string]*v1.WorkStationItem{}
+	// The connection of the observation that counts.
+	connections := map[string]string{}
 	// Stable tie break: observed_at DESC, connection_id/scope_id DESC.
 	slices.SortFunc(observations, func(a, b Observation) int {
 		if c := b.Item.SourceUpdatedAt.AsTime().Compare(a.Item.SourceUpdatedAt.AsTime()); c != 0 {
@@ -57,6 +59,7 @@ func Project(records []Record, observations []Observation, q Query) []*v1.WorkSt
 			item = proto.Clone(o.Item).(*v1.WorkStationItem)
 			item.Sources = nil
 			groups[item.Id] = item
+			connections[item.Id] = o.ConnectionID
 		}
 		item.Sources = append(item.Sources, &v1.WorkStationSource{ConnectionId: o.ConnectionID, ScopeId: o.ScopeID})
 	}
@@ -77,23 +80,35 @@ func Project(records []Record, observations []Observation, q Query) []*v1.WorkSt
 		if q.Assignee != "" && !slices.Contains(item.Assignees, q.Assignee) {
 			continue
 		}
+		if q.Mine != nil && !slices.ContainsFunc(item.Assignees, func(assignee string) bool {
+			id, _ := SplitAssignee(assignee)
+			return slices.Contains(q.Mine, Person{ConnectionID: connections[item.Id], ExternalID: id})
+		}) {
+			continue
+		}
 		keyword := strings.ToLower(q.Keyword)
 		if keyword != "" && !strings.Contains(strings.ToLower(item.Title), keyword) && !strings.Contains(strings.ToLower(item.Identifier), keyword) {
 			continue
 		}
-		if q.AfterID != "" && (item.SourceUpdatedAt.AsTime().After(q.AfterTime) || (item.SourceUpdatedAt.AsTime().Equal(q.AfterTime) && item.Id >= q.AfterID)) {
+		if q.AfterID != "" && q.order(q.Sort.SortTime(item), item.Id, q.AfterTime, q.AfterID) <= 0 {
 			continue
 		}
 		result = append(result, item)
 	}
 	slices.SortFunc(result, func(a, b *v1.WorkStationItem) int {
-		if c := b.SourceUpdatedAt.AsTime().Compare(a.SourceUpdatedAt.AsTime()); c != 0 {
-			return c
-		}
-		return cmp.Compare(b.Id, a.Id)
+		return q.order(q.Sort.SortTime(a), a.Id, q.Sort.SortTime(b), b.Id)
 	})
 	if q.Limit > 0 && len(result) > q.Limit {
 		result = result[:q.Limit]
 	}
 	return result
+}
+
+// order compares two items by their SortTime and ID, as q.Sort has them.
+func (q Query) order(at time.Time, id string, otherAt time.Time, otherID string) int {
+	c := cmp.Or(at.Compare(otherAt), cmp.Compare(id, otherID))
+	if q.Sort.Ascending() {
+		return c
+	}
+	return -c
 }

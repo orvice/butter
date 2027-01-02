@@ -75,6 +75,11 @@ func Updated(v time.Time) predicate.WorkStationObservation {
 	return predicate.WorkStationObservation(sql.FieldEQ(FieldUpdated, v))
 }
 
+// Created applies equality check predicate on the "created" field. It's identical to CreatedEQ.
+func Created(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldEQ(FieldCreated, v))
+}
+
 // Observed applies equality check predicate on the "observed" field. It's identical to ObservedEQ.
 func Observed(v time.Time) predicate.WorkStationObservation {
 	return predicate.WorkStationObservation(sql.FieldEQ(FieldObserved, v))
@@ -318,6 +323,56 @@ func UpdatedLT(v time.Time) predicate.WorkStationObservation {
 // UpdatedLTE applies the LTE predicate on the "updated" field.
 func UpdatedLTE(v time.Time) predicate.WorkStationObservation {
 	return predicate.WorkStationObservation(sql.FieldLTE(FieldUpdated, v))
+}
+
+// CreatedEQ applies the EQ predicate on the "created" field.
+func CreatedEQ(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldEQ(FieldCreated, v))
+}
+
+// CreatedNEQ applies the NEQ predicate on the "created" field.
+func CreatedNEQ(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldNEQ(FieldCreated, v))
+}
+
+// CreatedIn applies the In predicate on the "created" field.
+func CreatedIn(vs ...time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldIn(FieldCreated, vs...))
+}
+
+// CreatedNotIn applies the NotIn predicate on the "created" field.
+func CreatedNotIn(vs ...time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldNotIn(FieldCreated, vs...))
+}
+
+// CreatedGT applies the GT predicate on the "created" field.
+func CreatedGT(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldGT(FieldCreated, v))
+}
+
+// CreatedGTE applies the GTE predicate on the "created" field.
+func CreatedGTE(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldGTE(FieldCreated, v))
+}
+
+// CreatedLT applies the LT predicate on the "created" field.
+func CreatedLT(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldLT(FieldCreated, v))
+}
+
+// CreatedLTE applies the LTE predicate on the "created" field.
+func CreatedLTE(v time.Time) predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldLTE(FieldCreated, v))
+}
+
+// CreatedIsNil applies the IsNil predicate on the "created" field.
+func CreatedIsNil() predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldIsNull(FieldCreated))
+}
+
+// CreatedNotNil applies the NotNil predicate on the "created" field.
+func CreatedNotNil() predicate.WorkStationObservation {
+	return predicate.WorkStationObservation(sql.FieldNotNull(FieldCreated))
 }
 
 // ObservedEQ applies the EQ predicate on the "observed" field.

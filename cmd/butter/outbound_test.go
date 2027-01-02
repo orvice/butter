@@ -47,7 +47,7 @@ var notFollowed = map[string][]string{
 	},
 	"made or read by Butter": {
 		"LinearApp.callback_url", "LinearApp.webhook_url", "PlaneApp.callback_url", "PlaneApp.webhook_url", "SessionEvent.trace_url",
-		"TelegramChannelStatus.webhook_url", "WorkStationConnection.instance_url", "WorkStationConnection.web_base_url", "WorkStationItem.url",
+		"TelegramChannelStatus.webhook_url", "WorkStationAccount.instance_url", "WorkStationConnection.instance_url", "WorkStationConnection.web_base_url", "WorkStationItem.url",
 	},
 	"the administrator's": {
 		"GitHost.api_base_url", "GitHost.web_base_url", "LinearSettings.public_base_url", "PlaneProviderProfile.api_base_url",
