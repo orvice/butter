@@ -110,6 +110,7 @@ Butter Desktop 第一阶段是一个 **macOS-only 的原生客户端**：MyGo（
 - **M1 协议穿透 / 只读聊天**
   Connect client 与 AG-UI 客户端传输层；attach 现有 thread，渲染历史、工具调用、图片；不做发送。
   *出口*：能打开 Web 端创建的 thread 并正确显示，无需发送新消息。
+  *实现*：正在回复的对话只用 attach 得知何时结束，再重新读取；把事件折叠成逐字显示的回复留到 M2。卡片按历史接口的 `surfaces` 放到消息里，不能用 UI Snapshot 的 `messageId`，两者不是同一个 ID。
 - **M2 完整聊天 / A2UI**
   发送（文本 + 图片）、Detached Run、attach/fallback、Stop、Interrupt 回复、A2UI 卡片与表单。
   *出口*：§5 的协议、重连、A2UI、长回复四行全绿（或已按 §6 显式降级）。

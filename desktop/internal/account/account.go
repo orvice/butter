@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -71,6 +72,8 @@ func (s State) SignedIn() bool { return s.User.ID != "" || s.User.Username != ""
 type Manager struct {
 	store credentials.Store
 	dial  func(apiBase string) API
+	// http sends the requests of every Access.
+	http *http.Client
 
 	// storeMu is held over every change of the stored token together with
 	// the change of context it belongs to, so that neither can come between
@@ -85,6 +88,9 @@ type Manager struct {
 	state      State
 	preferred  string
 	generation uint64
+	// access is what Access handed out for the current context.
+	access    *Access
+	onExpired func()
 
 	// revokes counts the sessions being ended in the background.
 	revokes sync.WaitGroup
@@ -96,7 +102,7 @@ func New(store credentials.Store, dial func(apiBase string) API) *Manager {
 	if dial == nil {
 		dial = func(apiBase string) API { return authapi.New(apiBase, nil) }
 	}
-	return &Manager{store: store, dial: dial}
+	return &Manager{store: store, dial: dial, http: authapi.NewStreamClient()}
 }
 
 // PreferWorkspace names the workspace to select at the next sign-in or
@@ -147,6 +153,7 @@ func (m *Manager) UseServer(raw string) (State, error) {
 	m.server, m.hasServer = srv, true
 	m.token = ""
 	m.state = State{Server: srv.String()}
+	m.endAccess()
 	if had {
 		m.preferred = ""
 	}
@@ -203,6 +210,7 @@ func (m *Manager) SignIn(ctx context.Context, username, password string) (State,
 	}
 	// A restore that is still running must not undo this sign-in.
 	m.generation++
+	m.endAccess()
 	out := m.state
 	m.mu.Unlock()
 
@@ -250,6 +258,7 @@ func (m *Manager) Restore(ctx context.Context) (State, error) {
 	if m.generation != gen {
 		return State{}, ErrStale
 	}
+	m.endAccess()
 	m.token = stored.Token
 	m.state = State{
 		Server:      srv.String(),
@@ -337,6 +346,9 @@ func (m *Manager) SelectWorkspace(id string) (State, error) {
 			return State{}, ErrUnknownWorkspace
 		}
 	}
+	if id != m.state.WorkspaceID {
+		m.endAccess()
+	}
 	m.state.WorkspaceID = id
 	m.preferred = id
 	return m.state, nil
@@ -391,6 +403,7 @@ func (m *Manager) forget() {
 	m.token = ""
 	m.state = State{Server: m.state.Server}
 	m.generation++
+	m.endAccess()
 }
 
 // pick chooses among list: the preferred workspace, or the only one. The

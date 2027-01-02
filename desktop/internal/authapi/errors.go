@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/url"
 
 	"connectrpc.com/connect"
@@ -44,6 +45,11 @@ const (
 	KindRedirected
 	// KindNotButter is an answer that is not from Butter's API.
 	KindNotButter
+	// KindNotFound is something the server does not have, or not for this
+	// account.
+	KindNotFound
+	// KindUnavailable is a server that cannot answer now, but may soon.
+	KindUnavailable
 )
 
 // Error is a classified failure of one call.
@@ -91,6 +97,10 @@ func (e *Error) Message() string {
 		return "服务器跳转到了另一个地址，请直接填写最终的地址"
 	case KindNotButter:
 		return "无法识别服务器的响应，请检查这个地址是不是 Butter 服务器"
+	case KindNotFound:
+		return "服务器上没有找到这个内容，它可能已被删除"
+	case KindUnavailable:
+		return "服务器暂时不可用，请稍后重试"
 	default:
 		return "操作失败，请重试"
 	}
@@ -118,6 +128,31 @@ const (
 	// server no longer accepts, a disabled account's included.
 	callSession
 )
+
+// Classify returns err, the failure of a signed-in ConnectRPC call, as an
+// *Error.
+func Classify(op string, err error) error { return classify(op, err, callSession) }
+
+// StatusError returns the failure that the status of a plain HTTP answer
+// stands for. The AG-UI routes answer like this, without ConnectRPC.
+func StatusError(op string, status int) error {
+	kind := KindNotButter
+	switch {
+	case status == http.StatusUnauthorized:
+		kind = KindSessionExpired
+	case status == http.StatusForbidden:
+		kind = KindForbidden
+	case status == http.StatusNotFound:
+		kind = KindNotFound
+	case status == http.StatusBadGateway, status == http.StatusServiceUnavailable, status == http.StatusGatewayTimeout, status == http.StatusTooManyRequests:
+		kind = KindUnavailable
+	case status >= 500:
+		kind = KindServer
+	case status >= 400:
+		kind = KindUnknown
+	}
+	return &Error{Kind: kind, Op: op, Err: fmt.Errorf("HTTP status %d", status)}
+}
 
 func classify(op string, err error, mode authMode) error {
 	if err == nil {
@@ -155,6 +190,8 @@ func kindOf(err error, mode authMode) Kind {
 		switch code {
 		case connect.CodeUnknown, connect.CodeUnimplemented, connect.CodeInternal:
 			return KindNotButter
+		case connect.CodeUnavailable:
+			return KindUnavailable
 		default:
 			return KindServer
 		}
@@ -176,6 +213,10 @@ func kindOf(err error, mode authMode) Kind {
 		return KindCanceled
 	case connect.CodeUnknown:
 		return KindUnknown
+	case connect.CodeNotFound:
+		return KindNotFound
+	case connect.CodeUnavailable:
+		return KindUnavailable
 	default:
 		return KindServer
 	}

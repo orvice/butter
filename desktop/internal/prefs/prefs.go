@@ -1,6 +1,6 @@
 // Package prefs stores the window's non-secret preferences: the server
-// address, the last username and the chosen workspace. Session tokens live
-// in the Keychain, never here.
+// address, the last username, the chosen workspace, and how the window
+// looks. Session tokens live in the Keychain, never here.
 package prefs
 
 import (
@@ -18,6 +18,10 @@ type Data struct {
 	Server      string `json:"server,omitempty"`
 	Username    string `json:"username,omitempty"`
 	WorkspaceID string `json:"workspace_id,omitempty"`
+	// Theme is "light" or "dark", and empty to follow the system.
+	Theme string `json:"theme,omitempty"`
+	// SidebarWidth is the width of the list of conversations.
+	SidebarWidth float32 `json:"sidebar_width,omitempty"`
 }
 
 // DefaultPath is <user config dir>/butter/desktop.json.

@@ -1,16 +1,19 @@
 //go:build darwin
 
-// Package app is the MyGo window: sign in, choose a workspace, show the
-// connection. It holds no transport of its own; everything goes through
-// account.Manager.
+// Package app is the MyGo window: sign in, choose a workspace, read its
+// conversations. It holds no transport of its own; everything goes through
+// account.Manager and, once signed in, chat.Client.
 package app
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/egoist/mygo"
+	_ "github.com/egoist/mygo/locales/zh-Hans"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -35,8 +38,13 @@ const (
 	PhaseSignedOut
 	// PhaseChooseWorkspace asks which workspace to use.
 	PhaseChooseWorkspace
-	// PhaseSignedIn shows the connection and the account.
+	// PhaseSignedIn shows the conversations of the workspace.
 	PhaseSignedIn
+)
+
+var (
+	small = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	fine  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 )
 
 // Options configures the window.
@@ -55,11 +63,14 @@ type Options struct {
 // results come back through Window.Update.
 type App struct {
 	m         *account.Manager
+	prefs     prefs.Data
 	prefsPath string
 
 	win *mygo.Window
 	// post runs fn on the main thread; nil uses the window's Update.
 	post func(fn func())
+	// setTheme applies a theme of the preferences.
+	setTheme func(name string)
 
 	phase    *ui.Signal[Phase]
 	server   *ui.Signal[string]
@@ -71,6 +82,16 @@ type App struct {
 	notice   *ui.Signal[string]
 
 	serverField, passwordField ui.Element
+
+	// chats is the workspace that is open, nil without one.
+	chats *ui.Signal[*chats]
+	// opened is the conversation last open in each workspace, so that
+	// signing in again returns to it.
+	opened map[string]string
+
+	settings     *ui.Signal[bool]
+	theme        *ui.Signal[int]
+	sidebarWidth *ui.Signal[float32]
 }
 
 // New returns an app for opts.
@@ -80,30 +101,85 @@ func New(opts Options) *App {
 	}
 	m := account.New(opts.Store, opts.Dial)
 	m.PreferWorkspace(opts.Prefs.WorkspaceID)
-	return &App{
-		m:         m,
-		prefsPath: opts.PrefsPath,
-		phase:     ui.NewSignal(PhaseSignedOut),
-		server:    ui.NewSignal(opts.Prefs.Server),
-		username:  ui.NewSignal(opts.Prefs.Username),
-		password:  ui.NewSignal(""),
-		busy:      ui.NewSignal(false),
-		errText:   ui.NewSignal(""),
-		notice:    ui.NewSignal(""),
-		state:     ui.NewSignalFunc(account.State{Server: opts.Prefs.Server}, nil),
+	width := opts.Prefs.SidebarWidth
+	if width < sidebarMin || width > sidebarMax {
+		width = 280
 	}
+	a := &App{
+		m:            m,
+		prefs:        opts.Prefs,
+		prefsPath:    opts.PrefsPath,
+		setTheme:     setTheme,
+		chats:        ui.NewSignal[*chats](nil),
+		opened:       map[string]string{},
+		settings:     ui.NewSignal(false),
+		theme:        ui.NewSignal(max(0, slices.Index(themes, opts.Prefs.Theme))),
+		sidebarWidth: ui.NewSignal(width),
+
+		phase:    ui.NewSignal(PhaseSignedOut),
+		server:   ui.NewSignal(opts.Prefs.Server),
+		username: ui.NewSignal(opts.Prefs.Username),
+		password: ui.NewSignal(""),
+		busy:     ui.NewSignal(false),
+		errText:  ui.NewSignal(""),
+		notice:   ui.NewSignal(""),
+		state:    ui.NewSignalFunc(account.State{Server: opts.Prefs.Server}, nil),
+	}
+	m.OnExpired(func() { a.update(a.expired) })
+	return a
 }
 
 // Start creates the window and restores a stored session. It runs on the
 // main thread, from mygo.App.WhenReady.
 func (a *App) Start() {
+	// The texts here are Chinese whatever the system's language is, so those
+	// of MyGo, such as the menus and the button that copies code, are too.
+	mygo.App.SetLanguages("zh-Hans")
 	a.win = mygo.NewWindow(mygo.WindowOptions{
-		Title:   "Butter Desktop",
-		Width:   460,
-		Height:  560,
-		Content: ui.View(a.view),
+		Title:     "Butter Desktop",
+		Width:     1080,
+		Height:    720,
+		MinWidth:  680,
+		MinHeight: 440,
+		StateKey:  "main",
+		Content:   ui.View(a.view),
 	})
+	a.win.OnFocus(a.returned)
 	a.restore()
+	go func() {
+		for range time.Tick(time.Minute) {
+			a.checkExpiry()
+		}
+	}()
+}
+
+// checkExpiry finds out about a session that ended while nothing was asked
+// of the server. It waits for the server.
+func (a *App) checkExpiry() {
+	if access, err := a.m.Access(); err == nil {
+		access.CheckExpiry(context.Background())
+	}
+}
+
+// returned brings the lists up to date when the user comes back to the
+// window after a while.
+func (a *App) returned() {
+	if c := a.chats.Peek(); c != nil && time.Since(c.refreshed) > time.Minute {
+		c.refresh()
+	}
+}
+
+// expired asks to sign in again after the server refused the session.
+func (a *App) expired() {
+	if a.m.SignedIn() {
+		return // the user was faster
+	}
+	a.closeChats()
+	a.settings.Set(false)
+	a.state.Set(a.m.Snapshot())
+	a.phase.Set(PhaseSignedOut)
+	a.notice.Set("")
+	a.errText.Set("登录已过期，请重新登录")
 }
 
 // restore signs in again from the Keychain, if the previous run left a
@@ -172,7 +248,9 @@ func (a *App) login() {
 				a.apply(st)
 			case errors.Is(err, account.ErrNoWorkspaceList):
 				// Signed in: the next start can restore it, and so can a retry.
-				a.savePrefs(prefs.Data{Server: st.Server, Username: st.User.Username, WorkspaceID: a.m.PreferredWorkspace()})
+				a.remember(func(d *prefs.Data) {
+					d.Server, d.Username, d.WorkspaceID = st.Server, st.User.Username, a.m.PreferredWorkspace()
+				})
 				a.phase.Set(PhaseRestoreFailed)
 				a.errText.Set(message(err))
 			default:
@@ -199,6 +277,10 @@ func (a *App) signOut() {
 				a.errText.Set("无法删除钥匙串里的登录信息，你仍处于登录状态，请重试")
 				return
 			}
+			a.closeChats()
+			clear(a.opened)
+			a.settings.Set(false)
+			a.errText.Set("") // of a session that expired meanwhile
 			a.state.Set(account.State{Server: a.server.Peek()})
 			a.phase.Set(PhaseSignedOut)
 			if revoked {
@@ -225,6 +307,7 @@ func (a *App) apply(st account.State) {
 	a.state.Set(st)
 	a.errText.Set("")
 	a.notice.Set("")
+	a.openChats()
 	switch {
 	case !st.SignedIn():
 		a.phase.Set(PhaseSignedOut)
@@ -236,14 +319,42 @@ func (a *App) apply(st account.State) {
 	default:
 		a.phase.Set(PhaseSignedIn)
 	}
-	a.savePrefs(prefs.Data{Server: st.Server, Username: st.User.Username, WorkspaceID: st.WorkspaceID})
+	a.remember(func(d *prefs.Data) {
+		d.Server, d.Username, d.WorkspaceID = st.Server, st.User.Username, st.WorkspaceID
+	})
 }
 
-func (a *App) savePrefs(d prefs.Data) {
-	if a.prefsPath == "" {
+// openChats opens the conversations of the current workspace, unless they
+// are open.
+func (a *App) openChats() {
+	access, err := a.m.Access()
+	if c := a.chats.Peek(); c != nil && c.access == access {
 		return
 	}
-	if err := prefs.Save(a.prefsPath, d); err != nil {
+	a.closeChats()
+	if err != nil {
+		return // no account or no workspace
+	}
+	c := newChats(a, access)
+	a.chats.Set(c)
+	c.refresh()
+}
+
+func (a *App) closeChats() {
+	if c := a.chats.Peek(); c != nil {
+		c.close()
+		a.chats.Set(nil)
+	}
+}
+
+// remember changes the preferences and saves them.
+func (a *App) remember(change func(*prefs.Data)) {
+	before := a.prefs
+	change(&a.prefs)
+	if a.prefsPath == "" || a.prefs == before {
+		return
+	}
+	if err := prefs.Save(a.prefsPath, a.prefs); err != nil {
 		a.notice.Set("偏好设置未能保存")
 	}
 }
@@ -257,35 +368,64 @@ func (a *App) update(fn func()) {
 }
 
 func (a *App) view() {
-	small := s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-	fine := s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.settings.Set(true) })
+	ui.Watch(a.theme.Get, func(i, was int) {
+		a.setTheme(themes[i])
+		a.remember(func(d *prefs.Data) { d.Theme = themes[i] })
+	})
+	ui.DynamicOn(func() *chats {
+		if a.phase.Get() == PhaseSignedIn {
+			return a.chats.Get()
+		}
+		return nil
+	}, func(c *chats) {
+		if c != nil {
+			c.view()
+			return
+		}
+		a.viewAccount()
+	})
+	a.viewSettings()
+}
+
+// viewAccount shows everything up to an open workspace, in the middle of
+// the window.
+func (a *App) viewAccount() {
 	// A global admin can have more workspaces than fit.
-	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(24), s.Gap(12)).Children(func() {
-		ui.Text("Butter Desktop").Style(s.FontSize(20), s.FontWeight(s.Bold))
-		ui.Text(a.subtitle).Style(small)
+	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(48, 24), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Width(400), s.Gap(12)).Children(func() {
+			ui.Text("Butter Desktop").Style(s.FontSize(20), s.FontWeight(s.Bold))
+			ui.Text(a.subtitle).Style(small)
 
-		ui.DynamicOn(a.phase.Get, func(p Phase) {
-			switch p {
-			case PhaseLoading:
-				ui.Text("正在恢复会话…")
-			case PhaseRestoreFailed:
-				a.viewRestoreFailed(small)
-			case PhaseSignedOut:
-				a.viewSignedOut(fine)
-			case PhaseChooseWorkspace:
-				a.viewWorkspaces()
-			case PhaseSignedIn:
-				a.viewSignedIn(small, fine)
-			}
+			ui.DynamicOn(a.phase.Get, func(p Phase) {
+				switch p {
+				case PhaseLoading:
+					ui.Text("正在恢复会话…")
+				case PhaseRestoreFailed:
+					a.viewRestoreFailed()
+				case PhaseSignedOut:
+					a.viewSignedOut()
+				case PhaseChooseWorkspace:
+					a.viewWorkspaces()
+				case PhaseSignedIn: // without a workspace
+					ui.Row().Children(func() {
+						ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
+					})
+				}
+			})
+			a.viewMessages()
+			ui.Text(version.String(mygo.App.Version())).Style(fine)
 		})
+	})
+}
 
-		ui.Show(func() bool { return a.errText.Get() != "" }, func() {
-			ui.Text(a.errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
-		})
-		ui.Show(func() bool { return a.notice.Get() != "" }, func() {
-			ui.Text(a.notice).Style(small)
-		})
-		ui.Text(version.String(mygo.App.Version())).Style(fine)
+// viewMessages shows what went wrong, or well, last.
+func (a *App) viewMessages() {
+	ui.Show(func() bool { return a.errText.Get() != "" }, func() {
+		ui.Text(a.errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
+	})
+	ui.Show(func() bool { return a.notice.Get() != "" }, func() {
+		ui.Text(a.notice).Style(small)
 	})
 }
 
@@ -308,7 +448,7 @@ func (a *App) subtitle() string {
 	}
 }
 
-func (a *App) viewRestoreFailed(small s.Attr) {
+func (a *App) viewRestoreFailed() {
 	ui.Column().Style(s.Gap(10)).Children(func() {
 		ui.Textf("服务器：%s", a.server.Peek()).Style(small)
 		ui.Text("登录信息还保存在钥匙串里，可以直接重试。").Style(small)
@@ -322,7 +462,7 @@ func (a *App) viewRestoreFailed(small s.Attr) {
 	})
 }
 
-func (a *App) viewSignedOut(fine s.Attr) {
+func (a *App) viewSignedOut() {
 	known := a.username.Peek() != ""
 	// Read-only while a sign-in is under way, not disabled: a disabled field
 	// loses the focus and cannot take it back in the same update.
@@ -372,34 +512,11 @@ func (a *App) viewWorkspaces() {
 				}
 				ui.Button(label).Disabled(a.busy).OnClick(func() { a.selectWorkspace(w.ID) })
 			})
-		ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
-	})
-}
-
-func (a *App) viewSignedIn(small, fine s.Attr) {
-	ui.Column().Style(s.Gap(8)).Children(func() {
-		// Made anew as the account changes: it is a handful of texts.
-		ui.Dynamic(func() {
-			st := a.state.Get()
-			name := st.User.DisplayName
-			if name == "" {
-				name = st.User.Username
-			}
-			ui.Textf("已登录：%s", name)
-			ui.Textf("服务器：%s", st.Server).Style(small)
-			if ws := workspaceLabel(st); ws != "" {
-				ui.Textf("工作区：%s", ws).Style(small)
-			}
-			if !st.ExpiresAt.IsZero() {
-				ui.Textf("会话到期：%s", st.ExpiresAt.Local().Format("2006-01-02 15:04")).Style(small)
-			}
-		})
-		ui.Text("聊天功能在下一个里程碑接入；当前版本只验证登录与会话恢复。").Style(fine)
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			ui.Show(func() bool { return len(a.state.Get().Workspaces) > 1 }, func() {
-				ui.Button("切换工作区").Disabled(a.busy).OnClick(func() {
+			ui.Show(func() bool { return a.chats.Get() != nil }, func() {
+				ui.Button("返回").OnClick(func() {
 					a.errText.Set("")
-					a.phase.Set(PhaseChooseWorkspace)
+					a.phase.Set(PhaseSignedIn)
 				})
 			})
 			ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
