@@ -177,7 +177,6 @@ func (a *App) login() {
 				a.errText.Set(message(err))
 			default:
 				a.errText.Set(message(err))
-				// The fields were disabled meanwhile, which took the focus.
 				a.passwordField.Focus()
 			}
 		})
@@ -325,19 +324,21 @@ func (a *App) viewRestoreFailed(small s.Attr) {
 
 func (a *App) viewSignedOut(fine s.Attr) {
 	known := a.username.Peek() != ""
+	// Read-only while a sign-in is under way, not disabled: a disabled field
+	// loses the focus and cannot take it back in the same update.
 	ui.Column().Style(s.Gap(10)).Children(func() {
 		ui.TextInput(a.server).
 			Ref(&a.serverField).
 			Placeholder("https://butter.example.com").
 			Label("服务器地址").
 			Style(s.Width(360)).
-			Disabled(a.busy)
+			ReadOnly(a.busy)
 		username := ui.TextInput(a.username).
 			Placeholder("用户名").
 			OnSubmit(a.login).
 			Label("用户名").
 			Style(s.Width(360)).
-			Disabled(a.busy)
+			ReadOnly(a.busy)
 		password := ui.TextInput(a.password).
 			Placeholder("密码").
 			Password(true).
@@ -345,7 +346,7 @@ func (a *App) viewSignedOut(fine s.Attr) {
 			Label("密码").
 			Ref(&a.passwordField).
 			Style(s.Width(360)).
-			Disabled(a.busy)
+			ReadOnly(a.busy)
 		if known {
 			password.AutoFocus()
 		} else {

@@ -67,6 +67,7 @@ type window struct {
 	*ui.Tester
 	t     *testing.T
 	app   *App
+	ctx   *ui.Context
 	posts chan func()
 }
 
@@ -76,7 +77,10 @@ func open(t *testing.T, opts Options, api *fakeAPI) *window {
 	a := New(opts)
 	w := &window{t: t, app: a, posts: make(chan func(), 1)}
 	a.post = func(fn func()) { w.posts <- fn }
-	w.Tester = ui.NewTester(a.view, 460, 560)
+	w.Tester = ui.NewTester(func() {
+		w.ctx = ui.Current()
+		a.view()
+	}, 460, 560)
 	t.Cleanup(func() {
 		if u := w.Untracked(); len(u) > 0 {
 			t.Errorf("untracked reads: %v", u)
@@ -91,7 +95,7 @@ func (w *window) settle() {
 	w.t.Helper()
 	select {
 	case fn := <-w.posts:
-		fn()
+		w.ctx.Post(fn) // all at once, as Window.Update does
 		w.Frame()
 	case <-time.After(5 * time.Second):
 		w.t.Fatal("no result arrived")
