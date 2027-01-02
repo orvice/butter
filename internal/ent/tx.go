@@ -18,8 +18,6 @@ type Tx struct {
 	APIToken *APITokenClient
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
-	// AgentContentSnapshot is the client for interacting with the AgentContentSnapshot builders.
-	AgentContentSnapshot *AgentContentSnapshotClient
 	// AgentFile is the client for interacting with the AgentFile builders.
 	AgentFile *AgentFileClient
 	// AgentFileSpace is the client for interacting with the AgentFileSpace builders.
@@ -82,10 +80,6 @@ type Tx struct {
 	PurgedAgentID *PurgedAgentIDClient
 	// QuotaLimit is the client for interacting with the QuotaLimit builders.
 	QuotaLimit *QuotaLimitClient
-	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
-	RepoCacheFile *RepoCacheFileClient
-	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
-	RepoCacheSnapshot *RepoCacheSnapshotClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// SessionBlob is the client for interacting with the SessionBlob builders.
@@ -126,8 +120,6 @@ type Tx struct {
 	WorkspaceMember *WorkspaceMemberClient
 	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
 	WorkspaceMemoryConfig *WorkspaceMemoryConfigClient
-	// WorkspaceRepoBinding is the client for interacting with the WorkspaceRepoBinding builders.
-	WorkspaceRepoBinding *WorkspaceRepoBindingClient
 
 	// lazily loaded.
 	client     *Client
@@ -261,7 +253,6 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.Agent = NewAgentClient(tx.config)
-	tx.AgentContentSnapshot = NewAgentContentSnapshotClient(tx.config)
 	tx.AgentFile = NewAgentFileClient(tx.config)
 	tx.AgentFileSpace = NewAgentFileSpaceClient(tx.config)
 	tx.AgentFileVersion = NewAgentFileVersionClient(tx.config)
@@ -293,8 +284,6 @@ func (tx *Tx) init() {
 	tx.PlatformSetting = NewPlatformSettingClient(tx.config)
 	tx.PurgedAgentID = NewPurgedAgentIDClient(tx.config)
 	tx.QuotaLimit = NewQuotaLimitClient(tx.config)
-	tx.RepoCacheFile = NewRepoCacheFileClient(tx.config)
-	tx.RepoCacheSnapshot = NewRepoCacheSnapshotClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.SessionBlob = NewSessionBlobClient(tx.config)
 	tx.SessionEvent = NewSessionEventClient(tx.config)
@@ -315,7 +304,6 @@ func (tx *Tx) init() {
 	tx.WorkspaceDeletion = NewWorkspaceDeletionClient(tx.config)
 	tx.WorkspaceMember = NewWorkspaceMemberClient(tx.config)
 	tx.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(tx.config)
-	tx.WorkspaceRepoBinding = NewWorkspaceRepoBindingClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

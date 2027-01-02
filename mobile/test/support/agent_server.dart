@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_operation.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_service.pb.dart';
-import 'package:butter_mobile/gen/agents/v1/repobinding.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/skill.pb.dart';
 
 import 'server.dart';
@@ -22,57 +21,16 @@ class AgentServer extends TestServer {
 
   /// IDs of Agents that were deleted for good.
   final purgedIds = <String>{};
-  bool bound = false;
-  String activeCommitSha = 'active-revision';
-
-  /// Active Revision content per Workspace and Agent, keyed by file name
-  /// (`prompt.md`, `description.md`, `global-prompt.md`). Like production,
-  /// reads overlay it onto the stored Agent, while a composite save answers
-  /// with the stored record and never writes Git content back into it.
-  final gitContent = <String, Map<String, Map<String, String>>>{
-    'alpha': {},
-    'beta': {},
-  };
-
-  /// Refuses `GetAgent` while set, e.g. the read-back after a composite save.
-  (int, String, String)? getRefusal;
 
   /// Refuses `ListAgents` while set.
   (int, String, String)? agentsListRefusal;
 
   final operations = <AgentOperation>[];
 
-  Agent _overlaid(String ws, Agent stored) {
-    final files = gitContent[ws]?[stored.agentId];
-    if (files == null) return stored;
-    final agent = stored.deepCopy();
-    final description = files['description.md'];
-    final prompt = files['prompt.md'];
-    final global = files['global-prompt.md'];
-    if (description != null) agent.description = description;
-    if (prompt != null) agent.ensureConfig().instruction = prompt;
-    if (global != null) agent.ensureConfig().globalInstruction = global;
-    return agent;
-  }
-
   AgentServer() {
     authorizedReply = (r, bytes) async {
       final method = r.uri.path.split('/').last;
       final ws = r.headers.value('x-workspace-id');
-      if (method == 'GetWorkspaceRepoBinding') {
-        write(
-          r,
-          GetWorkspaceRepoBindingResponse(
-            binding: bound
-                ? WorkspaceRepoBinding(
-                    workspaceId: ws,
-                    activeCommitSha: activeCommitSha,
-                  )
-                : null,
-          ),
-        );
-        return true;
-      }
       if (method == 'ListSkills') {
         write(r, ListSkillsResponse(skills: [Skill(name: 'writing')]));
         return true;
@@ -111,21 +69,17 @@ class AgentServer extends TestServer {
           write(
             r,
             ListAgentsResponse(
-              agents: list.skip(offset).take(50).map((a) => _overlaid(ws!, a)),
+              agents: list.skip(offset).take(50),
               nextPageToken: list.length > offset + 50 ? '${offset + 50}' : '',
             ),
           );
         case 'GetAgent':
           await beforeGet?.call();
-          if (getRefusal case final failure?) {
-            _fail(r, failure.$1, failure.$2, failure.$3);
-            return true;
-          }
           final found = bucket[GetAgentRequest.fromBuffer(bytes).agentId];
           if (found == null) {
             _fail(r, 404, 'not_found', 'Agent missing');
           } else {
-            write(r, GetAgentResponse(agent: _overlaid(ws!, found)));
+            write(r, GetAgentResponse(agent: found));
           }
         case 'GetAgentRuntimeStatus':
           write(
@@ -137,45 +91,16 @@ class AgentServer extends TestServer {
               ),
             ),
           );
-        case 'CreateAgent' || 'UpdateAgent' || 'UpdateAgentConfiguration':
+        case 'CreateAgent' || 'UpdateAgent':
           await beforeWrite?.call();
           if (refusal case final failure?) {
             _fail(r, failure.$1, failure.$2, failure.$3);
             return true;
           }
-          final Agent incoming;
-          if (method == 'CreateAgent') {
-            incoming = CreateAgentRequest.fromBuffer(bytes).agent;
-          } else if (method == 'UpdateAgent') {
-            incoming = UpdateAgentRequest.fromBuffer(bytes).agent;
-          } else {
-            incoming = UpdateAgentConfigurationRequest.fromBuffer(
-              bytes,
-            ).agentPatch;
-          }
+          final incoming = method == 'CreateAgent'
+              ? CreateAgentRequest.fromBuffer(bytes).agent
+              : UpdateAgentRequest.fromBuffer(bytes).agent;
           final stored = incoming.deepCopy()..workspaceId = ws!;
-          if (method == 'UpdateAgentConfiguration') {
-            // Production keeps the stored description/instructions: Git owns
-            // them, so the patch's values for those fields are not written.
-            final request = UpdateAgentConfigurationRequest.fromBuffer(bytes);
-            final previous = bucket[stored.agentId];
-            if (previous != null) {
-              stored.description = previous.description;
-              stored.ensureConfig()
-                ..instruction = previous.config.instruction
-                ..globalInstruction = previous.config.globalInstruction;
-            }
-            for (final change in request.contentChanges) {
-              final parts = change.path.split('/');
-              final files = gitContent[ws]!.putIfAbsent(parts[1], () => {});
-              if (change.operation ==
-                  ContentFileOperation.CONTENT_FILE_OPERATION_DELETE) {
-                files.remove(parts.last);
-              } else {
-                files[parts.last] = change.content;
-              }
-            }
-          }
           bucket[stored.agentId] = stored;
           if (loseWriteReply) {
             _fail(r, 503, 'unavailable', 'Reply lost');
@@ -187,10 +112,8 @@ class AgentServer extends TestServer {
                 agentIdReused: purgedIds.contains(stored.agentId),
               ),
             );
-          } else if (method == 'UpdateAgent') {
-            write(r, UpdateAgentResponse(agent: stored));
           } else {
-            write(r, UpdateAgentConfigurationResponse(agent: stored));
+            write(r, UpdateAgentResponse(agent: stored));
           }
         case 'DeleteAgent':
           await beforeWrite?.call();
@@ -227,7 +150,7 @@ class AgentServer extends TestServer {
           } else {
             tomb.lifecycleStatus =
                 AgentLifecycleStatus.AGENT_LIFECYCLE_STATUS_ACTIVE;
-            write(r, RestoreAgentResponse(agent: _overlaid(ws!, tomb)));
+            write(r, RestoreAgentResponse(agent: tomb));
           }
         case 'ListAgentOperations':
           write(r, ListAgentOperationsResponse(operations: operations));

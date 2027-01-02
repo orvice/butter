@@ -1,5 +1,8 @@
 # Repository binding PATs live outside the public model, encrypted per binding
 
+> Superseded by [ADR-0026](0026-agent-content-lives-only-in-the-database.md) (2027-01-02):
+> there are no repository bindings any more. Other credentials still follow the pattern.
+
 A Workspace Repository Binding (issue #214) authenticates against its Git host with a
 personal access token. The acceptance criteria require that plaintext PATs never appear
 in public models, API responses, logs, or error details — a property that is easiest to

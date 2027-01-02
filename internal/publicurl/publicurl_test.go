@@ -33,11 +33,11 @@ func check(t *testing.T, what string, u *URLs, wants map[agentsv1.PublicAddressU
 		t.Fatal(err)
 	}
 	addresses, err := u.Addresses(t.Context(), settings)
-	if err != nil || len(addresses) != 6 {
+	if err != nil || len(addresses) != 5 {
 		t.Fatalf("%s: Addresses = %v, %v", what, addresses, err)
 	}
 	lookups := map[agentsv1.PublicAddressUse]Lookup{
-		telegram: u.Telegram, linear: u.Linear, plane: u.Plane, mcpOAuth: u.MCPOAuth, gitWebhooks: u.GitWebhooks, dashboard: u.Dashboard,
+		telegram: u.Telegram, linear: u.Linear, plane: u.Plane, mcpOAuth: u.MCPOAuth, dashboard: u.Dashboard,
 	}
 	for _, address := range addresses {
 		w := wants[address.GetUse()]
@@ -57,11 +57,10 @@ func TestTheOrderOfTheSources(t *testing.T) {
 	check(t, "nothing", u, nil)
 	u.Configure(&config.AppConfig{
 		MCPOAuth: config.MCPOAuthConfig{CallbackBaseURL: " https://file-mcp/ ", DashboardBaseURL: "https://file-dash/app/"},
-		Git:      config.GitConfig{WebhookBaseURL: "https://file-git"},
 	})
 	u.SetStores(stores)
 	file := map[agentsv1.PublicAddressUse]want{
-		mcpOAuth: {"https://file-mcp", configuration}, gitWebhooks: {"https://file-git", configuration}, dashboard: {"https://file-dash/app", configuration},
+		mcpOAuth: {"https://file-mcp", configuration}, dashboard: {"https://file-dash/app", configuration},
 	}
 	// An upgrade changes nothing: the addresses of the file are for nobody else.
 	check(t, "the file", u, file)
@@ -75,12 +74,12 @@ func TestTheOrderOfTheSources(t *testing.T) {
 	put(&agentsv1.DeploymentSettings{PublicBaseUrl: "https://common"})
 	check(t, "one address for all", u, map[agentsv1.PublicAddressUse]want{
 		telegram: {"https://common", deployment}, linear: {"https://common", deployment}, plane: {"https://common", deployment},
-		mcpOAuth: {"https://common", deployment}, gitWebhooks: {"https://common", deployment}, dashboard: file[dashboard],
+		mcpOAuth: {"https://common", deployment}, dashboard: file[dashboard],
 	})
 	put(&agentsv1.DeploymentSettings{PublicBaseUrl: "http://localhost:8080", DashboardBaseUrl: "http://localhost:5173"})
 	check(t, "on this machine, where Telegram does not deliver", u, map[agentsv1.PublicAddressUse]want{
 		linear: {"http://localhost:8080", deployment}, plane: {"http://localhost:8080", deployment}, mcpOAuth: {"http://localhost:8080", deployment},
-		gitWebhooks: {"http://localhost:8080", deployment}, dashboard: {"http://localhost:5173", deployment},
+		dashboard: {"http://localhost:5173", deployment},
 	})
 
 	_, err := stores.Telegram.Put(ctx, &agentsv1.TelegramSettings{WebhookBaseUrl: "https://own-telegram"})
@@ -92,12 +91,12 @@ func TestTheOrderOfTheSources(t *testing.T) {
 	put(&agentsv1.DeploymentSettings{PublicBaseUrl: "https://common", DashboardBaseUrl: "https://dash"})
 	check(t, "addresses of their own", u, map[agentsv1.PublicAddressUse]want{
 		telegram: {"https://own-telegram", platform}, linear: {"https://own-linear", platform}, plane: {"https://own-plane", platform},
-		mcpOAuth: {"https://common", deployment}, gitWebhooks: {"https://common", deployment}, dashboard: {"https://dash", deployment},
+		mcpOAuth: {"https://common", deployment}, dashboard: {"https://dash", deployment},
 	})
 	put(&agentsv1.DeploymentSettings{})
 	check(t, "only those of their own, as before this setting", u, map[agentsv1.PublicAddressUse]want{
 		telegram: {"https://own-telegram", platform}, linear: {"https://own-linear", platform}, plane: {"https://own-plane", platform},
-		mcpOAuth: file[mcpOAuth], gitWebhooks: file[gitWebhooks], dashboard: file[dashboard],
+		mcpOAuth: file[mcpOAuth], dashboard: file[dashboard],
 	})
 }
 

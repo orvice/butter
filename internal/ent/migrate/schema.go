@@ -65,26 +65,6 @@ var (
 			},
 		},
 	}
-	// AgentContentSnapshotsColumns holds the columns for the "agent_content_snapshots" table.
-	AgentContentSnapshotsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "workspace_id", Type: field.TypeString},
-		{Name: "commit_sha", Type: field.TypeString},
-		{Name: "entries", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
-	}
-	// AgentContentSnapshotsTable holds the schema information for the "agent_content_snapshots" table.
-	AgentContentSnapshotsTable = &schema.Table{
-		Name:       "agent_content_snapshots",
-		Columns:    AgentContentSnapshotsColumns,
-		PrimaryKey: []*schema.Column{AgentContentSnapshotsColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "agentcontentsnapshot_workspace_id_commit_sha",
-				Unique:  true,
-				Columns: []*schema.Column{AgentContentSnapshotsColumns[1], AgentContentSnapshotsColumns[2]},
-			},
-		},
-	}
 	// AgentFilesColumns holds the columns for the "agent_files" table.
 	AgentFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1022,57 +1002,6 @@ var (
 			},
 		},
 	}
-	// RepoCacheFilesColumns holds the columns for the "repo_cache_files" table.
-	RepoCacheFilesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "path", Type: field.TypeString, Collation: "C"},
-		{Name: "parent_path", Type: field.TypeString},
-		{Name: "kind", Type: field.TypeInt32},
-		{Name: "size", Type: field.TypeInt64},
-		{Name: "content_hash", Type: field.TypeString},
-		{Name: "claimed", Type: field.TypeBool},
-		{Name: "content", Type: field.TypeBytes, Nullable: true},
-		{Name: "snapshot_id", Type: field.TypeString},
-	}
-	// RepoCacheFilesTable holds the schema information for the "repo_cache_files" table.
-	RepoCacheFilesTable = &schema.Table{
-		Name:       "repo_cache_files",
-		Columns:    RepoCacheFilesColumns,
-		PrimaryKey: []*schema.Column{RepoCacheFilesColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "repo_cache_files_repo_cache_snapshots_files",
-				Columns:    []*schema.Column{RepoCacheFilesColumns[8]},
-				RefColumns: []*schema.Column{RepoCacheSnapshotsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "repocachefile_snapshot_id_path",
-				Unique:  true,
-				Columns: []*schema.Column{RepoCacheFilesColumns[8], RepoCacheFilesColumns[1]},
-			},
-			{
-				Name:    "repocachefile_snapshot_id_parent_path",
-				Unique:  false,
-				Columns: []*schema.Column{RepoCacheFilesColumns[8], RepoCacheFilesColumns[2]},
-			},
-		},
-	}
-	// RepoCacheSnapshotsColumns holds the columns for the "repo_cache_snapshots" table.
-	RepoCacheSnapshotsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "workspace_id", Type: field.TypeString, Unique: true},
-		{Name: "binding_key", Type: field.TypeString},
-		{Name: "commit_sha", Type: field.TypeString},
-	}
-	// RepoCacheSnapshotsTable holds the schema information for the "repo_cache_snapshots" table.
-	RepoCacheSnapshotsTable = &schema.Table{
-		Name:       "repo_cache_snapshots",
-		Columns:    RepoCacheSnapshotsColumns,
-		PrimaryKey: []*schema.Column{RepoCacheSnapshotsColumns[0]},
-	}
 	// AdkSessionsColumns holds the columns for the "adk_sessions" table.
 	AdkSessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1648,26 +1577,10 @@ var (
 		Columns:    WorkspaceMemoryConfigsColumns,
 		PrimaryKey: []*schema.Column{WorkspaceMemoryConfigsColumns[0]},
 	}
-	// WorkspaceRepoBindingsColumns holds the columns for the "workspace_repo_bindings" table.
-	WorkspaceRepoBindingsColumns = []*schema.Column{
-		{Name: "workspace_id", Type: field.TypeString, Collation: "C"},
-		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
-		{Name: "credential", Type: field.TypeString, Default: ""},
-		{Name: "credential_updated_at", Type: field.TypeTime, Nullable: true},
-		{Name: "webhook_secret", Type: field.TypeString, Default: ""},
-		{Name: "created_at", Type: field.TypeTime},
-	}
-	// WorkspaceRepoBindingsTable holds the schema information for the "workspace_repo_bindings" table.
-	WorkspaceRepoBindingsTable = &schema.Table{
-		Name:       "workspace_repo_bindings",
-		Columns:    WorkspaceRepoBindingsColumns,
-		PrimaryKey: []*schema.Column{WorkspaceRepoBindingsColumns[0]},
-	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APITokensTable,
 		AgentsTable,
-		AgentContentSnapshotsTable,
 		AgentFilesTable,
 		AgentFileSpacesTable,
 		AgentFileVersionsTable,
@@ -1699,8 +1612,6 @@ var (
 		PlatformSettingsTable,
 		PurgedAgentIdsTable,
 		QuotaLimitsTable,
-		RepoCacheFilesTable,
-		RepoCacheSnapshotsTable,
 		AdkSessionsTable,
 		AdkBlobsTable,
 		AdkEventsTable,
@@ -1721,7 +1632,6 @@ var (
 		WorkspaceDeletionsTable,
 		WorkspaceMembersTable,
 		WorkspaceMemoryConfigsTable,
-		WorkspaceRepoBindingsTable,
 	}
 )
 
@@ -1731,9 +1641,6 @@ func init() {
 	}
 	AgentsTable.Annotation = &entsql.Annotation{
 		Table: "agents",
-	}
-	AgentContentSnapshotsTable.Annotation = &entsql.Annotation{
-		Table: "agent_content_snapshots",
 	}
 	AgentFilesTable.ForeignKeys[0].RefTable = AgentFileSpacesTable
 	AgentFilesTable.Annotation = &entsql.Annotation{
@@ -1833,13 +1740,6 @@ func init() {
 	QuotaLimitsTable.Annotation = &entsql.Annotation{
 		Table: "quota_limits",
 	}
-	RepoCacheFilesTable.ForeignKeys[0].RefTable = RepoCacheSnapshotsTable
-	RepoCacheFilesTable.Annotation = &entsql.Annotation{
-		Table: "repo_cache_files",
-	}
-	RepoCacheSnapshotsTable.Annotation = &entsql.Annotation{
-		Table: "repo_cache_snapshots",
-	}
 	AdkSessionsTable.Annotation = &entsql.Annotation{
 		Table: "adk_sessions",
 	}
@@ -1904,8 +1804,5 @@ func init() {
 	}
 	WorkspaceMemoryConfigsTable.Annotation = &entsql.Annotation{
 		Table: "workspace_memory_configs",
-	}
-	WorkspaceRepoBindingsTable.Annotation = &entsql.Annotation{
-		Table: "workspace_repo_bindings",
 	}
 }

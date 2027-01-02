@@ -1,6 +1,6 @@
 // Package publicurl knows where this deployment is reached from outside: the
-// addresses that Telegram, Linear, Plane, Git hosts and authorization servers
-// call back to, and that of the dashboard (ADR-0025).
+// addresses that Telegram, Linear, Plane and authorization servers call back to,
+// and that of the dashboard (ADR-0025).
 //
 // For each purpose the first address counts that there is: the one of that
 // platform alone, the one that a global admin set for the whole deployment, the
@@ -23,12 +23,11 @@ import (
 )
 
 const (
-	telegram    = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_TELEGRAM
-	linear      = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_LINEAR
-	plane       = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_PLANE
-	mcpOAuth    = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_MCP_OAUTH
-	gitWebhooks = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_GIT_WEBHOOKS
-	dashboard   = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_DASHBOARD
+	telegram  = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_TELEGRAM
+	linear    = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_LINEAR
+	plane     = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_PLANE
+	mcpOAuth  = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_MCP_OAUTH
+	dashboard = agentsv1.PublicAddressUse_PUBLIC_ADDRESS_USE_DASHBOARD
 )
 
 // Lookup returns one of the addresses. Ask it at every use and do not keep the
@@ -62,9 +61,8 @@ func (u *URLs) Configure(cfg *config.AppConfig) {
 	// Telegram, Linear and Plane are missing: the file has nothing for them, and
 	// with an address meant for something else they would start to register it.
 	u.file = map[agentsv1.PublicAddressUse]string{
-		mcpOAuth:    clean(cfg.MCPOAuth.CallbackBaseURL),
-		gitWebhooks: clean(cfg.Git.WebhookBaseURL),
-		dashboard:   clean(cfg.MCPOAuth.DashboardBaseURL),
+		mcpOAuth:  clean(cfg.MCPOAuth.CallbackBaseURL),
+		dashboard: clean(cfg.MCPOAuth.DashboardBaseURL),
 	}
 }
 
@@ -86,9 +84,6 @@ func (u *URLs) Plane(ctx context.Context) (string, error) { return u.find(ctx, p
 
 // MCPOAuth returns where the authorization servers of MCP servers send people.
 func (u *URLs) MCPOAuth(ctx context.Context) (string, error) { return u.find(ctx, mcpOAuth) }
-
-// GitWebhooks returns where Git hosts report pushes.
-func (u *URLs) GitWebhooks(ctx context.Context) (string, error) { return u.find(ctx, gitWebhooks) }
 
 // Dashboard returns where the dashboard is, if that is known.
 func (u *URLs) Dashboard(ctx context.Context) (string, error) { return u.find(ctx, dashboard) }
@@ -114,7 +109,7 @@ func (u *URLs) Settings(ctx context.Context) (*agentsv1.DeploymentSettings, erro
 // the deployment.
 func (u *URLs) Addresses(ctx context.Context, settings *agentsv1.DeploymentSettings) ([]*agentsv1.PublicAddress, error) {
 	var out []*agentsv1.PublicAddress
-	for _, use := range []agentsv1.PublicAddressUse{telegram, linear, plane, mcpOAuth, gitWebhooks, dashboard} {
+	for _, use := range []agentsv1.PublicAddressUse{telegram, linear, plane, mcpOAuth, dashboard} {
 		address, err := u.address(ctx, use, func(context.Context) (*agentsv1.DeploymentSettings, error) { return settings, nil })
 		if err != nil {
 			return nil, err

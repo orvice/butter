@@ -35,7 +35,6 @@ const (
 	AgentService_GetMigrationReadiness_FullMethodName    = "/agents.v1.AgentService/GetMigrationReadiness"
 	AgentService_MigrateAgentsV2_FullMethodName          = "/agents.v1.AgentService/MigrateAgentsV2"
 	AgentService_VerifyAgentIDCutover_FullMethodName     = "/agents.v1.AgentService/VerifyAgentIDCutover"
-	AgentService_UpdateAgentConfiguration_FullMethodName = "/agents.v1.AgentService/UpdateAgentConfiguration"
 	AgentService_RestoreAgent_FullMethodName             = "/agents.v1.AgentService/RestoreAgent"
 	AgentService_GetAgentInvocation_FullMethodName       = "/agents.v1.AgentService/GetAgentInvocation"
 	AgentService_GetAgentOperation_FullMethodName        = "/agents.v1.AgentService/GetAgentOperation"
@@ -108,15 +107,8 @@ type AgentServiceClient interface {
 	// automations) carry Agent IDs, and no runtime-name
 	// conflict violates the runner's naming constraints. Global admins only.
 	VerifyAgentIDCutover(ctx context.Context, in *VerifyAgentIDCutoverRequest, opts ...grpc.CallOption) (*VerifyAgentIDCutoverResponse, error)
-	// UpdateAgentConfiguration is the composite-save command: it coordinates an
-	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-	// under a single durable operation while keeping ownership separate. The
-	// patch is applied with optimistic concurrency (expected_agent_version); a
-	// mismatch aborts. Returns the operation record for status/retry.
-	UpdateAgentConfiguration(ctx context.Context, in *UpdateAgentConfigurationRequest, opts ...grpc.CallOption) (*UpdateAgentConfigurationResponse, error)
 	// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-	// retained configuration and Agent Content, flipping it from DELETED back to
-	// ACTIVE and re-publishing the retained content.
+	// retained configuration, flipping it from DELETED back to ACTIVE.
 	RestoreAgent(ctx context.Context, in *RestoreAgentRequest, opts ...grpc.CallOption) (*RestoreAgentResponse, error)
 	// GetAgentInvocation returns the authoritative state of one invocation by
 	// its ID, scoped by workspace and user ownership.
@@ -311,16 +303,6 @@ func (c *agentServiceClient) VerifyAgentIDCutover(ctx context.Context, in *Verif
 	return out, nil
 }
 
-func (c *agentServiceClient) UpdateAgentConfiguration(ctx context.Context, in *UpdateAgentConfigurationRequest, opts ...grpc.CallOption) (*UpdateAgentConfigurationResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(UpdateAgentConfigurationResponse)
-	err := c.cc.Invoke(ctx, AgentService_UpdateAgentConfiguration_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *agentServiceClient) RestoreAgent(ctx context.Context, in *RestoreAgentRequest, opts ...grpc.CallOption) (*RestoreAgentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RestoreAgentResponse)
@@ -436,15 +418,8 @@ type AgentServiceServer interface {
 	// automations) carry Agent IDs, and no runtime-name
 	// conflict violates the runner's naming constraints. Global admins only.
 	VerifyAgentIDCutover(context.Context, *VerifyAgentIDCutoverRequest) (*VerifyAgentIDCutoverResponse, error)
-	// UpdateAgentConfiguration is the composite-save command: it coordinates an
-	// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-	// under a single durable operation while keeping ownership separate. The
-	// patch is applied with optimistic concurrency (expected_agent_version); a
-	// mismatch aborts. Returns the operation record for status/retry.
-	UpdateAgentConfiguration(context.Context, *UpdateAgentConfigurationRequest) (*UpdateAgentConfigurationResponse, error)
 	// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-	// retained configuration and Agent Content, flipping it from DELETED back to
-	// ACTIVE and re-publishing the retained content.
+	// retained configuration, flipping it from DELETED back to ACTIVE.
 	RestoreAgent(context.Context, *RestoreAgentRequest) (*RestoreAgentResponse, error)
 	// GetAgentInvocation returns the authoritative state of one invocation by
 	// its ID, scoped by workspace and user ownership.
@@ -514,9 +489,6 @@ func (UnimplementedAgentServiceServer) MigrateAgentsV2(context.Context, *Migrate
 }
 func (UnimplementedAgentServiceServer) VerifyAgentIDCutover(context.Context, *VerifyAgentIDCutoverRequest) (*VerifyAgentIDCutoverResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method VerifyAgentIDCutover not implemented")
-}
-func (UnimplementedAgentServiceServer) UpdateAgentConfiguration(context.Context, *UpdateAgentConfigurationRequest) (*UpdateAgentConfigurationResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method UpdateAgentConfiguration not implemented")
 }
 func (UnimplementedAgentServiceServer) RestoreAgent(context.Context, *RestoreAgentRequest) (*RestoreAgentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreAgent not implemented")
@@ -835,24 +807,6 @@ func _AgentService_VerifyAgentIDCutover_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
-func _AgentService_UpdateAgentConfiguration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UpdateAgentConfigurationRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(AgentServiceServer).UpdateAgentConfiguration(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: AgentService_UpdateAgentConfiguration_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AgentServiceServer).UpdateAgentConfiguration(ctx, req.(*UpdateAgentConfigurationRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _AgentService_RestoreAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RestoreAgentRequest)
 	if err := dec(in); err != nil {
@@ -1009,10 +963,6 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "VerifyAgentIDCutover",
 			Handler:    _AgentService_VerifyAgentIDCutover_Handler,
-		},
-		{
-			MethodName: "UpdateAgentConfiguration",
-			Handler:    _AgentService_UpdateAgentConfiguration_Handler,
 		},
 		{
 			MethodName: "RestoreAgent",

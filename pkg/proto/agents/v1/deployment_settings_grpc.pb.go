@@ -31,9 +31,8 @@ const (
 // DeploymentAdminService manages where this deployment is reached from outside
 // (ADR-0025).
 //
-// Telegram, Linear, Plane, the OAuth flows of MCP servers and the webhooks of
-// Git hosts all call Butter at a public address, which is usually the same one.
-// It is set once here. A change holds from the next use on, at every Pod,
+// Telegram, Linear, Plane and the OAuth flows of MCP servers all call Butter at a
+// public address, which is usually the same one. It is set once here. A change holds from the next use on, at every Pod,
 // without a restart. Global administrators only: whoever sets these addresses
 // decides where callbacks and authorization codes go.
 // =============================================================================
@@ -81,9 +80,8 @@ func (c *deploymentAdminServiceClient) UpdateDeploymentSettings(ctx context.Cont
 // DeploymentAdminService manages where this deployment is reached from outside
 // (ADR-0025).
 //
-// Telegram, Linear, Plane, the OAuth flows of MCP servers and the webhooks of
-// Git hosts all call Butter at a public address, which is usually the same one.
-// It is set once here. A change holds from the next use on, at every Pod,
+// Telegram, Linear, Plane and the OAuth flows of MCP servers all call Butter at a
+// public address, which is usually the same one. It is set once here. A change holds from the next use on, at every Pod,
 // without a restart. Global administrators only: whoever sets these addresses
 // decides where callbacks and authorization codes go.
 // =============================================================================

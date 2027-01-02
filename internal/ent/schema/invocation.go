@@ -4,7 +4,6 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
-	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -81,60 +80,5 @@ func (PlaneDiagnostic) Indexes() []ent.Index {
 		index.Fields("workspace_id", "key").Unique(),
 		index.Fields("workspace_id", "app_id", "created_at"),
 		index.Fields("expires_at").Annotations(entsql.IndexWhere("expires_at IS NOT NULL")),
-	}
-}
-
-// RepoCacheSnapshot is the copy of a workspace's repository at one commit. A
-// workspace has at most one.
-type RepoCacheSnapshot struct{ ent.Schema }
-
-func (RepoCacheSnapshot) Annotations() []schema.Annotation { return table("repo_cache_snapshots") }
-
-func (RepoCacheSnapshot) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("id").Immutable(),
-		field.String("workspace_id").Immutable().Unique(),
-		field.String("binding_key").Immutable(),
-		field.String("commit_sha").Immutable(),
-	}
-}
-
-func (RepoCacheSnapshot) Edges() []ent.Edge {
-	return []ent.Edge{
-		edge.To("files", RepoCacheFile.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
-	}
-}
-
-// RepoCacheFile is one file or directory of a snapshot.
-type RepoCacheFile struct{ ent.Schema }
-
-func (RepoCacheFile) Annotations() []schema.Annotation { return table("repo_cache_files") }
-
-func (RepoCacheFile) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("snapshot_id").Immutable(),
-		field.String("path").Immutable().Annotations(byteOrder),
-		field.String("parent_path").Immutable(),
-		field.Int32("kind").Immutable(),
-		field.Int64("size").Immutable(),
-		field.String("content_hash").Immutable(),
-		field.Bool("claimed").Immutable(),
-		// Null for an entry whose content is not cached. A file is capped at
-		// 256 KiB, so it needs neither chunks nor S3.
-		field.Bytes("content").Immutable().Optional().Nillable(),
-	}
-}
-
-func (RepoCacheFile) Edges() []ent.Edge {
-	return []ent.Edge{
-		edge.From("snapshot", RepoCacheSnapshot.Type).Ref("files").
-			Field("snapshot_id").Required().Unique().Immutable(),
-	}
-}
-
-func (RepoCacheFile) Indexes() []ent.Index {
-	return []ent.Index{
-		index.Fields("snapshot_id", "path").Unique(),
-		index.Fields("snapshot_id", "parent_path"),
 	}
 }

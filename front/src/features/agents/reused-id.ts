@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 // and so continues what is stored under it.
 export function toastReusedId(agentId: string) {
   toast.warning('Agent created with the ID of a deleted agent', {
-    description: `It continues the run history and memories of the earlier "${agentId}", and its content in Git if there is any.`,
+    description: `It continues the run history and memories of the earlier "${agentId}".`,
     duration: 15_000,
   })
 }

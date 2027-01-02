@@ -43,7 +43,7 @@ function OpenDialog({
           </p>
           <p>
             What is kept elsewhere stays there, such as memories on a mem0
-            server and agent content in a Git repository.
+            server.
           </p>
         </div>
       }

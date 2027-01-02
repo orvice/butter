@@ -8,7 +8,6 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	"go.orx.me/apps/butter/internal/repo/auth"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/config/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -130,17 +129,6 @@ func TestAgentService_ContextGuardValidationRunsOnEveryWritePath(t *testing.T) {
 		if stored.GetConfig().GetContextGuard() != nil {
 			t.Fatal("invalid update changed the stored configuration")
 		}
-	})
-
-	t.Run("repository-bound composite update", func(t *testing.T) {
-		// The semantic validator must run before the coordinator dependency is
-		// checked. An invalid patch therefore returns InvalidArgument rather
-		// than the no-coordinator FailedPrecondition error.
-		svc := NewAgentServiceServer(memory.New())
-		_, err := svc.UpdateAgentConfiguration(auth.WithAdmin(testCtx()), connect.NewRequest(&agentsv1.UpdateAgentConfigurationRequest{
-			AgentPatch: contextGuardAgent("invalid-composite", agentsv1.AgentType_AGENT_TYPE_LLM, invalid()),
-		}))
-		requireInvalidArgument(t, err, "config.context_guard.max_turns")
 	})
 }
 

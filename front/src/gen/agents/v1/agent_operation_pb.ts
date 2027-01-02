@@ -12,15 +12,13 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agents/v1/agent_operation.proto.
  */
 export const file_agents_v1_agent_operation: GenFile = /*@__PURE__*/
-  fileDesc("Ch9hZ2VudHMvdjEvYWdlbnRfb3BlcmF0aW9uLnByb3RvEglhZ2VudHMudjEi0AMKDkFnZW50T3BlcmF0aW9uEgoKAmlkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEhIKCmFnZW50X25hbWUYAyABKAkSKwoEdHlwZRgEIAEoDjIdLmFnZW50cy52MS5BZ2VudE9wZXJhdGlvblR5cGUSLwoGc3RhdHVzGAUgASgOMh8uYWdlbnRzLnYxLkFnZW50T3BlcmF0aW9uU3RhdHVzEhUKDWF0dGVtcHRfY291bnQYBiABKAUSLAoFc3RlcHMYByADKAsyHS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25TdGVwEg0KBWVycm9yGAggASgJEhQKDHJlcXVlc3RfanNvbhgJIAEoCRIXCg9iYXNlX2NvbW1pdF9zaGEYCiABKAkSHgoWZXhwZWN0ZWRfYWdlbnRfdmVyc2lvbhgLIAEoAxIVCg1jb21taXR0ZWRfc2hhGAwgASgJEi4KCmNyZWF0ZWRfYXQYHiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYHyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHdvcmtzcGFjZV9pZBhkIAEoCSKBAgoSQWdlbnRPcGVyYXRpb25TdGVwEi8KBGtpbmQYASABKA4yIS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25TdGVwS2luZBIzCgZzdGF0dXMYAiABKA4yIy5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25TdGVwU3RhdHVzEhUKDWF0dGVtcHRfY291bnQYAyABKAUSDQoFZXJyb3IYBCABKAkSLgoKc3RhcnRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKs0BChJBZ2VudE9wZXJhdGlvblR5cGUSJAogQUdFTlRfT1BFUkFUSU9OX1RZUEVfVU5TUEVDSUZJRUQQABIfChtBR0VOVF9PUEVSQVRJT05fVFlQRV9DUkVBVEUQARItCilBR0VOVF9PUEVSQVRJT05fVFlQRV9VUERBVEVfQ09ORklHVVJBVElPThACEh8KG0FHRU5UX09QRVJBVElPTl9UWVBFX0RFTEVURRADEiAKHEFHRU5UX09QRVJBVElPTl9UWVBFX1JFU1RPUkUQBCrPAQoUQWdlbnRPcGVyYXRpb25TdGF0dXMSJgoiQUdFTlRfT1BFUkFUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEiIKHkFHRU5UX09QRVJBVElPTl9TVEFUVVNfUEVORElORxABEiIKHkFHRU5UX09QRVJBVElPTl9TVEFUVVNfUlVOTklORxACEiQKIEFHRU5UX09QRVJBVElPTl9TVEFUVVNfU1VDQ0VFREVEEAMSIQodQUdFTlRfT1BFUkFUSU9OX1NUQVRVU19GQUlMRUQQBCrsAgoWQWdlbnRPcGVyYXRpb25TdGVwS2luZBIpCiVBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX1VOU1BFQ0lGSUVEEAASKgomQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9EQl9QUk9WSVNJT04QARIsCihBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX0NPTlRFTlRfQ09NTUlUEAISKgomQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9TWU5DX1BVQkxJU0gQAxImCiJBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX0FDVElWQVRFEAQSJwojQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9UT01CU1RPTkUQBRIoCiRBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX1JFU1RPUkVfREIQBhImCiJBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX0RCX1BBVENIEAcq7AEKGEFnZW50T3BlcmF0aW9uU3RlcFN0YXR1cxIrCidBR0VOVF9PUEVSQVRJT05fU1RFUF9TVEFUVVNfVU5TUEVDSUZJRUQQABInCiNBR0VOVF9PUEVSQVRJT05fU1RFUF9TVEFUVVNfUEVORElORxABEikKJUFHRU5UX09QRVJBVElPTl9TVEVQX1NUQVRVU19TVUNDRUVERUQQAhImCiJBR0VOVF9PUEVSQVRJT05fU1RFUF9TVEFUVVNfRkFJTEVEEAMSJwojQUdFTlRfT1BFUkFUSU9OX1NURVBfU1RBVFVTX1NLSVBQRUQQBEI0WjJnby5vcngubWUvYXBwcy9idXR0ZXIvcGtnL3Byb3RvL2FnZW50cy92MTthZ2VudHN2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Ch9hZ2VudHMvdjEvYWdlbnRfb3BlcmF0aW9uLnByb3RvEglhZ2VudHMudjEivgMKDkFnZW50T3BlcmF0aW9uEgoKAmlkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEhIKCmFnZW50X25hbWUYAyABKAkSKwoEdHlwZRgEIAEoDjIdLmFnZW50cy52MS5BZ2VudE9wZXJhdGlvblR5cGUSLwoGc3RhdHVzGAUgASgOMh8uYWdlbnRzLnYxLkFnZW50T3BlcmF0aW9uU3RhdHVzEhUKDWF0dGVtcHRfY291bnQYBiABKAUSLAoFc3RlcHMYByADKAsyHS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25TdGVwEg0KBWVycm9yGAggASgJEhQKDHJlcXVlc3RfanNvbhgJIAEoCRIuCgpjcmVhdGVkX2F0GB4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GB8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgx3b3Jrc3BhY2VfaWQYZCABKAlKBAgKEA1SD2Jhc2VfY29tbWl0X3NoYVIWZXhwZWN0ZWRfYWdlbnRfdmVyc2lvblINY29tbWl0dGVkX3NoYSKBAgoSQWdlbnRPcGVyYXRpb25TdGVwEi8KBGtpbmQYASABKA4yIS5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25TdGVwS2luZBIzCgZzdGF0dXMYAiABKA4yIy5hZ2VudHMudjEuQWdlbnRPcGVyYXRpb25TdGVwU3RhdHVzEhUKDWF0dGVtcHRfY291bnQYAyABKAUSDQoFZXJyb3IYBCABKAkSLgoKc3RhcnRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKtEBChJBZ2VudE9wZXJhdGlvblR5cGUSJAogQUdFTlRfT1BFUkFUSU9OX1RZUEVfVU5TUEVDSUZJRUQQABIfChtBR0VOVF9PUEVSQVRJT05fVFlQRV9ERUxFVEUQAxIgChxBR0VOVF9PUEVSQVRJT05fVFlQRV9SRVNUT1JFEAQiBAgBEAEiBAgCEAIqG0FHRU5UX09QRVJBVElPTl9UWVBFX0NSRUFURSopQUdFTlRfT1BFUkFUSU9OX1RZUEVfVVBEQVRFX0NPTkZJR1VSQVRJT04qzwEKFEFnZW50T3BlcmF0aW9uU3RhdHVzEiYKIkFHRU5UX09QRVJBVElPTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIiCh5BR0VOVF9PUEVSQVRJT05fU1RBVFVTX1BFTkRJTkcQARIiCh5BR0VOVF9PUEVSQVRJT05fU1RBVFVTX1JVTk5JTkcQAhIkCiBBR0VOVF9PUEVSQVRJT05fU1RBVFVTX1NVQ0NFRURFRBADEiEKHUFHRU5UX09QRVJBVElPTl9TVEFUVVNfRkFJTEVEEAQq5AIKFkFnZW50T3BlcmF0aW9uU3RlcEtpbmQSKQolQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9VTlNQRUNJRklFRBAAEicKI0FHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfVE9NQlNUT05FEAUSKAokQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9SRVNUT1JFX0RCEAYiBAgBEAQiBAgHEAcqJkFHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfREJfUFJPVklTSU9OKihBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX0NPTlRFTlRfQ09NTUlUKiZBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX1NZTkNfUFVCTElTSCoiQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9BQ1RJVkFURSoiQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9EQl9QQVRDSCrsAQoYQWdlbnRPcGVyYXRpb25TdGVwU3RhdHVzEisKJ0FHRU5UX09QRVJBVElPTl9TVEVQX1NUQVRVU19VTlNQRUNJRklFRBAAEicKI0FHRU5UX09QRVJBVElPTl9TVEVQX1NUQVRVU19QRU5ESU5HEAESKQolQUdFTlRfT1BFUkFUSU9OX1NURVBfU1RBVFVTX1NVQ0NFRURFRBACEiYKIkFHRU5UX09QRVJBVElPTl9TVEVQX1NUQVRVU19GQUlMRUQQAxInCiNBR0VOVF9PUEVSQVRJT05fU1RFUF9TVEFUVVNfU0tJUFBFRBAEQjRaMmdvLm9yeC5tZS9hcHBzL2J1dHRlci9wa2cvcHJvdG8vYWdlbnRzL3YxO2FnZW50c3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
- * AgentOperation is the durable record of a cross-system Agent lifecycle Saga
- * (create, composite save, tombstone, restore, or content purge). It exposes a
+ * AgentOperation is the durable record of an Agent lifecycle change (tombstone
+ * or restore), which writes the database and reloads the runner. It exposes a
  * stable operation ID, an explicit status, and per-step progress so partial
- * failures are visible and operations can be retried idempotently. It does not
- * claim a distributed transaction across MongoDB and Git: each step records its
- * own outcome and the compensation policy is best-effort.
+ * failures are visible and operations can be retried idempotently.
  *
  * @generated from message agents.v1.AgentOperation
  */
@@ -52,7 +50,7 @@ export type AgentOperation = Message<"agents.v1.AgentOperation"> & {
   agentName: string;
 
   /**
-   * Which lifecycle Saga this record drives.
+   * Which lifecycle change this record drives.
    * @gotags: json:"type,omitempty" yaml:"type,omitempty" bson:"type,omitempty"
    *
    * @generated from field: agents.v1.AgentOperationType type = 4;
@@ -100,32 +98,6 @@ export type AgentOperation = Message<"agents.v1.AgentOperation"> & {
   requestJson: string;
 
   /**
-   * The base commit SHA carried into content steps (informational; the content
-   * layer applies last-write-wins against the live branch HEAD).
-   * @gotags: json:"base_commit_sha,omitempty" yaml:"base_commit_sha,omitempty" bson:"base_commit_sha,omitempty"
-   *
-   * @generated from field: string base_commit_sha = 10;
-   */
-  baseCommitSha: string;
-
-  /**
-   * The agent version the caller expected (optimistic concurrency for saves).
-   * @gotags: json:"expected_agent_version,omitempty" yaml:"expected_agent_version,omitempty" bson:"expected_agent_version,omitempty"
-   *
-   * @generated from field: int64 expected_agent_version = 11;
-   */
-  expectedAgentVersion: bigint;
-
-  /**
-   * The SHA produced by the content-commit step once it succeeds. Guards a
-   * retry from re-committing identical content.
-   * @gotags: json:"committed_sha,omitempty" yaml:"committed_sha,omitempty" bson:"committed_sha,omitempty"
-   *
-   * @generated from field: string committed_sha = 12;
-   */
-  committedSha: string;
-
-  /**
    * @gotags: json:"created_at,omitempty" yaml:"created_at,omitempty" bson:"created_at,omitempty"
    *
    * @generated from field: google.protobuf.Timestamp created_at = 30;
@@ -156,7 +128,7 @@ export const AgentOperationSchema: GenMessage<AgentOperation> = /*@__PURE__*/
   messageDesc(file_agents_v1_agent_operation, 0);
 
 /**
- * AgentOperationStep records the outcome of one step within a lifecycle Saga.
+ * AgentOperationStep records the outcome of one step of an operation.
  *
  * @generated from message agents.v1.AgentOperationStep
  */
@@ -212,7 +184,7 @@ export const AgentOperationStepSchema: GenMessage<AgentOperationStep> = /*@__PUR
   messageDesc(file_agents_v1_agent_operation, 1);
 
 /**
- * AgentOperationType selects which lifecycle Saga a record drives.
+ * AgentOperationType selects which lifecycle change a record drives.
  *
  * @generated from enum agents.v1.AgentOperationType
  */
@@ -221,16 +193,6 @@ export enum AgentOperationType {
    * @generated from enum value: AGENT_OPERATION_TYPE_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: AGENT_OPERATION_TYPE_CREATE = 1;
-   */
-  CREATE = 1,
-
-  /**
-   * @generated from enum value: AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION = 2;
-   */
-  UPDATE_CONFIGURATION = 2,
 
   /**
    * @generated from enum value: AGENT_OPERATION_TYPE_DELETE = 3;
@@ -250,7 +212,7 @@ export const AgentOperationTypeSchema: GenEnum<AgentOperationType> = /*@__PURE__
   enumDesc(file_agents_v1_agent_operation, 0);
 
 /**
- * AgentOperationStatus is the overall state of a lifecycle Saga.
+ * AgentOperationStatus is the overall state of an operation.
  *
  * @generated from enum agents.v1.AgentOperationStatus
  */
@@ -296,7 +258,7 @@ export const AgentOperationStatusSchema: GenEnum<AgentOperationStatus> = /*@__PU
   enumDesc(file_agents_v1_agent_operation, 1);
 
 /**
- * AgentOperationStepKind identifies a Saga step.
+ * AgentOperationStepKind identifies a step of an operation.
  *
  * @generated from enum agents.v1.AgentOperationStepKind
  */
@@ -305,34 +267,6 @@ export enum AgentOperationStepKind {
    * @generated from enum value: AGENT_OPERATION_STEP_KIND_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
-
-  /**
-   * Create the DB row in PROVISIONING.
-   *
-   * @generated from enum value: AGENT_OPERATION_STEP_KIND_DB_PROVISION = 1;
-   */
-  DB_PROVISION = 1,
-
-  /**
-   * Write Agent Content as a single Git commit.
-   *
-   * @generated from enum value: AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT = 2;
-   */
-  CONTENT_COMMIT = 2,
-
-  /**
-   * Sync the repository and publish the Active Revision.
-   *
-   * @generated from enum value: AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH = 3;
-   */
-  SYNC_PUBLISH = 3,
-
-  /**
-   * Flip lifecycle to ACTIVE and reload the runner.
-   *
-   * @generated from enum value: AGENT_OPERATION_STEP_KIND_ACTIVATE = 4;
-   */
-  ACTIVATE = 4,
 
   /**
    * Flip lifecycle to DELETED (tombstone) and reload the runner.
@@ -347,14 +281,6 @@ export enum AgentOperationStepKind {
    * @generated from enum value: AGENT_OPERATION_STEP_KIND_RESTORE_DB = 6;
    */
   RESTORE_DB = 6,
-
-  /**
-   * Apply an operational config patch to the DB (composite save) with
-   * optimistic concurrency, then reload the runner.
-   *
-   * @generated from enum value: AGENT_OPERATION_STEP_KIND_DB_PATCH = 7;
-   */
-  DB_PATCH = 7,
 }
 
 /**
@@ -364,7 +290,7 @@ export const AgentOperationStepKindSchema: GenEnum<AgentOperationStepKind> = /*@
   enumDesc(file_agents_v1_agent_operation, 2);
 
 /**
- * AgentOperationStepStatus is the outcome of a single Saga step.
+ * AgentOperationStepStatus is the outcome of a single step.
  *
  * @generated from enum agents.v1.AgentOperationStepStatus
  */

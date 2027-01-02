@@ -8,8 +8,8 @@ import "validate/validate.proto";
 option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
 
 // =============================================================================
-// GitHost is a platform-administrator-configured Git service endpoint that
-// workspaces may bind repositories from (issue #214). Covers github.com,
+// GitHost is a platform-administrator-configured Git service endpoint that the
+// Work Station may connect to (docs/work-station.md). Covers github.com,
 // gitlab.com, GitHub Enterprise, and self-hosted GitLab. Hosts are platform
 // level (not workspace scoped) and only global admins may mutate them, so
 // workspace input can never introduce an arbitrary API base URL.
@@ -56,8 +56,8 @@ message GitHost {
 }
 
 // GitHostService manages the platform-level allowlist of Git hosts.
-// List/Get are available to any authenticated user (workspace owners need
-// them to configure a binding); Create/Update/Delete require global admin.
+// List/Get are available to any authenticated user (members need them to
+// connect an account); Create/Update/Delete require global admin.
 service GitHostService {
   rpc ListGitHosts(ListGitHostsRequest) returns (ListGitHostsResponse);
   rpc GetGitHost(GetGitHostRequest) returns (GetGitHostResponse);

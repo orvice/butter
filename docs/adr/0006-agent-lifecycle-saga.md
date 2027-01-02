@@ -2,6 +2,11 @@
 
 > Amended by ADR-0024 (BUTTER-34, 2027-01-02): a tombstone no longer keeps its Agent
 > ID forever. See [Purging old tombstones](#purging-old-tombstones).
+>
+> Amended by [ADR-0026](0026-agent-content-lives-only-in-the-database.md) (2027-01-02):
+> agents no longer have content in Git. Operations only delete and restore agents, each
+> in one step that writes the database and reloads the runner. What is said below about
+> Git, creation, composite save, `PurgeAgentContent`, PROVISIONING and ERROR is history.
 
 Issue #218 (PRD Phase 3) coordinates database-owned Agent configuration with
 Git-owned Agent Content across bound-Agent creation, composite save, soft

@@ -20,7 +20,6 @@ import (
 	"go.orx.me/apps/butter/internal/mcpoauth"
 	"go.orx.me/apps/butter/internal/planeapi"
 	"go.orx.me/apps/butter/internal/redislease"
-	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
 	"go.orx.me/apps/butter/internal/repo/apitoken"
@@ -52,8 +51,6 @@ import (
 	planestaterepo "go.orx.me/apps/butter/internal/repo/planestate"
 	quotarepo "go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/repo/redisonce"
-	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
-	"go.orx.me/apps/butter/internal/repo/repocache"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	telegramprocessingrepo "go.orx.me/apps/butter/internal/repo/telegramprocessing"
@@ -113,7 +110,6 @@ type BootstrapResult struct {
 	BarkRepo               barkrepo.Repository
 	WorkStationRepo        workstation.Repository
 	MemoryConfigRepo       memoryconfigrepo.Repository
-	RepoBindingRepo        repobindingrepo.Repository
 	TelegramRepo           telegramrepo.Repository
 	TelegramSettingRepo    telegramsettingrepo.Repository
 	TelegramProcessingRepo telegramprocessingrepo.Repository
@@ -135,8 +131,6 @@ type BootstrapResult struct {
 	PlaneSettingRepo       planesettingrepo.Repository
 
 	CryptoKeyRepo         cryptokeyrepo.Repository
-	RepoCacheRepo         repocache.Repository
-	AgentContentRepo      agentcontentrepo.Repository
 	AgentOperationRepo    agentoprepo.Repository
 	SkillRepo             skillrepo.Repository
 	AvatarRepo            avatarrepo.Repository
@@ -208,9 +202,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	if err := application.BootstrapDefaultWorkspace(ctx, st.wsRepo, authRepo); err != nil {
 		logger.Error("failed to bootstrap default workspace", "err", err)
 		return nil, err
-	}
-	if err := applyActiveContent(ctx, cfg.Agents, st.bindingRepo, st.contentRepo); err != nil {
-		logger.Warn("initial Active Agent Content overlay incomplete; reconciliation will retry", "err", err)
 	}
 	oauthKeyring := secretbox.NewKeyring(st.cryptoKeyRepo)
 	oauthConfigProvider := func() mcpoauth.Config {
@@ -430,7 +421,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		BarkRepo:               st.barkRepo,
 		MemoryConfigRepo:       st.memoryConfigRepo,
 		WorkStationRepo:        st.workStationRepo,
-		RepoBindingRepo:        st.bindingRepo,
 		TelegramRepo:           st.telegramRepo,
 		TelegramSettingRepo:    st.telegramSettingRepo,
 		TelegramProcessingRepo: st.telegramProcessingRepo,
@@ -451,8 +441,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		PlaneInstallStateRepo:  st.planeInstallStateRepo,
 		PlaneSettingRepo:       st.planeSettingRepo,
 		CryptoKeyRepo:          st.cryptoKeyRepo,
-		RepoCacheRepo:          st.cacheRepo,
-		AgentContentRepo:       st.contentRepo,
 		AgentOperationRepo:     st.agentOpRepo,
 		SkillRepo:              st.skillRepo,
 		AvatarRepo:             st.avatarRepo,

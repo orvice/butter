@@ -485,7 +485,7 @@ type aguiTarget struct {
 // caller, an API token or the root token, reaches only an agent with
 // enable_agui: like enable_a2a and enable_openai_api for their protocols, the
 // flag opts an agent in to programmatic access. Either way an agent the runner
-// cannot run (provisioning, being deleted, deleted, or not loaded) is refused
+// cannot run (being deleted, deleted, or not loaded) is refused
 // here, as resolveAgentRunnerRef refuses it on AgentService, instead of
 // opening a stream that can only fail.
 func (h *AGUIHandler) resolveAgent(c *gin.Context) (aguiTarget, bool) {

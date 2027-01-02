@@ -185,7 +185,7 @@ export function AdminGitHostsPage() {
     <Page>
       <PageHeader
         title="Git Hosts"
-        subtitle="Configure the platform-level allowlist of Git hosts that workspaces can bind repositories from."
+        subtitle="Configure the Git hosts that Work Station connections can use."
       />
       <PageScroll>
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
@@ -194,7 +194,7 @@ export function AdminGitHostsPage() {
             data={hosts}
             isLoading={isLoading}
             emptyMessage="No Git hosts configured."
-            emptyDescription="Add a host so workspaces can bind repositories."
+            emptyDescription="Add a host so workspaces can connect it to Work Station."
           />
 
           <Card>
@@ -269,7 +269,7 @@ export function AdminGitHostsPage() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Delete Git Host"
-        description={`Delete ${deleteTarget?.name ?? "this host"}? Workspace bindings referencing it will stop working.`}
+        description={`Delete ${deleteTarget?.name ?? "this host"}? A host that a Work Station connection uses cannot be deleted.`}
         loading={deleteMutation.isPending}
         onConfirm={() => {
           if (!deleteTarget?.id) return;

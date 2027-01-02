@@ -183,19 +183,6 @@ mcp_oauth:
   # encryption_key: ""
   allow_insecure_http: true
 
-# Workspace repository bindings (issue #214). The key encrypts each
-# binding's Git PAT at rest; without it credentials cannot be set or
-# validated. Generate a unique 32-byte key for production; the value below
-# is a development placeholder.
-git:
-  encryption_key: "0123456789abcdef0123456789abcdef"
-  max_file_bytes: 262144                 # 256 KiB; 0 = use default
-  max_workspace_cache_bytes: 20971520   # 20 MiB; 0 = use default
-  # The address of this server as the Git host reaches it. It is part of the
-  # webhook address that Butter shows for a repository binding. The public base URL
-  # under /admin/endpoints comes first.
-  # webhook_base_url: "https://butter.example.com"
-
 # Langfuse observability (optional — disabled when keys are empty)
 langfuse:
   publicKey: ""       # LANGFUSE_PUBLIC_KEY

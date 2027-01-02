@@ -325,31 +325,8 @@ extension type AgentServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// UpdateAgentConfiguration is the composite-save command: it coordinates an
-  /// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-  /// under a single durable operation while keeping ownership separate. The
-  /// patch is applied with optimistic concurrency (expected_agent_version); a
-  /// mismatch aborts. Returns the operation record for status/retry.
-  Future<agentsv1agent_service.UpdateAgentConfigurationResponse> updateAgentConfiguration(
-    agentsv1agent_service.UpdateAgentConfigurationRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.AgentService.updateAgentConfiguration,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
   /// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-  /// retained configuration and Agent Content, flipping it from DELETED back to
-  /// ACTIVE and re-publishing the retained content.
+  /// retained configuration, flipping it from DELETED back to ACTIVE.
   Future<agentsv1agent_service.RestoreAgentResponse> restoreAgent(
     agentsv1agent_service.RestoreAgentRequest input, {
     connect.Headers? headers,

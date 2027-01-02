@@ -68,6 +68,9 @@ sign-in lasts, and the OAuth providers (`AuthAdminService`, `/admin/sign-in`).
 
 ## Amendment: public addresses (2027-01-02)
 
+> The webhooks of Git hosts and `git.webhook_base_url` went with the repository
+> bindings ([ADR-0026](0026-agent-content-lives-only-in-the-database.md)).
+
 The address at which others reach Butter was in up to five places: a setting each for
 Telegram, Linear and Plane, and `mcp_oauth.callback_base_url` and `git.webhook_base_url`
 in the file. `DeploymentAdminService` (`/admin/endpoints`) has it once, and the one of the

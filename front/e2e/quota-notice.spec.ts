@@ -81,7 +81,7 @@ async function answer(route: Route, method: string): Promise<boolean> {
           {
             id: 'op1',
             agentId: 'retired',
-            type: AgentOperationType.CREATE,
+            type: AgentOperationType.RESTORE,
             status: AgentOperationStatus.FAILED,
           },
         ],

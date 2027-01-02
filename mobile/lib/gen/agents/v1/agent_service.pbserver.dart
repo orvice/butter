@@ -15,104 +15,100 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'agent_service.pb.dart' as $10;
+import 'agent_service.pb.dart' as $9;
 import 'agent_service.pbjson.dart';
-import 'dashboard.pb.dart' as $8;
+import 'dashboard.pb.dart' as $7;
 
 export 'agent_service.pb.dart';
 
 abstract class AgentServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListAgentsResponse> listAgents(
-      $pb.ServerContext ctx, $10.ListAgentsRequest request);
-  $async.Future<$10.GetAgentResponse> getAgent(
-      $pb.ServerContext ctx, $10.GetAgentRequest request);
-  $async.Future<$10.CreateAgentResponse> createAgent(
-      $pb.ServerContext ctx, $10.CreateAgentRequest request);
-  $async.Future<$10.UpdateAgentResponse> updateAgent(
-      $pb.ServerContext ctx, $10.UpdateAgentRequest request);
-  $async.Future<$10.DeleteAgentResponse> deleteAgent(
-      $pb.ServerContext ctx, $10.DeleteAgentRequest request);
-  $async.Future<$10.InvokeAgentResponse> invokeAgent(
-      $pb.ServerContext ctx, $10.InvokeAgentRequest request);
-  $async.Future<$10.ListAgentInvocationsResponse> listAgentInvocations(
-      $pb.ServerContext ctx, $10.ListAgentInvocationsRequest request);
-  $async.Future<$10.ReloadAgentsResponse> reloadAgents(
-      $pb.ServerContext ctx, $10.ReloadAgentsRequest request);
-  $async.Future<$10.GetAgentRuntimeStatusResponse> getAgentRuntimeStatus(
-      $pb.ServerContext ctx, $10.GetAgentRuntimeStatusRequest request);
-  $async.Future<$10.ListAgentRuntimeStatusesResponse> listAgentRuntimeStatuses(
-      $pb.ServerContext ctx, $10.ListAgentRuntimeStatusesRequest request);
-  $async.Future<$10.CancelAgentInvocationResponse> cancelAgentInvocation(
-      $pb.ServerContext ctx, $10.CancelAgentInvocationRequest request);
-  $async.Future<$10.StreamAgentResponse> streamAgent(
-      $pb.ServerContext ctx, $10.StreamAgentRequest request);
-  $async.Future<$10.AssignAgentIDResponse> assignAgentID(
-      $pb.ServerContext ctx, $10.AssignAgentIDRequest request);
-  $async.Future<$10.GetMigrationReadinessResponse> getMigrationReadiness(
-      $pb.ServerContext ctx, $10.GetMigrationReadinessRequest request);
-  $async.Future<$10.MigrateAgentsV2Response> migrateAgentsV2(
-      $pb.ServerContext ctx, $10.MigrateAgentsV2Request request);
-  $async.Future<$10.VerifyAgentIDCutoverResponse> verifyAgentIDCutover(
-      $pb.ServerContext ctx, $10.VerifyAgentIDCutoverRequest request);
-  $async.Future<$10.UpdateAgentConfigurationResponse> updateAgentConfiguration(
-      $pb.ServerContext ctx, $10.UpdateAgentConfigurationRequest request);
-  $async.Future<$10.RestoreAgentResponse> restoreAgent(
-      $pb.ServerContext ctx, $10.RestoreAgentRequest request);
-  $async.Future<$10.GetAgentInvocationResponse> getAgentInvocation(
-      $pb.ServerContext ctx, $10.GetAgentInvocationRequest request);
-  $async.Future<$10.GetAgentOperationResponse> getAgentOperation(
-      $pb.ServerContext ctx, $10.GetAgentOperationRequest request);
-  $async.Future<$10.ListAgentOperationsResponse> listAgentOperations(
-      $pb.ServerContext ctx, $10.ListAgentOperationsRequest request);
-  $async.Future<$10.RetryAgentOperationResponse> retryAgentOperation(
-      $pb.ServerContext ctx, $10.RetryAgentOperationRequest request);
+  $async.Future<$9.ListAgentsResponse> listAgents(
+      $pb.ServerContext ctx, $9.ListAgentsRequest request);
+  $async.Future<$9.GetAgentResponse> getAgent(
+      $pb.ServerContext ctx, $9.GetAgentRequest request);
+  $async.Future<$9.CreateAgentResponse> createAgent(
+      $pb.ServerContext ctx, $9.CreateAgentRequest request);
+  $async.Future<$9.UpdateAgentResponse> updateAgent(
+      $pb.ServerContext ctx, $9.UpdateAgentRequest request);
+  $async.Future<$9.DeleteAgentResponse> deleteAgent(
+      $pb.ServerContext ctx, $9.DeleteAgentRequest request);
+  $async.Future<$9.InvokeAgentResponse> invokeAgent(
+      $pb.ServerContext ctx, $9.InvokeAgentRequest request);
+  $async.Future<$9.ListAgentInvocationsResponse> listAgentInvocations(
+      $pb.ServerContext ctx, $9.ListAgentInvocationsRequest request);
+  $async.Future<$9.ReloadAgentsResponse> reloadAgents(
+      $pb.ServerContext ctx, $9.ReloadAgentsRequest request);
+  $async.Future<$9.GetAgentRuntimeStatusResponse> getAgentRuntimeStatus(
+      $pb.ServerContext ctx, $9.GetAgentRuntimeStatusRequest request);
+  $async.Future<$9.ListAgentRuntimeStatusesResponse> listAgentRuntimeStatuses(
+      $pb.ServerContext ctx, $9.ListAgentRuntimeStatusesRequest request);
+  $async.Future<$9.CancelAgentInvocationResponse> cancelAgentInvocation(
+      $pb.ServerContext ctx, $9.CancelAgentInvocationRequest request);
+  $async.Future<$9.StreamAgentResponse> streamAgent(
+      $pb.ServerContext ctx, $9.StreamAgentRequest request);
+  $async.Future<$9.AssignAgentIDResponse> assignAgentID(
+      $pb.ServerContext ctx, $9.AssignAgentIDRequest request);
+  $async.Future<$9.GetMigrationReadinessResponse> getMigrationReadiness(
+      $pb.ServerContext ctx, $9.GetMigrationReadinessRequest request);
+  $async.Future<$9.MigrateAgentsV2Response> migrateAgentsV2(
+      $pb.ServerContext ctx, $9.MigrateAgentsV2Request request);
+  $async.Future<$9.VerifyAgentIDCutoverResponse> verifyAgentIDCutover(
+      $pb.ServerContext ctx, $9.VerifyAgentIDCutoverRequest request);
+  $async.Future<$9.RestoreAgentResponse> restoreAgent(
+      $pb.ServerContext ctx, $9.RestoreAgentRequest request);
+  $async.Future<$9.GetAgentInvocationResponse> getAgentInvocation(
+      $pb.ServerContext ctx, $9.GetAgentInvocationRequest request);
+  $async.Future<$9.GetAgentOperationResponse> getAgentOperation(
+      $pb.ServerContext ctx, $9.GetAgentOperationRequest request);
+  $async.Future<$9.ListAgentOperationsResponse> listAgentOperations(
+      $pb.ServerContext ctx, $9.ListAgentOperationsRequest request);
+  $async.Future<$9.RetryAgentOperationResponse> retryAgentOperation(
+      $pb.ServerContext ctx, $9.RetryAgentOperationRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListAgents':
-        return $10.ListAgentsRequest();
+        return $9.ListAgentsRequest();
       case 'GetAgent':
-        return $10.GetAgentRequest();
+        return $9.GetAgentRequest();
       case 'CreateAgent':
-        return $10.CreateAgentRequest();
+        return $9.CreateAgentRequest();
       case 'UpdateAgent':
-        return $10.UpdateAgentRequest();
+        return $9.UpdateAgentRequest();
       case 'DeleteAgent':
-        return $10.DeleteAgentRequest();
+        return $9.DeleteAgentRequest();
       case 'InvokeAgent':
-        return $10.InvokeAgentRequest();
+        return $9.InvokeAgentRequest();
       case 'ListAgentInvocations':
-        return $10.ListAgentInvocationsRequest();
+        return $9.ListAgentInvocationsRequest();
       case 'ReloadAgents':
-        return $10.ReloadAgentsRequest();
+        return $9.ReloadAgentsRequest();
       case 'GetAgentRuntimeStatus':
-        return $10.GetAgentRuntimeStatusRequest();
+        return $9.GetAgentRuntimeStatusRequest();
       case 'ListAgentRuntimeStatuses':
-        return $10.ListAgentRuntimeStatusesRequest();
+        return $9.ListAgentRuntimeStatusesRequest();
       case 'CancelAgentInvocation':
-        return $10.CancelAgentInvocationRequest();
+        return $9.CancelAgentInvocationRequest();
       case 'StreamAgent':
-        return $10.StreamAgentRequest();
+        return $9.StreamAgentRequest();
       case 'AssignAgentID':
-        return $10.AssignAgentIDRequest();
+        return $9.AssignAgentIDRequest();
       case 'GetMigrationReadiness':
-        return $10.GetMigrationReadinessRequest();
+        return $9.GetMigrationReadinessRequest();
       case 'MigrateAgentsV2':
-        return $10.MigrateAgentsV2Request();
+        return $9.MigrateAgentsV2Request();
       case 'VerifyAgentIDCutover':
-        return $10.VerifyAgentIDCutoverRequest();
-      case 'UpdateAgentConfiguration':
-        return $10.UpdateAgentConfigurationRequest();
+        return $9.VerifyAgentIDCutoverRequest();
       case 'RestoreAgent':
-        return $10.RestoreAgentRequest();
+        return $9.RestoreAgentRequest();
       case 'GetAgentInvocation':
-        return $10.GetAgentInvocationRequest();
+        return $9.GetAgentInvocationRequest();
       case 'GetAgentOperation':
-        return $10.GetAgentOperationRequest();
+        return $9.GetAgentOperationRequest();
       case 'ListAgentOperations':
-        return $10.ListAgentOperationsRequest();
+        return $9.ListAgentOperationsRequest();
       case 'RetryAgentOperation':
-        return $10.RetryAgentOperationRequest();
+        return $9.RetryAgentOperationRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -122,59 +118,55 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListAgents':
-        return listAgents(ctx, request as $10.ListAgentsRequest);
+        return listAgents(ctx, request as $9.ListAgentsRequest);
       case 'GetAgent':
-        return getAgent(ctx, request as $10.GetAgentRequest);
+        return getAgent(ctx, request as $9.GetAgentRequest);
       case 'CreateAgent':
-        return createAgent(ctx, request as $10.CreateAgentRequest);
+        return createAgent(ctx, request as $9.CreateAgentRequest);
       case 'UpdateAgent':
-        return updateAgent(ctx, request as $10.UpdateAgentRequest);
+        return updateAgent(ctx, request as $9.UpdateAgentRequest);
       case 'DeleteAgent':
-        return deleteAgent(ctx, request as $10.DeleteAgentRequest);
+        return deleteAgent(ctx, request as $9.DeleteAgentRequest);
       case 'InvokeAgent':
-        return invokeAgent(ctx, request as $10.InvokeAgentRequest);
+        return invokeAgent(ctx, request as $9.InvokeAgentRequest);
       case 'ListAgentInvocations':
         return listAgentInvocations(
-            ctx, request as $10.ListAgentInvocationsRequest);
+            ctx, request as $9.ListAgentInvocationsRequest);
       case 'ReloadAgents':
-        return reloadAgents(ctx, request as $10.ReloadAgentsRequest);
+        return reloadAgents(ctx, request as $9.ReloadAgentsRequest);
       case 'GetAgentRuntimeStatus':
         return getAgentRuntimeStatus(
-            ctx, request as $10.GetAgentRuntimeStatusRequest);
+            ctx, request as $9.GetAgentRuntimeStatusRequest);
       case 'ListAgentRuntimeStatuses':
         return listAgentRuntimeStatuses(
-            ctx, request as $10.ListAgentRuntimeStatusesRequest);
+            ctx, request as $9.ListAgentRuntimeStatusesRequest);
       case 'CancelAgentInvocation':
         return cancelAgentInvocation(
-            ctx, request as $10.CancelAgentInvocationRequest);
+            ctx, request as $9.CancelAgentInvocationRequest);
       case 'StreamAgent':
-        return streamAgent(ctx, request as $10.StreamAgentRequest);
+        return streamAgent(ctx, request as $9.StreamAgentRequest);
       case 'AssignAgentID':
-        return assignAgentID(ctx, request as $10.AssignAgentIDRequest);
+        return assignAgentID(ctx, request as $9.AssignAgentIDRequest);
       case 'GetMigrationReadiness':
         return getMigrationReadiness(
-            ctx, request as $10.GetMigrationReadinessRequest);
+            ctx, request as $9.GetMigrationReadinessRequest);
       case 'MigrateAgentsV2':
-        return migrateAgentsV2(ctx, request as $10.MigrateAgentsV2Request);
+        return migrateAgentsV2(ctx, request as $9.MigrateAgentsV2Request);
       case 'VerifyAgentIDCutover':
         return verifyAgentIDCutover(
-            ctx, request as $10.VerifyAgentIDCutoverRequest);
-      case 'UpdateAgentConfiguration':
-        return updateAgentConfiguration(
-            ctx, request as $10.UpdateAgentConfigurationRequest);
+            ctx, request as $9.VerifyAgentIDCutoverRequest);
       case 'RestoreAgent':
-        return restoreAgent(ctx, request as $10.RestoreAgentRequest);
+        return restoreAgent(ctx, request as $9.RestoreAgentRequest);
       case 'GetAgentInvocation':
-        return getAgentInvocation(
-            ctx, request as $10.GetAgentInvocationRequest);
+        return getAgentInvocation(ctx, request as $9.GetAgentInvocationRequest);
       case 'GetAgentOperation':
-        return getAgentOperation(ctx, request as $10.GetAgentOperationRequest);
+        return getAgentOperation(ctx, request as $9.GetAgentOperationRequest);
       case 'ListAgentOperations':
         return listAgentOperations(
-            ctx, request as $10.ListAgentOperationsRequest);
+            ctx, request as $9.ListAgentOperationsRequest);
       case 'RetryAgentOperation':
         return retryAgentOperation(
-            ctx, request as $10.RetryAgentOperationRequest);
+            ctx, request as $9.RetryAgentOperationRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -186,58 +178,58 @@ abstract class AgentServiceBase extends $pb.GeneratedService {
 }
 
 abstract class MCPServerServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListMCPServersResponse> listMCPServers(
-      $pb.ServerContext ctx, $10.ListMCPServersRequest request);
-  $async.Future<$10.GetMCPServerResponse> getMCPServer(
-      $pb.ServerContext ctx, $10.GetMCPServerRequest request);
-  $async.Future<$10.CreateMCPServerResponse> createMCPServer(
-      $pb.ServerContext ctx, $10.CreateMCPServerRequest request);
-  $async.Future<$10.UpdateMCPServerResponse> updateMCPServer(
-      $pb.ServerContext ctx, $10.UpdateMCPServerRequest request);
-  $async.Future<$10.UpdateMCPServerKeepingCredentialsResponse>
+  $async.Future<$9.ListMCPServersResponse> listMCPServers(
+      $pb.ServerContext ctx, $9.ListMCPServersRequest request);
+  $async.Future<$9.GetMCPServerResponse> getMCPServer(
+      $pb.ServerContext ctx, $9.GetMCPServerRequest request);
+  $async.Future<$9.CreateMCPServerResponse> createMCPServer(
+      $pb.ServerContext ctx, $9.CreateMCPServerRequest request);
+  $async.Future<$9.UpdateMCPServerResponse> updateMCPServer(
+      $pb.ServerContext ctx, $9.UpdateMCPServerRequest request);
+  $async.Future<$9.UpdateMCPServerKeepingCredentialsResponse>
       updateMCPServerKeepingCredentials($pb.ServerContext ctx,
-          $10.UpdateMCPServerKeepingCredentialsRequest request);
-  $async.Future<$10.DeleteMCPServerResponse> deleteMCPServer(
-      $pb.ServerContext ctx, $10.DeleteMCPServerRequest request);
-  $async.Future<$8.GetMCPServerStatusResponse> getMCPServerStatus(
-      $pb.ServerContext ctx, $8.GetMCPServerStatusRequest request);
-  $async.Future<$8.ListMCPToolsResponse> listMCPTools(
-      $pb.ServerContext ctx, $8.ListMCPToolsRequest request);
-  $async.Future<$10.StartMCPServerOAuthResponse> startMCPServerOAuth(
-      $pb.ServerContext ctx, $10.StartMCPServerOAuthRequest request);
-  $async.Future<$10.CompleteMCPServerOAuthResponse> completeMCPServerOAuth(
-      $pb.ServerContext ctx, $10.CompleteMCPServerOAuthRequest request);
-  $async.Future<$10.GetMCPServerOAuthStatusResponse> getMCPServerOAuthStatus(
-      $pb.ServerContext ctx, $10.GetMCPServerOAuthStatusRequest request);
-  $async.Future<$10.DisconnectMCPServerOAuthResponse> disconnectMCPServerOAuth(
-      $pb.ServerContext ctx, $10.DisconnectMCPServerOAuthRequest request);
+          $9.UpdateMCPServerKeepingCredentialsRequest request);
+  $async.Future<$9.DeleteMCPServerResponse> deleteMCPServer(
+      $pb.ServerContext ctx, $9.DeleteMCPServerRequest request);
+  $async.Future<$7.GetMCPServerStatusResponse> getMCPServerStatus(
+      $pb.ServerContext ctx, $7.GetMCPServerStatusRequest request);
+  $async.Future<$7.ListMCPToolsResponse> listMCPTools(
+      $pb.ServerContext ctx, $7.ListMCPToolsRequest request);
+  $async.Future<$9.StartMCPServerOAuthResponse> startMCPServerOAuth(
+      $pb.ServerContext ctx, $9.StartMCPServerOAuthRequest request);
+  $async.Future<$9.CompleteMCPServerOAuthResponse> completeMCPServerOAuth(
+      $pb.ServerContext ctx, $9.CompleteMCPServerOAuthRequest request);
+  $async.Future<$9.GetMCPServerOAuthStatusResponse> getMCPServerOAuthStatus(
+      $pb.ServerContext ctx, $9.GetMCPServerOAuthStatusRequest request);
+  $async.Future<$9.DisconnectMCPServerOAuthResponse> disconnectMCPServerOAuth(
+      $pb.ServerContext ctx, $9.DisconnectMCPServerOAuthRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListMCPServers':
-        return $10.ListMCPServersRequest();
+        return $9.ListMCPServersRequest();
       case 'GetMCPServer':
-        return $10.GetMCPServerRequest();
+        return $9.GetMCPServerRequest();
       case 'CreateMCPServer':
-        return $10.CreateMCPServerRequest();
+        return $9.CreateMCPServerRequest();
       case 'UpdateMCPServer':
-        return $10.UpdateMCPServerRequest();
+        return $9.UpdateMCPServerRequest();
       case 'UpdateMCPServerKeepingCredentials':
-        return $10.UpdateMCPServerKeepingCredentialsRequest();
+        return $9.UpdateMCPServerKeepingCredentialsRequest();
       case 'DeleteMCPServer':
-        return $10.DeleteMCPServerRequest();
+        return $9.DeleteMCPServerRequest();
       case 'GetMCPServerStatus':
-        return $8.GetMCPServerStatusRequest();
+        return $7.GetMCPServerStatusRequest();
       case 'ListMCPTools':
-        return $8.ListMCPToolsRequest();
+        return $7.ListMCPToolsRequest();
       case 'StartMCPServerOAuth':
-        return $10.StartMCPServerOAuthRequest();
+        return $9.StartMCPServerOAuthRequest();
       case 'CompleteMCPServerOAuth':
-        return $10.CompleteMCPServerOAuthRequest();
+        return $9.CompleteMCPServerOAuthRequest();
       case 'GetMCPServerOAuthStatus':
-        return $10.GetMCPServerOAuthStatusRequest();
+        return $9.GetMCPServerOAuthStatusRequest();
       case 'DisconnectMCPServerOAuth':
-        return $10.DisconnectMCPServerOAuthRequest();
+        return $9.DisconnectMCPServerOAuthRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -247,34 +239,34 @@ abstract class MCPServerServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListMCPServers':
-        return listMCPServers(ctx, request as $10.ListMCPServersRequest);
+        return listMCPServers(ctx, request as $9.ListMCPServersRequest);
       case 'GetMCPServer':
-        return getMCPServer(ctx, request as $10.GetMCPServerRequest);
+        return getMCPServer(ctx, request as $9.GetMCPServerRequest);
       case 'CreateMCPServer':
-        return createMCPServer(ctx, request as $10.CreateMCPServerRequest);
+        return createMCPServer(ctx, request as $9.CreateMCPServerRequest);
       case 'UpdateMCPServer':
-        return updateMCPServer(ctx, request as $10.UpdateMCPServerRequest);
+        return updateMCPServer(ctx, request as $9.UpdateMCPServerRequest);
       case 'UpdateMCPServerKeepingCredentials':
         return updateMCPServerKeepingCredentials(
-            ctx, request as $10.UpdateMCPServerKeepingCredentialsRequest);
+            ctx, request as $9.UpdateMCPServerKeepingCredentialsRequest);
       case 'DeleteMCPServer':
-        return deleteMCPServer(ctx, request as $10.DeleteMCPServerRequest);
+        return deleteMCPServer(ctx, request as $9.DeleteMCPServerRequest);
       case 'GetMCPServerStatus':
-        return getMCPServerStatus(ctx, request as $8.GetMCPServerStatusRequest);
+        return getMCPServerStatus(ctx, request as $7.GetMCPServerStatusRequest);
       case 'ListMCPTools':
-        return listMCPTools(ctx, request as $8.ListMCPToolsRequest);
+        return listMCPTools(ctx, request as $7.ListMCPToolsRequest);
       case 'StartMCPServerOAuth':
         return startMCPServerOAuth(
-            ctx, request as $10.StartMCPServerOAuthRequest);
+            ctx, request as $9.StartMCPServerOAuthRequest);
       case 'CompleteMCPServerOAuth':
         return completeMCPServerOAuth(
-            ctx, request as $10.CompleteMCPServerOAuthRequest);
+            ctx, request as $9.CompleteMCPServerOAuthRequest);
       case 'GetMCPServerOAuthStatus':
         return getMCPServerOAuthStatus(
-            ctx, request as $10.GetMCPServerOAuthStatusRequest);
+            ctx, request as $9.GetMCPServerOAuthStatusRequest);
       case 'DisconnectMCPServerOAuth':
         return disconnectMCPServerOAuth(
-            ctx, request as $10.DisconnectMCPServerOAuthRequest);
+            ctx, request as $9.DisconnectMCPServerOAuthRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -286,29 +278,29 @@ abstract class MCPServerServiceBase extends $pb.GeneratedService {
 }
 
 abstract class GlobalMCPServerServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListGlobalMCPServersResponse> listGlobalMCPServers(
-      $pb.ServerContext ctx, $10.ListGlobalMCPServersRequest request);
-  $async.Future<$10.CreateGlobalMCPServerResponse> createGlobalMCPServer(
-      $pb.ServerContext ctx, $10.CreateGlobalMCPServerRequest request);
-  $async.Future<$10.UpdateGlobalMCPServerResponse> updateGlobalMCPServer(
-      $pb.ServerContext ctx, $10.UpdateGlobalMCPServerRequest request);
-  $async.Future<$10.DeleteGlobalMCPServerResponse> deleteGlobalMCPServer(
-      $pb.ServerContext ctx, $10.DeleteGlobalMCPServerRequest request);
-  $async.Future<$10.InstallGlobalMCPServerResponse> installGlobalMCPServer(
-      $pb.ServerContext ctx, $10.InstallGlobalMCPServerRequest request);
+  $async.Future<$9.ListGlobalMCPServersResponse> listGlobalMCPServers(
+      $pb.ServerContext ctx, $9.ListGlobalMCPServersRequest request);
+  $async.Future<$9.CreateGlobalMCPServerResponse> createGlobalMCPServer(
+      $pb.ServerContext ctx, $9.CreateGlobalMCPServerRequest request);
+  $async.Future<$9.UpdateGlobalMCPServerResponse> updateGlobalMCPServer(
+      $pb.ServerContext ctx, $9.UpdateGlobalMCPServerRequest request);
+  $async.Future<$9.DeleteGlobalMCPServerResponse> deleteGlobalMCPServer(
+      $pb.ServerContext ctx, $9.DeleteGlobalMCPServerRequest request);
+  $async.Future<$9.InstallGlobalMCPServerResponse> installGlobalMCPServer(
+      $pb.ServerContext ctx, $9.InstallGlobalMCPServerRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListGlobalMCPServers':
-        return $10.ListGlobalMCPServersRequest();
+        return $9.ListGlobalMCPServersRequest();
       case 'CreateGlobalMCPServer':
-        return $10.CreateGlobalMCPServerRequest();
+        return $9.CreateGlobalMCPServerRequest();
       case 'UpdateGlobalMCPServer':
-        return $10.UpdateGlobalMCPServerRequest();
+        return $9.UpdateGlobalMCPServerRequest();
       case 'DeleteGlobalMCPServer':
-        return $10.DeleteGlobalMCPServerRequest();
+        return $9.DeleteGlobalMCPServerRequest();
       case 'InstallGlobalMCPServer':
-        return $10.InstallGlobalMCPServerRequest();
+        return $9.InstallGlobalMCPServerRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -319,19 +311,19 @@ abstract class GlobalMCPServerServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'ListGlobalMCPServers':
         return listGlobalMCPServers(
-            ctx, request as $10.ListGlobalMCPServersRequest);
+            ctx, request as $9.ListGlobalMCPServersRequest);
       case 'CreateGlobalMCPServer':
         return createGlobalMCPServer(
-            ctx, request as $10.CreateGlobalMCPServerRequest);
+            ctx, request as $9.CreateGlobalMCPServerRequest);
       case 'UpdateGlobalMCPServer':
         return updateGlobalMCPServer(
-            ctx, request as $10.UpdateGlobalMCPServerRequest);
+            ctx, request as $9.UpdateGlobalMCPServerRequest);
       case 'DeleteGlobalMCPServer':
         return deleteGlobalMCPServer(
-            ctx, request as $10.DeleteGlobalMCPServerRequest);
+            ctx, request as $9.DeleteGlobalMCPServerRequest);
       case 'InstallGlobalMCPServer':
         return installGlobalMCPServer(
-            ctx, request as $10.InstallGlobalMCPServerRequest);
+            ctx, request as $9.InstallGlobalMCPServerRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -344,29 +336,29 @@ abstract class GlobalMCPServerServiceBase extends $pb.GeneratedService {
 }
 
 abstract class ModelProviderServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListModelProvidersResponse> listModelProviders(
-      $pb.ServerContext ctx, $10.ListModelProvidersRequest request);
-  $async.Future<$10.GetModelProviderResponse> getModelProvider(
-      $pb.ServerContext ctx, $10.GetModelProviderRequest request);
-  $async.Future<$10.CreateModelProviderResponse> createModelProvider(
-      $pb.ServerContext ctx, $10.CreateModelProviderRequest request);
-  $async.Future<$10.UpdateModelProviderResponse> updateModelProvider(
-      $pb.ServerContext ctx, $10.UpdateModelProviderRequest request);
-  $async.Future<$10.DeleteModelProviderResponse> deleteModelProvider(
-      $pb.ServerContext ctx, $10.DeleteModelProviderRequest request);
+  $async.Future<$9.ListModelProvidersResponse> listModelProviders(
+      $pb.ServerContext ctx, $9.ListModelProvidersRequest request);
+  $async.Future<$9.GetModelProviderResponse> getModelProvider(
+      $pb.ServerContext ctx, $9.GetModelProviderRequest request);
+  $async.Future<$9.CreateModelProviderResponse> createModelProvider(
+      $pb.ServerContext ctx, $9.CreateModelProviderRequest request);
+  $async.Future<$9.UpdateModelProviderResponse> updateModelProvider(
+      $pb.ServerContext ctx, $9.UpdateModelProviderRequest request);
+  $async.Future<$9.DeleteModelProviderResponse> deleteModelProvider(
+      $pb.ServerContext ctx, $9.DeleteModelProviderRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListModelProviders':
-        return $10.ListModelProvidersRequest();
+        return $9.ListModelProvidersRequest();
       case 'GetModelProvider':
-        return $10.GetModelProviderRequest();
+        return $9.GetModelProviderRequest();
       case 'CreateModelProvider':
-        return $10.CreateModelProviderRequest();
+        return $9.CreateModelProviderRequest();
       case 'UpdateModelProvider':
-        return $10.UpdateModelProviderRequest();
+        return $9.UpdateModelProviderRequest();
       case 'DeleteModelProvider':
-        return $10.DeleteModelProviderRequest();
+        return $9.DeleteModelProviderRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -376,19 +368,18 @@ abstract class ModelProviderServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListModelProviders':
-        return listModelProviders(
-            ctx, request as $10.ListModelProvidersRequest);
+        return listModelProviders(ctx, request as $9.ListModelProvidersRequest);
       case 'GetModelProvider':
-        return getModelProvider(ctx, request as $10.GetModelProviderRequest);
+        return getModelProvider(ctx, request as $9.GetModelProviderRequest);
       case 'CreateModelProvider':
         return createModelProvider(
-            ctx, request as $10.CreateModelProviderRequest);
+            ctx, request as $9.CreateModelProviderRequest);
       case 'UpdateModelProvider':
         return updateModelProvider(
-            ctx, request as $10.UpdateModelProviderRequest);
+            ctx, request as $9.UpdateModelProviderRequest);
       case 'DeleteModelProvider':
         return deleteModelProvider(
-            ctx, request as $10.DeleteModelProviderRequest);
+            ctx, request as $9.DeleteModelProviderRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -401,29 +392,29 @@ abstract class ModelProviderServiceBase extends $pb.GeneratedService {
 }
 
 abstract class ModelGroupServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListModelGroupsResponse> listModelGroups(
-      $pb.ServerContext ctx, $10.ListModelGroupsRequest request);
-  $async.Future<$10.GetModelGroupResponse> getModelGroup(
-      $pb.ServerContext ctx, $10.GetModelGroupRequest request);
-  $async.Future<$10.CreateModelGroupResponse> createModelGroup(
-      $pb.ServerContext ctx, $10.CreateModelGroupRequest request);
-  $async.Future<$10.UpdateModelGroupResponse> updateModelGroup(
-      $pb.ServerContext ctx, $10.UpdateModelGroupRequest request);
-  $async.Future<$10.DeleteModelGroupResponse> deleteModelGroup(
-      $pb.ServerContext ctx, $10.DeleteModelGroupRequest request);
+  $async.Future<$9.ListModelGroupsResponse> listModelGroups(
+      $pb.ServerContext ctx, $9.ListModelGroupsRequest request);
+  $async.Future<$9.GetModelGroupResponse> getModelGroup(
+      $pb.ServerContext ctx, $9.GetModelGroupRequest request);
+  $async.Future<$9.CreateModelGroupResponse> createModelGroup(
+      $pb.ServerContext ctx, $9.CreateModelGroupRequest request);
+  $async.Future<$9.UpdateModelGroupResponse> updateModelGroup(
+      $pb.ServerContext ctx, $9.UpdateModelGroupRequest request);
+  $async.Future<$9.DeleteModelGroupResponse> deleteModelGroup(
+      $pb.ServerContext ctx, $9.DeleteModelGroupRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListModelGroups':
-        return $10.ListModelGroupsRequest();
+        return $9.ListModelGroupsRequest();
       case 'GetModelGroup':
-        return $10.GetModelGroupRequest();
+        return $9.GetModelGroupRequest();
       case 'CreateModelGroup':
-        return $10.CreateModelGroupRequest();
+        return $9.CreateModelGroupRequest();
       case 'UpdateModelGroup':
-        return $10.UpdateModelGroupRequest();
+        return $9.UpdateModelGroupRequest();
       case 'DeleteModelGroup':
-        return $10.DeleteModelGroupRequest();
+        return $9.DeleteModelGroupRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -433,15 +424,15 @@ abstract class ModelGroupServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListModelGroups':
-        return listModelGroups(ctx, request as $10.ListModelGroupsRequest);
+        return listModelGroups(ctx, request as $9.ListModelGroupsRequest);
       case 'GetModelGroup':
-        return getModelGroup(ctx, request as $10.GetModelGroupRequest);
+        return getModelGroup(ctx, request as $9.GetModelGroupRequest);
       case 'CreateModelGroup':
-        return createModelGroup(ctx, request as $10.CreateModelGroupRequest);
+        return createModelGroup(ctx, request as $9.CreateModelGroupRequest);
       case 'UpdateModelGroup':
-        return updateModelGroup(ctx, request as $10.UpdateModelGroupRequest);
+        return updateModelGroup(ctx, request as $9.UpdateModelGroupRequest);
       case 'DeleteModelGroup':
-        return deleteModelGroup(ctx, request as $10.DeleteModelGroupRequest);
+        return deleteModelGroup(ctx, request as $9.DeleteModelGroupRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -454,29 +445,29 @@ abstract class ModelGroupServiceBase extends $pb.GeneratedService {
 }
 
 abstract class NotifyGroupServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListNotifyGroupsResponse> listNotifyGroups(
-      $pb.ServerContext ctx, $10.ListNotifyGroupsRequest request);
-  $async.Future<$10.GetNotifyGroupResponse> getNotifyGroup(
-      $pb.ServerContext ctx, $10.GetNotifyGroupRequest request);
-  $async.Future<$10.CreateNotifyGroupResponse> createNotifyGroup(
-      $pb.ServerContext ctx, $10.CreateNotifyGroupRequest request);
-  $async.Future<$10.UpdateNotifyGroupResponse> updateNotifyGroup(
-      $pb.ServerContext ctx, $10.UpdateNotifyGroupRequest request);
-  $async.Future<$10.DeleteNotifyGroupResponse> deleteNotifyGroup(
-      $pb.ServerContext ctx, $10.DeleteNotifyGroupRequest request);
+  $async.Future<$9.ListNotifyGroupsResponse> listNotifyGroups(
+      $pb.ServerContext ctx, $9.ListNotifyGroupsRequest request);
+  $async.Future<$9.GetNotifyGroupResponse> getNotifyGroup(
+      $pb.ServerContext ctx, $9.GetNotifyGroupRequest request);
+  $async.Future<$9.CreateNotifyGroupResponse> createNotifyGroup(
+      $pb.ServerContext ctx, $9.CreateNotifyGroupRequest request);
+  $async.Future<$9.UpdateNotifyGroupResponse> updateNotifyGroup(
+      $pb.ServerContext ctx, $9.UpdateNotifyGroupRequest request);
+  $async.Future<$9.DeleteNotifyGroupResponse> deleteNotifyGroup(
+      $pb.ServerContext ctx, $9.DeleteNotifyGroupRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListNotifyGroups':
-        return $10.ListNotifyGroupsRequest();
+        return $9.ListNotifyGroupsRequest();
       case 'GetNotifyGroup':
-        return $10.GetNotifyGroupRequest();
+        return $9.GetNotifyGroupRequest();
       case 'CreateNotifyGroup':
-        return $10.CreateNotifyGroupRequest();
+        return $9.CreateNotifyGroupRequest();
       case 'UpdateNotifyGroup':
-        return $10.UpdateNotifyGroupRequest();
+        return $9.UpdateNotifyGroupRequest();
       case 'DeleteNotifyGroup':
-        return $10.DeleteNotifyGroupRequest();
+        return $9.DeleteNotifyGroupRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -486,15 +477,15 @@ abstract class NotifyGroupServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListNotifyGroups':
-        return listNotifyGroups(ctx, request as $10.ListNotifyGroupsRequest);
+        return listNotifyGroups(ctx, request as $9.ListNotifyGroupsRequest);
       case 'GetNotifyGroup':
-        return getNotifyGroup(ctx, request as $10.GetNotifyGroupRequest);
+        return getNotifyGroup(ctx, request as $9.GetNotifyGroupRequest);
       case 'CreateNotifyGroup':
-        return createNotifyGroup(ctx, request as $10.CreateNotifyGroupRequest);
+        return createNotifyGroup(ctx, request as $9.CreateNotifyGroupRequest);
       case 'UpdateNotifyGroup':
-        return updateNotifyGroup(ctx, request as $10.UpdateNotifyGroupRequest);
+        return updateNotifyGroup(ctx, request as $9.UpdateNotifyGroupRequest);
       case 'DeleteNotifyGroup':
-        return deleteNotifyGroup(ctx, request as $10.DeleteNotifyGroupRequest);
+        return deleteNotifyGroup(ctx, request as $9.DeleteNotifyGroupRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -507,33 +498,33 @@ abstract class NotifyGroupServiceBase extends $pb.GeneratedService {
 }
 
 abstract class RemoteAgentServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListRemoteAgentsResponse> listRemoteAgents(
-      $pb.ServerContext ctx, $10.ListRemoteAgentsRequest request);
-  $async.Future<$10.GetRemoteAgentResponse> getRemoteAgent(
-      $pb.ServerContext ctx, $10.GetRemoteAgentRequest request);
-  $async.Future<$10.CreateRemoteAgentResponse> createRemoteAgent(
-      $pb.ServerContext ctx, $10.CreateRemoteAgentRequest request);
-  $async.Future<$10.UpdateRemoteAgentResponse> updateRemoteAgent(
-      $pb.ServerContext ctx, $10.UpdateRemoteAgentRequest request);
-  $async.Future<$10.DeleteRemoteAgentResponse> deleteRemoteAgent(
-      $pb.ServerContext ctx, $10.DeleteRemoteAgentRequest request);
-  $async.Future<$8.GetRemoteAgentStatusResponse> getRemoteAgentStatus(
-      $pb.ServerContext ctx, $8.GetRemoteAgentStatusRequest request);
+  $async.Future<$9.ListRemoteAgentsResponse> listRemoteAgents(
+      $pb.ServerContext ctx, $9.ListRemoteAgentsRequest request);
+  $async.Future<$9.GetRemoteAgentResponse> getRemoteAgent(
+      $pb.ServerContext ctx, $9.GetRemoteAgentRequest request);
+  $async.Future<$9.CreateRemoteAgentResponse> createRemoteAgent(
+      $pb.ServerContext ctx, $9.CreateRemoteAgentRequest request);
+  $async.Future<$9.UpdateRemoteAgentResponse> updateRemoteAgent(
+      $pb.ServerContext ctx, $9.UpdateRemoteAgentRequest request);
+  $async.Future<$9.DeleteRemoteAgentResponse> deleteRemoteAgent(
+      $pb.ServerContext ctx, $9.DeleteRemoteAgentRequest request);
+  $async.Future<$7.GetRemoteAgentStatusResponse> getRemoteAgentStatus(
+      $pb.ServerContext ctx, $7.GetRemoteAgentStatusRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListRemoteAgents':
-        return $10.ListRemoteAgentsRequest();
+        return $9.ListRemoteAgentsRequest();
       case 'GetRemoteAgent':
-        return $10.GetRemoteAgentRequest();
+        return $9.GetRemoteAgentRequest();
       case 'CreateRemoteAgent':
-        return $10.CreateRemoteAgentRequest();
+        return $9.CreateRemoteAgentRequest();
       case 'UpdateRemoteAgent':
-        return $10.UpdateRemoteAgentRequest();
+        return $9.UpdateRemoteAgentRequest();
       case 'DeleteRemoteAgent':
-        return $10.DeleteRemoteAgentRequest();
+        return $9.DeleteRemoteAgentRequest();
       case 'GetRemoteAgentStatus':
-        return $8.GetRemoteAgentStatusRequest();
+        return $7.GetRemoteAgentStatusRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -543,18 +534,18 @@ abstract class RemoteAgentServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListRemoteAgents':
-        return listRemoteAgents(ctx, request as $10.ListRemoteAgentsRequest);
+        return listRemoteAgents(ctx, request as $9.ListRemoteAgentsRequest);
       case 'GetRemoteAgent':
-        return getRemoteAgent(ctx, request as $10.GetRemoteAgentRequest);
+        return getRemoteAgent(ctx, request as $9.GetRemoteAgentRequest);
       case 'CreateRemoteAgent':
-        return createRemoteAgent(ctx, request as $10.CreateRemoteAgentRequest);
+        return createRemoteAgent(ctx, request as $9.CreateRemoteAgentRequest);
       case 'UpdateRemoteAgent':
-        return updateRemoteAgent(ctx, request as $10.UpdateRemoteAgentRequest);
+        return updateRemoteAgent(ctx, request as $9.UpdateRemoteAgentRequest);
       case 'DeleteRemoteAgent':
-        return deleteRemoteAgent(ctx, request as $10.DeleteRemoteAgentRequest);
+        return deleteRemoteAgent(ctx, request as $9.DeleteRemoteAgentRequest);
       case 'GetRemoteAgentStatus':
         return getRemoteAgentStatus(
-            ctx, request as $8.GetRemoteAgentStatusRequest);
+            ctx, request as $7.GetRemoteAgentStatusRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -567,45 +558,45 @@ abstract class RemoteAgentServiceBase extends $pb.GeneratedService {
 }
 
 abstract class ChannelServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.ListChannelsResponse> listChannels(
-      $pb.ServerContext ctx, $10.ListChannelsRequest request);
-  $async.Future<$10.GetChannelResponse> getChannel(
-      $pb.ServerContext ctx, $10.GetChannelRequest request);
-  $async.Future<$10.CreateChannelResponse> createChannel(
-      $pb.ServerContext ctx, $10.CreateChannelRequest request);
-  $async.Future<$10.UpdateChannelResponse> updateChannel(
-      $pb.ServerContext ctx, $10.UpdateChannelRequest request);
-  $async.Future<$10.DeleteChannelResponse> deleteChannel(
-      $pb.ServerContext ctx, $10.DeleteChannelRequest request);
-  $async.Future<$8.GetChannelStatusResponse> getChannelStatus(
-      $pb.ServerContext ctx, $8.GetChannelStatusRequest request);
-  $async.Future<$10.RestartChannelResponse> restartChannel(
-      $pb.ServerContext ctx, $10.RestartChannelRequest request);
-  $async.Future<$10.PauseChannelResponse> pauseChannel(
-      $pb.ServerContext ctx, $10.PauseChannelRequest request);
-  $async.Future<$10.ResumeChannelResponse> resumeChannel(
-      $pb.ServerContext ctx, $10.ResumeChannelRequest request);
+  $async.Future<$9.ListChannelsResponse> listChannels(
+      $pb.ServerContext ctx, $9.ListChannelsRequest request);
+  $async.Future<$9.GetChannelResponse> getChannel(
+      $pb.ServerContext ctx, $9.GetChannelRequest request);
+  $async.Future<$9.CreateChannelResponse> createChannel(
+      $pb.ServerContext ctx, $9.CreateChannelRequest request);
+  $async.Future<$9.UpdateChannelResponse> updateChannel(
+      $pb.ServerContext ctx, $9.UpdateChannelRequest request);
+  $async.Future<$9.DeleteChannelResponse> deleteChannel(
+      $pb.ServerContext ctx, $9.DeleteChannelRequest request);
+  $async.Future<$7.GetChannelStatusResponse> getChannelStatus(
+      $pb.ServerContext ctx, $7.GetChannelStatusRequest request);
+  $async.Future<$9.RestartChannelResponse> restartChannel(
+      $pb.ServerContext ctx, $9.RestartChannelRequest request);
+  $async.Future<$9.PauseChannelResponse> pauseChannel(
+      $pb.ServerContext ctx, $9.PauseChannelRequest request);
+  $async.Future<$9.ResumeChannelResponse> resumeChannel(
+      $pb.ServerContext ctx, $9.ResumeChannelRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ListChannels':
-        return $10.ListChannelsRequest();
+        return $9.ListChannelsRequest();
       case 'GetChannel':
-        return $10.GetChannelRequest();
+        return $9.GetChannelRequest();
       case 'CreateChannel':
-        return $10.CreateChannelRequest();
+        return $9.CreateChannelRequest();
       case 'UpdateChannel':
-        return $10.UpdateChannelRequest();
+        return $9.UpdateChannelRequest();
       case 'DeleteChannel':
-        return $10.DeleteChannelRequest();
+        return $9.DeleteChannelRequest();
       case 'GetChannelStatus':
-        return $8.GetChannelStatusRequest();
+        return $7.GetChannelStatusRequest();
       case 'RestartChannel':
-        return $10.RestartChannelRequest();
+        return $9.RestartChannelRequest();
       case 'PauseChannel':
-        return $10.PauseChannelRequest();
+        return $9.PauseChannelRequest();
       case 'ResumeChannel':
-        return $10.ResumeChannelRequest();
+        return $9.ResumeChannelRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -615,23 +606,23 @@ abstract class ChannelServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'ListChannels':
-        return listChannels(ctx, request as $10.ListChannelsRequest);
+        return listChannels(ctx, request as $9.ListChannelsRequest);
       case 'GetChannel':
-        return getChannel(ctx, request as $10.GetChannelRequest);
+        return getChannel(ctx, request as $9.GetChannelRequest);
       case 'CreateChannel':
-        return createChannel(ctx, request as $10.CreateChannelRequest);
+        return createChannel(ctx, request as $9.CreateChannelRequest);
       case 'UpdateChannel':
-        return updateChannel(ctx, request as $10.UpdateChannelRequest);
+        return updateChannel(ctx, request as $9.UpdateChannelRequest);
       case 'DeleteChannel':
-        return deleteChannel(ctx, request as $10.DeleteChannelRequest);
+        return deleteChannel(ctx, request as $9.DeleteChannelRequest);
       case 'GetChannelStatus':
-        return getChannelStatus(ctx, request as $8.GetChannelStatusRequest);
+        return getChannelStatus(ctx, request as $7.GetChannelStatusRequest);
       case 'RestartChannel':
-        return restartChannel(ctx, request as $10.RestartChannelRequest);
+        return restartChannel(ctx, request as $9.RestartChannelRequest);
       case 'PauseChannel':
-        return pauseChannel(ctx, request as $10.PauseChannelRequest);
+        return pauseChannel(ctx, request as $9.PauseChannelRequest);
       case 'ResumeChannel':
-        return resumeChannel(ctx, request as $10.ResumeChannelRequest);
+        return resumeChannel(ctx, request as $9.ResumeChannelRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -643,41 +634,41 @@ abstract class ChannelServiceBase extends $pb.GeneratedService {
 }
 
 abstract class SessionServiceBase extends $pb.GeneratedService {
-  $async.Future<$10.CreateSessionResponse> createSession(
-      $pb.ServerContext ctx, $10.CreateSessionRequest request);
-  $async.Future<$10.GetSessionResponse> getSession(
-      $pb.ServerContext ctx, $10.GetSessionRequest request);
-  $async.Future<$10.ListSessionsResponse> listSessions(
-      $pb.ServerContext ctx, $10.ListSessionsRequest request);
-  $async.Future<$10.DeleteSessionResponse> deleteSession(
-      $pb.ServerContext ctx, $10.DeleteSessionRequest request);
-  $async.Future<$10.ReplySessionResponse> replySession(
-      $pb.ServerContext ctx, $10.ReplySessionRequest request);
-  $async.Future<$10.UpdateSessionTitleResponse> updateSessionTitle(
-      $pb.ServerContext ctx, $10.UpdateSessionTitleRequest request);
-  $async.Future<$10.GenerateSessionTitleResponse> generateSessionTitle(
-      $pb.ServerContext ctx, $10.GenerateSessionTitleRequest request);
-  $async.Future<$10.MarkSessionReadResponse> markSessionRead(
-      $pb.ServerContext ctx, $10.MarkSessionReadRequest request);
+  $async.Future<$9.CreateSessionResponse> createSession(
+      $pb.ServerContext ctx, $9.CreateSessionRequest request);
+  $async.Future<$9.GetSessionResponse> getSession(
+      $pb.ServerContext ctx, $9.GetSessionRequest request);
+  $async.Future<$9.ListSessionsResponse> listSessions(
+      $pb.ServerContext ctx, $9.ListSessionsRequest request);
+  $async.Future<$9.DeleteSessionResponse> deleteSession(
+      $pb.ServerContext ctx, $9.DeleteSessionRequest request);
+  $async.Future<$9.ReplySessionResponse> replySession(
+      $pb.ServerContext ctx, $9.ReplySessionRequest request);
+  $async.Future<$9.UpdateSessionTitleResponse> updateSessionTitle(
+      $pb.ServerContext ctx, $9.UpdateSessionTitleRequest request);
+  $async.Future<$9.GenerateSessionTitleResponse> generateSessionTitle(
+      $pb.ServerContext ctx, $9.GenerateSessionTitleRequest request);
+  $async.Future<$9.MarkSessionReadResponse> markSessionRead(
+      $pb.ServerContext ctx, $9.MarkSessionReadRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'CreateSession':
-        return $10.CreateSessionRequest();
+        return $9.CreateSessionRequest();
       case 'GetSession':
-        return $10.GetSessionRequest();
+        return $9.GetSessionRequest();
       case 'ListSessions':
-        return $10.ListSessionsRequest();
+        return $9.ListSessionsRequest();
       case 'DeleteSession':
-        return $10.DeleteSessionRequest();
+        return $9.DeleteSessionRequest();
       case 'ReplySession':
-        return $10.ReplySessionRequest();
+        return $9.ReplySessionRequest();
       case 'UpdateSessionTitle':
-        return $10.UpdateSessionTitleRequest();
+        return $9.UpdateSessionTitleRequest();
       case 'GenerateSessionTitle':
-        return $10.GenerateSessionTitleRequest();
+        return $9.GenerateSessionTitleRequest();
       case 'MarkSessionRead':
-        return $10.MarkSessionReadRequest();
+        return $9.MarkSessionReadRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -687,23 +678,22 @@ abstract class SessionServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'CreateSession':
-        return createSession(ctx, request as $10.CreateSessionRequest);
+        return createSession(ctx, request as $9.CreateSessionRequest);
       case 'GetSession':
-        return getSession(ctx, request as $10.GetSessionRequest);
+        return getSession(ctx, request as $9.GetSessionRequest);
       case 'ListSessions':
-        return listSessions(ctx, request as $10.ListSessionsRequest);
+        return listSessions(ctx, request as $9.ListSessionsRequest);
       case 'DeleteSession':
-        return deleteSession(ctx, request as $10.DeleteSessionRequest);
+        return deleteSession(ctx, request as $9.DeleteSessionRequest);
       case 'ReplySession':
-        return replySession(ctx, request as $10.ReplySessionRequest);
+        return replySession(ctx, request as $9.ReplySessionRequest);
       case 'UpdateSessionTitle':
-        return updateSessionTitle(
-            ctx, request as $10.UpdateSessionTitleRequest);
+        return updateSessionTitle(ctx, request as $9.UpdateSessionTitleRequest);
       case 'GenerateSessionTitle':
         return generateSessionTitle(
-            ctx, request as $10.GenerateSessionTitleRequest);
+            ctx, request as $9.GenerateSessionTitleRequest);
       case 'MarkSessionRead':
-        return markSessionRead(ctx, request as $10.MarkSessionReadRequest);
+        return markSessionRead(ctx, request as $9.MarkSessionReadRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

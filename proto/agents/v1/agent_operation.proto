@@ -6,13 +6,14 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
 
-// AgentOperation is the durable record of a cross-system Agent lifecycle Saga
-// (create, composite save, tombstone, restore, or content purge). It exposes a
+// AgentOperation is the durable record of an Agent lifecycle change (tombstone
+// or restore), which writes the database and reloads the runner. It exposes a
 // stable operation ID, an explicit status, and per-step progress so partial
-// failures are visible and operations can be retried idempotently. It does not
-// claim a distributed transaction across MongoDB and Git: each step records its
-// own outcome and the compensation policy is best-effort.
+// failures are visible and operations can be retried idempotently.
 message AgentOperation {
+  reserved 10 to 12;
+  reserved "base_commit_sha", "expected_agent_version", "committed_sha";
+
   // Stable operation ID (UUID). Doubles as the idempotency key: re-invoking a
   // lifecycle RPC with the same operation resumes from the first unfinished
   // step rather than re-running completed side effects.
@@ -27,7 +28,7 @@ message AgentOperation {
   // @gotags: json:"agent_name,omitempty" yaml:"agent_name,omitempty" bson:"agent_name,omitempty"
   string agent_name = 3;
 
-  // Which lifecycle Saga this record drives.
+  // Which lifecycle change this record drives.
   // @gotags: json:"type,omitempty" yaml:"type,omitempty" bson:"type,omitempty"
   AgentOperationType type = 4;
 
@@ -51,20 +52,6 @@ message AgentOperation {
   // @gotags: json:"request_json,omitempty" yaml:"request_json,omitempty" bson:"request_json,omitempty"
   string request_json = 9;
 
-  // The base commit SHA carried into content steps (informational; the content
-  // layer applies last-write-wins against the live branch HEAD).
-  // @gotags: json:"base_commit_sha,omitempty" yaml:"base_commit_sha,omitempty" bson:"base_commit_sha,omitempty"
-  string base_commit_sha = 10;
-
-  // The agent version the caller expected (optimistic concurrency for saves).
-  // @gotags: json:"expected_agent_version,omitempty" yaml:"expected_agent_version,omitempty" bson:"expected_agent_version,omitempty"
-  int64 expected_agent_version = 11;
-
-  // The SHA produced by the content-commit step once it succeeds. Guards a
-  // retry from re-committing identical content.
-  // @gotags: json:"committed_sha,omitempty" yaml:"committed_sha,omitempty" bson:"committed_sha,omitempty"
-  string committed_sha = 12;
-
   // @gotags: json:"created_at,omitempty" yaml:"created_at,omitempty" bson:"created_at,omitempty"
   google.protobuf.Timestamp created_at = 30;
 
@@ -76,7 +63,7 @@ message AgentOperation {
   string workspace_id = 100;
 }
 
-// AgentOperationStep records the outcome of one step within a lifecycle Saga.
+// AgentOperationStep records the outcome of one step of an operation.
 message AgentOperationStep {
   // @gotags: json:"kind,omitempty" yaml:"kind,omitempty" bson:"kind,omitempty"
   AgentOperationStepKind kind = 1;
@@ -97,16 +84,17 @@ message AgentOperationStep {
   google.protobuf.Timestamp finished_at = 6;
 }
 
-// AgentOperationType selects which lifecycle Saga a record drives.
+// AgentOperationType selects which lifecycle change a record drives.
 enum AgentOperationType {
+  reserved 1, 2;
+  reserved "AGENT_OPERATION_TYPE_CREATE", "AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION";
+
   AGENT_OPERATION_TYPE_UNSPECIFIED = 0;
-  AGENT_OPERATION_TYPE_CREATE = 1;
-  AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION = 2;
   AGENT_OPERATION_TYPE_DELETE = 3;
   AGENT_OPERATION_TYPE_RESTORE = 4;
 }
 
-// AgentOperationStatus is the overall state of a lifecycle Saga.
+// AgentOperationStatus is the overall state of an operation.
 enum AgentOperationStatus {
   AGENT_OPERATION_STATUS_UNSPECIFIED = 0;
   // Persisted but not yet started.
@@ -119,27 +107,21 @@ enum AgentOperationStatus {
   AGENT_OPERATION_STATUS_FAILED = 4;
 }
 
-// AgentOperationStepKind identifies a Saga step.
+// AgentOperationStepKind identifies a step of an operation.
 enum AgentOperationStepKind {
+  reserved 1 to 4, 7;
+  reserved "AGENT_OPERATION_STEP_KIND_DB_PROVISION", "AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT";
+  reserved "AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH", "AGENT_OPERATION_STEP_KIND_ACTIVATE";
+  reserved "AGENT_OPERATION_STEP_KIND_DB_PATCH";
+
   AGENT_OPERATION_STEP_KIND_UNSPECIFIED = 0;
-  // Create the DB row in PROVISIONING.
-  AGENT_OPERATION_STEP_KIND_DB_PROVISION = 1;
-  // Write Agent Content as a single Git commit.
-  AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT = 2;
-  // Sync the repository and publish the Active Revision.
-  AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH = 3;
-  // Flip lifecycle to ACTIVE and reload the runner.
-  AGENT_OPERATION_STEP_KIND_ACTIVATE = 4;
   // Flip lifecycle to DELETED (tombstone) and reload the runner.
   AGENT_OPERATION_STEP_KIND_TOMBSTONE = 5;
   // Flip lifecycle from DELETED back to ACTIVE and reload the runner.
   AGENT_OPERATION_STEP_KIND_RESTORE_DB = 6;
-  // Apply an operational config patch to the DB (composite save) with
-  // optimistic concurrency, then reload the runner.
-  AGENT_OPERATION_STEP_KIND_DB_PATCH = 7;
 }
 
-// AgentOperationStepStatus is the outcome of a single Saga step.
+// AgentOperationStepStatus is the outcome of a single step.
 enum AgentOperationStepStatus {
   AGENT_OPERATION_STEP_STATUS_UNSPECIFIED = 0;
   AGENT_OPERATION_STEP_STATUS_PENDING = 1;

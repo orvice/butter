@@ -182,8 +182,6 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 	reload := []agentsv1.Agent{
 		llm("active", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE),
 		llm("legacy", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_UNSPECIFIED),
-		llm("provisioning", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_PROVISIONING),
-		llm("errored", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ERROR),
 		llm("deleting", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETING),
 		llm("deleted", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED),
 		llm("migrating", agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED),
@@ -203,7 +201,7 @@ func TestReloadProtoAgentsSkipsNonRunnableLifecycle(t *testing.T) {
 			t.Fatalf("expected runnable agent %q to be registered", name)
 		}
 	}
-	for _, name := range []string{"provisioning", "errored", "deleting", "deleted", "migrating"} {
+	for _, name := range []string{"deleting", "deleted", "migrating"} {
 		if registered(name) {
 			t.Fatalf("non-runnable agent %q must not be registered", name)
 		}

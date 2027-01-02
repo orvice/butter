@@ -34,6 +34,7 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("postgres: migration lock: %w", err)
 	}
 	provider, err := goose.NewProvider(goose.DialectPostgres, db, files,
+		goose.WithGoMigrations(gitContentMigration),
 		goose.WithSessionLocker(locker), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return fmt.Errorf("postgres: load migrations: %w", err)

@@ -16,7 +16,6 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"go.orx.me/apps/butter/internal/ent/agent"
-	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
 	"go.orx.me/apps/butter/internal/ent/agentfile"
 	"go.orx.me/apps/butter/internal/ent/agentfilespace"
 	"go.orx.me/apps/butter/internal/ent/agentfileversion"
@@ -49,8 +48,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/purgedagentid"
 	"go.orx.me/apps/butter/internal/ent/quotalimit"
-	"go.orx.me/apps/butter/internal/ent/repocachefile"
-	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
@@ -64,7 +61,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
-	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 	"go.orx.me/apps/butter/internal/ent/workstationaccount"
 	"go.orx.me/apps/butter/internal/ent/workstationbudget"
 	"go.orx.me/apps/butter/internal/ent/workstationconnection"
@@ -85,8 +81,6 @@ type Client struct {
 	APIToken *APITokenClient
 	// Agent is the client for interacting with the Agent builders.
 	Agent *AgentClient
-	// AgentContentSnapshot is the client for interacting with the AgentContentSnapshot builders.
-	AgentContentSnapshot *AgentContentSnapshotClient
 	// AgentFile is the client for interacting with the AgentFile builders.
 	AgentFile *AgentFileClient
 	// AgentFileSpace is the client for interacting with the AgentFileSpace builders.
@@ -149,10 +143,6 @@ type Client struct {
 	PurgedAgentID *PurgedAgentIDClient
 	// QuotaLimit is the client for interacting with the QuotaLimit builders.
 	QuotaLimit *QuotaLimitClient
-	// RepoCacheFile is the client for interacting with the RepoCacheFile builders.
-	RepoCacheFile *RepoCacheFileClient
-	// RepoCacheSnapshot is the client for interacting with the RepoCacheSnapshot builders.
-	RepoCacheSnapshot *RepoCacheSnapshotClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// SessionBlob is the client for interacting with the SessionBlob builders.
@@ -193,8 +183,6 @@ type Client struct {
 	WorkspaceMember *WorkspaceMemberClient
 	// WorkspaceMemoryConfig is the client for interacting with the WorkspaceMemoryConfig builders.
 	WorkspaceMemoryConfig *WorkspaceMemoryConfigClient
-	// WorkspaceRepoBinding is the client for interacting with the WorkspaceRepoBinding builders.
-	WorkspaceRepoBinding *WorkspaceRepoBindingClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -208,7 +196,6 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIToken = NewAPITokenClient(c.config)
 	c.Agent = NewAgentClient(c.config)
-	c.AgentContentSnapshot = NewAgentContentSnapshotClient(c.config)
 	c.AgentFile = NewAgentFileClient(c.config)
 	c.AgentFileSpace = NewAgentFileSpaceClient(c.config)
 	c.AgentFileVersion = NewAgentFileVersionClient(c.config)
@@ -240,8 +227,6 @@ func (c *Client) init() {
 	c.PlatformSetting = NewPlatformSettingClient(c.config)
 	c.PurgedAgentID = NewPurgedAgentIDClient(c.config)
 	c.QuotaLimit = NewQuotaLimitClient(c.config)
-	c.RepoCacheFile = NewRepoCacheFileClient(c.config)
-	c.RepoCacheSnapshot = NewRepoCacheSnapshotClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.SessionBlob = NewSessionBlobClient(c.config)
 	c.SessionEvent = NewSessionEventClient(c.config)
@@ -262,7 +247,6 @@ func (c *Client) init() {
 	c.WorkspaceDeletion = NewWorkspaceDeletionClient(c.config)
 	c.WorkspaceMember = NewWorkspaceMemberClient(c.config)
 	c.WorkspaceMemoryConfig = NewWorkspaceMemoryConfigClient(c.config)
-	c.WorkspaceRepoBinding = NewWorkspaceRepoBindingClient(c.config)
 }
 
 type (
@@ -357,7 +341,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:                   cfg,
 		APIToken:                 NewAPITokenClient(cfg),
 		Agent:                    NewAgentClient(cfg),
-		AgentContentSnapshot:     NewAgentContentSnapshotClient(cfg),
 		AgentFile:                NewAgentFileClient(cfg),
 		AgentFileSpace:           NewAgentFileSpaceClient(cfg),
 		AgentFileVersion:         NewAgentFileVersionClient(cfg),
@@ -389,8 +372,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PlatformSetting:          NewPlatformSettingClient(cfg),
 		PurgedAgentID:            NewPurgedAgentIDClient(cfg),
 		QuotaLimit:               NewQuotaLimitClient(cfg),
-		RepoCacheFile:            NewRepoCacheFileClient(cfg),
-		RepoCacheSnapshot:        NewRepoCacheSnapshotClient(cfg),
 		Session:                  NewSessionClient(cfg),
 		SessionBlob:              NewSessionBlobClient(cfg),
 		SessionEvent:             NewSessionEventClient(cfg),
@@ -411,7 +392,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		WorkspaceDeletion:        NewWorkspaceDeletionClient(cfg),
 		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
-		WorkspaceRepoBinding:     NewWorkspaceRepoBindingClient(cfg),
 	}, nil
 }
 
@@ -433,7 +413,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:                   cfg,
 		APIToken:                 NewAPITokenClient(cfg),
 		Agent:                    NewAgentClient(cfg),
-		AgentContentSnapshot:     NewAgentContentSnapshotClient(cfg),
 		AgentFile:                NewAgentFileClient(cfg),
 		AgentFileSpace:           NewAgentFileSpaceClient(cfg),
 		AgentFileVersion:         NewAgentFileVersionClient(cfg),
@@ -465,8 +444,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PlatformSetting:          NewPlatformSettingClient(cfg),
 		PurgedAgentID:            NewPurgedAgentIDClient(cfg),
 		QuotaLimit:               NewQuotaLimitClient(cfg),
-		RepoCacheFile:            NewRepoCacheFileClient(cfg),
-		RepoCacheSnapshot:        NewRepoCacheSnapshotClient(cfg),
 		Session:                  NewSessionClient(cfg),
 		SessionBlob:              NewSessionBlobClient(cfg),
 		SessionEvent:             NewSessionEventClient(cfg),
@@ -487,7 +464,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		WorkspaceDeletion:        NewWorkspaceDeletionClient(cfg),
 		WorkspaceMember:          NewWorkspaceMemberClient(cfg),
 		WorkspaceMemoryConfig:    NewWorkspaceMemoryConfigClient(cfg),
-		WorkspaceRepoBinding:     NewWorkspaceRepoBindingClient(cfg),
 	}, nil
 }
 
@@ -517,21 +493,19 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
-		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
-		c.AutomationStepRun, c.Avatar, c.BarkDestination, c.ButterBox,
-		c.ConfigResource, c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp,
-		c.LinearInstallation, c.LinearProcessingRecord, c.LoginProvider,
-		c.MCPGatewayCall, c.MCPGatewayKey, c.MCPOAuthConnection, c.PlaneApp,
-		c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.APIToken, c.Agent, c.AgentFile, c.AgentFileSpace, c.AgentFileVersion,
+		c.AgentOperation, c.Automation, c.AutomationRun, c.AutomationStepRun, c.Avatar,
+		c.BarkDestination, c.ButterBox, c.ConfigResource, c.CryptoMasterKey, c.GitHost,
+		c.Invocation, c.LinearApp, c.LinearInstallation, c.LinearProcessingRecord,
+		c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey, c.MCPOAuthConnection,
+		c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
 		c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting,
-		c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
-		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
-		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
-		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
-		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.PurgedAgentID, c.QuotaLimit, c.Session, c.SessionBlob, c.SessionEvent,
+		c.Skill, c.SkillResource, c.TelegramChannel, c.TelegramDestination,
+		c.TelegramProcessingRecord, c.User, c.WorkStationAccount, c.WorkStationBudget,
+		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig,
 	} {
 		n.Use(hooks...)
 	}
@@ -541,21 +515,19 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
-		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
-		c.AutomationStepRun, c.Avatar, c.BarkDestination, c.ButterBox,
-		c.ConfigResource, c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp,
-		c.LinearInstallation, c.LinearProcessingRecord, c.LoginProvider,
-		c.MCPGatewayCall, c.MCPGatewayKey, c.MCPOAuthConnection, c.PlaneApp,
-		c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.APIToken, c.Agent, c.AgentFile, c.AgentFileSpace, c.AgentFileVersion,
+		c.AgentOperation, c.Automation, c.AutomationRun, c.AutomationStepRun, c.Avatar,
+		c.BarkDestination, c.ButterBox, c.ConfigResource, c.CryptoMasterKey, c.GitHost,
+		c.Invocation, c.LinearApp, c.LinearInstallation, c.LinearProcessingRecord,
+		c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey, c.MCPOAuthConnection,
+		c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
 		c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting,
-		c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
-		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
-		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
-		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
-		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
-		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
-		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.PurgedAgentID, c.QuotaLimit, c.Session, c.SessionBlob, c.SessionEvent,
+		c.Skill, c.SkillResource, c.TelegramChannel, c.TelegramDestination,
+		c.TelegramProcessingRecord, c.User, c.WorkStationAccount, c.WorkStationBudget,
+		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
+		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
+		c.WorkspaceMember, c.WorkspaceMemoryConfig,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -568,8 +540,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.APIToken.mutate(ctx, m)
 	case *AgentMutation:
 		return c.Agent.mutate(ctx, m)
-	case *AgentContentSnapshotMutation:
-		return c.AgentContentSnapshot.mutate(ctx, m)
 	case *AgentFileMutation:
 		return c.AgentFile.mutate(ctx, m)
 	case *AgentFileSpaceMutation:
@@ -632,10 +602,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PurgedAgentID.mutate(ctx, m)
 	case *QuotaLimitMutation:
 		return c.QuotaLimit.mutate(ctx, m)
-	case *RepoCacheFileMutation:
-		return c.RepoCacheFile.mutate(ctx, m)
-	case *RepoCacheSnapshotMutation:
-		return c.RepoCacheSnapshot.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *SessionBlobMutation:
@@ -676,8 +642,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WorkspaceMember.mutate(ctx, m)
 	case *WorkspaceMemoryConfigMutation:
 		return c.WorkspaceMemoryConfig.mutate(ctx, m)
-	case *WorkspaceRepoBindingMutation:
-		return c.WorkspaceRepoBinding.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -946,139 +910,6 @@ func (c *AgentClient) mutate(ctx context.Context, m *AgentMutation) (Value, erro
 		return (&AgentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Agent mutation op: %q", m.Op())
-	}
-}
-
-// AgentContentSnapshotClient is a client for the AgentContentSnapshot schema.
-type AgentContentSnapshotClient struct {
-	config
-}
-
-// NewAgentContentSnapshotClient returns a client for the AgentContentSnapshot from the given config.
-func NewAgentContentSnapshotClient(c config) *AgentContentSnapshotClient {
-	return &AgentContentSnapshotClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `agentcontentsnapshot.Hooks(f(g(h())))`.
-func (c *AgentContentSnapshotClient) Use(hooks ...Hook) {
-	c.hooks.AgentContentSnapshot = append(c.hooks.AgentContentSnapshot, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `agentcontentsnapshot.Intercept(f(g(h())))`.
-func (c *AgentContentSnapshotClient) Intercept(interceptors ...Interceptor) {
-	c.inters.AgentContentSnapshot = append(c.inters.AgentContentSnapshot, interceptors...)
-}
-
-// Create returns a builder for creating a AgentContentSnapshot entity.
-func (c *AgentContentSnapshotClient) Create() *AgentContentSnapshotCreate {
-	mutation := newAgentContentSnapshotMutation(c.config, OpCreate)
-	return &AgentContentSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of AgentContentSnapshot entities.
-func (c *AgentContentSnapshotClient) CreateBulk(builders ...*AgentContentSnapshotCreate) *AgentContentSnapshotCreateBulk {
-	return &AgentContentSnapshotCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *AgentContentSnapshotClient) MapCreateBulk(slice any, setFunc func(*AgentContentSnapshotCreate, int)) *AgentContentSnapshotCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &AgentContentSnapshotCreateBulk{err: fmt.Errorf("calling to AgentContentSnapshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*AgentContentSnapshotCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &AgentContentSnapshotCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for AgentContentSnapshot.
-func (c *AgentContentSnapshotClient) Update() *AgentContentSnapshotUpdate {
-	mutation := newAgentContentSnapshotMutation(c.config, OpUpdate)
-	return &AgentContentSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *AgentContentSnapshotClient) UpdateOne(_m *AgentContentSnapshot) *AgentContentSnapshotUpdateOne {
-	mutation := newAgentContentSnapshotMutation(c.config, OpUpdateOne, withAgentContentSnapshot(_m))
-	return &AgentContentSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *AgentContentSnapshotClient) UpdateOneID(id int) *AgentContentSnapshotUpdateOne {
-	mutation := newAgentContentSnapshotMutation(c.config, OpUpdateOne, withAgentContentSnapshotID(id))
-	return &AgentContentSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for AgentContentSnapshot.
-func (c *AgentContentSnapshotClient) Delete() *AgentContentSnapshotDelete {
-	mutation := newAgentContentSnapshotMutation(c.config, OpDelete)
-	return &AgentContentSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *AgentContentSnapshotClient) DeleteOne(_m *AgentContentSnapshot) *AgentContentSnapshotDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *AgentContentSnapshotClient) DeleteOneID(id int) *AgentContentSnapshotDeleteOne {
-	builder := c.Delete().Where(agentcontentsnapshot.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &AgentContentSnapshotDeleteOne{builder}
-}
-
-// Query returns a query builder for AgentContentSnapshot.
-func (c *AgentContentSnapshotClient) Query() *AgentContentSnapshotQuery {
-	return &AgentContentSnapshotQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeAgentContentSnapshot},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a AgentContentSnapshot entity by its id.
-func (c *AgentContentSnapshotClient) Get(ctx context.Context, id int) (*AgentContentSnapshot, error) {
-	return c.Query().Where(agentcontentsnapshot.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *AgentContentSnapshotClient) GetX(ctx context.Context, id int) *AgentContentSnapshot {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *AgentContentSnapshotClient) Hooks() []Hook {
-	return c.hooks.AgentContentSnapshot
-}
-
-// Interceptors returns the client interceptors.
-func (c *AgentContentSnapshotClient) Interceptors() []Interceptor {
-	return c.inters.AgentContentSnapshot
-}
-
-func (c *AgentContentSnapshotClient) mutate(ctx context.Context, m *AgentContentSnapshotMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&AgentContentSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&AgentContentSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&AgentContentSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&AgentContentSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown AgentContentSnapshot mutation op: %q", m.Op())
 	}
 }
 
@@ -5365,304 +5196,6 @@ func (c *QuotaLimitClient) mutate(ctx context.Context, m *QuotaLimitMutation) (V
 	}
 }
 
-// RepoCacheFileClient is a client for the RepoCacheFile schema.
-type RepoCacheFileClient struct {
-	config
-}
-
-// NewRepoCacheFileClient returns a client for the RepoCacheFile from the given config.
-func NewRepoCacheFileClient(c config) *RepoCacheFileClient {
-	return &RepoCacheFileClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `repocachefile.Hooks(f(g(h())))`.
-func (c *RepoCacheFileClient) Use(hooks ...Hook) {
-	c.hooks.RepoCacheFile = append(c.hooks.RepoCacheFile, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `repocachefile.Intercept(f(g(h())))`.
-func (c *RepoCacheFileClient) Intercept(interceptors ...Interceptor) {
-	c.inters.RepoCacheFile = append(c.inters.RepoCacheFile, interceptors...)
-}
-
-// Create returns a builder for creating a RepoCacheFile entity.
-func (c *RepoCacheFileClient) Create() *RepoCacheFileCreate {
-	mutation := newRepoCacheFileMutation(c.config, OpCreate)
-	return &RepoCacheFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of RepoCacheFile entities.
-func (c *RepoCacheFileClient) CreateBulk(builders ...*RepoCacheFileCreate) *RepoCacheFileCreateBulk {
-	return &RepoCacheFileCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *RepoCacheFileClient) MapCreateBulk(slice any, setFunc func(*RepoCacheFileCreate, int)) *RepoCacheFileCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &RepoCacheFileCreateBulk{err: fmt.Errorf("calling to RepoCacheFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*RepoCacheFileCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &RepoCacheFileCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for RepoCacheFile.
-func (c *RepoCacheFileClient) Update() *RepoCacheFileUpdate {
-	mutation := newRepoCacheFileMutation(c.config, OpUpdate)
-	return &RepoCacheFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *RepoCacheFileClient) UpdateOne(_m *RepoCacheFile) *RepoCacheFileUpdateOne {
-	mutation := newRepoCacheFileMutation(c.config, OpUpdateOne, withRepoCacheFile(_m))
-	return &RepoCacheFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *RepoCacheFileClient) UpdateOneID(id int) *RepoCacheFileUpdateOne {
-	mutation := newRepoCacheFileMutation(c.config, OpUpdateOne, withRepoCacheFileID(id))
-	return &RepoCacheFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for RepoCacheFile.
-func (c *RepoCacheFileClient) Delete() *RepoCacheFileDelete {
-	mutation := newRepoCacheFileMutation(c.config, OpDelete)
-	return &RepoCacheFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *RepoCacheFileClient) DeleteOne(_m *RepoCacheFile) *RepoCacheFileDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *RepoCacheFileClient) DeleteOneID(id int) *RepoCacheFileDeleteOne {
-	builder := c.Delete().Where(repocachefile.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &RepoCacheFileDeleteOne{builder}
-}
-
-// Query returns a query builder for RepoCacheFile.
-func (c *RepoCacheFileClient) Query() *RepoCacheFileQuery {
-	return &RepoCacheFileQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeRepoCacheFile},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a RepoCacheFile entity by its id.
-func (c *RepoCacheFileClient) Get(ctx context.Context, id int) (*RepoCacheFile, error) {
-	return c.Query().Where(repocachefile.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *RepoCacheFileClient) GetX(ctx context.Context, id int) *RepoCacheFile {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QuerySnapshot queries the snapshot edge of a RepoCacheFile.
-func (c *RepoCacheFileClient) QuerySnapshot(_m *RepoCacheFile) *RepoCacheSnapshotQuery {
-	query := (&RepoCacheSnapshotClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(repocachefile.Table, repocachefile.FieldID, id),
-			sqlgraph.To(repocachesnapshot.Table, repocachesnapshot.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, true, repocachefile.SnapshotTable, repocachefile.SnapshotColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *RepoCacheFileClient) Hooks() []Hook {
-	return c.hooks.RepoCacheFile
-}
-
-// Interceptors returns the client interceptors.
-func (c *RepoCacheFileClient) Interceptors() []Interceptor {
-	return c.inters.RepoCacheFile
-}
-
-func (c *RepoCacheFileClient) mutate(ctx context.Context, m *RepoCacheFileMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&RepoCacheFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&RepoCacheFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&RepoCacheFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&RepoCacheFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown RepoCacheFile mutation op: %q", m.Op())
-	}
-}
-
-// RepoCacheSnapshotClient is a client for the RepoCacheSnapshot schema.
-type RepoCacheSnapshotClient struct {
-	config
-}
-
-// NewRepoCacheSnapshotClient returns a client for the RepoCacheSnapshot from the given config.
-func NewRepoCacheSnapshotClient(c config) *RepoCacheSnapshotClient {
-	return &RepoCacheSnapshotClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `repocachesnapshot.Hooks(f(g(h())))`.
-func (c *RepoCacheSnapshotClient) Use(hooks ...Hook) {
-	c.hooks.RepoCacheSnapshot = append(c.hooks.RepoCacheSnapshot, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `repocachesnapshot.Intercept(f(g(h())))`.
-func (c *RepoCacheSnapshotClient) Intercept(interceptors ...Interceptor) {
-	c.inters.RepoCacheSnapshot = append(c.inters.RepoCacheSnapshot, interceptors...)
-}
-
-// Create returns a builder for creating a RepoCacheSnapshot entity.
-func (c *RepoCacheSnapshotClient) Create() *RepoCacheSnapshotCreate {
-	mutation := newRepoCacheSnapshotMutation(c.config, OpCreate)
-	return &RepoCacheSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of RepoCacheSnapshot entities.
-func (c *RepoCacheSnapshotClient) CreateBulk(builders ...*RepoCacheSnapshotCreate) *RepoCacheSnapshotCreateBulk {
-	return &RepoCacheSnapshotCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *RepoCacheSnapshotClient) MapCreateBulk(slice any, setFunc func(*RepoCacheSnapshotCreate, int)) *RepoCacheSnapshotCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &RepoCacheSnapshotCreateBulk{err: fmt.Errorf("calling to RepoCacheSnapshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*RepoCacheSnapshotCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &RepoCacheSnapshotCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for RepoCacheSnapshot.
-func (c *RepoCacheSnapshotClient) Update() *RepoCacheSnapshotUpdate {
-	mutation := newRepoCacheSnapshotMutation(c.config, OpUpdate)
-	return &RepoCacheSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *RepoCacheSnapshotClient) UpdateOne(_m *RepoCacheSnapshot) *RepoCacheSnapshotUpdateOne {
-	mutation := newRepoCacheSnapshotMutation(c.config, OpUpdateOne, withRepoCacheSnapshot(_m))
-	return &RepoCacheSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *RepoCacheSnapshotClient) UpdateOneID(id string) *RepoCacheSnapshotUpdateOne {
-	mutation := newRepoCacheSnapshotMutation(c.config, OpUpdateOne, withRepoCacheSnapshotID(id))
-	return &RepoCacheSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for RepoCacheSnapshot.
-func (c *RepoCacheSnapshotClient) Delete() *RepoCacheSnapshotDelete {
-	mutation := newRepoCacheSnapshotMutation(c.config, OpDelete)
-	return &RepoCacheSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *RepoCacheSnapshotClient) DeleteOne(_m *RepoCacheSnapshot) *RepoCacheSnapshotDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *RepoCacheSnapshotClient) DeleteOneID(id string) *RepoCacheSnapshotDeleteOne {
-	builder := c.Delete().Where(repocachesnapshot.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &RepoCacheSnapshotDeleteOne{builder}
-}
-
-// Query returns a query builder for RepoCacheSnapshot.
-func (c *RepoCacheSnapshotClient) Query() *RepoCacheSnapshotQuery {
-	return &RepoCacheSnapshotQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeRepoCacheSnapshot},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a RepoCacheSnapshot entity by its id.
-func (c *RepoCacheSnapshotClient) Get(ctx context.Context, id string) (*RepoCacheSnapshot, error) {
-	return c.Query().Where(repocachesnapshot.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *RepoCacheSnapshotClient) GetX(ctx context.Context, id string) *RepoCacheSnapshot {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryFiles queries the files edge of a RepoCacheSnapshot.
-func (c *RepoCacheSnapshotClient) QueryFiles(_m *RepoCacheSnapshot) *RepoCacheFileQuery {
-	query := (&RepoCacheFileClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(repocachesnapshot.Table, repocachesnapshot.FieldID, id),
-			sqlgraph.To(repocachefile.Table, repocachefile.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, repocachesnapshot.FilesTable, repocachesnapshot.FilesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *RepoCacheSnapshotClient) Hooks() []Hook {
-	return c.hooks.RepoCacheSnapshot
-}
-
-// Interceptors returns the client interceptors.
-func (c *RepoCacheSnapshotClient) Interceptors() []Interceptor {
-	return c.inters.RepoCacheSnapshot
-}
-
-func (c *RepoCacheSnapshotClient) mutate(ctx context.Context, m *RepoCacheSnapshotMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&RepoCacheSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&RepoCacheSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&RepoCacheSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&RepoCacheSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown RepoCacheSnapshot mutation op: %q", m.Op())
-	}
-}
-
 // SessionClient is a client for the Session schema.
 type SessionClient struct {
 	config
@@ -8483,170 +8016,35 @@ func (c *WorkspaceMemoryConfigClient) mutate(ctx context.Context, m *WorkspaceMe
 	}
 }
 
-// WorkspaceRepoBindingClient is a client for the WorkspaceRepoBinding schema.
-type WorkspaceRepoBindingClient struct {
-	config
-}
-
-// NewWorkspaceRepoBindingClient returns a client for the WorkspaceRepoBinding from the given config.
-func NewWorkspaceRepoBindingClient(c config) *WorkspaceRepoBindingClient {
-	return &WorkspaceRepoBindingClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `workspacerepobinding.Hooks(f(g(h())))`.
-func (c *WorkspaceRepoBindingClient) Use(hooks ...Hook) {
-	c.hooks.WorkspaceRepoBinding = append(c.hooks.WorkspaceRepoBinding, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `workspacerepobinding.Intercept(f(g(h())))`.
-func (c *WorkspaceRepoBindingClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WorkspaceRepoBinding = append(c.inters.WorkspaceRepoBinding, interceptors...)
-}
-
-// Create returns a builder for creating a WorkspaceRepoBinding entity.
-func (c *WorkspaceRepoBindingClient) Create() *WorkspaceRepoBindingCreate {
-	mutation := newWorkspaceRepoBindingMutation(c.config, OpCreate)
-	return &WorkspaceRepoBindingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WorkspaceRepoBinding entities.
-func (c *WorkspaceRepoBindingClient) CreateBulk(builders ...*WorkspaceRepoBindingCreate) *WorkspaceRepoBindingCreateBulk {
-	return &WorkspaceRepoBindingCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WorkspaceRepoBindingClient) MapCreateBulk(slice any, setFunc func(*WorkspaceRepoBindingCreate, int)) *WorkspaceRepoBindingCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WorkspaceRepoBindingCreateBulk{err: fmt.Errorf("calling to WorkspaceRepoBindingClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WorkspaceRepoBindingCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WorkspaceRepoBindingCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WorkspaceRepoBinding.
-func (c *WorkspaceRepoBindingClient) Update() *WorkspaceRepoBindingUpdate {
-	mutation := newWorkspaceRepoBindingMutation(c.config, OpUpdate)
-	return &WorkspaceRepoBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WorkspaceRepoBindingClient) UpdateOne(_m *WorkspaceRepoBinding) *WorkspaceRepoBindingUpdateOne {
-	mutation := newWorkspaceRepoBindingMutation(c.config, OpUpdateOne, withWorkspaceRepoBinding(_m))
-	return &WorkspaceRepoBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WorkspaceRepoBindingClient) UpdateOneID(id string) *WorkspaceRepoBindingUpdateOne {
-	mutation := newWorkspaceRepoBindingMutation(c.config, OpUpdateOne, withWorkspaceRepoBindingID(id))
-	return &WorkspaceRepoBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WorkspaceRepoBinding.
-func (c *WorkspaceRepoBindingClient) Delete() *WorkspaceRepoBindingDelete {
-	mutation := newWorkspaceRepoBindingMutation(c.config, OpDelete)
-	return &WorkspaceRepoBindingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WorkspaceRepoBindingClient) DeleteOne(_m *WorkspaceRepoBinding) *WorkspaceRepoBindingDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WorkspaceRepoBindingClient) DeleteOneID(id string) *WorkspaceRepoBindingDeleteOne {
-	builder := c.Delete().Where(workspacerepobinding.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WorkspaceRepoBindingDeleteOne{builder}
-}
-
-// Query returns a query builder for WorkspaceRepoBinding.
-func (c *WorkspaceRepoBindingClient) Query() *WorkspaceRepoBindingQuery {
-	return &WorkspaceRepoBindingQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWorkspaceRepoBinding},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WorkspaceRepoBinding entity by its id.
-func (c *WorkspaceRepoBindingClient) Get(ctx context.Context, id string) (*WorkspaceRepoBinding, error) {
-	return c.Query().Where(workspacerepobinding.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WorkspaceRepoBindingClient) GetX(ctx context.Context, id string) *WorkspaceRepoBinding {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *WorkspaceRepoBindingClient) Hooks() []Hook {
-	return c.hooks.WorkspaceRepoBinding
-}
-
-// Interceptors returns the client interceptors.
-func (c *WorkspaceRepoBindingClient) Interceptors() []Interceptor {
-	return c.inters.WorkspaceRepoBinding
-}
-
-func (c *WorkspaceRepoBindingClient) mutate(ctx context.Context, m *WorkspaceRepoBindingMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WorkspaceRepoBindingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WorkspaceRepoBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WorkspaceRepoBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WorkspaceRepoBindingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WorkspaceRepoBinding mutation op: %q", m.Op())
-	}
-}
-
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
-		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
-		Avatar, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
-		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
-		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
-		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
-		PlaneProgress, PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit,
-		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
-		SkillResource, TelegramChannel, TelegramDestination, TelegramProcessingRecord,
-		User, WorkStationAccount, WorkStationBudget, WorkStationConnection,
-		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
-		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
-		WorkspaceRepoBinding []ent.Hook
+		APIToken, Agent, AgentFile, AgentFileSpace, AgentFileVersion, AgentOperation,
+		Automation, AutomationRun, AutomationStepRun, Avatar, BarkDestination,
+		ButterBox, ConfigResource, CryptoMasterKey, GitHost, Invocation, LinearApp,
+		LinearInstallation, LinearProcessingRecord, LoginProvider, MCPGatewayCall,
+		MCPGatewayKey, MCPOAuthConnection, PlaneApp, PlaneDelivery, PlaneDiagnostic,
+		PlaneInstallation, PlaneProcessingRecord, PlaneProgress, PlaneRunClaim,
+		PlatformSetting, PurgedAgentID, QuotaLimit, Session, SessionBlob, SessionEvent,
+		Skill, SkillResource, TelegramChannel, TelegramDestination,
+		TelegramProcessingRecord, User, WorkStationAccount, WorkStationBudget,
+		WorkStationConnection, WorkStationHost, WorkStationObservation,
+		WorkStationScope, WorkStationSnapshot, Workspace, WorkspaceDeletion,
+		WorkspaceMember, WorkspaceMemoryConfig []ent.Hook
 	}
 	inters struct {
-		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
-		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
-		Avatar, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
-		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
-		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
-		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
-		PlaneProgress, PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit,
-		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
-		SkillResource, TelegramChannel, TelegramDestination, TelegramProcessingRecord,
-		User, WorkStationAccount, WorkStationBudget, WorkStationConnection,
-		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
-		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
-		WorkspaceRepoBinding []ent.Interceptor
+		APIToken, Agent, AgentFile, AgentFileSpace, AgentFileVersion, AgentOperation,
+		Automation, AutomationRun, AutomationStepRun, Avatar, BarkDestination,
+		ButterBox, ConfigResource, CryptoMasterKey, GitHost, Invocation, LinearApp,
+		LinearInstallation, LinearProcessingRecord, LoginProvider, MCPGatewayCall,
+		MCPGatewayKey, MCPOAuthConnection, PlaneApp, PlaneDelivery, PlaneDiagnostic,
+		PlaneInstallation, PlaneProcessingRecord, PlaneProgress, PlaneRunClaim,
+		PlatformSetting, PurgedAgentID, QuotaLimit, Session, SessionBlob, SessionEvent,
+		Skill, SkillResource, TelegramChannel, TelegramDestination,
+		TelegramProcessingRecord, User, WorkStationAccount, WorkStationBudget,
+		WorkStationConnection, WorkStationHost, WorkStationObservation,
+		WorkStationScope, WorkStationSnapshot, Workspace, WorkspaceDeletion,
+		WorkspaceMember, WorkspaceMemoryConfig []ent.Interceptor
 	}
 )
 

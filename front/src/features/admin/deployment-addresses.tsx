@@ -106,8 +106,8 @@ export function DeploymentAddressesCard({ settings }: DeploymentAddresses) {
               label='Public base URL'
               placeholder='https://butter.example.com'
             >
-              Where Telegram, Linear, Plane, Git hosts and the authorization
-              servers of MCP servers reach Butter.
+              Where Telegram, Linear, Plane and the authorization servers of MCP
+              servers reach Butter.
             </AddressField>
             <AddressField
               form={form}
@@ -122,9 +122,8 @@ export function DeploymentAddressesCard({ settings }: DeploymentAddresses) {
               <Info />
               <AlertDescription>
                 Addresses that are registered elsewhere do not change by
-                themselves. Update them in your Linear and Plane apps, at your
-                Git hosts, and in the OAuth clients of MCP servers. Butter tells
-                only Telegram itself.
+                themselves. Update them in your Linear and Plane apps, and in the
+                OAuth clients of MCP servers. Butter tells only Telegram itself.
               </AlertDescription>
             </Alert>
             <div className='flex justify-end'>
@@ -183,7 +182,6 @@ const USES: Partial<Record<PublicAddressUse, string>> = {
   [PublicAddressUse.LINEAR]: 'Linear webhooks and sign-in',
   [PublicAddressUse.PLANE]: 'Plane webhooks and sign-in',
   [PublicAddressUse.MCP_OAUTH]: 'Sign-in to MCP servers',
-  [PublicAddressUse.GIT_WEBHOOKS]: 'Git host webhooks',
   [PublicAddressUse.DASHBOARD]: 'Links to the dashboard',
 }
 

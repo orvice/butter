@@ -127,13 +127,7 @@ void main() {
 
     expect(
       await told(
-        api.saveAgent(
-          'alice',
-          'alpha',
-          Agent(agentId: 'second'),
-          create: true,
-          contentGitOwned: false,
-        ),
+        api.saveAgent('alice', 'alpha', Agent(agentId: 'second'), create: true),
       ),
       contains('another Agent (limit: 1)'),
     );
