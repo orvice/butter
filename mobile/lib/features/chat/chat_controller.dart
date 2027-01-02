@@ -347,6 +347,9 @@ class ChatController extends ChangeNotifier {
 
   bool get isPolling => _polling;
 
+  /// A Stop was asked for and the server has not settled it.
+  bool get stopping => _stopping;
+
   String? get threadId => _threadId;
   String? get agentId => _agentId;
   bool get isOpen => _threadId != null;

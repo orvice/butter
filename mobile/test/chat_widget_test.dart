@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:butter_mobile/app/butter_app.dart';
 import 'package:butter_mobile/app/client_context.dart';
 import 'package:butter_mobile/features/chat/agent_avatar.dart';
+import 'package:butter_mobile/features/chat/chat_pages.dart';
 import 'package:butter_mobile/features/chat/message_view.dart';
 import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_service.pb.dart';
@@ -105,6 +106,8 @@ Future<void> startNewChat(WidgetTester tester) async {
 
 Future<void> typeAndSend(WidgetTester tester, String text) async {
   await tester.enterText(find.byKey(const Key('composer')), text);
+  // Until the button has finished changing from Stop.
+  await tester.pump(const Duration(milliseconds: 300));
   await tester.pump();
   await tester.tap(find.byKey(const Key('send')));
   await tester.pump();
@@ -342,6 +345,7 @@ void main() {
         () => find.text('search_docs').evaluate().isNotEmpty,
       );
       expect(find.text('Running…'), findsOneWidget);
+      expect(find.text('Using search_docs…'), findsOneWidget);
 
       proceed.complete();
       await settleUntil(tester, () => idle(c));
@@ -407,10 +411,18 @@ void main() {
         () => find.text('working').evaluate().isNotEmpty,
       );
 
-      final stop = find.widgetWithIcon(IconButton, Icons.stop_circle_outlined);
-      expect(stop, findsOneWidget);
-      expect(tester.widget<IconButton>(stop).tooltip, 'Stop run');
-      expect(tester.widget<IconButton>(stop).onPressed, isNotNull);
+      expect(find.text('Writing…'), findsOneWidget);
+      expect(find.byKey(const Key('stop-run')), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Stop run')),
+        matchesSemantics(
+          label: 'Stop run',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
 
       await tester.pageBack();
       await frames(tester);
@@ -427,6 +439,97 @@ void main() {
       never.complete();
     },
   );
+
+  chatTest(
+    'the composer says what the agent does; nothing moves with reduced motion',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final c = await openApp(tester);
+      final write = Completer<void>(), end = Completer<void>();
+      c.chat.script = (post, res) async {
+        await res.event(runStarted(post.threadId, post.runId));
+        await res.hold(write.future);
+        await res.event(textStart('m1'));
+        await res.event(textDelta('m1', 'on it'));
+        await res.hold(end.future);
+        await res.event(runFinished(post.threadId, post.runId));
+        await res.finish();
+      };
+      await openChatList(tester, c);
+      await startNewChat(tester);
+      await typeAndSend(tester, 'go');
+      await settleUntil(
+        tester,
+        () => find.text('Thinking…').evaluate().isNotEmpty,
+      );
+      expect(find.byKey(const Key('send')), findsNothing);
+      await frames(tester);
+      expect(tester.hasRunningAnimations, isFalse);
+
+      write.complete();
+      await settleUntil(tester, () => find.text('on it').evaluate().isNotEmpty);
+      expect(find.text('Writing…'), findsOneWidget);
+      expect(find.text('Thinking…'), findsNothing);
+
+      end.complete();
+      await settleUntil(tester, () => idle(c));
+      await frames(tester);
+      expect(find.text('Writing…'), findsNothing);
+      expect(find.byKey(const Key('stop-run')), findsNothing);
+      expect(find.text('on it'), findsOneWidget);
+    },
+  );
+
+  chatTest('a small phone with 2x text: nothing is cut off, a long error '
+      'scrolls and leaves the composer', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(() {
+      tester.view.reset();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    final c = await openApp(tester);
+    final end = Completer<void>();
+    c.chat.script = (post, res) async {
+      await res.event(runStarted(post.threadId, post.runId));
+      await res.event({
+        'type': 'TOOL_CALL_START',
+        'toolCallId': 'c1',
+        'toolCallName': 'a_tool_with_quite_a_long_name',
+      });
+      await res.hold(end.future);
+      await res.event({
+        'type': 'RUN_ERROR',
+        'message': 'the model gave up because of something ' * 12,
+      });
+      await res.finish();
+    };
+    final chat = c.client.chat!;
+    await tester.runAsync(chat.loadThreads);
+    chat.startThread(agent('shared', 'shared agent'));
+    await tester.pumpWidget(MaterialApp(home: ChatPage(client: c.client)));
+    await typeAndSend(tester, 'go');
+    await settleUntil(
+      tester,
+      () => find.textContaining('Using a_tool').evaluate().isNotEmpty,
+    );
+    await frames(tester);
+    expect(tester.takeException(), isNull);
+
+    end.complete();
+    await settleUntil(tester, () => chat.phase.name == 'idle');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final composer = tester.getRect(find.byKey(const Key('composer')));
+    expect(composer.bottom, lessThan(640));
+    expect(find.text('No result'), findsOneWidget, reason: 'of the tool');
+    expect(find.byKey(const Key('restore-input')), findsOneWidget);
+  });
 
   chatTest(
     'a dropped stream says the run may still be going; Refresh reads once',
@@ -448,6 +551,7 @@ void main() {
       expect(find.textContaining('stopped'), findsNothing);
       expect(c.chat.historyReads, isEmpty);
 
+      await tester.pump(const Duration(milliseconds: 300)); // it moves in
       await tester.tap(find.text('Refresh'));
       await settleUntil(tester, () => c.chat.historyReads.length == 1);
       await settleUntil(tester, () => !c.client.chat!.opening);
