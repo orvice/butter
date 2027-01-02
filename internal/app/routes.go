@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"go.orx.me/apps/butter/internal/application"
+	"go.orx.me/apps/butter/internal/auth/signin"
 	"go.orx.me/apps/butter/internal/barksend"
 	"go.orx.me/apps/butter/internal/config"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
@@ -66,6 +67,7 @@ type Handlers struct {
 	mcpGateway               *mcpgateway.Gateway
 	mcpGatewaySvcServer      *application.MCPGatewayServiceServer
 	authSvcServer            *application.AuthServiceServer
+	signIn                   *signin.Settings
 	workspaceSvcServer       *application.WorkspaceServiceServer
 	gitHostSvcServer         *application.GitHostServiceServer
 	butterBoxSvcServer       *application.ButterBoxServiceServer
@@ -411,9 +413,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if result.OAuthHandoffRepo != nil {
 			h.authSvcServer.SetOAuthHandoffRepo(result.OAuthHandoffRepo)
 		}
-		if result.OAuthProviders != nil {
-			h.authSvcServer.SetProviderRegistry(result.OAuthProviders)
-		}
+	}
+	if h.signIn != nil && result.AuthSettingRepo != nil && result.LoginProviderRepo != nil {
+		h.signIn.SetStores(result.AuthSettingRepo, result.LoginProviderRepo, secretbox.NewKeyring(result.CryptoKeyRepo))
 	}
 	if result.WorkspaceRepo != nil {
 		h.workspaceRepo.Store(result.WorkspaceRepo)
@@ -780,7 +782,10 @@ func (h *Handlers) SeedConfig(ctx context.Context, cfg *config.AppConfig) error 
 		return err
 	}
 	if h.authSvcServer != nil {
-		h.authSvcServer.Configure(cfg.Auth)
+		h.authSvcServer.SetNativeReturnURIs(cfg.Auth.NativeReturnURIs)
+	}
+	if h.signIn != nil {
+		h.signIn.Configure(cfg.Auth)
 	}
 	if h.configStore == nil {
 		return nil
@@ -866,8 +871,10 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	gateway := mcpgateway.New()
 	globalMCPSvcServer := application.NewGlobalMCPServerServiceServer(configStore, mcpSvcServer)
 	globalMCPConnectPath, globalMCPConnectHandler := agentsv1connect.NewGlobalMCPServerServiceHandler(globalMCPSvcServer, connectOpts...)
-	authSvcServer := application.NewAuthServiceServer(nil, 0) // SeedConfig applies cfg.Auth
+	signIn := &signin.Settings{} // SeedConfig gives it cfg.Auth, and Wire the stores
+	authSvcServer := application.NewAuthServiceServer(nil, signIn)
 	authConnectPath, authConnectHandler := agentsv1connect.NewAuthServiceHandler(authSvcServer, connectOpts...)
+	authAdminConnectPath, authAdminConnectHandler := agentsv1connect.NewAuthAdminServiceHandler(application.NewAuthAdminServiceServer(signIn), connectOpts...)
 	workspaceSvcServer := application.NewWorkspaceServiceServer(nil)
 	workspaceConnectPath, workspaceConnectHandler := agentsv1connect.NewWorkspaceServiceHandler(workspaceSvcServer, connectOpts...)
 	gitHostSvcServer := application.NewGitHostServiceServer(nil)
@@ -944,6 +951,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		mcpGateway:               gateway,
 		mcpGatewaySvcServer:      mcpGatewaySvcServer,
 		authSvcServer:            authSvcServer,
+		signIn:                   signIn,
 		workspaceSvcServer:       workspaceSvcServer,
 		gitHostSvcServer:         gitHostSvcServer,
 		butterBoxSvcServer:       butterBoxSvcServer,
@@ -1020,6 +1028,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+repoBindingConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", repoBindingConnectHandler)))
 		r.Any("/api"+tgChannelConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgChannelConnectHandler)))
 		r.Any("/api"+tgDestinationConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgDestinationConnectHandler)))
+		r.Any("/api"+authAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", authAdminConnectHandler)))
 		r.Any("/api"+tgAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgAdminConnectHandler)))
 		r.Any("/api"+tgProcessingConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgProcessingConnectHandler)))
 		r.Any("/api"+linearAppConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", linearAppConnectHandler)))

@@ -72,6 +72,7 @@ func TestEndToEnd(t *testing.T) {
 	second.ready(t)
 	first.login(t)
 	first.fill(t, model)
+	signInElsewhere(t, db, second)
 	before := first.read(t)
 	for name, text := range before {
 		if text == "{}" {
@@ -104,6 +105,25 @@ func TestEndToEnd(t *testing.T) {
 		}
 	}
 	third.stop(t)
+}
+
+// signInElsewhere checks what fill set for signing in at a process that was
+// running already.
+func signInElsewhere(t *testing.T, db *sql.DB, s *server) {
+	t.Helper()
+	auth := agentsv1connect.NewAuthServiceClient(http.DefaultClient, s.url)
+	if got := call(t, s, auth.BeginOAuthFlow, &agentsv1.BeginOAuthFlowRequest{Provider: "google"}).GetAuthorizeUrl(); !strings.Contains(got, "client_id=google-id&") {
+		t.Errorf("the other process signs in through Google at %q", got)
+	}
+	login := call(t, s, auth.Login, &agentsv1.LoginRequest{Username: "admin", Password: "e2e-password"})
+	if left := time.Until(login.GetExpiresAt().AsTime()).Round(time.Minute); left != 2*time.Hour {
+		t.Errorf("at the other process a sign-in lasts %v, want the 2 hours the admin set", left)
+	}
+	var row string
+	check(t, db.QueryRowContext(t.Context(), `SELECT login_providers::text FROM login_providers`).Scan(&row))
+	if strings.Contains(row, "google-secret") || !strings.Contains(row, "google-id") {
+		t.Errorf("the database has %s", row)
+	}
 }
 
 // openPostgres opens the database that usePostgres made.
@@ -355,6 +375,13 @@ func (s *server) fill(t *testing.T, model *openaifake.Backend) {
 	call(t, s, agentsv1connect.NewGitHostServiceClient(c, s.url).CreateGitHost, &agentsv1.CreateGitHostRequest{Host: &agentsv1.GitHost{
 		Name: "Example", Kind: agentsv1.GitHostKind_GIT_HOST_KIND_GITHUB, ApiBaseUrl: "https://git.example.com/api/v3",
 	}})
+	clientSecret, twoHours := "google-secret", int32(7200)
+	signIn := agentsv1connect.NewAuthAdminServiceClient(c, s.url)
+	call(t, s, signIn.UpdateAuthSettings, &agentsv1.UpdateAuthSettingsRequest{Settings: &agentsv1.AuthSettings{SessionTtlSeconds: &twoHours}})
+	call(t, s, signIn.PutLoginProvider, &agentsv1.PutLoginProviderRequest{
+		Provider:     &agentsv1.LoginProvider{Name: "google", Enabled: true, ClientId: "google-id", RedirectUrl: "https://b.example/callback"},
+		ClientSecret: &clientSecret,
+	})
 	auth := agentsv1connect.NewAuthServiceClient(c, s.url)
 	user := call(t, s, auth.CreateUser, &agentsv1.CreateUserRequest{Username: "member", Password: "member-password"}).GetUser()
 	workspaces := agentsv1connect.NewWorkspaceServiceClient(c, s.url)
@@ -419,6 +446,9 @@ func (s *server) read(t *testing.T) map[string]string {
 	add("workspaces", call(t, s, agentsv1connect.NewWorkspaceServiceClient(c, s.url).ListWorkspaces, &agentsv1.ListWorkspacesRequest{}))
 	add("members", call(t, s, agentsv1connect.NewWorkspaceServiceClient(c, s.url).ListWorkspaceMembers, &agentsv1.ListWorkspaceMembersRequest{WorkspaceId: s.workspace}))
 	add("users", call(t, s, agentsv1connect.NewAuthServiceClient(c, s.url).ListUsers, &agentsv1.ListUsersRequest{}))
+	add("sign-in settings", call(t, s, agentsv1connect.NewAuthAdminServiceClient(c, s.url).GetAuthSettings, &agentsv1.GetAuthSettingsRequest{}))
+	add("login providers", call(t, s, agentsv1connect.NewAuthAdminServiceClient(c, s.url).ListLoginProviders, &agentsv1.ListLoginProvidersRequest{}))
+	add("sign-in page", call(t, s, agentsv1connect.NewAuthServiceClient(c, s.url).ListOAuthProviders, &agentsv1.ListOAuthProvidersRequest{}))
 	add("model providers", call(t, s, agentsv1connect.NewModelProviderServiceClient(c, s.url).ListModelProviders, &agentsv1.ListModelProvidersRequest{}))
 	add("agents", call(t, s, agentsv1connect.NewAgentServiceClient(c, s.url).ListAgents, &agentsv1.ListAgentsRequest{}))
 	add("invocations", call(t, s, agentsv1connect.NewAgentServiceClient(c, s.url).ListAgentInvocations, &agentsv1.ListAgentInvocationsRequest{}))

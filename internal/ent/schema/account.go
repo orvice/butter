@@ -127,3 +127,17 @@ func (APIToken) Fields() []ent.Field {
 func (APIToken) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("workspace_id", "created_at")}
 }
+
+// LoginProvider is an OAuth provider that a global admin set up for signing in.
+// Those of the configuration file are not in here.
+type LoginProvider struct{ ent.Schema }
+
+func (LoginProvider) Annotations() []schema.Annotation { return table("login_providers") }
+
+func (LoginProvider) Fields() []ent.Field {
+	return append([]ent.Field{
+		field.String("id").StorageKey("name").Immutable().Annotations(byteOrder),
+		payload("spec"),
+		field.Time("updated_at"),
+	}, secret("client_secret")...)
+}

@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"go.orx.me/apps/butter/internal/auth/provider"
+	"go.orx.me/apps/butter/internal/auth/signin"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	"go.orx.me/apps/butter/internal/repo/oauthstate"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -137,12 +138,10 @@ func (s *stubProvider) Exchange(_ context.Context, code string) (*provider.Claim
 func newServerWithOAuth(t *testing.T, stub provider.Provider) (*AuthServiceServer, *fakeAuthRepo) {
 	t.Helper()
 	repo := newFakeAuthRepo()
-	srv := NewAuthServiceServer(repo, time.Hour)
 	reg := provider.NewRegistry()
 	reg.Register(stub)
-	srv.SetProviderRegistry(reg)
+	srv := NewAuthServiceServer(repo, &signin.Static{TTL: time.Hour, SignupEmails: []string{"*"}, Registry: reg})
 	srv.SetOAuthStateRepo(oauthstateMemory())
-	srv.SetOAuthSignupEmails([]string{"*"})
 	return srv, repo
 }
 
@@ -294,7 +293,7 @@ func TestAuthService_OAuth_RejectsMismatchedProvider(t *testing.T) {
 }
 
 func TestAuthService_OAuth_DisabledWhenUnconfigured(t *testing.T) {
-	srv := NewAuthServiceServer(newFakeAuthRepo(), time.Hour)
+	srv := NewAuthServiceServer(newFakeAuthRepo(), &signin.Settings{})
 	_, err := srv.BeginOAuthFlow(context.Background(), connect.NewRequest(&agentsv1.BeginOAuthFlowRequest{Provider: "github"}))
 	if err == nil {
 		t.Fatal("expected error when oauth not configured")
@@ -343,7 +342,7 @@ func TestAuthService_OAuth_SignupEmails(t *testing.T) {
 				ExternalID: "1", Login: "ann", Email: "ann@example.com", VerifiedEmails: tc.verified,
 			}}
 			srv, repo := newServerWithOAuth(t, stub)
-			srv.SetOAuthSignupEmails(tc.allowed)
+			srv.policy.(*signin.Static).SignupEmails = tc.allowed
 			res, err := signIn(t, srv)
 			if tc.want {
 				if err != nil || res.GetToken() == "" {
@@ -368,7 +367,7 @@ func TestAuthService_OAuth_ExistingAccountsNeedNoSignupEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.SetOAuthSignupEmails(nil)
+	srv.policy.(*signin.Static).SignupEmails = nil
 	again, err := signIn(t, srv)
 	if err != nil || again.GetUser().GetId() != first.GetUser().GetId() {
 		t.Errorf("signing in again: %v, %v, want user %s", again, err, first.GetUser().GetId())

@@ -31,6 +31,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/loginprovider"
 	"go.orx.me/apps/butter/internal/ent/mcpgatewaycall"
 	"go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
@@ -144,6 +145,7 @@ func checkColumn(t, c string) error {
 			linearapp.Table:                linearapp.ValidColumn,
 			linearinstallation.Table:       linearinstallation.ValidColumn,
 			linearprocessingrecord.Table:   linearprocessingrecord.ValidColumn,
+			loginprovider.Table:            loginprovider.ValidColumn,
 			mcpgatewaycall.Table:           mcpgatewaycall.ValidColumn,
 			mcpgatewaykey.Table:            mcpgatewaykey.ValidColumn,
 			mcpoauthconnection.Table:       mcpoauthconnection.ValidColumn,

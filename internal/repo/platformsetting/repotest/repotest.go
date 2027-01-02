@@ -1,5 +1,5 @@
 // Package repotest is a conformance suite for the stores of platform settings:
-// telegramsetting, linearsetting and planesetting.
+// telegramsetting, linearsetting, planesetting and authsetting.
 package repotest
 
 import (
@@ -17,7 +17,7 @@ type Settings interface {
 	GetUpdatedAt() *timestamppb.Timestamp
 }
 
-// Repository is what the three interfaces have in common.
+// Repository is what the interfaces have in common.
 type Repository[M Settings] interface {
 	Get(ctx context.Context) (M, error)
 	Put(ctx context.Context, settings M) (M, error)

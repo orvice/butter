@@ -52,6 +52,8 @@ type Tx struct {
 	LinearInstallation *LinearInstallationClient
 	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
 	LinearProcessingRecord *LinearProcessingRecordClient
+	// LoginProvider is the client for interacting with the LoginProvider builders.
+	LoginProvider *LoginProviderClient
 	// MCPGatewayCall is the client for interacting with the MCPGatewayCall builders.
 	MCPGatewayCall *MCPGatewayCallClient
 	// MCPGatewayKey is the client for interacting with the MCPGatewayKey builders.
@@ -270,6 +272,7 @@ func (tx *Tx) init() {
 	tx.LinearApp = NewLinearAppClient(tx.config)
 	tx.LinearInstallation = NewLinearInstallationClient(tx.config)
 	tx.LinearProcessingRecord = NewLinearProcessingRecordClient(tx.config)
+	tx.LoginProvider = NewLoginProviderClient(tx.config)
 	tx.MCPGatewayCall = NewMCPGatewayCallClient(tx.config)
 	tx.MCPGatewayKey = NewMCPGatewayKeyClient(tx.config)
 	tx.MCPOAuthConnection = NewMCPOAuthConnectionClient(tx.config)

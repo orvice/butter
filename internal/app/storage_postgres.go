@@ -27,6 +27,7 @@ import (
 	linearpostgres "go.orx.me/apps/butter/internal/repo/linear/postgres"
 	linearprocessingpostgres "go.orx.me/apps/butter/internal/repo/linearprocessing/postgres"
 	linearstateredis "go.orx.me/apps/butter/internal/repo/linearstate/redis"
+	loginproviderpostgres "go.orx.me/apps/butter/internal/repo/loginprovider/postgres"
 	mcpgatewaypostgres "go.orx.me/apps/butter/internal/repo/mcpgateway/postgres"
 	mcpoauthpostgres "go.orx.me/apps/butter/internal/repo/mcpoauth/postgres"
 	memoryconfigpostgres "go.orx.me/apps/butter/internal/repo/memoryconfig/postgres"
@@ -131,6 +132,8 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		agentOpRepo:            agentoppostgres.New(client),
 		telegramRepo:           telegrampostgres.New(client),
 		cryptoKeyRepo:          cryptoKeys,
+		authSettingRepo:        platformsettingpostgres.NewAuth(client),
+		loginProviderRepo:      loginproviderpostgres.New(client),
 		telegramSettingRepo:    platformsettingpostgres.NewTelegram(client),
 		telegramProcessingRepo: telegramprocessingpostgres.New(client),
 		linearRepo:             linearpostgres.New(client),

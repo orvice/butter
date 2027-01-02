@@ -23,6 +23,7 @@ import {
   Laptop,
   Layers,
   ListTree,
+  LogIn,
   Monitor,
   Moon,
   Palette,
@@ -249,6 +250,13 @@ const ADMIN_ITEMS: ManageItem[] = [
     description: 'Manage dashboard accounts and global access.',
     to: '/admin/users',
     icon: Users,
+  },
+  {
+    title: 'Sign-in',
+    description:
+      'Choose who may sign up, how long a sign-in lasts, and the OAuth providers.',
+    to: '/admin/sign-in',
+    icon: LogIn,
   },
   {
     title: 'Global MCP Servers',

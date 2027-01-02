@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -49,12 +48,6 @@ func (s *AuthServiceServer) clock() time.Time {
 	return time.Now().UTC()
 }
 
-// SetProviderRegistry wires the OAuth provider registry. Calling it with nil
-// disables the OAuth endpoints (they return FailedPrecondition).
-func (s *AuthServiceServer) SetProviderRegistry(r *provider.Registry) {
-	s.providers = r
-}
-
 // SetOAuthStateRepo wires the OAuth state store. Required for BeginOAuthFlow
 // / CompleteOAuthFlow to function.
 func (s *AuthServiceServer) SetOAuthStateRepo(r oauthstate.Repository) {
@@ -80,33 +73,6 @@ func (s *AuthServiceServer) SetNativeReturnURIs(uris []string) {
 		}
 		s.nativeReturnURIs = append(s.nativeReturnURIs, uri)
 	}
-}
-
-// SetOAuthSignupEmails sets who may create an account through OAuth
-// (auth.oauth_signup_emails). An entry that cannot match is dropped with a
-// warning.
-func (s *AuthServiceServer) SetOAuthSignupEmails(entries []string) {
-	s.signupEmails = nil
-	for _, entry := range entries {
-		if !config.ValidOAuthSignupEmail(entry) {
-			log.FromContext(context.Background()).Warn("ignoring invalid auth.oauth_signup_emails entry", "entry", entry)
-			continue
-		}
-		s.signupEmails = append(s.signupEmails, strings.ToLower(entry))
-	}
-}
-
-// maySignUp reports whether the owner of the verified addresses may create an
-// account.
-func (s *AuthServiceServer) maySignUp(verified []string) bool {
-	if slices.Contains(s.signupEmails, "*") {
-		return true
-	}
-	return slices.ContainsFunc(verified, func(email string) bool {
-		email = strings.ToLower(email)
-		at := strings.LastIndexByte(email, '@')
-		return at > 0 && (slices.Contains(s.signupEmails, email) || slices.Contains(s.signupEmails, email[at:]))
-	})
 }
 
 // RedeemOAuthHandoff completes a native login. The handoff code arrived in the
@@ -188,8 +154,12 @@ func (s *AuthServiceServer) issueSession(ctx context.Context, user *agentsv1.Use
 	if err != nil {
 		return "", time.Time{}, nil, connectx.InternalWith(err)
 	}
+	ttl, err := s.policy.SessionTTL(ctx)
+	if err != nil {
+		return "", time.Time{}, nil, connectx.InternalWith(err)
+	}
 	now := s.clock()
-	expiresAt := now.Add(s.sessionTTL)
+	expiresAt := now.Add(ttl)
 	session := &auth.Session{
 		ID:        uuid.NewString(),
 		UserID:    user.GetId(),
@@ -308,11 +278,28 @@ func isBase64URL(c byte) bool {
 	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_'
 }
 
-func (s *AuthServiceServer) ListOAuthProviders(_ context.Context, _ *connect.Request[agentsv1.ListOAuthProvidersRequest]) (*connect.Response[agentsv1.ListOAuthProvidersResponse], error) {
-	if s.providers == nil {
+// loginProviders returns the providers, or an error if there are none or no
+// place to keep the state of a flow.
+func (s *AuthServiceServer) loginProviders(ctx context.Context) (*provider.Registry, error) {
+	providers, err := s.policy.Providers(ctx)
+	if err != nil {
+		return nil, connectx.InternalWith(err)
+	}
+	if providers == nil || s.stateRepo == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("oauth login not available"))
+	}
+	return providers, nil
+}
+
+func (s *AuthServiceServer) ListOAuthProviders(ctx context.Context, _ *connect.Request[agentsv1.ListOAuthProvidersRequest]) (*connect.Response[agentsv1.ListOAuthProvidersResponse], error) {
+	providers, err := s.policy.Providers(ctx)
+	if err != nil {
+		return nil, connectx.InternalWith(err)
+	}
+	if providers == nil {
 		return connect.NewResponse(&agentsv1.ListOAuthProvidersResponse{}), nil
 	}
-	list := s.providers.List()
+	list := providers.List()
 	out := make([]*agentsv1.OAuthProvider, 0, len(list))
 	for _, p := range list {
 		out = append(out, &agentsv1.OAuthProvider{
@@ -324,14 +311,15 @@ func (s *AuthServiceServer) ListOAuthProviders(_ context.Context, _ *connect.Req
 }
 
 func (s *AuthServiceServer) BeginOAuthFlow(ctx context.Context, req *connect.Request[agentsv1.BeginOAuthFlowRequest]) (*connect.Response[agentsv1.BeginOAuthFlowResponse], error) {
-	if s.providers == nil || s.stateRepo == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("oauth login not available"))
+	providers, err := s.loginProviders(ctx)
+	if err != nil {
+		return nil, err
 	}
 	name := strings.TrimSpace(req.Msg.GetProvider())
 	if name == "" {
 		return nil, connectx.RequiredArgument("provider")
 	}
-	p, err := s.providers.Get(name)
+	p, err := providers.Get(name)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("unknown oauth provider"))
 	}
@@ -371,8 +359,9 @@ func (s *AuthServiceServer) CompleteOAuthFlow(ctx context.Context, req *connect.
 	if s.repo == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("auth store not available"))
 	}
-	if s.providers == nil || s.stateRepo == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("oauth login not available"))
+	providers, err := s.loginProviders(ctx)
+	if err != nil {
+		return nil, err
 	}
 	name := strings.TrimSpace(req.Msg.GetProvider())
 	if name == "" {
@@ -398,7 +387,7 @@ func (s *AuthServiceServer) CompleteOAuthFlow(ctx context.Context, req *connect.
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("state provider mismatch"))
 	}
 
-	p, err := s.providers.Get(name)
+	p, err := providers.Get(name)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("unknown oauth provider"))
 	}
@@ -453,8 +442,8 @@ func (s *AuthServiceServer) CompleteOAuthFlow(ctx context.Context, req *connect.
 }
 
 // upsertOAuthUser returns the existing user for (provider, externalID) or
-// creates a new one if auth.oauth_signup_emails lets it. Newly created users receive role "user", are enabled,
-// and get a username derived from the provider login to avoid collisions
+// creates a new one if the sign-up list lets it. Newly created users receive role
+// "user", are enabled, and get a username derived from the provider login to avoid collisions
 // with existing password-based accounts.
 func (s *AuthServiceServer) upsertOAuthUser(ctx context.Context, providerName string, claims *provider.Claims) (*agentsv1.User, error) {
 	logger := log.FromContext(ctx)
@@ -466,8 +455,12 @@ func (s *AuthServiceServer) upsertOAuthUser(ctx context.Context, providerName st
 		return nil, connectx.InternalWith(err)
 	}
 
-	if !s.maySignUp(claims.VerifiedEmails) {
-		logger.Warn("oauth sign-up refused: no verified email is in auth.oauth_signup_emails",
+	allowed, err := s.policy.MaySignUp(ctx, claims.VerifiedEmails)
+	if err != nil {
+		return nil, connectx.InternalWith(err)
+	}
+	if !allowed {
+		logger.Warn("oauth sign-up refused: no verified email is on the sign-up list",
 			"provider", providerName, "external_id", claims.ExternalID, "login", claims.Login, "verified_emails", len(claims.VerifiedEmails))
 		return nil, connect.NewError(connect.CodePermissionDenied,
 			errors.New("there is no account for you yet, and your email address may not create one; ask an administrator to allow it"))

@@ -15,7 +15,6 @@ import (
 	internalagent "go.orx.me/apps/butter/internal/agent"
 	systemagent "go.orx.me/apps/butter/internal/agent/system"
 	"go.orx.me/apps/butter/internal/application"
-	"go.orx.me/apps/butter/internal/auth/provider"
 	"go.orx.me/apps/butter/internal/channel"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/mcpoauth"
@@ -27,6 +26,7 @@ import (
 	"go.orx.me/apps/butter/internal/repo/apitoken"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authredis "go.orx.me/apps/butter/internal/repo/auth/redis"
+	authsettingrepo "go.orx.me/apps/butter/internal/repo/authsetting"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
@@ -37,6 +37,7 @@ import (
 	linearprocessingrepo "go.orx.me/apps/butter/internal/repo/linearprocessing"
 	linearsettingrepo "go.orx.me/apps/butter/internal/repo/linearsetting"
 	linearstaterepo "go.orx.me/apps/butter/internal/repo/linearstate"
+	loginproviderrepo "go.orx.me/apps/butter/internal/repo/loginprovider"
 	mcpgatewayrepo "go.orx.me/apps/butter/internal/repo/mcpgateway"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	memoryconfigrepo "go.orx.me/apps/butter/internal/repo/memoryconfig"
@@ -89,7 +90,8 @@ type BootstrapResult struct {
 	AuthRepo               auth.Repository
 	OAuthStateRepo         oauthstate.Repository
 	OAuthHandoffRepo       oauthhandoff.Repository
-	OAuthProviders         *provider.Registry
+	AuthSettingRepo        authsettingrepo.Repository
+	LoginProviderRepo      loginproviderrepo.Repository
 	APITokenRepo           apitoken.Repository
 	InvocationRepo         invocation.Repository
 	WorkspaceRepo          workspacerepo.Repository
@@ -200,10 +202,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	}
 	if err := applyActiveContent(ctx, cfg.Agents, st.bindingRepo, st.contentRepo); err != nil {
 		logger.Warn("initial Active Agent Content overlay incomplete; reconciliation will retry", "err", err)
-	}
-	oauthProviders := provider.BuildRegistry(cfg.Auth)
-	if oauthProviders != nil {
-		logger.Info("oauth login providers configured", "count", len(oauthProviders.List()))
 	}
 	oauthConfigProvider := func() mcpoauth.Config {
 		return mcpoauth.Config{
@@ -398,7 +396,8 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		AuthRepo:               authRepo,
 		OAuthStateRepo:         st.oauthStateRepo,
 		OAuthHandoffRepo:       st.oauthHandoffRepo,
-		OAuthProviders:         oauthProviders,
+		AuthSettingRepo:        st.authSettingRepo,
+		LoginProviderRepo:      st.loginProviderRepo,
 		APITokenRepo:           st.tokenRepo,
 		InvocationRepo:         st.invRepo,
 		WorkspaceRepo:          st.wsRepo,

@@ -1,0 +1,61 @@
+# ADR-0024: What an admin sets in the dashboard comes before the configuration file
+
+- Status: Accepted
+- Date: 2027-01-02
+
+## Context
+
+Whoever runs a deployment kept everything that is not a resource of a workspace in
+the configuration file. Some of it is daily work: to let one more person sign up, they
+had to edit `auth.oauth_signup_emails` and restart every Pod. The rest of the file is
+either needed before there is a database, or a boundary that nobody with only an
+account should move.
+
+Signing in is the first part to move to the dashboard: who may sign up, how long a
+sign-in lasts, and the OAuth providers (`AuthAdminService`, `/admin/sign-in`).
+
+## Decision
+
+- **Three sources, in this order**: what a global admin set, the configuration file,
+  what Butter does without either. Each setting is decided for itself. A deployment
+  that upgrades changes nothing until an admin does.
+- **Unset is not empty.** An empty sign-up list lets nobody in. No list leaves the
+  question to the file. The API returns what is set and the defaults separately, so
+  that the page can say where a value comes from, and one can go back.
+- **An OAuth provider is one setting.** An entry from the dashboard replaces the whole
+  entry of the file, and one that is turned off does not fall back to it. A mix, such
+  as the client ID of one and the secret of the other, would be wrong in a way that
+  only shows when people sign in.
+- **Read at every use**, from the database, by `internal/auth/signin`. There is no
+  cache and no reload message, so a change holds at every Pod from the next sign-in on.
+  A sign-in is rare enough for a query more. If the database does not answer, nobody
+  signs up; the file is no substitute, since it may allow more than the admin did.
+- **The client secret is write-only** and sealed with a key of the database, in a column
+  of `login_providers`. It stays when it is left out, but only for the same client ID.
+  The secret of the file is taken over when an admin changes something else about that
+  provider. A secret that can no longer be read takes only its own provider away.
+- **What stays in the file**: what Butter needs before it has a database (storage,
+  Redis, S3, the first admin), and what an account must not decide: `outbound.allow`
+  ([ADR-0022](0022-addresses-users-enter-lead-outside.md)), the provider profile of
+  Plane, `apiToken`, `auth.allow_unauthenticated`, `mcp_oauth.allow_insecure_http` and
+  `auth.native_return_uris`, which says where sign-in codes for apps may go.
+
+## Alternatives considered
+
+- **Copy the file into the database at the first start** and ignore it after that: one
+  source, but a change to the file would silently do nothing, and those who keep their
+  configuration in Git could no longer.
+- **The file comes first**: a setting in the file could then not be changed in the
+  dashboard at all, which is the reason to have it there.
+- **Keep a copy in every Pod and reload it**: saves a query, and needs a way to tell the
+  other Pods. Until they know, somebody taken off the list could still sign up.
+
+## Consequences
+
+- A change to the file has no effect on a setting that an admin has set. The page shows
+  the value of the file next to it.
+- During a rolling update, Pods of the version before know only the file.
+- An admin cannot lock all admins out with this: accounts with the role `admin` have a
+  password, and that way to sign in cannot be turned off.
+- Other settings for the whole deployment can follow the same rules, such as its public
+  addresses and how long data is kept.

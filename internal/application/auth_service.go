@@ -28,35 +28,34 @@ import (
 
 const sessionSecretLen = 32
 
+// SignInPolicy says how people may sign in. It is asked at every sign-in, since
+// a global admin can change the answer at any time. internal/auth/signin has it.
+type SignInPolicy interface {
+	// SessionTTL returns how long a sign-in lasts.
+	SessionTTL(ctx context.Context) (time.Duration, error)
+	// MaySignUp reports whether the owner of addresses that an OAuth provider has
+	// verified may create an account.
+	MaySignUp(ctx context.Context, verified []string) (bool, error)
+	// Providers returns the OAuth providers to sign in through, nil for none.
+	Providers(ctx context.Context) (*provider.Registry, error)
+}
+
 type AuthServiceServer struct {
-	repo       auth.Repository
-	wsRepo     workspacerepo.Repository
-	sessionTTL time.Duration
-	providers  *provider.Registry
-	stateRepo  oauthstate.Repository
+	repo      auth.Repository
+	wsRepo    workspacerepo.Repository
+	policy    SignInPolicy
+	stateRepo oauthstate.Repository
 
 	// handoffRepo and nativeReturnURIs serve the native (mobile) OAuth login.
 	// Without both, a native flow is refused and web OAuth is unaffected.
 	handoffRepo      oauthhandoff.Repository
 	nativeReturnURIs []string
-	// signupEmails is who may create an account through OAuth, in lower case.
-	signupEmails []string
 	// now is the clock of the OAuth flows; tests replace it.
 	now func() time.Time
 }
 
-func NewAuthServiceServer(repo auth.Repository, sessionTTL time.Duration) *AuthServiceServer {
-	if sessionTTL <= 0 {
-		sessionTTL = 7 * 24 * time.Hour
-	}
-	return &AuthServiceServer{repo: repo, sessionTTL: sessionTTL, now: time.Now}
-}
-
-// Configure applies the auth section of the configuration.
-func (s *AuthServiceServer) Configure(cfg config.AuthConfig) {
-	s.sessionTTL = cfg.EffectiveSessionTTL()
-	s.SetNativeReturnURIs(cfg.NativeReturnURIs)
-	s.SetOAuthSignupEmails(cfg.OAuthSignupEmails)
+func NewAuthServiceServer(repo auth.Repository, policy SignInPolicy) *AuthServiceServer {
+	return &AuthServiceServer{repo: repo, policy: policy, now: time.Now}
 }
 
 func (s *AuthServiceServer) SetRepo(repo auth.Repository) {
@@ -108,8 +107,13 @@ func (s *AuthServiceServer) Login(ctx context.Context, req *connect.Request[agen
 		logger.Error("login failed: cannot generate session secret", "user_id", user.GetId(), "err", err)
 		return nil, connectx.InternalWith(err)
 	}
+	ttl, err := s.policy.SessionTTL(ctx)
+	if err != nil {
+		logger.Error("login failed: cannot read how long a sign-in lasts", "user_id", user.GetId(), "err", err)
+		return nil, connectx.InternalWith(err)
+	}
 	now := time.Now().UTC()
-	expiresAt := now.Add(s.sessionTTL)
+	expiresAt := now.Add(ttl)
 	session := &auth.Session{
 		ID:        uuid.NewString(),
 		UserID:    user.GetId(),

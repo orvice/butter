@@ -39,6 +39,7 @@ import { Route as AuthenticatedAdminEndpointsRouteImport } from './routes/_authe
 import { Route as AuthenticatedAdminGitHostsRouteImport } from './routes/_authenticated/admin/git-hosts'
 import { Route as AuthenticatedAdminGlobalMcpServersRouteImport } from './routes/_authenticated/admin/global-mcp-servers'
 import { Route as AuthenticatedAdminLinearRouteImport } from './routes/_authenticated/admin/linear'
+import { Route as AuthenticatedAdminSignInRouteImport } from './routes/_authenticated/admin/sign-in'
 import { Route as AuthenticatedAdminTelegramRouteImport } from './routes/_authenticated/admin/telegram'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedAgentsIndexRouteImport } from './routes/_authenticated/agents/index'
@@ -251,6 +252,12 @@ const AuthenticatedAdminLinearRoute =
   AuthenticatedAdminLinearRouteImport.update({
     id: '/admin/linear',
     path: '/admin/linear',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminSignInRoute =
+  AuthenticatedAdminSignInRouteImport.update({
+    id: '/admin/sign-in',
+    path: '/admin/sign-in',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminTelegramRoute =
@@ -601,6 +608,7 @@ export interface FileRoutesByFullPath {
   '/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
   '/admin/global-mcp-servers': typeof AuthenticatedAdminGlobalMcpServersRoute
   '/admin/linear': typeof AuthenticatedAdminLinearRoute
+  '/admin/sign-in': typeof AuthenticatedAdminSignInRoute
   '/admin/telegram': typeof AuthenticatedAdminTelegramRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/agents/create': typeof AuthenticatedAgentsCreateRoute
@@ -684,6 +692,7 @@ export interface FileRoutesByTo {
   '/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
   '/admin/global-mcp-servers': typeof AuthenticatedAdminGlobalMcpServersRoute
   '/admin/linear': typeof AuthenticatedAdminLinearRoute
+  '/admin/sign-in': typeof AuthenticatedAdminSignInRoute
   '/admin/telegram': typeof AuthenticatedAdminTelegramRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/agents/create': typeof AuthenticatedAgentsCreateRoute
@@ -770,6 +779,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/git-hosts': typeof AuthenticatedAdminGitHostsRoute
   '/_authenticated/admin/global-mcp-servers': typeof AuthenticatedAdminGlobalMcpServersRoute
   '/_authenticated/admin/linear': typeof AuthenticatedAdminLinearRoute
+  '/_authenticated/admin/sign-in': typeof AuthenticatedAdminSignInRoute
   '/_authenticated/admin/telegram': typeof AuthenticatedAdminTelegramRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/agents/create': typeof AuthenticatedAgentsCreateRoute
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | '/admin/git-hosts'
     | '/admin/global-mcp-servers'
     | '/admin/linear'
+    | '/admin/sign-in'
     | '/admin/telegram'
     | '/admin/users'
     | '/agents/create'
@@ -939,6 +950,7 @@ export interface FileRouteTypes {
     | '/admin/git-hosts'
     | '/admin/global-mcp-servers'
     | '/admin/linear'
+    | '/admin/sign-in'
     | '/admin/telegram'
     | '/admin/users'
     | '/agents/create'
@@ -1024,6 +1036,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/git-hosts'
     | '/_authenticated/admin/global-mcp-servers'
     | '/_authenticated/admin/linear'
+    | '/_authenticated/admin/sign-in'
     | '/_authenticated/admin/telegram'
     | '/_authenticated/admin/users'
     | '/_authenticated/agents/create'
@@ -1300,6 +1313,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/linear'
       fullPath: '/admin/linear'
       preLoaderRoute: typeof AuthenticatedAdminLinearRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/sign-in': {
+      id: '/_authenticated/admin/sign-in'
+      path: '/admin/sign-in'
+      fullPath: '/admin/sign-in'
+      preLoaderRoute: typeof AuthenticatedAdminSignInRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/telegram': {
@@ -1718,6 +1738,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminGitHostsRoute: typeof AuthenticatedAdminGitHostsRoute
   AuthenticatedAdminGlobalMcpServersRoute: typeof AuthenticatedAdminGlobalMcpServersRoute
   AuthenticatedAdminLinearRoute: typeof AuthenticatedAdminLinearRoute
+  AuthenticatedAdminSignInRoute: typeof AuthenticatedAdminSignInRoute
   AuthenticatedAdminTelegramRoute: typeof AuthenticatedAdminTelegramRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAgentsCreateRoute: typeof AuthenticatedAgentsCreateRoute
@@ -1794,6 +1815,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminGlobalMcpServersRoute:
     AuthenticatedAdminGlobalMcpServersRoute,
   AuthenticatedAdminLinearRoute: AuthenticatedAdminLinearRoute,
+  AuthenticatedAdminSignInRoute: AuthenticatedAdminSignInRoute,
   AuthenticatedAdminTelegramRoute: AuthenticatedAdminTelegramRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAgentsCreateRoute: AuthenticatedAgentsCreateRoute,

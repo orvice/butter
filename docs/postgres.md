@@ -68,7 +68,7 @@ invocations:
 auth:
   initial_admin_username: "admin"   # 空库首次启动时必填
   initial_admin_password: "..."
-  oauth_signup_emails: ["@example.com"]  # 配置了 OAuth 登录时：谁可以新建账号
+  oauth_signup_emails: ["@example.com"]  # 配置了 OAuth 登录时：谁可以新建账号；也可在 /admin/sign-in 设置
 ```
 
 - 三类内容可以共用一个桶，`key_prefix` 必须不同。
@@ -84,7 +84,7 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 
 | 内容 | 要做的事 |
 | --- | --- |
-| 用户、工作区、成员 | 重建；所有人重新登录。OAuth 用户首次登录时自动建账号，邮箱须在 `auth.oauth_signup_emails` 中 |
+| 用户、工作区、成员 | 重建；所有人重新登录。OAuth 用户首次登录时自动建账号，邮箱须在 `auth.oauth_signup_emails` 或 `/admin/sign-in` 的名单中 |
 | 模型、模型组、MCP、Agent、Skill、Agent 文件、自动化、通知组 | 重建；密钥重新填写 |
 | API token、daemon token | 重新签发，并更新使用它们的客户端 |
 | 使用 `X-Workspace-ID` 的客户端 | 换成新的工作区 ID |

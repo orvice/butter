@@ -264,7 +264,8 @@ Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token
 - `APITokenService`：`ListAPITokens` / `CreateAPIToken` / `RevokeAPIToken`。
 - `GlobalMCPServerService`：workspace-agnostic MCP server 预设 CRUD（创建/更新/删除限 admin）+ `InstallGlobalMCPServer`（克隆到 workspace；admin 可跨 workspace 安装）。
 - `WorkspaceService`：workspace 与成员 CRUD。
-- `AuthService`：登录、OAuth 登录（网页直接登录；原生 App 经 PKCE 绑定的一次性 handoff：`BeginOAuthFlow(native)` → 系统浏览器 → `CompleteOAuthFlow` 返回 `native_handoff.return_url` → App 调 `RedeemOAuthHandoff`，会话令牌从不出现在 URL；回跳地址须精确匹配 `auth.native_return_uris`，默认空即关闭；首次登录会新建账号，仅限已验证邮箱在 `auth.oauth_signup_emails` 中的人，默认空即不允许新建，已有账号不受影响）、当前用户、用户管理、资料更新与 `ChangePassword`。
+- `AuthService`：登录、OAuth 登录（网页直接登录；原生 App 经 PKCE 绑定的一次性 handoff：`BeginOAuthFlow(native)` → 系统浏览器 → `CompleteOAuthFlow` 返回 `native_handoff.return_url` → App 调 `RedeemOAuthHandoff`，会话令牌从不出现在 URL；回跳地址须精确匹配 `auth.native_return_uris`，默认空即关闭；首次登录会新建账号，仅限已验证邮箱在注册名单中的人，默认空即不允许新建，已有账号不受影响）、当前用户、用户管理、资料更新与 `ChangePassword`。
+- `AuthAdminService`（限全局管理员）：注册名单、登录有效时长、OAuth 登录方式，见 §11。
 
 除 `/ping`、`OPTIONS` 预检、MCP OAuth 回调、自己校验 key 的 MCP Gateway（见 3.1）以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 外，所有 HTTP/RPC 请求统一经过 `AuthMiddleware`：先查 Redis auth session（key `butter:auth:session:<sha256(token)>`），再 root token（`cfg.apiToken`，constant-time），再 `api_tokens` 集合中的 sha256 哈希；命中均会异步更新 `last_used_at`。鉴权通过后再解析 `X-Workspace-ID`：user session 走成员校验，API token 用其绑定的 workspace，root token 接受 header 原值。
 
@@ -487,6 +488,10 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
     allow: ["10.1.0.0/16", "192.168.1.5", "mem0.internal", "*.svc.cluster.local"]
   ```
   检查发生在每次建立连接时，所以域名解析变化、重定向、Agent Card 或 OAuth 元数据里给出的地址同样受限。部署在使用 fake-IP 的透明代理（如 Clash）之后时，所有域名都会解析成内网段，需要放行该网段（通常是 `198.18.0.0/15`）。
+- **登录设置**（ADR-0024）：全局管理员在「Manage → Workspace → Administration → Sign-in」（`/admin/sign-in`）设置谁可以通过 OAuth 注册、一次登录的有效时长，以及 GitHub / Google 登录。
+  - 每一项都是先看这里设置的值，没有设置才用 YAML 的 `auth.oauth_signup_emails` / `auth.session_ttl` / `auth.oauth_providers`；页面会显示 YAML 里的值，并可随时退回。名单设为空表示谁都不能注册，与“没有设置”不同。
+  - 修改从下一次登录起在所有 Pod 生效，不用重启。已登录的人保留原来的有效期。
+  - 一个登录方式一旦在这里保存，就整体替代 YAML 里的同名配置，关闭时也不会退回 YAML。client secret 加密保存，只写不读；只改其他字段时可以留空，换 client ID 时必须重新填写。
 - **Seed 行为**：启动时，`ConfigStore.InitFromConfig`（即 `SyncToConfig`）从数据库读取配置并同步到 `AppConfig`；**不会**把 YAML 中的 `agents` / `mcp_servers` 等字段写入数据库。如需初始化，请通过 RPC（带 `X-Workspace-ID`）写入。
 - **运行时热更新**：
   - Agent / MCP / RemoteAgent 变更触发 `ReloadRunner`，重建 agent registry，清空 runner 与 model override 缓存，并 reload channels。

@@ -2,35 +2,16 @@ package provider
 
 import "go.orx.me/apps/butter/internal/config"
 
-// BuildRegistry constructs a Registry from AuthConfig. Providers whose
-// credentials are missing are silently skipped so partially-configured
-// deployments still function for the providers that are configured.
-//
-// Returns nil when no providers are enabled — the AuthService treats a nil
-// registry as "OAuth disabled".
-func BuildRegistry(cfg config.AuthConfig) *Registry {
-	reg := NewRegistry()
-	added := 0
-	for name, pc := range cfg.OAuthProviders {
-		if !pc.Enabled() {
-			continue
-		}
-		p := buildProvider(name, pc)
-		if p == nil {
-			continue
-		}
-		reg.Register(p)
-		added++
-	}
-	if added == 0 {
+// Names returns the providers that New knows, in the order to show them in. Add
+// new ones there and to New, and create a file for them in this package.
+func Names() []string { return []string{"github", "google"} }
+
+// New builds the named provider. It returns nil if there is no such provider or
+// if its credentials are missing.
+func New(name string, cfg config.OAuthProviderConfig) Provider {
+	if !cfg.Enabled() {
 		return nil
 	}
-	return reg
-}
-
-// buildProvider maps a provider key to its implementation. Add new providers
-// here (and create a corresponding file in this package).
-func buildProvider(name string, cfg config.OAuthProviderConfig) Provider {
 	switch name {
 	case "github":
 		return NewGitHub(GitHubConfig{
