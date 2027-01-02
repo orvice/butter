@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
-import { Plug, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Plug, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/hooks/use-workspace'
@@ -15,9 +15,11 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import { EmptyState } from '@/components/empty-state'
+import { AccountsDialog, MineFilter } from './accounts'
 import {
   FacetFilter,
   SearchField,
+  SortMenu,
   SourceFilter,
   StatusFilter,
   type Filters,
@@ -25,20 +27,25 @@ import {
 import { ItemSheet } from './item-detail'
 import { ItemList, ItemListSkeleton } from './item-list'
 import {
+  countLabel,
   errorText,
   isPaused,
   kindNoun,
   KINDS,
+  missingAccounts,
   problems,
   providesKind,
   refreshSummary,
   scopeState,
+  SORTS,
+  sourceName,
   type Kind,
 } from './labels'
 import { SyncStatus } from './sync-status'
 import {
   POLL_INTERVAL,
   UNCACHED,
+  useAccounts,
   useConnections,
   useNow,
   useStation,
@@ -93,33 +100,49 @@ function WorkList() {
     scope: search.scope ?? '',
     project: search.project ?? '',
     assignee: search.assignee ?? '',
+    mine: search.mine ?? false,
     q: search.q ?? '',
+    sort: search.sort ?? SORTS[0].value,
   }
   const [pages, setPages] = useState([''])
   const pageToken = pages[pages.length - 1]
 
   const connections = useConnections(station)
+  const wanted = {
+    kind: filters.kind,
+    status: filters.status,
+    keyword: filters.q,
+    connectionId: filters.connection,
+    scopeId: filters.scope,
+    assignee: filters.assignee,
+    provider: filters.provider,
+    projectId: filters.project,
+    assignedToMe: filters.mine,
+  }
   const list = useQuery({
     ...UNCACHED,
-    queryKey: [...prefix, 'items', filters, pageToken],
+    queryKey: [...prefix, 'items', wanted, filters.sort, pageToken],
     queryFn: ({ signal }) =>
       client.listItems(
-        {
-          kind: filters.kind,
-          status: filters.status,
-          keyword: filters.q,
-          connectionId: filters.connection,
-          scopeId: filters.scope,
-          assignee: filters.assignee,
-          provider: filters.provider,
-          projectId: filters.project,
-          pageSize: 50,
-          pageToken,
-        },
+        { ...wanted, sort: filters.sort, pageSize: 50, pageToken },
         { signal }
       ),
     refetchInterval: pages.length === 1 ? POLL_INTERVAL : false,
     placeholderData: keepPreviousData,
+  })
+  // Counting reads everything that matches, so the list does not wait for it,
+  // and it is done less often.
+  const total = useQuery({
+    ...UNCACHED,
+    queryKey: [...prefix, 'total', wanted],
+    queryFn: async ({ signal }) => {
+      const res = await client.listItems(
+        { ...wanted, pageSize: 1, includeTotal: true },
+        { signal }
+      )
+      return res.total ?? null
+    },
+    refetchInterval: 60_000,
   })
   // The rows of another tab are not what this one is waiting for.
   const items = list.data?.items.filter((item) => item.kind === filters.kind)
@@ -143,6 +166,7 @@ function WorkList() {
       filters.scope ||
       filters.project ||
       filters.assignee ||
+      filters.mine ||
       filters.q
     )
   const clearFilters = () =>
@@ -153,6 +177,7 @@ function WorkList() {
       scope: '',
       project: '',
       assignee: '',
+      mine: false,
       q: '',
     })
 
@@ -179,6 +204,13 @@ function WorkList() {
         }),
     })
   }
+
+  const accounts = useAccounts(station, all).data?.accounts ?? []
+  const known = accounts.some((account) => account.externalId)
+  const missing = filters.mine ? missingAccounts(accounts, all, filters) : []
+  const mineButton = useRef<HTMLButtonElement>(null)
+  const [choosing, setChoosing] = useState(false)
+  const showMine = () => filter({ mine: true, assignee: '' })
 
   const targets = all.filter(
     (c) =>
@@ -319,19 +351,41 @@ function WorkList() {
           />
         ) : (
           <>
-            {tabs.length > 1 && (
-              <Tabs value={filters.kind} onValueChange={showKind}>
-                <TabsList aria-label='Work item type'>
-                  {tabs.map((kind) => (
-                    <TabsTrigger key={kind} value={kind}>
-                      {TABS[kind]}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            )}
-            <div className='flex flex-wrap items-center gap-2'>
+            <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+              {tabs.length > 1 && (
+                <Tabs value={filters.kind} onValueChange={showKind}>
+                  <TabsList aria-label='Work item type'>
+                    {tabs.map((kind) => (
+                      <TabsTrigger key={kind} value={kind}>
+                        {TABS[kind]}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              )}
+              <p role='status' className='text-sm text-muted-foreground'>
+                {typeof total.data === 'number' &&
+                  countLabel(filters.kind, total.data)}
+              </p>
+              <div className='ms-auto'>
+                <SortMenu
+                  sort={filters.sort}
+                  onChange={(sort) => filter({ sort })}
+                />
+              </div>
+            </div>
+            <div className='flex flex-wrap items-center gap-2 max-sm:gap-1.5'>
               <SearchField value={filters.q} onChange={(q) => filter({ q })} />
+              <MineFilter
+                ref={mineButton}
+                active={filters.mine}
+                onToggle={() => {
+                  if (filters.mine) filter({ mine: false })
+                  else if (accounts.length && !known) setChoosing(true)
+                  else showMine()
+                }}
+                onEdit={() => setChoosing(true)}
+              />
               <StatusFilter
                 filters={filters}
                 onChange={(status) => filter({ status })}
@@ -341,7 +395,7 @@ function WorkList() {
                 dimension='assignee'
                 label='Assignee'
                 filters={filters}
-                onChange={(assignee) => filter({ assignee })}
+                onChange={(assignee) => filter({ assignee, mine: false })}
               />
               <SourceFilter
                 connections={all}
@@ -361,17 +415,38 @@ function WorkList() {
                 />
               )}
               {filtered && (
-                <Button variant='ghost' onClick={clearFilters}>
-                  Clear filters
+                <Button
+                  variant='ghost'
+                  className='max-sm:w-8 max-sm:px-0'
+                  onClick={clearFilters}
+                >
+                  <X aria-hidden className='sm:hidden' />
+                  <span className='max-sm:sr-only'>Clear filters</span>
                 </Button>
               )}
             </div>
+            {missing.length > 0 && known && (
+              <p className='text-sm text-muted-foreground'>
+                Without {missing.map(sourceName).join(' and ')}: Butter doesn't
+                know who you are there.{' '}
+                <Button
+                  variant='link'
+                  className='h-auto p-0'
+                  onClick={() => setChoosing(true)}
+                >
+                  Choose your account
+                </Button>
+              </p>
+            )}
             {list.error && (
               <LoadError
                 what={`the ${kindNoun(filters.kind)}`}
                 error={list.error}
                 retry={() => {
-                  void list.refetch()
+                  // The token of a later page can be what was refused: it is
+                  // good only for the accounts it was made with.
+                  if (pages.length > 1) setPages([''])
+                  else void list.refetch()
                   if (connections.error) void connections.refetch()
                 }}
               />
@@ -384,11 +459,24 @@ function WorkList() {
                 search={search}
                 now={now}
                 busy={list.isPlaceholderData}
+                byCreated={filters.sort.startsWith('CREATED')}
                 onOpen={(row) => {
                   opened.current = row
                 }}
               />
-            ) : list.error ? null : filtered ? (
+            ) : list.error ? null : filters.mine &&
+              accounts.length &&
+              !known ? (
+              <EmptyState
+                title='Who are you here?'
+                description='Choose your account at each source to see what is assigned to you.'
+                action={
+                  <Button onClick={() => setChoosing(true)}>
+                    Choose your accounts
+                  </Button>
+                }
+              />
+            ) : filtered ? (
               <EmptyState
                 title={`No ${kindNoun(filters.kind)} match these filters`}
                 description={
@@ -455,6 +543,19 @@ function WorkList() {
           </>
         )}
       </PageScroll>
+      <AccountsDialog
+        station={station}
+        accounts={accounts}
+        connections={all}
+        open={choosing}
+        onOpenChange={setChoosing}
+        doneLabel={filters.mine ? 'Done' : 'Show my work'}
+        onDone={() => {
+          setChoosing(false)
+          if (known) showMine()
+        }}
+        onClosed={() => mineButton.current?.focus()}
+      />
       <ItemSheet
         station={station}
         id={search.item}

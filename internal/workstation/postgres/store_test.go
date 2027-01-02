@@ -28,6 +28,26 @@ func TestContract(t *testing.T) { repotest.Run(t, newRepo) }
 
 func TestReferenceQueries(t *testing.T) { repotest.RunReferenceQueries(t, newRepo(t)) }
 
+// Rows from before the column have no creation time until the next scan.
+func TestSortWithoutCreationTimes(t *testing.T) {
+	store, db := open(t)
+	repotest.RunSorts(t, store)
+	if _, err := db.ExecContext(t.Context(), `UPDATE work_station_observations SET created = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	now, err := store.Now(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := store.Query(t.Context(), "A", ws.Query{Now: now, Sort: ws.SortCreatedDesc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 23 || items[0].GetSourceUpdatedAt().AsTime().Before(items[22].GetSourceUpdatedAt().AsTime()) {
+		t.Fatalf("%d items, not in the order of their updates", len(items))
+	}
+}
+
 func TestDurableBatchResume(t *testing.T) {
 	store, db := open(t)
 	repotest.RunBatches(t, store, func(age time.Duration) {

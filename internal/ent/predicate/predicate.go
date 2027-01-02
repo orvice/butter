@@ -135,6 +135,9 @@ type TelegramProcessingRecord func(*sql.Selector)
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
 
+// WorkStationAccount is the predicate function for workstationaccount builders.
+type WorkStationAccount func(*sql.Selector)
+
 // WorkStationBudget is the predicate function for workstationbudget builders.
 type WorkStationBudget func(*sql.Selector)
 

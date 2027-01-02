@@ -525,6 +525,18 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
 }
 
+// The WorkStationAccountFunc type is an adapter to allow the use of ordinary
+// function as WorkStationAccount mutator.
+type WorkStationAccountFunc func(context.Context, *ent.WorkStationAccountMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WorkStationAccountFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WorkStationAccountMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkStationAccountMutation", m)
+}
+
 // The WorkStationBudgetFunc type is an adapter to allow the use of ordinary
 // function as WorkStationBudget mutator.
 type WorkStationBudgetFunc func(context.Context, *ent.WorkStationBudgetMutation) (ent.Value, error)

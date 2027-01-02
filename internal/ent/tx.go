@@ -100,6 +100,8 @@ type Tx struct {
 	TelegramProcessingRecord *TelegramProcessingRecordClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// WorkStationAccount is the client for interacting with the WorkStationAccount builders.
+	WorkStationAccount *WorkStationAccountClient
 	// WorkStationBudget is the client for interacting with the WorkStationBudget builders.
 	WorkStationBudget *WorkStationBudgetClient
 	// WorkStationConnection is the client for interacting with the WorkStationConnection builders.
@@ -296,6 +298,7 @@ func (tx *Tx) init() {
 	tx.TelegramDestination = NewTelegramDestinationClient(tx.config)
 	tx.TelegramProcessingRecord = NewTelegramProcessingRecordClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.WorkStationAccount = NewWorkStationAccountClient(tx.config)
 	tx.WorkStationBudget = NewWorkStationBudgetClient(tx.config)
 	tx.WorkStationConnection = NewWorkStationConnectionClient(tx.config)
 	tx.WorkStationHost = NewWorkStationHostClient(tx.config)

@@ -253,7 +253,9 @@ var tenantRPCs = map[string]string{
 	"WorkStationService/ListConnections":                      `{}`,
 	"WorkStationService/ListFilterOptions":                    `{"connection_id":"$connection","dimension":"scope"}`,
 	"WorkStationService/ListItems":                            `{"connection_id":"$connection"}`,
+	"WorkStationService/ListMyAccounts":                       `{}`,
 	"WorkStationService/Refresh":                              `{"id":"$connection"}`,
+	"WorkStationService/SetMyAccount":                         `{"source_id":"$station_source","external_id":"1","name":"$mark"}`,
 	"WorkStationService/SetSelectedScopes":                    `{"id":"$connection","expected_revision":"$connection_revision","scope_ids":[]}`,
 	"WorkStationService/TestConnection":                       `{"id":"$connection"}`,
 	"WorkStationService/UpdateConnection":                     `{"id":"$connection","expected_revision":"$connection_revision","name":"$mark"}`,
@@ -704,6 +706,9 @@ func (p *party) receive(t *testing.T, db *sql.DB) {
 	check(t, err)
 	check(t, station.Publish(ctx, claim, workstation.Scan{Coverage: "COMPLETE", Items: []*agentsv1.WorkStationItem{repotest.Item("1", mark, now)}}))
 	items, _, err := station.List(ctx, p.workspace, workstation.Query{}, "")
+	check(t, err)
+	p.ids["station_source"] = connection.SourceIdentity().ID()
+	_, err = station.SetAccount(ctx, p.workspace, workstation.Viewer{ID: p.user}, workstation.Account{SourceID: p.ids["station_source"], ExternalID: "1", Name: mark})
 	check(t, err)
 	p.ids["connection"], p.ids["item"], p.ids["connection_revision"] = connection.ID, items[0].GetId(), fmt.Sprint(connection.Revision)
 }

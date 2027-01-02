@@ -20,6 +20,8 @@ const (
 	FieldItemID = "item_id"
 	// FieldUpdated holds the string denoting the updated field in the database.
 	FieldUpdated = "updated"
+	// FieldCreated holds the string denoting the created field in the database.
+	FieldCreated = "created"
 	// FieldObserved holds the string denoting the observed field in the database.
 	FieldObserved = "observed"
 	// FieldEnded holds the string denoting the ended field in the database.
@@ -64,6 +66,7 @@ var Columns = []string{
 	FieldWorkspaceID,
 	FieldItemID,
 	FieldUpdated,
+	FieldCreated,
 	FieldObserved,
 	FieldEnded,
 	FieldTerminal,
@@ -114,6 +117,11 @@ func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdated orders the results by the updated field.
 func ByUpdated(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdated, opts...).ToFunc()
+}
+
+// ByCreated orders the results by the created field.
+func ByCreated(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreated, opts...).ToFunc()
 }
 
 // ByObserved orders the results by the observed field.

@@ -60,6 +60,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
 	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
+	"go.orx.me/apps/butter/internal/ent/workstationaccount"
 	"go.orx.me/apps/butter/internal/ent/workstationbudget"
 	"go.orx.me/apps/butter/internal/ent/workstationconnection"
 	"go.orx.me/apps/butter/internal/ent/workstationhost"
@@ -169,6 +170,7 @@ func checkColumn(t, c string) error {
 			telegramdestination.Table:      telegramdestination.ValidColumn,
 			telegramprocessingrecord.Table: telegramprocessingrecord.ValidColumn,
 			user.Table:                     user.ValidColumn,
+			workstationaccount.Table:       workstationaccount.ValidColumn,
 			workstationbudget.Table:        workstationbudget.ValidColumn,
 			workstationconnection.Table:    workstationconnection.ValidColumn,
 			workstationhost.Table:          workstationhost.ValidColumn,

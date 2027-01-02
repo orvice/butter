@@ -47,6 +47,7 @@ var erasedTables = []string{
 	"plane_progress",
 	"repo_cache_snapshots",
 	"telegram_processing_records",
+	"work_station_accounts",
 	"work_station_snapshots",
 }
 

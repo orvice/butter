@@ -1,4 +1,5 @@
 import {
+  WorkStationAccountSchema,
   WorkStationConnectionSchema,
   WorkStationItemSchema,
   WorkStationScopeSchema,
@@ -10,14 +11,18 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import {
   connectionState,
+  countLabel,
   errorText,
   initials,
   isApprovedLink,
   itemStatus,
+  missingAccounts,
+  personId,
   personName,
   problems,
   refreshSummary,
   scopeState,
+  sourceName,
   statusOptions,
   syncSummary,
   timeAgo,
@@ -51,6 +56,8 @@ describe('people', () => {
   it('drops the external ID', () => {
     expect(personName('583231:octocat')).toBe('octocat')
     expect(personName('a-b-c:Ana: on call')).toBe('Ana: on call')
+    expect(personId('a-b-c:Ana: on call')).toBe('a-b-c')
+    expect(personId('')).toBe('')
   })
   it('keeps what has no name', () => {
     expect(personName('octocat')).toBe('octocat')
@@ -75,6 +82,53 @@ describe('statuses', () => {
     expect(itemStatus({ status: 'IN_PROGRESS', rawState: 'Doing' })).toBe(
       'In progress'
     )
+  })
+})
+
+describe('countLabel', () => {
+  it('has the noun of the tab', () => {
+    expect(countLabel('ISSUE', 1)).toBe('1 issue')
+    expect(countLabel('PULL_REQUEST', 0)).toBe('0 pull requests')
+    expect(countLabel('MERGE_REQUEST', 2)).toBe('2 merge requests')
+  })
+})
+
+describe('accounts', () => {
+  const account = (init: MessageInitShape<typeof WorkStationAccountSchema>) =>
+    create(WorkStationAccountSchema, {
+      sourceId: 's',
+      provider: 'github',
+      instanceUrl: 'https://api.github.com',
+      connectionIds: ['c1'],
+      ...init,
+    })
+  it('names the instance only where it could be another one', () => {
+    const name = (provider: string, instanceUrl: string) =>
+      sourceName(account({ provider, instanceUrl }))
+    expect(name('github', 'https://api.github.com')).toBe('GitHub')
+    expect(name('gitlab', 'https://gitlab.com/api/v4')).toBe('GitLab')
+    expect(name('gitlab', 'https://git.example.com/api/v4')).toBe(
+      'GitLab (git.example.com)'
+    )
+  })
+  it('misses only accounts that could have something to show', () => {
+    const missing = (
+      init: MessageInitShape<typeof WorkStationAccountSchema>,
+      filters = {},
+      c: Init = {}
+    ) =>
+      missingAccounts(
+        [account(init)],
+        [connection({ scopes: [healthy()], ...c })],
+        { kind: 'ISSUE', provider: '', connection: '', ...filters }
+      ).length
+    expect(missing({})).toBe(1)
+    expect(missing({ externalId: '5' })).toBe(0)
+    expect(missing({ provider: 'linear' }, { kind: 'PULL_REQUEST' })).toBe(0)
+    expect(missing({}, { provider: 'linear' })).toBe(0)
+    expect(missing({}, { connection: 'c2' })).toBe(0)
+    expect(missing({}, { connection: 'c1' })).toBe(1)
+    expect(missing({}, {}, { paused: true })).toBe(0)
   })
 })
 

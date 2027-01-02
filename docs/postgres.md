@@ -127,9 +127,9 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
     登记成 MCP Server，再用 `mcp_server_ids` 引用。
   - 升级前的备份里仍有明文。重要的上游 token 建议升级后更换。
 
-- `20270101162103_quotas` 给 `agents` 加了 `deleted_at`，启动时和每分钟的清理任务会补上旧数据。滚动升级期间，
+- `20270102013000_quotas` 给 `agents` 加了 `deleted_at`，启动时和每分钟的清理任务会补上旧数据。滚动升级期间，
   旧 Pod 不检查配额，也不会填这一列，最多一分钟后补上。升级前已有的 workspace 没有创建者，不占任何人的名额。
-- `20270102004616_storage_quota` 给 `skills` 和 `skill_resources` 加了 `size_bytes`，给 `agent_file_versions` 加了 `dropped`，
+- `20270102013100_storage_quota` 给 `skills` 和 `skill_resources` 加了 `size_bytes`，给 `agent_file_versions` 加了 `dropped`，
   并重建了两个索引。滚动升级期间，旧 Pod 不检查存储上限，也不写 `size_bytes`，每分钟的清理任务会补上。
   - **升级后每个 Agent 文件只保留最近 20 个版本**，更早的由清理任务分批永久删除，和有没有设置上限无关。
 

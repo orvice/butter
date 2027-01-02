@@ -1320,6 +1320,28 @@ var (
 			},
 		},
 	}
+	// WorkStationAccountsColumns holds the columns for the "work_station_accounts" table.
+	WorkStationAccountsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "workspace_id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "source_id", Type: field.TypeString, Collation: "C"},
+		{Name: "external_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+	}
+	// WorkStationAccountsTable holds the schema information for the "work_station_accounts" table.
+	WorkStationAccountsTable = &schema.Table{
+		Name:       "work_station_accounts",
+		Columns:    WorkStationAccountsColumns,
+		PrimaryKey: []*schema.Column{WorkStationAccountsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "workstationaccount_workspace_id_user_id_source_id",
+				Unique:  true,
+				Columns: []*schema.Column{WorkStationAccountsColumns[1], WorkStationAccountsColumns[2], WorkStationAccountsColumns[3]},
+			},
+		},
+	}
 	// WorkStationBudgetsColumns holds the columns for the "work_station_budgets" table.
 	WorkStationBudgetsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1382,6 +1404,7 @@ var (
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "item_id", Type: field.TypeString, Collation: "C"},
 		{Name: "updated", Type: field.TypeTime},
+		{Name: "created", Type: field.TypeTime, Nullable: true},
 		{Name: "observed", Type: field.TypeTime},
 		{Name: "ended", Type: field.TypeTime, Nullable: true},
 		{Name: "terminal", Type: field.TypeBool},
@@ -1404,7 +1427,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "work_station_observations_work_station_snapshots_observations",
-				Columns:    []*schema.Column{WorkStationObservationsColumns[16]},
+				Columns:    []*schema.Column{WorkStationObservationsColumns[17]},
 				RefColumns: []*schema.Column{WorkStationSnapshotsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1413,7 +1436,7 @@ var (
 			{
 				Name:    "workstationobservation_snapshot_id_item_id",
 				Unique:  true,
-				Columns: []*schema.Column{WorkStationObservationsColumns[16], WorkStationObservationsColumns[2]},
+				Columns: []*schema.Column{WorkStationObservationsColumns[17], WorkStationObservationsColumns[2]},
 			},
 			{
 				Name:    "workstationobservation_workspace_id_updated_item_id",
@@ -1638,6 +1661,7 @@ var (
 		TelegramDestinationsTable,
 		TelegramProcessingRecordsTable,
 		UsersTable,
+		WorkStationAccountsTable,
 		WorkStationBudgetsTable,
 		WorkStationConnectionsTable,
 		WorkStationHostsTable,
@@ -1789,6 +1813,9 @@ func init() {
 	}
 	UsersTable.Annotation = &entsql.Annotation{
 		Table: "users",
+	}
+	WorkStationAccountsTable.Annotation = &entsql.Annotation{
+		Table: "work_station_accounts",
 	}
 	WorkStationBudgetsTable.Annotation = &entsql.Annotation{
 		Table: "work_station_budgets",

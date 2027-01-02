@@ -122,7 +122,7 @@ func TestMigrationOfSkillSizes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := before.UpTo(t.Context(), 20270101162103); err != nil {
+	if _, err := before.UpTo(t.Context(), 20270102013000); err != nil {
 		t.Fatal(err)
 	}
 	skill := &agentsv1.Skill{Name: "pdf", Description: "\x00 " + `"sizeBytes":"1"`, Metadata: map[string]string{"sizeBytes": "2"}, SizeBytes: 345}

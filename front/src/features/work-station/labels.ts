@@ -1,4 +1,5 @@
 import type {
+  WorkStationAccount,
   WorkStationConnection,
   WorkStationItem,
   WorkStationScope,
@@ -42,6 +43,20 @@ const KIND_NOUNS: Record<string, string> = {
 export function kindNoun(kind: string) {
   return KIND_NOUNS[kind] ?? 'items'
 }
+
+/** "1 issue", "1,204 pull requests". */
+export function countLabel(kind: string, count: number) {
+  const noun = kindNoun(kind)
+  return `${count.toLocaleString()} ${count === 1 ? noun.slice(0, -1) : noun}`
+}
+
+/** The orders of ListItems. The first is the default. */
+export const SORTS = [
+  { value: 'UPDATED_DESC', label: 'Recently updated' },
+  { value: 'UPDATED_ASC', label: 'Least recently updated' },
+  { value: 'CREATED_DESC', label: 'Newest' },
+  { value: 'CREATED_ASC', label: 'Oldest' },
+]
 
 /** What the provider calls the thing that a connection shares. */
 export function scopeNoun(provider: string, count: number) {
@@ -94,6 +109,11 @@ export function statusOptions(kind: string) {
 export function personName(person: string) {
   const colon = person.indexOf(':')
   return (colon < 0 ? '' : person.slice(colon + 1)) || person
+}
+
+/** The ID in the same. It is what an account goes by. */
+export function personId(person: string) {
+  return person.split(':', 1)[0]
 }
 
 export function initials(name: string) {
@@ -270,6 +290,48 @@ export function lastSynced(scopes: WorkStationScope[]): Date | null {
     scope.lastSuccessAt ? [timestampDate(scope.lastSuccessAt).getTime()] : []
   )
   return times.length ? new Date(Math.min(...times)) : null
+}
+
+// --- Accounts
+
+const PUBLIC_INSTANCES = [
+  'https://api.github.com',
+  'https://gitlab.com/api/v4',
+  'https://api.linear.app/graphql',
+  'https://api.plane.so',
+]
+
+/** "GitHub", or "GitLab (git.example.com)" where it could be another one. */
+export function sourceName(
+  account: Pick<WorkStationAccount, 'provider' | 'instanceUrl'>
+) {
+  const name = providerName(account.provider)
+  return PUBLIC_INSTANCES.includes(account.instanceUrl) ||
+    !URL.canParse(account.instanceUrl)
+    ? name
+    : `${name} (${new URL(account.instanceUrl).host})`
+}
+
+/**
+ * The accounts that "assigned to me" leaves out under these filters, because
+ * the user has not said who they are there.
+ */
+export function missingAccounts(
+  accounts: WorkStationAccount[],
+  connections: WorkStationConnection[],
+  filters: { kind: string; provider: string; connection: string }
+) {
+  return accounts.filter(
+    (account) =>
+      !account.externalId &&
+      providesKind(account.provider, filters.kind) &&
+      (!filters.provider || account.provider === filters.provider) &&
+      (!filters.connection ||
+        account.connectionIds.includes(filters.connection)) &&
+      connections.some(
+        (c) => account.connectionIds.includes(c.id) && !isPaused(c)
+      )
+  )
 }
 
 // --- Refresh

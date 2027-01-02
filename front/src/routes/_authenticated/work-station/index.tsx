@@ -1,6 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { WorkStationPage } from '@/features/work-station'
-import { KINDS, statusOptions, type Kind } from '@/features/work-station/labels'
+import {
+  KINDS,
+  SORTS,
+  statusOptions,
+  type Kind,
+} from '@/features/work-station/labels'
 
 /** Defaults stay out of the URL. */
 export type WorkStationSearch = {
@@ -11,7 +16,10 @@ export type WorkStationSearch = {
   scope?: string
   project?: string
   assignee?: string
+  /** Only what is assigned to whoever opens the link. */
+  mine?: true
   q?: string
+  sort?: string
   /** The open item. */
   item?: string
 }
@@ -36,7 +44,9 @@ export const Route = createFileRoute('/_authenticated/work-station/')({
       scope: text(search.scope),
       project: text(search.project),
       assignee: text(search.assignee),
+      mine: search.mine === true ? true : undefined,
       q: text(search.q),
+      sort: SORTS.slice(1).find((sort) => sort.value === search.sort)?.value,
       item: text(search.item),
     }
   },

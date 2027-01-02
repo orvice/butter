@@ -637,6 +637,6 @@ cmd/butter-daemon (客户端)
 
 ## Work Station（四平台只读预览）
 
-认证路由 `/work-station` 提供 Workspace 共享的 Linear/Plane Issues、GitHub Issues/PR 和 GitLab Issues/MR 列表、详情、本地筛选候选与刷新；筛选条件和打开的事项写在 URL 里，可以分享。owner/全局管理员在 `/work-station/connections` 管理独立连接和明确选中的 Team/Project/Repository，清空 Key、删除连接、移除范围都要先确认；Workspace admin 和 member 只能浏览、刷新。连接暂停或范围不可读时，列表上方会说明哪些来源的事项没有显示。Plane Host 在 Admin 的 Git Hosts 区管理，只有全局管理员能变更；Plane Key 继承创建者权限的风险在连接表单明示。
+认证路由 `/work-station` 提供 Workspace 共享的 Linear/Plane Issues、GitHub Issues/PR 和 GitLab Issues/MR 列表、详情、本地筛选候选与刷新；筛选条件、排序和打开的事项写在 URL 里，可以分享。可以按更新或创建时间排序，并显示符合条件的总数。“Assigned to me” 只看分配给自己的事项：每个人在每个来源选一次自己的账号（只有本人可见），用 GitHub 登录 Butter 的人会自动匹配 GitHub.com 账号。owner/全局管理员在 `/work-station/connections` 管理独立连接和明确选中的 Team/Project/Repository，清空 Key、删除连接、移除范围都要先确认；Workspace admin 和 member 只能浏览、刷新。连接暂停或范围不可读时，列表上方会说明哪些来源的事项没有显示。Plane Host 在 Admin 的 Git Hosts 区管理，只有全局管理员能变更；Plane Key 继承创建者权限的风险在连接表单明示。
 
 Key 通过数据库 Keyring 加密；清空/轮换、移除范围和删除连接立即撤销旧来源可见性。四平台完整扫描可按已注册游标跨重启继续，未完成 staging 不可见；数据库中共享的预算与 fencing 在运行时生效。GitHub 支持重叠增量与隔离的 ETag；其余平台仍做可恢复完整核对。真实平台版本/凭证/受控数据集和实际两 Pod 门禁尚未通过，详见 [实现范围与限制](work-station.md)。

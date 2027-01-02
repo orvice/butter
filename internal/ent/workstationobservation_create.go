@@ -47,6 +47,20 @@ func (_c *WorkStationObservationCreate) SetUpdated(v time.Time) *WorkStationObse
 	return _c
 }
 
+// SetCreated sets the "created" field.
+func (_c *WorkStationObservationCreate) SetCreated(v time.Time) *WorkStationObservationCreate {
+	_c.mutation.SetCreated(v)
+	return _c
+}
+
+// SetNillableCreated sets the "created" field if the given value is not nil.
+func (_c *WorkStationObservationCreate) SetNillableCreated(v *time.Time) *WorkStationObservationCreate {
+	if v != nil {
+		_c.SetCreated(*v)
+	}
+	return _c
+}
+
 // SetObserved sets the "observed" field.
 func (_c *WorkStationObservationCreate) SetObserved(v time.Time) *WorkStationObservationCreate {
 	_c.mutation.SetObserved(v)
@@ -250,6 +264,10 @@ func (_c *WorkStationObservationCreate) createSpec() (*WorkStationObservation, *
 		_spec.SetField(workstationobservation.FieldUpdated, field.TypeTime, value)
 		_node.Updated = value
 	}
+	if value, ok := _c.mutation.Created(); ok {
+		_spec.SetField(workstationobservation.FieldCreated, field.TypeTime, value)
+		_node.Created = &value
+	}
 	if value, ok := _c.mutation.Observed(); ok {
 		_spec.SetField(workstationobservation.FieldObserved, field.TypeTime, value)
 		_node.Observed = value
@@ -389,6 +407,9 @@ func (u *WorkStationObservationUpsertOne) UpdateNewValues() *WorkStationObservat
 		}
 		if _, exists := u.create.mutation.Updated(); exists {
 			s.SetIgnore(workstationobservation.FieldUpdated)
+		}
+		if _, exists := u.create.mutation.Created(); exists {
+			s.SetIgnore(workstationobservation.FieldCreated)
 		}
 		if _, exists := u.create.mutation.Observed(); exists {
 			s.SetIgnore(workstationobservation.FieldObserved)
@@ -643,6 +664,9 @@ func (u *WorkStationObservationUpsertBulk) UpdateNewValues() *WorkStationObserva
 			}
 			if _, exists := b.mutation.Updated(); exists {
 				s.SetIgnore(workstationobservation.FieldUpdated)
+			}
+			if _, exists := b.mutation.Created(); exists {
+				s.SetIgnore(workstationobservation.FieldCreated)
 			}
 			if _, exists := b.mutation.Observed(); exists {
 				s.SetIgnore(workstationobservation.FieldObserved)
