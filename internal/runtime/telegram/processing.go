@@ -10,6 +10,7 @@ import (
 	"butterfly.orx.me/core/log"
 	"github.com/google/uuid"
 
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/repo/telegramprocessing"
 	"go.orx.me/apps/butter/internal/telegramqueue"
 	"go.orx.me/apps/butter/internal/telegramsend"
@@ -317,6 +318,17 @@ func (o *Orchestrator) resumeDelivery(ctx context.Context, event *telegramqueue.
 	return nil
 }
 
+// refusal is what to answer when err says that a limit of the workspace is reached,
+// and empty for any other error. The Agent has not run then: the limits are checked
+// before it starts, and what its tools run into goes to the model.
+func refusal(err error) string {
+	exceeded, ok := errors.AsType[*quota.ExceededError](err)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("Not run — %s. Try again when there is room.", exceeded)
+}
+
 // retryPreAgent runs a transient pre-Agent step with bounded backoff.
 //
 // Only this window retries automatically. Everything after it either succeeds
@@ -324,10 +336,9 @@ func (o *Orchestrator) resumeDelivery(ctx context.Context, event *telegramqueue.
 func (o *Orchestrator) retryPreAgent(ctx context.Context, what string, step func() error) error {
 	var lastErr error
 	for attempt := 1; attempt <= preAgentAttempts; attempt++ {
-		if err := step(); err == nil {
-			return nil
-		} else {
-			lastErr = err
+		lastErr = step()
+		if lastErr == nil || refusal(lastErr) != "" {
+			return lastErr // trying again makes no room
 		}
 		if attempt == preAgentAttempts {
 			break
