@@ -606,7 +606,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 
 配置 / 执行：
 
-- `AgentService`：Agent 配置 CRUD（分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation`，以及只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC 已退役，恒返回 `Unimplemented`）。`SubmitAgentInvocation` / `WatchAgentInvocation` 已在 #410 移除（见上文 “已移除的异步 Invocation API”）。`GetAgentInvocation` 只按 ID 查询；Get/Cancel 同时校验 Workspace 与 private Session owner（旧聊天的 `web-chat` 记录仅提交者本人可见），`CancelAgentInvocation` 把 `agui-detached` 记录交给 AG-UI Stop，其余交给 runner。interactive RPC 以 `agent_id` 为**唯一引用**（必填，未知直接 NotFound，不回退 name）；runtime-status 查询仅接受 `agent_id`（携带 legacy `names` 过滤会被拒绝）；invocation 查询以 `agent_id` 为主，仅历史记录过滤仍兼容 `agent_name` 快照。
+- `AgentService`：Agent 配置 CRUD（分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，Agent lifecycle 的 `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation`，以及只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC 已退役，恒返回 `Unimplemented`）。`SubmitAgentInvocation` / `WatchAgentInvocation` 已在 #410 移除（见上文 “已移除的异步 Invocation API”）。`GetAgentInvocation` 只按 ID 查询；Get/Cancel 同时校验 Workspace 与 private Session owner（旧聊天的 `web-chat` 记录仅提交者本人可见），`CancelAgentInvocation` 把 `agui-detached` 记录交给 AG-UI Stop，其余交给 runner。interactive RPC 以 `agent_id` 为**唯一引用**（必填，未知直接 NotFound，不回退 name）；runtime-status 查询仅接受 `agent_id`（携带 legacy `names` 过滤会被拒绝）；invocation 查询以 `agent_id` 为主，仅历史记录过滤仍兼容 `agent_name` 快照。
 - `MCPServerService`：共享 MCP server CRUD + `GetMCPServerStatus`（live probing）+ `ListMCPTools` + MCP OAuth2 流程（`StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`）。所有返回 MCP server 的方法都把 header 的值和 `client_secret` 换成 `***`（`hideMCPCredentials`），不分角色；`UpdateMCPServerKeepingCredentials` 保留没有重新填写的凭据。
 - `QuotaService` / `QuotaAdminService`：用量与上限（ADR-0024）。上限在 `quota_limits` 表里；检查不在服务层，而在各个存储创建记录的那个事务里：先写入，再按 workspace（或用户）加 advisory lock，然后计数，超出就回滚。被拒绝时返回 `resource_exhausted` 和 `QuotaExceeded` 详情。
   - **运行**：runner 在轮到会话之后、写任何记录之前询问 `internal/runtime/admission` 的 `Gate`。24 小时次数从 `invocations` 统计，同时运行数在 Redis 有序集合里，名额每 10 秒续期，30 秒过期。AG-UI 和自动化自己先询问，再用 `admission.With` 把名额交给 runner：前者因为 handler 在 runner 之前就写会话和记录，后者因为要等空位。
@@ -629,8 +629,8 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 - `WorkspaceService`：workspace 与成员 CRUD（无需 `X-Workspace-ID`）。
 - `AuthService`：登录、OAuth 登录（原生 App 走 PKCE 绑定的一次性 handoff，`RedeemOAuthHandoff` 才签发会话，见 `docs/api.md` “Native App sign-in”；`internal/repo/oauthhandoff` 存哈希后的 handoff，2 分钟 TTL、单次消费）、当前用户、用户管理、资料更新与 `ChangePassword`。
 - `AuthAdminService`（全局管理员，无需 `X-Workspace-ID`）：登录设置（[ADR-0025](adr/0025-platform-settings-before-the-configuration-file.md)）。`internal/auth/signin` 的 `Settings` 把数据库里的设置和 YAML 的 `auth` 合在一起，`AuthService` 每次登录都通过它查询，不缓存，所以修改在所有 Pod 上从下一次登录起生效。数据库不可用时拒绝注册，不退回 YAML。
-- `DeploymentAdminService`（全局管理员，无需 `X-Workspace-ID`）：公网地址和 Dashboard 地址（ADR-0025）。`internal/publicurl` 的 `URLs` 按“平台单独的设置 → 统一设置 → YAML”的顺序给出每个用途的地址；Telegram 的 webhook 对账、Linear / Plane 的 App 与安装流程、MCP OAuth、仓库 webhook 都通过它的 `Lookup` 在使用时查询，不缓存。
-- `GitHostService` / `WorkspaceRepoBindingService`：Git endpoint allowlist、workspace repository binding、Agent Content onboarding/sync/publish/commit/rollback 和安全 detach。
+- `DeploymentAdminService`（全局管理员，无需 `X-Workspace-ID`）：公网地址和 Dashboard 地址（ADR-0025）。`internal/publicurl` 的 `URLs` 按“平台单独的设置 → 统一设置 → YAML”的顺序给出每个用途的地址；Telegram 的 webhook 对账、Linear / Plane 的 App 与安装流程、MCP OAuth 都通过它的 `Lookup` 在使用时查询，不缓存。
+- `GitHostService`：Work Station 可以连接的 Git endpoint allowlist。
 
 除 `/ping`、OPTIONS 预检、MCP OAuth 回调、Telegram webhook、MCP Gateway、daemon connector 方法以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 之外，所有 HTTP/RPC 请求经过 `AuthMiddleware`。Telegram webhook、MCP Gateway 和 daemon connector 会在各自 handler 内执行专用鉴权。`AuthMiddleware` 的步骤：
 
@@ -706,14 +706,13 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 
 - 会话：`adk_sessions` / `adk_events`；`adk_blobs` 记录会话图片在 S3 里的对象。`avatars` 同样记录用户头像和 Agent 图标的对象。会话 ID 按 workspace 区分。
 - 身份与租户：`users`（bcrypt password hash 与全局角色）、`login_providers`（管理员设置的 OAuth 登录方式，client secret 加密存放在单独的列；注册名单和登录时长在 `platform_settings`）、`workspaces`、`workspace_members`、`api_tokens`（`secret_hash` + `prefix` + `kind` + `scopes` + optional `expires_at` / `daemon_runtime_id`）。`workspace_deletions` 记录最近删除的 workspace，供清理任务补删。
-- 配置：`agents`，以及 `config_resources`（按 `kind` 区分 MCP Server、Remote Agent、Daemon Runtime、模型、模型组、通知组和 legacy Channel）。
+- 配置：`agents`、`agent_operations`（删除和恢复 Agent 的操作记录）、`git_hosts`，以及 `config_resources`（按 `kind` 区分 MCP Server、Remote Agent、Daemon Runtime、模型、模型组、通知组和 legacy Channel）。
 - 内容的元数据：`skills` / `skill_resources`、`agent_file_spaces` / `agent_files` / `agent_file_versions`；正文在 S3。
 - Automations / runs / step runs（`automations` / `automation_runs` / `automation_step_runs`，definition 按 workspace + name 唯一）。
 - `invocations`：runner 持久化的每次 ADK 调用（runner → `InvocationRecorder.Save`，RUNNING 起记，defer 写终态，附带 `workspace_id`，并记录 `agent_id` 与 `agent_display_name` 快照）。驱动 ActivityFeed + AgentRuntimeStatus + ListAgentInvocations。
 - 渠道：Telegram、Linear、Plane 的 App / Channel、安装和处理记录，`bark_destinations`，平台设置 `platform_settings`，数据库主密钥 `crypto_master_keys`。凭证加密后存在单独的列里，不进入 proto 响应。
 - MCP Gateway：`mcp_gateway_keys`（`secret_hash`、`prefix`、可用范围 `grants`、`expires_at`、`revoked`）与 `mcp_gateway_calls`（每次调用一条，自带 `expires_at`）。
 - `workspace_memory_configs`：每个 workspace 最多一份 mem0 连接配置。长期记忆本身存在各 workspace 的 mem0 OSS 服务端上（ADR-0013）。
-- Repository binding：`git_hosts`、`workspace_repo_bindings`、`repo_cache_*`、`agent_content_snapshots` 与 `agent_operations`。
 - Work Station：`work_station_*`。
 
 过期数据由 `internal/postgres` 的 `Janitor` 每分钟删除一次，同一时刻只有一个 Pod 执行；读取时会先滤掉已过期的行。
@@ -742,17 +741,6 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 - 后端镜像：`ghcr.io/<owner>/<repo>`（根 `Dockerfile`，distroless static + cosign 签名）。
 - 前端镜像：`ghcr.io/<owner>/<repo>-front`（`front/Dockerfile`，node:22-alpine 编译 + nginx:1.27-alpine 运行 + SPA fallback + `/healthz`）。
 - CI workflows：`.github/workflows/docker-publish.yml`（后端，忽略只改 `front/`、`mobile/`、`desktop/`、`docs/` 和 Markdown 的提交）与 `front-publish.yml`（前端，`paths: front/**` 过滤），均带 cosign keyless 签名。PR 只构建不推送，新提交会取消旧构建；main 推 `main`，版本 tag 推版本号，`nightly` 只来自每天的定时构建；其他分支没有 PR 就不构建。
-
-## 仓库绑定与 Agent Content 生命周期（issue #210 系列）
-
-每个 workspace 可绑定零或一个 Git 仓库（`WorkspaceRepoBindingService`），把 Agent Content（`agents/{agent-id}/description.md`、`prompt.md`、可选 `global-prompt.md`）交给 Git 托管，而运行态仍由 DB 拥有的运营配置驱动。PAT 经 `internal/secretbox` 加密、走独立凭据 seam，绝不进入 proto/响应/日志（ADR-0005）。同步（`SyncWorkspaceRepository`）把仓库树读入 workspace 级 DB 缓存；发布（`publishActiveRevision`）先把校验通过的 Agent Content 按 `workspace_id + commit_sha` 持久化到数据库，再推进 binding 的 Active Revision 并 reload runner。读取和 runtime reload 始终用 `active_commit_sha` 精确选择快照，把 Content 叠加到 DB agent proto（`ConfigRuntime.applyActiveContent` → `agentcontent.ApplyToProto`）构建 Effective Agent；进程重启和多副本不会丢失或分叉 Effective Content。
-
-**上线/下线（issue #219，ADR-0007）：**
-
-- **上线** `OnboardWorkspaceRepository(mode)`：`EXPORT_CURRENT` 把 DB 现有 Content 作为单次校验提交写入 Git 再发布；`IMPORT_REPOSITORY` 同步+发布并只采纳匹配 Agent ID 的目录（未知目录保持 unclaimed，不做双向合并）。两种模式都在提交/导入、回读、内容校验（`agentcontent.Validate`）通过后才推进 `active_commit_sha` 切换为 Git 拥有；随后的 `ReloadRunner`（Effective Agent 构建）按 #216 约定为 best-effort，reload 失败时保留 last-known-good runner 而非回退 Active Revision。EXPORT 恒为 direct commit（即使绑定为 CHANGE_REQUEST），否则内容会挂在未合并的 PR/MR 上无法发布。
-- **下线** `DeleteWorkspaceRepoBinding`：先把 Active Revision 快照物化回 DB 字段（`ApplyToProto` 的逆操作）并 reload runtime，再移除绑定/PAT/缓存/快照；**绝不改动远端 Git**。无有效快照时默认拒绝（`FailedPrecondition`），除非显式选择 `RepoBindingDetachRecovery`（`KEEP_DATABASE` 保留当前 DB 内容）。
-
-绑定按 workspace 独立推进，互不牵连。分阶段上线顺序、迁移校验清单与跨 provider 验收见 `docs/repo-binding-migration.md`。
 
 ## 关键约束
 

@@ -35,7 +35,14 @@ import {
   useAgUiSteerAway,
   useAgUiState,
 } from '@assistant-ui/react-ag-ui'
-import { ChevronDown, History, Reply, Send, Square } from 'lucide-react'
+import {
+  ArrowDown,
+  ChevronDown,
+  CornerDownLeft,
+  History,
+  Reply,
+  Square,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { useAgents } from '@/api/agents'
 import { AGUI_FALLBACK_EVENT, stopAGUIRun } from '@/api/agui'
@@ -50,6 +57,7 @@ import { ChatAgentContext, type ChatAgent } from '@/components/chat/chat-agent'
 import { ThreadErrorBoundary } from '@/components/chat/error-boundary'
 import { MarkdownText } from '@/components/chat/markdown'
 import { ThreadMessages, type PartComponents } from '@/components/chat/messages'
+import { MorphText, Signal } from '@/components/chat/motion'
 import {
   AgentHero,
   ChatDisclaimer,
@@ -83,7 +91,10 @@ import {
   imageAttachment,
   sendAll,
 } from './attachments'
+import { ComposerAction } from './composer-action'
 import { AttachImagesButton, ComposerImages } from './composer-attachments'
+import { COMPOSER_CARD, COMPOSER_INPUT, ComposerFooter } from './composer-card'
+import { dialBackdrop, dialScope } from './dial-slot'
 import { DraftView, type DraftMessage } from './draft-view'
 import {
   errorReporter,
@@ -312,7 +323,13 @@ export function AGUIChatPage() {
         },
       },
     }))
-    void navigate({ to: '/chat', search: { thread: id }, replace: true })
+    // The composer glides from the middle of the draft to the thread's end.
+    void navigate({
+      to: '/chat',
+      search: { thread: id },
+      replace: true,
+      viewTransition: true,
+    })
   }
 
   const startNewChat = (agentId?: string | null) =>
@@ -852,7 +869,10 @@ function AGUIChatWithRuntime({
         {/* Images dropped anywhere on the conversation go to the composer. */}
         <ComposerPrimitive.AttachmentDropzone
           disabled={waiting}
-          className='flex min-h-0 flex-1 flex-col data-[dragging=true]:ring-2 data-[dragging=true]:ring-ring/50 data-[dragging=true]:ring-inset'
+          className={cn(
+            dialScope,
+            'flex min-h-0 flex-1 flex-col data-[dragging=true]:ring-2 data-[dragging=true]:ring-ring/50 data-[dragging=true]:ring-inset'
+          )}
         >
           <ThreadArea
             agent={agent}
@@ -1050,7 +1070,8 @@ function RestoredSurfaces() {
 // neither flashes.
 const FADE_IN_LATE = 'animate-in fade-in fill-mode-both delay-150 duration-300'
 
-// ThreadArea shows the conversation. Each reply carries the agent's avatar
+// ThreadArea shows the conversation, and follows it while it grows as long as
+// its end is in view. Each reply carries the agent's avatar
 // and name; a skeleton stands in while the history loads, and a thread
 // without messages introduces the agent. A last run that failed or was
 // stopped shows under it. A thread that opened during a run still loads
@@ -1078,28 +1099,50 @@ function ThreadArea({
   return (
     <ChatAgentContext.Provider value={chatAgent}>
       <ThreadErrorBoundary>
-        <ThreadPrimitive.Root className='flex-1 overflow-y-auto px-4 py-4'>
-          <ThreadPrimitive.Viewport className='mx-auto flex max-w-3xl flex-col gap-3'>
-            <AuiIf
-              condition={(s) =>
-                s.thread.isLoading && s.thread.messages.length === 0
-              }
-            >
-              <ThreadSkeleton className={FADE_IN_LATE} />
-            </AuiIf>
-            <AuiIf condition={(s) => s.thread.isEmpty}>
-              <EmptyThread agent={chatAgent} />
-            </AuiIf>
-            <RestoredSurfaces />
-            <div>
-              <ThreadMessages replyParts={REPLY_PARTS} />
+        <ThreadPrimitive.Root
+          className={cn(dialBackdrop, 'relative flex min-h-0 flex-1 flex-col')}
+        >
+          <ThreadPrimitive.Viewport className='min-h-0 flex-1 scrollbar-thin overflow-y-auto px-4 pt-4 pb-10'>
+            <div className='mx-auto flex max-w-3xl flex-col gap-3'>
+              <AuiIf
+                condition={(s) =>
+                  s.thread.isLoading && s.thread.messages.length === 0
+                }
+              >
+                <ThreadSkeleton className={FADE_IN_LATE} />
+              </AuiIf>
+              <AuiIf condition={(s) => s.thread.isEmpty}>
+                <EmptyThread agent={chatAgent} />
+              </AuiIf>
+              <RestoredSurfaces />
+              <div>
+                <ThreadMessages replyParts={REPLY_PARTS} />
+              </div>
+              <InterruptPrompts
+                httpAgent={httpAgent}
+                onSendError={onSendError}
+              />
+              <LastRunNotice lastRun={lastRun} />
             </div>
-            <InterruptPrompts httpAgent={httpAgent} onSendError={onSendError} />
-            <LastRunNotice lastRun={lastRun} />
-            <AuiIf condition={(s) => s.thread.isRunning}>
-              <p className='text-xs text-muted-foreground'>Running…</p>
-            </AuiIf>
           </ThreadPrimitive.Viewport>
+          {/* The conversation fades into the header and the composer. */}
+          <div
+            aria-hidden
+            className='pointer-events-none absolute inset-x-0 top-0 h-4 bg-linear-to-b from-background to-transparent'
+          />
+          <div
+            aria-hidden
+            className='pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-background to-transparent'
+          />
+          <ThreadPrimitive.ScrollToBottom asChild>
+            <button
+              type='button'
+              aria-label='Scroll to the latest message'
+              className='absolute bottom-3 left-1/2 inline-flex size-9 -translate-x-1/2 touch-manipulation items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-sm transition-[color,opacity,scale] duration-200 ease-out hover:text-foreground active:scale-[0.96] disabled:pointer-events-none disabled:opacity-0 motion-reduce:active:scale-100'
+            >
+              <ArrowDown className='size-4' />
+            </button>
+          </ThreadPrimitive.ScrollToBottom>
         </ThreadPrimitive.Root>
       </ThreadErrorBoundary>
     </ChatAgentContext.Provider>
@@ -1164,23 +1207,29 @@ function InterruptPrompt({
     <div
       role='group'
       aria-labelledby={questionId}
-      className='max-w-[85%] rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm'
+      className='max-w-[72ch] rounded-2xl border border-signal/35 bg-signal/8 p-3.5 text-sm'
     >
-      <p id={questionId} className='font-medium'>
-        {interrupt.message || 'The workflow needs your input.'}
-      </p>
-      <div className='mt-2 flex items-end gap-2'>
+      <div className='flex items-center gap-2.5'>
+        <Signal state='waiting' />
+        <p id={questionId} className='min-w-0 font-medium'>
+          {interrupt.message || 'The workflow needs your input.'}
+        </p>
+      </div>
+      <div className='mt-3 flex items-end gap-2'>
         <Textarea
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           onKeyDown={(e) => {
+            // Enter also confirms what an input method composes. Safari
+            // reports that one as no longer composing, with keyCode 229.
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               if (answer.trim() !== '') onResolve(answer.trim())
             }
           }}
           rows={1}
-          className='min-h-0 resize-none text-sm'
+          className='min-h-0 resize-none bg-background text-sm'
           placeholder='Type your answer…'
         />
         <Button
@@ -1202,7 +1251,7 @@ function SharedStatePanel() {
   if (state === undefined) return null
 
   return (
-    <div className='border-t border-border/60 px-4 py-2'>
+    <div className={cn(dialBackdrop, 'px-4 pb-2')}>
       <div className='mx-auto max-w-3xl'>
         <button
           type='button'
@@ -1233,7 +1282,7 @@ function SharedStatePanel() {
 // ordinary send, so the message goes out as a plain message instead, and the
 // server takes its text as the answer to its earliest open question
 // (ADR-0002), its images going with it. A hint says so. While a run goes on,
-// Stop takes Send's place. While the page waits out a run, the composer is
+// the line under the message says so and Stop takes Send's place. While the page waits out a run, the composer is
 // disabled, images included.
 function ComposerArea({
   agent,
@@ -1289,54 +1338,69 @@ function ComposerArea({
     )
   }
 
+  const overridable = supportsChatModelOverride(agent)
+  const idle = overridable ? '' : (agent?.name ?? '')
   return (
-    <div className='border-t border-border/60 px-4 py-3'>
-      {supportsChatModelOverride(agent) && (
-        <div className='mx-auto mb-2 max-w-3xl'>
-          <ChatModelSelector
-            value={modelOverride}
-            disabled={disabled || running}
-            onChange={(value) => {
-              httpAgent.setModelOverride(value)
-              setModelOverride(value)
-            }}
-          />
-        </div>
-      )}
-      {answering && (
-        <p
-          id={hintId}
-          className='mx-auto mb-2 flex max-w-3xl items-center gap-1.5 text-xs text-muted-foreground'
+    <div className='px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+      <div className='mx-auto max-w-3xl'>
+        <ComposerPrimitive.Root
+          data-composer
+          onSubmit={sendAsAnswer}
+          className={COMPOSER_CARD}
         >
-          <Reply className='size-3.5' />
-          Sending answers the earliest open question.
-        </p>
-      )}
-      <ComposerImages className='mx-auto mb-3 max-w-3xl' />
-      <ComposerPrimitive.Root
-        onSubmit={sendAsAnswer}
-        className='mx-auto flex max-w-3xl items-end gap-2'
-      >
-        <AttachImagesButton className='size-9' disabled={disabled} />
-        <ComposerPrimitive.Input
-          autoFocus
-          placeholder='Message the agent…'
-          aria-describedby={answering ? hintId : undefined}
-          rows={2}
-          className='min-h-0 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring'
-        />
-        <AuiIf condition={(s) => s.thread.isRunning}>
-          <StopButton onStop={onStop} />
-        </AuiIf>
-        <AuiIf condition={(s) => !s.thread.isRunning}>
-          <ComposerPrimitive.Send asChild onClick={sendAsAnswer}>
-            <Button size='icon' aria-label='Send'>
-              <Send className='size-4' />
-            </Button>
-          </ComposerPrimitive.Send>
-        </AuiIf>
-      </ComposerPrimitive.Root>
-      <ChatDisclaimer className='mx-auto max-w-3xl' />
+          {answering && (
+            <p
+              id={hintId}
+              className='flex items-center gap-1.5 px-4 pt-3 text-xs text-muted-foreground'
+            >
+              <Reply className='size-3.5' />
+              Sending answers the earliest open question.
+            </p>
+          )}
+          <ComposerImages className='gap-2 px-4 pt-4' />
+          <ComposerPrimitive.Input
+            autoFocus
+            placeholder='Message the agent…'
+            aria-describedby={answering ? hintId : undefined}
+            rows={1}
+            className={cn(dialBackdrop, COMPOSER_INPUT)}
+          />
+          <ComposerFooter
+            signal={running ? 'running' : answering ? 'waiting' : 'idle'}
+            tools={<AttachImagesButton disabled={disabled} />}
+            action={
+              <>
+                <AuiIf condition={(s) => s.thread.isRunning}>
+                  <StopButton onStop={onStop} />
+                </AuiIf>
+                <AuiIf condition={(s) => !s.thread.isRunning}>
+                  <ComposerPrimitive.Send asChild onClick={sendAsAnswer}>
+                    <ComposerAction primary aria-label='Send'>
+                      <CornerDownLeft className='size-4' />
+                    </ComposerAction>
+                  </ComposerPrimitive.Send>
+                </AuiIf>
+              </>
+            }
+          >
+            <MorphText
+              text={running ? 'Running…' : idle}
+              className='shrink-0 text-[0.8rem] text-muted-foreground'
+            />
+            {overridable && (
+              <ChatModelSelector
+                value={modelOverride}
+                disabled={disabled || running}
+                onChange={(value) => {
+                  httpAgent.setModelOverride(value)
+                  setModelOverride(value)
+                }}
+              />
+            )}
+          </ComposerFooter>
+        </ComposerPrimitive.Root>
+        <ChatDisclaimer />
+      </div>
     </div>
   )
 }
@@ -1353,10 +1417,7 @@ function StopButton({ onStop }: { onStop: () => Promise<void> }) {
     )
   )
   return (
-    <Button
-      type='button'
-      variant='outline'
-      size='icon'
+    <ComposerAction
       aria-label='Stop'
       disabled={stopping || !canCancel}
       onClick={() => {
@@ -1366,7 +1427,8 @@ function StopButton({ onStop }: { onStop: () => Promise<void> }) {
           .finally(() => setStopping(false))
       }}
     >
-      <Square className='size-4' />
-    </Button>
+      <Square className='size-3 fill-current' />
+      Stop
+    </ComposerAction>
   )
 }

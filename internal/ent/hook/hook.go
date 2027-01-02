@@ -33,18 +33,6 @@ func (f AgentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentMutation", m)
 }
 
-// The AgentContentSnapshotFunc type is an adapter to allow the use of ordinary
-// function as AgentContentSnapshot mutator.
-type AgentContentSnapshotFunc func(context.Context, *ent.AgentContentSnapshotMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f AgentContentSnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.AgentContentSnapshotMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentContentSnapshotMutation", m)
-}
-
 // The AgentFileFunc type is an adapter to allow the use of ordinary
 // function as AgentFile mutator.
 type AgentFileFunc func(context.Context, *ent.AgentFileMutation) (ent.Value, error)
@@ -417,30 +405,6 @@ func (f QuotaLimitFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QuotaLimitMutation", m)
 }
 
-// The RepoCacheFileFunc type is an adapter to allow the use of ordinary
-// function as RepoCacheFile mutator.
-type RepoCacheFileFunc func(context.Context, *ent.RepoCacheFileMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f RepoCacheFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.RepoCacheFileMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RepoCacheFileMutation", m)
-}
-
-// The RepoCacheSnapshotFunc type is an adapter to allow the use of ordinary
-// function as RepoCacheSnapshot mutator.
-type RepoCacheSnapshotFunc func(context.Context, *ent.RepoCacheSnapshotMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f RepoCacheSnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.RepoCacheSnapshotMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RepoCacheSnapshotMutation", m)
-}
-
 // The SessionFunc type is an adapter to allow the use of ordinary
 // function as Session mutator.
 type SessionFunc func(context.Context, *ent.SessionMutation) (ent.Value, error)
@@ -679,18 +643,6 @@ func (f WorkspaceMemoryConfigFunc) Mutate(ctx context.Context, m ent.Mutation) (
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkspaceMemoryConfigMutation", m)
-}
-
-// The WorkspaceRepoBindingFunc type is an adapter to allow the use of ordinary
-// function as WorkspaceRepoBinding mutator.
-type WorkspaceRepoBindingFunc func(context.Context, *ent.WorkspaceRepoBindingMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WorkspaceRepoBindingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WorkspaceRepoBindingMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WorkspaceRepoBindingMutation", m)
 }
 
 // Condition is a hook condition function.

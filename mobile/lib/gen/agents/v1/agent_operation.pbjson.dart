@@ -20,19 +20,25 @@ const AgentOperationType$json = {
   '1': 'AgentOperationType',
   '2': [
     {'1': 'AGENT_OPERATION_TYPE_UNSPECIFIED', '2': 0},
-    {'1': 'AGENT_OPERATION_TYPE_CREATE', '2': 1},
-    {'1': 'AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION', '2': 2},
     {'1': 'AGENT_OPERATION_TYPE_DELETE', '2': 3},
     {'1': 'AGENT_OPERATION_TYPE_RESTORE', '2': 4},
+  ],
+  '4': [
+    {'1': 1, '2': 1},
+    {'1': 2, '2': 2},
+  ],
+  '5': [
+    'AGENT_OPERATION_TYPE_CREATE',
+    'AGENT_OPERATION_TYPE_UPDATE_CONFIGURATION'
   ],
 };
 
 /// Descriptor for `AgentOperationType`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List agentOperationTypeDescriptor = $convert.base64Decode(
     'ChJBZ2VudE9wZXJhdGlvblR5cGUSJAogQUdFTlRfT1BFUkFUSU9OX1RZUEVfVU5TUEVDSUZJRU'
-    'QQABIfChtBR0VOVF9PUEVSQVRJT05fVFlQRV9DUkVBVEUQARItCilBR0VOVF9PUEVSQVRJT05f'
-    'VFlQRV9VUERBVEVfQ09ORklHVVJBVElPThACEh8KG0FHRU5UX09QRVJBVElPTl9UWVBFX0RFTE'
-    'VURRADEiAKHEFHRU5UX09QRVJBVElPTl9UWVBFX1JFU1RPUkUQBA==');
+    'QQABIfChtBR0VOVF9PUEVSQVRJT05fVFlQRV9ERUxFVEUQAxIgChxBR0VOVF9PUEVSQVRJT05f'
+    'VFlQRV9SRVNUT1JFEAQiBAgBEAEiBAgCEAIqG0FHRU5UX09QRVJBVElPTl9UWVBFX0NSRUFURS'
+    'opQUdFTlRfT1BFUkFUSU9OX1RZUEVfVVBEQVRFX0NPTkZJR1VSQVRJT04=');
 
 @$core.Deprecated('Use agentOperationStatusDescriptor instead')
 const AgentOperationStatus$json = {
@@ -58,25 +64,31 @@ const AgentOperationStepKind$json = {
   '1': 'AgentOperationStepKind',
   '2': [
     {'1': 'AGENT_OPERATION_STEP_KIND_UNSPECIFIED', '2': 0},
-    {'1': 'AGENT_OPERATION_STEP_KIND_DB_PROVISION', '2': 1},
-    {'1': 'AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT', '2': 2},
-    {'1': 'AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH', '2': 3},
-    {'1': 'AGENT_OPERATION_STEP_KIND_ACTIVATE', '2': 4},
     {'1': 'AGENT_OPERATION_STEP_KIND_TOMBSTONE', '2': 5},
     {'1': 'AGENT_OPERATION_STEP_KIND_RESTORE_DB', '2': 6},
-    {'1': 'AGENT_OPERATION_STEP_KIND_DB_PATCH', '2': 7},
+  ],
+  '4': [
+    {'1': 1, '2': 4},
+    {'1': 7, '2': 7},
+  ],
+  '5': [
+    'AGENT_OPERATION_STEP_KIND_DB_PROVISION',
+    'AGENT_OPERATION_STEP_KIND_CONTENT_COMMIT',
+    'AGENT_OPERATION_STEP_KIND_SYNC_PUBLISH',
+    'AGENT_OPERATION_STEP_KIND_ACTIVATE',
+    'AGENT_OPERATION_STEP_KIND_DB_PATCH'
   ],
 };
 
 /// Descriptor for `AgentOperationStepKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List agentOperationStepKindDescriptor = $convert.base64Decode(
     'ChZBZ2VudE9wZXJhdGlvblN0ZXBLaW5kEikKJUFHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfVU'
-    '5TUEVDSUZJRUQQABIqCiZBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX0RCX1BST1ZJU0lPThAB'
-    'EiwKKEFHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfQ09OVEVOVF9DT01NSVQQAhIqCiZBR0VOVF'
-    '9PUEVSQVRJT05fU1RFUF9LSU5EX1NZTkNfUFVCTElTSBADEiYKIkFHRU5UX09QRVJBVElPTl9T'
-    'VEVQX0tJTkRfQUNUSVZBVEUQBBInCiNBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX1RPTUJTVE'
-    '9ORRAFEigKJEFHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfUkVTVE9SRV9EQhAGEiYKIkFHRU5U'
-    'X09QRVJBVElPTl9TVEVQX0tJTkRfREJfUEFUQ0gQBw==');
+    '5TUEVDSUZJRUQQABInCiNBR0VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX1RPTUJTVE9ORRAFEigK'
+    'JEFHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfUkVTVE9SRV9EQhAGIgQIARAEIgQIBxAHKiZBR0'
+    'VOVF9PUEVSQVRJT05fU1RFUF9LSU5EX0RCX1BST1ZJU0lPTiooQUdFTlRfT1BFUkFUSU9OX1NU'
+    'RVBfS0lORF9DT05URU5UX0NPTU1JVComQUdFTlRfT1BFUkFUSU9OX1NURVBfS0lORF9TWU5DX1'
+    'BVQkxJU0gqIkFHRU5UX09QRVJBVElPTl9TVEVQX0tJTkRfQUNUSVZBVEUqIkFHRU5UX09QRVJB'
+    'VElPTl9TVEVQX0tJTkRfREJfUEFUQ0g=');
 
 @$core.Deprecated('Use agentOperationStepStatusDescriptor instead')
 const AgentOperationStepStatus$json = {
@@ -132,15 +144,6 @@ const AgentOperation$json = {
     },
     {'1': 'error', '3': 8, '4': 1, '5': 9, '10': 'error'},
     {'1': 'request_json', '3': 9, '4': 1, '5': 9, '10': 'requestJson'},
-    {'1': 'base_commit_sha', '3': 10, '4': 1, '5': 9, '10': 'baseCommitSha'},
-    {
-      '1': 'expected_agent_version',
-      '3': 11,
-      '4': 1,
-      '5': 3,
-      '10': 'expectedAgentVersion'
-    },
-    {'1': 'committed_sha', '3': 12, '4': 1, '5': 9, '10': 'committedSha'},
     {
       '1': 'created_at',
       '3': 30,
@@ -159,6 +162,10 @@ const AgentOperation$json = {
     },
     {'1': 'workspace_id', '3': 100, '4': 1, '5': 9, '10': 'workspaceId'},
   ],
+  '9': [
+    {'1': 10, '2': 13},
+  ],
+  '10': ['base_commit_sha', 'expected_agent_version', 'committed_sha'],
 };
 
 /// Descriptor for `AgentOperation`. Decode as a `google.protobuf.DescriptorProto`.
@@ -169,12 +176,11 @@ final $typed_data.Uint8List agentOperationDescriptor = $convert.base64Decode(
     '52MS5BZ2VudE9wZXJhdGlvblN0YXR1c1IGc3RhdHVzEiMKDWF0dGVtcHRfY291bnQYBiABKAVS'
     'DGF0dGVtcHRDb3VudBIzCgVzdGVwcxgHIAMoCzIdLmFnZW50cy52MS5BZ2VudE9wZXJhdGlvbl'
     'N0ZXBSBXN0ZXBzEhQKBWVycm9yGAggASgJUgVlcnJvchIhCgxyZXF1ZXN0X2pzb24YCSABKAlS'
-    'C3JlcXVlc3RKc29uEiYKD2Jhc2VfY29tbWl0X3NoYRgKIAEoCVINYmFzZUNvbW1pdFNoYRI0Ch'
-    'ZleHBlY3RlZF9hZ2VudF92ZXJzaW9uGAsgASgDUhRleHBlY3RlZEFnZW50VmVyc2lvbhIjCg1j'
-    'b21taXR0ZWRfc2hhGAwgASgJUgxjb21taXR0ZWRTaGESOQoKY3JlYXRlZF9hdBgeIAEoCzIaLm'
-    'dvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0ZWRBdBI5Cgp1cGRhdGVkX2F0GB8gASgL'
-    'MhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJdXBkYXRlZEF0EiEKDHdvcmtzcGFjZV9pZB'
-    'hkIAEoCVILd29ya3NwYWNlSWQ=');
+    'C3JlcXVlc3RKc29uEjkKCmNyZWF0ZWRfYXQYHiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZX'
+    'N0YW1wUgljcmVhdGVkQXQSOQoKdXBkYXRlZF9hdBgfIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5U'
+    'aW1lc3RhbXBSCXVwZGF0ZWRBdBIhCgx3b3Jrc3BhY2VfaWQYZCABKAlSC3dvcmtzcGFjZUlkSg'
+    'QIChANUg9iYXNlX2NvbW1pdF9zaGFSFmV4cGVjdGVkX2FnZW50X3ZlcnNpb25SDWNvbW1pdHRl'
+    'ZF9zaGE=');
 
 @$core.Deprecated('Use agentOperationStepDescriptor instead')
 const AgentOperationStep$json = {

@@ -114,16 +114,6 @@ const LIFECYCLE_BADGES: Record<
     className:
       'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
   },
-  AGENT_LIFECYCLE_STATUS_PROVISIONING: {
-    label: 'Provisioning',
-    icon: LoaderCircle,
-    className: 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  },
-  AGENT_LIFECYCLE_STATUS_ERROR: {
-    label: 'Needs attention',
-    icon: CircleAlert,
-    className: 'border-destructive/35 bg-destructive/10 text-destructive',
-  },
   AGENT_LIFECYCLE_STATUS_DELETING: {
     label: 'Deleting',
     icon: LoaderCircle,
@@ -145,9 +135,7 @@ function LifecycleBadge({ agent }: { agent: Agent }) {
     agent.lifecycle_status ?? 'AGENT_LIFECYCLE_STATUS_UNSPECIFIED'
   const config = LIFECYCLE_BADGES[lifecycle]
   const Icon = config.icon
-  const isTransitioning =
-    lifecycle === 'AGENT_LIFECYCLE_STATUS_PROVISIONING' ||
-    lifecycle === 'AGENT_LIFECYCLE_STATUS_DELETING'
+  const isTransitioning = lifecycle === 'AGENT_LIFECYCLE_STATUS_DELETING'
   return (
     <Badge variant='outline' className={config.className}>
       <Icon
@@ -188,8 +176,6 @@ function AgentCard({
   const lastRun = timeAgo(runtime?.last_run_at)
   const runnable = isRunnable(agent)
   const deleted = agent.lifecycle_status === 'AGENT_LIFECYCLE_STATUS_DELETED'
-  const canDelete =
-    runnable || agent.lifecycle_status === 'AGENT_LIFECYCLE_STATUS_ERROR'
 
   return (
     <div className='group relative flex flex-col rounded-lg border border-transparent bg-card p-4 shadow-card transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-ring/40 hover:shadow-card-hover'>
@@ -242,8 +228,8 @@ function AgentCard({
                 </Link>
               </DropdownMenuItem>
             )}
-            {canDelete && <DropdownMenuSeparator />}
-            {canDelete && (
+            {runnable && <DropdownMenuSeparator />}
+            {runnable && (
               <DropdownMenuItem variant='destructive' onClick={onDelete}>
                 <Trash2 /> Delete
               </DropdownMenuItem>

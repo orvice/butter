@@ -3,7 +3,6 @@
 package ent
 
 import (
-	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
 	"go.orx.me/apps/butter/internal/ent/agentfileversion"
 	"go.orx.me/apps/butter/internal/ent/agentoperation"
 	"go.orx.me/apps/butter/internal/ent/apitoken"
@@ -28,7 +27,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspace"
 	"go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
-	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 	"go.orx.me/apps/butter/internal/ent/workstationconnection"
 )
 
@@ -42,16 +40,6 @@ func init() {
 	apitokenDescRevoked := apitokenFields[8].Descriptor()
 	// apitoken.DefaultRevoked holds the default value on creation for the revoked field.
 	apitoken.DefaultRevoked = apitokenDescRevoked.Default.(bool)
-	agentcontentsnapshotFields := schema.AgentContentSnapshot{}.Fields()
-	_ = agentcontentsnapshotFields
-	// agentcontentsnapshotDescWorkspaceID is the schema descriptor for workspace_id field.
-	agentcontentsnapshotDescWorkspaceID := agentcontentsnapshotFields[0].Descriptor()
-	// agentcontentsnapshot.WorkspaceIDValidator is a validator for the "workspace_id" field. It is called by the builders before save.
-	agentcontentsnapshot.WorkspaceIDValidator = agentcontentsnapshotDescWorkspaceID.Validators[0].(func(string) error)
-	// agentcontentsnapshotDescCommitSha is the schema descriptor for commit_sha field.
-	agentcontentsnapshotDescCommitSha := agentcontentsnapshotFields[1].Descriptor()
-	// agentcontentsnapshot.CommitShaValidator is a validator for the "commit_sha" field. It is called by the builders before save.
-	agentcontentsnapshot.CommitShaValidator = agentcontentsnapshotDescCommitSha.Validators[0].(func(string) error)
 	agentfileversionFields := schema.AgentFileVersion{}.Fields()
 	_ = agentfileversionFields
 	// agentfileversionDescDropped is the schema descriptor for dropped field.
@@ -270,14 +258,4 @@ func init() {
 	workspacememoryconfigDescCredentialKeyID := workspacememoryconfigFields[6].Descriptor()
 	// workspacememoryconfig.DefaultCredentialKeyID holds the default value on creation for the credential_key_id field.
 	workspacememoryconfig.DefaultCredentialKeyID = workspacememoryconfigDescCredentialKeyID.Default.(string)
-	workspacerepobindingFields := schema.WorkspaceRepoBinding{}.Fields()
-	_ = workspacerepobindingFields
-	// workspacerepobindingDescCredential is the schema descriptor for credential field.
-	workspacerepobindingDescCredential := workspacerepobindingFields[2].Descriptor()
-	// workspacerepobinding.DefaultCredential holds the default value on creation for the credential field.
-	workspacerepobinding.DefaultCredential = workspacerepobindingDescCredential.Default.(string)
-	// workspacerepobindingDescWebhookSecret is the schema descriptor for webhook_secret field.
-	workspacerepobindingDescWebhookSecret := workspacerepobindingFields[4].Descriptor()
-	// workspacerepobinding.DefaultWebhookSecret holds the default value on creation for the webhook_secret field.
-	workspacerepobinding.DefaultWebhookSecret = workspacerepobindingDescWebhookSecret.Default.(string)
 }

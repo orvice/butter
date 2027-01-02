@@ -103,27 +103,24 @@ Limits: key rotation policies and a live connection test do not exist in this ti
 | Ordered independent child references / labels / metadata / API exposure | child_agent_ids, map rows, interface switches | Structured rows, ID picker, reorder/remove controls | widget and real contract relationship validation |
 | Associate/remove existing Skills | SkillService.ListSkills + AgentConfig.skills | Agent editor checkboxes (no Skill CRUD/content/resource management) | widget and real contract catalog/round-trip tests |
 
-Unbound Agent configuration writes are available to Workspace members under the existing backend rules. The App does not invent an owner-only restriction. The immutable ID is the only lookup/reference key; the display name is never resolved. Runtime name is supplied on create and server-controlled thereafter. Existing type is retained by this editor (type selection is offered on create); changing existing type stays with Web to avoid discarding future type-specific fields. Blocked lifecycle states, unknown types, historical embedded-child configurations and a Pi/Cursor leaf that holds children or Butter-side behavior fields (the server refuses them on write, so a record that has them is legacy) are read-only (composite saves would discard embedded children). Pi and Cursor leaves and ButterBoxes were added by #453 (next section). Tombstone, restore, purge, Git content and lifecycle operations are #459 (next section).
+Agent configuration writes are available to Workspace members under the existing backend rules. The App does not invent an owner-only restriction. The immutable ID is the only lookup/reference key; the display name is never resolved. Runtime name is supplied on create and server-controlled thereafter. Existing type is retained by this editor (type selection is offered on create); changing existing type stays with Web to avoid discarding future type-specific fields. Blocked lifecycle states, unknown types, historical embedded-child configurations and a Pi/Cursor leaf that holds children or Butter-side behavior fields (the server refuses them on write, so a record that has them is legacy) are read-only (composite saves would discard embedded children). Pi and Cursor leaves and ButterBoxes were added by #453 (next section). Tombstone, restore and lifecycle operations are #459 (next section).
 
-## Agent Content and lifecycle (#459)
+## Agent lifecycle (#459)
 
 | Web operation | API | App entry | Tests |
 | --- | --- | --- | --- |
-| Tombstone Agent (soft delete) | `DeleteAgent` | Agent detail → Tombstone (confirms ID; distinct from purge) | `agent_lifecycle_controller_test`, `agent_lifecycle_contract_test`, `agent_lifecycle_widget_test` |
-| Restore tombstoned Agent | `RestoreAgent` (owner/admin when Git-bound) | Agent detail → Restore | same |
-| Purge Git content files | `PurgeAgentContent` (owner/admin) | Agent detail → Purge Git content | same + reference-blocked delete in `agent_lifecycle_contract_test` |
+| Tombstone Agent (soft delete) | `DeleteAgent` | Agent detail → Tombstone (confirms ID) | `agent_lifecycle_controller_test`, `agent_lifecycle_contract_test`, `agent_lifecycle_widget_test` |
+| Restore tombstoned Agent | `RestoreAgent` (owner/admin) | Agent detail → Restore | same |
 | List / view lifecycle operations | `ListAgentOperations`, `GetAgentOperation` | Agents → Agent operations | same |
-| Retry failed lifecycle Saga | `RetryAgentOperation` (not Invocations or chat runs) | Operation detail → Retry | same |
-| Edit / commit Git Agent Content | `CommitAgentContent`, `RollbackAgentContent` | Agent detail → Edit Git content | `agent_content_draft_test`, `agent_lifecycle_contract_test` |
-| Composite save with version CAS | `UpdateAgentConfiguration` (existing Agent editor when Git-owned) | Edit Agent → Save | existing `agent_contract_test` |
+| Retry failed lifecycle operation | `RetryAgentOperation` (not Invocations or chat runs) | Operation detail → Retry | same |
 
-Tombstone keeps the Agent ID and Git files until an owner purges content. Writes are never auto-retried; ambiguous outcomes stay unconfirmed until a reload reconciles. Validation errors from commits are shown and require reload — no force overwrite. `tool/contractserver/agent_lifecycle_runtime_test.go` covers delete + operation list on production handlers; Dart contract tests tombstone, restore and list on the `daemon` workspace (owner, no Git binding — restore on `alpha` needs owner/admin and Git-bound workspaces need a working remote).
+Tombstone keeps the Agent ID. Writes are never auto-retried; ambiguous outcomes stay unconfirmed until a reload reconciles. `tool/contractserver/agent_lifecycle_runtime_test.go` covers delete + operation list on production handlers; Dart contract tests tombstone, restore and list on the `daemon` workspace (owner — restore on `alpha` needs owner/admin).
 
 Model choices include every configured provider's alias (model ID when no alias is set), keep custom/current values, and never cache or display provider keys. Child choices load every Agent page; choosing an ID does not embed or modify that resource. The server enforces existence, Workspace scope, cycles and single-parent ownership. Existing unavailable references remain visible and can be removed, not silently dropped.
 
 **Advanced fields.** Input/output schema text is validated as JSON on edit; it is stored configuration, not a claim of runtime structured-output support. Labels and metadata have separate key/value rows, not a whole-Agent JSON editor. ContextGuard's Threshold has only an Agent Context Override in input tokens (0 inherits Model Context Capacity); Sliding Window has only its content-entry limit (0 defaults to 20). Neither sets maximum output tokens. Switching a known strategy clears the other strategy's field; leaving it unchanged preserves the message including unknown fields. Known backend ContextGuard errors have specific safe explanations; arbitrary server payloads are not echoed. Existing Skills are selectable/removable by name from the read-only Workspace catalog; missing previously selected names remain until deliberately removed. Unedited MCP/Remote/files/Memory/Card Policy/runtime associations remain intact for their separate tickets.
 
-**Git boundary.** Every explicit save first reads GetWorkspaceRepoBinding; an unavailable read never falls back to a DB-only write. Create includes initial Agent Content. An update uses UpdateAgentConfiguration only once the binding has an Active Revision (`active_commit_sha`), matching backend Git ownership. Bound-but-not-onboarded content remains database-owned and editable by members through UpdateAgent. Git-owned updates carry the original int64 version, the active SHA and only changed description/prompt/global-prompt file actions (empty means DELETE). A response that silently ignores DB-path content changes is treated as unconfirmed, not success. CAS conflicts ask for a reload, never force overwrite. Unbound UpdateAgent does not accept a client-observed version, so the App does not promise stale-editor CAS there. Production-service Dart tests cover unbound CRUD, bound-but-not-onboarded member edits, read-only Skill catalogs and real validators at root and `/butter`; bound routing/version/path mapping is tested at the controllable HTTP boundary. A real Git-bound deployment and operation-recovery/device acceptance are **not** established by these tests.
+**Stale edits.** `UpdateAgent` does not accept a client-observed version, so the App does not promise that a save over a newer one is refused. Production-service Dart tests cover CRUD, member edits, read-only Skill catalogs and real validators at root and `/butter`.
 
 Drafts live only in memory, warn before leaving, and unmount when the server/account/Workspace changes. All fields stay mounted in a scrolling form so off-screen errors cannot bypass validation. Background closes requests; foreground only reads. Ambiguous writes remain explicitly unconfirmed, are never replayed, and the draft refuses another Save until the user leaves and explicitly reloads the Agent. The detail reload reconciles the notice; foreground reads alone do not dismiss it. A phone-sized 2× system-text test covers the large form, not physical-device accessibility acceptance.
 
@@ -386,24 +383,6 @@ On a new Agent the draft keeps what was chosen if the type is switched back, but
 **Honest lists.** Each association list loads on its own. A refused or failed list (permission denied, unavailable) never blocks editing: the current selection stays, the editor says why nothing can be added, and server text is never shown. A selected reference missing from a loaded list stays selected and flagged until removed. A save refused because a reference no longer resolves (the server rebuilds the runtime and rolls the save back, answering `internal`) reads *Nothing was saved: an MCP server / a Remote Agent this Agent references no longer exists*; it is not retried.
 
 **Evidence and its limits.** `tool/contractserver/files.go` serves the production `AgentFileService` (in-memory repositories) and wires the production runner with the file store, the Skill repository and the MCP and Remote Agent registries; `go test ./mobile/tool/contractserver` (`files_runtime_test.go`) exercises the service semantics and real runner turns, and `files_contract_test` (root and `/butter`) saves an Agent from the App, reads it back, then runs it through the production AG-UI route: the mount's tool reads the stored content, a `READ` mount refuses a write and leaves the space unchanged, the saved MCP server's tool runs, the Skill is listed, and raising the permission and saving lets the next run write (a new version) but not delete. The **doubles** are the scripted OpenAI-compatible model (`tools?` and `tool:<name> <json>` commands) and the in-process MCP server; storage is in memory, not S3 or Mongo, and no real model provider or device was involved. Dart widget tests use a controllable HTTP boundary (`test/support/file_server.dart`) for late, refused and lost replies.
-
-## Git repository binding (#458)
-
-| Web operation | API | App entry | Tests |
-| --- | --- | --- | --- |
-| List Git hosts (read only) | `GitHostService` List/Get | Binding form host picker | `repo_binding_contract_test` |
-| View binding, overlaps | `GetWorkspaceRepoBinding` | Git repository page | `repo_binding_controller_test`, contract |
-| Save binding config | `PutWorkspaceRepoBinding` | Save binding | `repo_binding_draft_test`, contract |
-| PAT keep / replace | `SetWorkspaceRepoBindingCredential` (write-only) | Token dialog; changing Git host clears on save | contract |
-| Validate | `ValidateWorkspaceRepoBinding` | Validate connection | contract |
-| Onboard EXPORT / IMPORT | `OnboardWorkspaceRepository` | Activate Agent Content (confirmed) | contract |
-| Sync / publish / webhook / baseline | Sync, Publish, ConfigureWebhookSecret, AcceptRepositoryBaseline | Operations card | contract |
-| Browse cached tree | `ListRepositoryEntries`, `GetRepositoryFile` | Cached repository tree | contract |
-| Safe detach | `DeleteWorkspaceRepoBinding` + recovery | Remove binding (materialize or keep DB) | contract |
-
-Members read; owner/admin (or global admin) write. The phone never calls Git providers: every operation goes through Butter, which holds the encrypted PAT. [RepoBindingController](lib/features/repo_binding/repo_binding_controller.dart) exposes `agentContentGitOwned` and `hasActiveRevision` for Agent Content (#459). Writes are never auto-retried; ambiguous outcomes stay unconfirmed until a later read reconciles them.
-
-Evidence: `mobile/tool/contractserver/repo_binding.go` serves production `WorkspaceRepoBindingService` and read-only `GitHostService` with an in-memory fake git provider (`repo_binding_fake.go`). Not a real Git host, Mongo, or device run.
 
 ## Workspace memory and Agent policy (#457)
 

@@ -13,7 +13,6 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"go.orx.me/apps/butter/internal/ent/agent"
-	"go.orx.me/apps/butter/internal/ent/agentcontentsnapshot"
 	"go.orx.me/apps/butter/internal/ent/agentfile"
 	"go.orx.me/apps/butter/internal/ent/agentfilespace"
 	"go.orx.me/apps/butter/internal/ent/agentfileversion"
@@ -46,8 +45,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/ent/purgedagentid"
 	"go.orx.me/apps/butter/internal/ent/quotalimit"
-	"go.orx.me/apps/butter/internal/ent/repocachefile"
-	"go.orx.me/apps/butter/internal/ent/repocachesnapshot"
 	"go.orx.me/apps/butter/internal/ent/session"
 	"go.orx.me/apps/butter/internal/ent/sessionblob"
 	"go.orx.me/apps/butter/internal/ent/sessionevent"
@@ -61,7 +58,6 @@ import (
 	"go.orx.me/apps/butter/internal/ent/workspacedeletion"
 	"go.orx.me/apps/butter/internal/ent/workspacemember"
 	"go.orx.me/apps/butter/internal/ent/workspacememoryconfig"
-	"go.orx.me/apps/butter/internal/ent/workspacerepobinding"
 	"go.orx.me/apps/butter/internal/ent/workstationaccount"
 	"go.orx.me/apps/butter/internal/ent/workstationbudget"
 	"go.orx.me/apps/butter/internal/ent/workstationconnection"
@@ -131,7 +127,6 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			apitoken.Table:                 apitoken.ValidColumn,
 			agent.Table:                    agent.ValidColumn,
-			agentcontentsnapshot.Table:     agentcontentsnapshot.ValidColumn,
 			agentfile.Table:                agentfile.ValidColumn,
 			agentfilespace.Table:           agentfilespace.ValidColumn,
 			agentfileversion.Table:         agentfileversion.ValidColumn,
@@ -163,8 +158,6 @@ func checkColumn(t, c string) error {
 			platformsetting.Table:          platformsetting.ValidColumn,
 			purgedagentid.Table:            purgedagentid.ValidColumn,
 			quotalimit.Table:               quotalimit.ValidColumn,
-			repocachefile.Table:            repocachefile.ValidColumn,
-			repocachesnapshot.Table:        repocachesnapshot.ValidColumn,
 			session.Table:                  session.ValidColumn,
 			sessionblob.Table:              sessionblob.ValidColumn,
 			sessionevent.Table:             sessionevent.ValidColumn,
@@ -185,7 +178,6 @@ func checkColumn(t, c string) error {
 			workspacedeletion.Table:        workspacedeletion.ValidColumn,
 			workspacemember.Table:          workspacemember.ValidColumn,
 			workspacememoryconfig.Table:    workspacememoryconfig.ValidColumn,
-			workspacerepobinding.Table:     workspacerepobinding.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

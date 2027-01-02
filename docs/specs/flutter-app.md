@@ -56,7 +56,7 @@
 | 概览 | 数量、健康、活动流、Automation 运行时序；不得把全局汇总错误标为当前 Workspace 数据 | DashboardService |
 | 聊天与 thread | Agent 选择、文本/图片、历史、标题、重命名、删除、Detached Run、重连、Stop、失败输入恢复 | AG-UI、SessionService；见 §5 |
 | Agent | 七种类型的创建/编辑；子 Agent 引用、模型、指令、MCP、Skills、文件挂载、Memory、Card Policy、ContextGuard、API 暴露设置等适用字段；状态与调用记录 | AgentService、agent.proto |
-| Agent 生命周期与内容 | 与 Web 当前入口对等的 tombstone/恢复、operation 查询与重试、Git 内容编辑及冲突提示；删除与 purge 不混同 | AgentService、WorkspaceRepoBindingService；ADR-0006/0007 |
+| Agent 生命周期 | 与 Web 当前入口对等的 tombstone/恢复、operation 查询与重试 | AgentService；ADR-0006 |
 | Workflow 编辑 | 图查看 + 结构化节点/边编辑（已确认，无需拖拽画布）；Router/default route、Join、Parallel Worker、重试与超时、Human Input Form 字段和选项；验证错误 | WorkflowConfig；ADR-0001/0002/0014 |
 | Model Provider | CRUD、模型与别名、连接参数、Model Context Capacity；遵循当前后端凭证处理，不自行改变 API | ModelProviderService |
 | MCP | Workspace server CRUD、transport、工具白名单、探活、工具列表、OAuth 授权/断开、安装全局预设 | MCPServerService、GlobalMCPServerService |
@@ -69,12 +69,11 @@
 | Telegram | Channel 创建、同 Bot token 轮换、收发状态与预检、Webhook/Long Polling；Destination 精确地址、路由与交互策略、测试发送；processing 列表/详情与仅补发 | Telegram 四组服务；ADR-0008/0009 |
 | Linear | App CRUD、secret 更新、准入名单、运行时限、Installation 安装/查看/移除、入站开关、processing 列表/详情与仅补发 | Linear 三组服务；ADR-0015 |
 | Memory | Workspace 连接配置、测试、警告；Workspace/Agent Memory 列表、搜索、授权删除、截断提示；principal 按权限展示 | WorkspaceMemoryConfigService、WorkspaceMemoryService |
-| Git Repository Binding | Git Host 选择、绑定配置、PAT 管理、验证、导入/导出 onboarding、状态/同步/发布、当前 Web 内容操作、安全 detach 与恢复选项 | WorkspaceRepoBindingService；ADR-0005/0007 |
 | Token | API token 列表、创建、一次性 secret 展示、撤销；worker token 与普通 API token 不混用 | APITokenService、DaemonService |
 | Daemon 与 Operations | runtime CRUD、token 签发、在线 daemon/任务、任务取消与诊断；Invocation 查看和授权 Stop/取消；实际取消能力由入口决定 | DaemonService、AgentService、Web operations |
 | Integrations 与 Manage | 提供 Web 当前连接说明、入口聚合、可复制的 URL/配置；不把导航入口误当独立业务资源 | Web integrations/manage |
 
-读取平台已配置的 Git Host、读取/安装已有全局 MCP 预设仍在范围内；修改这些全局资源不在范围内。Telegram/Linear 配置依赖全局公网 endpoint 时，只展示状态、缺失原因与联系平台管理员的提示，不在 App 提供配置入口，也不以 root token 绕过。
+读取/安装已有全局 MCP 预设仍在范围内；修改这些全局资源不在范围内。Telegram/Linear 配置依赖全局公网 endpoint 时，只展示状态、缺失原因与联系平台管理员的提示，不在 App 提供配置入口，也不以 root token 绕过。
 
 ### Skills 范围（已确认）
 
@@ -206,7 +205,7 @@ mobile/
 | 多 Interrupt、表单过期/重复/字段错误 | 精确恢复一个，其他保持 pending，无 cancelled，草稿不丢 |
 | A2UI 创建/更新/删除/replay/unknown | 正确 revision、message 关联、无重复 Surface、安全 fallback |
 | Token 过期、成员移除、secret 修改冲突 | 重新登录/权限提示，不无限重试，不覆盖凭证 |
-| Git 内容冲突、引用阻止删除、delivery 补发 | 展示真实失败原因；补发绝不 rerun Agent |
+| 引用阻止删除、delivery 补发 | 展示真实失败原因；补发绝不 rerun Agent |
 | 登录/MCP/Linear 浏览器授权 | 取消/超时/回跳/状态恢复均可用，长期凭证不进入 URL |
 
 - 单元测试覆盖 SSE parser、run fold、state patch、Surface revision、错误映射与上下文 generation；widget 测试覆盖复杂表单和权限。
@@ -220,7 +219,7 @@ mobile/
 1. **协议与缺口验证**：Dart Connect 真实调用、SSE 与 Run Log 恢复、A2UI catalog 及原生 OAuth；形成验证结果与后端依赖清单。
 2. **基础与资源管理骨架**：脚手架、CI、安全登录、上下文、Workspace、导航、统一列表/表单/错误。
 3. **完整聊天**：历史、图片、Detached Run、跨端 attach/Stop、A2UI、生命周期与失败恢复。
-4. **Agent 与配置**：所有类型/Workflow、模型、MCP/Remote、ButterBox、文件、Memory、Git 内容与生命周期。
+4. **Agent 与配置**：所有类型/Workflow、模型、MCP/Remote、ButterBox、文件、Memory 与生命周期。
 5. **集成与运行**：Telegram、Linear、Automation、通知、Session、Invocation、Daemon、Dashboard。
 6. **完整管理与发布**：Token、个人设置与 Workspace 成员管理、对等矩阵审计、双平台真机、签名分发；不包含全局用户与平台设置管理。
 

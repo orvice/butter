@@ -84,9 +84,7 @@ message Agent {
   string legacy_name = 27;
 
   // Monotonic optimistic-concurrency counter, bumped on every operational
-  // config write. Composite saves (UpdateAgentConfiguration) pass the version
-  // they observed as expected_agent_version; a mismatch aborts the write.
-  // Legacy rows created before this field carry version 0.
+  // config write. Legacy rows created before this field carry version 0.
   // @gotags: json:"version,omitempty" yaml:"version,omitempty" bson:"version,omitempty"
   int64 version = 28;
 
@@ -615,24 +613,19 @@ enum StreamingMode {
 
 // AgentLifecycleStatus tracks whether an agent is runnable or blocked.
 enum AgentLifecycleStatus {
+  reserved 3, 4;
+  reserved "AGENT_LIFECYCLE_STATUS_PROVISIONING", "AGENT_LIFECYCLE_STATUS_ERROR";
+
   AGENT_LIFECYCLE_STATUS_UNSPECIFIED = 0;
   // The agent is fully configured and runnable.
   AGENT_LIFECYCLE_STATUS_ACTIVE = 1;
   // The agent (or a transitive dependency) lacks a complete Agent ID and
   // cannot be used until the V2 migration is applied.
   AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED = 2;
-  // The DB row exists but the agent's initial Agent Content has not yet been
-  // committed, validated, and published. A create Saga holds the agent here
-  // until it activates. Not runnable.
-  AGENT_LIFECYCLE_STATUS_PROVISIONING = 3;
-  // A lifecycle Saga left the agent in a partial state (e.g. content committed
-  // but publication failed). Recoverable via RetryAgentOperation. Not runnable.
-  AGENT_LIFECYCLE_STATUS_ERROR = 4;
   // A soft-delete (tombstone) is in progress. Not runnable.
   AGENT_LIFECYCLE_STATUS_DELETING = 5;
-  // The agent is soft-deleted (tombstone). Its Agent ID stays reserved and its
-  // Git Agent Content is retained; RestoreAgent reactivates the same entity.
-  // Not runnable.
+  // The agent is soft-deleted (tombstone). Its Agent ID stays reserved;
+  // RestoreAgent reactivates the same entity. Not runnable.
   AGENT_LIFECYCLE_STATUS_DELETED = 6;
 }
 

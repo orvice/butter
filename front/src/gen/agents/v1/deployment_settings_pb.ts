@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agents/v1/deployment_settings.proto.
  */
 export const file_agents_v1_deployment_settings: GenFile = /*@__PURE__*/
-  fileDesc("CiNhZ2VudHMvdjEvZGVwbG95bWVudF9zZXR0aW5ncy5wcm90bxIJYWdlbnRzLnYxInkKEkRlcGxveW1lbnRTZXR0aW5ncxIXCg9wdWJsaWNfYmFzZV91cmwYASABKAkSGgoSZGFzaGJvYXJkX2Jhc2VfdXJsGAIgASgJEi4KCnVwZGF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpsBCg1QdWJsaWNBZGRyZXNzEigKA3VzZRgBIAEoDjIbLmFnZW50cy52MS5QdWJsaWNBZGRyZXNzVXNlEhAKCGJhc2VfdXJsGAIgASgJEi4KBnNvdXJjZRgDIAEoDjIeLmFnZW50cy52MS5QdWJsaWNBZGRyZXNzU291cmNlEh4KFmNvbmZpZ3VyYXRpb25fYmFzZV91cmwYBCABKAkiHgocR2V0RGVwbG95bWVudFNldHRpbmdzUmVxdWVzdCJ9Ch1HZXREZXBsb3ltZW50U2V0dGluZ3NSZXNwb25zZRIvCghzZXR0aW5ncxgBIAEoCzIdLmFnZW50cy52MS5EZXBsb3ltZW50U2V0dGluZ3MSKwoJYWRkcmVzc2VzGAIgAygLMhguYWdlbnRzLnYxLlB1YmxpY0FkZHJlc3MiUgofVXBkYXRlRGVwbG95bWVudFNldHRpbmdzUmVxdWVzdBIvCghzZXR0aW5ncxgBIAEoCzIdLmFnZW50cy52MS5EZXBsb3ltZW50U2V0dGluZ3MigAEKIFVwZGF0ZURlcGxveW1lbnRTZXR0aW5nc1Jlc3BvbnNlEi8KCHNldHRpbmdzGAEgASgLMh0uYWdlbnRzLnYxLkRlcGxveW1lbnRTZXR0aW5ncxIrCglhZGRyZXNzZXMYAiADKAsyGC5hZ2VudHMudjEuUHVibGljQWRkcmVzcyr9AQoQUHVibGljQWRkcmVzc1VzZRIiCh5QVUJMSUNfQUREUkVTU19VU0VfVU5TUEVDSUZJRUQQABIfChtQVUJMSUNfQUREUkVTU19VU0VfVEVMRUdSQU0QARIdChlQVUJMSUNfQUREUkVTU19VU0VfTElORUFSEAISHAoYUFVCTElDX0FERFJFU1NfVVNFX1BMQU5FEAMSIAocUFVCTElDX0FERFJFU1NfVVNFX01DUF9PQVVUSBAEEiMKH1BVQkxJQ19BRERSRVNTX1VTRV9HSVRfV0VCSE9PS1MQBRIgChxQVUJMSUNfQUREUkVTU19VU0VfREFTSEJPQVJEEAYqrwEKE1B1YmxpY0FkZHJlc3NTb3VyY2USJQohUFVCTElDX0FERFJFU1NfU09VUkNFX1VOU1BFQ0lGSUVEEAASIgoeUFVCTElDX0FERFJFU1NfU09VUkNFX1BMQVRGT1JNEAESJAogUFVCTElDX0FERFJFU1NfU09VUkNFX0RFUExPWU1FTlQQAhInCiNQVUJMSUNfQUREUkVTU19TT1VSQ0VfQ09ORklHVVJBVElPThADMvkBChZEZXBsb3ltZW50QWRtaW5TZXJ2aWNlEmoKFUdldERlcGxveW1lbnRTZXR0aW5ncxInLmFnZW50cy52MS5HZXREZXBsb3ltZW50U2V0dGluZ3NSZXF1ZXN0GiguYWdlbnRzLnYxLkdldERlcGxveW1lbnRTZXR0aW5nc1Jlc3BvbnNlEnMKGFVwZGF0ZURlcGxveW1lbnRTZXR0aW5ncxIqLmFnZW50cy52MS5VcGRhdGVEZXBsb3ltZW50U2V0dGluZ3NSZXF1ZXN0GisuYWdlbnRzLnYxLlVwZGF0ZURlcGxveW1lbnRTZXR0aW5nc1Jlc3BvbnNlQjRaMmdvLm9yeC5tZS9hcHBzL2J1dHRlci9wa2cvcHJvdG8vYWdlbnRzL3YxO2FnZW50c3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("CiNhZ2VudHMvdjEvZGVwbG95bWVudF9zZXR0aW5ncy5wcm90bxIJYWdlbnRzLnYxInkKEkRlcGxveW1lbnRTZXR0aW5ncxIXCg9wdWJsaWNfYmFzZV91cmwYASABKAkSGgoSZGFzaGJvYXJkX2Jhc2VfdXJsGAIgASgJEi4KCnVwZGF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpsBCg1QdWJsaWNBZGRyZXNzEigKA3VzZRgBIAEoDjIbLmFnZW50cy52MS5QdWJsaWNBZGRyZXNzVXNlEhAKCGJhc2VfdXJsGAIgASgJEi4KBnNvdXJjZRgDIAEoDjIeLmFnZW50cy52MS5QdWJsaWNBZGRyZXNzU291cmNlEh4KFmNvbmZpZ3VyYXRpb25fYmFzZV91cmwYBCABKAkiHgocR2V0RGVwbG95bWVudFNldHRpbmdzUmVxdWVzdCJ9Ch1HZXREZXBsb3ltZW50U2V0dGluZ3NSZXNwb25zZRIvCghzZXR0aW5ncxgBIAEoCzIdLmFnZW50cy52MS5EZXBsb3ltZW50U2V0dGluZ3MSKwoJYWRkcmVzc2VzGAIgAygLMhguYWdlbnRzLnYxLlB1YmxpY0FkZHJlc3MiUgofVXBkYXRlRGVwbG95bWVudFNldHRpbmdzUmVxdWVzdBIvCghzZXR0aW5ncxgBIAEoCzIdLmFnZW50cy52MS5EZXBsb3ltZW50U2V0dGluZ3MigAEKIFVwZGF0ZURlcGxveW1lbnRTZXR0aW5nc1Jlc3BvbnNlEi8KCHNldHRpbmdzGAEgASgLMh0uYWdlbnRzLnYxLkRlcGxveW1lbnRTZXR0aW5ncxIrCglhZGRyZXNzZXMYAiADKAsyGC5hZ2VudHMudjEuUHVibGljQWRkcmVzcyr/AQoQUHVibGljQWRkcmVzc1VzZRIiCh5QVUJMSUNfQUREUkVTU19VU0VfVU5TUEVDSUZJRUQQABIfChtQVUJMSUNfQUREUkVTU19VU0VfVEVMRUdSQU0QARIdChlQVUJMSUNfQUREUkVTU19VU0VfTElORUFSEAISHAoYUFVCTElDX0FERFJFU1NfVVNFX1BMQU5FEAMSIAocUFVCTElDX0FERFJFU1NfVVNFX01DUF9PQVVUSBAEEiAKHFBVQkxJQ19BRERSRVNTX1VTRV9EQVNIQk9BUkQQBiIECAUQBSofUFVCTElDX0FERFJFU1NfVVNFX0dJVF9XRUJIT09LUyqvAQoTUHVibGljQWRkcmVzc1NvdXJjZRIlCiFQVUJMSUNfQUREUkVTU19TT1VSQ0VfVU5TUEVDSUZJRUQQABIiCh5QVUJMSUNfQUREUkVTU19TT1VSQ0VfUExBVEZPUk0QARIkCiBQVUJMSUNfQUREUkVTU19TT1VSQ0VfREVQTE9ZTUVOVBACEicKI1BVQkxJQ19BRERSRVNTX1NPVVJDRV9DT05GSUdVUkFUSU9OEAMy+QEKFkRlcGxveW1lbnRBZG1pblNlcnZpY2USagoVR2V0RGVwbG95bWVudFNldHRpbmdzEicuYWdlbnRzLnYxLkdldERlcGxveW1lbnRTZXR0aW5nc1JlcXVlc3QaKC5hZ2VudHMudjEuR2V0RGVwbG95bWVudFNldHRpbmdzUmVzcG9uc2UScwoYVXBkYXRlRGVwbG95bWVudFNldHRpbmdzEiouYWdlbnRzLnYxLlVwZGF0ZURlcGxveW1lbnRTZXR0aW5nc1JlcXVlc3QaKy5hZ2VudHMudjEuVXBkYXRlRGVwbG95bWVudFNldHRpbmdzUmVzcG9uc2VCNFoyZ28ub3J4Lm1lL2FwcHMvYnV0dGVyL3BrZy9wcm90by9hZ2VudHMvdjE7YWdlbnRzdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * DeploymentSettings are the addresses of the whole deployment. Both are an
@@ -202,13 +202,6 @@ export enum PublicAddressUse {
   MCP_OAUTH = 4,
 
   /**
-   * The webhooks of repository bindings.
-   *
-   * @generated from enum value: PUBLIC_ADDRESS_USE_GIT_WEBHOOKS = 5;
-   */
-  GIT_WEBHOOKS = 5,
-
-  /**
    * Links and redirects to the dashboard.
    *
    * @generated from enum value: PUBLIC_ADDRESS_USE_DASHBOARD = 6;
@@ -251,8 +244,8 @@ export enum PublicAddressSource {
   DEPLOYMENT = 2,
 
   /**
-   * mcp_oauth.callback_base_url, git.webhook_base_url or
-   * mcp_oauth.dashboard_base_url of the configuration file.
+   * mcp_oauth.callback_base_url or mcp_oauth.dashboard_base_url of the
+   * configuration file.
    *
    * @generated from enum value: PUBLIC_ADDRESS_SOURCE_CONFIGURATION = 3;
    */
@@ -270,9 +263,8 @@ export const PublicAddressSourceSchema: GenEnum<PublicAddressSource> = /*@__PURE
  * DeploymentAdminService manages where this deployment is reached from outside
  * (ADR-0025).
  *
- * Telegram, Linear, Plane, the OAuth flows of MCP servers and the webhooks of
- * Git hosts all call Butter at a public address, which is usually the same one.
- * It is set once here. A change holds from the next use on, at every Pod,
+ * Telegram, Linear, Plane and the OAuth flows of MCP servers all call Butter at a
+ * public address, which is usually the same one. It is set once here. A change holds from the next use on, at every Pod,
  * without a restart. Global administrators only: whoever sets these addresses
  * decides where callbacks and authorization codes go.
  * =============================================================================

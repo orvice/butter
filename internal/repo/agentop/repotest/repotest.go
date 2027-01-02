@@ -46,7 +46,7 @@ func op(id, ws string, status agentsv1.AgentOperationStatus, createdUnix int64) 
 		Id:          id,
 		WorkspaceId: ws,
 		AgentId:     "agent-" + id,
-		Type:        agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_CREATE,
+		Type:        agentsv1.AgentOperationType_AGENT_OPERATION_TYPE_DELETE,
 		Status:      status,
 		CreatedAt:   timestamppb.New(time.Unix(createdUnix, 0)),
 	}

@@ -84,7 +84,6 @@ type Handlers struct {
 	workStationDone          chan struct{}
 	memoryConfigSvcServer    *application.WorkspaceMemoryConfigServiceServer
 	memoriesSvcServer        *application.WorkspaceMemoryServiceServer
-	repoBindingSvcServer     *application.RepoBindingServiceServer
 	tgChannelSvcServer       *application.TelegramChannelServiceServer
 	tgDestinationSvcServer   *application.TelegramDestinationServiceServer
 	tgAdminSvcServer         *application.TelegramAdminServiceServer
@@ -117,7 +116,6 @@ type Handlers struct {
 	remoteAgentRepo     configrepo.RemoteAgentRepository
 	channelRepo         configrepo.ChannelRepository
 	cfg                 *config.AppConfig
-	reconciler          *Reconciler
 }
 
 // Authenticate implements httpHandler.TelegramReceiver. The public callback
@@ -490,9 +488,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 		if h.apiTokenSvcServer != nil {
 			h.apiTokenSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
 		}
-		if h.repoBindingSvcServer != nil {
-			h.repoBindingSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
-		}
 		h.mcpSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
 		h.mcpGatewaySvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
 	}
@@ -744,19 +739,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			h.tgProcessingSvcServer.SetWorkspaceRepo(result.WorkspaceRepo)
 		}
 	}
-	if h.repoBindingSvcServer != nil && result.RepoBindingRepo != nil && result.GitHostRepo != nil {
-		h.repoBindingSvcServer.SetRepos(result.RepoBindingRepo, result.GitHostRepo)
-	}
-	if h.repoBindingSvcServer != nil && result.RepoCacheRepo != nil {
-		h.repoBindingSvcServer.SetCacheRepo(result.RepoCacheRepo)
-	}
-	if h.repoBindingSvcServer != nil && result.AgentContentRepo != nil {
-		h.repoBindingSvcServer.SetContentRepo(result.AgentContentRepo)
-		h.repoBindingSvcServer.SetConfigRuntime(h.configRuntime)
-	}
-	// Wire the Agent lifecycle Saga (issue #218): the durable operation store
-	// and the Git content seam (satisfied by the repo-binding service). Only
-	// when both are present does CreateAgent/DeleteAgent take the Saga path.
 	if result.QuotaRepo != nil {
 		h.configStore.Connect(result.QuotaRepo, result.AgentOperationRepo)
 		h.quotaSvcServer.SetRepos(result.QuotaRepo, result.WorkspaceRepo, map[agentsv1.QuotaResource]application.CountByWorkspace{
@@ -775,17 +757,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 	}
 	if result.AgentOperationRepo != nil {
 		h.agentSvcServer.SetOperationRepo(result.AgentOperationRepo)
-	}
-	if h.repoBindingSvcServer != nil {
-		h.agentSvcServer.SetContentCoordinator(h.repoBindingSvcServer)
-	}
-	if h.configRuntime != nil && result.RepoBindingRepo != nil && result.AgentContentRepo != nil {
-		h.configRuntime.SetAgentContentRepos(result.RepoBindingRepo, result.AgentContentRepo)
-	}
-	if h.repoBindingSvcServer != nil && result.RepoBindingRepo != nil {
-		reconciler := NewReconciler(result.RepoBindingRepo, h.repoBindingSvcServer, h.cfg.Git.EffectiveReconcileInterval())
-		h.reconciler = reconciler
-		reconciler.Start(context.Background())
 	}
 	if h.dashboardSvcServer != nil {
 		if result.StorageProbe != nil {
@@ -807,13 +778,6 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			runner := result.RunnerSvc
 			h.dashboardSvcServer.SetRunnerReady(func() bool { return runner != nil })
 		}
-	}
-}
-
-// StopReconciler stops the background reconciler if running.
-func (h *Handlers) StopReconciler() {
-	if h.reconciler != nil {
-		h.reconciler.Stop()
 	}
 }
 
@@ -966,15 +930,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	memoryConfigConnectPath, memoryConfigConnectHandler := agentsv1connect.NewWorkspaceMemoryConfigServiceHandler(memoryConfigSvcServer, connectOpts...)
 	memoriesSvcServer := application.NewWorkspaceMemoryServiceServer(nil)
 	memoriesConnectPath, memoriesConnectHandler := agentsv1connect.NewWorkspaceMemoryServiceHandler(memoriesSvcServer, connectOpts...)
-	repoBindingSvcServer := application.NewRepoBindingServiceServer(nil, nil)
-	repoBindingSvcServer.SetAgentRepo(configStore)
-	// Lazy provider: SetupRoutes runs before core.New loads YAML into cfg.
-	repoBindingSvcServer.SetEncryptionKeyProvider(func() string { return cfg.Git.EncryptionKey })
-	repoBindingSvcServer.SetCacheLimitsProvider(func() (int64, int64) {
-		return cfg.Git.EffectiveMaxFileBytes(), cfg.Git.EffectiveMaxWorkspaceCacheBytes()
-	})
-	repoBindingSvcServer.SetWebhookBaseURL(publicURLs.GitWebhooks)
-	repoBindingConnectPath, repoBindingConnectHandler := agentsv1connect.NewWorkspaceRepoBindingServiceHandler(repoBindingSvcServer, connectOpts...)
 	tgChannelSvcServer := application.NewTelegramChannelServiceServer(nil)
 	tgChannelConnectPath, tgChannelConnectHandler := agentsv1connect.NewTelegramChannelServiceHandler(tgChannelSvcServer, connectOpts...)
 	tgDestinationSvcServer := application.NewTelegramDestinationServiceServer(nil)
@@ -1040,7 +995,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		workStationHostSvcServer: workStationHostSvcServer,
 		memoryConfigSvcServer:    memoryConfigSvcServer,
 		memoriesSvcServer:        memoriesSvcServer,
-		repoBindingSvcServer:     repoBindingSvcServer,
 		tgChannelSvcServer:       tgChannelSvcServer,
 		tgDestinationSvcServer:   tgDestinationSvcServer,
 		tgAdminSvcServer:         tgAdminSvcServer,
@@ -1106,7 +1060,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		r.Any("/api"+workStationConnectPath+"*path", gin.WrapH(workStationNoCache(http.StripPrefix("/api", workStationConnectHandler))))
 		r.Any("/api"+memoryConfigConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", memoryConfigConnectHandler)))
 		r.Any("/api"+memoriesConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", memoriesConnectHandler)))
-		r.Any("/api"+repoBindingConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", repoBindingConnectHandler)))
 		r.Any("/api"+tgChannelConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgChannelConnectHandler)))
 		r.Any("/api"+tgDestinationConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", tgDestinationConnectHandler)))
 		r.Any("/api"+deploymentAdminConnectPath+"*path", gin.WrapH(http.StripPrefix("/api", deploymentAdminConnectHandler)))
@@ -1133,9 +1086,6 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 		httpHandler.NewPlaneWebhookHandler(handlers.planeReceiver).Register(r)
 		// The Linear webhook is public and signed by Linear (ADR-0015).
 		httpHandler.NewLinearWebhookHandler(&handlers.linearReceiver).Register(r)
-
-		// The repository webhook is public and signed by the Git host.
-		httpHandler.NewWebhookHandler(repoBindingSvcServer).Register(r)
 	}
 
 	return router, handlers

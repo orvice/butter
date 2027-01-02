@@ -16,18 +16,17 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
-    as $7;
-import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $6;
+    as $6;
+import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $5;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $1;
 
 import 'agent.pb.dart' as $0;
 import 'agent_operation.pb.dart' as $3;
 import 'agent_service.pbenum.dart';
-import 'agentchannel.pb.dart' as $5;
+import 'agentchannel.pb.dart' as $4;
 import 'content.pb.dart' as $2;
-import 'dashboard.pb.dart' as $8;
-import 'repobinding.pb.dart' as $4;
+import 'dashboard.pb.dart' as $7;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -1734,13 +1733,9 @@ class GetAgentResponse extends $pb.GeneratedMessage {
 class CreateAgentRequest extends $pb.GeneratedMessage {
   factory CreateAgentRequest({
     $0.Agent? agent,
-    AgentContentInput? initialContent,
-    $core.String? operationId,
   }) {
     final result = CreateAgentRequest._();
     if (agent != null) result.agent = agent;
-    if (initialContent != null) result.initialContent = initialContent;
-    if (operationId != null) result.operationId = operationId;
     return result;
   }
 
@@ -1759,9 +1754,6 @@ class CreateAgentRequest extends $pb.GeneratedMessage {
       createEmptyInstance: CreateAgentRequest.$_createMessage)
     ..aOM<$0.Agent>(1, _omitFieldNames ? '' : 'agent',
         subBuilder: $0.Agent.$_createMessage)
-    ..aOM<AgentContentInput>(2, _omitFieldNames ? '' : 'initialContent',
-        subBuilder: AgentContentInput.$_createMessage)
-    ..aOS(3, _omitFieldNames ? '' : 'operationId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1796,45 +1788,15 @@ class CreateAgentRequest extends $pb.GeneratedMessage {
   void clearAgent() => $_clearField(1);
   @$pb.TagNumber(1)
   $0.Agent ensureAgent() => $_ensure(0);
-
-  /// Initial Agent Content for a Git-bound workspace. When the workspace has a
-  /// repository binding and this is set, the agent is created through the create
-  /// Saga: the DB row starts in PROVISIONING, the content is committed and
-  /// published, and the agent activates only after publication succeeds. For an
-  /// LLM agent, prompt must be non-empty. Ignored for unbound workspaces (which
-  /// keep content in the DB and activate immediately).
-  @$pb.TagNumber(2)
-  AgentContentInput get initialContent => $_getN(1);
-  @$pb.TagNumber(2)
-  set initialContent(AgentContentInput value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasInitialContent() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearInitialContent() => $_clearField(2);
-  @$pb.TagNumber(2)
-  AgentContentInput ensureInitialContent() => $_ensure(1);
-
-  /// Optional caller-supplied operation ID for idempotent retries of the create
-  /// Saga. When empty the server generates one.
-  @$pb.TagNumber(3)
-  $core.String get operationId => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set operationId($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasOperationId() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearOperationId() => $_clearField(3);
 }
 
 class CreateAgentResponse extends $pb.GeneratedMessage {
   factory CreateAgentResponse({
     $0.Agent? agent,
-    $3.AgentOperation? operation,
     $core.bool? agentIdReused,
   }) {
     final result = CreateAgentResponse._();
     if (agent != null) result.agent = agent;
-    if (operation != null) result.operation = operation;
     if (agentIdReused != null) result.agentIdReused = agentIdReused;
     return result;
   }
@@ -1854,8 +1816,6 @@ class CreateAgentResponse extends $pb.GeneratedMessage {
       createEmptyInstance: CreateAgentResponse.$_createMessage)
     ..aOM<$0.Agent>(1, _omitFieldNames ? '' : 'agent',
         subBuilder: $0.Agent.$_createMessage)
-    ..aOM<$3.AgentOperation>(2, _omitFieldNames ? '' : 'operation',
-        subBuilder: $3.AgentOperation.$_createMessage)
     ..aOB(3, _omitFieldNames ? '' : 'agentIdReused')
     ..hasRequiredFields = false;
 
@@ -1893,323 +1853,17 @@ class CreateAgentResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   $0.Agent ensureAgent() => $_ensure(0);
 
-  /// The lifecycle operation record, set when the create ran as a Saga (bound
-  /// workspace). Nil for the immediate single-step path (unbound workspace).
-  @$pb.TagNumber(2)
-  $3.AgentOperation get operation => $_getN(1);
-  @$pb.TagNumber(2)
-  set operation($3.AgentOperation value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasOperation() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearOperation() => $_clearField(2);
-  @$pb.TagNumber(2)
-  $3.AgentOperation ensureOperation() => $_ensure(1);
-
   /// An agent with this agent_id was deleted for good before, which happens to
-  /// all but the 50 deleted last. Its content in Git, its memories and its run
-  /// history are found under the ID, so the new agent continues them. Clients
-  /// should tell the user.
+  /// all but the 50 deleted last. Its memories and its run history are found
+  /// under the ID, so the new agent continues them. Clients should tell the user.
   @$pb.TagNumber(3)
-  $core.bool get agentIdReused => $_getBF(2);
+  $core.bool get agentIdReused => $_getBF(1);
   @$pb.TagNumber(3)
-  set agentIdReused($core.bool value) => $_setBool(2, value);
+  set agentIdReused($core.bool value) => $_setBool(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasAgentIdReused() => $_has(2);
+  $core.bool hasAgentIdReused() => $_has(1);
   @$pb.TagNumber(3)
   void clearAgentIdReused() => $_clearField(3);
-}
-
-/// AgentContentInput carries the reserved Markdown files for an agent, mapped to
-/// agents/{agent-id}/{description.md, prompt.md, global-prompt.md}.
-class AgentContentInput extends $pb.GeneratedMessage {
-  factory AgentContentInput({
-    $core.String? description,
-    $core.String? prompt,
-    $core.String? globalPrompt,
-  }) {
-    final result = AgentContentInput._();
-    if (description != null) result.description = description;
-    if (prompt != null) result.prompt = prompt;
-    if (globalPrompt != null) result.globalPrompt = globalPrompt;
-    return result;
-  }
-
-  AgentContentInput._();
-
-  factory AgentContentInput.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AgentContentInput()..mergeFromBuffer(data, registry);
-  factory AgentContentInput.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AgentContentInput()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'AgentContentInput',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: AgentContentInput.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'description')
-    ..aOS(2, _omitFieldNames ? '' : 'prompt')
-    ..aOS(3, _omitFieldNames ? '' : 'globalPrompt')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AgentContentInput clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  AgentContentInput copyWith(void Function(AgentContentInput) updates) =>
-      super.copyWith((message) => updates(message as AgentContentInput))
-          as AgentContentInput;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use AgentContentInput() / AgentContentInput.new instead')
-  static AgentContentInput create() => AgentContentInput._();
-  static $pb.GeneratedMessage $_createMessage() => AgentContentInput._();
-  @$core.override
-  AgentContentInput createEmptyInstance() => AgentContentInput._();
-  @$core.pragma('dart2js:noInline')
-  static AgentContentInput getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AgentContentInput>(
-          AgentContentInput.$_createMessage);
-  static AgentContentInput? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get description => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set description($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasDescription() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearDescription() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get prompt => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set prompt($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasPrompt() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearPrompt() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get globalPrompt => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set globalPrompt($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasGlobalPrompt() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearGlobalPrompt() => $_clearField(3);
-}
-
-/// UpdateAgentConfigurationRequest is the composite-save command. The agent
-/// patch and the content changes retain separate ownership (DB vs Git); the
-/// operation coordinates them but does not claim a distributed transaction.
-class UpdateAgentConfigurationRequest extends $pb.GeneratedMessage {
-  factory UpdateAgentConfigurationRequest({
-    $0.Agent? agentPatch,
-    $core.Iterable<$4.ContentFileAction>? contentChanges,
-    $fixnum.Int64? expectedAgentVersion,
-    $core.String? baseCommitSha,
-    $core.String? operationId,
-  }) {
-    final result = UpdateAgentConfigurationRequest._();
-    if (agentPatch != null) result.agentPatch = agentPatch;
-    if (contentChanges != null) result.contentChanges.addAll(contentChanges);
-    if (expectedAgentVersion != null)
-      result.expectedAgentVersion = expectedAgentVersion;
-    if (baseCommitSha != null) result.baseCommitSha = baseCommitSha;
-    if (operationId != null) result.operationId = operationId;
-    return result;
-  }
-
-  UpdateAgentConfigurationRequest._();
-
-  factory UpdateAgentConfigurationRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateAgentConfigurationRequest()..mergeFromBuffer(data, registry);
-  factory UpdateAgentConfigurationRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateAgentConfigurationRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'UpdateAgentConfigurationRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: UpdateAgentConfigurationRequest.$_createMessage)
-    ..aOM<$0.Agent>(1, _omitFieldNames ? '' : 'agentPatch',
-        subBuilder: $0.Agent.$_createMessage)
-    ..pPM<$4.ContentFileAction>(2, _omitFieldNames ? '' : 'contentChanges',
-        subBuilder: $4.ContentFileAction.$_createMessage)
-    ..aInt64(3, _omitFieldNames ? '' : 'expectedAgentVersion')
-    ..aOS(4, _omitFieldNames ? '' : 'baseCommitSha')
-    ..aOS(5, _omitFieldNames ? '' : 'operationId')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  UpdateAgentConfigurationRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  UpdateAgentConfigurationRequest copyWith(
-          void Function(UpdateAgentConfigurationRequest) updates) =>
-      super.copyWith(
-              (message) => updates(message as UpdateAgentConfigurationRequest))
-          as UpdateAgentConfigurationRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use UpdateAgentConfigurationRequest() / UpdateAgentConfigurationRequest.new instead')
-  static UpdateAgentConfigurationRequest create() =>
-      UpdateAgentConfigurationRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      UpdateAgentConfigurationRequest._();
-  @$core.override
-  UpdateAgentConfigurationRequest createEmptyInstance() =>
-      UpdateAgentConfigurationRequest._();
-  @$core.pragma('dart2js:noInline')
-  static UpdateAgentConfigurationRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<UpdateAgentConfigurationRequest>(
-          UpdateAgentConfigurationRequest.$_createMessage);
-  static UpdateAgentConfigurationRequest? _defaultInstance;
-
-  /// The full operational config to write (DB-owned). Identity fields
-  /// (agent_id, lifecycle_status, legacy_name) are server-enforced.
-  @$pb.TagNumber(1)
-  $0.Agent get agentPatch => $_getN(0);
-  @$pb.TagNumber(1)
-  set agentPatch($0.Agent value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasAgentPatch() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearAgentPatch() => $_clearField(1);
-  @$pb.TagNumber(1)
-  $0.Agent ensureAgentPatch() => $_ensure(0);
-
-  /// Git content changes to apply as a single commit before the DB patch.
-  @$pb.TagNumber(2)
-  $pb.PbList<$4.ContentFileAction> get contentChanges => $_getList(1);
-
-  /// The agent version the caller observed. A mismatch aborts with Aborted.
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get expectedAgentVersion => $_getI64(2);
-  @$pb.TagNumber(3)
-  set expectedAgentVersion($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasExpectedAgentVersion() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearExpectedAgentVersion() => $_clearField(3);
-
-  /// The cached base revision SHA (informational; last-write-wins applies).
-  @$pb.TagNumber(4)
-  $core.String get baseCommitSha => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set baseCommitSha($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasBaseCommitSha() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearBaseCommitSha() => $_clearField(4);
-
-  /// Optional caller-supplied operation ID for idempotent retries.
-  @$pb.TagNumber(5)
-  $core.String get operationId => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set operationId($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasOperationId() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearOperationId() => $_clearField(5);
-}
-
-class UpdateAgentConfigurationResponse extends $pb.GeneratedMessage {
-  factory UpdateAgentConfigurationResponse({
-    $0.Agent? agent,
-    $3.AgentOperation? operation,
-    $core.Iterable<$core.String>? validationErrors,
-  }) {
-    final result = UpdateAgentConfigurationResponse._();
-    if (agent != null) result.agent = agent;
-    if (operation != null) result.operation = operation;
-    if (validationErrors != null)
-      result.validationErrors.addAll(validationErrors);
-    return result;
-  }
-
-  UpdateAgentConfigurationResponse._();
-
-  factory UpdateAgentConfigurationResponse.fromBuffer(
-          $core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateAgentConfigurationResponse()..mergeFromBuffer(data, registry);
-  factory UpdateAgentConfigurationResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateAgentConfigurationResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'UpdateAgentConfigurationResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
-      createEmptyInstance: UpdateAgentConfigurationResponse.$_createMessage)
-    ..aOM<$0.Agent>(1, _omitFieldNames ? '' : 'agent',
-        subBuilder: $0.Agent.$_createMessage)
-    ..aOM<$3.AgentOperation>(2, _omitFieldNames ? '' : 'operation',
-        subBuilder: $3.AgentOperation.$_createMessage)
-    ..pPS(3, _omitFieldNames ? '' : 'validationErrors')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  UpdateAgentConfigurationResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  UpdateAgentConfigurationResponse copyWith(
-          void Function(UpdateAgentConfigurationResponse) updates) =>
-      super.copyWith(
-              (message) => updates(message as UpdateAgentConfigurationResponse))
-          as UpdateAgentConfigurationResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use UpdateAgentConfigurationResponse() / UpdateAgentConfigurationResponse.new instead')
-  static UpdateAgentConfigurationResponse create() =>
-      UpdateAgentConfigurationResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      UpdateAgentConfigurationResponse._();
-  @$core.override
-  UpdateAgentConfigurationResponse createEmptyInstance() =>
-      UpdateAgentConfigurationResponse._();
-  @$core.pragma('dart2js:noInline')
-  static UpdateAgentConfigurationResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<UpdateAgentConfigurationResponse>(
-          UpdateAgentConfigurationResponse.$_createMessage);
-  static UpdateAgentConfigurationResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $0.Agent get agent => $_getN(0);
-  @$pb.TagNumber(1)
-  set agent($0.Agent value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasAgent() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearAgent() => $_clearField(1);
-  @$pb.TagNumber(1)
-  $0.Agent ensureAgent() => $_ensure(0);
-
-  @$pb.TagNumber(2)
-  $3.AgentOperation get operation => $_getN(1);
-  @$pb.TagNumber(2)
-  set operation($3.AgentOperation value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasOperation() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearOperation() => $_clearField(2);
-  @$pb.TagNumber(2)
-  $3.AgentOperation ensureOperation() => $_ensure(1);
-
-  /// Per-agent content validation errors that blocked the commit (empty on success).
-  @$pb.TagNumber(3)
-  $pb.PbList<$core.String> get validationErrors => $_getList(2);
 }
 
 class RestoreAgentRequest extends $pb.GeneratedMessage {
@@ -2287,13 +1941,10 @@ class RestoreAgentResponse extends $pb.GeneratedMessage {
   factory RestoreAgentResponse({
     $0.Agent? agent,
     $3.AgentOperation? operation,
-    $core.Iterable<$core.String>? validationErrors,
   }) {
     final result = RestoreAgentResponse._();
     if (agent != null) result.agent = agent;
     if (operation != null) result.operation = operation;
-    if (validationErrors != null)
-      result.validationErrors.addAll(validationErrors);
     return result;
   }
 
@@ -2314,7 +1965,6 @@ class RestoreAgentResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Agent.$_createMessage)
     ..aOM<$3.AgentOperation>(2, _omitFieldNames ? '' : 'operation',
         subBuilder: $3.AgentOperation.$_createMessage)
-    ..pPS(3, _omitFieldNames ? '' : 'validationErrors')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2361,9 +2011,6 @@ class RestoreAgentResponse extends $pb.GeneratedMessage {
   void clearOperation() => $_clearField(2);
   @$pb.TagNumber(2)
   $3.AgentOperation ensureOperation() => $_ensure(1);
-
-  @$pb.TagNumber(3)
-  $pb.PbList<$core.String> get validationErrors => $_getList(2);
 }
 
 class GetAgentOperationRequest extends $pb.GeneratedMessage {
@@ -2714,15 +2361,10 @@ class RetryAgentOperationResponse extends $pb.GeneratedMessage {
   factory RetryAgentOperationResponse({
     $0.Agent? agent,
     $3.AgentOperation? operation,
-    $core.Iterable<$core.String>? validationErrors,
-    $core.bool? agentIdReused,
   }) {
     final result = RetryAgentOperationResponse._();
     if (agent != null) result.agent = agent;
     if (operation != null) result.operation = operation;
-    if (validationErrors != null)
-      result.validationErrors.addAll(validationErrors);
-    if (agentIdReused != null) result.agentIdReused = agentIdReused;
     return result;
   }
 
@@ -2743,8 +2385,6 @@ class RetryAgentOperationResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Agent.$_createMessage)
     ..aOM<$3.AgentOperation>(2, _omitFieldNames ? '' : 'operation',
         subBuilder: $3.AgentOperation.$_createMessage)
-    ..pPS(3, _omitFieldNames ? '' : 'validationErrors')
-    ..aOB(4, _omitFieldNames ? '' : 'agentIdReused')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2796,19 +2436,6 @@ class RetryAgentOperationResponse extends $pb.GeneratedMessage {
   void clearOperation() => $_clearField(2);
   @$pb.TagNumber(2)
   $3.AgentOperation ensureOperation() => $_ensure(1);
-
-  @$pb.TagNumber(3)
-  $pb.PbList<$core.String> get validationErrors => $_getList(2);
-
-  /// As in CreateAgentResponse, if the operation created the agent.
-  @$pb.TagNumber(4)
-  $core.bool get agentIdReused => $_getBF(3);
-  @$pb.TagNumber(4)
-  set agentIdReused($core.bool value) => $_setBool(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasAgentIdReused() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearAgentIdReused() => $_clearField(4);
 }
 
 class UpdateAgentRequest extends $pb.GeneratedMessage {
@@ -9205,7 +8832,7 @@ class ListChannelsRequest extends $pb.GeneratedMessage {
 
 class ListChannelsResponse extends $pb.GeneratedMessage {
   factory ListChannelsResponse({
-    $core.Iterable<$5.AgentChannel>? channels,
+    $core.Iterable<$4.AgentChannel>? channels,
   }) {
     final result = ListChannelsResponse._();
     if (channels != null) result.channels.addAll(channels);
@@ -9225,8 +8852,8 @@ class ListChannelsResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ListChannelsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: ListChannelsResponse.$_createMessage)
-    ..pPM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channels',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..pPM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channels',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9253,7 +8880,7 @@ class ListChannelsResponse extends $pb.GeneratedMessage {
   static ListChannelsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $pb.PbList<$5.AgentChannel> get channels => $_getList(0);
+  $pb.PbList<$4.AgentChannel> get channels => $_getList(0);
 }
 
 class GetChannelRequest extends $pb.GeneratedMessage {
@@ -9315,7 +8942,7 @@ class GetChannelRequest extends $pb.GeneratedMessage {
 
 class GetChannelResponse extends $pb.GeneratedMessage {
   factory GetChannelResponse({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = GetChannelResponse._();
     if (channel != null) result.channel = channel;
@@ -9335,8 +8962,8 @@ class GetChannelResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'GetChannelResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: GetChannelResponse.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9362,20 +8989,20 @@ class GetChannelResponse extends $pb.GeneratedMessage {
   static GetChannelResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class CreateChannelRequest extends $pb.GeneratedMessage {
   factory CreateChannelRequest({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = CreateChannelRequest._();
     if (channel != null) result.channel = channel;
@@ -9395,8 +9022,8 @@ class CreateChannelRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'CreateChannelRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: CreateChannelRequest.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9423,20 +9050,20 @@ class CreateChannelRequest extends $pb.GeneratedMessage {
   static CreateChannelRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class CreateChannelResponse extends $pb.GeneratedMessage {
   factory CreateChannelResponse({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = CreateChannelResponse._();
     if (channel != null) result.channel = channel;
@@ -9456,8 +9083,8 @@ class CreateChannelResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'CreateChannelResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: CreateChannelResponse.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9485,20 +9112,20 @@ class CreateChannelResponse extends $pb.GeneratedMessage {
   static CreateChannelResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class UpdateChannelRequest extends $pb.GeneratedMessage {
   factory UpdateChannelRequest({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = UpdateChannelRequest._();
     if (channel != null) result.channel = channel;
@@ -9518,8 +9145,8 @@ class UpdateChannelRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'UpdateChannelRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: UpdateChannelRequest.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9546,20 +9173,20 @@ class UpdateChannelRequest extends $pb.GeneratedMessage {
   static UpdateChannelRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class UpdateChannelResponse extends $pb.GeneratedMessage {
   factory UpdateChannelResponse({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = UpdateChannelResponse._();
     if (channel != null) result.channel = channel;
@@ -9579,8 +9206,8 @@ class UpdateChannelResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'UpdateChannelResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: UpdateChannelResponse.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9608,15 +9235,15 @@ class UpdateChannelResponse extends $pb.GeneratedMessage {
   static UpdateChannelResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class DeleteChannelRequest extends $pb.GeneratedMessage {
@@ -9782,7 +9409,7 @@ class RestartChannelRequest extends $pb.GeneratedMessage {
 
 class RestartChannelResponse extends $pb.GeneratedMessage {
   factory RestartChannelResponse({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = RestartChannelResponse._();
     if (channel != null) result.channel = channel;
@@ -9802,8 +9429,8 @@ class RestartChannelResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'RestartChannelResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: RestartChannelResponse.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9831,15 +9458,15 @@ class RestartChannelResponse extends $pb.GeneratedMessage {
   static RestartChannelResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class PauseChannelRequest extends $pb.GeneratedMessage {
@@ -9902,7 +9529,7 @@ class PauseChannelRequest extends $pb.GeneratedMessage {
 
 class PauseChannelResponse extends $pb.GeneratedMessage {
   factory PauseChannelResponse({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = PauseChannelResponse._();
     if (channel != null) result.channel = channel;
@@ -9922,8 +9549,8 @@ class PauseChannelResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'PauseChannelResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: PauseChannelResponse.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9950,15 +9577,15 @@ class PauseChannelResponse extends $pb.GeneratedMessage {
   static PauseChannelResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class ResumeChannelRequest extends $pb.GeneratedMessage {
@@ -10021,7 +9648,7 @@ class ResumeChannelRequest extends $pb.GeneratedMessage {
 
 class ResumeChannelResponse extends $pb.GeneratedMessage {
   factory ResumeChannelResponse({
-    $5.AgentChannel? channel,
+    $4.AgentChannel? channel,
   }) {
     final result = ResumeChannelResponse._();
     if (channel != null) result.channel = channel;
@@ -10041,8 +9668,8 @@ class ResumeChannelResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ResumeChannelResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'agents.v1'),
       createEmptyInstance: ResumeChannelResponse.$_createMessage)
-    ..aOM<$5.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
-        subBuilder: $5.AgentChannel.$_createMessage)
+    ..aOM<$4.AgentChannel>(1, _omitFieldNames ? '' : 'channel',
+        subBuilder: $4.AgentChannel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10070,15 +9697,15 @@ class ResumeChannelResponse extends $pb.GeneratedMessage {
   static ResumeChannelResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $5.AgentChannel get channel => $_getN(0);
+  $4.AgentChannel get channel => $_getN(0);
   @$pb.TagNumber(1)
-  set channel($5.AgentChannel value) => $_setField(1, value);
+  set channel($4.AgentChannel value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasChannel() => $_has(0);
   @$pb.TagNumber(1)
   void clearChannel() => $_clearField(1);
   @$pb.TagNumber(1)
-  $5.AgentChannel ensureChannel() => $_ensure(0);
+  $4.AgentChannel ensureChannel() => $_ensure(0);
 }
 
 class CreateSessionRequest extends $pb.GeneratedMessage {
@@ -10086,7 +9713,7 @@ class CreateSessionRequest extends $pb.GeneratedMessage {
     $core.String? appName,
     $core.String? userId,
     $core.String? sessionId,
-    $6.Struct? state,
+    $5.Struct? state,
   }) {
     final result = CreateSessionRequest._();
     if (appName != null) result.appName = appName;
@@ -10112,8 +9739,8 @@ class CreateSessionRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'appName')
     ..aOS(2, _omitFieldNames ? '' : 'userId')
     ..aOS(3, _omitFieldNames ? '' : 'sessionId')
-    ..aOM<$6.Struct>(4, _omitFieldNames ? '' : 'state',
-        subBuilder: $6.Struct.$_createMessage)
+    ..aOM<$5.Struct>(4, _omitFieldNames ? '' : 'state',
+        subBuilder: $5.Struct.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10171,15 +9798,15 @@ class CreateSessionRequest extends $pb.GeneratedMessage {
 
   /// Optional initial state.
   @$pb.TagNumber(4)
-  $6.Struct get state => $_getN(3);
+  $5.Struct get state => $_getN(3);
   @$pb.TagNumber(4)
-  set state($6.Struct value) => $_setField(4, value);
+  set state($5.Struct value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasState() => $_has(3);
   @$pb.TagNumber(4)
   void clearState() => $_clearField(4);
   @$pb.TagNumber(4)
-  $6.Struct ensureState() => $_ensure(3);
+  $5.Struct ensureState() => $_ensure(3);
 }
 
 class CreateSessionResponse extends $pb.GeneratedMessage {
@@ -11123,7 +10750,7 @@ class SessionInfo extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $core.String? appName,
     $core.String? userId,
-    $6.Struct? state,
+    $5.Struct? state,
     $1.Timestamp? lastUpdateTime,
     $core.int? turnCount,
     $core.String? title,
@@ -11170,8 +10797,8 @@ class SessionInfo extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'appName')
     ..aOS(3, _omitFieldNames ? '' : 'userId')
-    ..aOM<$6.Struct>(4, _omitFieldNames ? '' : 'state',
-        subBuilder: $6.Struct.$_createMessage)
+    ..aOM<$5.Struct>(4, _omitFieldNames ? '' : 'state',
+        subBuilder: $5.Struct.$_createMessage)
     ..aOM<$1.Timestamp>(5, _omitFieldNames ? '' : 'lastUpdateTime',
         subBuilder: $1.Timestamp.$_createMessage)
     ..aI(6, _omitFieldNames ? '' : 'turnCount')
@@ -11236,15 +10863,15 @@ class SessionInfo extends $pb.GeneratedMessage {
   void clearUserId() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $6.Struct get state => $_getN(3);
+  $5.Struct get state => $_getN(3);
   @$pb.TagNumber(4)
-  set state($6.Struct value) => $_setField(4, value);
+  set state($5.Struct value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasState() => $_has(3);
   @$pb.TagNumber(4)
   void clearState() => $_clearField(4);
   @$pb.TagNumber(4)
-  $6.Struct ensureState() => $_ensure(3);
+  $5.Struct ensureState() => $_ensure(3);
 
   @$pb.TagNumber(5)
   $1.Timestamp get lastUpdateTime => $_getN(4);
@@ -11353,7 +10980,7 @@ class SessionDetail extends $pb.GeneratedMessage {
   factory SessionDetail({
     SessionInfo? session,
     $core.Iterable<SessionEvent>? events,
-    $7.Duration? duration,
+    $6.Duration? duration,
   }) {
     final result = SessionDetail._();
     if (session != null) result.session = session;
@@ -11379,8 +11006,8 @@ class SessionDetail extends $pb.GeneratedMessage {
         subBuilder: SessionInfo.$_createMessage)
     ..pPM<SessionEvent>(2, _omitFieldNames ? '' : 'events',
         subBuilder: SessionEvent.$_createMessage)
-    ..aOM<$7.Duration>(3, _omitFieldNames ? '' : 'duration',
-        subBuilder: $7.Duration.$_createMessage)
+    ..aOM<$6.Duration>(3, _omitFieldNames ? '' : 'duration',
+        subBuilder: $6.Duration.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11421,15 +11048,15 @@ class SessionDetail extends $pb.GeneratedMessage {
 
   /// Wallclock duration between the first and last recorded events.
   @$pb.TagNumber(3)
-  $7.Duration get duration => $_getN(2);
+  $6.Duration get duration => $_getN(2);
   @$pb.TagNumber(3)
-  set duration($7.Duration value) => $_setField(3, value);
+  set duration($6.Duration value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasDuration() => $_has(2);
   @$pb.TagNumber(3)
   void clearDuration() => $_clearField(3);
   @$pb.TagNumber(3)
-  $7.Duration ensureDuration() => $_ensure(2);
+  $6.Duration ensureDuration() => $_ensure(2);
 }
 
 class GenerateSessionTitleRequest extends $pb.GeneratedMessage {
@@ -12041,23 +11668,8 @@ class AgentServiceApi {
       _client.invoke<VerifyAgentIDCutoverResponse>(ctx, 'AgentService',
           'VerifyAgentIDCutover', request, VerifyAgentIDCutoverResponse());
 
-  /// UpdateAgentConfiguration is the composite-save command: it coordinates an
-  /// Agent operational patch (DB-owned) with Agent Content changes (Git-owned)
-  /// under a single durable operation while keeping ownership separate. The
-  /// patch is applied with optimistic concurrency (expected_agent_version); a
-  /// mismatch aborts. Returns the operation record for status/retry.
-  $async.Future<UpdateAgentConfigurationResponse> updateAgentConfiguration(
-          $pb.ClientContext? ctx, UpdateAgentConfigurationRequest request) =>
-      _client.invoke<UpdateAgentConfigurationResponse>(
-          ctx,
-          'AgentService',
-          'UpdateAgentConfiguration',
-          request,
-          UpdateAgentConfigurationResponse());
-
   /// RestoreAgent reactivates a soft-deleted (tombstoned) Agent from its
-  /// retained configuration and Agent Content, flipping it from DELETED back to
-  /// ACTIVE and re-publishing the retained content.
+  /// retained configuration, flipping it from DELETED back to ACTIVE.
   $async.Future<RestoreAgentResponse> restoreAgent(
           $pb.ClientContext? ctx, RestoreAgentRequest request) =>
       _client.invoke<RestoreAgentResponse>(
@@ -12132,17 +11744,17 @@ class MCPServerServiceApi {
 
   /// GetMCPServerStatus returns the current runtime status of a configured
   /// MCP server. Implemented in dashboard.proto.
-  $async.Future<$8.GetMCPServerStatusResponse> getMCPServerStatus(
-          $pb.ClientContext? ctx, $8.GetMCPServerStatusRequest request) =>
-      _client.invoke<$8.GetMCPServerStatusResponse>(ctx, 'MCPServerService',
-          'GetMCPServerStatus', request, $8.GetMCPServerStatusResponse());
+  $async.Future<$7.GetMCPServerStatusResponse> getMCPServerStatus(
+          $pb.ClientContext? ctx, $7.GetMCPServerStatusRequest request) =>
+      _client.invoke<$7.GetMCPServerStatusResponse>(ctx, 'MCPServerService',
+          'GetMCPServerStatus', request, $7.GetMCPServerStatusResponse());
 
   /// ListMCPTools enumerates tools exposed by the configured MCP servers.
   /// When server_id is empty, all servers are probed.
-  $async.Future<$8.ListMCPToolsResponse> listMCPTools(
-          $pb.ClientContext? ctx, $8.ListMCPToolsRequest request) =>
-      _client.invoke<$8.ListMCPToolsResponse>(ctx, 'MCPServerService',
-          'ListMCPTools', request, $8.ListMCPToolsResponse());
+  $async.Future<$7.ListMCPToolsResponse> listMCPTools(
+          $pb.ClientContext? ctx, $7.ListMCPToolsRequest request) =>
+      _client.invoke<$7.ListMCPToolsResponse>(ctx, 'MCPServerService',
+          'ListMCPTools', request, $7.ListMCPToolsResponse());
 
   /// StartMCPServerOAuth prepares a workspace-scoped OAuth2 authorization
   /// flow and returns the user-facing authorization URL.
@@ -12346,10 +11958,10 @@ class RemoteAgentServiceApi {
 
   /// GetRemoteAgentStatus probes the configured remote agent endpoint and
   /// returns its liveness state (A2A: HTTP agent.json; daemon: registry).
-  $async.Future<$8.GetRemoteAgentStatusResponse> getRemoteAgentStatus(
-          $pb.ClientContext? ctx, $8.GetRemoteAgentStatusRequest request) =>
-      _client.invoke<$8.GetRemoteAgentStatusResponse>(ctx, 'RemoteAgentService',
-          'GetRemoteAgentStatus', request, $8.GetRemoteAgentStatusResponse());
+  $async.Future<$7.GetRemoteAgentStatusResponse> getRemoteAgentStatus(
+          $pb.ClientContext? ctx, $7.GetRemoteAgentStatusRequest request) =>
+      _client.invoke<$7.GetRemoteAgentStatusResponse>(ctx, 'RemoteAgentService',
+          'GetRemoteAgentStatus', request, $7.GetRemoteAgentStatusResponse());
 }
 
 /// ChannelService manages AgentChannel configurations.
@@ -12381,10 +11993,10 @@ class ChannelServiceApi {
 
   /// GetChannelStatus returns the current runtime status of a channel poller.
   /// Implemented in dashboard.proto.
-  $async.Future<$8.GetChannelStatusResponse> getChannelStatus(
-          $pb.ClientContext? ctx, $8.GetChannelStatusRequest request) =>
-      _client.invoke<$8.GetChannelStatusResponse>(ctx, 'ChannelService',
-          'GetChannelStatus', request, $8.GetChannelStatusResponse());
+  $async.Future<$7.GetChannelStatusResponse> getChannelStatus(
+          $pb.ClientContext? ctx, $7.GetChannelStatusRequest request) =>
+      _client.invoke<$7.GetChannelStatusResponse>(ctx, 'ChannelService',
+          'GetChannelStatus', request, $7.GetChannelStatusResponse());
 
   /// RestartChannel reloads the channel manager. Effectively bounces all pollers.
   $async.Future<RestartChannelResponse> restartChannel(

@@ -1,8 +1,7 @@
 // Package agentop persists durable Agent lifecycle operation records (issue
-// #218). Each record tracks a cross-system Saga (create, composite save,
-// tombstone, restore, or content purge) with a stable operation ID, an explicit
-// status, and per-step progress so partial failures are visible and operations
-// can be retried idempotently.
+// #218). Each record tracks the deletion (tombstone) or restoration of an Agent
+// with a stable operation ID, an explicit status, and per-step progress so
+// failures are visible and operations can be retried idempotently.
 package agentop
 
 import (

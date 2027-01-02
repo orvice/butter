@@ -285,9 +285,7 @@ class Agent extends $pb.GeneratedMessage {
   void clearLegacyName() => $_clearField(27);
 
   /// Monotonic optimistic-concurrency counter, bumped on every operational
-  /// config write. Composite saves (UpdateAgentConfiguration) pass the version
-  /// they observed as expected_agent_version; a mismatch aborts the write.
-  /// Legacy rows created before this field carry version 0.
+  /// config write. Legacy rows created before this field carry version 0.
   /// @gotags: json:"version,omitempty" yaml:"version,omitempty" bson:"version,omitempty"
   @$pb.TagNumber(28)
   $fixnum.Int64 get version => $_getI64(14);

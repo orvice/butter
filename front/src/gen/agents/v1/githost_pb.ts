@@ -280,8 +280,8 @@ export const GitHostKindSchema: GenEnum<GitHostKind> = /*@__PURE__*/
 
 /**
  * GitHostService manages the platform-level allowlist of Git hosts.
- * List/Get are available to any authenticated user (workspace owners need
- * them to configure a binding); Create/Update/Delete require global admin.
+ * List/Get are available to any authenticated user (members need them to
+ * connect an account); Create/Update/Delete require global admin.
  *
  * @generated from service agents.v1.GitHostService
  */

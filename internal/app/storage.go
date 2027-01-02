@@ -8,8 +8,6 @@ import (
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/objectstore"
-	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
-	agentcontentmemory "go.orx.me/apps/butter/internal/repo/agentcontent/memory"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	agentfilememory "go.orx.me/apps/butter/internal/repo/agentfile/memory"
 	agentoprepo "go.orx.me/apps/butter/internal/repo/agentop"
@@ -68,10 +66,6 @@ import (
 	planestatememory "go.orx.me/apps/butter/internal/repo/planestate/memory"
 	quotarepo "go.orx.me/apps/butter/internal/repo/quota"
 	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
-	repobindingrepo "go.orx.me/apps/butter/internal/repo/repobinding"
-	repobindingmemory "go.orx.me/apps/butter/internal/repo/repobinding/memory"
-	"go.orx.me/apps/butter/internal/repo/repocache"
-	repocachememory "go.orx.me/apps/butter/internal/repo/repocache/memory"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	skillmemory "go.orx.me/apps/butter/internal/repo/skill/memory"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
@@ -110,9 +104,6 @@ type storage struct {
 	barkRepo               barkrepo.Repository
 	workStationRepo        workstation.Repository
 	memoryConfigRepo       memoryconfigrepo.Repository
-	bindingRepo            repobindingrepo.Repository
-	cacheRepo              repocache.Repository
-	contentRepo            agentcontentrepo.Repository
 	agentOpRepo            agentoprepo.Repository
 	telegramRepo           telegramrepo.Repository
 	cryptoKeyRepo          cryptokeyrepo.Repository
@@ -192,9 +183,6 @@ func newMemoryStorage(owner string, avatars objectstore.Store) *storage {
 	st.barkRepo = barkmemory.New()
 	st.memoryConfigRepo = memoryconfigmem.New()
 	st.workStationRepo = workstationmemory.New()
-	st.bindingRepo = repobindingmemory.New()
-	st.cacheRepo = repocachememory.New()
-	st.contentRepo = agentcontentmemory.New()
 	st.agentOpRepo = agentopmemory.New()
 	st.telegramRepo = telegrammemory.New()
 	st.cryptoKeyRepo = cryptokeymemory.New()

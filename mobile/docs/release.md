@@ -43,7 +43,7 @@ Per Spec §10 / #470, confirm before store or internal production rollout:
 
 - **Not verified on physical devices** in this environment (see checklist below).
 - **Not verified** against multi-Pod Butter + Redis for cross-client AG-UI attach/Stop/fallback.
-- **Not verified** against production S3 avatar upload or real mem0/Git/Telegram/Linear production endpoints.
+- **Not verified** against production S3 avatar upload or real mem0/Telegram/Linear production endpoints.
 - Spec status remains **Draft**; ADR-0017 remains **Proposed** (`docs/adr/0017-flutter-app-as-a-full-butter-client.md`) while implementation exists—see discrepancies below.
 - Historical note (#451): intermittent local test failure was reported then not reproduced at 116 passed; treat any recurrence as a release blocker until root-caused.
 
@@ -85,7 +85,7 @@ Script outline: `mobile/tool/manual_release_checks.sh` (comments only—run step
 2. **Install** release-candidate APK/IPA (signed by release pipeline, not debug).
 3. **Auth**: password + OAuth round trip; verify token in Keystore/Keychain; logout clears.
 4. **Server change**: change address → confirm old token not sent to new host (`client_context_test` documents intent).
-5. **Workspace roles**: member vs admin vs owner on Telegram/Linear/Memory/API tokens/Git binding.
+5. **Workspace roles**: member vs admin vs owner on Telegram/Linear/Memory/API tokens.
 6. **Chat**: send text+image; background app; return and attach; Stop; failed run notice + restore input.
 7. **Cross-client**: start run on Web, attach from App (same user/thread); reverse direction.
 8. **Integrations**: Telegram test send + resend-only; Linear resend-only (no rerun).

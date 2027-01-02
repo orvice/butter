@@ -1,15 +1,19 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Agent } from '@/types/api'
-import { ArrowUp } from 'lucide-react'
+import { CornerDownLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useImageAttachments } from '@/hooks/use-image-attachments'
+import { ARRIVE } from '@/components/chat/arrive'
 import { AgentHero, ChatDisclaimer } from '@/components/chat/thread-states'
 import { agentIconUrl } from '@/features/agents/icon-utils'
+import { ComposerAction } from './composer-action'
 import {
   AttachButton,
   ImageThumb,
   RemoveImageButton,
 } from './composer-attachments'
+import { COMPOSER_CARD, COMPOSER_INPUT, ComposerFooter } from './composer-card'
+import { dialBackdrop, dialScope } from './dial-slot'
 import { ChatModelSelector, supportsChatModelOverride } from './model-selector'
 
 // DraftMessage is the first message of a thread, written in the draft: its
@@ -92,57 +96,58 @@ export function DraftView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className='flex flex-1 items-center justify-center overflow-y-auto px-4 py-8 sm:px-6'>
+      <div
+        className={cn(
+          dialScope,
+          'flex flex-1 items-center justify-center overflow-y-auto px-4 py-8 sm:px-6'
+        )}
+      >
         <div className='w-full max-w-2xl'>
-          {agent ? (
-            <AgentHero
-              name={agent.name}
-              iconUrl={agentIconUrl(agent) || undefined}
-              className='mb-8 min-h-0'
-            />
-          ) : (
-            <div className='mb-8 flex flex-col items-center text-center'>
-              <h1 className='font-manrope text-2xl font-semibold text-balance'>
-                Start a new chat
-              </h1>
-              <p className='mt-1.5 text-sm text-muted-foreground'>
-                Choose an agent and send a message to begin.
-              </p>
-            </div>
-          )}
-
-          <div className='mb-4 flex flex-wrap justify-center gap-2'>
-            {agentSelector}
-            {supportsChatModelOverride(agent) && (
-              <ChatModelSelector
-                value={modelOverride}
-                onChange={setModelOverride}
-              />
-            )}
-          </div>
-
-          {about && <div className='mb-3'>{about}</div>}
-
-          {images.length > 0 && (
-            <div className='mb-3 flex flex-wrap gap-1.5'>
-              {images.map((file, index) => (
-                <span key={previewUrls[index]} className='relative inline-flex'>
-                  <ImageThumb src={previewUrls[index]} name={file.name} />
-                  <RemoveImageButton
-                    name={file.name}
-                    onClick={() => removeAttachment(index)}
-                  />
-                </span>
-              ))}
-            </div>
-          )}
-
+          {/* A dial opens in the place of what stands above the composer, so
+              this keeps room for one. */}
           <div
             className={cn(
-              'flex items-end gap-1.5 rounded-lg border border-border/70 bg-card p-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-foreground/25 focus-within:ring-2 focus-within:ring-ring/10 sm:gap-2 sm:p-2',
-              !agent && 'opacity-60'
+              dialBackdrop,
+              'mb-6 flex min-h-44 flex-col justify-end gap-6'
             )}
           >
+            {agent ? (
+              <AgentHero
+                key={agent.agent_id}
+                name={agent.name}
+                iconUrl={agentIconUrl(agent) || undefined}
+                className={cn(ARRIVE, 'min-h-0')}
+              />
+            ) : (
+              <div className='flex flex-col items-center text-center'>
+                <h1 className='font-manrope text-2xl font-semibold text-balance'>
+                  Start a new chat
+                </h1>
+                <p className='mt-1.5 text-sm text-muted-foreground'>
+                  Choose an agent and send a message to begin.
+                </p>
+              </div>
+            )}
+            {about}
+          </div>
+
+          <div data-composer className={COMPOSER_CARD}>
+            {images.length > 0 && (
+              <div className='flex flex-wrap gap-2 px-4 pt-4'>
+                {images.map((file, index) => (
+                  <span
+                    key={previewUrls[index]}
+                    className='relative inline-flex'
+                  >
+                    <ImageThumb src={previewUrls[index]} name={file.name} />
+                    <RemoveImageButton
+                      name={file.name}
+                      onClick={() => removeAttachment(index)}
+                    />
+                  </span>
+                ))}
+              </div>
+            )}
             <input
               ref={fileInputRef}
               type='file'
@@ -151,7 +156,6 @@ export function DraftView({
               hidden
               onChange={handleFileInputChange}
             />
-            <AttachButton disabled={!agent} onClick={openFilePicker} />
             <textarea
               rows={1}
               value={draft}
@@ -159,7 +163,7 @@ export function DraftView({
               onChange={(e) => {
                 setDraft(e.target.value)
                 e.target.style.height = 'auto'
-                e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`
+                e.target.style.height = `${e.target.scrollHeight}px`
               }}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
@@ -169,19 +173,34 @@ export function DraftView({
                   ? about
                     ? `What should ${agent.name} do with it?`
                     : `Message ${agent.name}…`
-                  : 'Choose an agent above to start chatting…'
+                  : 'Choose an agent below to start chatting…'
               }
-              className='max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-[0.9rem] leading-5 outline-none placeholder:text-muted-foreground/75'
+              className={cn(dialBackdrop, COMPOSER_INPUT)}
             />
-            <button
-              type='button'
-              onClick={send}
-              disabled={!canSend}
-              aria-label='Send message'
-              className='inline-flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-md bg-primary text-primary-foreground transition-[background-color,opacity,scale] duration-150 ease-out hover:bg-primary/90 active:scale-[0.96] disabled:opacity-35 motion-reduce:active:scale-100'
+            <ComposerFooter
+              signal='idle'
+              tools={
+                <AttachButton disabled={!agent} onClick={openFilePicker} />
+              }
+              action={
+                <ComposerAction
+                  primary
+                  onClick={send}
+                  disabled={!canSend}
+                  aria-label='Send message'
+                >
+                  <CornerDownLeft className='size-4' />
+                </ComposerAction>
+              }
             >
-              <ArrowUp className='size-4' />
-            </button>
+              {agentSelector}
+              {supportsChatModelOverride(agent) && (
+                <ChatModelSelector
+                  value={modelOverride}
+                  onChange={setModelOverride}
+                />
+              )}
+            </ComposerFooter>
           </div>
           <ChatDisclaimer />
         </div>

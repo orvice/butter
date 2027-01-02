@@ -7,7 +7,7 @@
 // concurrent callers could interleave past them.
 //
 // Bot Tokens and Webhook secrets are handled through a separate credential
-// seam, exactly as WorkspaceRepoBinding handles PATs (ADR-0005): callers pass
+// seam: callers pass
 // pre-encrypted ciphertext in and get ciphertext out, so implementations never
 // see plaintext and a credential can never ride along on a Channel read into
 // an API response or log line. Implementations derive the Channel proto's

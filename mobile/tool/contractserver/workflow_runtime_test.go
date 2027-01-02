@@ -200,13 +200,7 @@ func (f *providerFixture) save(t *testing.T, flows ...savedWorkflow) []agentsv1.
 	var ids []string
 	create := func(agent *agentsv1.Agent) {
 		t.Helper()
-		_, err := client.CreateAgent(ctx, connect.NewRequest(&agentsv1.CreateAgentRequest{
-			Agent: agent,
-			InitialContent: &agentsv1.AgentContentInput{
-				Description: agent.GetDescription(),
-				Prompt:      agent.GetConfig().GetInstruction(),
-			},
-		}))
+		_, err := client.CreateAgent(ctx, connect.NewRequest(&agentsv1.CreateAgentRequest{Agent: agent}))
 		if err != nil {
 			t.Fatalf("CreateAgent(%s): %v", agent.GetAgentId(), err)
 		}

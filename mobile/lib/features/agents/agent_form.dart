@@ -78,7 +78,6 @@ class _AgentFormPageState extends State<AgentFormPage> {
     final saved = await widget.client.saveAgent(
       widget.base == null ? _draft.buildForCreate() : _draft.build(),
       create: widget.base == null,
-      previous: widget.base,
     );
     if (!mounted || !saved) return;
     setState(() {
@@ -161,12 +160,6 @@ class _AgentFormPageState extends State<AgentFormPage> {
                                 ? null
                                 : client.prepareAgentEditor,
                             child: const Text('Load editor choices'),
-                          ),
-                        if (client.agentContentGitOwned ||
-                            (widget.base == null &&
-                                client.agentRepositoryBound))
-                          const Text(
-                            'Repository-bound Workspace: prompt and description save through Agent Content. Owner/admin permission and the observed Agent version are checked by the server.',
                           ),
                         _text(
                           'agent-id',

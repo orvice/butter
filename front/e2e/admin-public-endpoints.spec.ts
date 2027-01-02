@@ -43,7 +43,6 @@ async function addressServer(page: Page) {
       of(Use.LINEAR, common),
       of(Use.PLANE, common),
       of(Use.MCP_OAUTH, common, '', 'https://file.example'),
-      of(Use.GIT_WEBHOOKS, common),
       of(Use.DASHBOARD, dashboardBaseUrl),
     ]
   }
@@ -106,7 +105,6 @@ test('one address serves everything but the exceptions', async ({ page }) => {
     'Telegram webhooks',
     'Linear webhooks and sign-in',
     'Plane webhooks and sign-in',
-    'Git host webhooks',
   ])
     await expect(row(page, name)).toContainText(
       'https://butter.example.comThis deployment'

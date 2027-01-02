@@ -7,7 +7,6 @@ import '../../core/agent_lifecycle_errors.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent_operation.pbenum.dart';
 import 'agent_lifecycle_controller.dart';
-import 'reused_id.dart';
 
 Future<void> openAgentOperations(
   BuildContext context,
@@ -39,7 +38,7 @@ class AgentOperationsPage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             const Text(
-              'Durable lifecycle Sagas for create, save, tombstone and restore. '
+              'Durable records of tombstoning and restoring Agents. '
               'These are not Agent chat runs or Invocations.',
             ),
             if (lifecycle.unconfirmed) ...[
@@ -167,15 +166,11 @@ class AgentOperationDetailPage extends StatelessWidget {
                         : () async {
                             final ok = await lifecycle.retryOperation(op.id);
                             if (!context.mounted || !ok) return;
-                            if (lifecycle.reusedAgentId case final id?) {
-                              showReusedId(context, id);
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Operation retry finished.'),
-                                ),
-                              );
-                            }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Operation retry finished.'),
+                              ),
+                            );
                           },
                     icon: const Icon(Icons.refresh),
                     label: const Text('Retry lifecycle operation'),
@@ -200,9 +195,8 @@ Future<bool> confirmDeleteAgent(
     builder: (context) => AlertDialog(
       title: const Text('Tombstone Agent?'),
       content: Text(
-        'Delete (tombstone) $label ($agentId)? The Agent ID stays reserved and '
-        'Git content is kept until an owner purges it. This is not the same as '
-        'purging Git files.',
+        'Delete (tombstone) $label ($agentId)? The Agent ID stays reserved, and '
+        'an owner or admin can restore the Agent.',
       ),
       actions: [
         TextButton(
@@ -230,10 +224,7 @@ Future<bool> confirmRestoreAgent(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Restore Agent?'),
-      content: Text(
-        'Restore $label ($agentId) from its tombstone? Requires owner or admin '
-        'when Git content is bound.',
-      ),
+      content: Text('Restore $label ($agentId) from its tombstone?'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
@@ -248,35 +239,4 @@ Future<bool> confirmRestoreAgent(
   );
   if (accepted != true) return false;
   return lifecycle.restoreAgent(agentId);
-}
-
-Future<bool> confirmPurgeContent(
-  BuildContext context,
-  AgentLifecycleController lifecycle,
-  String agentId,
-  String label,
-) async {
-  final accepted = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Purge Git content?'),
-      content: Text(
-        'Permanently remove managed Git content files for $label ($agentId)? '
-        'This creates a new Git commit and cannot be undone from the App. '
-        'Distinct from tombstoning the Agent record.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Purge content'),
-        ),
-      ],
-    ),
-  );
-  if (accepted != true) return false;
-  return lifecycle.purgeContent(agentId);
 }

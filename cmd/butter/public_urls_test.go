@@ -19,7 +19,6 @@ import (
 func TestPublicAddresses(t *testing.T) {
 	cfg := configure(t, s3fake.New(t).URL(), object{
 		"outbound": object{"allow": []string{"127.0.0.1"}},
-		"git":      object{"encryption_key": "0123456789abcdef0123456789abcdef", "webhook_base_url": "https://git.file.example/", "reconcile_interval": "24h"},
 		"mcp_oauth": object{
 			"encryption_key": "0123456789abcdef0123456789abcdef", "callback_base_url": "https://mcp.file.example", "allow_insecure_http": true,
 			"dashboard_base_url": "https://dash.file.example",
@@ -45,9 +44,6 @@ func TestPublicAddresses(t *testing.T) {
 		Id: "telegram", Key: "bot", BotId: "1", ReceiveMode: agentsv1.TelegramReceiveMode_TELEGRAM_RECEIVE_MODE_WEBHOOK,
 	}, telegramrepo.ChannelCredentials{})
 	check(t, err)
-	host := at(t, admin.must(t, "GitHostService/CreateGitHost", `{"host":{"name":"Git","kind":"GIT_HOST_KIND_GITHUB","api_base_url":"`+nowhere+`"}}`), "host", "id")
-	alice.must(t, "WorkspaceRepoBindingService/PutWorkspaceRepoBinding", `{"binding":{"git_host_id":"`+host+`","repository":"team/repository","branch":"main","write_mode":"REPO_BINDING_WRITE_MODE_DIRECT_COMMIT"}}`)
-	alice.must(t, "WorkspaceRepoBindingService/SetWorkspaceRepoBindingCredential", `{"pat":"p"}`)
 
 	// redirect returns where an authorization server is told to send the browser.
 	redirect := func(answer map[string]any, key string) string {
@@ -64,18 +60,18 @@ func TestPublicAddresses(t *testing.T) {
 		return resp.Header.Get("Location")
 	}
 	for _, tc := range []struct {
-		what, rpc, body                                        string // what the admin does first
-		telegram, linear, plane, mcpOAuth, gitWebhooks, dashes string
+		what, rpc, body                           string // what the admin does first
+		telegram, linear, plane, mcpOAuth, dashes string
 	}{
-		{"only the file", "", "", "", "", "", "https://mcp.file.example", "https://git.file.example", "https://dash.file.example"},
+		{"only the file", "", "", "", "", "", "https://mcp.file.example", "https://dash.file.example"},
 		{"one address", "DeploymentAdminService/UpdateDeploymentSettings", `{"settings":{"public_base_url":"https://b.example/"}}`,
-			"https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://dash.file.example"},
+			"https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://dash.file.example"},
 		{"and the dashboard", "DeploymentAdminService/UpdateDeploymentSettings", `{"settings":{"public_base_url":"https://b.example","dashboard_base_url":"https://dash.example"}}`,
-			"https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://dash.example"},
+			"https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://dash.example"},
 		{"another one for Telegram", "TelegramAdminService/UpdateTelegramSettings", `{"settings":{"webhook_base_url":"https://t.example"}}`,
-			"https://t.example", "https://b.example", "https://b.example", "https://b.example", "https://b.example", "https://dash.example"},
+			"https://t.example", "https://b.example", "https://b.example", "https://b.example", "https://dash.example"},
 		{"all but that one cleared", "DeploymentAdminService/UpdateDeploymentSettings", `{"settings":{}}`,
-			"https://t.example", "", "", "https://mcp.file.example", "https://git.file.example", "https://dash.file.example"},
+			"https://t.example", "", "", "https://mcp.file.example", "https://dash.file.example"},
 	} {
 		if tc.rpc != "" {
 			admin.must(t, tc.rpc, tc.body)
@@ -106,7 +102,6 @@ func TestPublicAddresses(t *testing.T) {
 			check("the redirect of Plane", redirect(alice.must(t, "PlaneAppService/BeginPlaneInstall", `{"app_id":"`+plane+`"}`), "authorize_url"), tc.plane, "/api/plane/oauth/callback")
 		}
 		check("the redirect of an MCP server", redirect(alice.must(t, "MCPServerService/StartMCPServerOAuth", `{"server_id":"mcp"}`), "authorization_url"), tc.mcpOAuth, "/api/mcp/oauth/callback")
-		check("the webhook of the repository", at(t, alice.must(t, "WorkspaceRepoBindingService/ConfigureWebhookSecret", `{}`), "callback_url"), tc.gitWebhooks, "/api/webhooks/repository/"+alice.workspace)
 		for path, want := range map[string]string{
 			"/api/mcp/oauth/callback?error=x":    "/mcp-servers?mcp_oauth=error",
 			"/api/linear/oauth/callback?state=x": "/linear-apps?linear_install=error&reason=state_invalid",

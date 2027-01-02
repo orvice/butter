@@ -53,9 +53,8 @@ var errRunnerServiceClosed = errors.New("runner service is closed")
 // isRunnableAgent reports whether an agent with the given lifecycle status may
 // enter the runner registry. Only ACTIVE agents (and legacy UNSPECIFIED rows
 // created before the lifecycle field existed, treated as active) are runnable;
-// PROVISIONING, ERROR, DELETING, DELETED, and MIGRATION_REQUIRED agents are
-// excluded so tombstoned or half-provisioned agents can never be invoked or
-// used as dependencies (issue #218).
+// DELETING, DELETED, and MIGRATION_REQUIRED agents are excluded so tombstoned
+// agents can never be invoked or used as dependencies (issue #218).
 func isRunnableAgent(status agentsv1.AgentLifecycleStatus) bool {
 	switch status {
 	case agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_ACTIVE,

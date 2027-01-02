@@ -38,7 +38,7 @@ func TestDeploymentAdmin(t *testing.T) {
 	if err != nil || got.GetSettings().GetPublicBaseUrl() != "https://butter.example.com" || got.GetSettings().GetDashboardBaseUrl() != "http://localhost:5173" {
 		t.Fatalf("UpdateDeploymentSettings = %v, %v", got, err)
 	}
-	if len(got.GetAddresses()) != 6 || got.GetAddresses()[1].GetBaseUrl() != "https://butter.example.com" {
+	if len(got.GetAddresses()) != 5 || got.GetAddresses()[1].GetBaseUrl() != "https://butter.example.com" {
 		t.Errorf("addresses = %v", got.GetAddresses())
 	}
 	for name, settings := range map[string]*agentsv1.DeploymentSettings{
@@ -52,7 +52,7 @@ func TestDeploymentAdmin(t *testing.T) {
 		}
 	}
 	res, err := srv.GetDeploymentSettings(admin, connect.NewRequest(&agentsv1.GetDeploymentSettingsRequest{}))
-	if err != nil || res.Msg.GetSettings().GetPublicBaseUrl() != "https://butter.example.com" || len(res.Msg.GetAddresses()) != 6 {
+	if err != nil || res.Msg.GetSettings().GetPublicBaseUrl() != "https://butter.example.com" || len(res.Msg.GetAddresses()) != 5 {
 		t.Errorf("after the refusals: %v, %v", res, err)
 	}
 

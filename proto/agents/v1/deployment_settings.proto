@@ -10,9 +10,8 @@ option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
 // DeploymentAdminService manages where this deployment is reached from outside
 // (ADR-0025).
 //
-// Telegram, Linear, Plane, the OAuth flows of MCP servers and the webhooks of
-// Git hosts all call Butter at a public address, which is usually the same one.
-// It is set once here. A change holds from the next use on, at every Pod,
+// Telegram, Linear, Plane and the OAuth flows of MCP servers all call Butter at a
+// public address, which is usually the same one. It is set once here. A change holds from the next use on, at every Pod,
 // without a restart. Global administrators only: whoever sets these addresses
 // decides where callbacks and authorization codes go.
 // =============================================================================
@@ -42,14 +41,15 @@ message DeploymentSettings {
 
 // PublicAddressUse is what an address is for.
 enum PublicAddressUse {
+  reserved 5;
+  reserved "PUBLIC_ADDRESS_USE_GIT_WEBHOOKS";
+
   PUBLIC_ADDRESS_USE_UNSPECIFIED = 0;
   PUBLIC_ADDRESS_USE_TELEGRAM = 1;
   PUBLIC_ADDRESS_USE_LINEAR = 2;
   PUBLIC_ADDRESS_USE_PLANE = 3;
   // The callback of the OAuth flows of MCP servers.
   PUBLIC_ADDRESS_USE_MCP_OAUTH = 4;
-  // The webhooks of repository bindings.
-  PUBLIC_ADDRESS_USE_GIT_WEBHOOKS = 5;
   // Links and redirects to the dashboard.
   PUBLIC_ADDRESS_USE_DASHBOARD = 6;
 }
@@ -63,8 +63,8 @@ enum PublicAddressSource {
   PUBLIC_ADDRESS_SOURCE_PLATFORM = 1;
   // DeploymentSettings.
   PUBLIC_ADDRESS_SOURCE_DEPLOYMENT = 2;
-  // mcp_oauth.callback_base_url, git.webhook_base_url or
-  // mcp_oauth.dashboard_base_url of the configuration file.
+  // mcp_oauth.callback_base_url or mcp_oauth.dashboard_base_url of the
+  // configuration file.
   PUBLIC_ADDRESS_SOURCE_CONFIGURATION = 3;
 }
 
