@@ -602,10 +602,10 @@ class _ApiTokensPageState extends State<_ApiTokensPage> {
 
   @override
   Widget build(BuildContext context) {
-    final canManage = widget.client.canManageWorkspaceResources;
     return ListenableBuilder(
-      listenable: widget.ops,
+      listenable: Listenable.merge([widget.client, widget.ops]),
       builder: (context, _) {
+        final canManage = widget.client.canManageWorkspaceResources;
         final ops = widget.ops;
         final loading = ops.tokenState == ConfigLoad.loading;
         return Scaffold(

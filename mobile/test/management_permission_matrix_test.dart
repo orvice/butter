@@ -44,6 +44,7 @@ void main() {
         if (globalRole == GlobalRole.globalAdmin) {
           await client.revalidate();
         }
+        await client.selectWorkspace('alpha');
         await client.openWorkspace('alpha');
         expect(client.managedWorkspace?.id, 'alpha');
         expect(client.canManageWorkspace, row.canManageWorkspace);

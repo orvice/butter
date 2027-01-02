@@ -143,4 +143,91 @@ void main() {
     );
     expect(find.text('Unknown (gone-1)'), findsOneWidget);
   });
+
+  testWidgets('typing in the middle keeps the cursor and the composition', (
+    tester,
+  ) async {
+    final rig = await signedIn(tester, using: serverWithBarkDestinations([]));
+    final draft = NotifyGroupDraft.create()
+      ..targets.add(
+        NotifyTargetDraft(
+          name: 'alerts',
+          type: NotifyTargetType.NOTIFY_TARGET_TYPE_BARK,
+        ),
+      );
+    await openPage(
+      tester,
+      NotifyGroupFormPage(client: rig.client, draft: draft),
+    );
+    await waitFor(
+      tester,
+      () => rig.client.notifyGroups!.referenceState != ConfigLoad.loading,
+    );
+    for (final label in [
+      'Name',
+      'Target name (optional)',
+      'Group (optional)',
+    ]) {
+      final field = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(TextField),
+      );
+      await tester.showKeyboard(field);
+      // As a Pinyin keyboard does it: letters that are not chosen yet, with
+      // the cursor inside the text.
+      const typing = TextEditingValue(
+        text: 'oncall',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      );
+      tester.testTextInput.updateEditingValue(typing);
+      await tester.pump();
+      final shown = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(shown.controller.value, typing, reason: label);
+    }
+    expect(draft.name, 'oncall');
+    expect(draft.targets.single.name, 'oncall');
+    expect(draft.targets.single.barkGroup, 'oncall');
+  });
+
+  testWidgets('what a target has is there when it is edited', (tester) async {
+    final rig = await signedIn(tester, using: serverWithBarkDestinations([]));
+    await openPage(
+      tester,
+      NotifyGroupFormPage(
+        client: rig.client,
+        draft: NotifyGroupDraft.edit(
+          NotifyGroup(
+            name: 'ops',
+            targets: [
+              NotifyTarget(
+                type: NotifyTargetType.NOTIFY_TARGET_TYPE_LARK_WEBHOOK,
+                lark: LarkNotifyTarget(webhookUrl: 'https://lark.example/1'),
+              ),
+              NotifyTarget(
+                type: NotifyTargetType.NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK,
+                discord: DiscordNotifyTarget(
+                  webhookUrl: 'https://discord.example/2',
+                ),
+              ),
+              NotifyTarget(
+                type: NotifyTargetType.NOTIFY_TARGET_TYPE_TELEGRAM,
+                telegram: TelegramNotifyTarget(destinationId: 'gone'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await waitFor(
+      tester,
+      () => rig.client.notifyGroups!.referenceState != ConfigLoad.loading,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('https://lark.example/1'), findsOneWidget);
+    expect(find.text('https://discord.example/2'), findsOneWidget);
+    expect(find.text('Unknown (gone)'), findsOneWidget);
+  });
 }

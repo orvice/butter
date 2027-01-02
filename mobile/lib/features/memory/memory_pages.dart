@@ -118,10 +118,10 @@ class _MemorySettingsPageState extends State<MemorySettingsPage> {
   Widget build(BuildContext context) {
     final mem = widget.client.memory;
     if (mem == null) return const SizedBox.shrink();
-    final canManage = widget.client.canManageWorkspaceResources;
     return ListenableBuilder(
-      listenable: mem,
+      listenable: Listenable.merge([widget.client, mem]),
       builder: (context, _) {
+        final canManage = widget.client.canManageWorkspaceResources;
         if (mem.config != null && _draft.baseUrl.isEmpty && !mem.writing) {
           _syncDraft(mem);
         }
@@ -129,67 +129,81 @@ class _MemorySettingsPageState extends State<MemorySettingsPage> {
           appBar: AppBar(title: const Text('Memory')),
           body: SafeArea(
             bottom: false,
-            child: PageList(
+            child: Column(
               children: [
-                const Note(
-                  'Connect this Workspace to a self-hosted mem0 OSS server. The phone never talks to mem0 directly; Butter holds the API key.',
-                ),
-                if (!canManage)
-                  const Note(
-                    'Only workspace owners and admins can change these settings.',
+                // Over the list, so that it is seen wherever the button is that
+                // did not work.
+                if (mem.writeError case final error?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ErrorLine(error),
                   ),
-                if (mem.configState == MemoryLoad.loading) const LoadingLine(),
-                if (mem.configError != null) ErrorLine(mem.configError!),
-                if (mem.unconfirmed)
-                  ErrorLine(mem.writeError ?? memoryUnconfirmed),
-                _connectionForm(mem, canManage),
-                CellGroup(
-                  children: [
-                    Cell(
-                      key: const Key('memory-test'),
-                      icon: Icons.network_check,
-                      title: mem.testing ? 'Testing…' : 'Test connection',
-                      chevron: false,
-                      enabled: mem.config != null,
-                      onTap: mem.config == null || mem.testing
-                          ? null
-                          : () => mem.testConnection(),
-                    ),
-                  ],
-                ),
-                if (mem.testMessage != null)
-                  Semantics(
-                    liveRegion: true,
-                    child: Note(
-                      mem.testMessage!,
-                      tone: mem.testOk == true ? Tone.success : Tone.danger,
-                    ),
-                  ),
-                // Before the memories, of which there can be hundreds.
-                CellGroup(
-                  children: [
-                    if (mem.config != null && canManage)
-                      Cell(
-                        key: const Key('memory-remove'),
-                        icon: Icons.link_off,
-                        title: 'Remove connection',
-                        danger: true,
-                        onTap: mem.writing
-                            ? null
-                            : () => _removeConnection(mem),
+                Expanded(
+                  child: PageList(
+                    children: [
+                      const Note(
+                        'Connect this Workspace to a self-hosted mem0 OSS server. The phone never talks to mem0 directly; Butter holds the API key.',
                       ),
-                  ],
-                ),
-                if (mem.configEnabled)
-                  _MemoriesPanel(
-                    client: widget.client,
-                    mem: mem,
-                    scope: _scope,
-                    agentId: _agentId,
-                    search: _search,
-                    onScopeChanged: (s) => setState(() => _scope = s),
-                    onAgentChanged: (id) => setState(() => _agentId = id),
+                      if (!canManage)
+                        const Note(
+                          'Only workspace owners and admins can change these settings.',
+                        ),
+                      if (mem.configState == MemoryLoad.loading)
+                        const LoadingLine(),
+                      if (mem.configError != null) ErrorLine(mem.configError!),
+                      _connectionForm(mem, canManage),
+                      CellGroup(
+                        children: [
+                          Cell(
+                            key: const Key('memory-test'),
+                            icon: Icons.network_check,
+                            title: mem.testing ? 'Testing…' : 'Test connection',
+                            chevron: false,
+                            enabled: mem.config != null,
+                            onTap: mem.config == null || mem.testing
+                                ? null
+                                : () => mem.testConnection(),
+                          ),
+                        ],
+                      ),
+                      if (mem.testMessage != null)
+                        Semantics(
+                          liveRegion: true,
+                          child: Note(
+                            mem.testMessage!,
+                            tone: mem.testOk == true
+                                ? Tone.success
+                                : Tone.danger,
+                          ),
+                        ),
+                      // Before the memories, of which there can be hundreds.
+                      CellGroup(
+                        children: [
+                          if (mem.config != null && canManage)
+                            Cell(
+                              key: const Key('memory-remove'),
+                              icon: Icons.link_off,
+                              title: 'Remove connection',
+                              danger: true,
+                              onTap: mem.writing
+                                  ? null
+                                  : () => _removeConnection(mem),
+                            ),
+                        ],
+                      ),
+                      if (mem.configEnabled)
+                        _MemoriesPanel(
+                          client: widget.client,
+                          mem: mem,
+                          scope: _scope,
+                          agentId: _agentId,
+                          search: _search,
+                          onScopeChanged: (s) => setState(() => _scope = s),
+                          onAgentChanged: (id) => setState(() => _agentId = id),
+                        ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

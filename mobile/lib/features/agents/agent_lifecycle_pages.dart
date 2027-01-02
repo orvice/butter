@@ -175,7 +175,7 @@ class AgentOperationDetailPage extends StatelessWidget {
     final lifecycle = client.agentLifecycle;
     if (lifecycle == null) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: lifecycle,
+      listenable: Listenable.merge([client, lifecycle]),
       builder: (context, _) {
         final op = lifecycle.operationDetail;
         return Scaffold(
@@ -251,7 +251,11 @@ class AgentOperationDetailPage extends StatelessWidget {
     String id,
   ) async {
     final ok = await lifecycle.retryOperation(id);
-    if (!context.mounted || !ok) return;
+    if (!context.mounted) return;
+    if (!ok) {
+      await _showFailure(context, 'The operation did not finish', lifecycle);
+      return;
+    }
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Operation retry finished.')));
@@ -285,7 +289,37 @@ Future<bool> confirmDeleteAgent(
     ),
   );
   if (accepted != true) return false;
-  return lifecycle.deleteAgent(agentId, displayName: label);
+  final ok = await lifecycle.deleteAgent(agentId, displayName: label);
+  if (!ok && context.mounted) {
+    await _showFailure(context, 'The Agent was not tombstoned', lifecycle);
+  }
+  return ok;
+}
+
+/// Says why a change to an Agent did not go through, or that it is unknown. A
+/// dialog, because the reason can be long (what still uses the Agent) and has to
+/// be read before the next step.
+Future<void> _showFailure(
+  BuildContext context,
+  String title,
+  AgentLifecycleController lifecycle,
+) async {
+  final reason = lifecycle.writeError;
+  if (reason == null) return; // the sign-in ended, which says so itself
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(lifecycle.unconfirmed ? 'The outcome is not known' : title),
+      content: SelectableText(reason),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
 }
 
 Future<bool> confirmRestoreAgent(
@@ -312,5 +346,9 @@ Future<bool> confirmRestoreAgent(
     ),
   );
   if (accepted != true) return false;
-  return lifecycle.restoreAgent(agentId);
+  final ok = await lifecycle.restoreAgent(agentId);
+  if (!ok && context.mounted) {
+    await _showFailure(context, 'The Agent was not restored', lifecycle);
+  }
+  return ok;
 }

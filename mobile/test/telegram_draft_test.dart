@@ -28,7 +28,8 @@ void main() {
     final draft = TelegramChannelDraft.create()
       ..key = 'bot'
       ..name = 'Bot';
-    expect(draft.validateCreate(), contains('token'));
+    expect(draft.validateCreate(' '), contains('token'));
+    expect(draft.validateCreate('123:abc'), isNull);
   });
 
   test('decimal id helper accepts negative chat ids', () {

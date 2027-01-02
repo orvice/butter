@@ -293,13 +293,10 @@ class _NotifyGroupFormPageState extends State<NotifyGroupFormPage> {
             children: [
               FieldGroup(
                 children: [
-                  TextField(
+                  TextFormField(
                     decoration: const InputDecoration(labelText: 'Name'),
                     enabled: _draft.isCreate,
-                    controller: TextEditingController(text: _draft.name)
-                      ..selection = TextSelection.collapsed(
-                        offset: _draft.name.length,
-                      ),
+                    initialValue: _draft.name,
                     onChanged: (v) => setState(() => _draft.name = v),
                   ),
                 ],
@@ -413,37 +410,30 @@ class _TargetEditor extends StatelessWidget {
         ),
       ],
     ),
-    TextField(
+    TextFormField(
       decoration: const InputDecoration(labelText: 'Target name (optional)'),
-      controller: TextEditingController(text: draft.name)
-        ..selection = TextSelection.collapsed(offset: draft.name.length),
+      initialValue: draft.name,
       onChanged: (v) {
         draft.name = v;
         onChanged();
       },
     ),
     if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_TELEGRAM)
-      DropdownButtonFormField<String>(
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Telegram Destination'),
-        initialValue: draft.telegramDestinationId.isEmpty
-            ? null
-            : draft.telegramDestinationId,
-        items: [
-          for (final d in destinations)
-            DropdownMenuItem(
-              value: d.id,
-              child: Text(d.name.isEmpty ? d.key : d.name),
-            ),
-        ],
+      _destinationField(
+        label: 'Telegram Destination',
+        bound: draft.telegramDestinationId,
+        known: {
+          for (final d in destinations) d.id: d.name.isEmpty ? d.key : d.name,
+        },
         onChanged: (v) {
           draft.telegramDestinationId = v ?? '';
           onChanged();
         },
       ),
     if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_LARK_WEBHOOK)
-      TextField(
+      TextFormField(
         key: const ValueKey('lark-url'),
+        initialValue: draft.larkWebhookUrl,
         decoration: const InputDecoration(labelText: 'Lark webhook URL'),
         onChanged: (v) {
           draft.larkWebhookUrl = v;
@@ -451,8 +441,9 @@ class _TargetEditor extends StatelessWidget {
         },
       ),
     if (draft.type == NotifyTargetType.NOTIFY_TARGET_TYPE_DISCORD_WEBHOOK)
-      TextField(
+      TextFormField(
         key: const ValueKey('discord-url'),
+        initialValue: draft.discordWebhookUrl,
         decoration: const InputDecoration(labelText: 'Discord webhook URL'),
         onChanged: (v) {
           draft.discordWebhookUrl = v;
@@ -463,40 +454,49 @@ class _TargetEditor extends StatelessWidget {
       ..._barkFields(),
   ];
 
+  /// A saved target may point at a Destination that the list does not hold: it is
+  /// still loading, or was deleted since. It stays selectable, so that the
+  /// dropdown never asserts and the person sees what is bound.
+  Widget _destinationField({
+    required String label,
+    required String bound,
+    required Map<String, String> known,
+    required ValueChanged<String?> onChanged,
+  }) => DropdownButtonFormField<String>(
+    key: ValueKey((label, known.length, bound)),
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    initialValue: bound.isEmpty ? null : bound,
+    items: [
+      for (final MapEntry(key: id, value: name) in known.entries)
+        DropdownMenuItem(value: id, child: Text(name)),
+      if (bound.isNotEmpty && !known.containsKey(bound))
+        DropdownMenuItem(value: bound, child: Text('Unknown ($bound)')),
+    ],
+    onChanged: onChanged,
+  );
+
   List<Widget> _barkFields() {
     Widget field(String label, String value, void Function(String) set) =>
-        TextField(
+        TextFormField(
+          key: ValueKey(label),
           decoration: InputDecoration(labelText: label),
-          controller: TextEditingController(text: value)
-            ..selection = TextSelection.collapsed(offset: value.length),
+          initialValue: value,
           onChanged: (v) {
             set(v);
             onChanged();
           },
         );
-    // A saved target may point at a Destination the list does not hold (still
-    // loading, or deleted since). Keep it selectable so the dropdown never
-    // asserts and the user sees what is bound.
-    final known = {for (final d in barkDestinations) d.id};
-    final bound = draft.barkDestinationId;
     return [
-      DropdownButtonFormField<String>(
-        isExpanded: true,
-        key: ValueKey('bark-destination-${barkDestinations.length}-$bound'),
-        decoration: const InputDecoration(labelText: 'Bark Destination'),
-        initialValue: bound.isEmpty ? null : bound,
-        items: [
+      _destinationField(
+        label: 'Bark Destination',
+        bound: draft.barkDestinationId,
+        known: {
           for (final d in barkDestinations)
-            DropdownMenuItem(
-              value: d.id,
-              child: Text(
+            d.id:
                 '${d.name.isEmpty ? d.key : d.name}'
                 '${d.outboundEnabled ? '' : ' (disabled)'}',
-              ),
-            ),
-          if (bound.isNotEmpty && !known.contains(bound))
-            DropdownMenuItem(value: bound, child: Text('Unknown ($bound)')),
-        ],
+        },
         onChanged: (v) {
           draft.barkDestinationId = v ?? '';
           onChanged();

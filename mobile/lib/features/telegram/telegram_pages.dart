@@ -7,6 +7,7 @@ import '../../app/client_context.dart';
 import '../../core/cells.dart';
 import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
+import '../../core/rebuild_on.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import '../../gen/agents/v1/telegram.pb.dart';
 import 'telegram_controller.dart';
@@ -64,24 +65,12 @@ class TelegramHubPage extends StatelessWidget {
   );
 }
 
-mixin _TelegramPage<T extends StatefulWidget> on State<T> {
-  TelegramController? get tg => (widget as dynamic).client.telegram;
+mixin _TelegramPage<T extends StatefulWidget> on State<T>, RebuildOn<T> {
+  ClientContext get _client => (widget as dynamic).client as ClientContext;
+  TelegramController? get tg => _client.telegram;
 
   @override
-  void initState() {
-    super.initState();
-    tg?.addListener(_onTelegramChange);
-  }
-
-  @override
-  void dispose() {
-    tg?.removeListener(_onTelegramChange);
-    super.dispose();
-  }
-
-  void _onTelegramChange() {
-    if (mounted) setState(() {});
-  }
+  Iterable<Listenable?> get watched => [_client, tg];
 
   /// A page with the error of the last write over its content.
   Widget page({
@@ -128,7 +117,7 @@ mixin _TelegramPage<T extends StatefulWidget> on State<T> {
     icon: const Icon(Icons.refresh),
   );
 
-  bool get canManage => (widget as dynamic).client.canManageWorkspaceResources;
+  bool get canManage => _client.canManageWorkspaceResources;
 }
 
 class TelegramChannelListPage extends StatefulWidget {
@@ -141,7 +130,7 @@ class TelegramChannelListPage extends StatefulWidget {
 }
 
 class _TelegramChannelListPageState extends State<TelegramChannelListPage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   Future<void> _refresh(TelegramController c) =>
       Future.wait([c.loadChannels(), c.loadPlatformSettings()]);
 
@@ -235,7 +224,7 @@ class TelegramChannelCreatePage extends StatefulWidget {
 }
 
 class _TelegramChannelCreatePageState extends State<TelegramChannelCreatePage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   final _formKey = GlobalKey<FormState>();
   late final _draft = TelegramChannelDraft.create();
   final _token = TextEditingController();
@@ -249,12 +238,12 @@ class _TelegramChannelCreatePageState extends State<TelegramChannelCreatePage>
   Future<void> _save() async {
     final c = tg;
     if (c == null || !_formKey.currentState!.validate()) return;
-    final err = _draft.validateCreate();
+    final token = _token.text.trim();
+    final err = _draft.validateCreate(token);
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       return;
     }
-    final token = _token.text;
     _token.clear();
     final ok = await c.createChannel(_draft, token);
     if (!mounted) return;
@@ -386,7 +375,7 @@ class TelegramChannelDetailPage extends StatefulWidget {
 }
 
 class _TelegramChannelDetailPageState extends State<TelegramChannelDetailPage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   TelegramChannelDraft? _draft;
   final _rotateToken = TextEditingController();
 
@@ -679,7 +668,7 @@ class TelegramDestinationFormPage extends StatefulWidget {
 
 class _TelegramDestinationFormPageState
     extends State<TelegramDestinationFormPage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   final _formKey = GlobalKey<FormState>();
   TelegramDestinationDraft? _draft;
   bool _loading = true;
@@ -1006,7 +995,7 @@ class TelegramDestinationDetailPage extends StatefulWidget {
 
 class _TelegramDestinationDetailPageState
     extends State<TelegramDestinationDetailPage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   final _testText = TextEditingController();
 
   @override
@@ -1140,7 +1129,7 @@ class TelegramProcessingListPage extends StatefulWidget {
 }
 
 class _TelegramProcessingListPageState extends State<TelegramProcessingListPage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   @override
   void initState() {
     super.initState();
@@ -1215,7 +1204,7 @@ class TelegramProcessingDetailPage extends StatefulWidget {
 
 class _TelegramProcessingDetailPageState
     extends State<TelegramProcessingDetailPage>
-    with _TelegramPage {
+    with RebuildOn, _TelegramPage {
   @override
   void initState() {
     super.initState();

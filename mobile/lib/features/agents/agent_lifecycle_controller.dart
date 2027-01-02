@@ -75,22 +75,15 @@ class AgentLifecycleController extends ChangeNotifier {
     _emit();
   }
 
-  void _writeFinished({
-    required bool ok,
-    String? error,
-    bool ambiguous = false,
-  }) {
+  void _writeFinished({required bool ok, bool ambiguous = false}) {
     _lastWriteTick = ++_clock;
     writing = false;
     if (ok) {
       unconfirmed = false;
       writeError = null;
-    } else if (error != null) {
-      writeError = error;
-      unconfirmed = false;
-    } else if (ambiguous) {
-      unconfirmed = true;
-      writeError = lifecycleUnconfirmed;
+    } else {
+      unconfirmed = ambiguous;
+      if (ambiguous) writeError = lifecycleUnconfirmed;
     }
     _emit();
   }
@@ -189,7 +182,7 @@ class AgentLifecycleController extends ChangeNotifier {
           describeAgentLifecycleFailure(failure) ??
           'Retry failed. Refresh the operation before trying again.';
     }
-    _writeFinished(ok: ok, error: writeError, ambiguous: ambiguous);
+    _writeFinished(ok: ok, ambiguous: ambiguous);
     return ok;
   }
 

@@ -526,20 +526,51 @@ final class ClientContext extends ChangeNotifier {
     oldBoxes?.dispose();
   }
 
+  /// The person's role in the chosen Workspace, or null until it is known. It
+  /// belongs to one sign-in and one Workspace, and counts for no other.
+  String? get workspaceRole {
+    final known = _role;
+    return known != null &&
+            known.token == _token &&
+            known.workspace == workspace?.id
+        ? known.role
+        : null;
+  }
+
+  ({String token, String workspace, String role})? _role;
+
+  void _keepRole(String token, String id, List<WorkspaceMember> members) {
+    final own = members.where((m) => m.userId == user?.id).firstOrNull;
+    _role = (token: token, workspace: id, role: own?.role ?? '');
+  }
+
+  /// Without it, pages only leave out what the server would refuse anyway, so a
+  /// failure changes nothing and is tried again with the next refresh.
+  Future<void> _loadRole() async {
+    final token = _token, id = workspace?.id, api = _api;
+    if (token == null || id == null || api == null) return;
+    try {
+      final reply = await api.members(token, id);
+      if (token != _token || id != workspace?.id) return;
+      _keepRole(token, id, reply.members);
+      _emit();
+    } catch (_) {
+      // See above. A sign-in that ended is found out by the Agents' request.
+    }
+  }
+
   bool get canManageWorkspace =>
       managedWorkspace != null &&
       (user?.role == 'admin' ||
           members.any((m) => m.userId == user?.id && m.role == 'owner'));
 
   /// Owner, workspace admin, or global admin — matches the memory and similar RPC gates.
+  /// It is about the chosen Workspace, whatever Workspace is being managed.
   bool get canManageWorkspaceResources =>
-      managedWorkspace != null &&
+      workspace != null &&
       (user?.role == 'admin' ||
-          members.any(
-            (m) =>
-                m.userId == user?.id &&
-                (m.role == 'owner' || m.role == 'admin'),
-          ));
+          workspaceRole == 'owner' ||
+          workspaceRole == 'admin');
 
   void _clearManagement() {
     _clearAgentDetail();
@@ -1142,12 +1173,15 @@ final class ClientContext extends ChangeNotifier {
   }
 
   Future<void> _loadAgents(int generation, String page) async {
+    // At the same time, so that what an owner may do is there from the start.
+    final role = page.isEmpty ? _loadRole() : null;
     final reply = await _api!.agents(_token!, workspace!.id, pageToken: page);
     if (!_current(generation)) return;
     agents = List.unmodifiable([...agents, ...reply.agents]);
     _nextPage = reply.nextPageToken;
     // The home page shows both.
     if (page.isEmpty) unawaited(ops?.loadAttention());
+    await role;
   }
 
   Future<void> prepareAgentEditor() async {
@@ -1317,6 +1351,7 @@ final class ClientContext extends ChangeNotifier {
     if (!_current(generation)) return;
     managedWorkspace = detail.workspace;
     members = List.unmodifiable(membership.members);
+    if (id == workspace?.id) _keepRole(token, id, members);
   }
 
   /// A single explicit write; success is never inferred from a stale response.
