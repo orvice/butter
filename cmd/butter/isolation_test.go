@@ -405,6 +405,7 @@ var tenantTools = map[string]string{
 	"read_file":            `{"space_id":"$space","path":"notes/a.md"}`,
 	"run_automation":       `{"name":"$automation"}`,
 	"search_files":         `{"space_id":"$space","query":"secret"}`,
+	"update_agent":         `{"agent_id":"$agent","expected_version":"0","changes":{"display_name":"$mark"}}`,
 	"update_automation":    `{"name":"$automation","expected_version":"x","changes":{"enabled":false}}`,
 	"workspace_info":       `{}`,
 }
@@ -509,7 +510,7 @@ func (s *server) rpc(t *testing.T, name, body string) string {
 func (p *party) tool(t *testing.T, name, arguments string) string {
 	t.Helper()
 	s := &p.server
-	if name == "create_automation" || name == "run_automation" || name == "update_automation" {
+	if slices.Contains([]string{"create_automation", "run_automation", "update_agent", "update_automation"}, name) {
 		s = p.as(p.editor, "")
 	}
 	return s.send(t, http.MethodPost, "/api/workspaces/"+p.workspace+"/mcp",
@@ -563,7 +564,7 @@ func newParty(t *testing.T, admin *server, name string) *party {
 	login := p.must(t, "AuthService/Login", fmt.Sprintf(`{"username":%q,"password":%q}`, name, password))
 	p.token, p.user = at(t, login, "token"), at(t, login, "user", "id")
 	p.workspace = at(t, p.must(t, "WorkspaceService/CreateWorkspace", fmt.Sprintf(`{"workspace":{"name":%q,"slug":%q}}`, name, name)), "workspace", "id")
-	p.editor = at(t, p.must(t, "APITokenService/CreateAPIToken", `{"name":"editor","mcp_automation_editor":true}`), "secret")
+	p.editor = at(t, p.must(t, "APITokenService/CreateAPIToken", `{"name":"editor","mcp_automation_editor":true,"mcp_agent_editor":true}`), "secret")
 	return p
 }
 

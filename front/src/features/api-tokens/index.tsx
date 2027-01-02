@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  MCP_AGENT_WRITE_SCOPE,
   MCP_AUTOMATION_WRITE_SCOPE,
   useAPITokens,
   useCreateAPIToken,
@@ -40,6 +41,42 @@ function workspaceMCPURL(workspaceId: string): string {
   return `${apiOrigin()}/api/workspaces/${encodeURIComponent(workspaceId)}/mcp`;
 }
 
+function MCPEditorOption({
+  id,
+  name,
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div>
+      <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium" htmlFor={id}>
+        <input
+          id={id}
+          name={name}
+          type="checkbox"
+          className="size-4 shrink-0 accent-primary"
+          aria-describedby={`${id}-description`}
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        {label}
+      </label>
+      <p id={`${id}-description`} className="text-xs text-muted-foreground">
+        {description}
+      </p>
+    </div>
+  );
+}
+
 export function APITokens() {
   const { data, isLoading } = useAPITokens();
   const create = useCreateAPIToken();
@@ -51,6 +88,7 @@ export function APITokens() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [mcpAutomationEditor, setMcpAutomationEditor] = useState(false);
+  const [mcpAgentEditor, setMcpAgentEditor] = useState(false);
   const [revealedSecret, setRevealedSecret] = useState<{ name: string; secret: string } | null>(null);
 
   const tokens = data?.tokens ?? [];
@@ -60,7 +98,10 @@ export function APITokens() {
 
   function handleCreateOpenChange(open: boolean) {
     setCreateOpen(open);
-    if (!open) setMcpAutomationEditor(false);
+    if (!open) {
+      setMcpAutomationEditor(false);
+      setMcpAgentEditor(false);
+    }
   }
 
   function handleCreate() {
@@ -69,7 +110,7 @@ export function APITokens() {
       return;
     }
     create.mutate(
-      { name: newName.trim(), mcpAutomationEditor },
+      { name: newName.trim(), mcpAutomationEditor, mcpAgentEditor },
       {
         onSuccess: (res) => {
           handleCreateOpenChange(false);
@@ -89,6 +130,9 @@ export function APITokens() {
           {token.name}
           {token.scopes?.includes(MCP_AUTOMATION_WRITE_SCOPE) && (
             <Badge variant="secondary">MCP automation editor</Badge>
+          )}
+          {token.scopes?.includes(MCP_AGENT_WRITE_SCOPE) && (
+            <Badge variant="secondary">MCP agent editor</Badge>
           )}
         </div>
       ),
@@ -161,8 +205,8 @@ export function APITokens() {
           <CardHeader>
             <CardTitle>Bearer Tokens</CardTitle>
             <CardDescription>
-              General API tokens can reach every session in the workspace. MCP automation editor tokens are scoped
-              to Workspace MCP.
+              General API tokens can reach every session in the workspace. MCP editor tokens are scoped to
+              Workspace MCP.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -260,26 +304,29 @@ export function APITokens() {
               />
             </div>
             {canOwn && (
-              <div>
-                <label
-                  className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"
-                  htmlFor="mcp-automation-editor"
-                >
-                  <input
-                    id="mcp-automation-editor"
-                    name="mcp_automation_editor"
-                    type="checkbox"
-                    className="size-4 shrink-0 accent-primary"
-                    aria-describedby="mcp-automation-editor-description"
-                    checked={mcpAutomationEditor}
-                    onChange={(event) => setMcpAutomationEditor(event.target.checked)}
-                  />
-                  Allow editing automations through MCP
-                </label>
-                <p id="mcp-automation-editor-description" className="text-xs text-muted-foreground">
-                  Issues a token limited to workspace inventory and automation tools over MCP.
+              <fieldset>
+                <legend className="text-sm font-medium">Workspace MCP editing</legend>
+                <p className="text-xs text-muted-foreground">
+                  Either option limits the token to Workspace MCP: it can read the workspace inventory and edit
+                  only what you allow here.
                 </p>
-              </div>
+                <MCPEditorOption
+                  id="mcp-automation-editor"
+                  name="mcp_automation_editor"
+                  label="Allow editing automations through MCP"
+                  description="Create, run and update automations."
+                  checked={mcpAutomationEditor}
+                  onChange={setMcpAutomationEditor}
+                />
+                <MCPEditorOption
+                  id="mcp-agent-editor"
+                  name="mcp_agent_editor"
+                  label="Allow editing agents through MCP"
+                  description="Change the instructions, model, tools and other settings of existing agents."
+                  checked={mcpAgentEditor}
+                  onChange={setMcpAgentEditor}
+                />
+              </fieldset>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => handleCreateOpenChange(false)}>

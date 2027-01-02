@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -160,24 +161,30 @@ func TestAPIToken_OnlySignedInOwnerOrGlobalAdminCanMintMCPEditor(t *testing.T) {
 		{"API token", testAPITokenContext("ws-self"), connect.CodeUnauthenticated},
 		{"root token", auth.WithAdmin(workspace.WithID(t.Context(), "ws-self")), connect.CodeUnauthenticated},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			res, err := svc.CreateAPIToken(tc.ctx, connect.NewRequest(&agentsv1.CreateAPITokenRequest{
-				Name: "MCP", McpAutomationEditor: true,
-			}))
-			if tc.code != 0 {
-				if connect.CodeOf(err) != tc.code {
-					t.Fatalf("CreateAPIToken error = %v, want %s", err, tc.code)
+		for _, kind := range []struct {
+			req    *agentsv1.CreateAPITokenRequest
+			scopes []string
+		}{
+			{&agentsv1.CreateAPITokenRequest{Name: "MCP", McpAutomationEditor: true}, []string{apitoken.MCPAutomationWriteScope}},
+			{&agentsv1.CreateAPITokenRequest{Name: "MCP", McpAgentEditor: true}, []string{apitoken.MCPAgentWriteScope}},
+			{&agentsv1.CreateAPITokenRequest{Name: "MCP", McpAutomationEditor: true, McpAgentEditor: true}, []string{apitoken.MCPAutomationWriteScope, apitoken.MCPAgentWriteScope}},
+		} {
+			t.Run(tc.name+" "+strings.Join(kind.scopes, " "), func(t *testing.T) {
+				res, err := svc.CreateAPIToken(tc.ctx, connect.NewRequest(kind.req))
+				if tc.code != 0 {
+					if connect.CodeOf(err) != tc.code {
+						t.Fatalf("CreateAPIToken error = %v, want %s", err, tc.code)
+					}
+					return
 				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			stored, err := store.Lookup(t.Context(), HashAPITokenSecret(res.Msg.GetSecret()))
-			if err != nil || stored.GetWorkspaceId() != "ws-self" ||
-				!slices.Equal(stored.GetScopes(), []string{apitoken.MCPAutomationWriteScope}) {
-				t.Fatalf("stored workspace=%q scopes=%v, err=%v", stored.GetWorkspaceId(), stored.GetScopes(), err)
-			}
-		})
+				if err != nil {
+					t.Fatal(err)
+				}
+				stored, err := store.Lookup(t.Context(), HashAPITokenSecret(res.Msg.GetSecret()))
+				if err != nil || stored.GetWorkspaceId() != "ws-self" || !slices.Equal(stored.GetScopes(), kind.scopes) {
+					t.Fatalf("stored workspace=%q scopes=%v, err=%v", stored.GetWorkspaceId(), stored.GetScopes(), err)
+				}
+			})
+		}
 	}
 }

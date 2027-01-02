@@ -168,9 +168,10 @@ func AuthMiddleware(cfg *config.AppConfig, authProvider AuthRepoProvider, apiTok
 					unauthorized(c)
 					return
 				}
-				mcpEditor := slices.Contains(stored.GetScopes(), apitoken.MCPAutomationWriteScope)
+				automationEditor := slices.Contains(stored.GetScopes(), apitoken.MCPAutomationWriteScope)
+				agentEditor := slices.Contains(stored.GetScopes(), apitoken.MCPAgentWriteScope)
 				allowedScope := hasAPIScope(stored.GetScopes())
-				if mcpEditor {
+				if automationEditor || agentEditor {
 					allowedScope = c.FullPath() == workspaceMCPPath
 				}
 				if stored.GetKind() != agentsv1.APITokenKind_API_TOKEN_KIND_USER || !allowedScope {
@@ -206,8 +207,11 @@ func AuthMiddleware(cfg *config.AppConfig, authProvider AuthRepoProvider, apiTok
 				go touchAPIToken(apiTokenRepo, stored.GetId())
 				ctx := wsctx.WithID(c.Request.Context(), stored.GetWorkspaceId())
 				ctx = auth.WithAPIToken(ctx, stored.GetId())
-				if mcpEditor {
+				if automationEditor {
 					ctx = auth.WithMCPAutomationEditor(ctx)
+				}
+				if agentEditor {
+					ctx = auth.WithMCPAgentEditor(ctx)
 				}
 				c.Request = c.Request.WithContext(ctx)
 				c.Next()

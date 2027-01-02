@@ -919,6 +919,7 @@ func SetupRoutes(cfg *config.AppConfig, daemonRegistry *daemon.Registry) (func(r
 	planeAdminSvcServer := application.NewPlaneAdminServiceServer(nil)
 	planeAdminConnectPath, planeAdminConnectHandler := agentsv1connect.NewPlaneAdminServiceHandler(planeAdminSvcServer, connectOpts...)
 	workspaceMCPSvc := workspacemcp.NewService(configStore)
+	workspaceMCPSvc.SetAgentService(agentSvcServer)
 	workspaceMCPSvc.SetAutomationService(automationSvcServer)
 
 	handlers := &Handlers{

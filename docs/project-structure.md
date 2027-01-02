@@ -117,7 +117,7 @@ butter/
 │   ├── mcpgateway/              # MCP Gateway: passes requests of MCP clients on to a workspace's servers (ADR-0023)
 │   ├── mcphttp/                 # The HTTP client for MCP servers: credentials go to the server's address only
 │   ├── mcpoauth/                # OAuth2 for MCP servers: discovery, authorization flow, tokens
-│   ├── mcpserver/               # MCP server exposing read-only workspace tools
+│   ├── mcpserver/               # Workspace MCP: read tools, and automation/agent edits with editor tokens
 │   ├── mem0/                    # minimal mem0 OSS REST client (ADR-0013)
 │   ├── mcpcodemode/             # MCP Code Mode: one sandboxed `codemode` tool over an agent's MCP tools
 │   ├── memorytool/              # search_memory / add_memory tools (ADR-0013)
