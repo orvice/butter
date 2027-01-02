@@ -69,7 +69,7 @@
 }
 
 /* The signal: three bars that stand still, sway while an agent works, and
- * breathe while it waits for a person. */
+ * breathe while it waits for a person. How a run ended is their colour. */
 .signal {
   display: inline-flex;
   flex: none;
@@ -94,6 +94,18 @@
 
 .signal[data-state='waiting'] {
   color: var(--signal);
+}
+
+.signal[data-state='failed'] {
+  color: var(--danger);
+}
+
+.signal[data-state='done'] {
+  color: var(--success);
+}
+
+.signal:is([data-state='failed'], [data-state='done']) > span:nth-child(2) {
+  background: currentColor;
 }
 
 @media (prefers-reduced-motion: no-preference) {

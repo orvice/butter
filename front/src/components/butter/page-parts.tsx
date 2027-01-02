@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
+import { TopBar } from '@/components/layout/top-bar'
 
 /**
  * Bridges the pre-migration page structure
@@ -23,14 +19,7 @@ export function Page({
 }) {
   return (
     <>
-      <Header fixed>
-        <Search />
-        <div className='ms-auto flex items-center space-x-4'>
-          <ThemeSwitch />
-          <ConfigDrawer />
-          <ProfileDropdown />
-        </div>
-      </Header>
+      <TopBar />
       <Main fixed={fixed}>{children}</Main>
     </>
   )
@@ -60,11 +49,11 @@ export function PageHeader({
         {breadcrumb && (
           <div className='mb-3 text-xs text-muted-foreground'>{breadcrumb}</div>
         )}
-        <h1 className='text-2xl font-bold tracking-tight text-balance'>
+        <h1 className='text-2xl font-semibold tracking-tight text-balance'>
           {title}
         </h1>
         {subtitle && (
-          <div className='mt-1 max-w-3xl text-sm leading-5 text-muted-foreground text-pretty'>
+          <div className='mt-1 max-w-3xl text-sm leading-5 text-pretty text-muted-foreground'>
             {subtitle}
           </div>
         )}
@@ -99,7 +88,7 @@ export function PageActions({
   return (
     <div
       className={cn(
-        'sticky bottom-0 z-20 -mx-4 mt-6 flex flex-col gap-2 border-t border-border bg-background/95 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/85 [&>*]:w-full sm:mx-0 sm:flex-row sm:justify-end sm:px-0 sm:[&>*]:w-auto',
+        'sticky bottom-0 z-20 -mx-4 mt-6 flex flex-col gap-2 border-t border-border bg-background/95 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:mx-0 sm:flex-row sm:justify-end sm:px-0 [&>*]:w-full sm:[&>*]:w-auto',
         className
       )}
     >

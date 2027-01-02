@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
 import { AgentSchema } from "@/gen/agents/v1/agent_pb";
 import { AgentOperationStatus, type AgentOperation } from "@/gen/agents/v1/agent_operation_pb";
@@ -370,9 +370,13 @@ export function useAgentRuntimeStatuses(params: ListRuntimeStatusesParams = {}) 
   });
 }
 
-export function useAgentInvocations(params: ListInvocationsParams = {}) {
+export function useAgentInvocations(
+  params: ListInvocationsParams = {},
+  options: { enabled?: boolean; refetchInterval?: number; meta?: QueryMeta } = {},
+) {
   return useQuery({
     queryKey: ["agent-invocations", params],
     queryFn: () => listAgentInvocations(params),
+    ...options,
   });
 }

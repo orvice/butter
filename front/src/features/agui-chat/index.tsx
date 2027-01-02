@@ -65,11 +65,8 @@ import {
 } from '@/components/chat/thread-states'
 import { ToolCallView } from '@/components/chat/tool-views'
 import { chatAuiConfig } from '@/components/chat/toolkit'
-import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
+import { TopBar } from '@/components/layout/top-bar'
 import { agentIconUrl } from '@/features/agents/icon-utils'
 import { AboutWorkItem } from '@/features/work-station/about-work-item'
 import { useWorkItem } from '@/features/work-station/use-work-item'
@@ -457,7 +454,7 @@ export function AGUIChatPage() {
 
   return (
     <>
-      <PageHeader />
+      <TopBar newChat={false} />
       <Main fixed fluid className='flex flex-col px-0 py-0'>
         {header}
         {content}
@@ -980,18 +977,6 @@ function useReplies(
       return steer(reply)
     },
   }
-}
-
-function PageHeader() {
-  return (
-    <Header fixed className='h-14 border-b border-border/60 bg-background/95'>
-      <Search className='sm:w-44 md:w-52 lg:w-60 xl:w-72' />
-      <div className='ms-auto flex items-center gap-1 sm:gap-2'>
-        <ThemeSwitch />
-        <ProfileDropdown />
-      </div>
-    </Header>
-  )
 }
 
 // A2UIDataPart places a surface where its create event arrived in the

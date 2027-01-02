@@ -176,7 +176,7 @@ export function UserAuthForm({
 
         <Button
           type='submit'
-          className='h-11 w-full bg-[#2b658b] text-white shadow-none hover:bg-[#245a7a] active:translate-y-px dark:bg-[#82c4ea] dark:text-[#112f42] dark:hover:bg-[#99d0ef]'
+          className='h-11 w-full shadow-none active:translate-y-px'
           disabled={
             isLoading ||
             !!oauthLoading ||

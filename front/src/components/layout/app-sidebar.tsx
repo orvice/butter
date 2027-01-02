@@ -8,6 +8,7 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar'
 import { NavThreads } from '@/features/agui-chat/thread-list'
+import { useNeedsYou } from '@/features/dashboard/use-needs-you'
 import { sidebarData } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavManage } from './nav-manage'
@@ -24,7 +25,13 @@ export function AppSidebar() {
     avatar: user?.avatar_url || user?.avatarUrl || '',
   }
 
-  const generalGroup = sidebarData.navGroups[0]
+  // Home says on every page how much there waits for the user.
+  const needsYou = useNeedsYou().items.length
+  const items = sidebarData.navGroups[0].items.map((item) =>
+    item.url === '/' && needsYou > 0
+      ? { ...item, badge: String(needsYou) }
+      : item
+  )
 
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
@@ -32,7 +39,7 @@ export function AppSidebar() {
         <WorkspaceSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        {generalGroup && <NavGroup {...generalGroup} />}
+        <NavGroup items={items} />
         {/* Chat's history: the caller's threads in this workspace. */}
         <NavThreads />
       </SidebarContent>
