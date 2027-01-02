@@ -21,7 +21,6 @@ import (
 	"go.orx.me/apps/butter/internal/application"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
-	invocationmemory "go.orx.me/apps/butter/internal/repo/invocation/memory"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/repo/workspace"
 	"go.orx.me/apps/butter/internal/runtime/runlog"
@@ -323,7 +322,7 @@ func lastUserText(messages []openaifake.ChatCompletionMessage) string {
 }
 
 // registerChat wires the chat fixture's routes onto r.
-func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.Store, wsRepo workspace.Repository, opts []connect.HandlerOption, bx *boxFixture, backends *fileBackends, skills skillrepo.Repository) (*runner.Service, *chatSessions, []agentsv1.ModelProvider, error) {
+func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.Store, wsRepo workspace.Repository, opts []connect.HandlerOption, bx *boxFixture, backends *fileBackends, skills skillrepo.Repository, quotas *quotaFixture) (*runner.Service, *chatSessions, []agentsv1.ModelProvider, error) {
 	modelURL, err := fakeModel(ctx)
 	if err != nil {
 		return nil, nil, nil, err
@@ -351,20 +350,25 @@ func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.St
 		Name: "sessions-helper", AgentId: sessionsAgentID, WorkspaceId: sessionsWorkspace,
 		Config: &agentsv1.AgentConfig{Model: chatModel},
 	})
+	if err := createSessionWithEvents(ctx, sessions, spentWorkspace, "web-chat", chatUserID, spentSession, "hello"); err != nil {
+		return nil, nil, nil, err
+	}
 	providers := chatProviders(modelURL)
 	svc, err := runner.NewServiceWithMCPHTTPClientFactory(ctx, agents, providers, nil,
 		nil, nil, nil, sessions, nil, nil, backends.files, 0, skills, adkrunner.PluginConfig{}, nil, bx.builders)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	invocations := invocationmemory.New().WithOwner("contract-fixture")
-	svc.SetInvocationRecorder(invocations)
+	svc.SetInvocationRecorder(quotas.invocations)
+	svc.SetAdmission(quotas.gate)
 
 	agui := httpHandler.NewAGUIHandler(agentRepo)
 	agui.SetRunnerService(svc)
 	agui.SetSessionService(sessions)
 	agui.SetSessionGuard(sessionguard.NewMemory())
-	agui.SetInvocationRepo(invocations)
+	agui.SetInvocationRepo(quotas.invocations)
+	agui.SetAdmission(quotas.gate)
+	agui.SetImageCheck(quotas.images)
 	agui.SetRunStateStore(runstate.NewMemory(time.Minute))
 	agui.SetRunLogStore(runlog.NewMemory())
 	agui.Register(r)
@@ -384,6 +388,7 @@ func registerChat(ctx context.Context, r *gin.Engine, agentRepo *configmemory.St
 	sessionSvc.SetWorkspaceRepo(wsRepo)
 	sessionSvc.SetRunnerService(svc)
 	sessionSvc.SetAGUIThreads(agui)
+	sessionSvc.SetImageCheck(quotas.images)
 	_, handler := agentsv1connect.NewSessionServiceHandler(sessionSvc, opts...)
 	for _, procedure := range []string{
 		agentsv1connect.SessionServiceCreateSessionProcedure,
