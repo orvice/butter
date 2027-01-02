@@ -129,6 +129,10 @@ Butter 侧 instruction、MCP、Skill、文件挂载、context guard 与 remote-a
 - **工具白名单**：`tool_filter` 控制对外暴露的 MCP 工具。
 - **凭据只发给 Server 自己的地址**：地址指 `url` 的协议、主机和端口。Header 和 OAuth token 不会随重定向（或 SSE Server 给出的消息端点）发到别的地址，唯一的例外是同一主机从 `http` 升级到 `https`；Server 换了域名时，要把 `url` 改成新地址。OAuth 授权绑定授权时的地址，`url` 改到别的地址后需要重新授权。改到别的地址时不能沿用已保存的凭据，要重新填写。连接错误里只显示地址，不显示完整的 `url`，因为路径和参数里可能有密钥；工具自己返回的错误原样保留。早期版本的 Web 可能已经把预设的 Header 覆盖成 `***`，重新安装预设或重新填写即可恢复。
 - **凭据只写不读**：保存后，Header 的值和 OAuth `client_secret` 在任何接口里都只显示 `***`，owner、admin 和 API token 也一样，Header 的名称照常显示。编辑时不填就保留原值（`UpdateMCPServerKeepingCredentials`）；把 `***` 当成值提交会被拒绝。需要在别处使用的 token 请自己另外保存。`url` 因为要编辑，仍会完整显示，所以不要把密钥写在 URL 里。例外是全局预设：全局管理员仍能看到里面的凭据。直接写在 Agent 配置里的 Server（`mcp_servers`）也不在此列，其中的凭据仍会显示。
+- **OAuth token 的加密**：token 和 client secret 加密后存在数据库里。不用配置密钥：默认用数据库的主密钥，和 Telegram、Linear 的凭据一样。这把密钥和密文在同一个库里，挡不住整个数据库或备份泄露；在意这一点就在配置文件里设 `mcp_oauth.encryption_key`（32 字节，例如 `openssl rand -hex 32`）。
+  - 后来才设：已有的授权照常使用，下一次刷新 token 时换成这把密钥。
+  - 去掉：用它加密的 Server 显示需要重新授权，把原来的值加回去就恢复。换成别的值：要重新授权。
+  - 密钥不能在 Dashboard 里查看或修改。
 - **Server ID**：新建时只能用 1–64 个小写字母、数字和连字符，因为它会出现在 MCP Gateway 的地址里。已有的其他 ID 仍然有效。
 - **单点故障降级**：某个 MCP Server 连不上（连接被拒、握手失败、OAuth 令牌需重新授权等）时不会让整轮 Agent 运行失败：该 Server 的工具被跳过并记一条 warning，其余 Server 的工具照常提供给模型；Server 恢复后其工具在下次列取时重新出现。ADK 在每次模型调用前都会重新列取工具集，列取报错会导致整轮失败，因此降级发生在列取阶段。
 - **同名工具去重**：ADK 不允许两个工具同名，多个 MCP Server 暴露同名工具时运行时会确定性重命名冲突项：冲突的工具改为 `<server>__<tool>`（server 名按提供商要求清洗），仍重复时再追加 `__2`、`__3`…；未冲突的工具保持原名。命名只取决于 Agent 的 server 顺序与各 server 的工具列表，同一配置每次结果一致。

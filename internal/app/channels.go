@@ -203,9 +203,11 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		logger.Error("failed to bootstrap default workspace", "err", err)
 		return nil, err
 	}
+	oauthKeyring := secretbox.NewKeyring(st.cryptoKeyRepo)
 	oauthConfigProvider := func() mcpoauth.Config {
 		return mcpoauth.Config{
 			EncryptionKey:     cfg.MCPOAuth.EncryptionKey,
+			Keyring:           oauthKeyring,
 			AllowInsecureHTTP: cfg.MCPOAuth.AllowInsecureHTTP,
 		}
 	}

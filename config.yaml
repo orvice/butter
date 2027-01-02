@@ -165,8 +165,13 @@ outbound:
   allow: ["127.0.0.0/8", "::1"]
 
 # OAuth2-protected MCP servers. Required only when you connect MCP servers
-# with auth.type = MCP_SERVER_AUTH_TYPE_OAUTH2. Generate a unique 32-byte
-# encryption key for production; the value below is a development placeholder.
+# with auth.type = MCP_SERVER_AUTH_TYPE_OAUTH2.
+#
+# encryption_key seals the stored tokens. Without it, a key that Butter makes and
+# keeps in its database does, so that whoever gets hold of the whole database can
+# read them. To keep the key apart, set 32 bytes of your own, for example from
+# `openssl rand -hex 32`. Removing or changing it later means that the servers sealed
+# with it have to be authorized again.
 #
 # An admin can set both addresses in the dashboard, too, under /admin/endpoints,
 # without a restart. What is set there comes first (ADR-0025). callback_base_url is
@@ -175,7 +180,7 @@ outbound:
 mcp_oauth:
   callback_base_url: "http://localhost:8080"
   dashboard_base_url: "http://localhost:5173"
-  encryption_key: "0123456789abcdef0123456789abcdef"
+  # encryption_key: ""
   allow_insecure_http: true
 
 # Langfuse observability (optional — disabled when keys are empty)

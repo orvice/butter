@@ -179,6 +179,7 @@ MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏
 
 - 数据库和 S3 桶要一起备份。数据库里只有图片和文件的引用；先备份数据库，再备份桶。
 - 各类凭证的主密钥也在数据库里（`crypto_master_keys`），拿到备份就能解密它们，请按密钥的标准保管备份。
+- MCP 的 OAuth token 默认也用这把主密钥。想把密钥和数据库分开，就在配置里设 `mcp_oauth.encryption_key`，并另外备份它：丢了之后，用它加密的 MCP 要重新授权。
 - Redis 不需要备份。丢失后所有人要重新登录，尚未处理的消息会丢失。
 
 ### 排错
@@ -194,6 +195,7 @@ MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏
 | `create plane consumer group: ...` | 连不上 Redis |
 | `permission denied for schema public` | 账号不是数据库所有者，也没有建表权限 |
 | `credentials cannot be read and have to be entered again` | 主密钥丢失，或密文损坏。只影响日志里写明的 MCP Server，重新填写它的地址和凭证即可 |
+| `it was sealed with mcp_oauth.encryption_key, which is not set any more` | 配置里的 `mcp_oauth.encryption_key` 被去掉了。加回原来的值即可恢复；不想再用它，就在 Dashboard 重新授权 |
 | `credentials of MCP servers could not be sealed` | 启动时有记录没能加密，日志里有它的 ID 和原因。不影响使用，清理任务每分钟重试；一直出现时请修正或删除那条记录 |
 | `the deletions of agents could not be recorded` | 启动时没能补上 `agents.deleted_at`。已删除的 Agent 会暂时占名额，清理任务每分钟重试 |
 | `postgres janitor pass failed` | 清理失败，过期数据会留到下一次；常见原因是 S3 没有删除权限 |
