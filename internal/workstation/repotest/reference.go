@@ -64,6 +64,12 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 			}
 			for n := range 4 {
 				scope := ws.Scope{ID: fmt.Sprint("scope-", n), Snapshot: pick(r, "current", "current", "current", ""), Hidden: r.IntN(8) == 0}
+				if c == 0 && n == 0 {
+					// Without anything visible, every query of the workspace would be
+					// empty and compare nothing.
+					record.Paused, record.Credential.Ciphertext = false, "sealed"
+					scope.Snapshot, scope.Hidden = "current", false
+				}
 				record.Scopes = append(record.Scopes, scope)
 				for _, token := range []string{"current", "superseded"} {
 					for item := range 30 {
