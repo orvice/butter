@@ -199,7 +199,7 @@ function NeedsYouRow({ item, now }: { item: NeedsYouItem; now: number }) {
           title={`${item.run.automationName} waits for an answer`}
           detail='Paused at a question for a person'
           meta={ago(startOf(item.run), now)}
-          actions={<OpenRun run={item.run} />}
+          actions={<OpenRun run={item.run} label='Answer' />}
         />
       )
     case 'automation-failed':
@@ -243,16 +243,30 @@ function NeedsYouRow({ item, now }: { item: NeedsYouItem; now: number }) {
   }
 }
 
-function OpenRun({ run }: { run: AutomationRun }) {
+function OpenRun({
+  run,
+  label = 'Open run',
+}: {
+  run: AutomationRun
+  label?: 'Open run' | 'Answer'
+}) {
   return (
-    <Button size='sm' variant='secondary' asChild>
+    <Button
+      size='sm'
+      variant={label === 'Answer' ? 'default' : 'secondary'}
+      asChild
+    >
       <Link
         to='/automations/$name'
         params={{ name: run.automationName }}
         search={{ run: run.id }}
-        aria-label={`Open run of ${run.automationName}`}
+        aria-label={
+          label === 'Answer'
+            ? `Answer ${run.automationName}`
+            : `Open run of ${run.automationName}`
+        }
       >
-        Open run
+        {label}
       </Link>
     </Button>
   )

@@ -209,7 +209,7 @@ test('lists what needs the user, and leads to each run', async ({ page }) => {
     'release waits for an answer'
   )
   await expect(
-    needsYou(page).nth(1).getByRole('link', { name: 'Open run of release' })
+    needsYou(page).nth(1).getByRole('link', { name: 'Answer release' })
   ).toHaveAttribute('href', '/automations/release?run=run-w')
   await expect(needsYou(page).nth(2)).toContainText('the model refused')
   await expect(

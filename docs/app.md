@@ -484,7 +484,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
   - `AUTOMATION_DELIVERY_TYPE_TELEGRAM_DESTINATION`：投递到一个 Telegram Destination（只引用 Destination ID）。
   - `AUTOMATION_DELIVERY_TYPE_NOTIFY_GROUP`：按名称加载 `NotifyGroup`，向其中启用的 Telegram Destination、Lark webhook、Discord webhook 目标发送通知。
   - 投递沿用既有 sender；`notify_on` 决定成功/失败/总是通知。`WAITING_INPUT` 的 run 始终投递问题。
-- **Workflow 审批暂停（ADR 0003）**：当 automation 执行的 Workflow Agent 在 HUMAN_INPUT 节点暂停时，run 状态变为 `WAITING_INPUT`，question 通过 delivery 目标投递，并附带 session 坐标（`session_app_name` / `session_user_id` / `session_id`）与暂停 agent 的 `agent_id`（渲染为 `agent_id=<id>`；webhook 同时带 `agent_id` 与显示用 `agent_name`）。人类通过 `SessionService.ReplySession` 用该 `agent_id` 加 session 坐标回答；确认的回复结束 run（`Engine.HandleTurn`）。删除 session 则 run 变为 `CANCELLED`。每次 run 使用独立 session（`automation:<run-id>`），避免重跑覆盖待回答的 Interrupt。
+- **Workflow 审批暂停（ADR 0003）**：当 automation 执行的 Workflow Agent 在 HUMAN_INPUT 节点暂停时，run 状态变为 `WAITING_INPUT`，question 通过 delivery 目标投递，并附带 session 坐标（`session_app_name` / `session_user_id` / `session_id`）与暂停 agent 的 `agent_id`（渲染为 `agent_id=<id>`；webhook 同时带 `agent_id` 与显示用 `agent_name`）。人类通过 `SessionService.ReplySession` 用该 `agent_id` 加 session 坐标回答；确认的回复结束 run（`Engine.HandleTurn`）。删除 session 则 run 变为 `CANCELLED`。每次 run 使用独立 session（`automation:<run-id>`），避免重跑覆盖待回答的 Interrupt。 Dashboard 在该次运行的页面（`/automations/<name>?run=<id>`，首页 “Needs you” 的 Answer 也到这里）显示问题并可直接回答，Workspace 的任何成员都可以；带表单的问题以文字回答。回答在同一个请求里让 run 继续，完成前关闭页面会中断这次 run。
 - **运行记录**：见 §9；Dashboard 的计数、活动与趋势图读取 automation 定义与 run（`OverviewCounts.automations`、`GetAutomationRunTimeseries`、`GetActivityMetrics.automation_runs`）。
 
 ## 11. 配置与热更新
