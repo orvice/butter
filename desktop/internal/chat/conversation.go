@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"go.orx.me/apps/butter/desktop/internal/a2ui"
+	"go.orx.me/apps/butter/desktop/internal/authapi"
 )
 
 // Role is who a message is from.
@@ -140,6 +141,11 @@ func (c *Client) Read(ctx context.Context, t Thread) (*Conversation, error) {
 		}
 		historyErr = err
 		both.Wait()
+		// The refusal of one request ends the access and with it the other
+		// request, which then fails for that reason only.
+		if authapi.Is(surfacesErr, authapi.KindSessionExpired) {
+			return nil, surfacesErr
+		}
 		if historyErr != nil {
 			return nil, historyErr
 		}

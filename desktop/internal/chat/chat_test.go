@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -284,6 +285,49 @@ func TestReadFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if c, err := serve(t, tt.h).Read(t.Context(), thread); !authapi.Is(err, tt.want) {
 				t.Errorf("got %+v, %v", c, err)
+			}
+		})
+	}
+}
+
+// endingAccess ends with the first 401, as account.Access does: what else is
+// under way is cut short, with another error.
+type endingAccess struct {
+	fakeAccess
+	ended context.Context
+	end   context.CancelFunc
+}
+
+var errEnded = errors.New("the access ended")
+
+func (a endingAccess) Do(r *http.Request) (*http.Response, error) {
+	res, err := http.DefaultClient.Do(r.WithContext(a.ended))
+	if err != nil {
+		return nil, errEnded
+	}
+	if res.StatusCode == http.StatusUnauthorized {
+		a.end()
+	}
+	return res, nil
+}
+
+// The refusal of one request cuts the other short, whichever comes first.
+func TestReadSaysThatTheSessionExpired(t *testing.T) {
+	for _, refused := range []string{"messages", "ui"} {
+		t.Run(refused+" first", func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !strings.HasSuffix(r.URL.Path, "/"+refused) {
+					<-r.Context().Done()
+					return
+				}
+				w.WriteHeader(http.StatusUnauthorized)
+			}))
+			defer srv.Close()
+			ended, end := context.WithCancel(t.Context())
+			defer end()
+			c := New(endingAccess{fakeAccess{srv.URL + "/api"}, ended, end})
+			if got, err := c.Read(t.Context(), thread); !authapi.Is(err, authapi.KindSessionExpired) {
+				t.Errorf("got %+v, %v", got, err)
 			}
 		})
 	}
