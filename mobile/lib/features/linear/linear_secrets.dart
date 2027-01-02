@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cells.dart';
 import 'linear_controller.dart';
 
 /// Write-only client and webhook secrets on an existing App (#466).
@@ -88,47 +89,34 @@ class _LinearSecretsCardState extends State<LinearSecretsCard> {
   @override
   Widget build(BuildContext context) {
     if (!widget.canManage) return const SizedBox.shrink();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Secrets (write-only)',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.inboundEnabled
-                  ? 'Disable inbound before clearing a secret.'
-                  : 'Encrypted at rest; never shown again after saving.',
-            ),
-            const SizedBox(height: 12),
-            _SecretRow(
-              label: 'Client secret',
-              isSet: widget.clientSecretSet,
-              controller: _clientCtrl,
-              enabled: !widget.linear.writing,
-              onReplace: () => _replace(client: true),
-              onClear: widget.inboundEnabled
-                  ? null
-                  : () => _clear(client: true),
-            ),
-            const SizedBox(height: 12),
-            _SecretRow(
-              label: 'Webhook signing secret',
-              isSet: widget.webhookSecretSet,
-              controller: _webhookCtrl,
-              enabled: !widget.linear.writing,
-              onReplace: () => _replace(client: false),
-              onClear: widget.inboundEnabled
-                  ? null
-                  : () => _clear(client: false),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Secrets (write-only)'),
+        Note(
+          widget.inboundEnabled
+              ? 'Disable inbound before clearing a secret.'
+              : 'Encrypted at rest; never shown again after saving.',
         ),
-      ),
+        const SizedBox(height: 8),
+        _SecretRow(
+          label: 'Client secret',
+          isSet: widget.clientSecretSet,
+          controller: _clientCtrl,
+          enabled: !widget.linear.writing,
+          onReplace: () => _replace(client: true),
+          onClear: widget.inboundEnabled ? null : () => _clear(client: true),
+        ),
+        const SizedBox(height: 16),
+        _SecretRow(
+          label: 'Webhook signing secret',
+          isSet: widget.webhookSecretSet,
+          controller: _webhookCtrl,
+          enabled: !widget.linear.writing,
+          onReplace: () => _replace(client: false),
+          onClear: widget.inboundEnabled ? null : () => _clear(client: false),
+        ),
+      ],
     );
   }
 }
@@ -153,23 +141,23 @@ class _SecretRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('$label (${isSet ? 'set' : 'not set'})'),
-        Row(
+        TextField(
+          controller: controller,
+          obscureText: true,
+          enabled: enabled,
+          decoration: InputDecoration(
+            labelText: '$label (${isSet ? 'set' : 'not set'})',
+            hintText: isSet ? 'Replace…' : 'Set…',
+          ),
+          onSubmitted: (_) => onReplace(),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
           children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                obscureText: true,
-                enabled: enabled,
-                decoration: InputDecoration(
-                  hintText: isSet ? 'Replace…' : 'Set…',
-                ),
-                onSubmitted: (_) => onReplace(),
-              ),
-            ),
-            TextButton(
+            OutlinedButton(
               onPressed: enabled ? onReplace : null,
               child: Text(isSet ? 'Replace' : 'Set'),
             ),

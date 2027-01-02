@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/workspace_memory.pb.dart';
 import '../../gen/agents/v1/workspace_memory.pbenum.dart';
 import 'memory_controller.dart';
 import 'memory_draft.dart';
+import 'segment_label.dart';
 
 Future<void> openMemorySettings(
   BuildContext context,
@@ -124,181 +127,170 @@ class _MemorySettingsPageState extends State<MemorySettingsPage> {
         }
         return Scaffold(
           appBar: AppBar(title: const Text('Memory')),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                '${widget.client.workspace?.name ?? 'Workspace'} · Memory',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Connect this Workspace to a self-hosted mem0 OSS server. The phone never talks to mem0 directly; Butter holds the API key.',
-              ),
-              if (!canManage)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Text(
+          body: SafeArea(
+            bottom: false,
+            child: PageList(
+              children: [
+                const Note(
+                  'Connect this Workspace to a self-hosted mem0 OSS server. The phone never talks to mem0 directly; Butter holds the API key.',
+                ),
+                if (!canManage)
+                  const Note(
                     'Only workspace owners and admins can change these settings.',
                   ),
-                ),
-              if (mem.configState == MemoryLoad.loading)
-                const LinearProgressIndicator(semanticsLabel: 'Loading'),
-              if (mem.configError != null)
-                Text(
-                  mem.configError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              if (mem.unconfirmed)
-                Text(
-                  mem.writeError ?? memoryUnconfirmed,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              const SizedBox(height: 12),
-              Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                if (mem.configState == MemoryLoad.loading) const LoadingLine(),
+                if (mem.configError != null) ErrorLine(mem.configError!),
+                if (mem.unconfirmed)
+                  ErrorLine(mem.writeError ?? memoryUnconfirmed),
+                _connectionForm(mem, canManage),
+                CellGroup(
                   children: [
-                    TextFormField(
-                      key: const Key('memory-base-url'),
-                      initialValue: _draft.baseUrl,
-                      decoration: const InputDecoration(labelText: 'Base URL'),
-                      enabled: canManage && !mem.writing,
-                      onChanged: (v) => _draft.baseUrl = v,
-                      validator: (v) => validateMemoryBaseUrl(v ?? ''),
+                    Cell(
+                      key: const Key('memory-test'),
+                      icon: Icons.network_check,
+                      title: mem.testing ? 'Testing…' : 'Test connection',
+                      chevron: false,
+                      enabled: mem.config != null,
+                      onTap: mem.config == null || mem.testing
+                          ? null
+                          : () => mem.testConnection(),
                     ),
-                    SwitchListTile(
-                      title: const Text('Enabled'),
-                      subtitle: const Text(
-                        'When off, memory-enabled agents run without memory. Saving while enabled checks the server first.',
-                      ),
-                      value: _draft.enabled,
-                      onChanged: canManage && !mem.writing
-                          ? (v) => setState(() => _draft.enabled = v)
-                          : null,
+                  ],
+                ),
+                if (mem.testMessage != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Note(
+                      mem.testMessage!,
+                      tone: mem.testOk == true ? Tone.success : Tone.danger,
                     ),
-                    ListTile(
-                      title: Text(
-                        _draft.credentialSet
-                            ? 'API key: set (never shown)'
-                            : 'API key: not set',
-                      ),
-                      subtitle: const Text(
-                        'Write-only: keep, replace, or clear on save.',
-                      ),
-                    ),
-                    if (canManage) ...[
-                      SegmentedButton<MemoryApiKeyAction>(
-                        segments: const [
-                          ButtonSegment(
-                            value: MemoryApiKeyAction.keep,
-                            label: Text('Keep'),
-                          ),
-                          ButtonSegment(
-                            value: MemoryApiKeyAction.replace,
-                            label: Text('Replace'),
-                          ),
-                          ButtonSegment(
-                            value: MemoryApiKeyAction.clear,
-                            label: Text('Clear'),
-                          ),
-                        ],
-                        selected: {_draft.keyAction},
-                        onSelectionChanged: mem.writing
+                  ),
+                // Before the memories, of which there can be hundreds.
+                CellGroup(
+                  children: [
+                    if (mem.config != null && canManage)
+                      Cell(
+                        key: const Key('memory-remove'),
+                        icon: Icons.link_off,
+                        title: 'Remove connection',
+                        danger: true,
+                        onTap: mem.writing
                             ? null
-                            : (s) => setState(() => _draft.keyAction = s.first),
-                      ),
-                      if (_draft.keyAction == MemoryApiKeyAction.replace)
-                        TextFormField(
-                          key: const Key('memory-api-key'),
-                          obscureText: true,
-                          autocorrect: false,
-                          decoration: InputDecoration(
-                            labelText: _draft.credentialSet
-                                ? 'New API key'
-                                : 'API key',
-                          ),
-                          enabled: !mem.writing,
-                          onChanged: (v) => _draft.replacementKey = v,
-                        ),
-                    ],
-                    if (mem.saveWarning != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          mem.saveWarning!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton(
-                          key: const Key('memory-test'),
-                          onPressed: mem.config == null || mem.testing
-                              ? null
-                              : () => mem.testConnection(),
-                          child: Text(
-                            mem.testing ? 'Testing…' : 'Test connection',
-                          ),
-                        ),
-                        if (mem.config != null && canManage)
-                          OutlinedButton(
-                            key: const Key('memory-remove'),
-                            onPressed: mem.writing
-                                ? null
-                                : () => _removeConnection(mem),
-                            child: const Text('Remove connection'),
-                          ),
-                        if (canManage)
-                          FilledButton(
-                            key: const Key('memory-save'),
-                            onPressed: mem.writing || mem.unconfirmed
-                                ? null
-                                : () => _save(mem),
-                            child: Text(mem.writing ? 'Saving…' : 'Save'),
-                          ),
-                      ],
-                    ),
-                    if (mem.testMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          mem.testOk == true
-                              ? mem.testMessage!
-                              : mem.testMessage!,
-                          style: TextStyle(
-                            color: mem.testOk == true
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).colorScheme.error,
-                          ),
-                        ),
+                            : () => _removeConnection(mem),
                       ),
                   ],
                 ),
-              ),
-              if (mem.configEnabled) ...[
-                const SizedBox(height: 24),
-                _MemoriesPanel(
-                  client: widget.client,
-                  mem: mem,
-                  scope: _scope,
-                  agentId: _agentId,
-                  search: _search,
-                  onScopeChanged: (s) => setState(() => _scope = s),
-                  onAgentChanged: (id) => setState(() => _agentId = id),
-                ),
+                if (mem.configEnabled)
+                  _MemoriesPanel(
+                    client: widget.client,
+                    mem: mem,
+                    scope: _scope,
+                    agentId: _agentId,
+                    search: _search,
+                    onScopeChanged: (s) => setState(() => _scope = s),
+                    onAgentChanged: (id) => setState(() => _agentId = id),
+                  ),
               ],
-            ],
+            ),
           ),
         );
       },
     );
   }
+
+  Widget _connectionForm(MemoryController mem, bool canManage) => Form(
+    key: _formKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FieldGroup(
+          title: 'Connection',
+          children: [
+            TextFormField(
+              key: const Key('memory-base-url'),
+              initialValue: _draft.baseUrl,
+              decoration: const InputDecoration(labelText: 'Base URL'),
+              enabled: canManage && !mem.writing,
+              onChanged: (v) => _draft.baseUrl = v,
+              validator: (v) => validateMemoryBaseUrl(v ?? ''),
+            ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            SwitchListTile(
+              title: const Text('Enabled'),
+              subtitle: const Text(
+                'When off, memory-enabled agents run without memory. Saving while enabled checks the server first.',
+              ),
+              value: _draft.enabled,
+              onChanged: canManage && !mem.writing
+                  ? (v) => setState(() => _draft.enabled = v)
+                  : null,
+            ),
+            Cell(
+              title: _draft.credentialSet
+                  ? 'API key: set (never shown)'
+                  : 'API key: not set',
+              subtitle: 'Write-only: keep, replace, or clear on save.',
+              subtitleLines: 4,
+            ),
+          ],
+        ),
+        if (canManage) ...[
+          const SectionTitle('API key on save'),
+          SegmentedButton<MemoryApiKeyAction>(
+            segments: const [
+              ButtonSegment(
+                value: MemoryApiKeyAction.keep,
+                label: SegmentLabel('Keep'),
+              ),
+              ButtonSegment(
+                value: MemoryApiKeyAction.replace,
+                label: SegmentLabel('Replace'),
+              ),
+              ButtonSegment(
+                value: MemoryApiKeyAction.clear,
+                label: SegmentLabel('Clear'),
+              ),
+            ],
+            selected: {_draft.keyAction},
+            showSelectedIcon: false,
+            onSelectionChanged: mem.writing
+                ? null
+                : (s) => setState(() => _draft.keyAction = s.first),
+          ),
+          if (_draft.keyAction == MemoryApiKeyAction.replace)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: TextFormField(
+                key: const Key('memory-api-key'),
+                obscureText: true,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: _draft.credentialSet ? 'New API key' : 'API key',
+                ),
+                enabled: !mem.writing,
+                onChanged: (v) => _draft.replacementKey = v,
+              ),
+            ),
+        ],
+        if (mem.saveWarning != null)
+          Semantics(
+            liveRegion: true,
+            child: Note(mem.saveWarning!, tone: Tone.attention),
+          ),
+        if (canManage) ...[
+          const SizedBox(height: 24),
+          FilledButton(
+            key: const Key('memory-save'),
+            onPressed: mem.writing || mem.unconfirmed ? null : () => _save(mem),
+            child: Text(mem.writing ? 'Saving…' : 'Save'),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _MemoriesPanel extends StatelessWidget {
@@ -327,121 +319,130 @@ class _MemoriesPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Stored memories', style: Theme.of(context).textTheme.titleMedium),
-        const Text(
+        const SectionTitle('Stored memories'),
+        const Note(
           'Listed newest first (up to the server cap). Search reaches older entries. Deletes require owner or admin.',
         ),
+        const SizedBox(height: 8),
         SegmentedButton<WorkspaceMemoryScope>(
           segments: const [
             ButtonSegment(
               value: WorkspaceMemoryScope.WORKSPACE_MEMORY_SCOPE_WORKSPACE,
-              label: Text('Workspace'),
+              label: SegmentLabel('Workspace'),
             ),
             ButtonSegment(
               value: WorkspaceMemoryScope.WORKSPACE_MEMORY_SCOPE_AGENT,
-              label: Text('Agent'),
+              label: SegmentLabel('Agent'),
             ),
           ],
           selected: {scope},
+          showSelectedIcon: false,
           onSelectionChanged: (s) {
             onScopeChanged(s.first);
             unawaited(mem.loadMemories(scope: s.first, agentId: agentId));
           },
         ),
-        if (scope == WorkspaceMemoryScope.WORKSPACE_MEMORY_SCOPE_AGENT)
-          DropdownMenu<String>(
-            label: const Text('Agent ID'),
-            initialSelection: agentId.isEmpty ? null : agentId,
-            dropdownMenuEntries: [
-              for (final a in client.agentChoices)
-                DropdownMenuEntry(value: a.agentId, label: a.name),
-            ],
-            onSelected: (v) {
-              if (v != null) {
-                onAgentChanged(v);
-                unawaited(mem.loadMemories(scope: scope, agentId: v));
-              }
-            },
-          ),
-        Row(
+        FieldGroup(
           children: [
-            Expanded(
-              child: TextField(
-                controller: search,
-                decoration: const InputDecoration(labelText: 'Search'),
-                onSubmitted: (q) =>
-                    mem.loadMemories(scope: scope, agentId: agentId, query: q),
+            if (scope == WorkspaceMemoryScope.WORKSPACE_MEMORY_SCOPE_AGENT)
+              DropdownMenu<String>(
+                label: const Text('Agent ID'),
+                expandedInsets: EdgeInsets.zero,
+                initialSelection: agentId.isEmpty ? null : agentId,
+                dropdownMenuEntries: [
+                  for (final a in client.agentChoices)
+                    DropdownMenuEntry(value: a.agentId, label: a.name),
+                ],
+                onSelected: (v) {
+                  if (v != null) {
+                    onAgentChanged(v);
+                    unawaited(mem.loadMemories(scope: scope, agentId: v));
+                  }
+                },
               ),
-            ),
-            IconButton(
-              tooltip: 'Search',
-              onPressed: () => mem.loadMemories(
-                scope: scope,
-                agentId: agentId,
-                query: search.text,
+            TextField(
+              controller: search,
+              decoration: InputDecoration(
+                labelText: 'Search',
+                suffixIcon: IconButton(
+                  tooltip: 'Search',
+                  onPressed: () => mem.loadMemories(
+                    scope: scope,
+                    agentId: agentId,
+                    query: search.text,
+                  ),
+                  icon: const Icon(Icons.search),
+                ),
               ),
-              icon: const Icon(Icons.search),
+              onSubmitted: (q) =>
+                  mem.loadMemories(scope: scope, agentId: agentId, query: q),
             ),
           ],
         ),
         if (mem.memoriesTruncated)
-          Text(
+          Note(
             'Showing the newest ${mem.memoriesLimit} memories; more exist on the server. Use search to find others.',
           ),
         if (mem.memoriesState == MemoryLoad.loading)
-          const LinearProgressIndicator(semanticsLabel: 'Loading memories'),
-        if (mem.memoriesError != null)
-          Text(
-            mem.memoriesError!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        for (final m in mem.memories)
-          Card(
-            child: ListTile(
-              title: Text(m.memory),
-              subtitle: Text(
-                [
+          const LoadingLine(label: 'Loading memories'),
+        if (mem.memoriesError != null) ErrorLine(mem.memoriesError!),
+        if (mem.memoriesState == MemoryLoad.ready && mem.memories.isEmpty)
+          const EmptyNote('No memories found'),
+        CellGroup(
+          children: [
+            // Not Cells: a memory is shown whole.
+            for (final m in mem.memories)
+              ListTile(
+                title: Text(
+                  m.memory,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                subtitle: switch ([
                   if (m.agentId.isNotEmpty) 'Agent: ${m.agentId}',
                   if (m.channel.isNotEmpty) 'Channel: ${m.channel}',
                   if (showPrincipal && m.principal.isNotEmpty)
                     'Principal: ${m.principal}',
                   if (m.score > 0) 'Score: ${m.score.toStringAsFixed(2)}',
-                ].join(' · '),
-              ),
-              trailing: canDelete
-                  ? IconButton(
-                      key: Key('delete-memory-${m.id}'),
-                      tooltip: 'Delete memory',
-                      onPressed: mem.writing
-                          ? null
-                          : () async {
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: const Text('Delete this memory?'),
-                                  content: Text(
-                                    'Removes it from the mem0 server for this workspace. This cannot be undone.\n\n${m.memory}',
+                ]) {
+                  [] => null,
+                  final facts => Text(facts.join(' · ')),
+                },
+                trailing: canDelete
+                    ? IconButton(
+                        key: Key('delete-memory-${m.id}'),
+                        tooltip: 'Delete memory',
+                        onPressed: mem.writing
+                            ? null
+                            : () async {
+                                final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: const Text('Delete this memory?'),
+                                    content: Text(
+                                      'Removes it from the mem0 server for this workspace. This cannot be undone.\n\n${m.memory}',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, true),
+                                        child: const Text('Delete'),
+                                      ),
+                                    ],
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(ctx, false),
-                                      child: const Text('Cancel'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => Navigator.pop(ctx, true),
-                                      child: const Text('Delete'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (ok == true) await mem.deleteMemory(m.id);
-                            },
-                      icon: const Icon(Icons.delete_outline),
-                    )
-                  : null,
-            ),
-          ),
+                                );
+                                if (ok == true) await mem.deleteMemory(m.id);
+                              },
+                        icon: const Icon(Icons.delete_outline),
+                      )
+                    : null,
+              ),
+          ],
+        ),
       ],
     );
   }

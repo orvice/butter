@@ -466,6 +466,17 @@ void main() {
         tester,
         () => find.text('Thinking…').evaluate().isNotEmpty,
       );
+      final field = tester.widget<InputDecorator>(
+        find.descendant(
+          of: find.byKey(const Key('composer')),
+          matching: find.byType(InputDecorator),
+        ),
+      );
+      expect(
+        field.decoration.focusedBorder,
+        InputBorder.none,
+        reason: 'the card is the field',
+      );
       expect(find.byKey(const Key('send')), findsNothing);
       await frames(tester);
       expect(tester.hasRunningAnimations, isFalse);

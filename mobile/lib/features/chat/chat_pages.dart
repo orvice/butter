@@ -5,12 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../../app/client_context.dart';
 import '../../core/management_page.dart';
+import '../../core/motion.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import 'agent_avatar.dart';
 import 'chat_controller.dart';
 import 'chat_model.dart';
-import 'chat_motion.dart';
-import 'chat_theme.dart';
 import 'composer.dart';
 import 'image_chooser.dart';
 import 'last_run_input.dart';
@@ -80,16 +79,12 @@ class _ThreadListPageState extends State<ThreadListPage> {
     chat.renameError = null;
     await showDialog<void>(
       context: context,
-      builder: (context) => ChatTheme(
-        child: _RenameDialog(chat: chat, row: row),
-      ),
+      builder: (context) => _RenameDialog(chat: chat, row: row),
     );
   }
 
   @override
-  Widget build(BuildContext context) => ChatTheme(child: _page());
-
-  Widget _page() {
+  Widget build(BuildContext context) {
     final chat = _chat;
     if (chat == null) {
       return Scaffold(
@@ -103,7 +98,13 @@ class _ThreadListPageState extends State<ThreadListPage> {
         final rows = chat.visibleThreads;
         final loading = chat.threadsState == ThreadsState.loading;
         return Scaffold(
-          appBar: AppBar(title: const Text('Chat')),
+          // A tab of the home page, like the others next to it.
+          appBar: AppBar(
+            centerTitle: false,
+            titleSpacing: Navigator.canPop(context) ? null : 20,
+            titleTextStyle: Theme.of(context).textTheme.titleLarge,
+            title: const Text('Chat'),
+          ),
           // It makes room for the choice that it opens.
           floatingActionButton: AnimatedOpacity(
             opacity: _picking ? 0 : 1,
@@ -470,9 +471,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ChatTheme(child: _page());
-
-  Widget _page() {
+  Widget build(BuildContext context) {
     final chat = _chat;
     if (chat == null || chat.disposed) {
       return Scaffold(

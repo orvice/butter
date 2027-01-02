@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
 import '../../core/agent_lifecycle_errors.dart';
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent_operation.pbenum.dart';
 import 'agent_lifecycle_controller.dart';
@@ -33,68 +35,116 @@ class AgentOperationsPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: lifecycle,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('Agent operations')),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text(
-              'Durable records of tombstoning and restoring Agents. '
-              'These are not Agent chat runs or Invocations.',
+        appBar: AppBar(
+          title: const Text('Agent operations'),
+          actions: [
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed:
+                  lifecycle.writing ||
+                      lifecycle.operationsState == LifecycleLoad.loading
+                  ? null
+                  : lifecycle.loadOperations,
+              icon: const Icon(Icons.refresh),
             ),
-            if (lifecycle.unconfirmed) ...[
-              const SizedBox(height: 8),
-              Text(lifecycle.writeError ?? lifecycleUnconfirmed),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
+          ],
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: lifecycle.loadOperations,
+            child: PageList(
               children: [
-                for (final filter in <AgentOperationStatus?>[
-                  null,
-                  AgentOperationStatus.AGENT_OPERATION_STATUS_FAILED,
-                  AgentOperationStatus.AGENT_OPERATION_STATUS_RUNNING,
-                ])
-                  FilterChip(
-                    label: Text(
-                      filter == null ? 'All' : operationStatusLabel(filter),
+                const Note(
+                  'Durable records of tombstoning and restoring Agents. '
+                  'These are not Agent chat runs or Invocations.',
+                ),
+                if (lifecycle.unconfirmed)
+                  Semantics(
+                    liveRegion: true,
+                    child: Note(
+                      lifecycle.writeError ?? lifecycleUnconfirmed,
+                      tone: Tone.attention,
                     ),
-                    selected: lifecycle.operationsFilter == filter,
-                    onSelected: lifecycle.writing
-                        ? null
-                        : (_) {
-                            lifecycle.operationsFilter = filter;
-                            unawaited(lifecycle.loadOperations());
-                          },
+                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final filter in <AgentOperationStatus?>[
+                      null,
+                      AgentOperationStatus.AGENT_OPERATION_STATUS_FAILED,
+                      AgentOperationStatus.AGENT_OPERATION_STATUS_RUNNING,
+                    ])
+                      FilterChip(
+                        label: Text(
+                          filter == null ? 'All' : operationStatusLabel(filter),
+                        ),
+                        selected: lifecycle.operationsFilter == filter,
+                        onSelected: lifecycle.writing
+                            ? null
+                            : (_) {
+                                lifecycle.operationsFilter = filter;
+                                unawaited(lifecycle.loadOperations());
+                              },
+                      ),
+                  ],
+                ),
+                if (lifecycle.operationsState == LifecycleLoad.loading)
+                  const LoadingLine(),
+                if (lifecycle.operationsError != null)
+                  ErrorLine(lifecycle.operationsError!),
+                if (lifecycle.operationsState == LifecycleLoad.ready &&
+                    lifecycle.operations.isEmpty)
+                  const EmptyNote('No operations to show.'),
+                CellGroup(
+                  children: [
+                    for (final op in lifecycle.operations)
+                      Cell(
+                        tone: operationTone(op.status),
+                        title:
+                            '${operationTypeLabel(op.type)} · ${op.agentId.isEmpty ? op.agentName : op.agentId}',
+                        subtitle:
+                            '${operationStatusLabel(op.status)} · ${op.id}',
+                        subtitleLines: 3,
+                        onTap: lifecycle.writing
+                            ? null
+                            : () => openOperationDetail(context, client, op.id),
+                      ),
+                  ],
+                ),
+                if (lifecycle.operationsNextPage.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton(
+                      onPressed: lifecycle.writing
+                          ? null
+                          : () => lifecycle.loadOperations(more: true),
+                      child: const Text('Load more'),
+                    ),
                   ),
               ],
             ),
-            if (lifecycle.operationsState == LifecycleLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (lifecycle.operationsError != null)
-              Text(lifecycle.operationsError!),
-            for (final op in lifecycle.operations)
-              ListTile(
-                title: Text(
-                  '${operationTypeLabel(op.type)} · ${op.agentId.isEmpty ? op.agentName : op.agentId}',
-                ),
-                subtitle: Text('${operationStatusLabel(op.status)} · ${op.id}'),
-                onTap: lifecycle.writing
-                    ? null
-                    : () => openOperationDetail(context, client, op.id),
-              ),
-            if (lifecycle.operationsNextPage.isNotEmpty)
-              FilledButton(
-                onPressed: lifecycle.writing
-                    ? null
-                    : () => lifecycle.loadOperations(more: true),
-                child: const Text('Load more'),
-              ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
+
+Tone operationTone(AgentOperationStatus status) => switch (status) {
+  AgentOperationStatus.AGENT_OPERATION_STATUS_RUNNING => Tone.running,
+  AgentOperationStatus.AGENT_OPERATION_STATUS_SUCCEEDED => Tone.success,
+  AgentOperationStatus.AGENT_OPERATION_STATUS_FAILED => Tone.danger,
+  _ => Tone.off,
+};
+
+Tone _stepTone(AgentOperationStepStatus status) => switch (status) {
+  AgentOperationStepStatus.AGENT_OPERATION_STEP_STATUS_SUCCEEDED =>
+    Tone.success,
+  AgentOperationStepStatus.AGENT_OPERATION_STEP_STATUS_FAILED => Tone.danger,
+  _ => Tone.off,
+};
 
 Future<void> openOperationDetail(
   BuildContext context,
@@ -130,57 +180,81 @@ class AgentOperationDetailPage extends StatelessWidget {
         final op = lifecycle.operationDetail;
         return Scaffold(
           appBar: AppBar(title: const Text('Operation detail')),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (lifecycle.detailState == LifecycleLoad.loading)
-                const LinearProgressIndicator(semanticsLabel: 'Loading'),
-              if (lifecycle.detailError != null) Text(lifecycle.detailError!),
-              if (op != null) ...[
-                SelectableText('Operation ID: ${op.id}'),
-                Text(
-                  'Agent: ${op.agentId.isEmpty ? op.agentName : op.agentId}',
-                ),
-                Text('Type: ${operationTypeLabel(op.type)}'),
-                Text('Status: ${operationStatusLabel(op.status)}'),
-                if (op.error.isNotEmpty) Text('Last error: ${op.error}'),
-                const SizedBox(height: 12),
-                const Text('Steps'),
-                for (final step in op.steps)
-                  ListTile(
-                    dense: true,
-                    title: Text(operationStepLabel(step.kind)),
-                    subtitle: Text(
-                      [
-                        operationStepStatusLabel(step.status),
-                        if (step.error.isNotEmpty) step.error,
-                      ].join(' · '),
+          body: SafeArea(
+            bottom: false,
+            child: PageList(
+              children: [
+                if (lifecycle.detailState == LifecycleLoad.loading)
+                  const LoadingLine(),
+                if (lifecycle.detailError != null)
+                  ErrorLine(lifecycle.detailError!),
+                if (op != null) ...[
+                  DetailHeader(
+                    title: operationTypeLabel(op.type),
+                    status: operationStatusLabel(op.status),
+                    tone: operationTone(op.status),
+                  ),
+                  if (op.status ==
+                          AgentOperationStatus.AGENT_OPERATION_STATUS_FAILED &&
+                      client.canManageWorkspaceResources)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: FilledButton.icon(
+                        onPressed: lifecycle.writing
+                            ? null
+                            : () => _retry(context, lifecycle, op.id),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry lifecycle operation'),
+                      ),
                     ),
+                  CellGroup(
+                    title: 'Operation',
+                    children: [
+                      FactCell(
+                        'Agent',
+                        op.agentId.isEmpty ? op.agentName : op.agentId,
+                        mono: op.agentId.isNotEmpty,
+                      ),
+                      FactCell('Operation ID', op.id, mono: true),
+                      if (op.error.isNotEmpty)
+                        FactCell('Last error', op.error, tone: Tone.danger),
+                    ],
                   ),
-                if (op.status ==
-                        AgentOperationStatus.AGENT_OPERATION_STATUS_FAILED &&
-                    client.canManageWorkspaceResources)
-                  FilledButton.icon(
-                    onPressed: lifecycle.writing
-                        ? null
-                        : () async {
-                            final ok = await lifecycle.retryOperation(op.id);
-                            if (!context.mounted || !ok) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Operation retry finished.'),
-                              ),
-                            );
-                          },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry lifecycle operation'),
+                  CellGroup(
+                    title: 'Steps',
+                    children: [
+                      for (final step in op.steps)
+                        Cell(
+                          tone: _stepTone(step.status),
+                          title: operationStepLabel(step.kind),
+                          subtitle: [
+                            operationStepStatusLabel(step.status),
+                            if (step.error.isNotEmpty) step.error,
+                          ].join(' · '),
+                          // An error is read here or nowhere.
+                          subtitleLines: 100,
+                        ),
+                    ],
                   ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
     );
+  }
+
+  Future<void> _retry(
+    BuildContext context,
+    AgentLifecycleController lifecycle,
+    String id,
+  ) async {
+    final ok = await lifecycle.retryOperation(id);
+    if (!context.mounted || !ok) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Operation retry finished.')));
   }
 }
 

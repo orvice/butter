@@ -82,7 +82,15 @@ void main() {
       expect(find.text('alpha agent'), findsOneWidget);
       expect(find.text('Global administration'), findsNothing);
       expect(find.byKey(const Key('password')), findsNothing);
+      await tester.tap(find.byKey(const Key('open-manage')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Sign out'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text(server.url), findsOneWidget);
+      expect(find.text('Global administration'), findsNothing);
     },
   );
 }

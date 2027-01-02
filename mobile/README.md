@@ -53,6 +53,18 @@ The provider only ever returns to the server's one configured `redirect_url`, wh
 
 Changing the address requires confirmation, closes the old scope and clears credentials/cache **before** verifying the new address. This does not call Stop or revoke the old server's Detached Run. Future run observers must live under the same context lifetime.
 
+## How pages look
+
+One look for all pages, light and dark: `core/app_theme.dart` has the theme, `core/cells.dart` the parts. `features/mcp/mcp_pages.dart` is the model for a new feature.
+
+A Workspace has four tabs (`app/home_shell.dart`): **Home** (automation runs that wait for an answer, automations whose latest run failed within a day, and the Agents), **Chat**, **Activity** (runs, automations, Sessions, the overview) and **Manage** (everything that is set up rarely, and the person's own settings). A new page gets a row in Activity or Manage, not a button on Home.
+
+- **Color means something** (`StatusColors`, `Tone`): amber = a person is needed or the Agent is at work, teal = running, green = fine, red = failed or takes something away, gray = off or unknown. Surfaces and buttons are neutral. The state is always in the words as well.
+- **List page:** `PageList` with a short `Note`, a `CellGroup` of what can be added or opened from here, then the things as `Cell`s. Refresh is in the app bar and on pulling down.
+- **Detail page:** `DetailHeader` with the state, the one main action as a `FilledButton`, facts as `FactCell`s (`mono` for IDs, addresses and commands), other actions as `Cell`s, and what takes something away alone at the end with `danger`.
+- **Form:** `FieldGroup`s with titles, and one button to save at the end.
+- Every page has to hold at 360x640 with 2x text. Icon-only buttons have a tooltip and no label on the icon, because VoiceOver reads both.
+
 ## Workspace, self-service and appearance (#449)
 
 | Web operation | API/storage | App entry | Tests |
@@ -154,7 +166,7 @@ Writes follow the app-wide rule: an ambiguous answer (a lost reply, a background
 
 ## MCP servers and Remote Agents (#454)
 
-Agents → **MCP servers** and **Remote Agents** are structured forms over MCPServerService, GlobalMCPService and RemoteAgentService. There is no JSON editor. Every call carries the Workspace header; a Workspace the person does not belong to answers *permission denied*, shown as such for reads and writes.
+Manage → **MCP servers** and **Remote Agents** are structured forms over MCPServerService, GlobalMCPService and RemoteAgentService. There is no JSON editor. Every call carries the Workspace header; a Workspace the person does not belong to answers *permission denied*, shown as such for reads and writes.
 
 | Web operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -194,7 +206,7 @@ Agents → **MCP servers** and **Remote Agents** are structured forms over MCPSe
 
 ## Daemon execution (#455)
 
-Agents → **Daemon execution** manages the Workspace's daemon runtimes, the workers connected to them, worker tokens, tasks in flight and server diagnostics, over `DaemonService` and the list/revoke half of `APITokenService`. **No worker is started on the phone**: a worker is `cmd/butter-daemon` on your own machine, and the App only prepares its runtime and token and watches it. No global-administration entry was added. Every call carries the Workspace header; a Workspace the person does not belong to answers *permission denied*.
+Manage → **Daemon execution** manages the Workspace's daemon runtimes, the workers connected to them, worker tokens, tasks in flight and server diagnostics, over `DaemonService` and the list/revoke half of `APITokenService`. **No worker is started on the phone**: a worker is `cmd/butter-daemon` on your own machine, and the App only prepares its runtime and token and watches it. No global-administration entry was added. Every call carries the Workspace header; a Workspace the person does not belong to answers *permission denied*.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -226,7 +238,7 @@ Agents → **Daemon execution** manages the Workspace's daemon runtimes, the wor
 
 ## Chat and threads (#460)
 
-Agents → **Chat** opens the thread list; a thread is one AG-UI conversation (`agui-{threadId}`) with the existing UI binding, so the dashboard sees the same threads.
+The **Chat** tab is the thread list; a thread is one AG-UI conversation (`agui-{threadId}`) with the existing UI binding, so the dashboard sees the same threads.
 
 | Capability | Protocol | Tests |
 | --- | --- | --- |
@@ -245,12 +257,12 @@ Scope notes: tool-role results only answer client-declared frontend tools, and t
 
 ### How Chat looks and moves
 
-Chat has its own look (`chat_theme.dart`, light and dark), which every Chat page, panel and dialog is wrapped in; cards, forms and Markdown take it from there. Surfaces are neutral. Amber means that something is going on, and red that something failed.
+Chat follows the look of the App ([How pages look](#how-pages-look)); these are its own parts.
 
 - **Conversation:** what the user sent is in a quiet bubble on the right. A reply has none: the Agent's icon and name, then the words over the whole width.
 - **Composer (`composer.dart`):** one card with the text, its images, what the thread is doing (`chatActivity`: "Thinking…", "Using search_docs…", "Writing…", "Stopping…") and one button that changes between Send and Stop. There is no other progress indicator.
 - **Notice (`notice_card.dart`):** why a run ended or what it waits for, above the composer. It is given what it says, because while it fades out the controller has already moved on. A long error scrolls inside it.
-- **Motion (`chat_motion.dart`):** what changes does so in place, out of and back into focus, in 160 ms (`FocusSwitcher`); a new message rises once (`Entrance`); a choice opens over the blurred page (`showFocusPanel`). With the system's "reduce motion" none of these animate. Use these parts for new things in Chat, and never `AnimatedSize` with a duration of zero, which Flutter does not allow.
+- **Motion (`core/motion.dart`):** what changes does so in place, out of and back into focus, in 160 ms (`FocusSwitcher`); a new message rises once (`Entrance`); a choice opens over the blurred page (`showFocusPanel`). With the system's "reduce motion" none of these animate. Use these parts for what moves anywhere in the App, and never `AnimatedSize` with a duration of zero, which Flutter does not allow.
 
 Tests have to let a change finish (300 ms) before they tap what it brings: until then both states are in the tree.
 
@@ -282,7 +294,7 @@ Detach only on leave/background/switch context — never Stop. POST runs are nev
 
 ## Session explorer (#463)
 
-Agents → **Sessions** lists ADK sessions the caller may access in the active Workspace, with filters, pagination, detail (events, duration, trace links, session state), title rename, delete and **ReplySession**. Chat threads stay on the separate Chat entry; this screen never opens automation, Linear or other entry-point sessions as AG-UI threads.
+Activity → **Sessions** lists ADK sessions the caller may access in the active Workspace, with filters, pagination, detail (events, duration, trace links, session state), title rename, delete and **ReplySession**. Chat threads stay on the separate Chat entry; this screen never opens automation, Linear or other entry-point sessions as AG-UI threads.
 
 | Web operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -300,7 +312,7 @@ Agents → **Sessions** lists ADK sessions the caller may access in the active W
 
 ## Overview, Operations, API tokens, Integrations (#468)
 
-Agents → **Overview** shows Workspace-scoped counts, recent invocation activity, automation run history, and server bridge diagnostics for ordinary members. Global admins additionally see `DashboardService` aggregates labeled as server-wide (all Workspaces). **Operations** lists `ListAgentInvocations` for the current Workspace and offers `CancelAgentInvocation` with source-specific messaging (runner vs detached AG-UI Stop). **API tokens** lists only `API_TOKEN_KIND_USER` tokens, with create/revoke for owners/admins and a one-time secret screen (never persisted). **Integrations** copies Connect/OpenAI-compatible base URLs and deep-links to MCP, Remote Agents, Daemon execution (#455), Automations, tokens and Operations. Daemon worker tokens stay on Daemon execution only.
+Activity → **Overview** shows Workspace-scoped counts, recent invocation activity, automation run history, and server bridge diagnostics for ordinary members. Global admins additionally see `DashboardService` aggregates labeled as server-wide (all Workspaces). **Operations** lists `ListAgentInvocations` for the current Workspace and offers `CancelAgentInvocation` with source-specific messaging (runner vs detached AG-UI Stop). **API tokens** lists only `API_TOKEN_KIND_USER` tokens, with create/revoke for owners/admins and a one-time secret screen (never persisted). **Integrations** copies Connect/OpenAI-compatible base URLs and deep-links to MCP, Remote Agents, Daemon execution (#455), Automations, tokens and Operations. Daemon worker tokens stay on Daemon execution only.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -314,9 +326,9 @@ Fixture: `tool/contractserver/dashboard_ops.go` (workspace `ops468`). Contract: 
 
 ## Notify Groups and Automations (#467)
 
-Agents → **Notify Groups** lists outbound groups and supports CRUD with structured targets (Telegram Destination ID, Lark webhook, Discord webhook, Bark Destination ID plus optional group/level/sound/icon/URL overrides). Legacy raw Telegram fields (`bot_token`, `chat_id`, …) and legacy inline Bark fields (`device_key`, `server_url`) are refused on write; Bark Destinations themselves are managed in the web app.
+Manage → **Notify Groups** lists outbound groups and supports CRUD with structured targets (Telegram Destination ID, Lark webhook, Discord webhook, Bark Destination ID plus optional group/level/sound/icon/URL overrides). Legacy raw Telegram fields (`bot_token`, `chat_id`, …) and legacy inline Bark fields (`device_key`, `server_url`) are refused on write; Bark Destinations themselves are managed in the web app.
 
-Agents → **Automations** is the one place for scheduled and event-style jobs (the former Cron jobs screen is gone; a scheduled job is a Schedule trigger plus an Invoke Agent step). It lists workspace automations (schedule, step count, enabled switch), supports create/edit/delete, structured trigger/step/policy/delivery editing, manual run (confirmed, never auto-retried) that opens the run it started by id, run list with live status and step-run detail, and **WAITING_INPUT** reply through `SessionController.reply` (not Chat or Telegram). Edits send the stored `version` as `expected_version`, so a concurrent change is an explicit conflict instead of an overwrite, and the form starts from the stored definition so fields it does not show (conditions, webhook trigger settings, step policy, ...) are kept. The enabled switch writes only `enabled` through an update mask. Only **Manual** and **Schedule** triggers are selectable; webhook/channel/daemon triggers appear disabled because the server does not execute them yet.
+Activity → **Automations** is the one place for scheduled and event-style jobs (the former Cron jobs screen is gone; a scheduled job is a Schedule trigger plus an Invoke Agent step). It lists workspace automations (schedule, step count, enabled switch), supports create/edit/delete, structured trigger/step/policy/delivery editing, manual run (confirmed, never auto-retried) that opens the run it started by id, run list with live status and step-run detail, and **WAITING_INPUT** reply through `SessionController.reply` (not Chat or Telegram). Edits send the stored `version` as `expected_version`, so a concurrent change is an explicit conflict instead of an overwrite, and the form starts from the stored definition so fields it does not show (conditions, webhook trigger settings, step policy, ...) are kept. The enabled switch writes only `enabled` through an update mask. Only **Manual** and **Schedule** triggers are selectable; webhook/channel/daemon triggers appear disabled because the server does not execute them yet.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -333,7 +345,7 @@ Contract workspace: `automation` (owner role). Fixture seeds `seeded-manual`, `c
 
 ## Linear Agent Sessions (#466)
 
-Agents → **Linear** manages workspace Linear Apps (OAuth app registration routed to one Agent), browser installation into a Linear organization, processing deliveries and resend-only recovery. Linear install OAuth is separate from user login and MCP OAuth: the App opens the system browser, the server callback exchanges the code, and the App re-reads `ListLinearInstallations` (poll while waiting, refresh on return). Secrets never appear in responses or URLs.
+Manage → **Linear** manages workspace Linear Apps (OAuth app registration routed to one Agent), browser installation into a Linear organization, processing deliveries and resend-only recovery. Linear install OAuth is separate from user login and MCP OAuth: the App opens the system browser, the server callback exchanges the code, and the App re-reads `ListLinearInstallations` (poll while waiting, refresh on return). Secrets never appear in responses or URLs.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -348,7 +360,7 @@ Members read Apps, installations and processing records; owners and admins mutat
 
 ## Telegram (#465)
 
-Agents → **Telegram** manages Channels (Bot transport), Destinations (exact chat/topic addresses), inbound processing records and delivery recovery. Members read; workspace owner/admin write. Bot tokens are write-only (create and rotate). Test messages and resend require explicit confirmation. The App does not register webhooks or run the inbound worker — it configures resources and reads derived status. Platform webhook base URL is read-only via `TelegramAdminService` for global admins; other users see channel status blockers and an administrator hint.
+Manage → **Telegram** manages Channels (Bot transport), Destinations (exact chat/topic addresses), inbound processing records and delivery recovery. Members read; workspace owner/admin write. Bot tokens are write-only (create and rotate). Test messages and resend require explicit confirmation. The App does not register webhooks or run the inbound worker — it configures resources and reads derived status. Platform webhook base URL is read-only via `TelegramAdminService` for global admins; other users see channel status blockers and an administrator hint.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |
@@ -365,7 +377,7 @@ Contract fixture: `tool/contractserver/telegram.go` (`telegram` workspace, fake 
 
 ## File spaces and Agent associations (#456)
 
-Workspace → **File spaces** manages `AgentFileService`: spaces, the text files in them, their versions and search. The Agent editor (LLM, Loop, Sequential, Parallel and Workflow Agents; Pi and Cursor leaves are unchanged) selects the existing MCP servers, Remote Agents, file spaces (mounts) and Skills an Agent references. Skill creation, `SKILL.md` editing and Skill Resource management stay in Web: the Skill list is read for selection only. File content travels as the UTF-8 text of `WriteAgentFile` / `GetAgentFile`, never through the avatar upload.
+Manage → **File spaces** manages `AgentFileService`: spaces, the text files in them, their versions and search. The Agent editor (LLM, Loop, Sequential, Parallel and Workflow Agents; Pi and Cursor leaves are unchanged) selects the existing MCP servers, Remote Agents, file spaces (mounts) and Skills an Agent references. Skill creation, `SKILL.md` editing and Skill Resource management stay in Web: the Skill list is read for selection only. File content travels as the UTF-8 text of `WriteAgentFile` / `GetAgentFile`, never through the avatar upload.
 
 | Operation | API | App entry | Tests |
 | --- | --- | --- | --- |

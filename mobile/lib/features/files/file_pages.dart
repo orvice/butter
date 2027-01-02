@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
 import '../../core/format_bytes.dart';
@@ -26,6 +27,13 @@ String _when(AgentFile file) => file.hasUpdatedAt()
 String fileSummary(AgentFile file) =>
     '${formatBytes(file.sizeBytes.toInt())} · version ${file.version} · ${_when(file)}';
 
+/// Text of a file, which keeps its columns.
+const _fileText = TextStyle(
+  fontFamily: 'monospace',
+  fontFamilyFallback: ['Menlo', 'Courier'],
+  fontSize: 14,
+);
+
 class FileSpacesPage extends StatelessWidget {
   const FileSpacesPage({super.key, required this.client});
   final ClientContext client;
@@ -34,79 +42,77 @@ class FileSpacesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final files = client.fileSpaces;
     if (files == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: files,
-      title: 'File spaces',
-      child: ListenableBuilder(
-        listenable: files,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${client.workspace?.name ?? 'Workspace'} · File spaces',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'A file space holds text files that Agents can read or change when it is mounted on them in the Agent editor. Each save of a file makes a new version.',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton.icon(
-                  key: const Key('add-space'),
-                  onPressed: files.writing
-                      ? null
-                      : () => openManagementPage(
-                          context,
-                          client,
-                          SpaceFormPage(client: client),
-                        ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('New file space'),
-                ),
-                TextButton.icon(
-                  key: const Key('refresh-spaces'),
-                  onPressed: files.listState == ConfigLoad.loading
-                      ? null
-                      : files.load,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Refresh'),
-                ),
-              ],
-            ),
-            if (files.listState == ConfigLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (files.listState == ConfigLoad.failed)
-              ErrorLine(files.listError ?? 'File spaces could not be loaded.'),
-            if (files.listState == ConfigLoad.ready && files.items.isEmpty) ...[
-              const SizedBox(height: 24),
-              Text(
-                'No file spaces yet',
-                style: Theme.of(context).textTheme.titleMedium,
+    return ListenableBuilder(
+      listenable: files,
+      builder: (context, _) => ConfigScaffold(
+        controller: files,
+        title: 'File spaces',
+        actions: [
+          IconButton(
+            key: const Key('refresh-spaces'),
+            tooltip: 'Refresh',
+            onPressed: files.listState == ConfigLoad.loading
+                ? null
+                : files.load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: files.load,
+          child: PageList(
+            children: [
+              const Note(
+                'A file space holds text files that Agents can read or change when it is mounted on them in the Agent editor. Each save of a file makes a new version.',
               ),
-              const Text('Create one to keep files an Agent can use.'),
+              CellGroup(
+                children: [
+                  Cell(
+                    key: const Key('add-space'),
+                    icon: Icons.add,
+                    title: 'New file space',
+                    onTap: files.writing
+                        ? null
+                        : () => openManagementPage(
+                            context,
+                            client,
+                            SpaceFormPage(client: client),
+                          ),
+                  ),
+                ],
+              ),
+              if (files.listState == ConfigLoad.loading) const LoadingLine(),
+              if (files.listState == ConfigLoad.failed)
+                ErrorLine(
+                  files.listError ?? 'File spaces could not be loaded.',
+                ),
+              if (files.listState == ConfigLoad.ready && files.items.isEmpty)
+                const EmptyNote(
+                  'No file spaces yet',
+                  text: 'Create one to keep files an Agent can use.',
+                ),
+              CellGroup(
+                title: 'Spaces',
+                children: [
+                  for (final space in files.items)
+                    Cell(
+                      key: Key('space-${space.id}'),
+                      icon: Icons.folder_outlined,
+                      title: space.name,
+                      subtitle: [
+                        if (space.description.isNotEmpty) space.description,
+                        'ID: ${space.id}',
+                      ].join('\n'),
+                      subtitleLines: 4,
+                      onTap: () => openManagementPage(
+                        context,
+                        client,
+                        SpaceDetailPage(client: client, id: space.id),
+                      ),
+                    ),
+                ],
+              ),
             ],
-            for (final space in files.items)
-              ListTile(
-                key: Key('space-${space.id}'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(space.name),
-                subtitle: Text(
-                  [
-                    if (space.description.isNotEmpty) space.description,
-                    'ID: ${space.id}',
-                  ].join('\n'),
-                ),
-                isThreeLine: space.description.isNotEmpty,
-                onTap: () => openManagementPage(
-                  context,
-                  client,
-                  SpaceDetailPage(client: client, id: space.id),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -193,11 +199,10 @@ class _SpaceFormPageState extends State<SpaceFormPage> {
                 _description.text = item.description;
                 _initialised = true;
               } else {
-                return ListView(
-                  padding: const EdgeInsets.all(16),
+                return PageList(
                   children: [
                     if (files.itemState == ConfigLoad.loading)
-                      const LinearProgressIndicator(semanticsLabel: 'Loading'),
+                      const LoadingLine(),
                     if (files.itemError != null) ErrorLine(files.itemError!),
                     TextButton(
                       onPressed: files.itemState == ConfigLoad.loading
@@ -210,34 +215,36 @@ class _SpaceFormPageState extends State<SpaceFormPage> {
               }
             }
             final kept = _base?.metadata.length ?? 0;
-            return ListView(
-              padding: const EdgeInsets.all(16),
+            return PageList(
               children: [
-                TextField(
-                  key: const Key('space-name'),
-                  controller: _name,
-                  enabled: !files.writing,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                  onChanged: (_) => setState(() => _dirty = true),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('space-description'),
-                  controller: _description,
-                  enabled: !files.writing,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                  onChanged: (_) => setState(() => _dirty = true),
+                FieldGroup(
+                  children: [
+                    TextField(
+                      key: const Key('space-name'),
+                      controller: _name,
+                      enabled: !files.writing,
+                      decoration: const InputDecoration(labelText: 'Name'),
+                      onChanged: (_) => setState(() => _dirty = true),
+                    ),
+                    TextField(
+                      key: const Key('space-description'),
+                      controller: _description,
+                      enabled: !files.writing,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Description',
+                        alignLabelWithHint: true,
+                      ),
+                      onChanged: (_) => setState(() => _dirty = true),
+                    ),
+                  ],
                 ),
                 if (kept > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      '$kept metadata ${kept == 1 ? 'entry' : 'entries'} set elsewhere are kept as stored.',
-                    ),
+                  Note(
+                    '$kept metadata ${kept == 1 ? 'entry' : 'entries'} set elsewhere are kept as stored.',
                   ),
                 if (_problem != null) ErrorLine(_problem!),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 FilledButton(
                   key: const Key('save-space'),
                   onPressed: files.writing || files.unconfirmed
@@ -340,59 +347,57 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
   Widget build(BuildContext context) {
     final files = widget.client.fileSpaces;
     if (files == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: files,
-      title: 'File space',
-      child: ListenableBuilder(
-        listenable: files,
-        builder: (context, _) {
-          final space = files.item?.id == widget.id
-              ? files.item
-              : files.byId(widget.id);
-          return ListView(
-            padding: const EdgeInsets.all(16),
+    return ListenableBuilder(
+      listenable: files,
+      builder: (context, _) {
+        final space = files.item?.id == widget.id
+            ? files.item
+            : files.byId(widget.id);
+        final results = _results;
+        final filesTitle = files.filesPrefix.isEmpty
+            ? 'Files'
+            : 'Files under ${files.filesPrefix}';
+        return ConfigScaffold(
+          controller: files,
+          title: 'File space',
+          actions: [
+            IconButton(
+              key: const Key('refresh-files'),
+              tooltip: 'Refresh',
+              onPressed: files.filesState == ConfigLoad.loading
+                  ? null
+                  : () => files.loadFiles(),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+          child: PageList(
             children: [
-              if (space != null) ...[
-                SelectableText(
-                  space.name,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                if (space.description.isNotEmpty)
-                  SelectableText(space.description),
-                SelectableText('ID: ${space.id}'),
-              ] else if (files.itemState == ConfigLoad.failed)
+              if (space != null)
+                DetailHeader(title: space.name, subtitle: space.description)
+              else if (files.itemState == ConfigLoad.failed)
                 ErrorLine(files.itemError ?? 'This file space is unavailable.'),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('new-file'),
+                onPressed: files.writing
+                    ? null
+                    : () => openManagementPage(
+                        context,
+                        widget.client,
+                        FileEditPage(client: widget.client, space: widget.id),
+                      ),
+                icon: const Icon(Icons.note_add_outlined),
+                label: const Text('New file'),
+              ),
+              CellGroup(
                 children: [
-                  FilledButton.icon(
-                    key: const Key('new-file'),
-                    onPressed: files.writing
-                        ? null
-                        : () => openManagementPage(
-                            context,
-                            widget.client,
-                            FileEditPage(
-                              client: widget.client,
-                              space: widget.id,
-                            ),
-                          ),
-                    icon: const Icon(Icons.note_add_outlined),
-                    label: const Text('New file'),
-                  ),
-                  TextButton.icon(
-                    key: const Key('refresh-files'),
-                    onPressed: files.filesState == ConfigLoad.loading
-                        ? null
-                        : () => files.loadFiles(),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                  if (space != null)
-                    OutlinedButton(
+                  if (space != null) ...[
+                    FactCell('ID', space.id, mono: true),
+                    Cell(
                       key: const Key('edit-space'),
-                      onPressed: files.writing
+                      icon: Icons.edit_outlined,
+                      title: 'Edit space',
+                      onTap: files.writing
                           ? null
                           : () => openManagementPage(
                               context,
@@ -402,129 +407,128 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
                                 id: space.id,
                               ),
                             ),
-                      child: const Text('Edit space'),
                     ),
-                  if (space != null)
-                    OutlinedButton(
-                      key: const Key('delete-space'),
-                      onPressed: files.writing || _checking
-                          ? null
-                          : () => _delete(files, space),
-                      child: Text(_checking ? 'Checking…' : 'Delete space'),
-                    ),
+                  ],
                 ],
               ),
-              const Divider(height: 32),
-              Row(
+              FieldGroup(
+                title: 'Find files',
                 children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('files-prefix'),
-                      controller: _prefix,
-                      decoration: const InputDecoration(
-                        labelText: 'Only paths under',
-                        hintText: '/notes',
+                  TextField(
+                    key: const Key('files-prefix'),
+                    controller: _prefix,
+                    decoration: InputDecoration(
+                      labelText: 'Only paths under',
+                      hintText: '/notes',
+                      suffixIcon: IconButton(
+                        key: const Key('apply-prefix'),
+                        tooltip: 'Filter',
+                        onPressed: files.filesState == ConfigLoad.loading
+                            ? null
+                            : () => files.loadFiles(prefix: _prefix.text),
+                        icon: const Icon(Icons.filter_list),
                       ),
-                      onSubmitted: (v) => files.loadFiles(prefix: v),
                     ),
+                    onSubmitted: (v) => files.loadFiles(prefix: v),
                   ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    key: const Key('apply-prefix'),
-                    onPressed: files.filesState == ConfigLoad.loading
-                        ? null
-                        : () => files.loadFiles(prefix: _prefix.text),
-                    child: const Text('Filter'),
+                  TextField(
+                    key: const Key('files-search'),
+                    controller: _query,
+                    decoration: InputDecoration(
+                      labelText: 'Search file contents',
+                      suffixIcon: IconButton(
+                        key: const Key('run-search'),
+                        tooltip: 'Search',
+                        onPressed: _searching ? null : () => _search(files),
+                        icon: const Icon(Icons.search),
+                      ),
+                    ),
+                    onSubmitted: (_) => _search(files),
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('files-search'),
-                      controller: _query,
-                      decoration: const InputDecoration(
-                        labelText: 'Search file contents',
-                      ),
-                      onSubmitted: (_) => _search(files),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    key: const Key('run-search'),
-                    onPressed: _searching ? null : () => _search(files),
-                    child: const Text('Search'),
-                  ),
-                ],
-              ),
-              if (_searching)
-                const LinearProgressIndicator(semanticsLabel: 'Searching'),
+              if (_searching) const LoadingLine(label: 'Searching'),
               if (_searchError != null) ErrorLine(_searchError!),
-              if (_results != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _results!.isEmpty
-                      ? 'No file contains "$_searchedFor".'
-                      : '${_results!.length} match${_results!.length == 1 ? '' : 'es'} for "$_searchedFor":',
+              if (results != null && results.isEmpty)
+                Note(
+                  'No file contains "$_searchedFor".',
                   key: const Key('search-summary'),
-                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                for (final hit in _results!)
-                  ListTile(
-                    key: Key('hit-${hit.file.path}'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(hit.file.path),
-                    subtitle: Text(hit.snippets.take(2).join('\n')),
-                    onTap: () => openManagementPage(
-                      context,
-                      widget.client,
-                      FileViewPage(
-                        client: widget.client,
-                        space: widget.id,
-                        path: hit.file.path,
+              if (results != null && results.isNotEmpty)
+                CellGroup(
+                  key: const Key('search-summary'),
+                  title:
+                      '${results.length} match${results.length == 1 ? '' : 'es'} for "$_searchedFor"',
+                  children: [
+                    for (final hit in results)
+                      Cell(
+                        key: Key('hit-${hit.file.path}'),
+                        title: hit.file.path,
+                        subtitle: hit.snippets.take(2).join('\n'),
+                        subtitleLines: 4,
+                        onTap: () => openManagementPage(
+                          context,
+                          widget.client,
+                          FileViewPage(
+                            client: widget.client,
+                            space: widget.id,
+                            path: hit.file.path,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-              ],
-              const Divider(height: 32),
-              Text(
-                files.filesPrefix.isEmpty
-                    ? 'Files'
-                    : 'Files under ${files.filesPrefix}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              if (files.filesState == ConfigLoad.loading)
-                const LinearProgressIndicator(semanticsLabel: 'Loading'),
+                  ],
+                ),
+              if (files.filesState == ConfigLoad.loading) const LoadingLine(),
               if (files.filesState == ConfigLoad.failed)
                 ErrorLine(files.filesError ?? 'Files could not be loaded.'),
+              if (files.files.isEmpty) SectionTitle(filesTitle),
               if (files.filesState == ConfigLoad.ready && files.files.isEmpty)
-                Text(
+                Note(
                   files.filesPrefix.isEmpty
                       ? 'No files yet.'
                       : 'No files under that path.',
                   key: const Key('no-files'),
                 ),
-              for (final file in files.files)
-                ListTile(
-                  key: Key('file-${file.path}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(file.path),
-                  subtitle: Text(fileSummary(file)),
-                  onTap: () => openManagementPage(
-                    context,
-                    widget.client,
-                    FileViewPage(
-                      client: widget.client,
-                      space: widget.id,
-                      path: file.path,
+              CellGroup(
+                title: filesTitle,
+                children: [
+                  for (final file in files.files)
+                    Cell(
+                      key: Key('file-${file.path}'),
+                      icon: Icons.description_outlined,
+                      title: file.path,
+                      subtitle: fileSummary(file),
+                      subtitleLines: 3,
+                      onTap: () => openManagementPage(
+                        context,
+                        widget.client,
+                        FileViewPage(
+                          client: widget.client,
+                          space: widget.id,
+                          path: file.path,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ),
+              CellGroup(
+                children: [
+                  if (space != null)
+                    Cell(
+                      key: const Key('delete-space'),
+                      icon: Icons.delete_outline,
+                      title: _checking ? 'Checking…' : 'Delete space',
+                      danger: true,
+                      onTap: files.writing || _checking
+                          ? null
+                          : () => _delete(files, space),
+                    ),
+                ],
+              ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -759,177 +763,171 @@ class _FileViewPageState extends State<FileViewPage> {
   Widget build(BuildContext context) {
     final files = _files;
     if (files == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: files,
-      title: widget.path,
-      child: ListenableBuilder(
-        listenable: files,
-        builder: (context, _) {
-          final doc = _shown;
-          final latest = _latest;
-          final children = <Widget>[
-            SelectableText(
-              widget.path,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            if (_loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (_error != null) ErrorLine(_error!),
-            if (_tooLarge)
-              const Text(
-                'This file is larger than 1 MiB, so it is not opened on this device. Use the web dashboard to view or edit it.',
-                key: Key('file-too-large'),
+    return ListenableBuilder(
+      listenable: files,
+      builder: (context, _) {
+        final doc = _shown;
+        final viewingOld = doc != null && !doc.isLatest;
+        return ConfigScaffold(
+          controller: files,
+          title: 'File',
+          actions: [
+            // Here rather than under the text, which can be very long.
+            if (doc != null && !viewingOld)
+              IconButton(
+                key: const Key('delete-file'),
+                tooltip: 'Delete file',
+                onPressed: files.writing || files.unconfirmed ? null : _delete,
+                icon: const Icon(Icons.delete_outline),
               ),
-          ];
-          if (_missing) {
-            children.add(
-              const Text(
-                'This file no longer exists in this space.',
-                key: Key('file-missing'),
-              ),
-            );
-          }
-          if (files.fileWriteUnconfirmed) {
-            children.add(
-              OutlinedButton(
-                key: const Key('check-delete'),
-                onPressed: _verifyDelete,
-                child: const Text('Check whether the change was applied'),
-              ),
-            );
-          }
-          if (doc != null) {
-            final viewingOld = !doc.isLatest;
-            children.addAll([
-              Text(
-                'Version ${doc.version} of ${doc.latest}'
-                '${viewingOld ? ' (not the latest)' : ''}',
-                key: const Key('file-version'),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              Text(
-                '${formatBytes(doc.file.sizeBytes.toInt())} · ${doc.file.contentType.isEmpty ? 'no content type' : doc.file.contentType} · ${_when(doc.file)}',
-              ),
-              if (doc.isLatest && doc.file.metadata.isNotEmpty)
-                Text(
-                  'Metadata: ${(doc.file.metadata.keys.toList()..sort()).join(', ')}',
+          ],
+          child: PageList(
+            children: [
+              if (doc == null)
+                DetailHeader(title: widget.path)
+              else
+                DetailHeader(
+                  title: widget.path,
+                  subtitle:
+                      '${formatBytes(doc.file.sizeBytes.toInt())} · ${doc.file.contentType.isEmpty ? 'no content type' : doc.file.contentType} · ${_when(doc.file)}',
+                  status:
+                      'Version ${doc.version} of ${doc.latest}'
+                      '${viewingOld ? ' (not the latest)' : ''}',
+                  statusKey: const Key('file-version'),
+                  tone: viewingOld ? Tone.off : Tone.success,
                 ),
-              if (viewingOld)
-                const Text(
-                  'Earlier versions show their text and content type only.',
+              if (_loading) const LoadingLine(),
+              if (_error != null) ErrorLine(_error!),
+              if (_tooLarge)
+                const Note(
+                  'This file is larger than 1 MiB, so it is not opened on this device. Use the web dashboard to view or edit it.',
+                  key: Key('file-too-large'),
+                  tone: Tone.attention,
                 ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    key: const Key('older-version'),
-                    onPressed: doc.version > 1 && !_loading
-                        ? () => _read(version: doc.version - 1)
-                        : null,
-                    child: const Text('Older'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('newer-version'),
-                    onPressed: viewingOld && !_loading
-                        ? () => _read(version: doc.version + 1)
-                        : null,
-                    child: const Text('Newer'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('latest-version'),
-                    onPressed: viewingOld && !_loading ? () => _read() : null,
-                    child: const Text('Latest'),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 120,
-                    child: TextField(
-                      key: const Key('version-jump'),
-                      controller: _jump,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Go to version',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    key: const Key('go-version'),
-                    onPressed: _loading
-                        ? null
-                        : () {
-                            final v = int.tryParse(_jump.text.trim());
-                            if (v == null || v < 1 || v > doc.latest) {
-                              setState(
-                                () => _error =
-                                    'Enter a version from 1 to ${doc.latest}.',
-                              );
-                              return;
-                            }
-                            _read(version: v >= doc.latest ? 0 : v);
-                          },
-                    child: const Text('Go'),
-                  ),
-                ],
-              ),
-              const Divider(height: 24),
-              if (viewingOld && latest != null)
-                FilledButton(
-                  key: const Key('restore-version'),
-                  onPressed: files.writing || files.unconfirmed
-                      ? null
-                      : () => _restore(doc),
-                  child: Text('Restore version ${doc.version}'),
+              if (_missing)
+                const Note(
+                  'This file no longer exists in this space.',
+                  key: Key('file-missing'),
+                  tone: Tone.attention,
                 ),
-              if (!viewingOld)
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    FilledButton(
-                      key: const Key('edit-file'),
-                      onPressed: files.writing || files.unconfirmed
-                          ? null
-                          : () => _edit(doc),
-                      child: const Text('Edit'),
-                    ),
-                    OutlinedButton(
-                      key: const Key('delete-file'),
-                      onPressed: files.writing || files.unconfirmed
-                          ? null
-                          : _delete,
-                      child: const Text('Delete file'),
-                    ),
-                  ],
+              if (files.fileWriteUnconfirmed) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key('check-delete'),
+                  onPressed: _verifyDelete,
+                  child: const Text('Check whether the change was applied'),
                 ),
-              const SizedBox(height: 12),
-              SelectableText(
-                doc.content.isEmpty ? '(empty file)' : doc.content,
-                key: const Key('file-content-view'),
-                style: const TextStyle(fontFamily: 'monospace'),
-              ),
-            ]);
-          } else if (_missing) {
-            // Nothing else to offer for a file that is gone.
-          } else if (_error != null && !_loading) {
-            children.add(
-              TextButton(
-                key: const Key('retry-read'),
-                onPressed: _read,
-                child: const Text('Read again'),
-              ),
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: children,
-          );
-        },
-      ),
+              ],
+              if (doc != null)
+                ..._document(files, doc)
+              // Nothing else to offer for a file that is gone.
+              else if (!_missing && _error != null && !_loading)
+                TextButton(
+                  key: const Key('retry-read'),
+                  onPressed: _read,
+                  child: const Text('Read again'),
+                ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  List<Widget> _document(FileSpaceController files, FileDocument doc) {
+    final viewingOld = !doc.isLatest;
+    return [
+      if (doc.isLatest && doc.file.metadata.isNotEmpty)
+        Note(
+          'Metadata: ${(doc.file.metadata.keys.toList()..sort()).join(', ')}',
+        ),
+      if (viewingOld)
+        const Note('Earlier versions show their text and content type only.'),
+      const SizedBox(height: 8),
+      if (viewingOld && _latest != null)
+        FilledButton(
+          key: const Key('restore-version'),
+          onPressed: files.writing || files.unconfirmed
+              ? null
+              : () => _restore(doc),
+          child: Text('Restore version ${doc.version}'),
+        ),
+      if (!viewingOld)
+        FilledButton.icon(
+          key: const Key('edit-file'),
+          onPressed: files.writing || files.unconfirmed
+              ? null
+              : () => _edit(doc),
+          icon: const Icon(Icons.edit),
+          label: const Text('Edit'),
+        ),
+      const SectionTitle('Versions'),
+      Row(
+        children: [
+          IconButton(
+            key: const Key('older-version'),
+            tooltip: 'Older version',
+            onPressed: doc.version > 1 && !_loading
+                ? () => _read(version: doc.version - 1)
+                : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Expanded(
+            child: TextField(
+              key: const Key('version-jump'),
+              controller: _jump,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Go to version',
+                suffixIcon: IconButton(
+                  key: const Key('go-version'),
+                  tooltip: 'Go',
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          final v = int.tryParse(_jump.text.trim());
+                          if (v == null || v < 1 || v > doc.latest) {
+                            setState(
+                              () => _error =
+                                  'Enter a version from 1 to ${doc.latest}.',
+                            );
+                            return;
+                          }
+                          _read(version: v >= doc.latest ? 0 : v);
+                        },
+                  icon: const Icon(Icons.arrow_forward),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('newer-version'),
+            tooltip: 'Newer version',
+            onPressed: viewingOld && !_loading
+                ? () => _read(version: doc.version + 1)
+                : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
+            key: const Key('latest-version'),
+            tooltip: 'Latest version',
+            onPressed: viewingOld && !_loading ? () => _read() : null,
+            icon: const Icon(Icons.last_page),
+          ),
+        ],
+      ),
+      const SectionTitle('Content'),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: SelectableText(
+            doc.content.isEmpty ? '(empty file)' : doc.content,
+            key: const Key('file-content-view'),
+            style: _fileText,
+          ),
+        ),
+      ),
+    ];
   }
 }
 
@@ -1069,10 +1067,12 @@ class _FileEditPageState extends State<FileEditPage> {
         title: existing == null ? 'New file' : 'Edit file',
         child: ListenableBuilder(
           listenable: files,
+          // Not a PageList: dragging in the text must not close the keyboard.
           builder: (context, _) => ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
               if (existing == null) ...[
+                const SizedBox(height: 12),
                 TextField(
                   key: const Key('file-path'),
                   controller: _path,
@@ -1084,21 +1084,18 @@ class _FileEditPageState extends State<FileEditPage> {
                   ),
                   onChanged: (_) => setState(() => _dirty = true),
                 ),
-                Text(
+                Note(
                   normalized == null
                       ? 'This is not a usable path.'
                       : 'Saved as $normalized',
                   key: const Key('file-path-normalized'),
                 ),
-              ] else
-                SelectableText(
-                  existing.file.path,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              if (existing != null)
-                Text(
+              ] else ...[
+                DetailHeader(title: existing.file.path),
+                Note(
                   'Editing version ${existing.version}. Saving adds version ${existing.version + 1}; the content type${existing.file.metadata.isEmpty ? '' : ' and ${existing.file.metadata.length} metadata entries'} are kept.',
                 ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 key: const Key('file-content'),
@@ -1108,50 +1105,45 @@ class _FileEditPageState extends State<FileEditPage> {
                 maxLines: 20,
                 autocorrect: false,
                 keyboardType: TextInputType.multiline,
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: _fileText,
                 decoration: const InputDecoration(
                   labelText: 'Content',
                   alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
                 ),
                 onChanged: (text) => setState(() {
                   _dirty = true;
                   _bytes = utf8Length(text);
                 }),
               ),
-              Text(
+              Note(
                 '${formatBytes(_bytes)} ($_bytes bytes) of the server\'s usual 256 KiB limit',
                 key: const Key('file-bytes'),
-                style: over
-                    ? TextStyle(color: Theme.of(context).colorScheme.error)
-                    : null,
+                tone: over ? Tone.danger : null,
               ),
               if (over)
-                const Text(
+                const Note(
                   'This is over the usual limit. The server may refuse it; a refused save changes nothing.',
                   key: Key('file-over-limit'),
+                  tone: Tone.attention,
                 ),
               if (_problem != null) ErrorLine(_problem!),
               if (_verifyNote != null)
-                Text(_verifyNote!, key: const Key('verify-note')),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                children: [
-                  FilledButton(
-                    key: const Key('save-file'),
-                    onPressed: files.writing || files.unconfirmed
-                        ? null
-                        : () => _save(files),
-                    child: const Text('Save'),
-                  ),
-                  if (files.unconfirmed && _lastSent != null)
-                    OutlinedButton(
-                      key: const Key('verify-file'),
-                      onPressed: () => _verify(files),
-                      child: const Text('Check whether it was saved'),
-                    ),
-                ],
+                Note(_verifyNote!, key: const Key('verify-note')),
+              const SizedBox(height: 24),
+              if (files.unconfirmed && _lastSent != null) ...[
+                OutlinedButton(
+                  key: const Key('verify-file'),
+                  onPressed: () => _verify(files),
+                  child: const Text('Check whether it was saved'),
+                ),
+                const SizedBox(height: 12),
+              ],
+              FilledButton(
+                key: const Key('save-file'),
+                onPressed: files.writing || files.unconfirmed
+                    ? null
+                    : () => _save(files),
+                child: const Text('Save'),
               ),
             ],
           ),

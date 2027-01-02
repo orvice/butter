@@ -91,7 +91,17 @@ void main() {
       for (final label in excludedGlobalAdminNavLabels) {
         expect(find.text(label), findsNothing);
       }
-      await tapRequest(tester, client, find.byTooltip('My profile'));
+      await tester.tap(find.byKey(const Key('open-manage')));
+      await tester.pumpAndSettle();
+      for (final label in excludedGlobalAdminNavLabels) {
+        expect(find.text(label), findsNothing);
+      }
+      await tester.scrollUntilVisible(
+        find.text('My profile'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tapRequest(tester, client, find.text('My profile'));
       await tester.pumpAndSettle();
       for (final label in excludedGlobalAdminNavLabels) {
         expect(find.text(label), findsNothing);

@@ -1,3 +1,4 @@
+import '../../core/cells.dart';
 import '../../gen/agents/v1/agent_service.pb.dart';
 
 /// Server-side source for detached AG-UI runs (cross-Pod Stop path).
@@ -20,6 +21,14 @@ String invocationCancelExplanation(Invocation inv) {
   return 'Cancel asks the agent runner on this server to stop the invocation. '
       'Runs on another instance or entry points without runner registration may not stop.';
 }
+
+Tone invocationTone(InvocationStatus status) => switch (status) {
+  InvocationStatus.INVOCATION_STATUS_RUNNING ||
+  InvocationStatus.INVOCATION_STATUS_QUEUED => Tone.running,
+  InvocationStatus.INVOCATION_STATUS_SUCCEEDED => Tone.success,
+  InvocationStatus.INVOCATION_STATUS_FAILED => Tone.danger,
+  _ => Tone.off,
+};
 
 String invocationStatusLabel(InvocationStatus status) => switch (status) {
   InvocationStatus.INVOCATION_STATUS_RUNNING => 'Running',

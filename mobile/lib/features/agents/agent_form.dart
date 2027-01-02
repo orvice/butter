@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import 'agent_draft.dart';
@@ -98,28 +99,25 @@ class _AgentFormPageState extends State<AgentFormPage> {
     String? Function(String?)? validator,
     bool enabled = true,
     TextEditingController? controller,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: TextFormField(
-      key: Key(key),
-      initialValue: controller == null ? value : null,
-      controller: controller,
-      enabled: enabled && !widget.client.busy && !_saved,
-      maxLines: lines,
-      autocorrect: false,
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
-        helperMaxLines: 5,
-      ),
-      validator: validator,
-      onChanged: (text) => _change(() => onChanged(text)),
+  }) => TextFormField(
+    key: Key(key),
+    initialValue: controller == null ? value : null,
+    controller: controller,
+    enabled: enabled && !widget.client.busy && !_saved,
+    maxLines: lines,
+    autocorrect: false,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: helper,
+      helperMaxLines: 5,
+      alignLabelWithHint: lines > 1,
     ),
+    validator: validator,
+    onChanged: (text) => _change(() => onChanged(text)),
   );
 
   Widget _toggle(String label, bool value, void Function(bool) change) =>
       SwitchListTile(
-        contentPadding: EdgeInsets.zero,
         title: Text(label),
         value: value,
         onChanged: widget.client.busy || _saved
@@ -140,17 +138,19 @@ class _AgentFormPageState extends State<AgentFormPage> {
           client: client,
           title: widget.base == null ? 'Create Agent' : 'Edit Agent',
           child: !supported
-              ? const Center(
-                  child: Text(
-                    'This Agent cannot be safely edited here (unsupported type, blocked lifecycle, legacy embedded children, or a Pi/Cursor leaf that holds fields a leaf cannot have). Use the Web dashboard.',
-                  ),
+              ? const PageList(
+                  children: [
+                    Note(
+                      'This Agent cannot be safely edited here (unsupported type, blocked lifecycle, legacy embedded children, or a Pi/Cursor leaf that holds fields a leaf cannot have). Use the Web dashboard.',
+                    ),
+                  ],
                 )
               : Form(
                   key: _form,
                   // Keep every field mounted: validation must include invalid
                   // fields scrolled off-screen, not just visible lazy rows.
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -161,98 +161,111 @@ class _AgentFormPageState extends State<AgentFormPage> {
                                 : client.prepareAgentEditor,
                             child: const Text('Load editor choices'),
                           ),
-                        _text(
-                          'agent-id',
-                          'Agent ID',
-                          _agent.agentId,
-                          (v) => _agent.agentId = v.trim(),
-                          enabled: widget.base == null,
-                          helper:
-                              'Immutable ID; references never use the display name.',
-                          validator: (v) =>
-                              v == null ||
-                                  !RegExp(
-                                    r'^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$',
-                                  ).hasMatch(v.trim()) ||
-                                  v.trim().length > 64
-                              ? 'Use 1–64 lowercase letters, digits or internal hyphens.'
-                              : null,
-                        ),
-                        _text(
-                          'agent-name',
-                          'Runtime name',
-                          _agent.name,
-                          (v) => _agent.name = v.trim(),
-                          enabled: widget.base == null,
-                          helper: 'Server-controlled after creation.',
-                          validator: (v) =>
-                              v == null ||
-                                  v.trim().isEmpty ||
-                                  v.trim() == 'user'
-                              ? 'Enter a runtime name other than user.'
-                              : null,
-                        ),
-                        _text(
-                          'display-name',
-                          'Display name',
-                          _agent.displayName,
-                          (v) => _agent.displayName = v,
-                        ),
-                        _text(
-                          'description',
-                          'Description',
-                          _agent.description,
-                          (v) => _agent.description = v,
-                          lines: 3,
-                        ),
-                        DropdownButtonFormField<AgentType>(
-                          key: const Key('agent-type'),
-                          initialValue: _agent.type,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Agent type',
-                          ),
-                          items: [
-                            for (final type in {
-                              if (_agent.type ==
-                                  AgentType.AGENT_TYPE_UNSPECIFIED)
-                                _agent.type,
-                              ...editableAgentTypes,
-                            })
-                              DropdownMenuItem(
-                                value: type,
-                                child: Text(
-                                  type.name.replaceFirst('AGENT_TYPE_', ''),
-                                ),
+                        FieldGroup(
+                          title: 'Name and description',
+                          children: [
+                            _text(
+                              'agent-id',
+                              'Agent ID',
+                              _agent.agentId,
+                              (v) => _agent.agentId = v.trim(),
+                              enabled: widget.base == null,
+                              helper:
+                                  'Immutable ID; references never use the display name.',
+                              validator: (v) =>
+                                  v == null ||
+                                      !RegExp(
+                                        r'^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$',
+                                      ).hasMatch(v.trim()) ||
+                                      v.trim().length > 64
+                                  ? 'Use 1–64 lowercase letters, digits or internal hyphens.'
+                                  : null,
+                            ),
+                            _text(
+                              'agent-name',
+                              'Runtime name',
+                              _agent.name,
+                              (v) => _agent.name = v.trim(),
+                              enabled: widget.base == null,
+                              helper: 'Server-controlled after creation.',
+                              validator: (v) =>
+                                  v == null ||
+                                      v.trim().isEmpty ||
+                                      v.trim() == 'user'
+                                  ? 'Enter a runtime name other than user.'
+                                  : null,
+                            ),
+                            _text(
+                              'display-name',
+                              'Display name',
+                              _agent.displayName,
+                              (v) => _agent.displayName = v,
+                            ),
+                            _text(
+                              'description',
+                              'Description',
+                              _agent.description,
+                              (v) => _agent.description = v,
+                              lines: 3,
+                            ),
+                            DropdownButtonFormField<AgentType>(
+                              key: const Key('agent-type'),
+                              initialValue: _agent.type,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Agent type',
                               ),
+                              items: [
+                                for (final type in {
+                                  if (_agent.type ==
+                                      AgentType.AGENT_TYPE_UNSPECIFIED)
+                                    _agent.type,
+                                  ...editableAgentTypes,
+                                })
+                                  DropdownMenuItem(
+                                    value: type,
+                                    child: Text(
+                                      type.name.replaceFirst('AGENT_TYPE_', ''),
+                                    ),
+                                  ),
+                              ],
+                              // Existing resources keep their type here; changing type can discard
+                              // future type-specific fields. Create selects any supported type.
+                              onChanged:
+                                  client.busy || widget.base != null || _saved
+                                  ? null
+                                  : (v) {
+                                      if (v != null) {
+                                        _change(() {
+                                          _draft.setType(v);
+                                          _model.text = _agent.config.model;
+                                        });
+                                      }
+                                    },
+                            ),
                           ],
-                          // Existing resources keep their type here; changing type can discard
-                          // future type-specific fields. Create selects any supported type.
-                          onChanged:
-                              client.busy || widget.base != null || _saved
-                              ? null
-                              : (v) {
-                                  if (v != null) {
-                                    _change(() {
-                                      _draft.setType(v);
-                                      _model.text = _agent.config.model;
-                                    });
-                                  }
-                                },
                         ),
                         if (isLLM(_agent)) ..._llmFields(),
                         if (_agent.type == AgentType.AGENT_TYPE_LOOP)
-                          _text(
-                            'max-iterations',
-                            'Max iterations',
-                            '${_agent.config.maxIterations}',
-                            (v) {
-                              final n = parseWholeNumber(v, 4294967295);
-                              if (n != null) _draft.config.maxIterations = n;
-                            },
-                            helper: '0 runs until escalation or termination.',
-                            validator: (v) =>
-                                validateWholeNumber(v, 4294967295),
+                          FieldGroup(
+                            title: 'Loop',
+                            children: [
+                              _text(
+                                'max-iterations',
+                                'Max iterations',
+                                '${_agent.config.maxIterations}',
+                                (v) {
+                                  final n = parseWholeNumber(v, 4294967295);
+                                  if (n != null) {
+                                    _draft.config.maxIterations = n;
+                                  }
+                                },
+                                helper:
+                                    '0 runs until escalation or termination.',
+                                validator: (v) =>
+                                    validateWholeNumber(v, 4294967295),
+                              ),
+                            ],
                           ),
                         if (_agent.type == AgentType.AGENT_TYPE_WORKFLOW)
                           WorkflowEditor(
@@ -274,12 +287,12 @@ class _AgentFormPageState extends State<AgentFormPage> {
                               onChanged: () => _change(() {}),
                             )
                           else
-                            const Text('ButterBoxes are unavailable.')
+                            const Note('ButterBoxes are unavailable.')
                         else ...[
                           if (!isLLM(_agent))
                             const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12),
-                              child: Text(
+                              padding: EdgeInsets.only(top: 12),
+                              child: Note(
                                 'Children remain independent resources. Sequential and Loop execute in the listed order; Parallel runs children concurrently. ContextGuard belongs on each child LLM.',
                               ),
                             ),
@@ -305,20 +318,25 @@ class _AgentFormPageState extends State<AgentFormPage> {
                           enabled: !client.busy && !_saved,
                           onChanged: () => _change(() {}),
                         ),
-                        _toggle(
-                          'Expose A2A',
-                          _agent.enableA2a,
-                          (v) => _agent.enableA2a = v,
-                        ),
-                        _toggle(
-                          'Expose OpenAI-compatible API',
-                          _agent.enableOpenaiApi,
-                          (v) => _agent.enableOpenaiApi = v,
-                        ),
-                        _toggle(
-                          'Expose AG-UI',
-                          _agent.enableAgui,
-                          (v) => _agent.enableAgui = v,
+                        CellGroup(
+                          title: 'Interfaces',
+                          children: [
+                            _toggle(
+                              'Expose A2A',
+                              _agent.enableA2a,
+                              (v) => _agent.enableA2a = v,
+                            ),
+                            _toggle(
+                              'Expose OpenAI-compatible API',
+                              _agent.enableOpenaiApi,
+                              (v) => _agent.enableOpenaiApi = v,
+                            ),
+                            _toggle(
+                              'Expose AG-UI',
+                              _agent.enableAgui,
+                              (v) => _agent.enableAgui = v,
+                            ),
+                          ],
                         ),
                         AgentMemoryFields(
                           agent: _agent,
@@ -335,10 +353,11 @@ class _AgentFormPageState extends State<AgentFormPage> {
                           onChanged: () => _change(() {}),
                         ),
                         ..._associations(),
-                        const Text(
+                        const SizedBox(height: 24),
+                        const Note(
                           'Other associations and configuration are retained unchanged. No Agent run or lifecycle action is performed by Save.',
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
                         FilledButton(
                           key: const Key('save-agent'),
                           onPressed:
@@ -351,7 +370,7 @@ class _AgentFormPageState extends State<AgentFormPage> {
                           child: Text(_saved ? 'Saved' : 'Save Agent'),
                         ),
                         if (client.writeNotice != null)
-                          const Text(
+                          const Note(
                             'Leave this draft and reload the Agent to reconcile the outcome before editing again.',
                           ),
                       ],
@@ -460,118 +479,139 @@ class _AgentFormPageState extends State<AgentFormPage> {
     final config = _agent.config;
     final unknownContents = unknownEnum(config, 25);
     return [
-      _text(
-        'model',
-        'Model / alias',
-        config.model,
-        (v) => _draft.config.model = v.trim(),
-        controller: _model,
-        helper:
-            'Uses the model alias (or model ID when no alias is configured). Existing or custom values are kept.',
-      ),
-      if (widget.client.agentModelChoices.isNotEmpty)
-        DropdownButtonFormField<String>(
-          key: ValueKey('model-choice-${config.model}'),
-          initialValue: widget.client.agentModelChoices.contains(config.model)
-              ? config.model
-              : null,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Configured model choices',
+      FieldGroup(
+        title: 'Model',
+        children: [
+          _text(
+            'model',
+            'Model / alias',
+            config.model,
+            (v) => _draft.config.model = v.trim(),
+            controller: _model,
+            helper:
+                'Uses the model alias (or model ID when no alias is configured). Existing or custom values are kept.',
           ),
-          items: [
-            for (final model in widget.client.agentModelChoices)
-              DropdownMenuItem(value: model, child: Text(model)),
-          ],
-          onChanged: widget.client.busy || _saved
-              ? null
-              : (v) {
-                  if (v != null) {
-                    _change(() {
-                      _draft.config.model = v;
-                      _model.text = v;
-                    });
-                  }
-                },
-        ),
-      _text(
-        'instruction',
-        'Instruction',
-        config.instruction,
-        (v) => _draft.config.instruction = v,
-        lines: 5,
-      ),
-      _text(
-        'global-instruction',
-        'Global instruction',
-        config.globalInstruction,
-        (v) => _draft.config.globalInstruction = v,
-        lines: 4,
-      ),
-      _text(
-        'input-schema',
-        'Input schema (JSON)',
-        config.inputSchemaJson,
-        (v) => _draft.config.inputSchemaJson = v,
-        lines: 3,
-        validator: validateSchema,
-      ),
-      _text(
-        'output-schema',
-        'Output schema (JSON)',
-        config.outputSchemaJson,
-        (v) => _draft.config.outputSchemaJson = v,
-        lines: 3,
-        validator: validateSchema,
-        helper:
-            'Stored configuration only. Saving a schema does not mean the runtime or provider enforces structured output.',
-      ),
-      _text(
-        'output-key',
-        'Output key',
-        config.outputKey,
-        (v) => _draft.config.outputKey = v,
-      ),
-      if (unknownContents != null)
-        Text(
-          'Include contents: unknown value $unknownContents retained unchanged',
-        )
-      else
-        DropdownButtonFormField<LLMIncludeContents>(
-          key: const Key('include-contents'),
-          initialValue: config.includeContents,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Include conversation contents',
-          ),
-          items: [
-            for (final value in LLMIncludeContents.values)
-              DropdownMenuItem(
-                value: value,
-                child: Text(
-                  value.name.replaceFirst('LLM_INCLUDE_CONTENTS_', ''),
-                ),
+          if (widget.client.agentModelChoices.isNotEmpty)
+            DropdownButtonFormField<String>(
+              key: ValueKey('model-choice-${config.model}'),
+              initialValue:
+                  widget.client.agentModelChoices.contains(config.model)
+                  ? config.model
+                  : null,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Configured model choices',
               ),
-          ],
-          onChanged: widget.client.busy || _saved
-              ? null
-              : (v) {
-                  if (v != null) {
-                    _change(() => _draft.config.includeContents = v);
-                  }
-                },
-        ),
-      _toggle(
-        'Disallow transfer to parent',
-        config.disallowTransferToParent,
-        (v) => _draft.config.disallowTransferToParent = v,
+              items: [
+                for (final model in widget.client.agentModelChoices)
+                  DropdownMenuItem(value: model, child: Text(model)),
+              ],
+              onChanged: widget.client.busy || _saved
+                  ? null
+                  : (v) {
+                      if (v != null) {
+                        _change(() {
+                          _draft.config.model = v;
+                          _model.text = v;
+                        });
+                      }
+                    },
+            ),
+        ],
       ),
-      _toggle(
-        'Disallow transfer to peers',
-        config.disallowTransferToPeers,
-        (v) => _draft.config.disallowTransferToPeers = v,
+      FieldGroup(
+        title: 'Instructions',
+        children: [
+          _text(
+            'instruction',
+            'Instruction',
+            config.instruction,
+            (v) => _draft.config.instruction = v,
+            lines: 5,
+          ),
+          _text(
+            'global-instruction',
+            'Global instruction',
+            config.globalInstruction,
+            (v) => _draft.config.globalInstruction = v,
+            lines: 4,
+          ),
+        ],
       ),
-      ..._guardFields(),
+      FieldGroup(
+        title: 'Input and output',
+        children: [
+          _text(
+            'input-schema',
+            'Input schema (JSON)',
+            config.inputSchemaJson,
+            (v) => _draft.config.inputSchemaJson = v,
+            lines: 3,
+            validator: validateSchema,
+          ),
+          _text(
+            'output-schema',
+            'Output schema (JSON)',
+            config.outputSchemaJson,
+            (v) => _draft.config.outputSchemaJson = v,
+            lines: 3,
+            validator: validateSchema,
+            helper:
+                'Stored configuration only. Saving a schema does not mean the runtime or provider enforces structured output.',
+          ),
+          _text(
+            'output-key',
+            'Output key',
+            config.outputKey,
+            (v) => _draft.config.outputKey = v,
+          ),
+          if (unknownContents != null)
+            Note(
+              'Include contents: unknown value $unknownContents retained unchanged',
+            )
+          else
+            DropdownButtonFormField<LLMIncludeContents>(
+              key: const Key('include-contents'),
+              initialValue: config.includeContents,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Include conversation contents',
+              ),
+              items: [
+                for (final value in LLMIncludeContents.values)
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(
+                      value.name.replaceFirst('LLM_INCLUDE_CONTENTS_', ''),
+                    ),
+                  ),
+              ],
+              onChanged: widget.client.busy || _saved
+                  ? null
+                  : (v) {
+                      if (v != null) {
+                        _change(() => _draft.config.includeContents = v);
+                      }
+                    },
+            ),
+        ],
+      ),
+      CellGroup(
+        title: 'Handing over to other Agents',
+        children: [
+          _toggle(
+            'Disallow transfer to parent',
+            config.disallowTransferToParent,
+            (v) => _draft.config.disallowTransferToParent = v,
+          ),
+          _toggle(
+            'Disallow transfer to peers',
+            config.disallowTransferToPeers,
+            (v) => _draft.config.disallowTransferToPeers = v,
+          ),
+        ],
+      ),
+      FieldGroup(title: 'Context limit', children: _guardFields()),
     ];
   }
 
@@ -589,9 +629,8 @@ class _AgentFormPageState extends State<AgentFormPage> {
             _ => GuardMode.retained,
           };
     return [
-      const SizedBox(height: 12),
       if (unknown != null)
-        Text('ContextGuard: unknown strategy $unknown retained unchanged')
+        Note('ContextGuard: unknown strategy $unknown retained unchanged')
       else
         DropdownButtonFormField<GuardMode>(
           key: const Key('guard-mode'),

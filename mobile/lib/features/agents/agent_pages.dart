@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent.pb.dart';
+import '../../gen/agents/v1/agent_service.pb.dart';
+import '../chat/agent_avatar.dart';
 import 'agent_draft.dart';
 import 'agent_form.dart';
 import 'agent_lifecycle_pages.dart';
@@ -52,217 +55,321 @@ String agentStatusLabel(Agent agent) => unknownEnum(agent, 26) == null
     ? agent.lifecycleStatus.name.replaceFirst('AGENT_LIFECYCLE_STATUS_', '')
     : 'Unknown lifecycle (${unknownEnum(agent, 26)})';
 
+/// An enum's words, such as `Migration required` for `MIGRATION_REQUIRED`.
+String _words(String name) => name.isEmpty
+    ? name
+    : name[0] + name.substring(1).toLowerCase().replaceAll('_', ' ');
+
+/// The lifecycle and the runtime state of an Agent in one line.
+String agentStateSummary(Agent agent, AgentRuntimeStatus? status) => [
+  unknownEnum(agent, 26) == null
+      ? _words(agentStatusLabel(agent))
+      : agentStatusLabel(agent),
+  if (status == null)
+    'Runtime status unavailable'
+  else ...[
+    'Runtime ${status.state.name.replaceFirst('AGENT_RUNTIME_STATE_', '').toLowerCase()}',
+    '${status.inFlight} in flight',
+  ],
+].join(' · ');
+
+Tone agentStateTone(Agent agent, AgentRuntimeStatus? status) {
+  if (unknownEnum(agent, 26) != null) return Tone.off;
+  return switch (agent.lifecycleStatus) {
+    AgentLifecycleStatus.AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED =>
+      Tone.attention,
+    AgentLifecycleStatus.AGENT_LIFECYCLE_STATUS_DELETING => Tone.running,
+    AgentLifecycleStatus.AGENT_LIFECYCLE_STATUS_DELETED => Tone.off,
+    _ => switch (status?.state) {
+      AgentRuntimeState.AGENT_RUNTIME_STATE_RUNNING => Tone.running,
+      AgentRuntimeState.AGENT_RUNTIME_STATE_FAILED => Tone.danger,
+      AgentRuntimeState.AGENT_RUNTIME_STATE_IDLE => Tone.success,
+      _ => Tone.off,
+    },
+  };
+}
+
 class AgentDetailPage extends StatelessWidget {
   const AgentDetailPage({super.key, required this.client, required this.id});
   final ClientContext client;
   final String id;
   @override
-  Widget build(BuildContext context) => ManagementPage(
-    client: client,
-    title: 'Agent details',
-    child: AnimatedBuilder(
-      animation: client,
-      builder: (context, _) {
-        final agent = client.managedAgent;
-        if (agent == null || agent.agentId != id) {
-          return Center(
-            child: TextButton(
-              onPressed: client.busy ? null : () => client.loadAgent(id),
-              child: const Text('Load Agent'),
-            ),
-          );
-        }
-        final status = client.agentStatus;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            SelectableText(
-              agent.displayName.isEmpty ? agent.name : agent.displayName,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            SelectableText('Agent ID: ${agent.agentId}'),
-            Text('Type: ${agentTypeLabel(agent)}'),
-            Text('Lifecycle: ${agentStatusLabel(agent)}'),
-            Text(
-              status == null
-                  ? 'Runtime status unavailable'
-                  : 'Runtime: ${status.state.name.replaceFirst('AGENT_RUNTIME_STATE_', '')} · ${status.inFlight} in flight',
-            ),
-            if (status?.hasLastRunAt() == true)
-              Text('Last run: ${status!.lastRunAt.toDateTime().toLocal()}'),
-            TextButton.icon(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: client,
+    builder: (context, _) {
+      final agent = client.managedAgent?.agentId == id
+          ? client.managedAgent
+          : null;
+      return ManagementPage(
+        client: client,
+        title: 'Agent details',
+        actions: [
+          if (agent != null)
+            IconButton(
+              tooltip: 'Refresh',
               onPressed: client.busy ? null : () => client.loadAgent(id),
               icon: const Icon(Icons.refresh),
-              label: const Text('Refresh Agent'),
             ),
-            if (canEditAgent(agent))
-              FilledButton.icon(
-                onPressed: client.busy
-                    ? null
-                    : () => openAgentEditor(context, client, id: id),
-                icon: const Icon(Icons.edit),
-                label: const Text('Edit Agent'),
+        ],
+        child: agent == null
+            ? PageList(
+                children: [
+                  TextButton(
+                    onPressed: client.busy ? null : () => client.loadAgent(id),
+                    child: const Text('Load Agent'),
+                  ),
+                ],
               )
-            else
-              const Text(
-                'Editing this Agent type is not supported here. Use the Web dashboard; no configuration will be overwritten.',
+            : _detail(context, agent),
+      );
+    },
+  );
+
+  Future<void> _tombstone(BuildContext context, String label) async {
+    final ok = await confirmDeleteAgent(
+      context,
+      client.agentLifecycle!,
+      id,
+      label,
+    );
+    if (ok && context.mounted) Navigator.pop(context);
+  }
+
+  Future<void> _restore(BuildContext context, String label) async {
+    final ok = await confirmRestoreAgent(
+      context,
+      client.agentLifecycle!,
+      id,
+      label,
+    );
+    if (ok && context.mounted) await client.loadAgent(id);
+  }
+
+  Widget _detail(BuildContext context, Agent agent) {
+    final status = client.agentStatus;
+    final name = agent.displayName.isEmpty ? agent.name : agent.displayName;
+    return PageList(
+      children: [
+        DetailHeader(
+          leading: AgentAvatar(
+            name: name,
+            icon: agentIconUri(agent),
+            radius: 24,
+          ),
+          title: name,
+          subtitle: agent.description,
+          status: agentStateSummary(agent, status),
+          tone: agentStateTone(agent, status),
+        ),
+        const SizedBox(height: 8),
+        if (canEditAgent(agent))
+          FilledButton.icon(
+            onPressed: client.busy
+                ? null
+                : () => openAgentEditor(context, client, id: id),
+            icon: const Icon(Icons.edit),
+            label: const Text('Edit Agent'),
+          )
+        else
+          const Note(
+            'Editing this Agent type is not supported here. Use the Web dashboard; no configuration will be overwritten.',
+          ),
+        CellGroup(
+          children: [
+            FactCell('Agent ID', agent.agentId, mono: true),
+            if (status?.hasLastRunAt() == true)
+              FactCell(
+                'Last run',
+                '${status!.lastRunAt.toDateTime().toLocal()}',
               ),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: client.busy
-                  ? null
-                  : () => openAgentOperations(context, client),
-              icon: const Icon(Icons.history_toggle_off),
-              label: const Text('Lifecycle operations'),
-            ),
-            if (agent.lifecycleStatus !=
-                AgentLifecycleStatus.AGENT_LIFECYCLE_STATUS_DELETED)
-              TextButton.icon(
-                onPressed: client.busy || client.agentLifecycle == null
-                    ? null
-                    : () async {
-                        final lifecycle = client.agentLifecycle!;
-                        final label = agent.displayName.isEmpty
-                            ? agent.name
-                            : agent.displayName;
-                        final ok = await confirmDeleteAgent(
-                          context,
-                          lifecycle,
-                          id,
-                          label,
-                        );
-                        if (ok && context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Tombstone Agent'),
-              )
-            else if (client.canManageWorkspaceResources)
-              TextButton.icon(
-                onPressed: client.busy || client.agentLifecycle == null
-                    ? null
-                    : () async {
-                        final lifecycle = client.agentLifecycle!;
-                        final label = agent.displayName.isEmpty
-                            ? agent.name
-                            : agent.displayName;
-                        final ok = await confirmRestoreAgent(
-                          context,
-                          lifecycle,
-                          id,
-                          label,
-                        );
-                        if (ok && context.mounted) {
-                          await client.loadAgent(id);
-                        }
-                      },
-                icon: const Icon(Icons.restore),
-                label: const Text('Restore Agent'),
-              ),
-            const SizedBox(height: 16),
-            SelectableText(agent.description),
+          ],
+        ),
+        CellGroup(
+          title: 'Behavior',
+          children: [
+            FactCell('Type', agentTypeLabel(agent)),
             if (isLLM(agent)) ...[
-              Text('Model: ${agent.config.model}'),
-              const Text('Instruction'),
-              SelectableText(agent.config.instruction),
-              const Text('Global instruction'),
-              SelectableText(agent.config.globalInstruction),
-              Text('Output key: ${agent.config.outputKey}'),
+              _fact('Model', agent.config.model, mono: true),
+              _fact('Instruction', agent.config.instruction),
+              _fact('Global instruction', agent.config.globalInstruction),
+              _fact('Output key', agent.config.outputKey, mono: true),
             ],
-            if (agent.type == AgentType.AGENT_TYPE_WORKFLOW)
-              ..._workflowDetail(context, agent.config.workflow),
-            if (agent.type == AgentType.AGENT_TYPE_PI)
-              ..._piDetail(agent.config.pi),
-            if (agent.type == AgentType.AGENT_TYPE_CURSOR)
-              ..._cursorDetail(agent.config.cursor),
-            for (final id in agent.childAgentIds)
-              ListTile(
-                title: Text('Child: $id'),
+          ],
+        ),
+        if (agent.type == AgentType.AGENT_TYPE_WORKFLOW)
+          ..._workflowDetail(agent.config.workflow),
+        if (agent.type == AgentType.AGENT_TYPE_PI) _piDetail(agent.config.pi),
+        if (agent.type == AgentType.AGENT_TYPE_CURSOR)
+          _cursorDetail(agent.config.cursor),
+        CellGroup(
+          title: 'Child Agents',
+          children: [
+            for (final child in agent.childAgentIds)
+              Cell(
+                icon: Icons.smart_toy_outlined,
+                title: child,
                 onTap: client.busy
                     ? null
-                    : () => openAgentDetail(context, client, id),
+                    : () => openAgentDetail(context, client, child),
               ),
-            Text(
-              'Interfaces: A2A ${agent.enableA2a} · OpenAI ${agent.enableOpenaiApi} · AG-UI ${agent.enableAgui}',
-            ),
-            for (final entry in agent.labels.entries)
-              Text('Label ${entry.key}: ${entry.value}'),
-            for (final entry in agent.metadata.entries)
-              // Metadata is editable in the form, but never dumped in status/errors.
-              Text('Metadata key: ${entry.key}'),
           ],
-        );
-      },
-    ),
-  );
+        ),
+        CellGroup(
+          title: 'Reached through',
+          children: [
+            for (final (interface, on) in [
+              ('A2A', agent.enableA2a),
+              ('OpenAI-compatible API', agent.enableOpenaiApi),
+              ('AG-UI', agent.enableAgui),
+            ])
+              Cell(title: interface, value: on ? 'On' : 'Off'),
+          ],
+        ),
+        CellGroup(
+          title: 'Labels',
+          children: [
+            for (final entry in agent.labels.entries)
+              _fact(entry.key, entry.value),
+          ],
+        ),
+        CellGroup(
+          title: 'Metadata',
+          children: [
+            // Metadata is editable in the form, but never dumped in status/errors.
+            if (agent.metadata.isNotEmpty)
+              FactCell('Keys', agent.metadata.keys.join('\n'), mono: true),
+          ],
+        ),
+        CellGroup(
+          children: [
+            Cell(
+              icon: Icons.history_toggle_off,
+              title: 'Lifecycle operations',
+              onTap: client.busy
+                  ? null
+                  : () => openAgentOperations(context, client),
+            ),
+          ],
+        ),
+        if (agent.lifecycleStatus !=
+            AgentLifecycleStatus.AGENT_LIFECYCLE_STATUS_DELETED)
+          CellGroup(
+            children: [
+              Cell(
+                icon: Icons.delete_outline,
+                title: 'Tombstone Agent',
+                danger: true,
+                onTap: client.busy || client.agentLifecycle == null
+                    ? null
+                    : () => _tombstone(context, name),
+              ),
+            ],
+          )
+        else if (client.canManageWorkspaceResources)
+          CellGroup(
+            children: [
+              Cell(
+                icon: Icons.restore,
+                title: 'Restore Agent',
+                chevron: false,
+                onTap: client.busy || client.agentLifecycle == null
+                    ? null
+                    : () => _restore(context, name),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }
+
+/// A value of the configuration, or that there is none.
+Widget _fact(
+  String label,
+  String value, {
+  bool mono = false,
+  String none = 'Not set',
+}) =>
+    value.isEmpty ? FactCell(label, none) : FactCell(label, value, mono: mono);
 
 /// The stored graph, drawn from the same model the editor changes, followed
 /// by the same facts as text.
-List<Widget> _workflowDetail(BuildContext context, WorkflowConfig workflow) => [
-  const SizedBox(height: 16),
-  Text('Workflow graph', style: Theme.of(context).textTheme.titleMedium),
+List<Widget> _workflowDetail(WorkflowConfig workflow) => [
+  const SectionTitle('Workflow graph'),
   WorkflowGraphView(config: workflow),
-  for (final node in workflow.nodes)
-    ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(workflowKindIcon(node)),
-      title: SelectableText(node.name.isEmpty ? '(unnamed)' : node.name),
-      subtitle: Text(
-        [
-          workflowKindLabel(node),
-          if (node.agentId.isNotEmpty) 'Agent ${node.agentId}',
-          if (node.parallelWorker) 'parallel worker',
-          if (node.hasForm() && node.form.fields.isNotEmpty)
-            'form with ${node.form.fields.length} field${node.form.fields.length == 1 ? '' : 's'}',
-          if (node.timeoutSeconds > 0) 'timeout ${node.timeoutSeconds}s',
-          if (node.hasRetry() && node.retry.maxAttempts > 1)
-            'up to ${node.retry.maxAttempts} attempts',
-        ].join(' · '),
-      ),
-    ),
-  for (final edge in workflow.edges) Text(describeWorkflowEdge(edge)),
+  CellGroup(
+    title: 'Nodes',
+    children: [
+      for (final node in workflow.nodes)
+        ListTile(
+          leading: Icon(workflowKindIcon(node)),
+          title: SelectableText(node.name.isEmpty ? '(unnamed)' : node.name),
+          subtitle: Text(
+            [
+              workflowKindLabel(node),
+              if (node.agentId.isNotEmpty) 'Agent ${node.agentId}',
+              if (node.parallelWorker) 'parallel worker',
+              if (node.hasForm() && node.form.fields.isNotEmpty)
+                'form with ${node.form.fields.length} field${node.form.fields.length == 1 ? '' : 's'}',
+              if (node.timeoutSeconds > 0) 'timeout ${node.timeoutSeconds}s',
+              if (node.hasRetry() && node.retry.maxAttempts > 1)
+                'up to ${node.retry.maxAttempts} attempts',
+            ].join(' · '),
+          ),
+        ),
+    ],
+  ),
+  CellGroup(
+    title: 'Edges',
+    children: [
+      for (final (i, edge) in workflow.edges.indexed)
+        FactCell('Edge ${i + 1}', describeWorkflowEdge(edge)),
+    ],
+  ),
 ];
 
 String _runLimitText(RunLimitMode mode, int seconds) => switch (mode) {
-  RunLimitMode.serverDefault => 'server default (1800 seconds)',
-  RunLimitMode.unlimited => 'unlimited',
+  RunLimitMode.serverDefault => 'Server default (1800 seconds)',
+  RunLimitMode.unlimited => 'Unlimited',
   RunLimitMode.seconds => '$seconds seconds',
 };
 
-String _orDefault(String value, String fallback) =>
-    value.isEmpty ? fallback : value;
-
 /// A Pi leaf's binding. Its instructions and tools live on the box.
-List<Widget> _piDetail(PiAgentConfig pi) => [
-  const SizedBox(height: 16),
-  SelectableText('ButterBox ID: ${pi.butterboxId}'),
-  SelectableText(
-    'Working directory: ${_orDefault(pi.workingDir, "box default")}',
-  ),
-  Text('Provider: ${_orDefault(pi.provider, "pi default")}'),
-  Text('Model: ${_orDefault(pi.model, "pi default")}'),
-  Text('Thinking level: ${_orDefault(pi.thinkingLevel, "default")}'),
-  Text('Maximum run time: ${_runLimitText(piRunLimit(pi), pi.maxRunSeconds)}'),
-  const Text(
-    'Instructions and tools are configured on the box (AGENTS.md and .pi).',
-  ),
-];
+Widget _piDetail(PiAgentConfig pi) => CellGroup(
+  title: 'Pi',
+  footer:
+      'Instructions and tools are configured on the box (AGENTS.md and .pi).',
+  children: [
+    _fact('ButterBox ID', pi.butterboxId, mono: true),
+    _fact('Working directory', pi.workingDir, mono: true, none: 'Box default'),
+    _fact('Provider', pi.provider, none: 'pi default'),
+    _fact('Model', pi.model, mono: true, none: 'pi default'),
+    _fact('Thinking level', pi.thinkingLevel, none: 'Default'),
+    FactCell(
+      'Maximum run time',
+      _runLimitText(piRunLimit(pi), pi.maxRunSeconds),
+    ),
+  ],
+);
 
 /// A Cursor leaf's binding. Its rules and tools live on the box.
-List<Widget> _cursorDetail(CursorAgentConfig cursor) => [
-  const SizedBox(height: 16),
-  SelectableText('ButterBox ID: ${cursor.butterboxId}'),
-  SelectableText(
-    'Working directory: ${_orDefault(cursor.workingDir, "box default")}',
-  ),
-  Text('Model: ${_orDefault(cursor.model, "Cursor default")}'),
-  Text('Mode: ${_orDefault(cursor.mode, "default (agent)")}'),
-  Text(
-    'Maximum run time: ${_runLimitText(cursorRunLimit(cursor), cursor.maxRunSeconds)}',
-  ),
-  const Text(
-    'Rules and tools are configured on the box (.cursor/rules and mcp.json).',
-  ),
-];
+Widget _cursorDetail(CursorAgentConfig cursor) => CellGroup(
+  title: 'Cursor',
+  footer:
+      'Rules and tools are configured on the box (.cursor/rules and mcp.json).',
+  children: [
+    _fact('ButterBox ID', cursor.butterboxId, mono: true),
+    _fact(
+      'Working directory',
+      cursor.workingDir,
+      mono: true,
+      none: 'Box default',
+    ),
+    _fact('Model', cursor.model, mono: true, none: 'Cursor default'),
+    _fact('Mode', cursor.mode, none: 'Default (agent)'),
+    FactCell(
+      'Maximum run time',
+      _runLimitText(cursorRunLimit(cursor), cursor.maxRunSeconds),
+    ),
+  ],
+);

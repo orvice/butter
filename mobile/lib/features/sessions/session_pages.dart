@@ -5,11 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent_service.pb.dart';
+import '../chat/agent_avatar.dart';
+import '../chat/message_view.dart';
 import 'session_controller.dart';
 import 'session_events.dart';
 import 'session_key.dart';
+
+/// A time without its fraction of a second.
+String _wholeSeconds(DateTime at) => at.toLocal().toString().split('.').first;
 
 Future<void> openSessions(BuildContext context, ClientContext client) async {
   final ctl = client.sessions;
@@ -45,44 +52,44 @@ class _SessionsPageState extends State<SessionsPage> {
   Widget build(BuildContext context) {
     final ctl = _ctl;
     if (ctl == null) return const SizedBox.shrink();
-    return ManagementPage(
-      client: widget.client,
-      title: 'Sessions',
-      child: ListenableBuilder(
-        listenable: ctl,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'Session explorer',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Browse ADK sessions you may access in this Workspace. '
-              'Replies use ReplySession and do not open Chat threads for '
-              'automations, Linear or other entry points.',
-            ),
-            const SizedBox(height: 16),
-            _FilterCard(ctl: ctl),
-            const SizedBox(height: 16),
-            if (ctl.listState == SessionLoad.loading && ctl.sessions.isEmpty)
-              const Center(child: CircularProgressIndicator()),
-            if (ctl.listError != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  ctl.listError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+    return ListenableBuilder(
+      listenable: ctl,
+      builder: (context, _) => ManagementPage(
+        client: widget.client,
+        title: 'Sessions',
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: ctl.listState == SessionLoad.loading
+                ? null
+                : ctl.loadPage,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: ctl.loadPage,
+          child: PageList(
+            children: [
+              const Note(
+                'Browse ADK sessions you may access in this Workspace. '
+                'Replies use ReplySession and do not open Chat threads for '
+                'automations, Linear or other entry points.',
               ),
-            if (ctl.listState == SessionLoad.ready && ctl.sessions.isEmpty)
-              const Text('No sessions match the current filters.'),
-            for (final info in ctl.sessions)
-              _SessionRow(info: info, onTap: () => _openDetail(info)),
-            const SizedBox(height: 12),
-            _PaginationBar(ctl: ctl),
-          ],
+              _Filters(ctl: ctl),
+              if (ctl.listState == SessionLoad.loading) const LoadingLine(),
+              if (ctl.listError != null) ErrorLine(ctl.listError!),
+              if (ctl.listState == SessionLoad.ready && ctl.sessions.isEmpty)
+                const EmptyNote('No sessions match the current filters.'),
+              CellGroup(
+                children: [
+                  for (final info in ctl.sessions)
+                    _SessionRow(info: info, onTap: () => _openDetail(info)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _PaginationBar(ctl: ctl),
+            ],
+          ),
         ),
       ),
     );
@@ -104,15 +111,15 @@ class _SessionsPageState extends State<SessionsPage> {
   }
 }
 
-class _FilterCard extends StatefulWidget {
-  const _FilterCard({required this.ctl});
+class _Filters extends StatefulWidget {
+  const _Filters({required this.ctl});
   final SessionController ctl;
 
   @override
-  State<_FilterCard> createState() => _FilterCardState();
+  State<_Filters> createState() => _FiltersState();
 }
 
-class _FilterCardState extends State<_FilterCard> {
+class _FiltersState extends State<_Filters> {
   late final _app = TextEditingController(
     text: widget.ctl.draftFilters.appName,
   );
@@ -183,88 +190,110 @@ class _FilterCardState extends State<_FilterCard> {
     });
   }
 
+  /// What the list shows now, so that closed filters are not forgotten.
+  String get _applied {
+    final f = widget.ctl.appliedFilters;
+    final parts = [
+      if (f.appName.isNotEmpty) f.appName,
+      if (f.userId.isNotEmpty) f.userId,
+      if (f.startTime != null) 'from ${_wholeSeconds(f.startTime!)}',
+      if (f.endTime != null) 'to ${_wholeSeconds(f.endTime!)}',
+    ];
+    return parts.isEmpty ? 'None applied' : parts.join(' · ');
+  }
+
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _app,
-            decoration: const InputDecoration(
-              labelText: 'Channel (app name)',
-              hintText: 'Empty = all channels',
-            ),
-            onChanged: (v) => widget.ctl.draftFilters = widget.ctl.draftFilters
-                .copyWith(appName: v.trim()),
-          ),
-          TextField(
-            controller: _user,
-            decoration: const InputDecoration(
-              labelText: 'User ID',
-              helperText:
-                  'Workspace owners and admins may filter another user.',
-            ),
-            onChanged: (v) => widget.ctl.draftFilters = widget.ctl.draftFilters
-                .copyWith(userId: v.trim()),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('From'),
-            subtitle: Text(
-              widget.ctl.draftFilters.startTime
-                      ?.toLocal()
-                      .toString()
-                      .split('.')
-                      .first ??
-                  'Any time',
-            ),
-            trailing: IconButton(
-              tooltip: 'Clear start time',
-              onPressed: widget.ctl.draftFilters.startTime == null
-                  ? null
-                  : () => setState(
-                      () => widget.ctl.draftFilters = widget.ctl.draftFilters
-                          .copyWith(clearStart: true),
+  Widget build(BuildContext context) {
+    final draft = widget.ctl.draftFilters;
+    return CellGroup(
+      children: [
+        ExpansionTile(
+          key: const Key('session-filters'),
+          title: const Text('Filters'),
+          subtitle: Text(_applied),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _app,
+                    decoration: const InputDecoration(
+                      labelText: 'Channel (app name)',
+                      hintText: 'Empty = all channels',
                     ),
-              icon: const Icon(Icons.clear),
-            ),
-            onTap: _pickStart,
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('To'),
-            subtitle: Text(
-              widget.ctl.draftFilters.endTime
-                      ?.toLocal()
-                      .toString()
-                      .split('.')
-                      .first ??
-                  'Any time',
-            ),
-            trailing: IconButton(
-              tooltip: 'Clear end time',
-              onPressed: widget.ctl.draftFilters.endTime == null
-                  ? null
-                  : () => setState(
-                      () => widget.ctl.draftFilters = widget.ctl.draftFilters
-                          .copyWith(clearEnd: true),
+                    onChanged: (v) => widget.ctl.draftFilters = widget
+                        .ctl
+                        .draftFilters
+                        .copyWith(appName: v.trim()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _user,
+                    decoration: const InputDecoration(
+                      labelText: 'User ID',
+                      helperText:
+                          'Workspace owners and admins may filter another user.',
                     ),
-              icon: const Icon(Icons.clear),
+                    onChanged: (v) => widget.ctl.draftFilters = widget
+                        .ctl
+                        .draftFilters
+                        .copyWith(userId: v.trim()),
+                  ),
+                ],
+              ),
             ),
-            onTap: _pickEnd,
-          ),
-          FilledButton(
-            onPressed: widget.ctl.listState == SessionLoad.loading
-                ? null
-                : () => widget.ctl.applyFilters(),
-            child: const Text('Apply filters'),
-          ),
-        ],
-      ),
-    ),
-  );
+            Cell(
+              title: 'From',
+              subtitle: draft.startTime == null
+                  ? 'Any time'
+                  : _wholeSeconds(draft.startTime!),
+              trailing: IconButton(
+                tooltip: 'Clear start time',
+                onPressed: draft.startTime == null
+                    ? null
+                    : () => setState(
+                        () => widget.ctl.draftFilters = widget.ctl.draftFilters
+                            .copyWith(clearStart: true),
+                      ),
+                icon: const Icon(Icons.clear),
+              ),
+              onTap: _pickStart,
+            ),
+            Cell(
+              title: 'To',
+              subtitle: draft.endTime == null
+                  ? 'Any time'
+                  : _wholeSeconds(draft.endTime!),
+              trailing: IconButton(
+                tooltip: 'Clear end time',
+                onPressed: draft.endTime == null
+                    ? null
+                    : () => setState(
+                        () => widget.ctl.draftFilters = widget.ctl.draftFilters
+                            .copyWith(clearEnd: true),
+                      ),
+                icon: const Icon(Icons.clear),
+              ),
+              onTap: _pickEnd,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: widget.ctl.listState == SessionLoad.loading
+                      ? null
+                      : () => widget.ctl.applyFilters(),
+                  child: const Text('Apply filters'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _PaginationBar extends StatelessWidget {
@@ -277,7 +306,7 @@ class _PaginationBar extends StatelessWidget {
       Expanded(
         child: Text(
           'Showing ${ctl.sessions.length} of ${ctl.total} sessions · page ${ctl.pageIndex + 1}',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.labelMedium,
         ),
       ),
       IconButton(
@@ -304,21 +333,15 @@ class _SessionRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final title = info.title.isNotEmpty ? info.title : info.sessionId;
-    final updated = info.hasLastUpdateTime()
-        ? info.lastUpdateTime.toDateTime().toLocal().toString().split('.').first
-        : '—';
-    return ListTile(
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${info.appName} · ${info.userId}\n$updated · ${info.turnCount} turns',
-      ),
-      isThreeLine: true,
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
-    );
-  }
+  Widget build(BuildContext context) => Cell(
+    title: info.title.isNotEmpty ? info.title : info.sessionId,
+    subtitle: '${info.appName} · ${info.userId}\n${info.turnCount} turns',
+    subtitleLines: 5,
+    value: info.hasLastUpdateTime()
+        ? shortTime(info.lastUpdateTime.toDateTime())
+        : '—',
+    onTap: onTap,
+  );
 }
 
 class SessionDetailPage extends StatefulWidget {
@@ -356,11 +379,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
         final info = detail?.session;
         return Scaffold(
           appBar: AppBar(
-            title: Text(
-              info?.title.isNotEmpty == true
-                  ? info!.title
-                  : widget.sessionKey.sessionId,
-            ),
+            title: const Text('Session'),
             actions: [
               IconButton(
                 tooltip: 'Rename title',
@@ -375,12 +394,19 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
             ],
           ),
           body: SafeArea(child: _buildBody(ctl, detail, info)),
-          floatingActionButton: info == null
+          // Below the conversation, which is read to its end before it is
+          // answered.
+          bottomNavigationBar: info == null
               ? null
-              : FloatingActionButton.extended(
-                  onPressed: ctl.replyBlocked ? null : () => _reply(ctl),
-                  icon: const Icon(Icons.reply),
-                  label: const Text('Reply'),
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: FilledButton.icon(
+                      onPressed: ctl.replyBlocked ? null : () => _reply(ctl),
+                      icon: const Icon(Icons.reply),
+                      label: const Text('Reply'),
+                    ),
+                  ),
                 ),
         );
       },
@@ -393,13 +419,13 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
     SessionInfo? info,
   ) {
     if (ctl.detailState == SessionLoad.loading && detail == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const PageList(children: [LoadingLine()]);
     }
     if (ctl.detailError != null && detail == null) {
-      return Center(child: Text(ctl.detailError!));
+      return PageList(children: [ErrorLine(ctl.detailError!)]);
     }
     if (detail == null || info == null) {
-      return const Center(child: Text('Session not found.'));
+      return const PageList(children: [EmptyNote('Session not found.')]);
     }
     final events = parseSessionEvents(detail.events);
     final partial =
@@ -408,71 +434,92 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
     final duration = formatSessionDetailDuration(
       detail.hasDuration() ? detail.duration : null,
     );
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return PageList(
       children: [
+        DetailHeader(
+          title: info.title.isNotEmpty ? info.title : info.sessionId,
+          subtitle: info.title.isNotEmpty ? info.sessionId : null,
+        ),
+        if (ctl.detailState == SessionLoad.loading) const LoadingLine(),
         if (ctl.renameOutcomeNotice != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(ctl.renameOutcomeNotice!),
+          Semantics(
+            liveRegion: true,
+            child: Note(ctl.renameOutcomeNotice!, tone: Tone.attention),
           ),
-        if (ctl.deleteError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              ctl.deleteError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+        if (ctl.deleteError != null) ErrorLine(ctl.deleteError!),
+        if (ctl.replyError != null) ErrorLine(ctl.replyError!),
+        CellGroup(
+          children: [
+            ExpansionTile(
+              key: const Key('session-facts'),
+              title: const Text('Details'),
+              subtitle: Text('${info.appName} · ${info.userId}'),
+              children: [
+                _FactList([
+                  FactCell('User', info.userId, mono: true),
+                  FactCell('Channel', info.appName, mono: true),
+                  FactCell(
+                    'Last update',
+                    info.hasLastUpdateTime()
+                        ? _wholeSeconds(info.lastUpdateTime.toDateTime())
+                        : '—',
+                  ),
+                  FactCell(
+                    partial ? 'Duration (recent)' : 'Duration',
+                    duration,
+                  ),
+                  FactCell(
+                    partial ? 'Turns (recent)' : 'Turns',
+                    '${info.turnCount}',
+                  ),
+                ]),
+              ],
             ),
-          ),
-        if (ctl.replyError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              ctl.replyError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            if (info.state.fields.isEmpty)
+              const FactCell('Memory context', 'No session state recorded.')
+            else
+              ExpansionTile(
+                key: const Key('session-state'),
+                title: const Text('Memory context'),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedAlignment: Alignment.centerLeft,
+                children: [
+                  _Json(info.state.fields.map((k, v) => MapEntry(k, '$v'))),
+                ],
+              ),
+            Cell(
+              icon: Icons.history,
+              title: ctl.showAllEvents
+                  ? 'Show recent ${SessionController.recentEventsLimit}'
+                  : 'Show full history',
+              chevron: false,
+              onTap: ctl.detailState == SessionLoad.loading
+                  ? null
+                  : ctl.toggleFullHistory,
             ),
-          ),
-        _InfoGrid(info: info, duration: duration, partial: partial),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: ctl.detailState == SessionLoad.loading
-              ? null
-              : ctl.toggleFullHistory,
-          child: Text(
-            ctl.showAllEvents
-                ? 'Show recent ${SessionController.recentEventsLimit}'
-                : 'Show full history',
-          ),
+          ],
         ),
-        const SizedBox(height: 16),
-        Text('Memory context', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        if (info.state.fields.isEmpty)
-          const Text('No session state recorded.')
-        else
-          SelectableText(
-            const JsonEncoder.withIndent('  ').convert(
-              info.state.fields.map((k, v) => MapEntry(k, v.toString())),
-            ),
-          ),
-        const SizedBox(height: 16),
-        Text(
-          'Event log (${events.length}${partial ? '+' : ''})',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        SectionTitle('Event log (${events.length}${partial ? '+' : ''})'),
         if (partial)
-          const Padding(
-            padding: EdgeInsets.only(top: 4, bottom: 8),
-            child: Text(
-              'Showing the most recent ${SessionController.recentEventsLimit} events. '
-              'Duration and turn count reflect this range.',
-              style: TextStyle(fontSize: 12),
-            ),
+          const Note(
+            'Showing the most recent ${SessionController.recentEventsLimit} events. '
+            'Duration and turn count reflect this range.',
           ),
-        for (final evt in events) _EventCard(event: evt),
-        const SizedBox(height: 80),
+        for (final (i, event) in events.indexed)
+          _EventView(
+            event: event,
+            named: i == 0 || events[i - 1].author != event.author,
+            icon: _iconOf(event.author),
+          ),
       ],
     );
+  }
+
+  Uri? _iconOf(String author) {
+    for (final agent in widget.client.agents) {
+      if (agent.name == author) return agentIconUri(agent);
+    }
+    return null;
   }
 
   Future<void> _rename(SessionController ctl, SessionInfo? info) async {
@@ -553,6 +600,7 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: agentId,
                   decoration: const InputDecoration(labelText: 'Agent'),
                   items: [
@@ -561,11 +609,14 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
                         value: a.agentId,
                         child: Text(
                           a.displayName.isEmpty ? a.name : a.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
                   onChanged: (v) => setLocal(() => agentId = v ?? agentId),
                 ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: message,
                   decoration: const InputDecoration(labelText: 'Message'),
@@ -627,67 +678,47 @@ class _SessionDetailPageState extends State<SessionDetailPage> {
   }
 }
 
-class _InfoGrid extends StatelessWidget {
-  const _InfoGrid({
-    required this.info,
-    required this.duration,
-    required this.partial,
-  });
-  final SessionInfo info;
-  final String duration;
-  final bool partial;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 16,
-    runSpacing: 12,
-    children: [
-      _InfoChip(label: 'User', value: info.userId),
-      _InfoChip(label: 'Channel', value: info.appName),
-      _InfoChip(
-        label: 'Last update',
-        value: info.hasLastUpdateTime()
-            ? info.lastUpdateTime
-                  .toDateTime()
-                  .toLocal()
-                  .toString()
-                  .split('.')
-                  .first
-            : '—',
-      ),
-      _InfoChip(
-        label: partial ? 'Duration (recent)' : 'Duration',
-        value: duration,
-      ),
-      _InfoChip(
-        label: partial ? 'Turns (recent)' : 'Turns',
-        value: '${info.turnCount}',
-      ),
-    ],
-  );
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.label, required this.value});
-  final String label;
-  final String value;
-
+/// Facts inside a row that opens, with the lines a [CellGroup] draws.
+class _FactList extends StatelessWidget {
+  const _FactList(this.facts);
+  final List<Widget> facts;
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(label, style: Theme.of(context).textTheme.labelSmall),
-      Text(value),
+      for (final fact in facts) ...[const Divider(height: 1, indent: 16), fact],
     ],
   );
 }
 
-class _EventCard extends StatelessWidget {
-  const _EventCard({required this.event});
+class _Json extends StatelessWidget {
+  const _Json(this.value);
+  final Object? value;
+  @override
+  Widget build(BuildContext context) => SelectableText(
+    const JsonEncoder.withIndent('  ').convert(value),
+    style: const TextStyle(
+      fontFamily: 'monospace',
+      fontFamilyFallback: ['Menlo', 'Courier'],
+      fontSize: 12,
+    ),
+  );
+}
+
+/// One event, as Chat shows a message: what the user said in a bubble on the
+/// right, the Agent's words over the full width, tool calls as rows that open.
+class _EventView extends StatelessWidget {
+  const _EventView({required this.event, required this.named, this.icon});
   final ParsedSessionEvent event;
 
-  Future<void> _openTrace(BuildContext context) async {
+  /// Whether the author is named, which the events of one author after another
+  /// do once.
+  final bool named;
+  final Uri? icon;
+
+  bool get _user => event.author == 'user';
+
+  Future<void> _openTrace() async {
     final url = event.traceUrl;
     if (url == null || url.isEmpty) return;
     final uri = Uri.tryParse(url);
@@ -696,77 +727,135 @@ class _EventCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
+  Widget build(BuildContext context) {
+    final empty =
+        event.textParts.isEmpty &&
+        event.functionCalls.isEmpty &&
+        event.functionResponses.isEmpty;
+    return Padding(
+      padding: EdgeInsets.only(top: named ? 20 : 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Chip(label: Text(event.author)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  event.timestamp?.toString().split('.').first ?? '',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              if (event.traceUrl != null && event.traceUrl!.isNotEmpty)
-                TextButton(
-                  onPressed: () => _openTrace(context),
-                  child: const Text('Trace'),
-                )
-              else if (event.traceId != null && event.traceId!.isNotEmpty)
-                Text(
-                  event.traceId!.length > 12
-                      ? '${event.traceId!.substring(0, 12)}…'
-                      : event.traceId!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-            ],
-          ),
-          if (event.textParts.isEmpty &&
-              event.functionCalls.isEmpty &&
-              event.functionResponses.isEmpty)
-            const Text('No content.')
-          else ...[
-            for (final part in event.textParts) SelectableText(part.text),
-            for (final call in event.functionCalls)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tool call: ${call.name}',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    SelectableText(
-                      const JsonEncoder.withIndent('  ').convert(call.args),
-                    ),
-                  ],
-                ),
-              ),
-            for (final resp in event.functionResponses)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tool response: ${resp.name}',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    SelectableText(
-                      const JsonEncoder.withIndent('  ').convert(resp.response),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          if (named && !_user) ...[_author(context), const SizedBox(height: 4)],
+          for (final part in event.textParts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: _user
+                  ? _bubble(context, part.text)
+                  : SelectionArea(child: ChatMarkdown(data: part.text)),
+            ),
+          for (final call in event.functionCalls)
+            _ToolRow(
+              title: 'Tool call: ${call.name}',
+              icon: Icons.build_outlined,
+              value: call.args,
+            ),
+          for (final response in event.functionResponses)
+            _ToolRow(
+              title: 'Tool response: ${response.name}',
+              icon: Icons.subdirectory_arrow_left,
+              value: response.response,
+            ),
+          if (empty)
+            Align(
+              alignment: _user ? Alignment.centerRight : Alignment.centerLeft,
+              child: const Note('No content.'),
+            ),
+          _when(context),
         ],
+      ),
+    );
+  }
+
+  Widget _author(BuildContext context) => Row(
+    children: [
+      AgentAvatar(name: event.author, icon: icon, radius: 9),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Text(
+          event.author,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
+      ),
+    ],
+  );
+
+  Widget _bubble(BuildContext context, String text) => Align(
+    alignment: Alignment.centerRight,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.8,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: const BorderRadius.all(
+            Radius.circular(20),
+          ).copyWith(bottomRight: const Radius.circular(6)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: SelectableText(text),
+        ),
+      ),
+    ),
+  );
+
+  /// When it happened, and its trace.
+  Widget _when(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall;
+    final url = event.traceUrl ?? '', id = event.traceId ?? '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Wrap(
+        alignment: _user ? WrapAlignment.end : WrapAlignment.start,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          if (event.timestamp != null)
+            Text(_wholeSeconds(event.timestamp!), style: style),
+          if (url.isNotEmpty)
+            TextButton(onPressed: _openTrace, child: const Text('Trace'))
+          else if (id.isNotEmpty)
+            Text(id.length > 12 ? '${id.substring(0, 12)}…' : id, style: style),
+        ],
+      ),
+    );
+  }
+}
+
+/// What went into a tool or came out of it, in full when opened.
+class _ToolRow extends StatelessWidget {
+  const _ToolRow({
+    required this.title,
+    required this.icon,
+    required this.value,
+  });
+  final String title;
+  final IconData icon;
+  final Object? value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        dense: true,
+        minTileHeight: 44,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+        leading: Icon(icon, size: 16),
+        title: Text(
+          title,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        expandedAlignment: Alignment.centerLeft,
+        children: [_Json(value)],
       ),
     ),
   );

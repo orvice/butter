@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:butter_mobile/app/butter_app.dart';
 import 'package:butter_mobile/app/client_context.dart';
+import 'package:butter_mobile/core/app_theme.dart';
+import 'package:butter_mobile/core/cells.dart';
+import 'package:butter_mobile/core/config_widgets.dart';
 import 'package:butter_mobile/features/agents/agent_pages.dart';
 import 'package:butter_mobile/features/agents/leaf_draft.dart';
 import 'package:butter_mobile/features/butterboxes/box_pages.dart';
@@ -157,6 +160,8 @@ void main() {
     });
     await tester.pumpAndSettle();
 
+    await tapReal(tester, find.byKey(const Key('open-manage')));
+    await tester.pumpAndSettle();
     await tapReal(tester, find.byKey(const Key('open-boxes')));
     await waitFor(tester, () => client.boxes!.listState.name == 'ready');
     expect(find.text('Alpha laptop'), findsOneWidget);
@@ -267,7 +272,10 @@ void main() {
         seed: (s) => s.seed('alpha', 'a1', 'Laptop'),
       );
       await openDetail(tester, h.client, 'a1');
-      expect(find.textContaining('Access token: set'), findsOneWidget);
+      FactCell tokenState() =>
+          tester.widget<FactCell>(find.byKey(const Key('box-token-state')));
+      expect(tokenState().label, 'Access token');
+      expect(tokenState().value, startsWith('Set'));
 
       await tapReal(tester, find.byKey(const Key('replace-token')));
       // The save action is off while the field is empty: no blank can erase.
@@ -287,7 +295,7 @@ void main() {
       await tapDialog(tester, find.text('Clear token'));
       await waitFor(tester, () => h.server.boxWrites == 2);
       expect(h.server.secrets['alpha']!.containsKey('a1'), isFalse);
-      expect(find.textContaining('Access token: none'), findsOneWidget);
+      expect(tokenState().value, 'None');
       expect(find.byKey(const Key('clear-token')), findsNothing);
     });
 
@@ -320,10 +328,10 @@ void main() {
       await tapReal(tester, find.byKey(const Key('delete-box')));
       await tapDialog(tester, find.text('Delete').last);
       await waitFor(tester, () => h.server.boxWrites == 1);
-      final error = tester.widget<Text>(
+      final error = tester.widget<ErrorLine>(
         find.byKey(const Key('box-write-error')),
       );
-      expect(error.data, allOf(contains('coder'), contains('planner')));
+      expect(error.text, allOf(contains('coder'), contains('planner')));
       expect(h.server.boxes['alpha']!.containsKey('a1'), isTrue);
       expect(find.text('Laptop'), findsWidgets);
     });
@@ -367,6 +375,61 @@ void main() {
       expect(save.onPressed, isNull);
       expect(h.server.boxWrites, 1);
     });
+  });
+
+  testWidgets('the pages hold on a small phone with text at twice its size', (
+    tester,
+  ) async {
+    final h = await signedIn(
+      tester,
+      seed: (s) {
+        s.seed('alpha', 'a1', 'The laptop under the desk in the office');
+        s.seed('alpha', 'a2', 'Retired', enabled: false);
+        s.status = GetButterBoxStatusResponse(reachable: false, error: 'no');
+      },
+    );
+    await tester.runAsync(() => h.client.boxes!.probe('a1'));
+    tester.view.physicalSize = const Size(360, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final theme = appTheme(Brightness.light);
+    Future<void> show(Widget page, Finder last) async {
+      await tester.runAsync(
+        () => tester.pumpWidget(
+          MaterialApp(key: UniqueKey(), theme: theme, home: page),
+        ),
+      );
+      await waitFor(
+        tester,
+        () =>
+            h.client.boxes!.listState.name != 'loading' &&
+            h.client.boxes!.boxState.name != 'loading',
+      );
+      await tester.scrollUntilVisible(
+        last,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+
+    await tester.runAsync(() => h.client.boxes!.loadBoxes());
+    await show(
+      ButterBoxListPage(client: h.client),
+      find.byKey(const Key('box-a2')),
+    );
+    expect(find.textContaining('Disabled · Access token set'), findsOneWidget);
+    await show(
+      ButterBoxDetailPage(client: h.client, id: 'a1'),
+      find.byKey(const Key('delete-box')),
+    );
+    await tapScreen(tester, find.byKey(const Key('replace-token')));
+    expect(find.byKey(const Key('token-field')), findsOneWidget);
+    for (final base in [null, h.client.boxes!.box]) {
+      await show(
+        ButterBoxFormPage(client: h.client, base: base),
+        find.byKey(const Key('save-box')),
+      );
+    }
   });
 
   group('Pi and Cursor Agent editor', () {

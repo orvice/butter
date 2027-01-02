@@ -3,9 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import 'chat_theme.dart';
-
-// How things move in Chat. Something that changes does so where it is: the old
+// How things move in the App. Something that changes does so where it is: the old
 // state blurs out while the new one comes into focus, fast enough never to be
 // waited for. With the system's "reduce motion" all of it happens at once.
 
@@ -270,52 +268,50 @@ class _FocusPanelRoute<T> extends PopupRoute<T> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => ChatTheme(
-    child: Builder(
-      builder: (context) {
-        final canvas = Theme.of(context).colorScheme.surface;
-        final progress = _still(context)
-            ? kAlwaysCompleteAnimation
-            : CurvedAnimation(
-                parent: animation,
-                curve: _curve,
-                reverseCurve: _curve.flipped,
-              );
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: progress,
-                  builder: (context, _) => BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: 14 * progress.value,
-                      sigmaY: 14 * progress.value,
-                    ),
-                    child: ColoredBox(
-                      color: canvas.withValues(alpha: 0.72 * progress.value),
-                    ),
+  ) => Builder(
+    builder: (context) {
+      final canvas = Theme.of(context).colorScheme.surface;
+      final progress = _still(context)
+          ? kAlwaysCompleteAnimation
+          : CurvedAnimation(
+              parent: animation,
+              curve: _curve,
+              reverseCurve: _curve.flipped,
+            );
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: progress,
+                builder: (context, _) => BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: 14 * progress.value,
+                    sigmaY: 14 * progress.value,
+                  ),
+                  child: ColoredBox(
+                    color: canvas.withValues(alpha: 0.72 * progress.value),
                   ),
                 ),
               ),
             ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: AnimatedBuilder(
-                animation: progress,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: builder(context),
-                ),
-                builder: (context, child) => Transform.translate(
-                  offset: Offset(0, 24 * (1 - progress.value)),
-                  child: _focus(progress, child!, 8),
-                ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: AnimatedBuilder(
+              animation: progress,
+              child: Material(
+                type: MaterialType.transparency,
+                child: builder(context),
+              ),
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, 24 * (1 - progress.value)),
+                child: _focus(progress, child!, 8),
               ),
             ),
-          ],
-        );
-      },
-    ),
+          ),
+        ],
+      );
+    },
   );
 }

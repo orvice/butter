@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_preferences.dart';
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -21,46 +23,62 @@ class _SettingsPageState extends State<SettingsPage> {
     builder: (context, _) => Scaffold(
       appBar: AppBar(title: const Text('Appearance and display')),
       body: SafeArea(
+        bottom: false,
         child: DraftGuard(
           dirty: _dirty,
           busy: widget.preferences.busy,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+          child: PageList(
             children: [
-              DropdownButtonFormField<ThemeMode>(
-                initialValue: _theme,
-                decoration: const InputDecoration(labelText: 'Theme'),
-                items: [
-                  for (final theme in ThemeMode.values)
-                    DropdownMenuItem(value: theme, child: Text(theme.name)),
+              FieldGroup(
+                children: [
+                  DropdownButtonFormField<ThemeMode>(
+                    initialValue: _theme,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Theme'),
+                    items: [
+                      for (final theme in ThemeMode.values)
+                        DropdownMenuItem(value: theme, child: Text(theme.name)),
+                    ],
+                    onChanged: widget.preferences.busy
+                        ? null
+                        : (value) => setState(() {
+                            _theme = value!;
+                            _dirty = true;
+                            _notice = null;
+                          }),
+                  ),
                 ],
-                onChanged: widget.preferences.busy
-                    ? null
-                    : (value) => setState(() {
-                        _theme = value!;
-                        _dirty = true;
-                        _notice = null;
-                      }),
               ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Show resource identifiers'),
-                subtitle: const Text(
-                  'Show Agent IDs in lists. Management details always show IDs.',
-                ),
-                value: _identifiers,
-                onChanged: widget.preferences.busy
-                    ? null
-                    : (value) => setState(() {
-                        _identifiers = value!;
-                        _dirty = true;
-                        _notice = null;
-                      }),
+              CellGroup(
+                footer:
+                    'Text follows the system font size and screen-reader settings.',
+                children: [
+                  CheckboxListTile(
+                    title: const Text('Show resource identifiers'),
+                    subtitle: const Text(
+                      'Show Agent IDs in lists. Management details always show IDs.',
+                    ),
+                    value: _identifiers,
+                    onChanged: widget.preferences.busy
+                        ? null
+                        : (value) => setState(() {
+                            _identifiers = value!;
+                            _dirty = true;
+                            _notice = null;
+                          }),
+                  ),
+                ],
               ),
-              const Text(
-                'Text follows the system font size and screen-reader settings.',
+              const Note(
+                'Development client: language support and formal tablet acceptance are not yet confirmed. These settings do not choose a release language or OS minimum.',
               ),
-              const SizedBox(height: 16),
+              if (widget.preferences.busy)
+                const LoadingLine(label: 'Saving appearance'),
+              if (widget.preferences.error != null)
+                ErrorLine(widget.preferences.error!),
+              if (_notice != null)
+                Semantics(liveRegion: true, child: Note(_notice!)),
+              const SizedBox(height: 24),
               FilledButton(
                 onPressed: widget.preferences.busy
                     ? null
@@ -77,21 +95,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         }
                       },
                 child: const Text('Save appearance'),
-              ),
-              if (widget.preferences.busy)
-                const LinearProgressIndicator(
-                  semanticsLabel: 'Saving appearance',
-                ),
-              if (widget.preferences.error != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(widget.preferences.error!),
-                ),
-              if (_notice != null)
-                Semantics(liveRegion: true, child: Text(_notice!)),
-              const SizedBox(height: 24),
-              const Text(
-                'Development client: language support and formal tablet acceptance are not yet confirmed. These settings do not choose a release language or OS minimum.',
               ),
             ],
           ),

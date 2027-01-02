@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/app_theme.dart';
 
 import 'protocol.dart';
 import 'surface_processor.dart';
@@ -260,7 +261,7 @@ class _ComponentNode extends StatelessWidget {
     final variant = c['variant'] as String? ?? 'body';
     final style = switch (variant) {
       'h1' => Theme.of(context).textTheme.titleLarge,
-      'h2' => Theme.of(context).textTheme.titleMedium,
+      'h2' => Theme.of(context).textTheme.heading,
       'h3' => Theme.of(context).textTheme.titleSmall,
       'h4' => Theme.of(context).textTheme.labelLarge,
       'h5' => Theme.of(context).textTheme.labelSmall,

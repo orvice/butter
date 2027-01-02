@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:butter_mobile/app/client_context.dart';
+import 'package:butter_mobile/core/app_theme.dart';
+import 'package:butter_mobile/core/cells.dart';
 import 'package:butter_mobile/core/config_resource_controller.dart';
 import 'package:butter_mobile/features/daemons/daemon_pages.dart';
 import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
@@ -85,6 +87,15 @@ Future<void> openDetailFromHost(WidgetTester tester, ConfigRig h) async {
 void leaveDetail(WidgetTester tester) {
   tester.state<NavigatorState>(find.byType(Navigator)).pop();
 }
+
+/// One row names [label] and shows exactly [value] with it.
+void expectFact(String label, String value) => expect(
+  find.byWidgetPredicate(
+    (w) => w is FactCell && w.label == label && w.value == value,
+  ),
+  findsOneWidget,
+  reason: '$label: $value',
+);
 
 void main() {
   testWidgets('lists this Workspace\'s runtimes with their worker state', (
@@ -198,7 +209,8 @@ void main() {
               h.client.daemons!.onlineState == ConfigLoad.ready,
         );
         expect(find.textContaining('Online · laptop'), findsOneWidget);
-        expect(find.textContaining('Version 1.2.3 · linux'), findsOneWidget);
+        expectFact('Version', '1.2.3');
+        expectFact('Operating system', 'linux');
         expect(find.textContaining('x' * 100), findsNothing);
         expect(find.textContaining('btr_w1'), findsOneWidget);
         expect(find.textContaining('personal cli token'), findsNothing);
@@ -471,7 +483,7 @@ void main() {
       await waitFor(tester, () => h.client.daemons!.tasks.isNotEmpty);
       await tapScreen(tester, find.byKey(const Key('task-t1')));
       expect(find.byKey(const Key('task-step')), findsOneWidget);
-      expect(find.textContaining('Progress: 40%'), findsOneWidget);
+      expectFact('Done', '40%');
       fake(h).taskList['alpha']!.clear();
       await tapReal(tester, find.byKey(const Key('task-refresh')));
       await waitFor(tester, () => h.client.daemons!.ended.isNotEmpty);
@@ -508,9 +520,9 @@ void main() {
       tester,
       () => h.client.daemons!.diagnosticsState == ConfigLoad.ready,
     );
-    expect(find.textContaining('CPU: 12.5%'), findsOneWidget);
-    expect(find.textContaining('Memory: 256 MiB of 1.0 GiB'), findsOneWidget);
-    expect(find.textContaining('Goroutines: 42'), findsOneWidget);
+    expectFact('CPU', '12.5%');
+    expectFact('Memory', '256 MiB of 1.0 GiB');
+    expectFact('Goroutines', '42');
     expect(find.textContaining('shared by every Workspace'), findsOneWidget);
   });
 
@@ -533,15 +545,11 @@ void main() {
         expect(find.text('worker-secret-1'), findsOneWidget);
         // The secret is on screen, so nothing may open another screen over it.
         expect(
-          tester
-              .widget<OutlinedButton>(find.byKey(const Key('edit-daemon')))
-              .onPressed,
+          tester.widget<Cell>(find.byKey(const Key('edit-daemon'))).onTap,
           isNull,
         );
         expect(
-          tester
-              .widget<TextButton>(find.byKey(const Key('delete-daemon')))
-              .onPressed,
+          tester.widget<Cell>(find.byKey(const Key('delete-daemon'))).onTap,
           isNull,
         );
         final secret = h.client.daemons!.minted!;
@@ -797,5 +805,107 @@ void main() {
       );
       expect(fake(h).daemonCount('ListDaemonTasks'), after);
     });
+  });
+
+  testWidgets('the pages hold on a small phone with text at twice its size', (
+    tester,
+  ) async {
+    final h = await rig(
+      tester,
+      seed: (s) {
+        s.seedRuntime(
+          'alpha',
+          DaemonRuntime(
+            id: 'rt1',
+            name: 'Build box',
+            description: 'The machine in the office',
+          )..labels['team'] = 'platform',
+        );
+        s.onlineWorkers['alpha']!.add(
+          DaemonStatus(
+            daemonRuntimeId: 'rt1',
+            name: 'laptop',
+            version: '1.2.3',
+            executors: ['codex', 'opencode'],
+            state: DaemonStatus_State.STATE_ONLINE,
+          ),
+        );
+        s.tokens['alpha']!.add(
+          APIToken(
+            id: 'w1',
+            name: 'Worker for Build box',
+            prefix: 'btr_w1',
+            kind: APITokenKind.API_TOKEN_KIND_DAEMON,
+            daemonRuntimeId: 'rt1',
+          ),
+        );
+        s.taskList['alpha']!.add(task('t1'));
+        s.daemonRefusals['CancelDaemonTask'] = (500, 'internal', 'boom');
+      },
+    );
+    tester.view.physicalSize = const Size(360, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final d = h.client.daemons!;
+    Future<void> show(Widget page, Finder last) async {
+      await tester.runAsync(
+        () => tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: appTheme(Brightness.light),
+            home: page,
+          ),
+        ),
+      );
+      await waitFor(
+        tester,
+        () => ![
+          d.itemState,
+          d.onlineState,
+          d.tokenState,
+          d.taskState,
+          d.diagnosticsState,
+        ].contains(ConfigLoad.loading),
+      );
+      await tester.scrollUntilVisible(
+        last,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+
+    await tester.runAsync(() => Future.wait([d.load(), d.loadOnline()]));
+    await show(
+      DaemonRuntimeListPage(client: h.client),
+      find.byKey(const Key('daemon-rt1')),
+    );
+    // With the one-time secret on screen, the page is at its fullest.
+    await tester.runAsync(() => d.mint('rt1', 'ci box'));
+    expect(d.minted, isNotNull);
+    await show(
+      DaemonRuntimeDetailPage(client: h.client, id: 'rt1'),
+      find.byKey(const Key('delete-daemon')),
+    );
+    await show(
+      DaemonFormPage(
+        client: h.client,
+        base: fake(h).runtimes['alpha']!['rt1']!.deepCopy(),
+      ),
+      find.byKey(const Key('save-daemon')),
+    );
+    await tester.runAsync(d.loadTasks);
+    await tester.runAsync(() => d.cancel(d.tasks.single));
+    await show(
+      DaemonTasksPage(client: h.client),
+      find.byKey(const Key('cancel-result-t1')),
+    );
+    await show(
+      DaemonTaskDetailPage(client: h.client, taskId: 't1'),
+      find.byKey(const Key('task-cancel')),
+    );
+    await show(
+      BridgeDiagnosticsPage(client: h.client),
+      find.textContaining('Goroutines'),
+    );
   });
 }

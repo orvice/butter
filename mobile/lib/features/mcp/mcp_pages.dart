@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
@@ -71,11 +72,14 @@ String mcpStatusSummary(McpStatusView? v) {
   };
 }
 
-bool _statusIsProblem(McpStatusView? v) =>
-    v != null &&
-    (v.kind == McpStatusKind.disconnected ||
-        v.kind == McpStatusKind.error ||
-        v.kind == McpStatusKind.failed);
+Tone mcpStatusTone(McpStatusView? v) => switch (v?.kind) {
+  McpStatusKind.probing => Tone.running,
+  McpStatusKind.connected => Tone.success,
+  McpStatusKind.disconnected ||
+  McpStatusKind.error ||
+  McpStatusKind.failed => Tone.danger,
+  McpStatusKind.configured || null => Tone.off,
+};
 
 Future<void> _openDetail(
   BuildContext context,
@@ -91,108 +95,99 @@ class McpListPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final mcp = client.mcp;
     if (mcp == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: mcp,
-      title: 'MCP servers',
-      child: ListenableBuilder(
-        listenable: mcp,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${client.workspace?.name ?? 'Workspace'} · MCP servers',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'MCP servers give Agents tools. Butter connects to them over HTTP or SSE; this app never connects to one itself.',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton.icon(
-                  key: const Key('add-mcp'),
-                  onPressed: mcp.writing
-                      ? null
-                      : () => openManagementPage(
-                          context,
-                          client,
-                          McpFormPage(client: client),
-                        ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add MCP server'),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('browse-presets'),
-                  onPressed: () {
-                    unawaited(mcp.loadPresets());
-                    openManagementPage(
-                      context,
-                      client,
-                      McpPresetsPage(client: client),
-                    );
-                  },
-                  icon: const Icon(Icons.inventory_2_outlined),
-                  label: const Text('Browse presets'),
-                ),
-                TextButton.icon(
-                  key: const Key('refresh-mcp'),
-                  onPressed: mcp.listState == ConfigLoad.loading
-                      ? null
-                      : mcp.load,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Refresh'),
-                ),
-              ],
-            ),
-            if (mcp.listState == ConfigLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (mcp.listState == ConfigLoad.failed)
-              Semantics(
-                liveRegion: true,
-                child: Text(
+    return ListenableBuilder(
+      listenable: mcp,
+      builder: (context, _) => ConfigScaffold(
+        controller: mcp,
+        title: 'MCP servers',
+        actions: [
+          IconButton(
+            key: const Key('refresh-mcp'),
+            tooltip: 'Refresh',
+            onPressed: mcp.listState == ConfigLoad.loading ? null : mcp.load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: mcp.load,
+          child: PageList(
+            children: [
+              const Note(
+                'MCP servers give Agents tools. Butter connects to them over HTTP or SSE; this app never connects to one itself.',
+              ),
+              CellGroup(
+                children: [
+                  Cell(
+                    key: const Key('add-mcp'),
+                    icon: Icons.add,
+                    title: 'Add MCP server',
+                    onTap: mcp.writing
+                        ? null
+                        : () => openManagementPage(
+                            context,
+                            client,
+                            McpFormPage(client: client),
+                          ),
+                  ),
+                  Cell(
+                    key: const Key('browse-presets'),
+                    icon: Icons.inventory_2_outlined,
+                    title: 'Browse presets',
+                    onTap: () {
+                      unawaited(mcp.loadPresets());
+                      openManagementPage(
+                        context,
+                        client,
+                        McpPresetsPage(client: client),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              if (mcp.listState == ConfigLoad.loading) const LoadingLine(),
+              if (mcp.listState == ConfigLoad.failed)
+                ErrorLine(
                   mcp.listError ?? 'MCP servers could not be loaded.',
                   key: const Key('mcp-list-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              if (mcp.listState == ConfigLoad.ready && mcp.items.isEmpty)
+                const EmptyNote(
+                  'No MCP servers yet',
+                  text: 'Add one, or install a preset your platform offers.',
+                ),
+              CellGroup(
+                title: 'Servers',
+                children: [
+                  for (final server in mcp.items)
+                    Cell(
+                      key: Key('mcp-${server.id}'),
+                      tone: mcpStatusTone(mcp.statuses[server.id]),
+                      title: server.name,
+                      subtitle: [
+                        mcpStatusSummary(mcp.statuses[server.id]),
+                        server.url,
+                        [
+                          mcpTransportLabel(server.transport),
+                          mcpAuthSummary(server),
+                          if (isInstalledPreset(server)) 'From a preset',
+                        ].join(' · '),
+                      ].join('\n'),
+                      subtitleLines: 4,
+                      trailing: IconButton(
+                        tooltip: 'Test connection to ${server.name}',
+                        icon: const Icon(Icons.network_check),
+                        onPressed:
+                            mcp.statuses[server.id]?.kind ==
+                                McpStatusKind.probing
+                            ? null
+                            : () => mcp.probe(server.id),
+                      ),
+                      onTap: () => _openDetail(context, client, server.id),
+                    ),
+                ],
               ),
-            if (mcp.listState == ConfigLoad.ready && mcp.items.isEmpty) ...[
-              const SizedBox(height: 24),
-              Text(
-                'No MCP servers yet',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Text('Add one, or install a preset your platform offers.'),
             ],
-            for (final server in mcp.items)
-              ListTile(
-                key: Key('mcp-${server.id}'),
-                isThreeLine: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(server.name),
-                subtitle: Text(
-                  [
-                    server.url,
-                    [
-                      mcpTransportLabel(server.transport),
-                      mcpAuthSummary(server),
-                      if (isInstalledPreset(server)) 'From a preset',
-                    ].join(' · '),
-                    mcpStatusSummary(mcp.statuses[server.id]),
-                  ].join('\n'),
-                ),
-                trailing: IconButton(
-                  tooltip: 'Test connection to ${server.name}',
-                  icon: const Icon(Icons.network_check),
-                  onPressed:
-                      mcp.statuses[server.id]?.kind == McpStatusKind.probing
-                      ? null
-                      : () => mcp.probe(server.id),
-                ),
-                onTap: () => _openDetail(context, client, server.id),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -244,138 +239,140 @@ class _McpDetailPageState extends State<McpDetailPage> {
   Widget build(BuildContext context) {
     final mcp = widget.client.mcp;
     if (mcp == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: mcp,
-      title: 'MCP server',
-      child: ListenableBuilder(
-        listenable: mcp,
-        builder: (context, _) {
-          final server = mcp.item?.id == widget.id ? mcp.item : null;
-          if (server == null) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (mcp.itemState == ConfigLoad.loading)
-                  const LinearProgressIndicator(semanticsLabel: 'Loading'),
-                if (mcp.itemError != null)
-                  Text(
-                    mcp.itemError!,
-                    key: const Key('mcp-detail-error'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+    return ListenableBuilder(
+      listenable: mcp,
+      builder: (context, _) {
+        final server = mcp.item?.id == widget.id ? mcp.item : null;
+        final loading = mcp.itemState == ConfigLoad.loading;
+        return ConfigScaffold(
+          controller: mcp,
+          title: 'MCP server',
+          actions: [
+            if (server != null)
+              IconButton(
+                key: const Key('refresh-mcp-item'),
+                tooltip: 'Refresh',
+                onPressed: loading ? null : () => mcp.loadItem(server.id),
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
+          child: server == null
+              ? PageList(
+                  children: [
+                    if (loading) const LoadingLine(),
+                    if (mcp.itemError != null)
+                      ErrorLine(
+                        mcp.itemError!,
+                        key: const Key('mcp-detail-error'),
+                      ),
+                    TextButton(
+                      onPressed: loading ? null : () => mcp.loadItem(widget.id),
+                      child: const Text('Load MCP server'),
                     ),
-                  ),
-                TextButton(
-                  onPressed: mcp.itemState == ConfigLoad.loading
-                      ? null
-                      : () => mcp.loadItem(widget.id),
-                  child: const Text('Load MCP server'),
+                  ],
+                )
+              : _detail(context, mcp, server),
+        );
+      },
+    );
+  }
+
+  Widget _detail(BuildContext context, McpController mcp, MCPServer server) {
+    final status = mcp.statuses[server.id];
+    final tools = mcp.tools[server.id];
+    final busy = mcp.writing;
+    return PageList(
+      children: [
+        DetailHeader(
+          title: server.name,
+          status: mcpStatusSummary(status),
+          statusKey: const Key('mcp-status'),
+          tone: mcpStatusTone(status),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          key: const Key('edit-mcp'),
+          onPressed: busy
+              ? null
+              : () => openManagementPage(
+                  context,
+                  widget.client,
+                  McpFormPage(client: widget.client, base: server),
                 ),
-              ],
-            );
-          }
-          final status = mcp.statuses[server.id];
-          final tools = mcp.tools[server.id];
-          final busy = mcp.writing;
-          final isOAuth = mcpAuthKindOf(server) == McpAuthKind.oauth2;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              SelectableText(
-                server.name,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              SelectableText(server.url),
-              SelectableText('ID: ${server.id}'),
-              Text(mcpTransportLabel(server.transport)),
-              Text(mcpAuthSummary(server), key: const Key('mcp-auth')),
-              if (isInstalledPreset(server))
-                const Text(
-                  'Installed from a global preset. Edits here do not change the preset itself.',
-                ),
-              if (server.headers.isNotEmpty ||
-                  server.auth.oauth2.clientSecret.isNotEmpty)
-                const Text(
-                  'Stored credentials are never shown. Editing keeps them unless you replace or remove them.',
-                ),
-              Text(
-                server.toolFilter.isEmpty
-                    ? 'Tools: all the server offers'
-                    : 'Tools allowed: ${server.toolFilter.join(', ')}',
-              ),
-              if (server.timeoutSeconds > 0)
-                Text('Connection timeout: ${server.timeoutSeconds} s'),
-              const SizedBox(height: 12),
-              Text(
-                mcpStatusSummary(status),
-                key: const Key('mcp-status'),
-                style: _statusIsProblem(status)
-                    ? TextStyle(color: Theme.of(context).colorScheme.error)
-                    : null,
-              ),
-              if (tools != null) _ToolsView(view: tools),
-              if (isOAuth) ...[
-                const Divider(height: 32),
-                _OAuthSection(
-                  mcp: mcp,
-                  server: server,
-                  onDisconnect: () => _disconnect(mcp, server),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                children: [
-                  OutlinedButton.icon(
-                    key: const Key('probe-mcp'),
-                    onPressed: status?.kind == McpStatusKind.probing
-                        ? null
-                        : () => mcp.probe(server.id),
-                    icon: const Icon(Icons.network_check),
-                    label: const Text('Test connection'),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('list-tools'),
-                    onPressed: tools?.state == ConfigLoad.loading
-                        ? null
-                        : () => mcp.loadTools(server.id),
-                    icon: const Icon(Icons.build_outlined),
-                    label: const Text('List tools'),
-                  ),
-                  FilledButton.icon(
-                    key: const Key('edit-mcp'),
-                    onPressed: busy
-                        ? null
-                        : () => openManagementPage(
-                            context,
-                            widget.client,
-                            McpFormPage(client: widget.client, base: server),
-                          ),
-                    icon: const Icon(Icons.edit),
-                    label: const Text('Edit'),
-                  ),
-                  TextButton.icon(
-                    key: const Key('refresh-mcp-item'),
-                    onPressed: mcp.itemState == ConfigLoad.loading
-                        ? null
-                        : () => mcp.loadItem(server.id),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                  TextButton.icon(
-                    key: const Key('delete-mcp'),
-                    onPressed: busy || mcp.unconfirmed
-                        ? null
-                        : () => _delete(mcp, server),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete'),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+          icon: const Icon(Icons.edit),
+          label: const Text('Edit'),
+        ),
+        if (mcpAuthKindOf(server) == McpAuthKind.oauth2)
+          _OAuthSection(
+            mcp: mcp,
+            server: server,
+            onDisconnect: () => _disconnect(mcp, server),
+          ),
+        CellGroup(
+          title: 'Connection',
+          footer: [
+            if (isInstalledPreset(server))
+              'Installed from a global preset. Edits here do not change the preset itself.',
+            if (server.headers.isNotEmpty ||
+                server.auth.oauth2.clientSecret.isNotEmpty)
+              'Stored credentials are never shown. Editing keeps them unless you replace or remove them.',
+          ].join('\n'),
+          children: [
+            FactCell('Address', server.url, mono: true),
+            FactCell('ID', server.id, mono: true),
+            FactCell('Transport', mcpTransportLabel(server.transport)),
+            FactCell(
+              'Authentication',
+              mcpAuthSummary(server),
+              key: const Key('mcp-auth'),
+            ),
+            if (server.timeoutSeconds > 0)
+              FactCell('Connection timeout', '${server.timeoutSeconds} s'),
+            FactCell(
+              'Allowed tools',
+              server.toolFilter.isEmpty
+                  ? 'All the server offers'
+                  : server.toolFilter.join(', '),
+            ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('probe-mcp'),
+              icon: Icons.network_check,
+              title: 'Test connection',
+              chevron: false,
+              onTap: status?.kind == McpStatusKind.probing
+                  ? null
+                  : () => mcp.probe(server.id),
+            ),
+            Cell(
+              key: const Key('list-tools'),
+              icon: Icons.build_outlined,
+              title: 'List tools',
+              chevron: false,
+              onTap: tools?.state == ConfigLoad.loading
+                  ? null
+                  : () => mcp.loadTools(server.id),
+            ),
+          ],
+        ),
+        if (tools != null) _ToolsView(view: tools),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('delete-mcp'),
+              icon: Icons.delete_outline,
+              title: 'Delete',
+              danger: true,
+              onTap: busy || mcp.unconfirmed
+                  ? null
+                  : () => _delete(mcp, server),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -387,44 +384,32 @@ class _ToolsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (view.state == ConfigLoad.loading) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: LinearProgressIndicator(semanticsLabel: 'Listing tools'),
-      );
+      return const LoadingLine(label: 'Listing tools');
     }
     if (view.state == ConfigLoad.failed) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          'Tools could not be listed: ${view.error}',
-          key: const Key('mcp-tools-error'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+      return ErrorLine(
+        'Tools could not be listed: ${view.error}',
+        key: const Key('mcp-tools-error'),
       );
     }
-    return Column(
+    if (view.tools.isEmpty) {
+      return const Note('The server offers no tools.', key: Key('mcp-tools'));
+    }
+    return CellGroup(
       key: const Key('mcp-tools'),
-      crossAxisAlignment: CrossAxisAlignment.start,
+      title:
+          'Tools (${view.tools.where((t) => t.allowed).length} of ${view.tools.length} allowed)',
       children: [
-        const SizedBox(height: 8),
-        Text(
-          view.tools.isEmpty
-              ? 'The server offers no tools.'
-              : 'Tools (${view.tools.where((t) => t.allowed).length} of ${view.tools.length} allowed)',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
         for (final tool in view.tools)
-          ListTile(
+          Cell(
             key: Key('tool-${tool.name}'),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: Text(tool.name),
-            subtitle: Text(
-              [
-                if (tool.description.isNotEmpty) tool.description,
-                tool.allowed ? 'Allowed' : 'Blocked by the tool filter',
-              ].join('\n'),
-            ),
+            tone: tool.allowed ? Tone.success : Tone.off,
+            title: tool.name,
+            subtitle: [
+              if (tool.description.isNotEmpty) tool.description,
+              tool.allowed ? 'Allowed' : 'Blocked by the tool filter',
+            ].join('\n'),
+            subtitleLines: 4,
           ),
       ],
     );
@@ -452,59 +437,60 @@ class _OAuthSection extends StatelessWidget {
         view.phase == McpOAuthPhase.failed ||
         view.phase == McpOAuthPhase.timedOut;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Authorization', style: Theme.of(context).textTheme.titleMedium),
-        Text(mcpOAuthStateSummary(view.status), key: const Key('oauth-state')),
-        if (view.message != null)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              view.message!,
-              key: const Key('oauth-message'),
-              style: problem
-                  ? TextStyle(color: Theme.of(context).colorScheme.error)
-                  : null,
-            ),
-          ),
-        if (starting || view.reading)
-          const LinearProgressIndicator(semanticsLabel: 'Working'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 12,
+        CellGroup(
+          title: 'Authorization',
+          attention: !connected,
           children: [
-            FilledButton.icon(
+            FactCell(
+              'State',
+              mcpOAuthStateSummary(view.status),
+              key: const Key('oauth-state'),
+            ),
+            Cell(
               key: const Key('oauth-connect'),
-              onPressed: starting || mcp.writing || view.waiting
+              icon: Icons.open_in_browser,
+              title: connected ? 'Reconnect in browser' : 'Connect in browser',
+              onTap: starting || mcp.writing || view.waiting
                   ? null
                   : () => mcp.connectOAuth(server.id),
-              icon: const Icon(Icons.open_in_browser),
-              label: Text(
-                connected ? 'Reconnect in browser' : 'Connect in browser',
-              ),
             ),
-            OutlinedButton.icon(
+            Cell(
               key: const Key('oauth-check'),
-              onPressed: view.reading ? null : () => mcp.loadOAuth(server.id),
-              icon: const Icon(Icons.refresh),
-              label: Text(view.waiting ? 'Check now' : 'Check state'),
+              icon: Icons.refresh,
+              title: view.waiting ? 'Check now' : 'Check state',
+              chevron: false,
+              onTap: view.reading ? null : () => mcp.loadOAuth(server.id),
             ),
             if (view.waiting)
-              TextButton.icon(
+              Cell(
                 key: const Key('oauth-cancel'),
-                onPressed: () => mcp.cancelOAuth(server.id),
-                icon: const Icon(Icons.close),
-                label: const Text('Stop waiting'),
+                icon: Icons.close,
+                title: 'Stop waiting',
+                chevron: false,
+                onTap: () => mcp.cancelOAuth(server.id),
               ),
             if (connected)
-              TextButton.icon(
+              Cell(
                 key: const Key('oauth-disconnect'),
-                onPressed: mcp.writing || mcp.unconfirmed ? null : onDisconnect,
-                icon: const Icon(Icons.link_off),
-                label: const Text('Disconnect'),
+                icon: Icons.link_off,
+                title: 'Disconnect',
+                danger: true,
+                onTap: mcp.writing || mcp.unconfirmed ? null : onDisconnect,
               ),
           ],
         ),
+        if (starting || view.reading) const LoadingLine(label: 'Working'),
+        if (view.message != null)
+          Semantics(
+            liveRegion: true,
+            child: Note(
+              view.message!,
+              key: const Key('oauth-message'),
+              tone: problem ? Tone.danger : null,
+            ),
+          ),
       ],
     );
   }
@@ -518,42 +504,41 @@ class McpPresetsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final mcp = client.mcp;
     if (mcp == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: mcp,
-      title: 'MCP presets',
-      child: ListenableBuilder(
-        listenable: mcp,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
+    return ListenableBuilder(
+      listenable: mcp,
+      builder: (context, _) => ConfigScaffold(
+        controller: mcp,
+        title: 'MCP presets',
+        actions: [
+          IconButton(
+            key: const Key('refresh-presets'),
+            tooltip: 'Refresh presets',
+            onPressed: mcp.presetState == ConfigLoad.loading
+                ? null
+                : mcp.loadPresets,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: PageList(
           children: [
-            Text(
-              'Presets from your platform',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
+            const Note(
               'A preset is an MCP server your platform administrator maintains. Installing one adds it to this Workspace; credentials it carries stay on the server and are never shown. Presets are changed only by the administrator.',
             ),
-            TextButton.icon(
-              key: const Key('refresh-presets'),
-              onPressed: mcp.presetState == ConfigLoad.loading
-                  ? null
-                  : mcp.loadPresets,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Refresh presets'),
-            ),
-            if (mcp.presetState == ConfigLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
+            if (mcp.presetState == ConfigLoad.loading) const LoadingLine(),
             if (mcp.presetState == ConfigLoad.failed)
-              Text(
+              ErrorLine(
                 mcp.presetError ?? 'Presets could not be loaded.',
                 key: const Key('preset-error'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             if (mcp.presetState == ConfigLoad.ready && mcp.presets.isEmpty)
-              const Text('Your platform offers no presets.'),
-            for (final preset in mcp.presets)
-              _PresetTile(mcp: mcp, client: client, preset: preset),
+              const EmptyNote('Your platform offers no presets.'),
+            CellGroup(
+              title: 'Presets from your platform',
+              children: [
+                for (final preset in mcp.presets)
+                  _PresetTile(mcp: mcp, client: client, preset: preset),
+              ],
+            ),
           ],
         ),
       ),
@@ -579,28 +564,24 @@ class _PresetTile extends StatelessWidget {
     final hasCredentials =
         preset.headers.isNotEmpty ||
         (preset.hasAuth() && preset.auth.oauth2.clientId.isNotEmpty);
-    return ListTile(
+    return Cell(
       key: Key('preset-${preset.id}'),
-      isThreeLine: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(preset.name),
-      subtitle: Text(
+      title: preset.name,
+      subtitleLines: 5,
+      subtitle: [
+        preset.url,
         [
-          preset.url,
-          [
-            mcpTransportLabel(preset.transport),
-            switch (mcpAuthKindOf(preset)) {
-              McpAuthKind.none => 'No authentication',
-              McpAuthKind.staticHeaders => 'Static credentials held by Butter',
-              McpAuthKind.oauth2 => 'OAuth 2.0',
-            },
-            if (hasCredentials) 'Credentials hidden',
-          ].join(' · '),
-          if (installed) 'Installed in this Workspace',
-          if (taken)
-            'This Workspace already has a different server with this ID',
-        ].join('\n'),
-      ),
+          mcpTransportLabel(preset.transport),
+          switch (mcpAuthKindOf(preset)) {
+            McpAuthKind.none => 'No authentication',
+            McpAuthKind.staticHeaders => 'Static credentials held by Butter',
+            McpAuthKind.oauth2 => 'OAuth 2.0',
+          },
+          if (hasCredentials) 'Credentials hidden',
+        ].join(' · '),
+        if (installed) 'Installed in this Workspace',
+        if (taken) 'This Workspace already has a different server with this ID',
+      ].join('\n'),
       trailing: TextButton(
         key: Key('install-${preset.id}'),
         onPressed: mcp.writing || mcp.unconfirmed || taken
@@ -699,55 +680,58 @@ class _McpFormPageState extends State<McpFormPage> {
             child: Form(
               key: _form,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (d.isCreate)
-                      TextFormField(
-                        key: const Key('mcp-id'),
-                        initialValue: d.id,
-                        enabled: !locked,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'ID',
-                          helperText:
-                              'Lower-case letters, digits and hyphens. Agents refer to the server by this ID. It cannot be changed later.',
-                          helperMaxLines: 3,
+                    FieldGroup(
+                      children: [
+                        if (d.isCreate)
+                          TextFormField(
+                            key: const Key('mcp-id'),
+                            initialValue: d.id,
+                            enabled: !locked,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'ID',
+                              helperText:
+                                  'Lower-case letters, digits and hyphens. Agents refer to the server by this ID. It cannot be changed later.',
+                              helperMaxLines: 3,
+                            ),
+                            validator: (_) => d.validateId(),
+                            onChanged: (v) => _change(() => d.id = v),
+                          )
+                        else
+                          CellGroup(
+                            gap: false,
+                            children: [FactCell('ID', d.id, mono: true)],
+                          ),
+                        TextFormField(
+                          key: const Key('mcp-name'),
+                          initialValue: d.name,
+                          enabled: !locked,
+                          decoration: const InputDecoration(labelText: 'Name'),
+                          validator: (_) => d.validateName(),
+                          onChanged: (v) => _change(() => d.name = v),
                         ),
-                        validator: (_) => d.validateId(),
-                        onChanged: (v) => _change(() => d.id = v),
-                      )
-                    else
-                      SelectableText('ID: ${d.id}'),
-                    TextFormField(
-                      key: const Key('mcp-name'),
-                      initialValue: d.name,
-                      enabled: !locked,
-                      decoration: const InputDecoration(labelText: 'Name'),
-                      validator: (_) => d.validateName(),
-                      onChanged: (v) => _change(() => d.name = v),
+                        TextFormField(
+                          key: const Key('mcp-url'),
+                          initialValue: d.url,
+                          enabled: !locked,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          decoration: const InputDecoration(
+                            labelText: 'Server URL',
+                            helperText:
+                                'The MCP endpoint, e.g. https://mcp.example.com/mcp. The Butter server connects to it. Everyone in the Workspace can read it: put keys in a header, not in the URL.',
+                            helperMaxLines: 4,
+                          ),
+                          validator: (_) => d.validateUrl(),
+                          onChanged: (v) => _change(() => d.url = v),
+                        ),
+                      ],
                     ),
-                    TextFormField(
-                      key: const Key('mcp-url'),
-                      initialValue: d.url,
-                      enabled: !locked,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Server URL',
-                        helperText:
-                            'The MCP endpoint, e.g. https://mcp.example.com/mcp. The Butter server connects to it. Everyone in the Workspace can read it: put keys in a header, not in the URL.',
-                        helperMaxLines: 4,
-                      ),
-                      validator: (_) => d.validateUrl(),
-                      onChanged: (v) => _change(() => d.url = v),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Transport',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+                    const SectionTitle('Transport'),
                     SegmentedButton<MCPServerTransport>(
                       key: const Key('mcp-transport'),
                       segments: const [
@@ -767,11 +751,7 @@ class _McpFormPageState extends State<McpFormPage> {
                           ? null
                           : (s) => _change(() => d.transport = s.first),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Authentication',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+                    const SectionTitle('Authentication'),
                     SegmentedButton<McpAuthKind>(
                       key: const Key('mcp-auth-kind'),
                       segments: const [
@@ -797,58 +777,55 @@ class _McpFormPageState extends State<McpFormPage> {
                     _headers(locked),
                     if (d.authKind == McpAuthKind.oauth2) _oauth(locked),
                     if (d.sendsCredentialsInClear)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text(
-                          'This URL is plain http: the credentials above would be sent unencrypted.',
-                          key: Key('mcp-cleartext-warning'),
+                      const Note(
+                        'This URL is plain http: the credentials above would be sent unencrypted.',
+                        key: Key('mcp-cleartext-warning'),
+                        tone: Tone.attention,
+                      ),
+                    FieldGroup(
+                      title: 'Limits',
+                      children: [
+                        TextFormField(
+                          key: const Key('mcp-tool-filter'),
+                          initialValue: d.toolFilter,
+                          enabled: !locked,
+                          minLines: 1,
+                          maxLines: 4,
+                          autocorrect: false,
+                          decoration: const InputDecoration(
+                            labelText: 'Allowed tools (optional)',
+                            helperText:
+                                'One tool name per line. Empty allows every tool the server offers.',
+                            helperMaxLines: 2,
+                          ),
+                          onChanged: (v) => _change(() => d.toolFilter = v),
                         ),
-                      ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      key: const Key('mcp-tool-filter'),
-                      initialValue: d.toolFilter,
-                      enabled: !locked,
-                      minLines: 1,
-                      maxLines: 4,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Allowed tools (optional)',
-                        helperText:
-                            'One tool name per line. Empty allows every tool the server offers.',
-                        helperMaxLines: 2,
-                      ),
-                      onChanged: (v) => _change(() => d.toolFilter = v),
-                    ),
-                    TextFormField(
-                      key: const Key('mcp-timeout'),
-                      initialValue: d.timeout,
-                      enabled: !locked,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Connection timeout in seconds (optional)',
-                        helperText:
-                            'Empty uses the server default. Also limits a whole call through the MCP Gateway.',
-                        helperMaxLines: 2,
-                      ),
-                      validator: (_) => d.validateTimeout(),
-                      onChanged: (v) => _change(() => d.timeout = v),
+                        TextFormField(
+                          key: const Key('mcp-timeout'),
+                          initialValue: d.timeout,
+                          enabled: !locked,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Connection timeout in seconds (optional)',
+                            helperText:
+                                'Empty uses the server default. Also limits a whole call through the MCP Gateway.',
+                            helperMaxLines: 2,
+                          ),
+                          validator: (_) => d.validateTimeout(),
+                          onChanged: (v) => _change(() => d.timeout = v),
+                        ),
+                      ],
                     ),
                     if (_problem != null) ...[
                       const SizedBox(height: 8),
                       ErrorLine(_problem!),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     if (blockedByServer)
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          mcpKeepUnsupported,
-                          key: const Key('mcp-keep-unsupported'),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
+                      const ErrorLine(
+                        mcpKeepUnsupported,
+                        key: Key('mcp-keep-unsupported'),
                       ),
                     FilledButton(
                       key: const Key('save-mcp'),
@@ -858,7 +835,7 @@ class _McpFormPageState extends State<McpFormPage> {
                       child: Text(_saved ? 'Saved' : 'Save MCP server'),
                     ),
                     if (mcp.unconfirmed)
-                      const Text(
+                      const Note(
                         'Leave this form and refresh the server to reconcile the outcome before saving again.',
                       ),
                   ],
@@ -876,9 +853,8 @@ class _McpFormPageState extends State<McpFormPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
-        Text('Headers', style: Theme.of(context).textTheme.titleSmall),
-        Text(
+        const SectionTitle('Headers'),
+        Note(
           d.authKind == McpAuthKind.staticHeaders
               ? 'Sent with every request. A stored value is never shown here.'
               : 'Optional extra headers, sent with every request alongside the sign-in. A stored value is never shown here.',
@@ -967,9 +943,8 @@ class _McpFormPageState extends State<McpFormPage> {
         ],
       );
     }
-    return Column(
+    return FieldGroup(
       key: ValueKey((row, _secretGeneration)),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextFormField(
           key: Key('header-key-$i'),
@@ -1008,8 +983,8 @@ class _McpFormPageState extends State<McpFormPage> {
 
   Widget _oauth(bool locked) {
     final d = _draft;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return FieldGroup(
+      title: 'OAuth client',
       children: [
         SwitchListTile(
           key: const Key('mcp-dynamic'),
@@ -1033,7 +1008,6 @@ class _McpFormPageState extends State<McpFormPage> {
             validator: (_) => d.validateClientId(),
             onChanged: (v) => _change(() => d.clientId = v),
           ),
-          const SizedBox(height: 8),
           SecretField(
             label: 'Client secret',
             stored: d.hasStoredSecret,
@@ -1062,6 +1036,7 @@ class _McpFormPageState extends State<McpFormPage> {
           key: const Key('mcp-advanced'),
           title: const Text('Advanced endpoints'),
           subtitle: const Text('Only when discovery does not find them.'),
+          tilePadding: EdgeInsets.zero,
           children: [
             _url(
               'Authorization URL',
@@ -1110,14 +1085,17 @@ class _McpFormPageState extends State<McpFormPage> {
     String initial,
     void Function(String) set,
     bool locked,
-  ) => TextFormField(
-    key: Key(key),
-    initialValue: initial,
-    enabled: !locked,
-    keyboardType: TextInputType.url,
-    autocorrect: false,
-    decoration: InputDecoration(labelText: '$label (optional)'),
-    validator: (v) => validateHttpUrl(v, required: false),
-    onChanged: (v) => _change(() => set(v)),
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: TextFormField(
+      key: Key(key),
+      initialValue: initial,
+      enabled: !locked,
+      keyboardType: TextInputType.url,
+      autocorrect: false,
+      decoration: InputDecoration(labelText: '$label (optional)'),
+      validator: (v) => validateHttpUrl(v, required: false),
+      onChanged: (v) => _change(() => set(v)),
+    ),
   );
 }

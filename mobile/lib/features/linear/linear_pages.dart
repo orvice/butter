@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import '../../gen/agents/v1/linear.pb.dart';
@@ -17,6 +20,86 @@ Future<void> openLinearApps(BuildContext context, ClientContext client) async {
   unawaited(linear.loadApps());
   unawaited(linear.loadPlatformSettings());
   await openManagementPage(context, client, LinearListPage(client: client));
+}
+
+/// An App's inbound switch and secrets, in words.
+String linearAppStateLabel(LinearApp app) =>
+    'Inbound ${app.inboundEnabled ? 'on' : 'off'} · ${switch (app.credentialState) {
+      LinearAppCredentialState.LINEAR_APP_CREDENTIAL_STATE_COMPLETE => 'secrets complete',
+      LinearAppCredentialState.LINEAR_APP_CREDENTIAL_STATE_INCOMPLETE => 'secrets incomplete',
+      _ => 'secrets unknown',
+    }}';
+
+Tone linearAppStateTone(LinearApp app) => switch (app.credentialState) {
+  LinearAppCredentialState.LINEAR_APP_CREDENTIAL_STATE_INCOMPLETE =>
+    Tone.attention,
+  _ => app.inboundEnabled ? Tone.success : Tone.off,
+};
+
+String linearProcessingStatusLabel(LinearProcessingStatus status) =>
+    switch (status) {
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_QUEUED => 'Queued',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_RECEIVED => 'Received',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_PROCESSING =>
+        'Processing',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_READY_TO_DELIVER =>
+        'Ready to deliver',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_SUCCEEDED => 'Succeeded',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_FAILED => 'Failed',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_FAILED_UNCERTAIN =>
+        'Failed (uncertain)',
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_CANCELLED => 'Cancelled',
+      _ => 'Unknown',
+    };
+
+/// What a delivery's state asks of a person: FAILED_UNCERTAIN means that the
+/// Agent may have run, so somebody has to look.
+Tone linearProcessingStatusTone(LinearProcessingStatus status) =>
+    switch (status) {
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_QUEUED ||
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_RECEIVED ||
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_PROCESSING ||
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_READY_TO_DELIVER =>
+        Tone.running,
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_SUCCEEDED => Tone.success,
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_FAILED => Tone.danger,
+      LinearProcessingStatus.LINEAR_PROCESSING_STATUS_FAILED_UNCERTAIN =>
+        Tone.attention,
+      _ => Tone.off,
+    };
+
+/// A page with the error of the last write over its content.
+class _LinearPage extends StatelessWidget {
+  const _LinearPage({
+    required this.linear,
+    required this.title,
+    required this.child,
+    this.actions,
+  });
+  final LinearController? linear;
+  final String title;
+  final List<Widget>? actions;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title), actions: actions),
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          if (linear?.writing == true)
+            const LinearProgressIndicator(semanticsLabel: 'Saving'),
+          if (linear?.writeError case final error?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ErrorLine(error),
+            ),
+          Expanded(child: child),
+        ],
+      ),
+    ),
+  );
 }
 
 class LinearListPage extends StatefulWidget {
@@ -54,85 +137,90 @@ class _LinearListPageState extends State<LinearListPage> {
         body: Center(child: Text('Sign in to a Workspace.')),
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Linear Apps'),
-        actions: [
-          IconButton(
-            onPressed: linear.listState == LinearLoad.loading
-                ? null
-                : () {
-                    unawaited(linear.loadApps());
-                    unawaited(linear.loadPlatformSettings());
-                  },
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-          ),
-        ],
-      ),
-      floatingActionButton: widget.client.canManageWorkspaceResources
-          ? FloatingActionButton.extended(
-              onPressed: linear.writing || linear.unconfirmed
-                  ? null
-                  : () => Navigator.push<void>(
+    Future<void> refresh() =>
+        Future.wait([linear.loadApps(), linear.loadPlatformSettings()]);
+    return _LinearPage(
+      linear: linear,
+      title: 'Linear Apps',
+      actions: [
+        IconButton(
+          onPressed: linear.listState == LinearLoad.loading ? null : refresh,
+          icon: const Icon(Icons.refresh),
+          tooltip: 'Refresh',
+        ),
+      ],
+      child: RefreshIndicator(
+        onRefresh: refresh,
+        child: PageList(
+          children: [
+            _PlatformUrlNote(linear: linear),
+            CellGroup(
+              children: [
+                if (widget.client.canManageWorkspaceResources)
+                  Cell(
+                    icon: Icons.add,
+                    title: 'Register App',
+                    onTap: linear.writing || linear.unconfirmed
+                        ? null
+                        : () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => LinearEditorPage(
+                                client: widget.client,
+                                draft: LinearAppDraft.create(),
+                                creating: true,
+                              ),
+                            ),
+                          ),
+                  ),
+                Cell(
+                  icon: Icons.history,
+                  title: 'Processing deliveries',
+                  onTap: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          LinearProcessingListPage(client: widget.client),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (linear.listState == LinearLoad.loading) const LoadingLine(),
+            if (linear.listError != null) ErrorLine(linear.listError!),
+            if (linear.listState == LinearLoad.ready && linear.apps.isEmpty)
+              const EmptyNote('No Linear Apps yet.'),
+            CellGroup(
+              title: 'Apps',
+              children: [
+                for (final app in linear.apps)
+                  Cell(
+                    tone: linearAppStateTone(app),
+                    title: app.displayName.isEmpty ? app.id : app.displayName,
+                    subtitle:
+                        'Agent ${app.agentId}\n${linearAppStateLabel(app)}',
+                    subtitleLines: 3,
+                    onTap: () => Navigator.push<void>(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => LinearEditorPage(
+                        builder: (_) => LinearDetailPage(
                           client: widget.client,
-                          draft: LinearAppDraft.create(),
-                          creating: true,
+                          appId: app.id,
                         ),
                       ),
                     ),
-              icon: const Icon(Icons.add),
-              label: const Text('Register App'),
-            )
-          : null,
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _PlatformUrlBanner(linear: linear),
-          if (linear.listState == LinearLoad.loading)
-            const LinearProgressIndicator(semanticsLabel: 'Loading'),
-          if (linear.listError != null)
-            Text(
-              linear.listError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          for (final app in linear.apps)
-            ListTile(
-              title: Text(app.displayName.isEmpty ? app.id : app.displayName),
-              subtitle: Text(
-                'Agent ${app.agentId} · inbound ${app.inboundEnabled ? 'on' : 'off'}',
-              ),
-              onTap: () async {
-                await Navigator.push<void>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        LinearDetailPage(client: widget.client, appId: app.id),
                   ),
-                );
-              },
+              ],
             ),
-          ListTile(
-            leading: const Icon(Icons.history),
-            title: const Text('Processing deliveries'),
-            onTap: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) => LinearProcessingListPage(client: widget.client),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _PlatformUrlBanner extends StatelessWidget {
-  const _PlatformUrlBanner({required this.linear});
+class _PlatformUrlNote extends StatelessWidget {
+  const _PlatformUrlNote({required this.linear});
   final LinearController linear;
 
   @override
@@ -140,25 +228,26 @@ class _PlatformUrlBanner extends StatelessWidget {
     if (linear.platformState != LinearLoad.ready) {
       return const SizedBox.shrink();
     }
-    if (linear.platformSettingsDenied ||
-        (linear.platformBaseUrl ?? '').isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            linear.platformSettingsDenied
-                ? 'The public Linear base URL is configured by a platform administrator. '
-                      'Until it is set, callback and webhook URLs on each App stay empty and inbound cannot be enabled.'
-                : 'No public base URL is configured yet. Ask a platform administrator to set it in the Web console.',
-          ),
-        ),
+    if (linear.platformSettingsDenied) {
+      return const Note(
+        'The public Linear base URL is configured by a platform administrator. '
+        'Until it is set, callback and webhook URLs on each App stay empty and inbound cannot be enabled.',
       );
     }
-    return Card(
-      child: ListTile(
-        title: const Text('Public base URL (read-only)'),
-        subtitle: Text(linear.platformBaseUrl!),
-      ),
+    if ((linear.platformBaseUrl ?? '').isEmpty) {
+      return const Note(
+        'No public base URL is configured yet. Ask a platform administrator to set it in the Web console.',
+        tone: Tone.attention,
+      );
+    }
+    return CellGroup(
+      children: [
+        FactCell(
+          'Public base URL (read-only)',
+          linear.platformBaseUrl!,
+          mono: true,
+        ),
+      ],
     );
   }
 }
@@ -224,137 +313,180 @@ class _LinearDetailPageState extends State<LinearDetailPage> {
   @override
   Widget build(BuildContext context) {
     final linear = _linear;
-    final app = linear?.selected;
     if (linear == null) {
       return const Scaffold(
         body: Center(child: Text('Sign in to a Workspace.')),
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          app?.displayName.isEmpty ?? true ? 'Linear App' : app!.displayName,
-        ),
-        actions: [
-          if (widget.client.canManageWorkspaceResources && app != null)
-            IconButton(
-              onPressed: linear.writing
-                  ? null
-                  : () => Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => LinearEditorPage(
-                          client: widget.client,
-                          draft: LinearAppDraft.fromStored(app),
-                          creating: false,
-                        ),
-                      ),
-                    ),
-              icon: const Icon(Icons.edit),
-              tooltip: 'Edit',
-            ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    // The controller may still hold what another page read.
+    final app = linear.selected?.id == widget.appId ? linear.selected : null;
+    final loading = linear.detailState == LinearLoad.loading;
+    return _LinearPage(
+      linear: linear,
+      title: 'Linear App',
+      child: PageList(
         children: [
-          if (linear.detailState == LinearLoad.loading)
-            const LinearProgressIndicator(semanticsLabel: 'Loading'),
-          if (linear.detailError != null)
-            Text(
-              linear.detailError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (app != null) ...[
-            Text('Client ID: ${app.clientId}'),
-            Text('Agent: ${app.agentId}'),
-            Text('Revision: ${app.revision}'),
-            Text(
-              'Credentials: ${app.credentialState.name.replaceAll('_', ' ')}',
-            ),
-            if (app.callbackUrl.isNotEmpty)
-              SelectableText('Callback: ${app.callbackUrl}'),
-            if (app.webhookUrl.isNotEmpty)
-              SelectableText('Webhook: ${app.webhookUrl}'),
-            if (app.callbackUrl.isEmpty)
-              const Text(
-                'Callback URL unavailable until a platform admin configures the public base URL.',
-              ),
-            LinearSecretsCard(
-              linear: linear,
-              appId: app.id,
-              clientSecretSet: app.clientSecretSet,
-              webhookSecretSet: app.webhookSecretSet,
-              inboundEnabled: app.inboundEnabled,
-              canManage: widget.client.canManageWorkspaceResources,
-            ),
-            SwitchListTile(
-              title: const Text('Inbound enabled'),
-              value: app.inboundEnabled,
-              onChanged: null,
-            ),
-            if (widget.client.canManageWorkspaceResources) ...[
-              FilledButton.tonal(
-                onPressed: linear.install.phase == LinearInstallPhase.waiting
-                    ? null
-                    : () => linear.beginInstall(app.id),
-                child: const Text('Install to organization'),
-              ),
-              if (linear.install.appId == app.id &&
-                  linear.install.phase != LinearInstallPhase.idle)
-                _InstallStatus(linear: linear),
-              OutlinedButton(
-                onPressed: linear.writing ? null : () => _confirmDelete(app),
-                child: const Text('Delete App'),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              'Installations',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (linear.installListState == LinearLoad.loading)
-              const LinearProgressIndicator(
-                semanticsLabel: 'Loading installations',
-              ),
-            for (final inst in linear.installations)
-              _InstallationTile(linear: linear, inst: inst, appId: app.id),
-          ],
+          if (loading) const LoadingLine(),
+          if (linear.detailError != null) ErrorLine(linear.detailError!),
+          if (app == null)
+            TextButton(
+              onPressed: loading
+                  ? null
+                  : () {
+                      unawaited(linear.loadApp(widget.appId));
+                      unawaited(linear.loadInstallations(widget.appId));
+                    },
+              child: const Text('Load Linear App'),
+            )
+          else
+            ..._detail(context, linear, app),
         ],
       ),
     );
+  }
+
+  List<Widget> _detail(
+    BuildContext context,
+    LinearController linear,
+    LinearApp app,
+  ) {
+    final canManage = widget.client.canManageWorkspaceResources;
+    return [
+      DetailHeader(
+        title: app.displayName.isEmpty ? app.id : app.displayName,
+        status: linearAppStateLabel(app),
+        tone: linearAppStateTone(app),
+      ),
+      if (canManage) ...[
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: linear.writing
+              ? null
+              : () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => LinearEditorPage(
+                      client: widget.client,
+                      draft: LinearAppDraft.fromStored(app),
+                      creating: false,
+                    ),
+                  ),
+                ),
+          icon: const Icon(Icons.edit),
+          label: const Text('Edit'),
+        ),
+      ],
+      CellGroup(
+        title: 'Installations',
+        children: [
+          if (canManage)
+            Cell(
+              icon: Icons.open_in_browser,
+              title: 'Install to organization',
+              onTap: linear.install.phase == LinearInstallPhase.waiting
+                  ? null
+                  : () => linear.beginInstall(app.id),
+            ),
+          if (canManage &&
+              linear.install.appId == app.id &&
+              linear.install.phase != LinearInstallPhase.idle) ...[
+            _InstallStatus(view: linear.install),
+            if (linear.install.phase == LinearInstallPhase.waiting)
+              Cell(
+                icon: Icons.close,
+                title: 'Stop waiting',
+                chevron: false,
+                onTap: linear.stopWaitingForInstall,
+              ),
+          ],
+          for (final inst in linear.installations)
+            _InstallationCell(linear: linear, inst: inst, appId: app.id),
+        ],
+      ),
+      if (linear.installListState == LinearLoad.loading)
+        const LoadingLine(label: 'Loading installations'),
+      if (linear.installListError != null) ErrorLine(linear.installListError!),
+      if (linear.installListState == LinearLoad.ready &&
+          linear.installations.isEmpty)
+        const Note('Not installed to an organization yet.'),
+      CellGroup(
+        title: 'App',
+        children: [
+          FactCell('Agent', app.agentId, mono: true),
+          FactCell('Inbound', app.inboundEnabled ? 'Enabled' : 'Disabled'),
+          FactCell('Client ID', app.clientId, mono: true),
+          FactCell('Revision', '${app.revision}'),
+        ],
+      ),
+      CellGroup(
+        title: 'Addresses for Linear',
+        children: [
+          if (app.callbackUrl.isNotEmpty)
+            FactCell('Callback', app.callbackUrl, mono: true),
+          if (app.webhookUrl.isNotEmpty)
+            FactCell('Webhook', app.webhookUrl, mono: true),
+        ],
+      ),
+      if (app.callbackUrl.isEmpty)
+        const Note(
+          'Callback URL unavailable until a platform admin configures the public base URL.',
+          tone: Tone.attention,
+        ),
+      LinearSecretsCard(
+        linear: linear,
+        appId: app.id,
+        clientSecretSet: app.clientSecretSet,
+        webhookSecretSet: app.webhookSecretSet,
+        inboundEnabled: app.inboundEnabled,
+        canManage: canManage,
+      ),
+      if (canManage) ...[
+        const SizedBox(height: 12),
+        CellGroup(
+          children: [
+            Cell(
+              icon: Icons.delete_outline,
+              title: 'Delete App',
+              danger: true,
+              onTap: linear.writing ? null : () => _confirmDelete(app),
+            ),
+          ],
+        ),
+      ],
+    ];
   }
 }
 
 class _InstallStatus extends StatelessWidget {
-  const _InstallStatus({required this.linear});
-  final LinearController linear;
+  const _InstallStatus({required this.view});
+  final LinearInstallView view;
 
   @override
-  Widget build(BuildContext context) {
-    final view = linear.install;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(view.phase.name),
-            if (view.message != null) Text(view.message!),
-            if (view.phase == LinearInstallPhase.waiting)
-              TextButton(
-                onPressed: linear.stopWaitingForInstall,
-                child: const Text('Stop waiting'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: FactCell(
+      switch (view.phase) {
+        LinearInstallPhase.idle => 'Not started',
+        LinearInstallPhase.starting => 'Starting',
+        LinearInstallPhase.waiting => 'Waiting',
+        LinearInstallPhase.installed => 'Installed',
+        LinearInstallPhase.failed => 'Failed',
+        LinearInstallPhase.cancelled => 'Stopped',
+        LinearInstallPhase.timedOut => 'Timed out',
+      },
+      view.message ?? 'Opening the browser…',
+      tone: switch (view.phase) {
+        LinearInstallPhase.failed => Tone.danger,
+        LinearInstallPhase.waiting => Tone.attention,
+        LinearInstallPhase.installed => Tone.success,
+        _ => null,
+      },
+    ),
+  );
 }
 
-class _InstallationTile extends StatelessWidget {
-  const _InstallationTile({
+class _InstallationCell extends StatelessWidget {
+  const _InstallationCell({
     required this.linear,
     required this.inst,
     required this.appId,
@@ -365,21 +497,30 @@ class _InstallationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = inst.credentialState;
     final needsReinstall =
-        inst.credentialState ==
+        state ==
         LinearInstallationCredentialState
             .LINEAR_INSTALLATION_CREDENTIAL_STATE_NEEDS_REINSTALL;
-    return ListTile(
-      title: Text(
-        inst.organizationName.isEmpty
-            ? inst.organizationId
-            : inst.organizationName,
-      ),
-      subtitle: Text(
-        needsReinstall
-            ? 'Needs reinstall${inst.lastCredentialError.isNotEmpty ? ': ${inst.lastCredentialError}' : ''}'
-            : inst.credentialState.name.replaceAll('_', ' '),
-      ),
+    final valid =
+        state ==
+        LinearInstallationCredentialState
+            .LINEAR_INSTALLATION_CREDENTIAL_STATE_VALID;
+    return Cell(
+      tone: needsReinstall
+          ? Tone.attention
+          : valid
+          ? Tone.success
+          : Tone.off,
+      title: inst.organizationName.isEmpty
+          ? inst.organizationId
+          : inst.organizationName,
+      subtitle: needsReinstall
+          ? 'Needs reinstall${inst.lastCredentialError.isNotEmpty ? ': ${inst.lastCredentialError}' : ''}'
+          : valid
+          ? 'Access valid'
+          : 'Access unknown',
+      subtitleLines: 5,
       trailing: linear.writing
           ? null
           : IconButton(
@@ -499,32 +640,27 @@ class _LinearEditorPageState extends State<LinearEditorPage> {
   @override
   Widget build(BuildContext context) {
     final linear = widget.client.linear;
-    final canManage = widget.client.canManageWorkspaceResources;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.creating ? 'Register Linear App' : 'Edit Linear App',
-        ),
-        actions: [
-          TextButton(
-            onPressed: !canManage || linear?.writing == true ? null : _save,
-            child: const Text('Save'),
+    return ListenableBuilder(
+      listenable: linear ?? ValueNotifier<int>(0),
+      builder: (context, _) => _LinearPage(
+        linear: linear,
+        title: widget.creating ? 'Register Linear App' : 'Edit Linear App',
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _fields(linear),
           ),
-        ],
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    );
+  }
+
+  List<Widget> _fields(LinearController? linear) {
+    final canManage = widget.client.canManageWorkspaceResources;
+    return [
+      FieldGroup(
         children: [
-          if (_validation != null)
-            Text(
-              _validation!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (linear?.writeError != null)
-            Text(
-              linear!.writeError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
           TextField(
             decoration: const InputDecoration(labelText: 'Display name'),
             onChanged: (v) => _draft.displayName = v,
@@ -536,7 +672,35 @@ class _LinearEditorPageState extends State<LinearEditorPage> {
             onChanged: (v) => _draft.clientId = v,
             controller: _clientCtrl,
           ),
+        ],
+      ),
+      if (widget.creating)
+        FieldGroup(
+          title: 'Secrets (write-only)',
+          children: [
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Client secret (write-only)',
+              ),
+              obscureText: true,
+              onChanged: (v) => _draft.clientSecret = v,
+              controller: _clientSecretCtrl,
+            ),
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Webhook secret (write-only)',
+              ),
+              obscureText: true,
+              onChanged: (v) => _draft.webhookSecret = v,
+              controller: _webhookSecretCtrl,
+            ),
+          ],
+        ),
+      FieldGroup(
+        title: 'Agent',
+        children: [
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _draft.agentId.isEmpty ? null : _draft.agentId,
             decoration: const InputDecoration(labelText: 'Routed Agent'),
             items: [
@@ -547,23 +711,8 @@ class _LinearEditorPageState extends State<LinearEditorPage> {
                 ? (v) => setState(() => _draft.agentId = v ?? '')
                 : null,
           ),
-          SwitchListTile(
-            title: const Text('Inbound enabled'),
-            value: _draft.inboundEnabled,
-            onChanged: canManage
-                ? (v) => setState(() => _draft.inboundEnabled = v)
-                : null,
-          ),
-          TextField(
-            decoration: const InputDecoration(
-              labelText: 'Allowed Linear user IDs (one per line, empty = all)',
-            ),
-            maxLines: 3,
-            onChanged: (v) =>
-                _draft.allowedUserIds = LinearAppDraft.parseAllowedUserIds(v),
-            controller: _allowCtrl,
-          ),
           DropdownButtonFormField<RunLimitMode>(
+            isExpanded: true,
             initialValue: _runMode,
             decoration: const InputDecoration(labelText: 'Max run time'),
             items: const [
@@ -590,27 +739,44 @@ class _LinearEditorPageState extends State<LinearEditorPage> {
               keyboardType: TextInputType.number,
               controller: _runSecondsCtrl,
             ),
-          if (widget.creating) ...[
-            TextField(
-              decoration: const InputDecoration(
-                labelText: 'Client secret (write-only)',
-              ),
-              obscureText: true,
-              onChanged: (v) => _draft.clientSecret = v,
-              controller: _clientSecretCtrl,
-            ),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: 'Webhook secret (write-only)',
-              ),
-              obscureText: true,
-              onChanged: (v) => _draft.webhookSecret = v,
-              controller: _webhookSecretCtrl,
-            ),
-          ],
         ],
       ),
-    );
+      CellGroup(
+        title: 'Inbound',
+        children: [
+          SwitchListTile(
+            title: const Text('Inbound enabled'),
+            value: _draft.inboundEnabled,
+            onChanged: canManage
+                ? (v) => setState(() => _draft.inboundEnabled = v)
+                : null,
+          ),
+        ],
+      ),
+      FieldGroup(
+        children: [
+          TextField(
+            decoration: const InputDecoration(
+              labelText: 'Allowed Linear user IDs',
+              helperText: 'One per line, empty = all.',
+            ),
+            maxLines: 3,
+            onChanged: (v) =>
+                _draft.allowedUserIds = LinearAppDraft.parseAllowedUserIds(v),
+            controller: _allowCtrl,
+          ),
+        ],
+      ),
+      if (_validation != null) ...[
+        const SizedBox(height: 8),
+        ErrorLine(_validation!),
+      ],
+      const SizedBox(height: 24),
+      FilledButton(
+        onPressed: !canManage || linear?.writing == true ? null : _save,
+        child: const Text('Save'),
+      ),
+    ];
   }
 }
 
@@ -632,30 +798,60 @@ class _LinearProcessingListPageState extends State<LinearProcessingListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final linear = widget.client.linear!;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Linear deliveries')),
-      body: ListView(
-        children: [
-          if (linear.recordsState == LinearLoad.loading)
-            const LinearProgressIndicator(semanticsLabel: 'Loading'),
-          for (final r in linear.records)
-            ListTile(
-              title: Text('${r.action} · ${r.status.name}'),
-              subtitle: Text(
-                r.issueIdentifier.isEmpty ? r.id : r.issueIdentifier,
-              ),
-              onTap: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => LinearProcessingDetailPage(
-                    client: widget.client,
-                    recordId: r.id,
-                  ),
-                ),
-              ),
-            ),
+    final linear = widget.client.linear;
+    if (linear == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: linear,
+      builder: (context, _) => _LinearPage(
+        linear: linear,
+        title: 'Linear deliveries',
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: linear.recordsState == LinearLoad.loading
+                ? null
+                : linear.loadRecords,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
+        child: RefreshIndicator(
+          onRefresh: linear.loadRecords,
+          child: PageList(
+            children: [
+              if (linear.recordsState == LinearLoad.loading)
+                const LoadingLine(),
+              if (linear.recordsError != null) ErrorLine(linear.recordsError!),
+              if (linear.recordsState == LinearLoad.ready &&
+                  linear.records.isEmpty)
+                const EmptyNote('No deliveries yet.'),
+              CellGroup(
+                children: [
+                  for (final r in linear.records)
+                    Cell(
+                      tone: linearProcessingStatusTone(r.status),
+                      title: r.issueIdentifier.isEmpty
+                          ? r.id
+                          : r.issueIdentifier,
+                      subtitle:
+                          '${r.action} · ${linearProcessingStatusLabel(r.status)}',
+                      value: r.hasCreatedAt()
+                          ? shortTime(r.createdAt.toDateTime())
+                          : null,
+                      onTap: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => LinearProcessingDetailPage(
+                            client: widget.client,
+                            recordId: r.id,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -683,53 +879,93 @@ class _LinearProcessingDetailPageState
     unawaited(widget.client.linear?.loadRecord(widget.recordId));
   }
 
+  Future<void> _resend(LinearController linear, String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Resend persisted reply?'),
+        content: const Text(
+          'Posts the saved reply again. The Agent is not run.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Resend'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await linear.resendReply(id);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final linear = widget.client.linear!;
-    final r = linear.selectedRecord;
+    final linear = widget.client.linear;
+    if (linear == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: linear,
+      builder: (context, _) {
+        // The controller may still hold what another page read.
+        final r = linear.selectedRecord?.id == widget.recordId
+            ? linear.selectedRecord
+            : null;
+        return _LinearPage(
+          linear: linear,
+          title: 'Delivery detail',
+          child: PageList(
+            children: r == null
+                ? [
+                    if (linear.recordsError case final error?)
+                      ErrorLine(error)
+                    else
+                      const LoadingLine(),
+                    TextButton(
+                      onPressed: () => linear.loadRecord(widget.recordId),
+                      child: const Text('Load delivery'),
+                    ),
+                  ]
+                : _detail(linear, r),
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _detail(LinearController linear, LinearProcessingRecord r) {
+    final tone = linearProcessingStatusTone(r.status);
     final canResend =
         widget.client.canManageWorkspaceResources &&
-        r?.status == LinearProcessingStatus.LINEAR_PROCESSING_STATUS_FAILED;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Delivery detail')),
-      body: r == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text('Status: ${r.status.name}'),
-                if (r.error.isNotEmpty) Text('Error: ${r.error}'),
-                if (r.output.isNotEmpty) SelectableText('Reply: ${r.output}'),
-                if (canResend)
-                  FilledButton(
-                    onPressed: linear.writing
-                        ? null
-                        : () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Resend persisted reply?'),
-                                content: const Text(
-                                  'Posts the saved reply again. The Agent is not run.',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx, false),
-                                    child: const Text('Cancel'),
-                                  ),
-                                  FilledButton(
-                                    onPressed: () => Navigator.pop(ctx, true),
-                                    child: const Text('Resend'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (ok == true) await linear.resendReply(r.id);
-                          },
-                    child: const Text('Resend reply'),
-                  ),
-              ],
+        r.status == LinearProcessingStatus.LINEAR_PROCESSING_STATUS_FAILED;
+    return [
+      DetailHeader(
+        title: r.issueIdentifier.isEmpty ? r.id : r.issueIdentifier,
+        status: linearProcessingStatusLabel(r.status),
+        tone: tone,
+      ),
+      if (canResend) ...[
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: linear.writing ? null : () => _resend(linear, r.id),
+          child: const Text('Resend reply'),
+        ),
+      ],
+      CellGroup(
+        children: [
+          if (r.error.isNotEmpty)
+            FactCell(
+              'Error',
+              r.error,
+              tone: tone == Tone.attention ? Tone.attention : Tone.danger,
             ),
-    );
+          if (r.output.isNotEmpty) FactCell('Reply', r.output),
+          FactCell('Action', r.action),
+          FactCell('Record ID', r.id, mono: true),
+        ],
+      ),
+    ];
   }
 }

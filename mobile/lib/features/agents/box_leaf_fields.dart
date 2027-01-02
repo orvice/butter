@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cells.dart';
+import '../../core/config_widgets.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import '../../gen/agents/v1/butterbox.pb.dart';
 import '../butterboxes/box_controller.dart';
@@ -127,21 +129,12 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
       final boxes = widget.boxes;
       final id = _boxId;
       final known = boxes.byId(id);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return FieldGroup(
+        title: _pi ? 'Pi configuration' : 'Cursor configuration',
+        note: _pi
+            ? 'Butter chooses where this Agent runs. Pi manages its tools and instructions on the box, from the working directory\'s AGENTS.md and .pi configuration, so none are set here.'
+            : 'Butter chooses where this Agent runs. Cursor reads its rules and tools on the box, from .cursor/rules and mcp.json, and the Cursor API key lives in the box\'s CURSOR_API_KEY, so none are set here.',
         children: [
-          const SizedBox(height: 12),
-          Text(
-            _pi ? 'Pi configuration' : 'Cursor configuration',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _pi
-                ? 'Butter chooses where this Agent runs. Pi manages its tools and instructions on the box, from the working directory\'s AGENTS.md and .pi configuration, so none are set here.'
-                : 'Butter chooses where this Agent runs. Cursor reads its rules and tools on the box, from .cursor/rules and mcp.json, and the Cursor API key lives in the box\'s CURSOR_API_KEY, so none are set here.',
-          ),
-          const SizedBox(height: 12),
           _boxPicker(boxes, id, known),
           _textField(
             'leaf-working-dir',
@@ -152,13 +145,10 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
             helper:
                 'Absolute, or relative to the box\'s sandbox root. Empty uses the box server\'s working directory.',
           ),
-          const SizedBox(height: 12),
           _loadModelsRow(boxes, id),
           if (_pi) ..._piFields(boxes, id) else ..._cursorFields(boxes, id),
-          const SizedBox(height: 12),
-          _runLimitFields(),
-          const SizedBox(height: 12),
-          const Text(_continuityNote),
+          ..._runLimitFields(),
+          const Note(_continuityNote),
         ],
       );
     },
@@ -170,21 +160,18 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
     TextEditingController controller,
     void Function(String) write, {
     String? helper,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: TextFormField(
-      key: Key(key),
-      controller: controller,
-      enabled: widget.enabled,
-      autocorrect: false,
-      enableSuggestions: false,
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helper,
-        helperMaxLines: 4,
-      ),
-      onChanged: (text) => _changed(() => write(text.trim())),
+  }) => TextFormField(
+    key: Key(key),
+    controller: controller,
+    enabled: widget.enabled,
+    autocorrect: false,
+    enableSuggestions: false,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: helper,
+      helperMaxLines: 4,
     ),
+    onChanged: (text) => _changed(() => write(text.trim())),
   );
 
   Widget _boxPicker(ButterBoxController boxes, String id, ButterBox? known) {
@@ -218,17 +205,13 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
               : null,
         ),
         if (boxes.listState == BoxLoad.loading)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text('Loading ButterBoxes…'),
-          ),
+          const Note('Loading ButterBoxes…'),
         if (boxes.listState == BoxLoad.failed)
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: ErrorLine(
                   boxes.listError ?? 'ButterBoxes could not be loaded.',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
               TextButton(
@@ -238,18 +221,14 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
             ],
           ),
         if (boxes.listState == BoxLoad.ready && boxes.boxes.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'No ButterBoxes are registered in this Workspace. Register one first.',
-            ),
+          const Note(
+            'No ButterBoxes are registered in this Workspace. Register one first.',
+            tone: Tone.attention,
           ),
         if (unknownCurrent && boxes.listState == BoxLoad.ready)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'The ButterBox this Agent points at is not in this Workspace. Choose another to repoint it, or leave it unchanged.',
-            ),
+          const Note(
+            'The ButterBox this Agent points at is not in this Workspace. Choose another to repoint it, or leave it unchanged.',
+            tone: Tone.attention,
           ),
       ],
     );
@@ -280,7 +259,7 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
         if (loading)
           Semantics(
             liveRegion: true,
-            child: Text(
+            child: Note(
               _pi
                   ? 'Asking the box for its models…'
                   : 'Asking the box for its Cursor models. This can take up to a minute…',
@@ -289,14 +268,19 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
         if (catalog?.state == BoxLoad.failed)
           Semantics(
             liveRegion: true,
-            child: Text(
-              catalog!.error ?? 'The model catalog could not be loaded.',
-              key: const Key('leaf-catalog-error'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                catalog!.error ?? 'The model catalog could not be loaded.',
+                key: const Key('leaf-catalog-error'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: toneColor(context, Tone.danger),
+                ),
+              ),
             ),
           ),
         if (catalog?.state == BoxLoad.ready && catalog!.models.isEmpty)
-          const Text('The box reported no models. Enter one by hand.'),
+          const Note('The box reported no models. Enter one by hand.'),
       ],
     );
   }
@@ -386,7 +370,7 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
             : null,
       ),
       if (selected != null && !selected.reasoning && level.isNotEmpty)
-        const Text(
+        const Note(
           'This model does not report reasoning support, so the thinking level may have no effect.',
         ),
     ];
@@ -459,60 +443,50 @@ class _BoxLeafFieldsState extends State<BoxLeafFields> {
     ];
   }
 
-  Widget _runLimitFields() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      DropdownButtonFormField<RunLimitMode>(
-        key: ValueKey('leaf-run-limit-${_limit.name}'),
-        initialValue: _limit,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Maximum run time'),
-        items: const [
-          DropdownMenuItem(
-            value: RunLimitMode.serverDefault,
-            child: Text('Server default (1800 seconds)'),
-          ),
-          DropdownMenuItem(
-            value: RunLimitMode.unlimited,
-            child: Text('Unlimited'),
-          ),
-          DropdownMenuItem(
-            value: RunLimitMode.seconds,
-            child: Text('Set seconds'),
-          ),
-        ],
-        onChanged: widget.enabled
-            ? (v) {
-                if (v == null) return;
-                _changed(() {
-                  _limit = v;
-                  _applyLimit();
-                });
-              }
-            : null,
-      ),
-      const Padding(
-        padding: EdgeInsets.only(top: 4),
-        child: Text(
-          'A turn that runs longer is aborted on the box. Unlimited removes the bound, so a runaway run can hold a session and a process slot on the box.',
+  List<Widget> _runLimitFields() => [
+    DropdownButtonFormField<RunLimitMode>(
+      key: ValueKey('leaf-run-limit-${_limit.name}'),
+      initialValue: _limit,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Maximum run time'),
+      items: const [
+        DropdownMenuItem(
+          value: RunLimitMode.serverDefault,
+          child: Text('Server default (1800 seconds)'),
         ),
-      ),
-      if (_limit == RunLimitMode.seconds) _textFieldWithValidator(),
-    ],
-  );
-
-  Widget _textFieldWithValidator() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: TextFormField(
-      key: const Key('leaf-run-seconds'),
-      controller: _seconds,
-      enabled: widget.enabled,
-      keyboardType: TextInputType.number,
-      decoration: const InputDecoration(
-        labelText: 'Maximum run time (seconds)',
-      ),
-      validator: validateRunSeconds,
-      onChanged: (_) => _changed(_applyLimit),
+        DropdownMenuItem(
+          value: RunLimitMode.unlimited,
+          child: Text('Unlimited'),
+        ),
+        DropdownMenuItem(
+          value: RunLimitMode.seconds,
+          child: Text('Set seconds'),
+        ),
+      ],
+      onChanged: widget.enabled
+          ? (v) {
+              if (v == null) return;
+              _changed(() {
+                _limit = v;
+                _applyLimit();
+              });
+            }
+          : null,
     ),
-  );
+    const Note(
+      'A turn that runs longer is aborted on the box. Unlimited removes the bound, so a runaway run can hold a session and a process slot on the box.',
+    ),
+    if (_limit == RunLimitMode.seconds)
+      TextFormField(
+        key: const Key('leaf-run-seconds'),
+        controller: _seconds,
+        enabled: widget.enabled,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Maximum run time (seconds)',
+        ),
+        validator: validateRunSeconds,
+        onChanged: (_) => _changed(_applyLimit),
+      ),
+  ];
 }

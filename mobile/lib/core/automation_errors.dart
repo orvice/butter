@@ -1,5 +1,6 @@
 import 'package:connectrpc/connect.dart';
 
+import 'cells.dart';
 import '../gen/agents/v1/automation.pb.dart';
 import 'quota_errors.dart';
 
@@ -86,6 +87,14 @@ bool automationWriteOutcomeUnknown(Object failure) =>
       Code.unknown,
       Code.internal,
     ].contains(failure.code);
+
+Tone automationRunTone(AutomationRunStatus s) => switch (s) {
+  AutomationRunStatus.AUTOMATION_RUN_STATUS_RUNNING => Tone.running,
+  AutomationRunStatus.AUTOMATION_RUN_STATUS_SUCCEEDED => Tone.success,
+  AutomationRunStatus.AUTOMATION_RUN_STATUS_FAILED => Tone.danger,
+  AutomationRunStatus.AUTOMATION_RUN_STATUS_WAITING_INPUT => Tone.attention,
+  _ => Tone.off,
+};
 
 String automationRunStatusLabel(AutomationRunStatus s) => switch (s) {
   AutomationRunStatus.AUTOMATION_RUN_STATUS_RUNNING => 'Running',

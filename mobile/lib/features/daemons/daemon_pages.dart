@@ -1,9 +1,11 @@
 import 'dart:async';
+import '../../core/app_theme.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/client_context.dart';
+import '../../core/cells.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
 import '../../core/daemon_errors.dart';
@@ -49,16 +51,17 @@ String workerSummary(DaemonStatus? w) {
   return parts.join(' · ');
 }
 
-Widget _loadError(BuildContext context, String? text, Key key) => text == null
-    ? const SizedBox.shrink()
-    : Semantics(
-        liveRegion: true,
-        child: Text(
-          text,
-          key: key,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      );
+Tone workerTone(DaemonStatus? w) => w == null
+    ? Tone.off
+    : w.activeTasks > 0
+    ? Tone.running
+    : Tone.success;
+
+/// The `key=value` pairs of [labels], by key.
+String _labelLine(Map<String, String> labels, String Function(String) text) =>
+    (labels.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
+        .map((e) => '${text(e.key)}=${text(e.value)}')
+        .join(', ');
 
 // ---------------------------------------------------------------- runtimes
 
@@ -70,111 +73,112 @@ class DaemonRuntimeListPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = client.daemons;
     if (d == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: d,
-      title: 'Daemon execution',
-      child: ListenableBuilder(
-        listenable: d,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${client.workspace?.name ?? 'Workspace'} · Daemon runtimes',
-              style: Theme.of(context).textTheme.headlineSmall,
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) {
+        final read = d.onlineState == ConfigLoad.ready;
+        return ConfigScaffold(
+          controller: d,
+          title: 'Daemon execution',
+          actions: [
+            IconButton(
+              key: const Key('refresh-daemons'),
+              tooltip: 'Refresh',
+              onPressed: d.listState == ConfigLoad.loading
+                  ? null
+                  : () {
+                      unawaited(d.load());
+                      unawaited(d.loadOnline());
+                    },
+              icon: const Icon(Icons.refresh),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'A daemon runtime is a place a worker connects to run agent tasks. The worker runs on your own machine, never on this phone. Create a runtime, mint a worker token for it, start the worker with that token, then bind a Remote Agent to the runtime.',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
+          ],
+          child: RefreshIndicator(
+            onRefresh: () => Future.wait([d.load(), d.loadOnline()]),
+            child: PageList(
               children: [
-                FilledButton.icon(
-                  key: const Key('add-daemon'),
-                  onPressed: d.writing
-                      ? null
-                      : () => openManagementPage(
+                const Note(
+                  'A daemon runtime is a place a worker connects to run agent tasks. The worker runs on your own machine, never on this phone. Create a runtime, mint a worker token for it, start the worker with that token, then bind a Remote Agent to the runtime.',
+                ),
+                CellGroup(
+                  children: [
+                    Cell(
+                      key: const Key('add-daemon'),
+                      icon: Icons.add,
+                      title: 'Add runtime',
+                      enabled: !d.writing,
+                      onTap: d.writing
+                          ? null
+                          : () => openManagementPage(
+                              context,
+                              client,
+                              DaemonFormPage(client: client),
+                            ),
+                    ),
+                    Cell(
+                      key: const Key('open-daemon-tasks'),
+                      icon: Icons.list_alt,
+                      title: 'Tasks',
+                      onTap: () => openManagementPage(
+                        context,
+                        client,
+                        DaemonTasksPage(client: client),
+                      ),
+                    ),
+                    Cell(
+                      key: const Key('open-daemon-diagnostics'),
+                      icon: Icons.monitor_heart_outlined,
+                      title: 'Diagnostics',
+                      onTap: () => openManagementPage(
+                        context,
+                        client,
+                        BridgeDiagnosticsPage(client: client),
+                      ),
+                    ),
+                  ],
+                ),
+                if (d.listState == ConfigLoad.loading) const LoadingLine(),
+                if (d.listError != null)
+                  ErrorLine(d.listError!, key: const Key('daemon-list-error')),
+                if (d.onlineError != null)
+                  ErrorLine(
+                    d.onlineError!,
+                    key: const Key('daemon-online-error'),
+                  ),
+                if (d.listState == ConfigLoad.ready && d.items.isEmpty)
+                  const EmptyNote(
+                    'No daemon runtimes yet',
+                    text: 'Add one to connect a worker.',
+                  ),
+                CellGroup(
+                  title: 'Runtimes',
+                  children: [
+                    for (final r in d.items)
+                      Cell(
+                        key: Key('daemon-${r.id}'),
+                        tone: read ? workerTone(d.workerOf(r.id)) : Tone.off,
+                        title: r.name.isEmpty ? r.id : r.name,
+                        subtitle: [
+                          if (read)
+                            workerSummary(d.workerOf(r.id))
+                          else
+                            'Worker status not read',
+                          r.id,
+                        ].join('\n'),
+                        subtitleLines: 12,
+                        onTap: () => openManagementPage(
                           context,
                           client,
-                          DaemonFormPage(client: client),
+                          DaemonRuntimeDetailPage(client: client, id: r.id),
                         ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add runtime'),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('open-daemon-tasks'),
-                  onPressed: () => openManagementPage(
-                    context,
-                    client,
-                    DaemonTasksPage(client: client),
-                  ),
-                  icon: const Icon(Icons.list_alt),
-                  label: const Text('Tasks'),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('open-daemon-diagnostics'),
-                  onPressed: () => openManagementPage(
-                    context,
-                    client,
-                    BridgeDiagnosticsPage(client: client),
-                  ),
-                  icon: const Icon(Icons.monitor_heart_outlined),
-                  label: const Text('Diagnostics'),
-                ),
-                TextButton.icon(
-                  key: const Key('refresh-daemons'),
-                  onPressed: d.listState == ConfigLoad.loading
-                      ? null
-                      : () {
-                          unawaited(d.load());
-                          unawaited(d.loadOnline());
-                        },
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Refresh'),
+                      ),
+                  ],
                 ),
               ],
             ),
-            if (d.listState == ConfigLoad.loading)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            _loadError(context, d.listError, const Key('daemon-list-error')),
-            _loadError(
-              context,
-              d.onlineError,
-              const Key('daemon-online-error'),
-            ),
-            if (d.listState == ConfigLoad.ready && d.items.isEmpty) ...[
-              const SizedBox(height: 24),
-              Text(
-                'No daemon runtimes yet',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Text('Add one to connect a worker.'),
-            ],
-            for (final r in d.items)
-              ListTile(
-                key: Key('daemon-${r.id}'),
-                isThreeLine: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(r.name.isEmpty ? r.id : r.name),
-                subtitle: Text(
-                  [
-                    r.id,
-                    if (d.onlineState == ConfigLoad.ready)
-                      workerSummary(d.workerOf(r.id))
-                    else
-                      'Worker status not read',
-                  ].join('\n'),
-                ),
-                onTap: () => openManagementPage(
-                  context,
-                  client,
-                  DaemonRuntimeDetailPage(client: client, id: r.id),
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -257,182 +261,184 @@ class _DaemonRuntimeDetailPageState extends State<DaemonRuntimeDetailPage> {
   Widget build(BuildContext context) {
     final d = widget.client.daemons;
     if (d == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: d,
-      title: 'Daemon runtime',
-      child: ListenableBuilder(
-        listenable: d,
-        builder: (context, _) {
-          final r = d.item?.id == widget.id ? d.item : null;
-          if (r == null) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (d.itemState == ConfigLoad.loading)
-                  const LinearProgressIndicator(semanticsLabel: 'Loading'),
-                _loadError(
-                  context,
-                  d.itemError,
-                  const Key('daemon-detail-error'),
-                ),
-                TextButton(
-                  onPressed: d.itemState == ConfigLoad.loading
-                      ? null
-                      : () => d.loadItem(widget.id),
-                  child: const Text('Load runtime'),
-                ),
-              ],
-            );
-          }
-          final worker = d.workerOf(r.id);
-          final busy = d.writing;
-          final tokens = d.tokensOf(r.id);
-          // Another screen on top of this one would cover the secret, so
-          // nothing that opens one is offered while it is shown.
-          final showingSecret = d.minted?.runtimeId == r.id;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (d.minted?.runtimeId == r.id)
-                _SecretPanel(controller: d, minted: d.minted!),
-              SelectableText(
-                r.name.isEmpty ? r.id : r.name,
-                style: Theme.of(context).textTheme.headlineSmall,
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) {
+        final r = d.item?.id == widget.id ? d.item : null;
+        final loading = d.itemState == ConfigLoad.loading;
+        return ConfigScaffold(
+          controller: d,
+          title: 'Daemon runtime',
+          actions: [
+            if (r != null)
+              IconButton(
+                key: const Key('refresh-daemon-item'),
+                tooltip: 'Refresh',
+                onPressed: loading
+                    ? null
+                    : () {
+                        unawaited(d.loadItem(r.id));
+                        unawaited(d.loadOnline());
+                        unawaited(d.loadTokens());
+                      },
+                icon: const Icon(Icons.refresh),
               ),
-              SelectableText('ID: ${r.id}'),
-              if (r.description.isNotEmpty) SelectableText(r.description),
-              if (r.labels.isNotEmpty)
-                Text(
-                  'Labels: ${(r.labels.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => '${e.key}=${e.value}').join(', ')}',
-                ),
-              const SizedBox(height: 12),
-              Text('Worker', style: Theme.of(context).textTheme.titleMedium),
-              if (d.onlineState == ConfigLoad.loading && d.online.isEmpty)
-                const LinearProgressIndicator(semanticsLabel: 'Loading'),
-              _loadError(
-                context,
-                d.onlineError,
-                const Key('daemon-online-error'),
+          ],
+          child: r == null
+              ? PageList(
+                  children: [
+                    if (loading) const LoadingLine(),
+                    if (d.itemError != null)
+                      ErrorLine(
+                        d.itemError!,
+                        key: const Key('daemon-detail-error'),
+                      ),
+                    TextButton(
+                      onPressed: loading ? null : () => d.loadItem(widget.id),
+                      child: const Text('Load runtime'),
+                    ),
+                  ],
+                )
+              : _detail(context, d, r),
+        );
+      },
+    );
+  }
+
+  Widget _detail(BuildContext context, DaemonController d, DaemonRuntime r) {
+    final read = d.onlineState == ConfigLoad.ready;
+    final worker = d.workerOf(r.id);
+    final busy = d.writing;
+    final tokens = d.tokensOf(r.id);
+    // Another screen on top of this one would cover the secret, so nothing
+    // that opens one is offered while it is shown.
+    final showingSecret = d.minted?.runtimeId == r.id;
+    final editable = !busy && !showingSecret;
+    final deletable = editable && !d.unconfirmed;
+    return PageList(
+      children: [
+        if (showingSecret) _SecretPanel(controller: d, minted: d.minted!),
+        DetailHeader(
+          title: r.name.isEmpty ? r.id : r.name,
+          subtitle: r.description,
+          status: read ? workerSummary(worker) : 'Worker status not read',
+          statusKey: const Key('daemon-worker-summary'),
+          tone: read ? workerTone(worker) : Tone.off,
+        ),
+        if (d.onlineState == ConfigLoad.loading && d.online.isEmpty)
+          const LoadingLine(),
+        if (d.onlineError != null)
+          ErrorLine(d.onlineError!, key: const Key('daemon-online-error')),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          key: const Key('mint-token'),
+          onPressed: busy || d.unconfirmed || d.minted != null
+              ? null
+              : () => _mint(d, r),
+          icon: const Icon(Icons.vpn_key_outlined),
+          label: const Text('Create worker token'),
+        ),
+        const SectionTitle('Worker tokens'),
+        const Note(
+          'A worker token only lets a worker connect to this runtime. It is not an API token for you.',
+        ),
+        if (d.tokenState == ConfigLoad.loading) const LoadingLine(),
+        if (d.tokenError != null)
+          ErrorLine(d.tokenError!, key: const Key('daemon-token-error')),
+        if (d.tokenState == ConfigLoad.ready && tokens.isEmpty)
+          const Note('No worker token for this runtime.'),
+        CellGroup(
+          children: [
+            for (final t in tokens)
+              Cell(
+                key: Key('token-${t.id}'),
+                title: '${t.prefix}… · ${t.name}',
+                subtitle: _tokenLine(t),
+                subtitleLines: 20,
+                trailing: t.revoked
+                    ? null
+                    : TextButton(
+                        key: Key('revoke-${t.id}'),
+                        onPressed: busy ? null : () => _revoke(d, t),
+                        child: const Text('Revoke'),
+                      ),
               ),
-              Text(
-                d.onlineState == ConfigLoad.ready
-                    ? workerSummary(worker)
-                    : 'Worker status not read',
-                key: const Key('daemon-worker-summary'),
-              ),
-              if (worker != null) ..._workerDetails(worker),
-              const SizedBox(height: 12),
-              Text(
-                'Worker tokens',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Text(
-                'A worker token only lets a worker connect to this runtime. It is not an API token for you.',
-              ),
-              if (d.tokenState == ConfigLoad.loading)
-                const LinearProgressIndicator(semanticsLabel: 'Loading'),
-              _loadError(
-                context,
-                d.tokenError,
-                const Key('daemon-token-error'),
-              ),
-              if (d.tokenState == ConfigLoad.ready && tokens.isEmpty)
-                const Text('No worker token for this runtime.'),
-              for (final t in tokens)
-                ListTile(
-                  key: Key('token-${t.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('${t.prefix}… · ${t.name}'),
-                  subtitle: Text(_tokenLine(t)),
-                  trailing: t.revoked
-                      ? null
-                      : TextButton(
-                          key: Key('revoke-${t.id}'),
-                          onPressed: busy ? null : () => _revoke(d, t),
-                          child: const Text('Revoke'),
-                        ),
-                ),
-              const SizedBox(height: 12),
-              if (showingSecret)
-                const Text(
-                  'Save the secret above before editing or deleting this runtime.',
-                  key: Key('secret-blocks-navigation'),
-                ),
-              Wrap(
-                spacing: 12,
-                children: [
-                  FilledButton.icon(
-                    key: const Key('mint-token'),
-                    onPressed: busy || d.unconfirmed || d.minted != null
-                        ? null
-                        : () => _mint(d, r),
-                    icon: const Icon(Icons.vpn_key_outlined),
-                    label: const Text('Create worker token'),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('edit-daemon'),
-                    onPressed: busy || showingSecret
-                        ? null
-                        : () => openManagementPage(
-                            context,
-                            widget.client,
-                            DaemonFormPage(client: widget.client, base: r),
-                          ),
-                    icon: const Icon(Icons.edit),
-                    label: const Text('Edit'),
-                  ),
-                  TextButton.icon(
-                    key: const Key('refresh-daemon-item'),
-                    onPressed: d.itemState == ConfigLoad.loading
-                        ? null
-                        : () {
-                            unawaited(d.loadItem(r.id));
-                            unawaited(d.loadOnline());
-                            unawaited(d.loadTokens());
-                          },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                  TextButton.icon(
-                    key: const Key('delete-daemon'),
-                    onPressed: busy || d.unconfirmed || showingSecret
-                        ? null
-                        : () => _delete(d, r),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete'),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+          ],
+        ),
+        CellGroup(
+          title: 'Runtime',
+          children: [
+            FactCell('ID', r.id, mono: true),
+            if (r.labels.isNotEmpty)
+              FactCell('Labels', _labelLine(r.labels, (v) => v)),
+          ],
+        ),
+        if (worker != null)
+          CellGroup(title: 'Worker', children: _workerDetails(worker)),
+        if (showingSecret)
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Note(
+              'Save the secret above before editing or deleting this runtime.',
+              key: Key('secret-blocks-navigation'),
+              tone: Tone.attention,
+            ),
+          ),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('edit-daemon'),
+              icon: Icons.edit,
+              title: 'Edit',
+              enabled: editable,
+              onTap: editable
+                  ? () => openManagementPage(
+                      context,
+                      widget.client,
+                      DaemonFormPage(client: widget.client, base: r),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+        CellGroup(
+          children: [
+            Cell(
+              key: const Key('delete-daemon'),
+              icon: Icons.delete_outline,
+              title: 'Delete',
+              danger: true,
+              enabled: deletable,
+              onTap: deletable ? () => _delete(d, r) : null,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
   List<Widget> _workerDetails(DaemonStatus w) => [
-    if (workerText(w.version).isNotEmpty || workerText(w.os).isNotEmpty)
-      Text(
-        [
-          if (workerText(w.version).isNotEmpty)
-            'Version ${workerText(w.version)}',
-          if (workerText(w.os).isNotEmpty) workerText(w.os),
-        ].join(' · '),
-      ),
+    if (workerText(w.version).isNotEmpty)
+      FactCell('Version', workerText(w.version)),
+    if (workerText(w.os).isNotEmpty)
+      FactCell('Operating system', workerText(w.os)),
     if (w.executors.isNotEmpty)
-      Text(
-        'Executors on the worker: ${w.executors.map(workerText).join(', ')}',
+      FactCell(
+        'Executors on the worker',
+        w.executors.map(workerText).join(', '),
         key: const Key('daemon-executors'),
       ),
     if (w.acpRuntimes.isNotEmpty)
-      Text(
-        'ACP runtimes it supports: ${w.acpRuntimes.map(workerText).join(', ')}',
+      FactCell(
+        'ACP runtimes it supports',
+        w.acpRuntimes.map(workerText).join(', '),
       ),
     if (w.hasConnectedAt())
-      Text('Connected since ${w.connectedAt.toDateTime().toLocal()}'),
+      FactCell('Connected since', '${w.connectedAt.toDateTime().toLocal()}'),
     if (w.labels.isNotEmpty)
-      Text(
-        'Worker labels: ${(w.labels.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => '${workerText(e.key, max: 40)}=${workerText(e.value, max: 40)}').join(', ')}',
+      FactCell(
+        'Worker labels',
+        _labelLine(w.labels, (v) => workerText(v, max: 40)),
       ),
   ];
 
@@ -538,6 +544,7 @@ class _MintDialogState extends State<_MintDialog> {
           Text(
             'This creates one token that lets a worker connect to "${widget.runtime.id}" and nothing else. Its secret is shown once. It is separate from your personal API tokens.',
           ),
+          const SizedBox(height: 16),
           TextField(
             key: const Key('mint-name'),
             controller: _name,
@@ -546,6 +553,7 @@ class _MintDialogState extends State<_MintDialog> {
               errorText: _nameError,
             ),
           ),
+          const SizedBox(height: 12),
           TextField(
             key: const Key('mint-expiry-hours'),
             controller: _hours,
@@ -580,31 +588,35 @@ class _SecretPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secret = minted.secret;
+    final text = Theme.of(context).textTheme;
     return Card(
       key: const Key('minted-secret-panel'),
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text('Worker token created', style: text.heading),
+            const SizedBox(height: 4),
             Text(
-              'Worker token created',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const Text(
               'Copy this secret now and give it to the worker. It is shown only once and cannot be shown again; leaving this screen or the app discards it.',
+              style: text.bodyMedium,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             if (secret != null)
               SelectableText(
                 secret,
                 key: const Key('minted-secret'),
-                style: const TextStyle(fontFamily: 'monospace'),
+                style: text.bodyMedium?.copyWith(
+                  fontFamily: 'monospace',
+                  fontFamilyFallback: const ['Menlo', 'Courier'],
+                ),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 12,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   key: const Key('copy-secret'),
@@ -621,8 +633,12 @@ class _SecretPanel extends StatelessWidget {
                 ),
               ],
             ),
-            const Text(
+            const SizedBox(height: 8),
+            Text(
               'Copying puts the secret on the clipboard, which other apps may read until you copy something else.',
+              style: text.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -667,56 +683,61 @@ class _DaemonFormPageState extends State<DaemonFormPage> {
     if (Navigator.canPop(context)) Navigator.pop(context);
   }
 
-  List<Widget> _labelEditor(bool locked) {
+  Widget _labelEditor(bool locked) {
     final rows = _draft.labels;
-    return [
-      const SizedBox(height: 16),
-      Text('Labels', style: Theme.of(context).textTheme.titleSmall),
-      const Text('Optional key and value pairs that describe the runtime.'),
-      for (var i = 0; i < rows.length; i++)
-        Row(
-          key: ObjectKey(rows[i]),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TextFormField(
-                key: Key('label-key-$i'),
-                initialValue: rows[i].key,
-                enabled: !locked,
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Key'),
-                onChanged: (v) => setState(() => rows[i].key = v),
+    return FieldGroup(
+      title: 'Labels',
+      note: 'Optional key and value pairs that describe the runtime.',
+      children: [
+        for (var i = 0; i < rows.length; i++)
+          Row(
+            key: ObjectKey(rows[i]),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: Key('label-key-$i'),
+                  initialValue: rows[i].key,
+                  enabled: !locked,
+                  autocorrect: false,
+                  decoration: const InputDecoration(labelText: 'Key'),
+                  onChanged: (v) => setState(() => rows[i].key = v),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextFormField(
-                key: Key('label-value-$i'),
-                initialValue: rows[i].value,
-                enabled: !locked,
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Value'),
-                onChanged: (v) => setState(() => rows[i].value = v),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextFormField(
+                  key: Key('label-value-$i'),
+                  initialValue: rows[i].value,
+                  enabled: !locked,
+                  autocorrect: false,
+                  decoration: const InputDecoration(labelText: 'Value'),
+                  onChanged: (v) => setState(() => rows[i].value = v),
+                ),
               ),
-            ),
-            IconButton(
-              key: Key('remove-label-$i'),
-              tooltip: 'Remove label',
-              onPressed: locked ? null : () => setState(() => rows.removeAt(i)),
-              icon: const Icon(Icons.close),
-            ),
-          ],
+              IconButton(
+                key: Key('remove-label-$i'),
+                tooltip: 'Remove label',
+                onPressed: locked
+                    ? null
+                    : () => setState(() => rows.removeAt(i)),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('add-label'),
+            onPressed: locked
+                ? null
+                : () => setState(() => rows.add(LabelRow())),
+            icon: const Icon(Icons.add),
+            label: const Text('Add label'),
+          ),
         ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          key: const Key('add-label'),
-          onPressed: locked ? null : () => setState(() => rows.add(LabelRow())),
-          icon: const Icon(Icons.add),
-          label: const Text('Add label'),
-        ),
-      ),
-    ];
+      ],
+    );
   }
 
   @override
@@ -739,51 +760,58 @@ class _DaemonFormPageState extends State<DaemonFormPage> {
             child: Form(
               key: _form,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (draft.isCreate)
-                      TextFormField(
-                        key: const Key('daemon-id'),
-                        initialValue: draft.id,
-                        enabled: !locked,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'ID',
-                          helperText:
-                              'Remote Agents and worker tokens refer to it by this ID. It cannot be changed later.',
-                          helperMaxLines: 2,
-                        ),
-                        validator: (_) => draft.validateId(),
-                        onChanged: (v) => setState(() => draft.id = v),
-                      )
-                    else
-                      SelectableText('ID: ${draft.id}'),
-                    TextFormField(
-                      key: const Key('daemon-name'),
-                      initialValue: draft.name,
-                      enabled: !locked,
-                      decoration: const InputDecoration(labelText: 'Name'),
-                      validator: (_) => draft.validateName(),
-                      onChanged: (v) => setState(() => draft.name = v),
-                    ),
-                    TextFormField(
-                      key: const Key('daemon-description'),
-                      initialValue: draft.description,
-                      enabled: !locked,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Description (optional)',
+                    if (!draft.isCreate)
+                      CellGroup(
+                        children: [FactCell('ID', draft.id, mono: true)],
                       ),
-                      onChanged: (v) => setState(() => draft.description = v),
+                    FieldGroup(
+                      children: [
+                        if (draft.isCreate)
+                          TextFormField(
+                            key: const Key('daemon-id'),
+                            initialValue: draft.id,
+                            enabled: !locked,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'ID',
+                              helperText:
+                                  'Remote Agents and worker tokens refer to it by this ID. It cannot be changed later.',
+                              helperMaxLines: 2,
+                            ),
+                            validator: (_) => draft.validateId(),
+                            onChanged: (v) => setState(() => draft.id = v),
+                          ),
+                        TextFormField(
+                          key: const Key('daemon-name'),
+                          initialValue: draft.name,
+                          enabled: !locked,
+                          decoration: const InputDecoration(labelText: 'Name'),
+                          validator: (_) => draft.validateName(),
+                          onChanged: (v) => setState(() => draft.name = v),
+                        ),
+                        TextFormField(
+                          key: const Key('daemon-description'),
+                          initialValue: draft.description,
+                          enabled: !locked,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'Description (optional)',
+                          ),
+                          onChanged: (v) =>
+                              setState(() => draft.description = v),
+                        ),
+                      ],
                     ),
-                    ..._labelEditor(locked),
+                    _labelEditor(locked),
                     if (_problem != null) ...[
                       const SizedBox(height: 8),
                       ErrorLine(_problem!),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     FilledButton(
                       key: const Key('save-daemon'),
                       onPressed: locked || d.unconfirmed
@@ -792,7 +820,7 @@ class _DaemonFormPageState extends State<DaemonFormPage> {
                       child: Text(_saved ? 'Saved' : 'Save runtime'),
                     ),
                     if (d.unconfirmed)
-                      const Text(
+                      const Note(
                         'Leave this form and refresh to reconcile the outcome before saving again.',
                       ),
                   ],
@@ -860,74 +888,70 @@ class _DaemonTasksPageState extends State<DaemonTasksPage> {
   Widget build(BuildContext context) {
     final d = widget.client.daemons;
     if (d == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: d,
-      title: 'Daemon tasks',
-      child: ListenableBuilder(
-        listenable: d,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'Tasks in flight',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const Text(
-              'Only tasks running now are listed. When a task finishes it leaves the list; the server does not keep or report how it ended.',
-            ),
-            if (d.tasksReadAt != null)
-              Text(
-                'Read at ${_clock(d.tasksReadAt!)}. Elapsed times are as of that read.',
-                key: const Key('tasks-read-at'),
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) => ConfigScaffold(
+        controller: d,
+        title: 'Daemon tasks',
+        actions: [
+          IconButton(
+            key: const Key('refresh-tasks'),
+            tooltip: 'Refresh',
+            onPressed: d.taskState == ConfigLoad.loading ? null : d.loadTasks,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: RefreshIndicator(
+          onRefresh: d.loadTasks,
+          child: PageList(
+            children: [
+              const Note(
+                'Only tasks running now are listed. When a task finishes it leaves the list; the server does not keep or report how it ended.',
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('refresh-tasks'),
-                onPressed: d.taskState == ConfigLoad.loading
-                    ? null
-                    : d.loadTasks,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Refresh'),
-              ),
-            ),
-            if (d.taskState == ConfigLoad.loading && d.tasksReadAt == null)
-              const LinearProgressIndicator(semanticsLabel: 'Loading'),
-            if (d.taskError != null)
-              _loadError(
-                context,
-                d.tasksReadAt == null
-                    ? d.taskError
-                    : '${d.taskError} Showing the list from ${_clock(d.tasksReadAt!)}, which may be out of date.',
-                const Key('daemon-task-error'),
-              ),
-            if (d.taskState == ConfigLoad.ready &&
-                d.tasks.isEmpty &&
-                d.taskError == null)
-              const Text('No tasks in flight.'),
-            for (final t in d.tasks) _TaskTile(client: widget.client, task: t),
-            if (d.ended.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(
-                'Left the list',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Text(
-                'These stopped being in flight while this page was open. Whether they finished, failed or were cancelled is not reported.',
-              ),
-              for (final e in d.ended)
-                ListTile(
-                  key: Key('ended-${e.task.taskId}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(_taskTitle(e.task)),
-                  subtitle: Text(
-                    e.cancelDelivered
-                        ? 'A cancel was delivered before it left. Outcome not reported.'
-                        : 'Outcome not reported.',
-                  ),
+              if (d.tasksReadAt != null)
+                Note(
+                  'Read at ${_clock(d.tasksReadAt!)}. Elapsed times are as of that read.',
+                  key: const Key('tasks-read-at'),
                 ),
+              if (d.taskState == ConfigLoad.loading && d.tasksReadAt == null)
+                const LoadingLine(),
+              if (d.taskError != null)
+                ErrorLine(
+                  d.tasksReadAt == null
+                      ? d.taskError!
+                      : '${d.taskError} Showing the list from ${_clock(d.tasksReadAt!)}, which may be out of date.',
+                  key: const Key('daemon-task-error'),
+                ),
+              if (d.taskState == ConfigLoad.ready &&
+                  d.tasks.isEmpty &&
+                  d.taskError == null)
+                const EmptyNote('No tasks in flight.'),
+              CellGroup(
+                title: 'Tasks in flight',
+                children: [
+                  for (final t in d.tasks)
+                    _TaskTile(client: widget.client, task: t),
+                ],
+              ),
+              CellGroup(
+                title: 'Left the list',
+                footer:
+                    'These stopped being in flight while this page was open. Whether they finished, failed or were cancelled is not reported.',
+                children: [
+                  for (final e in d.ended)
+                    Cell(
+                      key: Key('ended-${e.task.taskId}'),
+                      tone: Tone.off,
+                      title: _taskTitle(e.task),
+                      subtitle: e.cancelDelivered
+                          ? 'A cancel was delivered before it left. Outcome not reported.'
+                          : 'Outcome not reported.',
+                      subtitleLines: 10,
+                    ),
+                ],
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -956,55 +980,80 @@ class _TaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = client.daemons!;
     final cancel = d.cancels[task.taskId];
-    return Card(
-      key: Key('task-${task.taskId}'),
-      child: ListTile(
-        isThreeLine: true,
-        title: Text(_taskTitle(task)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              [
-                if (workerText(task.currentStep).isNotEmpty)
-                  workerText(task.currentStep)
-                else
-                  'No step reported',
-                taskProgressLabel(task),
-                elapsedLabel(task.elapsed.seconds.toInt()),
-              ].join(' · '),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Cell(
+          key: Key('task-${task.taskId}'),
+          tone: Tone.running,
+          title: _taskTitle(task),
+          subtitle: [
+            if (workerText(task.currentStep).isNotEmpty)
+              workerText(task.currentStep)
+            else
+              'No step reported',
+            taskProgressLabel(task),
+            elapsedLabel(task.elapsed.seconds.toInt()),
+          ].join(' · '),
+          subtitleLines: 12,
+          trailing: TextButton(
+            key: Key('cancel-${task.taskId}'),
+            onPressed: cancel?.sending == true
+                ? null
+                : () => confirmCancel(context, d, task),
+            child: const Text('Cancel'),
+          ),
+          onTap: () => openManagementPage(
+            context,
+            client,
+            DaemonTaskDetailPage(client: client, taskId: task.taskId),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: _TaskProgress(task),
+        ),
+        if (cancel != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: _CancelResult(
+              cancel,
+              textKey: Key('cancel-result-${task.taskId}'),
             ),
-            LinearProgressIndicator(
-              value: task.progress.clamp(0, 100) / 100,
-              semanticsLabel: 'Progress ${taskProgressLabel(task)}',
-            ),
-            if (cancel != null)
-              Text(
-                cancel.message,
-                key: Key('cancel-result-${task.taskId}'),
-                style:
-                    cancel.kind == CancelKind.delivered ||
-                        cancel.kind == CancelKind.sending
-                    ? null
-                    : TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-          ],
-        ),
-        trailing: TextButton(
-          key: Key('cancel-${task.taskId}'),
-          onPressed: cancel?.sending == true
-              ? null
-              : () => confirmCancel(context, d, task),
-          child: const Text('Cancel'),
-        ),
-        onTap: () => openManagementPage(
-          context,
-          client,
-          DaemonTaskDetailPage(client: client, taskId: task.taskId),
-        ),
-      ),
+          ),
+      ],
     );
   }
+}
+
+class _TaskProgress extends StatelessWidget {
+  const _TaskProgress(this.task);
+  final DaemonTaskInFlight task;
+  @override
+  Widget build(BuildContext context) => LinearProgressIndicator(
+    value: task.progress.clamp(0, 100) / 100,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+    semanticsLabel: 'Progress ${taskProgressLabel(task)}',
+  );
+}
+
+/// What is known about a cancel that was sent for a task.
+class _CancelResult extends StatelessWidget {
+  const _CancelResult(this.cancel, {required this.textKey});
+  final CancelView cancel;
+  final Key textKey;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Note(
+      cancel.message,
+      key: textKey,
+      tone: switch (cancel.kind) {
+        CancelKind.delivered || CancelKind.sending => null,
+        _ => Tone.danger,
+      },
+    ),
+  );
 }
 
 /// Asks, then hands the cancel to the server. The wording says what a cancel
@@ -1037,86 +1086,114 @@ class DaemonTaskDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = client.daemons;
     if (d == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: d,
-      title: 'Daemon task',
-      child: ListenableBuilder(
-        listenable: d,
-        builder: (context, _) {
-          final task = d.tasks.where((t) => t.taskId == taskId).firstOrNull;
-          final ended = d.ended
-              .where((e) => e.task.taskId == taskId)
-              .firstOrNull;
-          final cancel = d.cancels[taskId];
-          return ListView(
-            padding: const EdgeInsets.all(16),
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) {
+        final task = d.tasks.where((t) => t.taskId == taskId).firstOrNull;
+        final ended = d.ended.where((e) => e.task.taskId == taskId).firstOrNull;
+        final cancel = d.cancels[taskId];
+        return ConfigScaffold(
+          controller: d,
+          title: 'Daemon task',
+          actions: [
+            IconButton(
+              key: const Key('task-refresh'),
+              tooltip: 'Refresh',
+              onPressed: d.taskState == ConfigLoad.loading ? null : d.loadTasks,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+          child: PageList(
             children: [
               if (task == null)
-                Text(
+                Note(
                   ended != null
                       ? 'This task is no longer in flight. The server does not report whether it finished, failed or was cancelled.'
                       : 'This task is not in flight. It may have finished, or the list was not read yet. Refresh the tasks.',
                   key: const Key('task-gone'),
                 )
-              else ...[
-                SelectableText(
-                  _taskTitle(task),
-                  style: Theme.of(context).textTheme.headlineSmall,
+              else
+                ..._facts(d, task),
+              if (cancel != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _CancelResult(
+                    cancel,
+                    textKey: const Key('task-cancel-result'),
+                  ),
                 ),
-                SelectableText('Task: ${task.taskId}'),
-                Text(
-                  'Runtime: ${workerText(task.daemonName).isEmpty ? task.daemonRuntimeId : '${workerText(task.daemonName)} (${task.daemonRuntimeId})'}',
-                ),
-                if (task.acpRuntime.isNotEmpty)
-                  Text('Executor: ${workerText(task.acpRuntime)}'),
-                Text(
-                  'Step: ${workerText(task.currentStep).isEmpty ? 'none reported' : workerText(task.currentStep)}',
-                  key: const Key('task-step'),
-                ),
-                Text('Progress: ${taskProgressLabel(task)}'),
-                LinearProgressIndicator(
-                  value: task.progress.clamp(0, 100) / 100,
-                  semanticsLabel: 'Progress ${taskProgressLabel(task)}',
-                ),
-                Text(
-                  'Elapsed: ${elapsedLabel(task.elapsed.seconds.toInt())}'
-                  '${d.tasksReadAt == null ? '' : ' as of ${_clock(d.tasksReadAt!)}'}',
-                ),
-                if (task.hasStartedAt())
-                  Text('Started ${task.startedAt.toDateTime().toLocal()}'),
-              ],
-              if (cancel != null) ...[
-                const SizedBox(height: 8),
-                Text(cancel.message, key: const Key('task-cancel-result')),
-              ],
-              _loadError(context, d.taskError, const Key('daemon-task-error')),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                children: [
-                  if (task != null)
-                    OutlinedButton(
+              if (d.taskError != null)
+                ErrorLine(d.taskError!, key: const Key('daemon-task-error')),
+              if (task != null)
+                CellGroup(
+                  children: [
+                    Cell(
                       key: const Key('task-cancel'),
-                      onPressed: cancel?.sending == true
+                      icon: Icons.cancel_outlined,
+                      title: 'Cancel task',
+                      danger: true,
+                      enabled: cancel?.sending != true,
+                      onTap: cancel?.sending == true
                           ? null
                           : () => confirmCancel(context, d, task),
-                      child: const Text('Cancel task'),
                     ),
-                  TextButton.icon(
-                    key: const Key('task-refresh'),
-                    onPressed: d.taskState == ConfigLoad.loading
-                        ? null
-                        : d.loadTasks,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
+  }
+
+  List<Widget> _facts(DaemonController d, DaemonTaskInFlight task) {
+    final asOf = d.tasksReadAt == null
+        ? ''
+        : ' as of ${_clock(d.tasksReadAt!)}';
+    final runtime = workerText(task.daemonName);
+    final step = workerText(task.currentStep);
+    return [
+      DetailHeader(
+        title: _taskTitle(task),
+        status: 'In flight$asOf',
+        tone: Tone.running,
+      ),
+      CellGroup(
+        title: 'Progress',
+        children: [
+          FactCell(
+            'Step',
+            step.isEmpty ? 'None reported' : step,
+            key: const Key('task-step'),
+          ),
+          FactCell('Done', taskProgressLabel(task)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: _TaskProgress(task),
+          ),
+          FactCell(
+            'Elapsed',
+            '${elapsedLabel(task.elapsed.seconds.toInt())}$asOf',
+          ),
+          if (task.hasStartedAt())
+            FactCell('Started', '${task.startedAt.toDateTime().toLocal()}'),
+        ],
+      ),
+      CellGroup(
+        title: 'Where it runs',
+        children: [
+          FactCell(
+            'Runtime',
+            runtime.isEmpty
+                ? task.daemonRuntimeId
+                : '$runtime (${task.daemonRuntimeId})',
+          ),
+          if (task.acpRuntime.isNotEmpty)
+            FactCell('Executor', workerText(task.acpRuntime)),
+          FactCell('Task ID', task.taskId, mono: true),
+        ],
+      ),
+    ];
   }
 }
 
@@ -1149,63 +1226,73 @@ class _BridgeDiagnosticsPageState extends State<BridgeDiagnosticsPage> {
   Widget build(BuildContext context) {
     final d = widget.client.daemons;
     if (d == null) return const SizedBox.shrink();
-    return ConfigScaffold(
-      controller: d,
-      title: 'Server diagnostics',
-      child: ListenableBuilder(
-        listenable: d,
-        builder: (context, _) {
-          final x = d.diagnostics;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                'Butter server',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const Text(
-                'These are the Butter server\'s own metrics, shared by every Workspace. They do not describe a worker.',
-              ),
-              if (d.diagnosticsState == ConfigLoad.loading)
-                const LinearProgressIndicator(semanticsLabel: 'Loading'),
-              _loadError(
-                context,
-                d.diagnosticsError,
-                const Key('diagnostics-error'),
-              ),
-              if (x != null) ...[
-                Text('CPU: ${x.cpuPercent.toStringAsFixed(1)}%'),
-                Text(
-                  'Memory: ${bytesLabel(x.memoryUsedBytes.toInt())}'
-                  '${x.memoryLimitBytes > 0 ? ' of ${bytesLabel(x.memoryLimitBytes.toInt())}' : ''}',
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) {
+        final x = d.diagnostics;
+        return ConfigScaffold(
+          controller: d,
+          title: 'Server diagnostics',
+          actions: [
+            IconButton(
+              key: const Key('refresh-diagnostics'),
+              tooltip: 'Refresh',
+              onPressed: d.diagnosticsState == ConfigLoad.loading
+                  ? null
+                  : d.loadDiagnostics,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+          child: RefreshIndicator(
+            onRefresh: d.loadDiagnostics,
+            child: PageList(
+              children: [
+                const Note(
+                  'These are the Butter server\'s own metrics, shared by every Workspace. They do not describe a worker.',
                 ),
-                Text('Goroutines: ${x.goroutines}'),
-                if (x.hasCheckedAt())
-                  Text('Checked ${x.checkedAt.toDateTime().toLocal()}'),
-                if (x.latency.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Recent latency',
-                    style: Theme.of(context).textTheme.titleMedium,
+                if (d.diagnosticsState == ConfigLoad.loading)
+                  const LoadingLine(),
+                if (d.diagnosticsError != null)
+                  ErrorLine(
+                    d.diagnosticsError!,
+                    key: const Key('diagnostics-error'),
                   ),
-                  for (final p in x.latency.reversed.take(10))
-                    Text(
-                      '${p.hasTimestamp() ? _clock(p.timestamp.toDateTime().toLocal()) : '—'} · ${p.latencyMs} ms',
-                    ),
+                if (x != null) ...[
+                  CellGroup(
+                    title: 'Butter server',
+                    children: [
+                      FactCell('CPU', '${x.cpuPercent.toStringAsFixed(1)}%'),
+                      FactCell(
+                        'Memory',
+                        '${bytesLabel(x.memoryUsedBytes.toInt())}'
+                            '${x.memoryLimitBytes > 0 ? ' of ${bytesLabel(x.memoryLimitBytes.toInt())}' : ''}',
+                      ),
+                      FactCell('Goroutines', '${x.goroutines}'),
+                      if (x.hasCheckedAt())
+                        FactCell(
+                          'Checked',
+                          '${x.checkedAt.toDateTime().toLocal()}',
+                        ),
+                    ],
+                  ),
+                  CellGroup(
+                    title: 'Recent latency',
+                    children: [
+                      for (final p in x.latency.reversed.take(10))
+                        Cell(
+                          title: p.hasTimestamp()
+                              ? _clock(p.timestamp.toDateTime().toLocal())
+                              : '—',
+                          value: '${p.latencyMs} ms',
+                        ),
+                    ],
+                  ),
                 ],
               ],
-              TextButton.icon(
-                key: const Key('refresh-diagnostics'),
-                onPressed: d.diagnosticsState == ConfigLoad.loading
-                    ? null
-                    : d.loadDiagnostics,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Refresh'),
-              ),
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
