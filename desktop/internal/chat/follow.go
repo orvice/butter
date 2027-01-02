@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -31,11 +30,14 @@ func (e Event) Ends() bool {
 	switch e.Type {
 	case "RUN_FINISHED", "RUN_ERROR":
 		return true
-	case "CUSTOM":
-		return e.Name == "butter.fallback"
 	}
-	return false
+	return e.Lost()
 }
+
+// Lost reports whether the server cannot follow the run any further, which
+// may still be going on. It says so at the end of the stream, and attaching
+// again would end the same way.
+func (e Event) Lost() bool { return e.Type == "CUSTOM" && e.Name == "butter.fallback" }
 
 // Stream is the events of a run.
 type Stream struct {
@@ -76,7 +78,7 @@ func (s *Stream) Close() error {
 // when the server has no run that can be followed.
 func (c *Client) Attach(ctx context.Context, t Thread) (*Stream, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	res, err := c.get(ctx, t, "run", "text/event-stream")
+	res, err := c.do(ctx, http.MethodGet, t, "run", "text/event-stream")
 	if err != nil {
 		cancel()
 		return nil, err
@@ -87,14 +89,9 @@ func (c *Client) Attach(ctx context.Context, t Thread) (*Stream, error) {
 	case res.StatusCode != http.StatusOK:
 		err = authapi.StatusError("run", res.StatusCode)
 	case !hasType(res, "text/event-stream"):
-		err = notButter("run", errors.New("the answer is not an event stream"))
+		err = notButter("run", errNoEvents)
 	default:
-		idle := time.AfterFunc(streamIdle, cancel)
-		return &Stream{
-			body:   res.Body,
-			events: sse.NewReader(watched{res.Body, idle}, 0),
-			cancel: func() { idle.Stop(); cancel() },
-		}, nil
+		return newStream(res, cancel), nil
 	}
 	cancel()
 	_ = res.Body.Close()
@@ -113,43 +110,4 @@ func (w watched) Read(p []byte) (int, error) {
 		w.idle.Reset(streamIdle)
 	}
 	return n, err
-}
-
-// WaitForRun waits until the run that is going on in conversation t has
-// ended, as far as it can tell, and returns then. It follows the run where
-// the server offers that, and else waits a while that grows with attempt,
-// which counts from 0. Either way the caller reads the conversation again,
-// which says whether a run is going on.
-func (c *Client) WaitForRun(ctx context.Context, t Thread, attempt int) error {
-	if attempt == 0 && c.follow(ctx, t) {
-		return ctx.Err()
-	}
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(pause(attempt)):
-		return nil
-	}
-}
-
-func pause(attempt int) time.Duration {
-	return min(time.Second<<min(attempt, 3), 5*time.Second)
-}
-
-// follow reports whether it saw the run end.
-func (c *Client) follow(ctx context.Context, t Thread) bool {
-	s, err := c.Attach(ctx, t)
-	if err != nil || s == nil {
-		return false
-	}
-	defer s.Close()
-	for {
-		ev, err := s.Next()
-		if err != nil {
-			return false
-		}
-		if ev.Ends() {
-			return ev.Type != "CUSTOM"
-		}
-	}
 }
