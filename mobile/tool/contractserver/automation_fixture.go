@@ -17,6 +17,7 @@ import (
 	barkmemory "go.orx.me/apps/butter/internal/repo/bark/memory"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	runtimeautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/runtime/runner"
@@ -95,6 +96,7 @@ func registerAutomationFixture(
 	runnerSvc *runner.Service,
 	sessions *chatSessions,
 	telegramRepo telegramrepo.Repository,
+	limits quota.Source,
 ) error {
 	if _, err := agentRepo.CreateAgent(ctx, automationWorkspace, &agentsv1.Agent{
 		AgentId: automationAgentID, Name: "auto-agent", WorkspaceId: automationWorkspace,
@@ -132,6 +134,7 @@ func registerAutomationFixture(
 	}
 
 	defRepo := runtimeautomation.NewMemoryDefinitionRepo()
+	defRepo.SetLimits(limits)
 	runRepo := runtimeautomation.NewMemoryRunRepo()
 	stepRepo := runtimeautomation.NewMemoryStepRunRepo()
 

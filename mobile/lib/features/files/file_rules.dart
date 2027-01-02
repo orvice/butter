@@ -73,9 +73,3 @@ String suggestMountPath(String spaceName, Iterable<String> taken) {
     if (!used.contains(candidate)) return candidate;
   }
 }
-
-String formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KiB';
-  return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MiB';
-}

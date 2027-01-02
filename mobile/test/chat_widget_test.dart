@@ -421,6 +421,46 @@ void main() {
     },
   );
 
+  chatTest('a limit refuses a message: which one it is, and the input back', (
+    tester,
+  ) async {
+    final c = await openApp(tester);
+    await openChatList(tester, c);
+    await startNewChat(tester);
+    c.chat.script = (post, res) async {
+      await res.event(runStarted(post.threadId, post.runId));
+      await res.event({
+        'type': 'RUN_ERROR',
+        'code': 'quota_exceeded',
+        'message':
+            'limit reached: at most 500 agent runs in 24 hours per workspace, and 500 are in use',
+      });
+      await res.finish();
+    };
+    await typeAndSend(tester, 'hi there');
+    await settleUntil(tester, () => idle(c) && c.client.chat!.notice != null);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('limit reached'), findsNothing);
+    expect(
+      find.textContaining('used up its Agent runs for 24 hours (limit: 500)'),
+      findsOneWidget,
+    );
+    // Nothing ran, so there is nothing that sending again could repeat.
+    expect(find.textContaining('may repeat side effects'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('restore-input')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('composer')))
+          .controller!
+          .text,
+      'hi there',
+    );
+    expect(c.chat.posts, hasLength(1));
+  });
+
   chatTest(
     'an opened thread shows its history, restored images and unavailable ones',
     (tester) async {

@@ -10,6 +10,7 @@ import '../core/config_resource_controller.dart';
 import '../core/client_storage.dart';
 import '../core/model_provider_errors.dart';
 import '../core/native_oauth.dart';
+import '../core/quota_errors.dart';
 import '../features/agents/agent_lifecycle_controller.dart';
 import '../features/agents/associations.dart';
 import '../features/daemons/daemon_controller.dart';
@@ -1673,6 +1674,8 @@ final class ClientContext extends ChangeNotifier {
 String errorMessage(Object failure) {
   if (failure is SignInFailure) return failure.message;
   if (failure is FormatException) return failure.message.toString();
+  final quota = describeQuotaFailure(failure);
+  if (quota != null) return quota;
   if (failure is ConnectException) {
     return switch (failure.code) {
       Code.unauthenticated => 'Sign-in failed. Check your credentials.',

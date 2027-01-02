@@ -1,6 +1,7 @@
 import 'package:connectrpc/connect.dart';
 
 import '../gen/agents/v1/dashboard.pb.dart';
+import 'quota_errors.dart';
 
 /// What a configuration screen is about, for wording.
 enum ConfigKind {
@@ -208,14 +209,16 @@ String? _describeFileFailure(
   }
 }
 
-/// [describeConfigFailure], or the generic wording for the status code. Never
-/// echoes server text or credentials.
+/// The wording for a limit ([describeQuotaFailure]), [describeConfigFailure], or
+/// the generic one for the status code. Never echoes server text or credentials.
 String configFailureMessage(
   Object failure,
   ConfigKind kind,
   ConfigOperation operation,
 ) {
-  final specific = describeConfigFailure(failure, kind, operation);
+  final specific =
+      describeQuotaFailure(failure) ??
+      describeConfigFailure(failure, kind, operation);
   if (specific != null) return specific;
   if (failure is FormatException) return failure.message;
   if (failure is ConfigUnsupported) return failure.message;
