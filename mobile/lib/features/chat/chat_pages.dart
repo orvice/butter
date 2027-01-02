@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/client_context.dart';
 import '../../core/management_page.dart';
@@ -8,8 +9,12 @@ import '../../gen/agents/v1/agent.pb.dart';
 import 'agent_avatar.dart';
 import 'chat_controller.dart';
 import 'chat_model.dart';
+import 'chat_motion.dart';
+import 'chat_theme.dart';
+import 'composer.dart';
 import 'image_chooser.dart';
 import 'last_run_input.dart';
+import 'notice_card.dart';
 import 'a2ui_in_chat.dart';
 import 'run_request.dart';
 import 'threads.dart';
@@ -30,6 +35,7 @@ class ThreadListPage extends StatefulWidget {
 class _ThreadListPageState extends State<ThreadListPage> {
   late final ChatController? _chat = widget.client.chat;
   final _search = TextEditingController();
+  bool _picking = false;
 
   @override
   void initState() {
@@ -51,11 +57,14 @@ class _ThreadListPageState extends State<ThreadListPage> {
 
   Future<void> _newChat() async {
     final chat = _chat!;
-    final agent = await showModalBottomSheet<Agent>(
-      context: context,
+    setState(() => _picking = true);
+    final agent = await showFocusPanel<Agent>(
+      context,
       builder: (context) => _AgentPicker(agents: chat.agents),
     );
-    if (agent == null || !mounted) return;
+    if (!mounted) return;
+    setState(() => _picking = false);
+    if (agent == null) return;
     chat.startThread(agent);
     await _open(ChatPage(client: widget.client, chooser: widget.chooser));
   }
@@ -71,12 +80,16 @@ class _ThreadListPageState extends State<ThreadListPage> {
     chat.renameError = null;
     await showDialog<void>(
       context: context,
-      builder: (context) => _RenameDialog(chat: chat, row: row),
+      builder: (context) => ChatTheme(
+        child: _RenameDialog(chat: chat, row: row),
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ChatTheme(child: _page());
+
+  Widget _page() {
     final chat = _chat;
     if (chat == null) {
       return Scaffold(
@@ -91,11 +104,16 @@ class _ThreadListPageState extends State<ThreadListPage> {
         final loading = chat.threadsState == ThreadsState.loading;
         return Scaffold(
           appBar: AppBar(title: const Text('Chat')),
-          floatingActionButton: FloatingActionButton.extended(
-            key: const Key('new-chat'),
-            onPressed: _newChat,
-            icon: const Icon(Icons.add),
-            label: const Text('New chat'),
+          // It makes room for the choice that it opens.
+          floatingActionButton: AnimatedOpacity(
+            opacity: _picking ? 0 : 1,
+            duration: swapDuration(context),
+            child: FloatingActionButton.extended(
+              key: const Key('new-chat'),
+              onPressed: _newChat,
+              icon: const Icon(Icons.add),
+              label: const Text('New chat'),
+            ),
           ),
           body: SafeArea(
             child: Column(
@@ -106,9 +124,16 @@ class _ThreadListPageState extends State<ThreadListPage> {
                     key: const Key('thread-search'),
                     controller: _search,
                     textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      labelText: 'Search threads',
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      hintText: 'Search threads',
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surfaceContainer,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                     onChanged: (value) => unawaited(chat.search(value)),
                   ),
@@ -156,6 +181,9 @@ class _ThreadListPageState extends State<ThreadListPage> {
                               row.agent == null
                                   ? 'Agent unavailable'
                                   : agentLabel(row.agent!),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium,
                             ),
                             trailing: PopupMenuButton<String>(
                               tooltip: 'Thread options',
@@ -194,30 +222,51 @@ class _AgentPicker extends StatelessWidget {
   const _AgentPicker({required this.agents});
   final List<Agent> agents;
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      shrinkWrap: true,
-      children: [
-        const ListTile(title: Text('Chat with')),
-        if (agents.isEmpty)
-          const ListTile(
-            title: Text('No agents to chat with in this Workspace.'),
-          ),
-        for (final agent in agents)
-          ListTile(
-            leading: AgentAvatar(
-              name: agentLabel(agent),
-              icon: agentIconUri(agent),
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(8, 24, 8, 16),
+        children: [
+          // From the bottom up: the list grows away from the thumb.
+          for (final agent in agents.reversed)
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: AgentAvatar(
+                name: agentLabel(agent),
+                icon: agentIconUri(agent),
+              ),
+              title: Text(agentLabel(agent)),
+              subtitle: agent.description.isEmpty
+                  ? null
+                  : Text(
+                      agent.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelMedium,
+                    ),
+              onTap: () => Navigator.pop(context, agent),
             ),
-            title: Text(agentLabel(agent)),
-            subtitle: agent.description.isEmpty
-                ? null
-                : Text(agent.description, maxLines: 2),
-            onTap: () => Navigator.pop(context, agent),
+          if (agents.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No agents to chat with in this Workspace.'),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Semantics(
+              header: true,
+              child: Text('Chat with', style: text.titleLarge),
+            ),
           ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _RenameDialog extends StatefulWidget {
@@ -334,7 +383,10 @@ class _ChatPageState extends State<ChatPage> {
   // The thread this page was opened on; only that one is left with the page.
   late final String? _thread = _chat?.threadId;
   final _text = TextEditingController();
+  final _focus = FocusNode();
   final _tray = ImageTray();
+  // The messages that were drawn already; only a new one moves in.
+  final _shown = <Key>{};
   String? _attachProblem;
 
   @override
@@ -346,6 +398,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     _leave();
     super.dispose();
   }
@@ -359,8 +412,6 @@ class _ChatPageState extends State<ChatPage> {
       if (chat.threadId == _thread) chat.leave();
     });
   }
-
-  bool get _hasTurn => _text.text.trim().isNotEmpty || _tray.images.isNotEmpty;
 
   Future<void> _pick() async {
     final result = await widget.chooser.choose(
@@ -397,6 +448,7 @@ class _ChatPageState extends State<ChatPage> {
     final chat = _chat!;
     final text = _text.text;
     final images = List.of(_tray.images);
+    unawaited(HapticFeedback.lightImpact());
     setState(() {
       _text.clear();
       _tray.clear();
@@ -418,7 +470,9 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ChatTheme(child: _page());
+
+  Widget _page() {
     final chat = _chat;
     if (chat == null || chat.disposed) {
       return Scaffold(
@@ -433,8 +487,14 @@ class _ChatPageState extends State<ChatPage> {
         final name = agent == null ? 'Agent' : agentLabel(agent);
         final icon = agentIconUri(agent);
         final live = chat.liveReply;
-        final items = <ChatMessage>[?live, ...chat.messages.reversed];
+        final items = <ChatMessage>[
+          // The composer says that the agent thinks; there is nothing to read yet.
+          if (live != null && live.parts.isNotEmpty) live,
+          ...chat.messages.reversed,
+        ];
         final surfaceLocked = chat.phase != ChatPhase.idle || chat.isPolling;
+        // The composer already says that the server is being waited for.
+        final notice = chat.isPolling ? null : chat.notice;
         return PopScope(
           onPopInvokedWithResult: (didPop, _) {
             if (didPop && chat.threadId == _thread) chat.leave();
@@ -444,8 +504,6 @@ class _ChatPageState extends State<ChatPage> {
             body: SafeArea(
               child: Column(
                 children: [
-                  if (chat.opening || chat.phase != ChatPhase.idle)
-                    const LinearProgressIndicator(semanticsLabel: 'Working'),
                   if (chat.openError != null)
                     _ErrorRow(
                       text: chat.openError!,
@@ -453,46 +511,61 @@ class _ChatPageState extends State<ChatPage> {
                       onAction: chat.refresh,
                     ),
                   Expanded(
-                    child: items.isEmpty && !chat.opening
-                        ? const Center(child: Text('Send a message to begin.'))
-                        : SelectionArea(
-                            child: ListView.builder(
-                              reverse: true,
-                              padding: const EdgeInsets.all(12),
-                              itemCount: items.length + 1,
-                              itemBuilder: (context, index) {
-                                if (index == items.length) {
-                                  return OrphanSurfacesBlock(
-                                    chat: chat,
-                                    locked: surfaceLocked,
-                                  );
-                                }
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  child: ChatMessageBlock(
-                                    chat: chat,
-                                    message: items[index],
-                                    agentName: name,
-                                    agentIcon: icon,
-                                    locked: surfaceLocked,
-                                  ),
-                                );
-                              },
-                            ),
+                    child: items.isEmpty
+                        ? chat.opening
+                              ? const SizedBox.expand()
+                              : _Empty(agent: agent, icon: icon)
+                        : _messages(
+                            context,
+                            chat,
+                            items,
+                            name,
+                            icon,
+                            surfaceLocked,
                           ),
                   ),
-                  if (chat.notice != null)
-                    _NoticeBanner(chat: chat, onRestore: _applyRestorable),
+                  FocusSwitcher(
+                    alignment: Alignment.bottomLeft,
+                    fillsWidth: true,
+                    child: notice == null
+                        ? const SizedBox(width: double.infinity)
+                        : NoticeCard(
+                            key: ValueKey((notice.kind, notice.text)),
+                            notice: notice,
+                            questions: [
+                              for (final interrupt in chat.interrupts)
+                                if (interrupt.message.isNotEmpty)
+                                  interrupt.message,
+                            ],
+                            restorable: chat.restorableInput,
+                            onRefresh: chat.opening ? null : chat.refresh,
+                            onRestore: (turn) {
+                              _applyRestorable(turn);
+                              chat.clearRestorable();
+                            },
+                          ),
+                  ),
                   if (agent == null && chat.threadId != null && !chat.opening)
                     const Padding(
-                      padding: EdgeInsets.all(12),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
                       child: Text(
                         'This thread\'s agent is not available, so it cannot be continued.',
                       ),
                     ),
-                  _composer(context, chat),
+                  Composer(
+                    chat: chat,
+                    agentName: agent == null ? null : name,
+                    text: _text,
+                    focus: _focus,
+                    images: _tray.images,
+                    problem: _attachProblem,
+                    onPick: _pick,
+                    onRemove: (i) => setState(() => _tray.removeAt(i)),
+                    onSend: _send,
+                  ),
                 ],
               ),
             ),
@@ -502,174 +575,94 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  Widget _composer(BuildContext context, ChatController chat) {
-    final working = chat.phase != ChatPhase.idle;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (chat.sendError != null)
-            _ErrorRow(text: chat.sendError!, action: ''),
-          if (chat.stopError != null)
-            _ErrorRow(text: chat.stopError!, action: ''),
-          if (_attachProblem != null)
-            _ErrorRow(text: _attachProblem!, action: ''),
-          if (_tray.images.isNotEmpty)
-            SizedBox(
-              height: 72,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final (i, image) in _tray.images.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.memory(
-                              image.bytes,
-                              width: 64,
-                              height: 64,
-                              fit: BoxFit.cover,
-                              semanticLabel: 'Image ${i + 1}: ${image.name}',
-                            ),
-                          ),
-                          Positioned(
-                            top: -8,
-                            right: -8,
-                            child: IconButton(
-                              tooltip: 'Remove image ${i + 1}',
-                              visualDensity: VisualDensity.compact,
-                              iconSize: 18,
-                              icon: const Icon(Icons.cancel),
-                              onPressed: () =>
-                                  setState(() => _tray.removeAt(i)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+  Widget _messages(
+    BuildContext context,
+    ChatController chat,
+    List<ChatMessage> items,
+    String name,
+    Uri? icon,
+    bool locked,
+  ) {
+    // Newest first. An ID can only come twice from a broken history.
+    final keys = <Key>[];
+    final at = <Key, int>{};
+    for (final (index, message) in items.indexed) {
+      Key key = ValueKey(message.id);
+      if (at.containsKey(key)) key = ValueKey((message.id, index));
+      at[key] = index;
+      keys.add(key);
+    }
+    final running = chat.phase != ChatPhase.idle;
+    final fresh = {
+      for (final (index, key) in keys.indexed)
+        if (running && index < 2 && !_shown.contains(key)) key,
+    };
+    _shown.addAll(keys);
+    return SelectionArea(
+      child: ListView.builder(
+        reverse: true,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        itemCount: items.length + 1,
+        findChildIndexCallback: (key) => at[key],
+        itemBuilder: (context, index) {
+          if (index == items.length) {
+            return OrphanSurfacesBlock(chat: chat, locked: locked);
+          }
+          final message = items[index];
+          return Entrance(
+            key: keys[index],
+            animate: fresh.contains(keys[index]),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: ChatMessageBlock(
+                chat: chat,
+                message: message,
+                agentName: name,
+                agentIcon: icon,
+                locked: locked,
+                live: identical(message, chat.liveReply),
               ),
             ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: 'Attach image',
-                icon: const Icon(Icons.image_outlined),
-                onPressed: chat.canSend ? _pick : null,
-              ),
-              Expanded(
-                child: TextField(
-                  key: const Key('composer'),
-                  controller: _text,
-                  enabled: chat.agent != null && !chat.isPolling,
-                  minLines: 1,
-                  maxLines: 6,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  decoration: const InputDecoration(
-                    hintText: 'Message',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              if (working)
-                IconButton(
-                  key: const Key('stop-run'),
-                  tooltip: 'Stop run',
-                  icon: const Icon(Icons.stop_circle_outlined),
-                  onPressed: chat.canStop ? () => chat.stopRun() : null,
-                )
-              else
-                IconButton(
-                  key: const Key('send'),
-                  tooltip: 'Send',
-                  icon: const Icon(Icons.send),
-                  onPressed: chat.canSend && _hasTurn ? _send : null,
-                ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
-class _NoticeBanner extends StatelessWidget {
-  const _NoticeBanner({required this.chat, required this.onRestore});
-  final ChatController chat;
-  final void Function(RestorableTurn turn) onRestore;
+/// A draft thread: who it is with, and nothing else yet.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.agent, required this.icon});
+  final Agent? agent;
+  final Uri? icon;
 
   @override
   Widget build(BuildContext context) {
-    final notice = chat.notice!;
-    final scheme = Theme.of(context).colorScheme;
-    final refused = notice.kind == NoticeKind.refused;
-    final failure = refused || notice.kind == NoticeKind.failed;
-    final canRefresh = switch (notice.kind) {
-      NoticeKind.connectionLost ||
-      NoticeKind.unconfirmed ||
-      NoticeKind.fallback => true,
-      _ => false,
-    };
-    final restorable = chat.restorableInput;
-    final canRestore =
-        restorable != null &&
-        !restorable.isEmpty &&
-        restorableNotices.contains(notice.kind);
-    return Semantics(
-      liveRegion: true,
-      child: Material(
-        color: failure ? scheme.errorContainer : scheme.secondaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(notice.text),
-              for (final interrupt in chat.interrupts)
-                if (interrupt.message.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text('“${interrupt.message}”'),
-                  ),
-              if (canRestore) ...[
-                const SizedBox(height: 4),
-                if (!refused)
-                  Text(
-                    'Sending again starts a new run and may repeat side effects '
-                    'on external systems.',
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    key: const Key('restore-input'),
-                    onPressed: () {
-                      onRestore(restorable);
-                      chat.clearRestorable();
-                    },
-                    child: const Text('Restore input'),
-                  ),
+    final text = Theme.of(context).textTheme;
+    final agent = this.agent;
+    return Center(
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          children: [
+            if (agent != null) ...[
+              AgentAvatar(name: agentLabel(agent), icon: icon, radius: 28),
+              const SizedBox(height: 16),
+              if (agent.description.isNotEmpty) ...[
+                Text(
+                  agent.description,
+                  textAlign: TextAlign.center,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium,
                 ),
-              ],
-              if (canRefresh) ...[
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: chat.opening ? null : chat.refresh,
-                    child: const Text('Refresh'),
-                  ),
-                ),
+                const SizedBox(height: 8),
               ],
             ],
-          ),
+            Text('Send a message to begin.', style: text.labelMedium),
+          ],
         ),
       ),
     );

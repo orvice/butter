@@ -15,6 +15,7 @@ class ChatMessageBlock extends StatelessWidget {
     required this.agentName,
     this.agentIcon,
     this.locked = false,
+    this.live = false,
   });
 
   final ChatController chat;
@@ -22,6 +23,9 @@ class ChatMessageBlock extends StatelessWidget {
   final String agentName;
   final Uri? agentIcon;
   final bool locked;
+
+  /// Whether the run that writes this reply is still going.
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +37,11 @@ class ChatMessageBlock extends StatelessWidget {
           message: message,
           agentName: agentName,
           agentIcon: agentIcon,
+          live: live,
         ),
         for (final entry in surfaces)
           Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
+            padding: const EdgeInsets.only(top: 8),
             child: _SurfaceHost(chat: chat, entry: entry, locked: locked),
           ),
       ],
