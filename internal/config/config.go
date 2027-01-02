@@ -310,7 +310,8 @@ type MCPOAuthConfig struct {
 	DashboardBaseURL string `yaml:"dashboard_base_url"`
 
 	// EncryptionKey protects stored token material. It may be raw 32-byte text,
-	// hex-encoded bytes, or base64-encoded bytes.
+	// hex-encoded bytes, or base64-encoded bytes. Without it, the master key of the
+	// database does (internal/repo/cryptokey).
 	EncryptionKey string `yaml:"encryption_key"`
 
 	// AllowInsecureHTTP permits non-localhost HTTP OAuth endpoints. It is
