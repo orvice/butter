@@ -49,7 +49,8 @@ func (v *conversation) viewAsk(title, question, id string) {
 	ui.Column().Style(box, s.Gap(8)).Children(func() {
 		ui.Text(title).Style(s.FontWeight(s.Semibold))
 		ui.Text(question)
-		w.words = ui.TextArea(text).Lines(1, 6).Placeholder("写下回答").OnTextKey(sendKey(answer)).ReadOnly(v.busy)
+		w.words = ui.TextArea(text).Lines(1, 6).Placeholder("写下回答").OnTextKey(sendKey(answer)).ReadOnly(v.busy).
+			OnPaste(func(text string) bool { return refuseLongLine(text, w.note) })
 		w.inputs[""] = w.words.Label("回答："+clip(question, 80)).Style(s.MinHeight(0), s.Width(s.Fill))
 		v.viewAnswerNote(w)
 		ui.Row().Children(func() {
@@ -139,7 +140,8 @@ func (v *conversation) viewField(f *a2ui.Field, w *answer, submit func()) (input
 		case f.MaxLength > 0 && f.MaxLength <= 200:
 			input = ui.TextInput(value).OnSubmit(submit).Element
 		default:
-			input = ui.TextArea(value).Lines(2, 8).Style(s.MinHeight(0))
+			input = ui.TextArea(value).Lines(2, 8).
+				OnPaste(func(text string) bool { return refuseLongLine(text, problem) }).Style(s.MinHeight(0))
 		}
 	})
 	field.Description(f.Hint)

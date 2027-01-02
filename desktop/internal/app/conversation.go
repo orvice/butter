@@ -70,7 +70,8 @@ type background struct {
 	laid []transcript.Row
 }
 
-func (c *chats) newConversation(t chat.Thread, d *draft, fresh bool) *conversation {
+func (c *chats) newConversation(t chat.Thread, d *draft) *conversation {
+	fresh := d.fresh != nil && !d.fresh.begun
 	v := &conversation{
 		c: c, thread: t, draft: d,
 		fresh:    ui.NewSignal(fresh),
@@ -93,30 +94,25 @@ func (c *chats) newConversation(t chat.Thread, d *draft, fresh bool) *conversati
 	}
 	if fresh {
 		v.title.Set("新对话")
-		v.session = live.New(live.Client(c.api), t, v)
+		v.session = live.New(live.Client(c.api), t, v, d.inDoubt()...)
 	} else {
-		v.session = live.Open(live.Client(c.api), t, v)
+		v.session = live.Open(live.Client(c.api), t, v, d.inDoubt()...)
 	}
 	return v
-}
-
-// doubtful reports whether a turn of this conversation may have arrived. It
-// belongs to the agent that it was for.
-func (v *conversation) doubtful() bool {
-	return slices.ContainsFunc(v.draft.returned.Get(), func(r *returned) bool { return r.unknown && r.thread.ID == v.thread.ID })
 }
 
 // choose makes another agent that of a conversation that has not begun.
 func (v *conversation) choose(agentID string) {
 	i := slices.IndexFunc(v.c.agents.Peek(), func(a chat.Agent) bool { return a.ID == agentID })
-	if !v.fresh.Peek() || i < 0 || agentID == v.thread.AgentID || v.phase.Peek() != live.Idle || v.doubtful() {
+	if !v.fresh.Peek() || i < 0 || agentID == v.thread.AgentID || v.phase.Peek() != live.Idle || len(v.draft.inDoubt()) > 0 {
 		return
 	}
 	v.session.Close()
 	// Another one: a refused turn can have bound the first to its agent.
+	was := v.thread.ID
 	v.thread = chat.Thread{ID: uuid.New().String(), AgentID: agentID, AgentName: v.c.agents.Peek()[i].Name}
-	t := v.thread
-	v.draft.thread = &t
+	v.draft.fresh.thread = v.thread
+	v.c.renamed(v, was)
 	v.agent.Set(agentLabel(v.thread))
 	v.agentID.Set(agentID)
 	v.session = live.New(live.Client(v.c.api), v.thread, v)
@@ -208,10 +204,14 @@ func (v *conversation) laidOut(st live.State) (rows []transcript.Row, err error)
 // conversation is open by now.
 func (v *conversation) Returned(turn chat.Turn, why error) {
 	v.c.a.update(func() {
-		v.c.notBegun(v).takeBack(v.c.a, v.thread, turn, why)
+		v.draft.takeBack(v.c.a, turn, why)
+		if f := v.draft.fresh; f != nil {
+			f.flying = false
+			v.c.relist()
+		}
 		// Its row is there again, and had the focus before. Unless the user
-		// writes something else by now, it goes on there.
-		if turn.Answer != nil && v.c.open.Peek() == v && v.draft.blank() {
+		// went on elsewhere by now, it goes on there.
+		if turn.Answer != nil && v.c.open.Peek() == v && v.draft.blank() && v.composer.Focused() {
 			v.draft.answer(turn.Answer.QuestionID).focus(turn.Answer)
 		}
 		v.c.refreshOther(v)
@@ -229,7 +229,10 @@ func (v *conversation) Began(turn chat.Turn) {
 		if turn.Answer != nil {
 			delete(v.draft.answers, turn.Answer.QuestionID)
 		}
-		v.draft.thread = nil
+		if f := v.draft.fresh; f != nil {
+			f.flying, f.begun = false, true
+			v.c.relist()
+		}
 		v.fresh.Set(false)
 		if !v.c.access.Current() {
 			return
@@ -353,7 +356,7 @@ func (v *conversation) start(turn chat.Turn) bool {
 	v.phase.Set(live.Sending)
 	v.draft.note.Set("")
 	v.draft.drop(turn.RunID)
-	if v.fresh.Peek() {
+	if v.draft.fresh != nil {
 		v.c.sending(v)
 	}
 	if v.list != nil && v.list.Valid() {
@@ -469,7 +472,7 @@ func (v *conversation) viewStart() {
 				}
 				return "请选择 Agent"
 			}).Label("Agent").Style(s.Width(280)).
-				Disabled(func() bool { return v.phase.Get() != live.Idle || v.doubtful() })
+				Disabled(func() bool { return v.phase.Get() != live.Idle || len(v.draft.inDoubt()) > 0 })
 		})
 	})
 }

@@ -10,6 +10,7 @@ package live
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -62,11 +63,11 @@ func (l *Limit) Error() string { return l.Text }
 type Observer interface {
 	Changed(State)
 	// Returned hands back a turn that did not run. why is a *Limit or a
-	// *chat.SendError, whose Unknown says that it may have run after all;
-	// sending it again under the same RunID is safe. It is also called
-	// after Close, as is Began.
+	// *chat.SendError. If that is Unknown, the turn may have run after all,
+	// and has Before set; sending it again as it is, is safe. Returned is
+	// also called after Close, as is Began.
 	Returned(turn chat.Turn, why error)
-	// Found takes back a Returned with Unknown: the turn had arrived.
+	// Found is called when a turn that was in doubt turns out to have arrived.
 	Found(turn chat.Turn)
 	// Began is called when a turn was accepted.
 	Began(turn chat.Turn)
@@ -154,8 +155,8 @@ type Session struct {
 	fresh bool
 	// runID is the run that goes on.
 	runID string
-	// doubt is a turn that was returned as Unknown.
-	doubt *sent
+	// doubts are turns that may have arrived.
+	doubts []doubt
 	// lost has the runs that the server cannot follow to their end.
 	lost map[string]bool
 	// stop calls off a Stop that is on its way.
@@ -165,9 +166,11 @@ type Session struct {
 	closed bool
 }
 
-type sent struct {
-	turn   chat.Turn
-	before *chat.Conversation
+type doubt struct {
+	turn chat.Turn
+	// ran is whether the server said that it did, which was reported. What
+	// became of the turn is still to be read.
+	ran bool
 }
 
 var errBroken = errors.New("live: the stream broke off")
@@ -185,9 +188,11 @@ type task struct {
 	spent map[string]bool
 }
 
-// Open opens conversation t and reads it.
-func Open(api API, t chat.Thread, on Observer) *Session {
+// Open opens conversation t and reads it. inDoubt are turns that were
+// returned as Unknown, in an earlier session.
+func Open(api API, t chat.Thread, on Observer, inDoubt ...chat.Turn) *Session {
 	s := newSession(api, t, on)
+	s.look(inDoubt)
 	s.Refresh()
 	return s
 }
@@ -196,21 +201,30 @@ func newSession(api API, t chat.Thread, on Observer) *Session {
 	return &Session{api: api, thread: t, on: on, lost: map[string]bool{}, stop: func() {}}
 }
 
-// New opens a conversation that does not exist yet: the first turn makes it.
-func New(api API, t chat.Thread, on Observer) *Session {
+// New opens a conversation that does not exist yet: the first turn makes
+// it, or one of inDoubt has made it.
+func New(api API, t chat.Thread, on Observer, inDoubt ...chat.Turn) *Session {
 	s := newSession(api, t, on)
 	s.fresh, s.base = true, chat.Blank()
 	s.state.Conversation = s.base
+	if s.look(inDoubt); len(s.doubts) > 0 {
+		s.Refresh()
+	}
 	return s
 }
 
-// Look looks for turn, which may have made this conversation, before the
-// user sends it again or another one.
-func (s *Session) Look(turn chat.Turn) {
-	s.mu.Lock()
-	if s.fresh && s.doubt == nil {
-		s.doubt = &sent{turn, s.base}
+func (s *Session) look(turns []chat.Turn) {
+	for _, t := range turns {
+		if t.Before != nil {
+			s.doubts = append(s.doubts, doubt{turn: t})
+		}
 	}
+}
+
+// Exists is called when the conversation turned out to exist.
+func (s *Session) Exists() {
+	s.mu.Lock()
+	s.fresh = false
 	s.mu.Unlock()
 	s.Refresh()
 }
@@ -252,7 +266,7 @@ func (s *Session) over() {
 func (s *Session) Refresh() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.fresh && s.doubt == nil || s.state.Phase == Sending {
+	if s.closed || s.fresh && len(s.doubts) == 0 || s.state.Phase == Sending {
 		return
 	}
 	s.state.Reading = true
@@ -267,15 +281,18 @@ func (s *Session) Send(turn chat.Turn) bool {
 	if s.closed || !s.state.CanSend() {
 		return false
 	}
-	own := sent{turn, s.state.Conversation}
-	if d := s.doubt; d != nil && d.turn.RunID == turn.RunID {
-		own.before, own.turn.Doubtful = d.before, true
-	}
+	back := s.state.Conversation
+	s.doubts = slices.DeleteFunc(s.doubts, func(d doubt) bool {
+		if d.turn.RunID != turn.RunID {
+			return false
+		}
+		turn.Before = d.turn.Before
+		return true
+	})
 	s.over()
-	s.base, s.doubt, s.runID = s.state.Conversation.WithTurn(turn), nil, turn.RunID
+	s.base, s.runID = back.WithTurn(turn), turn.RunID
 	s.state = State{Conversation: s.base, Phase: Sending}
-	back := own.before
-	s.begin(func(t *task) { t.send(own, back) })
+	s.begin(func(t *task) { t.send(turn, back) })
 	return true
 }
 
@@ -462,14 +479,28 @@ func (t *task) follow(events Events) {
 // being done by now.
 func (t *task) read(conv *chat.Conversation) bool {
 	s := t.s
-	var found *sent
+	var found []chat.Turn
 	var ended, began, last = false, false, chat.Finished
 	ok := t.set(func(st *State) {
-		if d := s.doubt; d != nil && arrived(conv, *d) {
-			s.doubt, found = nil, d
+		shown := st.Conversation
+		s.doubts = slices.DeleteFunc(s.doubts, func(d doubt) bool {
+			stored, noted := conv.Find(d.turn)
+			if !stored && noted && shown != nil {
+				shown = shown.WithTurn(d.turn) // nobody else has it whole
+			}
+			if d.ran {
+				return true
+			}
+			if stored || noted && conv.LastRun.Input != "" || conv.Running != nil && conv.Running.RunID == d.turn.RunID {
+				found = append(found, d.turn)
+				return true
+			}
+			return false
+		})
+		if len(found) > 0 {
 			began, s.fresh = s.fresh, false
 		}
-		s.base = conv.Following(st.Conversation)
+		s.base = conv.Following(shown)
 		st.Conversation, st.Err, st.Reading = s.base, nil, false
 		if conv.Running == nil {
 			// Unless its end was seen, which said so.
@@ -495,11 +526,11 @@ func (t *task) read(conv *chat.Conversation) bool {
 			st.Phase = Waiting
 		}
 	})
-	if began {
-		s.on.Began(found.turn)
-	}
-	if found != nil {
-		s.on.Found(found.turn)
+	for i, turn := range found {
+		if began && i == 0 {
+			s.on.Began(turn)
+		}
+		s.on.Found(turn)
 	}
 	if ok && ended {
 		s.on.Ended(last)
@@ -651,15 +682,20 @@ func (t *task) play(events Events, own bool) (ended bool) {
 
 // --- Sending ------------------------------------------------------------------
 
-// send sends a turn and follows its run; back is what is shown if it is not
+// send sends own and follows its run; back is what is shown if it is not
 // taken. The turn goes on its way also when the conversation is left
 // meanwhile: the server drops a request whose client is gone, and nobody
 // would know.
-func (t *task) send(own sent, back *chat.Conversation) {
+func (t *task) send(own chat.Turn, back *chat.Conversation) {
 	s := t.s
 	detached := context.WithoutCancel(t.ctx)
+	// An earlier attempt may have arrived, whatever becomes of this one.
+	doubtful := own.Before != nil
+	if !doubtful {
+		own.Before = back
+	}
 	for attempt := 1; ; attempt++ {
-		events, err := s.api.Start(detached, s.thread, own.turn)
+		events, err := s.api.Start(detached, s.thread, own)
 		if err == nil {
 			events, err = admit(events)
 		}
@@ -685,9 +721,12 @@ func (t *task) send(own sent, back *chat.Conversation) {
 			why = &chat.SendError{Err: err}
 		}
 		if why.Ran() {
-			// It was sent before, and did arrive. What is shown may have it
-			// already, so it is not shown once more until it is read.
-			t.set(func(st *State) { s.base, st.Conversation = back, back })
+			// What is shown may have it already, so it is not shown once
+			// more until it is read.
+			t.set(func(st *State) {
+				s.base, st.Conversation = back, back
+				s.doubts = append(s.doubts, doubt{own, true})
+			})
 			t.accepted(own)
 			t.follow(nil)
 			return
@@ -697,7 +736,7 @@ func (t *task) send(own sent, back *chat.Conversation) {
 		}
 		if why.Unknown || why.Busy() {
 			conv, err := s.api.Read(detached, s.thread)
-			if err == nil && arrived(conv, own) {
+			if err == nil && arrived(conv, own, why.Unknown || doubtful) {
 				t.accepted(own)
 				t.follow(nil)
 				return
@@ -709,7 +748,7 @@ func (t *task) send(own sent, back *chat.Conversation) {
 			}
 		}
 		reachable := why.Unknown || why.Status != 0
-		if own.turn.Doubtful && !why.Unknown {
+		if doubtful && !why.Unknown && !why.Final() {
 			// That it was not taken now says nothing of the time before.
 			again := *why
 			again.Unknown = true
@@ -727,7 +766,7 @@ func (t *task) send(own sent, back *chat.Conversation) {
 // none.
 func (t *task) reread() {
 	t.s.mu.Lock()
-	nothing := t.s.fresh && t.s.doubt == nil
+	nothing := t.s.fresh && len(t.s.doubts) == 0
 	t.s.mu.Unlock()
 	if !nothing {
 		t.follow(nil)
@@ -775,30 +814,39 @@ func (r *replayed) Next() (chat.Event, error) {
 	return r.Events.Next()
 }
 
-// arrived reports whether conv, read after a turn was sent, has it.
-func arrived(conv *chat.Conversation, own sent) bool {
-	return conv.Running != nil && conv.Running.RunID == own.turn.RunID || conv.Has(own.turn, own.before)
+// arrived reports whether conv, read after own was sent, has it. Its text
+// counts only if it can have arrived: somebody else may have said the same.
+func arrived(conv *chat.Conversation, own chat.Turn, possible bool) bool {
+	if conv.Running != nil && conv.Running.RunID == own.RunID {
+		return true
+	}
+	stored, noted := conv.Find(own)
+	return possible && (stored || noted && conv.LastRun.Input != "")
 }
 
-func (t *task) accepted(own sent) {
+func (t *task) accepted(own chat.Turn) {
 	t.s.mu.Lock()
 	t.s.fresh = false
 	t.s.mu.Unlock()
 	t.set(func(st *State) { st.Phase = Replying })
-	t.s.on.Began(own.turn)
+	t.s.on.Began(own)
 }
 
 // giveBack takes back a turn that did not run.
-func (t *task) giveBack(own sent, back *chat.Conversation, why error) {
+func (t *task) giveBack(own chat.Turn, back *chat.Conversation, why error) {
 	s := t.s
+	var e *chat.SendError
+	unknown := errors.As(why, &e) && e.Unknown
+	if !unknown {
+		own.Before = nil
+	}
 	t.set(func(st *State) {
 		s.over()
 		s.base = back
 		*st = State{Conversation: back}
-		var e *chat.SendError
-		if errors.As(why, &e) && e.Unknown {
-			s.doubt = &own
+		if unknown {
+			s.doubts = append(s.doubts, doubt{turn: own})
 		}
 	})
-	s.on.Returned(own.turn, why)
+	s.on.Returned(own, why)
 }

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/egoist/mygo"
@@ -39,18 +40,41 @@ type draft struct {
 	answers map[string]*answer
 	// input is where the text is written while it is shown.
 	input *ui.TextAreaElement
-	// thread is the conversation as long as it has not begun. It has to
-	// stay the same: the server knows a turn that is sent again by it.
-	thread *chat.Thread
+	// fresh is set as long as the server has not listed the conversation.
+	fresh *fresh
+}
+
+// fresh is a conversation that the server does not have, or not yet. It has
+// to keep its ID: the server knows a turn that is sent again by it.
+type fresh struct {
+	thread chat.Thread
+	// sent is when its first turn was sent, zero before. From then on it is
+	// in the list.
+	sent time.Time
+	// flying is whether a turn is on its way, and begun whether one was
+	// taken.
+	flying, begun bool
 }
 
 // returned is a turn that did not run, or may not have run. It goes only
 // when the user says so, or once it turns out to have arrived.
 type returned struct {
-	turn    chat.Turn
-	thread  chat.Thread
-	why     string
-	unknown bool
+	turn chat.Turn
+	why  string
+}
+
+// unknown reports whether the turn may have arrived.
+func (r *returned) unknown() bool { return r.turn.Before != nil }
+
+// inDoubt are the turns that may have arrived.
+func (d *draft) inDoubt() []chat.Turn {
+	var out []chat.Turn
+	for _, r := range d.returned.Get() {
+		if r.unknown() {
+			out = append(out, r.turn)
+		}
+	}
+	return out
 }
 
 // answer is one that is being written.
@@ -82,6 +106,15 @@ func (d *draft) answer(question string) *answer {
 		d.answers[question] = w
 	}
 	return w
+}
+
+// restore puts text into an answer in words, in place of what is there.
+func (w *answer) restore(text string) {
+	if w.words != nil && w.words.Valid() {
+		w.words.ReplaceText(0, math.MaxInt, text)
+		return
+	}
+	signalOf(w.values, "").Set(text)
 }
 
 // focus gives the focus to the first field that is wrong, or else to the
@@ -124,24 +157,24 @@ func (d *draft) empty() bool {
 	return d.blank() && len(d.returned.Peek()) == 0 && d.reading.Peek() == 0
 }
 
-// takeBack takes back a turn of conversation t that did not run.
-func (d *draft) takeBack(a *App, t chat.Thread, turn chat.Turn, why error) {
-	var e *chat.SendError
-	_ = errors.As(why, &e)
-	if e != nil && e.Unknown {
-		turn.Doubtful = true
-		d.keep(&returned{turn: turn, thread: t, why: sendMessage(why), unknown: true})
+// takeBack takes back a turn that did not run.
+func (d *draft) takeBack(a *App, turn chat.Turn, why error) {
+	r := &returned{turn: turn, why: sendMessage(why)}
+	if r.unknown() {
+		d.keep(r)
 		return
 	}
 	if turn.Answer == nil {
 		if d.blank() {
 			d.restore(a, turn)
-			d.note.Set(sendMessage(why))
+			d.note.Set(r.why)
 			return
 		}
-		d.keep(&returned{turn: turn, thread: t, why: sendMessage(why)})
+		d.keep(r)
 		return
 	}
+	var e *chat.SendError
+	_ = errors.As(why, &e)
 	w := d.answer(turn.Answer.QuestionID)
 	if e != nil && (e.Code == "form_answered" || e.Code == "form_unknown") {
 		d.note.Set(sendMessage(why)) // the form is not there any more
@@ -149,9 +182,12 @@ func (d *draft) takeBack(a *App, t chat.Thread, turn chat.Turn, why error) {
 		w.note.Set(sendMessage(why))
 	}
 	if turn.Answer.Form == nil {
-		if text := signalOf(w.values, ""); text.Peek() == "" && !composing(w.words) {
-			text.Set(turn.Text)
+		if signalOf(w.values, "").Peek() != "" || composing(w.words) {
+			w.note.Set("") // the reason goes with the text
+			d.keep(r)
+			return
 		}
+		w.restore(turn.Text)
 	} else if e != nil {
 		for name, text := range e.Fields {
 			signalOf(w.errors, name).Set(fieldMessage(text))
@@ -331,14 +367,22 @@ func (a *App) pickPictures() ([]string, error) {
 // this much takes half a second, and twice as much two.
 const maxLine = 50_000
 
+// refuseLongLine reports whether text has such a line, and says so in note.
+func refuseLongLine(text string, note *ui.Signal[string]) bool {
+	for line := range strings.Lines(text) {
+		if len(line) > maxLine {
+			note.Set("没有粘贴：其中有一行太长，会让窗口停住。请先把它分成几行。")
+			return true
+		}
+	}
+	return false
+}
+
 // paste adds the pictures of the clipboard, and reports false if there are
 // none, so that its text is pasted.
 func (d *draft) paste(a *App, cb ui.Clipboard, text string) bool {
-	for line := range strings.Lines(text) {
-		if len(line) > maxLine {
-			d.note.Set("没有粘贴：其中有一行太长，会让窗口停住。请先把它分成几行。")
-			return true
-		}
+	if refuseLongLine(text, d.note) {
+		return true
 	}
 	formats := cb.Formats()
 	// Files first: the Finder adds their names as text.

@@ -29,7 +29,10 @@ func (v *conversation) viewWriting() {
 		ui.Show(func() bool { return v.draft.note.Get() != "" }, func() {
 			ui.Row().Style(box, s.Gap(12), s.Align(s.Center)).Children(func() {
 				ui.Text(v.draft.note).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0)).Selectable().Role(ui.RoleAlert)
-				ui.Button("关闭").Label("关闭提示").OnClick(func() { v.draft.note.Set("") })
+				ui.Button("关闭").Label("关闭提示").OnClick(func() {
+					v.draft.note.Set("")
+					v.focusComposer()
+				})
 			})
 		})
 		ui.Show(func() bool { return v.stopErr.Get() != "" }, func() {
@@ -55,42 +58,38 @@ func (v *conversation) viewReturned(r *returned) {
 			ui.Text(text).Style(small)
 		}
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			if r.unknown {
-				ui.Button("再发一次").Disabled(func() bool { return !idle() }).OnClick(func() { v.again(r) })
+			gone := func() { // and the button that has the focus with it
+				v.draft.drop(r.turn.RunID)
+				v.focusComposer()
 			}
-			if r.turn.Answer == nil {
-				ui.Button("放回输入框").Tooltip("会替换输入框里现有的内容").OnClick(func() {
-					v.draft.drop(r.turn.RunID)
-					v.draft.restore(v.c.a, r.turn)
-					v.draft.note.Set("")
-					if r.unknown {
-						v.draft.note.Set("这条消息可能已经送达。现在发送是一次新的运行，Agent 做过的操作可能会重复。")
-					}
+			if r.unknown() {
+				// As it is: the server runs it only once.
+				ui.Button("再发一次").Disabled(func() bool { return !idle() }).OnClick(func() {
+					v.start(r.turn)
 					v.focusComposer()
 				})
 			}
-			ui.Button("丢弃").Label("丢弃这条消息").OnClick(func() {
-				v.draft.drop(r.turn.RunID)
-				v.focusComposer()
-			})
+			switch a := r.turn.Answer; {
+			case a == nil:
+				ui.Button("放回输入框").Tooltip("会替换输入框里现有的内容").OnClick(func() {
+					gone()
+					v.draft.restore(v.c.a, r.turn)
+					v.draft.note.Set("")
+					if r.unknown() {
+						v.draft.note.Set("这条消息可能已经送达。现在发送是一次新的运行，Agent 做过的操作可能会重复。")
+					}
+				})
+			case a.Form == nil && !r.unknown():
+				ui.Button("放回回答").Tooltip("会替换现有的回答").OnClick(func() {
+					gone()
+					w := v.draft.answer(a.QuestionID)
+					w.restore(r.turn.Text)
+					w.focus(a)
+				})
+			}
+			ui.Button("丢弃").Label("丢弃这条消息").OnClick(gone)
 		})
 	})
-}
-
-// again sends a turn again that may have arrived. It has to go to the
-// conversation that it was for, where the server knows it.
-func (v *conversation) again(r *returned) {
-	if r.thread.ID == v.thread.ID {
-		v.start(r.turn)
-		return
-	}
-	v.draft.drop(r.turn.RunID)
-	d := newDraft()
-	d.thread = &r.thread
-	other := v.c.newConversation(r.thread, d, true)
-	v.c.openThis(other)
-	v.c.selected.Set("")
-	other.start(r.turn)
 }
 
 func (v *conversation) focusComposer() {

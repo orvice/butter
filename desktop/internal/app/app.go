@@ -345,6 +345,7 @@ func (a *App) openChats() {
 	}
 	c := newChats(a, access)
 	a.chats.Set(c)
+	c.relist()
 	c.refresh()
 }
 

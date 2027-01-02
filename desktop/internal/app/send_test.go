@@ -312,7 +312,7 @@ func TestStopTheRun(t *testing.T) {
 	w.until("正在停止…")
 	r.events <- `{"type":"RUN_ERROR","code":"stopped","message":"stopped by user"}`
 	close(r.events)
-	w.until("上一次回复被停止了", "这部分回复没有保存到服务器", "half a sen")
+	w.until("上一次回复被停止了", "这部分回复没有保存到服务器", "half a sen", "它对外部系统做过的操作可能会重复")
 	w.gone("正在停止", "没能停止")
 	w.click("恢复输入")
 	w.Frame()
@@ -622,16 +622,22 @@ func TestANewConversationInDoubt(t *testing.T) {
 	w.click("Plan")
 	w.until("plan text")
 	w.gone("服务器没有确认")
-	w.click("新对话")
+	w.click("新对话（没有确认）")
 	w.until("服务器没有确认这条消息", "pay the bill")
 	if info, _ := w.AccessNamed("Agent"); !info.Disabled {
 		t.Error("another agent can be chosen")
 	}
 	w.untilThat("read", func() bool { return !w.conversation().loading.Peek() })
-	w.click("再发一次")
+	if err := w.Focus("再发一次"); err != nil {
+		t.Fatal(err)
+	}
+	w.Key(0, ui.KeySpace)
 	w.untilThat("sent", func() bool { return len(srv.bodies()) == 2 })
 	again.say("paid")
 	w.until("paid")
+	if !w.Focused("消息") {
+		t.Error("nothing has the focus")
+	}
 	thread1, run1, _ := srv.threadOf(0)
 	if thread2, run2, _ := srv.threadOf(1); thread1 != thread2 || run1 != run2 {
 		t.Errorf("sent to %s as %s, and again to %s as %s", thread1, run1, thread2, run2)
@@ -654,7 +660,156 @@ func TestANewConversationThatHadBegun(t *testing.T) {
 	w.Key(ui.Cmd, ui.KeyR)
 	w.until("Bills", "paid")
 	w.rest()
-	w.gone("服务器没有确认", "选择一个 Agent，然后写下第一条消息")
+	w.gone("服务器没有确认", "选择一个 Agent，然后写下第一条消息", "没有确认")
+	// What is written here is not for the next one.
+	w.typeInto("消息", "for bills")
+	w.click("新对话")
+	w.Frame()
+	if w.composer() != "" {
+		t.Errorf("the next one has %q", w.composer())
+	}
+	w.click("Bills")
+	w.until("paid")
+	if w.composer() != "for bills" {
+		t.Errorf("Bills has %q", w.composer())
+	}
+}
+
+// A new conversation whose first turn did not get there stays in the list
+// with all that was written, until nothing of it is left.
+func TestANewConversationThatWasRefused(t *testing.T) {
+	srv, w := open2(t)
+	srv.set(func() { srv.agents = []*agentsv1.Agent{{AgentId: "bee", Name: "Bee"}} })
+	w.Key(ui.Cmd, ui.KeyR)
+	w.rest()
+	release := srv.holdTurns(t, refuses(503, `{"error":"x"}`))
+	w.click("新对话")
+	w.Frame()
+	w.write("first")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.Type("second thought")
+	w.click("Plan")
+	w.until("plan text")
+	w.click("新对话")
+	w.Frame()
+	w.conversation().choose("bee")
+	w.typeInto("消息", "for the bee")
+	release()
+	w.until("新对话（没有发出）")
+	if w.composer() != "for the bee" || w.HasText("first") {
+		t.Errorf("the next one has %q", w.composer())
+	}
+	w.click("新对话（没有发出）")
+	w.until("没有发送", "first")
+	if v := w.conversation(); w.composer() != "second thought" || v.thread.AgentID != "helper" {
+		t.Errorf("it has %q for %s", w.composer(), v.thread.AgentID)
+	}
+	// Another agent makes another conversation of it, in the same place.
+	w.conversation().choose("bee")
+	w.Frame()
+	if v := w.conversation(); w.app.chats.Peek().selected.Peek() != v.thread.ID || w.composer() != "second thought" {
+		t.Errorf("selected %q, composer %q", w.app.chats.Peek().selected.Peek(), w.composer())
+	}
+	w.click("丢弃这条消息")
+	w.click("消息")
+	w.Key(ui.Cmd, ui.KeyA)
+	w.Key(0, ui.KeyBackspace)
+	w.click("Plan")
+	w.until("plan text")
+	w.gone("新对话（没有发出）")
+	w.click("新对话")
+	w.Frame()
+	if w.composer() != "for the bee" {
+		t.Errorf("the next one has %q", w.composer())
+	}
+}
+
+// The server can have made a conversation before it refused the turn.
+func TestARefusedConversationThatExists(t *testing.T) {
+	srv, w := open2(t, refuses(503, `{"error":"run log unavailable"}`))
+	w.click("新对话")
+	w.Frame()
+	w.write("first")
+	w.until("没有发送")
+	id, _, _ := srv.threadOf(0)
+	srv.set(func() {
+		srv.threads, srv.titles[id] = append(srv.threads, id), ""
+		srv.messages[id] = `{"messages":[]}`
+	})
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("未命名对话")
+	w.rest()
+	w.gone("选择一个 Agent，然后写下第一条消息", "新对话（没有发出）")
+	if srv.requests(id+"/messages") == 0 {
+		t.Error("it was not read")
+	}
+	if w.composer() != "first" {
+		t.Errorf("the composer has %q", w.composer())
+	}
+	w.click("新对话")
+	w.Frame()
+	w.want("选择一个 Agent，然后写下第一条消息")
+}
+
+// A turn in doubt is looked for when its conversation is opened again.
+func TestADoubtAfterComingBack(t *testing.T) {
+	srv, w := open2(t, refuses(502, "<html>"))
+	w.write("go on")
+	w.until("服务器没有确认这条消息")
+	w.click("Notes")
+	w.until("notes text")
+	srv.set(func() { srv.messages["Plan"] = said("p", "plan text", "go on", "gone on") })
+	w.click("Plan")
+	w.until("gone on")
+	w.rest()
+	w.gone("服务器没有确认这条消息")
+}
+
+// The focus is for who has it.
+func TestARefusedAnswerLeavesTheSearchAlone(t *testing.T) {
+	srv, w := formWindow(t)
+	release := srv.holdTurns(t, refuses(503, `{"error":"x"}`))
+	w.typeInto("回答：Sure?", "yes")
+	w.Key(0, ui.KeyEnter)
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.typeInto("搜索对话", "Pl")
+	release()
+	w.until("没有发送")
+	w.Type("an")
+	w.Frame()
+	if got := w.app.chats.Peek().query.Peek(); got != "Plan" {
+		t.Errorf("the search has %q", got)
+	}
+}
+
+// An answer that comes back does not replace another one.
+func TestARefusedAnswerBesidesAnother(t *testing.T) {
+	srv, w := formWindow(t)
+	srv.set(func() {
+		srv.threads = []string{"Plan", "Notes"}
+		srv.messages["Notes"] = said("n", "notes text")
+	})
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("Notes")
+	w.rest()
+	release := srv.holdTurns(t, refuses(503, `{"error":"x"}`))
+	w.typeInto("回答：Sure?", "only on Monday")
+	w.Key(0, ui.KeyEnter)
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.click("Notes")
+	w.until("notes text")
+	w.click("Plan")
+	w.until("Sure?")
+	w.typeInto("回答：Sure?", "no")
+	release()
+	w.until("没有发送", "only on Monday")
+	w.click("放回回答")
+	w.Type("!")
+	w.Frame()
+	if got := w.conversation().draft.answer("i1").values[""].Peek(); got != "only on Monday!" {
+		t.Errorf("the answer is %q", got)
+	}
+	w.gone("没有发送")
 }
 
 // Two new conversations do not share what is written.
@@ -950,6 +1105,7 @@ func TestAVeryLongLineIsNotPasted(t *testing.T) {
 	w.Key(ui.Cmd, ui.KeyV)
 	w.Frame()
 	w.want("没有粘贴：其中有一行太长")
+	w.gone("xxx")
 	w.SetClipboard(strings.Repeat("line\n", maxLine/4))
 	w.Key(ui.Cmd, ui.KeyV)
 	w.Frame()

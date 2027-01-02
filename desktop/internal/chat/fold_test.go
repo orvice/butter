@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -308,6 +309,10 @@ func TestFollowingInDetail(t *testing.T) {
 			`{"id":"2","role":"assistant","content":"Before."}`, "cancelled", `"Before." | ? pay({"n":1}):lost`},
 		"a card that failed": {[]any{call("u", "render_ui"), result("u", `{"error":"bad"}`), delta("Sorry."), finished},
 			`{"id":"2","role":"assistant","content":"Sorry."}`, "", `render_ui({"n":1}){"error":"bad"}:failed "Sorry."`},
+		"agents at the same time, and one is cut off": {[]any{delta("One"), delta("Alpha"), delta(" two."), delta(" beta."), delta("Third par"), failed},
+			`{"id":"2","role":"assistant","content":"One two.\n\nAlpha beta."}`, "failed", `"One two.\n\nAlpha beta." | ? "Third par"`},
+		"the server has more": {[]any{delta("First."), delta("Sec"), failed},
+			`{"id":"2","role":"assistant","content":"First.\n\nSecond."}`, "failed", `"First.\n\nSecond."`},
 		"nothing was saved": {[]any{delta("Par"), failed}, "", "failed", `? "Par"`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -365,6 +370,23 @@ func TestATurnThatTheServerNeverStored(t *testing.T) {
 	}
 }
 
+// While the run goes on, the turn is on its way into the history.
+func TestATurnThatIsNotStoredYet(t *testing.T) {
+	old := read(t, `{"messages":[{"id":"0","role":"user","content":"hi"}]}`, noUI)
+	shown := old.WithTurn(Turn{RunID: "r1", Text: "look"})
+	shown = read(t, `{"messages":[{"id":"0","role":"user","content":"hi"}],"running":{"runId":"r1"}}`, noUI).Following(shown)
+	if len(shown.Messages) != 2 || shown.Messages[1].Unsaved {
+		t.Fatalf("shows %+v", shown.Messages)
+	}
+	if got := read(t, `{"messages":[{"id":"0","role":"user","content":"hi"}],"running":{"runId":"r2"}}`, noUI).Following(shown); len(got.Messages) != 1 {
+		t.Error("of another run")
+	}
+	shown = read(t, `{"messages":[{"id":"0","role":"user","content":"hi"},{"id":"1","role":"user","content":"look"}]}`, noUI).Following(shown)
+	if len(shown.Messages) != 2 || shown.Messages[1].Name() != "turn r1" {
+		t.Errorf("shows %+v", shown.Messages)
+	}
+}
+
 // The same text again, from another client, is another turn.
 func TestARepeatedTurnIsAnother(t *testing.T) {
 	const first = `{"id":"2","role":"user","content":"continue"},{"id":"3","role":"assistant","content":"First answer"}`
@@ -394,7 +416,7 @@ func TestAnAnswerIsNotRestored(t *testing.T) {
 }
 
 // A turn whose fate is not known is found by what the server has now.
-func TestHas(t *testing.T) {
+func TestFind(t *testing.T) {
 	before := read(t, `{"messages":[{"id":"0","role":"user","content":"again"}]}`, noUI)
 	turn := Turn{RunID: "r", Text: " again "}
 	picture := Turn{RunID: "r", Images: []Image{{MIMEType: "image/png", Data: png}}}
@@ -406,19 +428,24 @@ func TestHas(t *testing.T) {
 		before   *Conversation
 		want     bool
 	}{
-		"nothing new":             {`{"messages":[{"id":"0","role":"user","content":"again"}]}`, turn, before, false},
-		"the same text":           {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"}]}`, turn, before, true},
-		"another":                 {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"else"}]}`, turn, before, false},
-		"failed early":            {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, before, true},
-		"failed, of another":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"else"}}`, turn, before, false},
-		"had failed already":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, failedBefore, false},
-		"a picture":               {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `]}]}`, picture, before, true},
-		"two pictures":            {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `,` + one + `]}]}`, picture, before, false},
-		"a picture, no text":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":""}}`, picture, before, false},
-		"an answer, no text":      {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"yes"}}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, false},
-		"an answer that is there": {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"yes"}]}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, true},
+		"nothing new":                     {`{"messages":[{"id":"0","role":"user","content":"again"}]}`, turn, before, false},
+		"the same text":                   {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"}]}`, turn, before, true},
+		"another":                         {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"else"}]}`, turn, before, false},
+		"failed early":                    {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, before, true},
+		"failed, of another":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"else"}}`, turn, before, false},
+		"had failed already":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, failedBefore, false},
+		"a picture":                       {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `]}]}`, picture, before, true},
+		"two pictures":                    {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `,` + one + `]}]}`, picture, before, false},
+		"a picture, no text":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":""}}`, picture, before, false},
+		"an answer, no text":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"yes"}}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, false},
+		"with one after it":               {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"},{"id":"2","role":"user","content":"else"}]}`, turn, before, true},
+		"after one that was never stored": {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"}]}`, turn, &Conversation{turns: append(slices.Clone(before.turns), Message{Role: RoleUser, Unsaved: true})}, true},
+		"an answer that is there":         {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"yes"}]}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, true},
 	} {
-		if got := read(t, tt.messages, noUI).Has(tt.turn, tt.before); got != tt.want {
+		tt.turn.Before = tt.before
+		c := read(t, tt.messages, noUI)
+		stored, noted := c.Find(tt.turn)
+		if got := stored || noted && c.LastRun.Input != ""; got != tt.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}

@@ -36,9 +36,10 @@ type Turn struct {
 	RunID  string
 	Text   string
 	Images []Image
-	// Doubtful is whether it was sent before under this RunID, and may have
-	// arrived then.
-	Doubtful bool
+	// Before is set for a turn that was sent before under this RunID, and may
+	// have arrived then: the conversation as it was. What the server has more
+	// than that can be this turn.
+	Before *Conversation
 	// Answer is set for the answer to one question. Without it, the server
 	// takes a message as the answer to the oldest one, if there is any.
 	Answer *Answer
@@ -150,6 +151,10 @@ func (e *SendError) Busy() bool { return e.Status == http.StatusConflict && e.Co
 
 // Ran reports whether the turn had been sent before and did run.
 func (e *SendError) Ran() bool { return e.Code == "run_exists" }
+
+// Final reports whether the turn did not run before either. The server looks
+// for a run of the same ID before it looks at a form.
+func (e *SendError) Final() bool { return strings.HasPrefix(e.Code, "form_") }
 
 // Start sends turn and returns the events of the run that it starts. The
 // run is the server's from then on: it goes on when the stream is closed.

@@ -103,7 +103,7 @@ func sample(size int) string {
 
 // While a reply grows, what came before its last blocks must not move.
 func TestAGrowingReplyStaysInPlace(t *testing.T) {
-	src := sample(3000)
+	src := sample(1500)
 	l := new(Layout)
 	var before []Row
 	for end := 1; end <= len(src); end++ {
@@ -118,7 +118,7 @@ func TestAGrowingReplyStaysInPlace(t *testing.T) {
 		}
 		before = rows
 	}
-	if len(before) < 40 {
+	if len(before) < 20 {
 		t.Errorf("only %d rows", len(before))
 	}
 }

@@ -142,7 +142,7 @@ func (l *Layout) Rows(c *chat.Conversation, now string) []Row {
 			id = fmt.Sprintf("%s#%d", id, n)
 		}
 		seen[m.Name()]++
-		if m.Unsaved {
+		if m.Unsaved && !user {
 			add("message "+id, Row{Kind: Unsaved})
 		} else {
 			add("message "+id, Row{Kind: Author, User: user})

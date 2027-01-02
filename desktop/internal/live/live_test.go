@@ -206,6 +206,7 @@ type window struct {
 	mu   sync.Mutex
 	log  []string
 	seen []State
+	back chat.Turn // the last that was returned
 }
 
 func (w *window) add(format string, args ...any) {
@@ -222,6 +223,9 @@ func (w *window) Changed(s State) {
 
 func (w *window) Returned(turn chat.Turn, why error) {
 	var e *chat.SendError
+	w.mu.Lock()
+	w.back = turn
+	w.mu.Unlock()
 	w.add("returned %s %v", turn.Text, errors.As(why, &e) && e.Unknown)
 }
 func (w *window) Found(turn chat.Turn) { w.add("found %s", turn.Text) }
@@ -807,7 +811,7 @@ func TestDoubt(t *testing.T) {
 	})
 	// Also in a session that has not seen the first attempt.
 	again := hi("r")
-	again.Doubtful = true
+	again.Before = chat.Blank()
 	limit := newWire(started, refused)
 	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, away, limit.open) }, func(sc *scene) {
 		sc.session.Send(again)
@@ -838,8 +842,100 @@ func TestDoubt(t *testing.T) {
 	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
 		sc.session.Send(hi("r"))
 		sc.set(has(running, ">a"), nil)
-		sc.after(900*time.Millisecond, "waiting: >a")
+		sc.after(900*time.Millisecond, "waiting: >a >hi")
 		sc.heardOnly("began")
+	})
+}
+
+// A doubt outlasts other turns, and the session.
+func TestADoubtLasts(t *testing.T) {
+	one, two := chat.Turn{RunID: "1", Text: "one"}, chat.Turn{RunID: "2", Text: "two"}
+	w := newWire(strings.Replace(started, `"r"`, `"2"`, 1), state, finished)
+	w.ends = true
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), fails(notNow), w.open) }, func(sc *scene) {
+		sc.session.Send(one)
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(two)
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(two)
+		sc.set(has("", ">a", ">one", "done", ">two"), nil)
+		sc.after(time.Second, "idle: >a >one <done >two")
+		sc.heardOnly("returned one true, returned two false, began, ended well, found one")
+	})
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
+		sc.session.Send(one)
+		sc.after(time.Second, "idle: >a")
+		sc.session.Close()
+		sc.set(has("", ">a", ">one", "done"), nil)
+		sc.session = Open(sc.server, thread, &sc.window, sc.back)
+		sc.after(time.Second, "idle: >a >one <done")
+		sc.heardOnly("returned one true, found one")
+	})
+}
+
+// What is shown stays when the turn cannot be sent again.
+func TestSendingAgainGoesNotBackInTime(t *testing.T) {
+	scenario(t, has("", ">a"), func(sc *scene) {
+		sc.start = append(sc.start, fails(lost), fails(&chat.SendError{Err: network}))
+	}, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle: >a")
+		sc.set(has("", ">a", "b", ">phone", "c"), nil)
+		sc.session.Refresh()
+		sc.after(time.Second, "idle: >a <b >phone <c")
+		sc.session.Send(sc.back)
+		sc.after(time.Second, "idle: >a <b >phone <c")
+	})
+}
+
+// Busy says that this turn was not taken, whoever said the same.
+func TestBusyWithTheSameText(t *testing.T) {
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(busy)) }, func(sc *scene) {
+		sc.set(has(running, ">a", ">hi"), nil)
+		sc.session.Send(hi("mine"))
+		sc.after(900*time.Millisecond, "waiting: >a >hi")
+		sc.heardOnly("returned hi false")
+	})
+}
+
+// A form is looked at after the question whether the turn ran.
+func TestAFormSettlesTheDoubt(t *testing.T) {
+	answered := &chat.SendError{Status: http.StatusConflict, Code: "form_answered", Err: errors.New("x")}
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), fails(answered)) }, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(sc.back)
+		sc.after(time.Second, "idle: >a")
+		sc.heardOnly("returned hi true, returned hi false")
+	})
+}
+
+// A turn whose run failed before it was stored is only here.
+func TestPicturesOfATurnInDoubt(t *testing.T) {
+	look := chat.Turn{RunID: "r", Text: "look", Images: []chat.Image{{MIMEType: "image/png", Data: []byte("x")}}}
+	restores := func(sc *scene, text string) {
+		sc.Helper()
+		if got, ok := sc.session.State().Conversation.Restorable(); !ok || got.Text != text || len(got.Images) != 1 {
+			sc.Errorf("restores %q with %d pictures", got.Text, len(got.Images))
+		}
+	}
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
+		sc.session.Send(look)
+		sc.after(time.Second, "idle: >a")
+		sc.set(has(`,"lastRun":{"status":"failed","error":"boom","input":"look"}`, ">a"), nil)
+		sc.session.Refresh()
+		sc.after(time.Second, "idle: >a ?look !boom")
+		sc.heardOnly("returned look true, found look")
+		restores(sc, "look")
+	})
+	look.Text = ""
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), fails(ran)) }, func(sc *scene) {
+		sc.session.Send(look)
+		sc.after(time.Second, "idle: >a")
+		sc.set(has(`,"lastRun":{"status":"failed","error":"boom","input":""}`, ">a"), nil)
+		sc.session.Send(sc.back)
+		sc.after(time.Second, "idle: >a !boom")
+		restores(sc, "")
 	})
 }
 

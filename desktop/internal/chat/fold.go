@@ -271,24 +271,21 @@ func (c *Conversation) age(q Question) int {
 	return len(c.asks)
 }
 
-// Has reports whether c, read after turn t was sent in before, has it: as
-// its last turn, or as what a run that failed was to answer.
-func (c *Conversation) Has(t Turn, before *Conversation) bool {
+// Find looks for turn t in c, which was read after t was sent: among the
+// turns that t.Before has not, and in what the last run is noted to have
+// answered. The server notes that also for a turn that it did not store.
+func (c *Conversation) Find(t Turn) (stored, noted bool) {
 	m := t.Message()
-	if i := lastTurn(c.turns); i >= 0 && userTurns(c.turns) > userTurns(before.turns) && sameTurn(c.turns[i], m) {
-		return true
+	now, before := savedTurns(c.turns), savedTurns(t.Before.turns)
+	if len(now) > len(before) {
+		stored = slices.ContainsFunc(now[len(before):], func(n Message) bool { return sameTurn(n, m) })
 	}
-	return c.LastRun != nil && before.LastRun == nil && t.Answer == nil && c.LastRun.Input != "" && c.LastRun.Input == recorded(m)
+	noted = c.LastRun != nil && t.Before.LastRun == nil && t.Answer == nil && c.LastRun.Input == recorded(m)
+	return stored, noted
 }
 
-func userTurns(ms []Message) int {
-	n := 0
-	for _, m := range ms {
-		if m.Role == RoleUser {
-			n++
-		}
-	}
-	return n
+func savedTurns(ms []Message) []Message {
+	return slices.DeleteFunc(slices.Clone(ms), func(m Message) bool { return m.Role != RoleUser || m.Unsaved })
 }
 
 // Following returns c, just read from the server, so that it goes on from
@@ -329,11 +326,14 @@ func (c *Conversation) Following(shown *Conversation) *Conversation {
 		}
 	}
 	if now < 0 {
-		if c.LastRun == nil || !strings.HasPrefix(turn.ID, localTurn) || recorded(turn) != c.LastRun.Input {
+		// The server stores a turn a moment after its run began, and never if
+		// the run ended before that.
+		soon := c.Running != nil && turn.ID == localTurn+c.Running.RunID
+		never := c.LastRun != nil && strings.HasPrefix(turn.ID, localTurn) && recorded(turn) == c.LastRun.Input
+		if !soon && !never {
 			return &out
 		}
-		// The run ended before the server stored what it was to answer.
-		turn.Unsaved = true
+		turn.Unsaved = never
 		now = len(out.turns)
 		out.turns = append(out.turns, turn)
 	}
@@ -467,17 +467,7 @@ func partsOf(ms []Message) []Part {
 // those, since they may have done something.
 func missing(m Message, have []Message) []Part {
 	known := calls(partsOf(have))
-	saved, live := squash(joined(partsOf(have))), squash(joined(m.Parts))
-	skip := 0 // how much of the live text is saved, in runes
-	for i, r := range live {
-		if s, n := utf8.DecodeRuneInString(saved[min(i, len(saved)):]); n == 0 || s != r {
-			break
-		}
-		skip++
-	}
-	if len(live) <= len(saved) {
-		skip = len(live) // agents that talk at the same time are in another order
-	}
+	skip := covered([]rune(squash(joined(m.Parts))), joined(partsOf(have)))
 	var out []Part
 	for _, p := range m.Parts {
 		switch p := p.(type) {
@@ -502,6 +492,42 @@ func missing(m Message, have []Message) []Part {
 		}
 	}
 	return out
+}
+
+// covered returns how much of live, from its beginning, saved accounts for.
+// Agents that talk at the same time have their texts mixed in live, and one
+// after the other in saved.
+func covered(live []rune, saved string) int {
+	taken := make([]bool, len(live))
+	first, end, misses := 0, 0, 0
+	for block := range strings.SplitSeq(saved, "\n\n") {
+		want := []rune(squash(block))
+		var at []int
+		for i := first; i < len(live) && len(at) < len(want); i++ {
+			if !taken[i] && live[i] == want[len(at)] {
+				at = append(at, i)
+			}
+		}
+		if len(at) == 0 {
+			continue
+		}
+		// One that live has not to its end is one that it broke off in, or
+		// none of its own.
+		if last := at[len(at)-1]; len(at) < len(want) && last != len(live)-1 {
+			if misses++; misses == 3 {
+				break
+			}
+			continue
+		}
+		for _, i := range at {
+			taken[i] = true
+			end = max(end, i+1)
+		}
+		for first < len(live) && taken[first] {
+			first++
+		}
+	}
+	return end
 }
 
 // cutRunes cuts text after n runes that are no white space.
