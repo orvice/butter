@@ -1,0 +1,41 @@
+name: Desktop macOS
+
+# Only runs by hand, because hosted macOS runners are often not available:
+# Actions > Desktop macOS > Run workflow, or
+# `gh workflow run desktop-macos.yml --ref <branch>`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Desktop / macOS app
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+
+      - name: Vet
+        run: go vet ./...
+
+      # internal/app, the window, is tested only here.
+      - name: Test with the race detector
+        run: CGO_ENABLED=1 go test -race ./...
+
+      - name: Build the app, signed ad hoc
+        run: make app

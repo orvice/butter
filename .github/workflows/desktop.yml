@@ -1,0 +1,58 @@
+name: Desktop
+
+# desktop/ is a module of its own that takes the root module from ../, so a
+# dependency raised there can leave desktop/go.mod behind.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'pkg/proto/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/desktop.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'pkg/proto/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Desktop / test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          # Newer than the root module's: MyGo needs it.
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+
+      - name: go.mod is up to date (else run go mod tidy in desktop/)
+        run: go mod tidy -diff
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Type-check the macOS-only window code
+        run: GOOS=darwin CGO_ENABLED=0 go vet ./...
+
+      - name: Test with the race detector
+        run: CGO_ENABLED=1 go test -race ./...

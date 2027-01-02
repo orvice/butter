@@ -741,7 +741,7 @@ Redis 地址默认 `localhost:6379`。Dashboard session 存在 Redis；Redis 不
 - Proto TS 绑定通过 `buf.build/bufbuild/es`（`include_imports: true`）生成到 `front/src/gen/`，运行时类型走 `@bufbuild/protobuf`。
 - 后端镜像：`ghcr.io/<owner>/<repo>`（根 `Dockerfile`，distroless static + cosign 签名）。
 - 前端镜像：`ghcr.io/<owner>/<repo>-front`（`front/Dockerfile`，node:22-alpine 编译 + nginx:1.27-alpine 运行 + SPA fallback + `/healthz`）。
-- CI workflows：`.github/workflows/docker-publish.yml`（后端，忽略只改 `front/`、`mobile/`、`docs/` 和 Markdown 的提交）与 `front-publish.yml`（前端，`paths: front/**` 过滤），均带 cosign keyless 签名。PR 只构建不推送，新提交会取消旧构建；main 推 `main`，版本 tag 推版本号，`nightly` 只来自每天的定时构建；其他分支没有 PR 就不构建。
+- CI workflows：`.github/workflows/docker-publish.yml`（后端，忽略只改 `front/`、`mobile/`、`desktop/`、`docs/` 和 Markdown 的提交）与 `front-publish.yml`（前端，`paths: front/**` 过滤），均带 cosign keyless 签名。PR 只构建不推送，新提交会取消旧构建；main 推 `main`，版本 tag 推版本号，`nightly` 只来自每天的定时构建；其他分支没有 PR 就不构建。
 
 ## 仓库绑定与 Agent Content 生命周期（issue #210 系列）
 
