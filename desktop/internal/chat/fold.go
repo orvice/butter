@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"slices"
@@ -271,17 +272,30 @@ func (c *Conversation) age(q Question) int {
 	return len(c.asks)
 }
 
-// Find looks for turn t in c, which was read after t was sent: among the
-// turns that t.Before has not, and in what the last run is noted to have
-// answered. The server notes that also for a turn that it did not store.
-func (c *Conversation) Find(t Turn) (stored, noted bool) {
+// Find looks for turn t in c, which was read after t was sent. stored is how
+// many of the turns that t.Before has not are like t. noted is whether the
+// last run, which failed or was stopped, was to answer something like t: the
+// server notes that also for a turn that it did not store.
+func (c *Conversation) Find(t Turn) (stored int, noted bool) {
 	m := t.Message()
 	now, before := savedTurns(c.turns), savedTurns(t.Before.turns)
-	if len(now) > len(before) {
-		stored = slices.ContainsFunc(now[len(before):], func(n Message) bool { return sameTurn(n, m) })
+	for _, n := range now[min(len(before), len(now)):] {
+		if sameTurn(n, m) {
+			stored++
+		}
 	}
-	noted = c.LastRun != nil && t.Before.LastRun == nil && t.Answer == nil && c.LastRun.Input == recorded(m)
-	return stored, noted
+	return stored, c.LastRun != nil && t.Answer == nil && c.LastRun.Input == recorded(m)
+}
+
+// EndsWith reports whether t is the last turn of c already.
+func (c *Conversation) EndsWith(t Turn) bool {
+	i := lastTurn(c.turns)
+	return i >= 0 && sameTurn(c.turns[i], t.Message())
+}
+
+// Asks reports whether question id is open.
+func (c *Conversation) Asks(id string) bool {
+	return slices.ContainsFunc(c.asks, func(q Question) bool { return q.ID == id })
 }
 
 func savedTurns(ms []Message) []Message {
@@ -413,7 +427,8 @@ func lastTurn(ms []Message) int {
 
 // sameTurn reports whether a and b are one turn, as far as they tell.
 func sameTurn(a, b Message) bool {
-	return squash(joined(a.Parts)) == squash(joined(b.Parts)) && len(turnOf(a).Images) == len(turnOf(b).Images)
+	return squash(joined(a.Parts)) == squash(joined(b.Parts)) &&
+		slices.EqualFunc(turnOf(a).Images, turnOf(b).Images, func(a, b Image) bool { return bytes.Equal(a.Data, b.Data) })
 }
 
 // joined is the text of a message in one piece, as the history has it.
@@ -495,39 +510,49 @@ func missing(m Message, have []Message) []Part {
 }
 
 // covered returns how much of live, from its beginning, saved accounts for.
-// Agents that talk at the same time have their texts mixed in live, and one
-// after the other in saved.
+// Both are without white space but for the blank lines between the texts of
+// saved, some of which may not have been streamed.
+//
+// Agents that talk at the same time have their texts mixed in live. What of
+// them was not saved cannot be told then, and nothing is said of it.
 func covered(live []rune, saved string) int {
-	taken := make([]bool, len(live))
-	first, end, misses := 0, 0, 0
+	at := 0
 	for block := range strings.SplitSeq(saved, "\n\n") {
-		want := []rune(squash(block))
-		var at []int
-		for i := first; i < len(live) && len(at) < len(want); i++ {
-			if !taken[i] && live[i] == want[len(at)] {
-				at = append(at, i)
-			}
+		want, rest := []rune(squash(block)), live[at:]
+		n := 0
+		for n < len(want) && n < len(rest) && want[n] == rest[n] {
+			n++
 		}
-		if len(at) == 0 {
-			continue
-		}
-		// One that live has not to its end is one that it broke off in, or
-		// none of its own.
-		if last := at[len(at)-1]; len(at) < len(want) && last != len(live)-1 {
-			if misses++; misses == 3 {
-				break
-			}
-			continue
-		}
-		for _, i := range at {
-			taken[i] = true
-			end = max(end, i+1)
-		}
-		for first < len(live) && taken[first] {
-			first++
+		switch {
+		case n == len(want), n == len(rest):
+			at += n
+		case mixed(rest, want):
+			return len(live)
 		}
 	}
-	return end
+	return at
+}
+
+// mixed reports whether want is in live in pieces that are close together. A
+// few letters, or letters far apart, are in any text.
+func mixed(live, want []rune) bool {
+	const few, apart = 6, 4
+	if len(want) < few {
+		return false
+	}
+	first, n := -1, 0
+	for i, r := range live {
+		if r != want[n] {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		if n++; n == len(want) {
+			return i-first < apart*len(want)
+		}
+	}
+	return false
 }
 
 // cutRunes cuts text after n runes that are no white space.

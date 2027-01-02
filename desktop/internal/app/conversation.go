@@ -59,7 +59,9 @@ type conversation struct {
 	pictures pictures
 	list     *ui.ListElement[transcript.Row, string]
 	composer *ui.TextAreaElement
-	ui       *ui.Context
+	// write is whether the composer takes the focus when it is first shown.
+	write bool
+	ui    *ui.Context
 }
 
 // background is what only Changed uses, which runs on background goroutines,
@@ -143,10 +145,8 @@ func (v *conversation) Changed(st live.State) {
 		}
 	}
 	v.c.a.update(func() {
-		// Given up, as for another conversation, or of an account or
-		// workspace that has been left.
-		if v.c.open.Peek() != v || !v.c.access.Current() {
-			return
+		if !v.c.access.Current() {
+			return // of an account or workspace that has been left
 		}
 		v.loading.Set(st.Reading)
 		v.stopping.Set(st.Stopping)
@@ -214,7 +214,7 @@ func (v *conversation) Returned(turn chat.Turn, why error) {
 		if turn.Answer != nil && v.c.open.Peek() == v && v.draft.blank() && v.composer.Focused() {
 			v.draft.answer(turn.Answer.QuestionID).focus(turn.Answer)
 		}
-		v.c.refreshOther(v)
+		v.c.arrived(v)
 	})
 }
 
@@ -241,7 +241,7 @@ func (v *conversation) Began(turn chat.Turn) {
 			v.c.a.opened[v.c.place()] = v.thread.ID
 			v.say("正在回复")
 		}
-		v.c.refreshOther(v)
+		v.c.arrived(v)
 		v.c.list()
 	})
 }

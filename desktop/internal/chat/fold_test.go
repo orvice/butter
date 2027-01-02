@@ -310,7 +310,10 @@ func TestFollowingInDetail(t *testing.T) {
 		"a card that failed": {[]any{call("u", "render_ui"), result("u", `{"error":"bad"}`), delta("Sorry."), finished},
 			`{"id":"2","role":"assistant","content":"Sorry."}`, "", `render_ui({"n":1}){"error":"bad"}:failed "Sorry."`},
 		"agents at the same time, and one is cut off": {[]any{delta("One"), delta("Alpha"), delta(" two."), delta(" beta."), delta("Third par"), failed},
-			`{"id":"2","role":"assistant","content":"One two.\n\nAlpha beta."}`, "failed", `"One two.\n\nAlpha beta." | ? "Third par"`},
+			`{"id":"2","role":"assistant","content":"One two.\n\nAlpha beta."}`, "failed", `"One two.\n\nAlpha beta."`},
+		"a text that was not streamed": {[]any{delta("First part."), delta("The rest is long enough to have an o and a k in it, and everything else"), failed},
+			`{"id":"2","role":"assistant","content":"First part.\n\nok\n\nI am done with the work"}`, "failed",
+			`"First part.\n\nok\n\nI am done with the work" | ? "The rest is long enough to have an o and a k in it, and everything else"`},
 		"the server has more": {[]any{delta("First."), delta("Sec"), failed},
 			`{"id":"2","role":"assistant","content":"First.\n\nSecond."}`, "failed", `"First.\n\nSecond."`},
 		"nothing was saved": {[]any{delta("Par"), failed}, "", "failed", `? "Par"`},
@@ -421,6 +424,7 @@ func TestFind(t *testing.T) {
 	turn := Turn{RunID: "r", Text: " again "}
 	picture := Turn{RunID: "r", Images: []Image{{MIMEType: "image/png", Data: png}}}
 	one := `{"type":"image","source":{"type":"data","value":"` + base64.StdEncoding.EncodeToString(png) + `"}}`
+	other := strings.Replace(one, "AAAA\"", "AAAB\"", 1)
 	failedBefore := read(t, `{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, noUI)
 	for name, tt := range map[string]struct {
 		messages string
@@ -436,6 +440,7 @@ func TestFind(t *testing.T) {
 		"had failed already":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"again"}}`, turn, failedBefore, false},
 		"a picture":                       {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `]}]}`, picture, before, true},
 		"two pictures":                    {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + one + `,` + one + `]}]}`, picture, before, false},
+		"another picture":                 {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":[` + other + `]}]}`, picture, before, false},
 		"a picture, no text":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":""}}`, picture, before, false},
 		"an answer, no text":              {`{"messages":[{"id":"0","role":"user","content":"again"}],"lastRun":{"status":"failed","input":"yes"}}`, Turn{RunID: "r", Text: "yes", Answer: &Answer{QuestionID: "i"}}, before, false},
 		"with one after it":               {`{"messages":[{"id":"0","role":"user","content":"again"},{"id":"1","role":"user","content":"again"},{"id":"2","role":"user","content":"else"}]}`, turn, before, true},
@@ -445,7 +450,7 @@ func TestFind(t *testing.T) {
 		tt.turn.Before = tt.before
 		c := read(t, tt.messages, noUI)
 		stored, noted := c.Find(tt.turn)
-		if got := stored || noted && c.LastRun.Input != ""; got != tt.want {
+		if got := stored > 0 || noted && tt.before.LastRun == nil && c.LastRun.Input != ""; got != tt.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}

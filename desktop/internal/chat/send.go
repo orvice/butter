@@ -75,6 +75,9 @@ func (t Turn) Message() Message {
 	return m
 }
 
+// Same reports whether t and o say the same.
+func (t Turn) Same(o Turn) bool { return sameTurn(t.Message(), o.Message()) }
+
 // body is the request. Only this turn goes out: the server has the others.
 func (t Turn) body(threadID string) ([]byte, error) {
 	type source struct {

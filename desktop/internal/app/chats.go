@@ -17,6 +17,7 @@ import (
 	"go.orx.me/apps/butter/desktop/internal/account"
 	"go.orx.me/apps/butter/desktop/internal/authapi"
 	"go.orx.me/apps/butter/desktop/internal/chat"
+	"go.orx.me/apps/butter/desktop/internal/live"
 	"go.orx.me/apps/butter/desktop/internal/prefs"
 )
 
@@ -47,6 +48,9 @@ type chats struct {
 	query    *ui.Signal[string]
 	selected *ui.Signal[string]
 	open     *ui.Signal[*conversation]
+	// sent are those that were left while a turn was on its way, by ID.
+	// They are gone back to, so that no other one is made without it.
+	sent map[string]*conversation
 
 	// stop ends the listing that is under way.
 	stop context.CancelFunc
@@ -67,6 +71,7 @@ func newChats(a *App, access *account.Access) *chats {
 		query:    ui.NewSignal(""),
 		selected: ui.NewSignal(""),
 		open:     ui.NewSignal[*conversation](nil),
+		sent:     map[string]*conversation{},
 		stop:     func() {},
 	}
 }
@@ -74,6 +79,9 @@ func newChats(a *App, access *account.Access) *chats {
 func (c *chats) close() {
 	c.stop()
 	if v := c.open.Peek(); v != nil {
+		v.session.Close()
+	}
+	for _, v := range c.sent {
 		v.session.Close()
 	}
 }
@@ -198,6 +206,11 @@ func (c *chats) show(id string) {
 		return
 	}
 	c.a.opened[c.place()] = id
+	if v := c.sent[id]; v != nil {
+		delete(c.sent, id)
+		c.openThis(v)
+		return
+	}
 	d := c.draft(id)
 	if d.fresh != nil {
 		t = d.fresh.thread // without the title for the list
@@ -207,7 +220,11 @@ func (c *chats) show(id string) {
 
 func (c *chats) openThis(v *conversation) {
 	if was := c.open.Peek(); was != nil {
-		was.session.Close()
+		if was.session.State().Phase == live.Sending {
+			c.sent[was.thread.ID] = was
+		} else {
+			was.session.Close()
+		}
 	}
 	c.open.Set(v)
 	c.relist()
@@ -238,6 +255,7 @@ func (c *chats) compose() {
 		d.fresh = &fresh{thread: chat.Thread{ID: uuid.New().String()}}
 	}
 	v := c.newConversation(d.fresh.thread, d)
+	v.write = true
 	c.openThis(v)
 	if v.thread.AgentID == "" {
 		v.choose(c.likely())
@@ -270,19 +288,13 @@ func (c *chats) renamed(v *conversation, was string) {
 	c.selected.Set(v.thread.ID)
 }
 
-// refreshOther reads the conversation that is open if it is the one of v,
-// opened again meanwhile.
-func (c *chats) refreshOther(v *conversation) {
-	open := c.open.Peek()
-	if open == nil || open == v || open.thread.ID != v.thread.ID {
-		return
+// arrived is called when the server answered a turn of v. If v was left
+// meanwhile, it is not needed any more.
+func (c *chats) arrived(v *conversation) {
+	if c.sent[v.thread.ID] == v {
+		delete(c.sent, v.thread.ID)
+		v.session.Close()
 	}
-	if open.fresh.Peek() && !v.fresh.Peek() {
-		open.fresh.Set(false)
-		open.session.Exists()
-		return
-	}
-	open.session.Refresh()
 }
 
 // likely is the agent that a new conversation is probably with: the one

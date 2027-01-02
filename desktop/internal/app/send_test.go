@@ -751,6 +751,55 @@ func TestARefusedConversationThatExists(t *testing.T) {
 	w.want("选择一个 Agent，然后写下第一条消息")
 }
 
+// The same with a new conversation, which has its agent by then, and with a
+// turn that comes back.
+func TestBackToANewConversation(t *testing.T) {
+	srv, w := open2(t)
+	release := srv.holdTurns(t, refuses(502, "<html>"))
+	w.click("新对话")
+	w.Frame()
+	w.write("pay")
+	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
+	w.click("Plan")
+	w.until("plan text")
+	w.click("新对话，Helper")
+	w.until("pay", "正在发送…")
+	w.gone("选择一个 Agent，然后写下第一条消息")
+	release()
+	w.until("服务器没有确认这条消息")
+	id, _, _ := srv.threadOf(0)
+	srv.set(func() {
+		srv.threads, srv.titles[id] = append(srv.threads, id), "Bills"
+		srv.messages[id] = said("pay", "paid")
+	})
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("paid")
+	w.rest()
+	w.gone("服务器没有确认这条消息")
+}
+
+// An unsent conversation is a row like others for the arrow keys.
+func TestArrowKeysPassAnUnsentConversation(t *testing.T) {
+	srv, w := open2(t, refuses(503, `{"error":"x"}`))
+	w.click("新对话")
+	w.Frame()
+	w.write("first")
+	w.until("没有发送")
+	w.click("Notes")
+	w.until("notes text")
+	w.Key(0, ui.KeyUp)
+	w.until("plan text")
+	w.Key(0, ui.KeyUp)
+	w.until("没有发送")
+	w.Key(0, ui.KeyEnter)
+	w.Key(0, ui.KeyDown)
+	w.until("plan text")
+	w.rest()
+	if got := w.app.chats.Peek().selected.Peek(); got != "Plan" || len(srv.bodies()) != 1 {
+		t.Errorf("selected %q, sent %d times", got, len(srv.bodies()))
+	}
+}
+
 // A turn in doubt is looked for when its conversation is opened again.
 func TestADoubtAfterComingBack(t *testing.T) {
 	srv, w := open2(t, refuses(502, "<html>"))
@@ -785,24 +834,17 @@ func TestARefusedAnswerLeavesTheSearchAlone(t *testing.T) {
 // An answer that comes back does not replace another one.
 func TestARefusedAnswerBesidesAnother(t *testing.T) {
 	srv, w := formWindow(t)
-	srv.set(func() {
-		srv.threads = []string{"Plan", "Notes"}
-		srv.messages["Notes"] = said("n", "notes text")
-	})
-	w.Key(ui.Cmd, ui.KeyR)
-	w.until("Notes")
-	w.rest()
-	release := srv.holdTurns(t, refuses(503, `{"error":"x"}`))
-	w.typeInto("回答：Sure?", "only on Monday")
-	w.Key(0, ui.KeyEnter)
-	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
-	w.click("Notes")
-	w.until("notes text")
-	w.click("Plan")
-	w.until("Sure?")
+	back := func() {
+		t.Helper()
+		turn := chat.Turn{RunID: "r", Text: "only on Monday", Answer: &chat.Answer{QuestionID: "i1"}}
+		w.ctx.Post(func() {
+			w.conversation().draft.takeBack(w.app, turn, &chat.SendError{Status: 503, Err: errors.New("x")})
+		})
+		w.Frame()
+		w.want("没有发送", "only on Monday")
+	}
 	w.typeInto("回答：Sure?", "no")
-	release()
-	w.until("没有发送", "only on Monday")
+	back()
 	w.click("放回回答")
 	w.Type("!")
 	w.Frame()
@@ -810,6 +852,16 @@ func TestARefusedAnswerBesidesAnother(t *testing.T) {
 		t.Errorf("the answer is %q", got)
 	}
 	w.gone("没有发送")
+	// Once nobody asks any more, it goes where it can be seen.
+	back()
+	srv.set(func() { srv.messages["Plan"], srv.ui["Plan"] = said("deploy", "Draft", "no", "ok then"), "" })
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("ok then")
+	w.click("放回回答")
+	w.Frame()
+	if w.composer() != "only on Monday" {
+		t.Errorf("the composer has %q", w.composer())
+	}
 }
 
 // Two new conversations do not share what is written.
@@ -869,17 +921,21 @@ func TestARefusalAfterLeaving(t *testing.T) {
 // There and back while a turn is on its way: the window catches up.
 func TestBackBeforeTheAnswer(t *testing.T) {
 	srv, w := open2(t)
-	release := srv.holdTurns(t, newRun())
+	r := newRun()
+	release := srv.holdTurns(t, r)
 	w.write("go on")
 	w.untilThat("sent", func() bool { return len(srv.bodies()) == 1 })
 	w.click("Notes")
 	w.until("notes text")
-	w.click("Plan")
-	w.until("plan text")
 	w.gone("go on")
-	srv.set(func() { srv.messages["Plan"] = said("p", "plan text", "go on", "gone on") })
+	w.click("Plan")
+	w.until("plan text", "go on", "正在发送…")
 	release()
-	w.until("go on", "gone on")
+	r.say("gone on")
+	w.until("gone on", "停止")
+	if n := len(srv.bodies()); n != 1 {
+		t.Errorf("sent %d times", n)
+	}
 }
 
 // Leaving a reply ends its stream, and nothing more of it is asked for.

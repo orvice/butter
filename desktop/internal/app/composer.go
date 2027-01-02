@@ -82,6 +82,10 @@ func (v *conversation) viewReturned(r *returned) {
 			case a.Form == nil && !r.unknown():
 				ui.Button("放回回答").Tooltip("会替换现有的回答").OnClick(func() {
 					gone()
+					if v.shown == nil || !v.shown.Asks(a.QuestionID) {
+						v.draft.restore(v.c.a, r.turn) // nobody asks any more
+						return
+					}
 					w := v.draft.answer(a.QuestionID)
 					w.restore(r.turn.Text)
 					w.focus(a)
@@ -150,8 +154,8 @@ func (v *conversation) viewInput() {
 			OnPaste(func(text string) bool { return d.paste(v.c.a, ctx.Clipboard(), text) })
 		d.input = v.composer
 		input := v.composer.Label("消息").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))
-		if v.fresh.Peek() {
-			// Not for the others: arrow keys go on through the list.
+		if v.write { // else arrow keys go on through the list
+			v.write = false
 			input.AutoFocus()
 		}
 		ui.DynamicOn(func() bool { return v.phase.Get() == live.Idle }, func(idle bool) {

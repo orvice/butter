@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -928,7 +929,40 @@ func TestPicturesOfATurnInDoubt(t *testing.T) {
 		sc.heardOnly("returned look true, found look")
 		restores(sc, "look")
 	})
+	const failed = `,"lastRun":{"status":"failed","error":"boom","input":"look"}`
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
+		sc.session.Send(look)
+		sc.after(time.Second, "idle: >a")
+		sc.session.Close()
+		sc.set(has(failed, ">a"), nil)
+		sc.session = Open(sc.server, thread, &sc.window, sc.back)
+		sc.after(time.Second, "idle: >a ?look !boom")
+		restores(sc, "look")
+	})
+	scenario(t, has(strings.Replace(failed, "look", "a", 1), ">a"), func(sc *scene) {
+		sc.start = append(sc.start, fails(lost), fails(ran))
+	}, func(sc *scene) {
+		sc.session.Send(look)
+		sc.after(time.Second, "idle: >a !boom")
+		sc.set(has(failed, ">a"), nil)
+		sc.session.Send(sc.back)
+		sc.after(time.Second, "idle: >a ?look !boom")
+		restores(sc, "look")
+	})
 	look.Text = ""
+	// The run that failed was of an answer, for which the server notes nothing.
+	other := newWire(strings.Replace(started, `"r"`, `"B"`, 1), state, says("half a rep"), `{"type":"RUN_ERROR","message":"boom"}`)
+	other.ends = true
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), other.open) }, func(sc *scene) {
+		sc.session.Send(look)
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(chat.Turn{RunID: "B", Text: "yes", Answer: &chat.Answer{QuestionID: "q"}})
+		sc.set(has(`,"lastRun":{"status":"failed","error":"boom","input":""}`, ">a", ">yes"), nil)
+		sc.after(time.Second, "idle: >a >yes ?half a rep !boom")
+		if got, ok := sc.session.State().Conversation.Restorable(); ok {
+			t.Errorf("restores %+v", got)
+		}
+	})
 	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), fails(ran)) }, func(sc *scene) {
 		sc.session.Send(look)
 		sc.after(time.Second, "idle: >a")
@@ -936,6 +970,53 @@ func TestPicturesOfATurnInDoubt(t *testing.T) {
 		sc.session.Send(sc.back)
 		sc.after(time.Second, "idle: >a !boom")
 		restores(sc, "")
+	})
+}
+
+func picture(id, text, data string) chat.Turn {
+	return chat.Turn{RunID: id, Text: text, Images: []chat.Image{{MIMEType: "image/png", Data: []byte(data)}}}
+}
+
+// Another picture is another turn, however little it says.
+func TestAnotherPictureIsAnotherTurn(t *testing.T) {
+	const b = "\x89PNG\r\n\x1a\nB"
+	history := `{"messages":[{"id":"h0","role":"user","content":"a"},{"id":"h1","role":"user","content":[{"type":"image","source":{"type":"data","value":"` +
+		base64.StdEncoding.EncodeToString([]byte(b)) + `"}}]},{"id":"h2","role":"assistant","content":"B it is"}]}`
+	w := newWire(strings.Replace(started, `"r"`, `"B"`, 1), state, says("B it is"), finished)
+	w.ends = true
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost), w.open) }, func(sc *scene) {
+		sc.session.Send(picture("A", "", "\x89PNG\r\n\x1a\nA"))
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(picture("B", "", b))
+		sc.set(history, nil)
+		sc.after(time.Second, "idle: >a <B it is")
+		sc.heardOnly("returned  true, began, ended well")
+	})
+}
+
+// Two turns that say the same need two of the server's.
+func TestTwoDoubtsOfTheSameText(t *testing.T) {
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
+		sc.session.Send(hi("1"))
+		sc.after(time.Second, "idle: >a")
+		sc.session.Send(hi("2"))
+		sc.after(time.Second, "idle: >a")
+		sc.set(has("", ">a", ">hi", "ho"), nil)
+		sc.session.Refresh()
+		sc.after(time.Second, "idle: >a >hi <ho")
+		sc.heardOnly("returned hi true, returned hi true, found hi")
+	})
+}
+
+// A turn in doubt that is found running shows before the server stored it.
+func TestADoubtThatRuns(t *testing.T) {
+	scenario(t, has("", ">a"), func(sc *scene) { sc.start = append(sc.start, fails(lost)) }, func(sc *scene) {
+		sc.session.Send(hi("r"))
+		sc.after(time.Second, "idle: >a")
+		sc.set(has(running, ">a"), nil)
+		sc.session.Refresh()
+		sc.after(900*time.Millisecond, "waiting: >a >hi")
+		sc.heardOnly("returned hi true, found hi")
 	})
 }
 

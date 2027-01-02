@@ -485,13 +485,24 @@ func (t *task) read(conv *chat.Conversation) bool {
 		shown := st.Conversation
 		s.doubts = slices.DeleteFunc(s.doubts, func(d doubt) bool {
 			stored, noted := conv.Find(d.turn)
-			if !stored && noted && shown != nil {
-				shown = shown.WithTurn(d.turn) // nobody else has it whole
+			for _, f := range found { // each accounts for one
+				if f.Same(d.turn) {
+					stored--
+				}
+			}
+			runs := conv.Running != nil && conv.Running.RunID == d.turn.RunID
+			noted = noted && (d.ran && !d.turn.Before.EndsWith(d.turn) || d.turn.Before.LastRun == nil && conv.LastRun.Input != "")
+			if stored <= 0 && (noted || runs) {
+				// The server does not have it, or not yet.
+				if shown == nil {
+					shown = d.turn.Before
+				}
+				shown = shown.WithTurn(d.turn)
 			}
 			if d.ran {
 				return true
 			}
-			if stored || noted && conv.LastRun.Input != "" || conv.Running != nil && conv.Running.RunID == d.turn.RunID {
+			if stored > 0 || noted || runs {
 				found = append(found, d.turn)
 				return true
 			}
@@ -821,7 +832,7 @@ func arrived(conv *chat.Conversation, own chat.Turn, possible bool) bool {
 		return true
 	}
 	stored, noted := conv.Find(own)
-	return possible && (stored || noted && conv.LastRun.Input != "")
+	return possible && (stored > 0 || noted && own.Before.LastRun == nil && conv.LastRun.Input != "")
 }
 
 func (t *task) accepted(own chat.Turn) {
