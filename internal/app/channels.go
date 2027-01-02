@@ -272,6 +272,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		NotifyGroupRepo: notifyGroupRepo,
 		SessionService:  st.sessions,
 		RunGuard:        redislease.NewGuard(rdb, automationInstanceID, internalautomation.RunLeaseTTL),
+		Admission:       gate,
 		Context:         ctx,
 	})
 	// Close the resume loop (issue #176): the engine observes every runner turn
