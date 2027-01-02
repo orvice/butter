@@ -20,6 +20,8 @@ type Data struct {
 	WorkspaceID string `json:"workspace_id,omitempty"`
 	// Theme is "light" or "dark", and empty to follow the system.
 	Theme string `json:"theme,omitempty"`
+	// Zoom is how much larger the window shows everything; 0 is 1.
+	Zoom float32 `json:"zoom,omitempty"`
 	// SidebarWidth is the width of the list of conversations.
 	SidebarWidth float32 `json:"sidebar_width,omitempty"`
 }

@@ -4,6 +4,7 @@ package credentials
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/egoist/mygo"
 )
@@ -62,6 +63,6 @@ func mapErr(err error) error {
 	case errors.Is(err, errors.ErrUnsupported):
 		return ErrUnsupported
 	default:
-		return err
+		return fmt.Errorf("%w: %w", ErrDenied, err)
 	}
 }

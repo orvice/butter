@@ -1,0 +1,95 @@
+name: Desktop release
+
+# Builds the signed and notarized disk image of the macOS client and puts it
+# into a draft release, which a person checks on another Mac and publishes.
+#
+# The tag is desktop-v<version of desktop/mygo.json>. Never v<version>: that
+# one publishes the images of the server.
+#
+# The environment desktop-release has the secrets: MACOS_CERTIFICATE (the
+# Developer ID Application certificate with its key, .p12 in base64),
+# MACOS_CERTIFICATE_PASSWORD, and the key of App Store Connect for the notary,
+# NOTARY_KEY (the .p8), NOTARY_KEY_ID and NOTARY_ISSUER_ID.
+on:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Desktop / release
+    runs-on: macos-15
+    environment: desktop-release
+    # notarytool waits for Apple without a limit of its own.
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+
+      - name: The tag is the version
+        run: test "$GITHUB_REF_NAME" = "desktop-v$(jq -r .version mygo.json)"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with the race detector
+        run: CGO_ENABLED=1 go test -race ./...
+
+      - name: Certificate and notary key
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary.p8"' EXIT
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(openssl rand -base64 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool store-credentials "$(jq -r .macos.notarize.keychainProfile mygo.json)" \
+            --keychain "$keychain" --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+          echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build, sign, notarize and check
+        run: scripts/release.sh
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --latest=false \
+            --title "Butter Desktop ${GITHUB_REF_NAME#desktop-v}" --notes-file RELEASE_NOTES.md \
+            build/darwin-universal/*.dmg build/darwin-universal/SHA256SUMS
+
+      - name: Delete the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true

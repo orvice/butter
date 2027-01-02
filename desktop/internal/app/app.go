@@ -62,9 +62,10 @@ type Options struct {
 // App is the window's state. It is read on the main thread only; background
 // results come back through Window.Update.
 type App struct {
-	m         *account.Manager
-	prefs     prefs.Data
-	prefsPath string
+	m *account.Manager
+	// prefs are the preferences as they are, and saved as they are on disk.
+	prefs, saved prefs.Data
+	prefsPath    string
 
 	win *mygo.Window
 	// post runs fn on the main thread; nil uses the window's Update.
@@ -81,7 +82,7 @@ type App struct {
 	errText  *ui.Signal[string]
 	notice   *ui.Signal[string]
 
-	serverField, passwordField ui.Element
+	serverField, usernameField, passwordField ui.Element
 
 	// chats is the workspace that is open, nil without one.
 	chats *ui.Signal[*chats]
@@ -94,7 +95,19 @@ type App struct {
 	// pick asks the user for pictures.
 	pick func() ([]string, error)
 
-	settings     *ui.Signal[bool]
+	settings *ui.Signal[bool]
+	// leaving asks whether to quit with something unsent. mayLeave is that
+	// this was answered, and waiting that a turn is on its way.
+	leaving           *ui.Signal[bool]
+	mayLeave, waiting bool
+	// flying are the turns on their way, by run. One that comes back is
+	// among them until it is in its draft again.
+	flying map[string]bool
+	host   host
+	// zoom is how much larger everything is than it was made.
+	zoom *ui.Signal[float32]
+	ui   *ui.Context
+
 	theme        *ui.Signal[int]
 	sidebarWidth *ui.Signal[float32]
 }
@@ -113,12 +126,16 @@ func New(opts Options) *App {
 	a := &App{
 		m:            m,
 		prefs:        opts.Prefs,
+		saved:        opts.Prefs,
 		prefsPath:    opts.PrefsPath,
 		setTheme:     setTheme,
 		chats:        ui.NewSignal[*chats](nil),
 		opened:       map[string]string{},
 		drafts:       map[string]*draft{},
+		flying:       map[string]bool{},
 		settings:     ui.NewSignal(false),
+		leaving:      ui.NewSignal(false),
+		zoom:         ui.NewSignal(nearestZoom(opts.Prefs.Zoom)),
 		theme:        ui.NewSignal(max(0, slices.Index(themes, opts.Prefs.Theme))),
 		sidebarWidth: ui.NewSignal(width),
 
@@ -151,7 +168,11 @@ func (a *App) Start() {
 		StateKey:  "main",
 		Content:   ui.View(a.view),
 	})
+	mygo.App.SetMenu(mygo.NewMenu(a.menu()))
+	a.protect()
 	a.win.OnFocus(a.returned)
+	mygo.Power.OnResume(func() { a.update(a.returned) })
+	mygo.App.OnSecondInstance(func([]string, string) { a.update(a.host.show) })
 	a.restore()
 	go func() {
 		for range time.Tick(time.Minute) {
@@ -296,6 +317,7 @@ func (a *App) signOut() {
 			} else {
 				a.notice.Set("已在本机退出，但没能通知服务器；那边的会话到期前仍然有效")
 			}
+			a.ui.Announce(a.notice.Peek()) // it is there when the page comes up
 		})
 	}()
 }
@@ -356,17 +378,26 @@ func (a *App) closeChats() {
 	}
 }
 
-// remember changes the preferences and saves them.
+// remember changes the preferences and saves them. What could not be saved
+// is tried again with the next change.
 func (a *App) remember(change func(*prefs.Data)) {
-	before := a.prefs
 	change(&a.prefs)
-	if a.prefsPath == "" || a.prefs == before {
+	if a.prefsPath == "" {
 		return
 	}
-	if err := prefs.Save(a.prefsPath, a.prefs); err != nil {
-		a.notice.Set("偏好设置未能保存")
+	if a.prefs != a.saved {
+		if err := prefs.Save(a.prefsPath, a.prefs); err != nil {
+			a.notice.Set(unsaved)
+			return
+		}
+		a.saved = a.prefs
+	}
+	if a.notice.Peek() == unsaved {
+		a.notice.Set("")
 	}
 }
+
+const unsaved = "设置没能保存，重启后会丢失。请检查磁盘空间。"
 
 func (a *App) update(fn func()) {
 	if a.post != nil {
@@ -377,7 +408,8 @@ func (a *App) update(fn func()) {
 }
 
 func (a *App) view() {
-	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.settings.Set(true) })
+	a.ui = ui.Current()
+	a.applyZoom()
 	ui.Watch(a.theme.Get, func(i, was int) {
 		a.setTheme(themes[i])
 		a.remember(func(d *prefs.Data) { d.Theme = themes[i] })
@@ -395,6 +427,7 @@ func (a *App) view() {
 		a.viewAccount()
 	})
 	a.viewSettings()
+	a.viewLeaving()
 }
 
 // viewAccount shows everything up to an open workspace, in the middle of
@@ -403,7 +436,7 @@ func (a *App) viewAccount() {
 	// A global admin can have more workspaces than fit.
 	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(48, 24), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Width(400), s.Gap(12)).Children(func() {
-			ui.Text("Butter Desktop").Style(s.FontSize(20), s.FontWeight(s.Bold))
+			ui.Text("Butter Desktop").Style(s.FontSize(20), s.FontWeight(s.Bold)).Role(ui.RoleHeading).Level(1)
 			ui.Text(a.subtitle).Style(small)
 
 			ui.DynamicOn(a.phase.Get, func(p Phase) {
@@ -418,7 +451,7 @@ func (a *App) viewAccount() {
 					a.viewWorkspaces()
 				case PhaseSignedIn: // without a workspace
 					ui.Row().Children(func() {
-						ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
+						ui.Button("退出登录").AccessDisabled(a.busy).OnClick(a.signOut)
 					})
 				}
 			})
@@ -431,10 +464,10 @@ func (a *App) viewAccount() {
 // viewMessages shows what went wrong, or well, last.
 func (a *App) viewMessages() {
 	ui.Show(func() bool { return a.errText.Get() != "" }, func() {
-		ui.Text(a.errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
+		ui.Text(a.errText).Style(s.FontSize(12), s.TextColor(danger)).Role(ui.RoleAlert)
 	})
 	ui.Show(func() bool { return a.notice.Get() != "" }, func() {
-		ui.Text(a.notice).Style(small)
+		ui.Text(a.notice).Style(small).Role(ui.RoleStatus)
 	})
 }
 
@@ -462,7 +495,7 @@ func (a *App) viewRestoreFailed() {
 		ui.Textf("服务器：%s", a.server.Peek()).Style(small)
 		ui.Text("登录信息还保存在钥匙串里，可以直接重试。").Style(small)
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			ui.PrimaryButton("重试").OnClick(a.restore)
+			ui.PrimaryButton("重试").AutoFocus().OnClick(a.restore)
 			ui.Button("重新登录或更换服务器").OnClick(func() {
 				a.errText.Set("")
 				a.phase.Set(PhaseSignedOut)
@@ -476,18 +509,23 @@ func (a *App) viewSignedOut() {
 	// Read-only while a sign-in is under way, not disabled: a disabled field
 	// loses the focus and cannot take it back in the same update.
 	ui.Column().Style(s.Gap(10)).Children(func() {
+		ui.Text("服务器地址：").Style(fine).AccessHidden(true)
 		ui.TextInput(a.server).
+			OnSubmit(func() { a.usernameField.Focus() }).
 			Ref(&a.serverField).
 			Placeholder("https://butter.example.com").
 			Label("服务器地址").
 			Style(s.Width(360)).
 			ReadOnly(a.busy)
+		ui.Text("用户名：").Style(fine).AccessHidden(true)
 		username := ui.TextInput(a.username).
 			Placeholder("用户名").
 			OnSubmit(a.login).
+			Ref(&a.usernameField).
 			Label("用户名").
 			Style(s.Width(360)).
 			ReadOnly(a.busy)
+		ui.Text("密码：").Style(fine).AccessHidden(true)
 		password := ui.TextInput(a.password).
 			Placeholder("密码").
 			Password(true).
@@ -502,7 +540,8 @@ func (a *App) viewSignedOut() {
 			username.AutoFocus()
 		}
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			ui.PrimaryButton("登录").Disabled(a.busy).OnClick(a.login)
+			ui.PrimaryButton("登录").AccessDisabled(a.busy).OnClick(a.login)
+			ui.Show(a.busy, func() { ui.Text("正在登录…").Style(small).Role(ui.RoleStatus) })
 		})
 		ui.Text("密码只用于这一次登录，不会保存在本机；会话 token 存在系统钥匙串里。").Style(fine)
 		ui.Text("只用 GitHub 或 Google 登录的账号没有密码，需要先请管理员设置一个。").Style(fine)
@@ -519,7 +558,14 @@ func (a *App) viewWorkspaces() {
 				if w.Slug != "" && w.Slug != w.Name {
 					label = fmt.Sprintf("%s（%s）", w.Name, w.Slug)
 				}
-				ui.Button(label).Disabled(a.busy).OnClick(func() { a.selectWorkspace(w.ID) })
+				b := ui.Button(label).Style(s.MaxWidth(s.Percent(100)), oneLine).AccessDisabled(a.busy).OnClick(func() {
+					if !a.busy.Peek() {
+						a.selectWorkspace(w.ID)
+					}
+				})
+				if st := a.state.Peek(); w.ID == st.WorkspaceID || st.WorkspaceID == "" && w.ID == st.Workspaces[0].ID {
+					b.AutoFocus()
+				}
 			})
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			ui.Show(func() bool { return a.chats.Get() != nil }, func() {
@@ -528,7 +574,7 @@ func (a *App) viewWorkspaces() {
 					a.phase.Set(PhaseSignedIn)
 				})
 			})
-			ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
+			ui.Button("退出登录").AccessDisabled(a.busy).OnClick(a.signOut)
 		})
 	})
 }
@@ -567,6 +613,8 @@ func message(err error) string {
 		return "该工作区不可用，请重新选择"
 	case errors.Is(err, credentials.ErrUnsupported):
 		return "系统没有可用的凭据存储，无法保存登录状态"
+	case errors.Is(err, credentials.ErrDenied):
+		return "无法使用钥匙串，登录没有完成。请解锁“登录”钥匙串，允许 Butter Desktop 访问，然后重试。"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "请求超时，请检查网络"
 	case errors.Is(err, context.Canceled):

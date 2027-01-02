@@ -25,25 +25,28 @@ func (v *conversation) viewComposer() {
 
 func (v *conversation) viewWriting() {
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(760), s.Gap(8)).Children(func() {
-		ui.For(v.draft.returned, func(r *returned) *returned { return r }, v.viewReturned)
-		ui.Show(func() bool { return v.draft.note.Get() != "" }, func() {
-			ui.Row().Style(box, s.Gap(12), s.Align(s.Center)).Children(func() {
-				ui.Text(v.draft.note).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0)).Selectable().Role(ui.RoleAlert)
-				ui.Button("关闭").Label("关闭提示").OnClick(func() {
-					v.draft.note.Set("")
-					v.focusComposer()
+		// These can be higher than the window, and the field stays in view.
+		ui.ScrollView().Style(s.Width(s.Fill), s.Gap(8), s.MaxHeight(func() float32 { return v.ui.Size().Get().Height * 0.3 })).Children(func() {
+			ui.For(v.draft.returned, func(r *returned) *returned { return r }, v.viewReturned)
+			ui.Show(func() bool { return v.draft.note.Get() != "" }, func() {
+				ui.Row().Style(box, s.Gap(12), s.Align(s.Center)).Children(func() {
+					ui.Text(v.draft.note).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0)).Selectable().Role(ui.RoleAlert)
+					ui.Button("关闭").Label("关闭提示").OnClick(func() {
+						v.draft.note.Set("")
+						v.focusComposer()
+					})
 				})
 			})
+			ui.Show(func() bool { return v.stopErr.Get() != "" }, func() {
+				ui.Text(v.stopErr).Style(s.FontSize(12), s.TextColor(danger)).Role(ui.RoleAlert)
+			})
+			ui.Show(func() bool { return v.oldest.Get() != "" }, func() {
+				ui.Text(func() string {
+					return "发送的消息会作为对这个问题的回答：" + clip(v.oldest.Get(), 120)
+				}).Style(fine)
+			})
+			v.viewAttachments()
 		})
-		ui.Show(func() bool { return v.stopErr.Get() != "" }, func() {
-			ui.Text(v.stopErr).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
-		})
-		ui.Show(func() bool { return v.oldest.Get() != "" }, func() {
-			ui.Text(func() string {
-				return "发送的消息会作为对这个问题的回答：" + clip(v.oldest.Get(), 120)
-			}).Style(fine)
-		})
-		v.viewAttachments()
 		v.viewInput()
 	})
 }
@@ -129,7 +132,7 @@ func (v *conversation) viewAttachments() {
 						})
 					})
 					ui.Text(at.name).Style(fine, s.MaxWidth(140), oneLine)
-					ui.Button("移除").Label("移除 " + at.name).OnClick(func() { d.remove(at) })
+					ui.Button("移除").Label("移除 " + at.name).OnClick(func() { d.remove(at); v.focusComposer() })
 				})
 			})
 			ui.Show(func() bool { return d.reading.Get() > 0 }, func() { ui.Spinner().Label("正在读取图片") })
@@ -149,11 +152,11 @@ func (v *conversation) viewInput() {
 				v.c.a.update(func() { d.add(v.c.a, fileSources(paths)...) })
 			}()
 		})
-		v.composer = ui.TextArea(d.text).Lines(1, 8).Placeholder("写消息；按 Return 发送，Shift+Return 换行").
+		v.composer = ui.TextArea(d.text).Lines(1, 8).Placeholder("写消息，Return 发送，⇧Return 换行").
 			OnTextKey(sendKey(v.send)).
 			OnPaste(func(text string) bool { return d.paste(v.c.a, ctx.Clipboard(), text) })
 		d.input = v.composer
-		input := v.composer.Label("消息").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))
+		input := v.composer.Label("消息").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.MaxHeight(func() float32 { return ctx.Size().Get().Height * 0.35 }))
 		if v.write { // else arrow keys go on through the list
 			v.write = false
 			input.AutoFocus()
@@ -161,7 +164,7 @@ func (v *conversation) viewInput() {
 		ui.DynamicOn(func() bool { return v.phase.Get() == live.Idle }, func(idle bool) {
 			if !idle {
 				ui.Button("停止").Label("停止回复").Tooltip("⌘.").
-					Disabled(func() bool { return v.phase.Get() == live.Sending || v.stopping.Get() }).
+					Ref(&v.stopButton).AccessDisabled(func() bool { return v.phase.Get() == live.Sending || v.stopping.Get() }).
 					OnClick(func() {
 						v.stop()
 						v.focusComposer() // the button goes with the run

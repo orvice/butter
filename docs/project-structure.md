@@ -268,7 +268,8 @@ butter/
 │       ├── front-publish.yml    # frontend image → ghcr.io/<owner>/<repo>-front
 │       ├── desktop.yml          # macOS client: vet + tests on Linux
 │       ├── desktop-contract.yml # macOS client against the production handlers, on Linux
-│       ├── desktop-macos.yml    # macOS client: window tests + .app, by hand only
+│       ├── desktop-macos.yml    # macOS client: window tests + unsigned DMG, by hand only
+│       ├── desktop-release.yml  # macOS client: signed, notarized draft release for a desktop-v* tag
 │       ├── mobile.yml           # Flutter app checks + Android debug build
 │       ├── mobile-contract.yml  # Flutter client against the Go handlers
 │       ├── mobile-ios.yml       # iOS simulator build, by hand only

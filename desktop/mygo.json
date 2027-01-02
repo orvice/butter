@@ -2,12 +2,17 @@
   "name": "Butter Desktop",
   "identifier": "dev.orvice.butterDesktop",
   "version": "0.1.0",
+  "copyright": "Copyright © orvice. GPL-3.0",
   "main": "./cmd/butter-desktop",
   "out": "build",
+  "resourcesExclude": ["icon.png"],
   "macos": {
     "minimumSystemVersion": "13.0",
+    "notarize": { "keychainProfile": "butter-notary" },
     "infoPlist": {
-      "CFBundleDevelopmentRegion": "zh-Hans"
+      "CFBundleDevelopmentRegion": "zh-Hans",
+      "LSApplicationCategoryType": "public.app-category.productivity",
+      "NSLocalNetworkUsageDescription": "Butter Desktop 需要访问本地网络，才能连接你自己网络里的 Butter 服务器。"
     }
   }
 }

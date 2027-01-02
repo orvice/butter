@@ -52,6 +52,8 @@ type chats struct {
 	// They are gone back to, so that no other one is made without it.
 	sent map[string]*conversation
 
+	search ui.Element
+
 	// stop ends the listing that is under way.
 	stop context.CancelFunc
 	// refreshed is when that began, without the monotonic reading, which
@@ -99,6 +101,17 @@ func (c *chats) refresh() {
 	}
 }
 
+// read is List, in which a panic is an error: an answer of the server must
+// not be able to end the app.
+func (c *chats) read(ctx context.Context) (list chat.List, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errUnreadable
+		}
+	}()
+	return c.api.List(ctx)
+}
+
 func (c *chats) list() {
 	c.stop()
 	ctx, stop := context.WithCancel(context.Background())
@@ -106,7 +119,7 @@ func (c *chats) list() {
 	c.refreshed = time.Now().Round(0)
 	c.loading.Set(true)
 	go func() {
-		list, err := c.api.List(ctx)
+		list, err := c.read(ctx)
 		c.a.update(func() {
 			if ctx.Err() != nil || !c.access.Current() {
 				return
@@ -226,8 +239,12 @@ func (c *chats) openThis(v *conversation) {
 			was.session.Close()
 		}
 	}
+	was := c.open.Peek()
 	c.open.Set(v)
 	c.relist()
+	if was != nil && was != v {
+		was.draft.hidden(was)
+	}
 }
 
 func (c *chats) draftKey(id string) string { return c.place() + " " + id }
@@ -337,8 +354,6 @@ func title(t chat.Thread) string {
 }
 
 func (c *chats) view() {
-	ui.Shortcut(ui.Cmd, ui.KeyR, c.refresh)
-	ui.Shortcut(ui.Cmd, ui.KeyN, c.compose)
 	ui.Watch(c.selected.Get, func(id, _ string) { c.show(id) })
 	ctx, cancel := ui.Current(), func() {}
 	onChange(c.a.sidebarWidth.Get, func(w float32) {
@@ -350,7 +365,7 @@ func (c *chats) view() {
 		})
 	})
 	ui.Split(c.a.sidebarWidth, c.viewSidebar, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Role(ui.RoleMain).Children(func() {
 			ui.DynamicOn(c.open.Get, func(v *conversation) {
 				if v == nil {
 					placeholder("选择左侧的一个对话，或开始一个新对话", "")
@@ -365,7 +380,7 @@ func (c *chats) view() {
 }
 
 func (c *chats) viewSidebar() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Surface)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Surface)).Role(ui.RoleNavigation).Label("侧栏").Children(func() {
 		ui.Column().Style(s.Padding(12), s.Gap(8)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(workspaceLabel(c.a.state.Peek())).
@@ -378,12 +393,12 @@ func (c *chats) viewSidebar() {
 				}
 			})
 			ui.PrimaryButton("新对话").Tooltip("⌘N").Style(s.Width(s.Fill)).OnClick(c.compose)
-			ui.SearchField(c.query).Placeholder("搜索对话").Label("搜索对话")
+			ui.SearchField(c.query).Placeholder("搜索对话").Ref(&c.search).Label("搜索对话").AutoFocus()
 		})
 		ui.Show(func() bool { return c.errText.Get() != "" }, func() {
 			ui.Column().Style(s.Padding(8, 12), s.Gap(6)).Children(func() {
-				ui.Text(c.errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
-				ui.Row().Children(func() { ui.Button("重试").Label("重新读取列表").OnClick(c.list) })
+				ui.Text(c.errText).Style(s.FontSize(12), s.TextColor(danger)).Role(ui.RoleAlert)
+				ui.Row().Children(func() { ui.Button("重试").Label("重新读取列表").OnClick(func() { c.search.Focus(); c.list() }) })
 			})
 		})
 		ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
@@ -413,9 +428,12 @@ func (c *chats) viewSidebar() {
 				}
 			})
 		})
+		ui.Show(func() bool { return c.a.notice.Get() != "" }, func() {
+			ui.Text(c.a.notice).Style(small, s.Padding(8, 12)).Role(ui.RoleStatus)
+		})
 		ui.Row().Style(s.Padding(8, 12), s.Gap(8)).Children(func() {
 			ui.Button("设置").Tooltip("⌘,").OnClick(func() { c.a.settings.Set(true) })
-			ui.Button("刷新").Tooltip("⌘R").Disabled(c.loading).OnClick(c.refresh)
+			ui.Button("刷新").Tooltip("⌘R").AccessDisabled(c.loading).OnClick(c.refresh)
 		})
 	})
 }
@@ -436,7 +454,14 @@ func (c *chats) viewList() {
 			})
 		})
 	}).Select(c.selected).
-		RowLabel(func(t chat.Thread) string { return title(t) + "，" + agentLabel(t) }).
+		RowLabel(func(t chat.Thread) string {
+			name := title(t) + "，" + agentLabel(t) + "，"
+			if t.Running {
+				return name + "正在回复"
+			}
+			return name + when(t.Updated, time.Now())
+		}).
+		SelectionColor(s.Palette.SurfacePressed).
 		EstimatedRowHeight(50).
 		Label("对话").
 		Style(s.Grow(1))

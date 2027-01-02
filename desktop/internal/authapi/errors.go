@@ -3,6 +3,7 @@ package authapi
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -41,6 +42,9 @@ const (
 	KindTimeout
 	// KindCertificate is a server whose TLS certificate is not trusted.
 	KindCertificate
+	// KindCertificateDate is a server whose TLS certificate has expired or
+	// is not valid yet, by the clock of this machine.
+	KindCertificateDate
 	// KindRedirected is a server that points to another address.
 	KindRedirected
 	// KindNotButter is an answer that is not from Butter's API.
@@ -93,6 +97,8 @@ func (e *Error) Message() string {
 		return "服务器没有及时响应，请检查网络后重试"
 	case KindCertificate:
 		return "服务器的证书不受信任，没有建立连接"
+	case KindCertificateDate:
+		return "服务器的证书已过期或尚未生效。请先检查这台 Mac 的日期和时间，再联系服务器的管理员。"
 	case KindRedirected:
 		return "服务器跳转到了另一个地址，请直接填写最终的地址"
 	case KindNotButter:
@@ -165,9 +171,12 @@ func kindOf(err error, mode authMode) Kind {
 	// What went wrong on the way comes first: connect gives such errors a
 	// code of its own choice.
 	var certErr *tls.CertificateVerificationError
+	var invalid x509.CertificateInvalidError
 	switch {
 	case errors.Is(err, errRedirected):
 		return KindRedirected
+	case errors.As(err, &invalid) && invalid.Reason == x509.Expired:
+		return KindCertificateDate // also one that is not valid yet
 	case errors.As(err, &certErr):
 		return KindCertificate
 	case errors.Is(err, context.Canceled):

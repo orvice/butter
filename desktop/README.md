@@ -2,7 +2,7 @@
 
 Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) 的原生 UI 绘制，不使用 WebView。范围与验收见 [`docs/desktop-macos-phase1.md`](../docs/desktop-macos-phase1.md)，调研见 [`docs/research/mygo-butter-desktop.md`](../docs/research/mygo-butter-desktop.md)，进度在 Plane 的 BUTTER-49。
 
-当前状态：**M2（完整聊天和 A2UI 表单）**。签名、公证和发布验收在 M3。
+当前状态：**M3（发布验收）**。应用和打包流程已经完成；Developer ID 签名、公证和在另一台 Mac 上的验收还没有做，需要证书。发布步骤和手工验收清单见 [`RELEASING.md`](RELEASING.md)。
 
 ## 现在能做什么
 
@@ -25,12 +25,14 @@ Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) �
 - **草稿**：没发送的文字、图片和表单内容跟着各自的对话，切换对话或登录到期都不会丢；退出登录时清除，不写入磁盘。
 - **查看对话**：文字、图片、工具调用的参数和结果、结果卡片、提问和表单，以及上一次回复失败或被停止的原因。
 - **外部图片不加载**：回复里的图片只显示完整地址，可以在浏览器中打开，因为地址可能带着 Agent 知道的内容（BUTTER-46）。直接内嵌在回复里的图片（`data:` 地址）只标出格式和大小。用户自己发送的图片是服务器返回的数据，直接显示。
-- **设置**（⌘,）：外观、服务器、账号和退出登录、版本。⌘R 刷新；离开窗口一分钟以上再回来时也会刷新。
+- **设置**（⌘,）：外观、文字和界面大小（90% 到 200%，也可以用 ⌘+、⌘-、⌘0）、服务器、账号和退出登录、版本。⌘R 刷新；离开窗口一分钟以上或电脑睡眠后再回来时，也会刷新。
+- **退出**：关闭窗口就是退出。有消息正在发送时，窗口先隐藏，等服务器应答后再退出，最多 30 秒；有没发送的内容时先询问。同一时间只运行一个。
+- **键盘和 VoiceOver**：所有操作都能用键盘完成；回复的开始和结束、出错提示会念出来。
 - **出错提示**按原因区分：密码错误、账号禁用、登录过期、超时、连不上、证书不受信任、地址不是 Butter 等。不自动重试。
 
 读取失败和空对话分开显示，已经显示的内容不会因为刷新失败而消失。
 
-服务器地址、用户名、工作区和外观存在 `~/Library/Application Support/butter/desktop.json`（权限 0600），里面没有 token 和密码。
+服务器地址、用户名、工作区和外观存在 `~/Library/Application Support/butter/desktop.json`（权限 0600），里面没有 token 和密码。窗口的位置和大小存在 `~/Library/Application Support/Butter Desktop/window-state.json`。应用不写日志；崩溃时的调用栈写在 `~/Library/Logs/Butter Desktop/crash.log`。
 
 ## 还不做
 
@@ -40,20 +42,21 @@ Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) �
 - 切换工作区会中断还没得到应答的发送，消息会回到那个工作区的草稿里。退出登录时，还没得到应答的消息和草稿一起丢弃。
 - 超过 50 KB 的单行文字不能粘贴：MyGo 排版一行的时间随长度平方增长，窗口会停住。
 - ⌘A 只能选中显示过的行，这是 MyGo 的限制；要全部内容请用"复制全文"。
-- Developer ID 签名、公证、DMG（M3）。
 - OAuth 登录、自动更新、Windows、Linux。只用 GitHub 或 Google 登录的账号没有密码，要先由管理员设置。
 
 ## 运行和打包
 
-需要 macOS 13 或更高版本，以及 Go 1.27.3 或更高版本（根 module 仍是 1.27.1，两者互不影响）。
+需要 macOS 13 或更高版本，以及 Go 1.27.3 或更高版本（根 module 仍是 1.27.1，两者互不影响；`toolchain` 一行固定了打包用的版本）。
 
 ```bash
 cd desktop
 make run    # 直接运行
 make app    # 打包成 build/darwin-<架构>/Butter Desktop.app
+make dmg    # 两种架构和 DMG，按发布的标准检查，但不签名；只接受已提交的源码
+make release   # 签名并公证，见 RELEASING.md
 ```
 
-`make app` 用 `go.mod` 里锁定的 MyGo CLI 打包，配置在 `mygo.json`。打出的应用是本机签名（ad hoc），只能在构建它的 Mac 上打开。
+`make app` 用 `go.mod` 里锁定的 MyGo CLI 打包，配置在 `mygo.json`。`make app` 和 `make dmg` 打出的应用是本机签名（ad hoc），只能在构建它的 Mac 上打开。
 
 ## 测试
 
@@ -68,10 +71,10 @@ GOOS=darwin CGO_ENABLED=0 go vet ./...   # 在 Linux 上检查只有 macOS 才�
 - `internal/app` 和 `cmd/butter-desktop` 只在 macOS 上构建。窗口的测试用 `ui.NewTester`，不打开窗口。
 - 测试不使用真实的钥匙串。
 - `make contract` 会构建并启动 `mobile/tool/contractserver`，不需要 Redis 和 PostgreSQL。没有设置 `BUTTER_CONTRACT` 时，`go test ./...` 跳过它。
-- CI：`desktop.yml` 在 Linux 上检查和测试；`desktop-contract.yml` 运行 `make contract`，只改后端的提交在合并到 main 后才检查；`desktop-macos.yml` 在 macOS 上运行窗口测试并打包，只能手动触发，因为 macOS runner 经常不可用。
+- CI：`desktop.yml` 在 Linux 上检查和测试；`desktop-contract.yml` 运行 `make contract`，只改后端的提交在合并到 main 后才检查；`desktop-macos.yml` 在 macOS 上运行窗口测试并打出不签名的 DMG，只能手动触发，因为 macOS runner 经常不可用；`desktop-release.yml` 由 `desktop-v*` 的 tag 触发，签名、公证并建立 Release 草稿。
 - 连真实接口试用时，可以在仓库根目录运行 `go run ./mobile/tool/contractserver -addr 127.0.0.1:8765`。它用生产版的代码，数据只在内存里；账号见它的 `main.go`。再运行 `BUTTER_TEST_SERVER=http://127.0.0.1:8765 go test -count=1 -run TestRead ./internal/contract`，就会在工作区 `chat` 里写入各种对话。
 
-根 module 升级依赖后，这里可能要运行 `go mod tidy`，CI 会检查。
+根 module 升级依赖后，这里可能要运行 `go mod tidy`；依赖有变化时还要运行 `make licenses`，更新随应用发布的第三方许可证。CI 会检查这两项。
 
 ## 代码结构
 
@@ -90,6 +93,8 @@ internal/endpoint    服务器地址的规则，以及按服务器区分的凭�
 internal/credentials 凭证存储接口、内存实现、钥匙串实现（macOS）
 internal/prefs       非敏感偏好
 internal/version     版本（mygo.json）与 VCS 修订
+internal/licenses    检查 resources/ 里的许可证和 mygo.json（只有测试）
+scripts/release.sh   打包、签名、公证和检查
 ```
 
 约定：
@@ -103,4 +108,6 @@ internal/version     版本（mygo.json）与 VCS 修订
 - 实时回复的文字通过信号更新，行的 key 和内容不变，这样选中的文字和滚动位置才能保留。和服务器核对后，同一条消息沿用原来的 key。
 - 表单和回答的内容放在草稿里，不放在行里：行滚出屏幕后会重建。
 - 服务器拒绝运行时只给出英文原因，配额的数字由 `internal/app/draft.go` 从中读出；`mobile/tool/contractserver/quota_test.go` 固定了这些文字。
+- 快捷键只写在 `internal/app/menu.go`：菜单栏先于窗口收到按键，MyGo 的默认菜单会占用 ⌘R。窗口测试没有菜单栏，用同一张表注册快捷键。
+- 焦点所在的控件消失之前，要先把焦点交给别的控件。暂时不可用的按钮用 `AccessDisabled`，它仍能得到焦点。
 - 每条消息行和每张卡片都包在 `ui.Errored` 里，一处显示失败不影响其他内容。

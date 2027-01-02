@@ -246,6 +246,12 @@ func (s *Session) begin(fn func(*task)) {
 	s.task = t
 	go func() {
 		defer end()
+		defer func() {
+			// An answer of the server must not be able to end the app.
+			if r := recover(); r != nil {
+				t.set(func(st *State) { st.Phase, st.Reading, st.Err = Idle, false, errPanic; s.over() })
+			}
+		}()
 		s.show()
 		fn(t)
 	}()
@@ -373,15 +379,23 @@ func (s *Session) show() {
 // set changes the state and shows it. It reports false, without doing
 // either, if something else is being done by now.
 func (t *task) set(change func(*State)) bool {
+	if !t.change(change) {
+		return false
+	}
+	t.s.show()
+	return true
+}
+
+// change is set without showing it. change can panic, and must not take the
+// lock with it.
+func (t *task) change(change func(*State)) bool {
 	s := t.s
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.task != t || s.closed {
-		s.mu.Unlock()
 		return false
 	}
 	change(&s.state)
-	s.mu.Unlock()
-	s.show()
 	return true
 }
 
@@ -591,7 +605,7 @@ func (t *task) play(events Events, own bool) (ended bool) {
 	}()
 	go func() {
 		for {
-			e, err := events.Next()
+			e, err := nextOf(events)
 			select {
 			case stream <- next{e, err}:
 			case <-closed:
@@ -691,6 +705,18 @@ func (t *task) play(events Events, own bool) (ended bool) {
 	}
 }
 
+var errPanic = errors.New("live: the answer cannot be handled")
+
+// nextOf is events.Next, in which a panic ends the stream.
+func nextOf(events Events) (e chat.Event, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errPanic
+		}
+	}()
+	return events.Next()
+}
+
 // --- Sending ------------------------------------------------------------------
 
 // send sends own and follows its run; back is what is shown if it is not
@@ -705,12 +731,22 @@ func (t *task) send(own chat.Turn, back *chat.Conversation) {
 	if !doubtful {
 		own.Before = back
 	}
+	settled := false // whether the observer was told what became of it
+	defer func() {
+		if settled {
+			return
+		}
+		if r := recover(); r != nil {
+			t.giveBack(own, back, &chat.SendError{Unknown: true, Err: errPanic})
+		}
+	}()
 	for attempt := 1; ; attempt++ {
 		events, err := s.api.Start(detached, s.thread, own)
 		if err == nil {
 			events, err = admit(events)
 		}
 		if err == nil {
+			settled = true
 			t.accepted(own)
 			if t.ctx.Err() != nil {
 				_ = events.Close()
@@ -723,6 +759,7 @@ func (t *task) send(own chat.Turn, back *chat.Conversation) {
 		if errors.As(err, &limit) {
 			// The server asks first whether the turn ran already, so this
 			// one did not.
+			settled = true
 			t.giveBack(own, back, limit)
 			t.reread()
 			return
@@ -738,6 +775,7 @@ func (t *task) send(own chat.Turn, back *chat.Conversation) {
 				s.base, st.Conversation = back, back
 				s.doubts = append(s.doubts, doubt{own, true})
 			})
+			settled = true
 			t.accepted(own)
 			t.follow(nil)
 			return
@@ -748,6 +786,7 @@ func (t *task) send(own chat.Turn, back *chat.Conversation) {
 		if why.Unknown || why.Busy() {
 			conv, err := s.api.Read(detached, s.thread)
 			if err == nil && arrived(conv, own, why.Unknown || doubtful) {
+				settled = true
 				t.accepted(own)
 				t.follow(nil)
 				return
@@ -765,6 +804,7 @@ func (t *task) send(own chat.Turn, back *chat.Conversation) {
 			again.Unknown = true
 			why = &again
 		}
+		settled = true
 		t.giveBack(own, back, why)
 		if reachable { // else there is nothing to read either
 			t.reread()
@@ -790,6 +830,12 @@ func (t *task) reread() {
 func admit(events Events) (Events, error) {
 	late := time.AfterFunc(admitLimit, func() { _ = events.Close() })
 	defer late.Stop()
+	defer func() {
+		if r := recover(); r != nil {
+			_ = events.Close()
+			panic(r)
+		}
+	}()
 	fold := chat.Blank().NewFold()
 	var first []chat.Event
 	for {

@@ -38,6 +38,8 @@ type draft struct {
 	returned *ui.Signal[[]*returned]
 	// answers are those to questions and forms, by the question's ID.
 	answers map[string]*answer
+	// questions are those that were open when the conversation was shown last.
+	questions []string
 	// input is where the text is written while it is shown.
 	input *ui.TextAreaElement
 	// fresh is set as long as the server has not listed the conversation.
@@ -152,9 +154,42 @@ func composing(input *ui.TextAreaElement) bool {
 	return input != nil && input.Valid() && input.Composing()
 }
 
+// hidden lets go of where v showed the draft, which holds on to all of v:
+// its pictures too. App keeps the draft.
+func (d *draft) hidden(v *conversation) {
+	if d.input != v.composer {
+		return // another one shows it by now
+	}
+	d.input = nil
+	for _, w := range d.answers {
+		w.words = nil
+		clear(w.inputs)
+	}
+}
+
 // empty reports whether there is nothing at all to lose.
 func (d *draft) empty() bool {
 	return d.blank() && len(d.returned.Peek()) == 0 && d.reading.Peek() == 0
+}
+
+// answering reports whether something is written for a question that is
+// open. What was for another has no place any more.
+func (d *draft) answering() bool {
+	for _, id := range d.questions {
+		w := d.answers[id]
+		if w == nil {
+			continue
+		}
+		if composing(w.words) {
+			return true
+		}
+		for _, value := range w.values {
+			if strings.TrimSpace(value.Peek()) != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // takeBack takes back a turn that did not run.

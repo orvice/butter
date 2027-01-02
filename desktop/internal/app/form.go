@@ -61,7 +61,7 @@ func (v *conversation) viewAsk(title, question, id string) {
 
 func (v *conversation) viewAnswerNote(w *answer) {
 	ui.Show(func() bool { return w.note.Get() != "" }, func() {
-		ui.Text(w.note).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+		ui.Text(w.note).Style(s.FontSize(12), s.TextColor(danger)).Role(ui.RoleAlert)
 	})
 }
 
@@ -98,7 +98,7 @@ func (v *conversation) viewForm(sf *a2ui.Surface) {
 		}
 		v.viewAnswerNote(w)
 		ui.Row().Children(func() {
-			ui.PrimaryButton("提交").Label("提交" + title).OnClick(submit)
+			ui.PrimaryButton("提交").Label("提交：" + title).OnClick(submit)
 		})
 	})
 	form.Disabled(v.busy).Role(ui.RoleForm).Label(title)
