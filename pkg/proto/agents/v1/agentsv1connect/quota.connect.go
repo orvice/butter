@@ -38,6 +38,9 @@ const (
 	// QuotaServiceGetWorkspaceUsageProcedure is the fully-qualified name of the QuotaService's
 	// GetWorkspaceUsage RPC.
 	QuotaServiceGetWorkspaceUsageProcedure = "/agents.v1.QuotaService/GetWorkspaceUsage"
+	// QuotaServiceGetWorkspaceStorageProcedure is the fully-qualified name of the QuotaService's
+	// GetWorkspaceStorage RPC.
+	QuotaServiceGetWorkspaceStorageProcedure = "/agents.v1.QuotaService/GetWorkspaceStorage"
 	// QuotaServiceGetMyUsageProcedure is the fully-qualified name of the QuotaService's GetMyUsage RPC.
 	QuotaServiceGetMyUsageProcedure = "/agents.v1.QuotaService/GetMyUsage"
 	// QuotaAdminServiceGetQuotaLimitsProcedure is the fully-qualified name of the QuotaAdminService's
@@ -59,6 +62,9 @@ type QuotaServiceClient interface {
 	// GetWorkspaceUsage returns every resource of the workspace in X-Workspace-ID.
 	// Every member may see it.
 	GetWorkspaceUsage(context.Context, *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error)
+	// GetWorkspaceStorage returns what takes the storage of the workspace in
+	// X-Workspace-ID.
+	GetWorkspaceStorage(context.Context, *connect.Request[v1.GetWorkspaceStorageRequest]) (*connect.Response[v1.GetWorkspaceStorageResponse], error)
 	// GetMyUsage returns what is limited per user, for the signed-in user. It
 	// needs no workspace.
 	GetMyUsage(context.Context, *connect.Request[v1.GetMyUsageRequest]) (*connect.Response[v1.GetMyUsageResponse], error)
@@ -81,6 +87,12 @@ func NewQuotaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(quotaServiceMethods.ByName("GetWorkspaceUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		getWorkspaceStorage: connect.NewClient[v1.GetWorkspaceStorageRequest, v1.GetWorkspaceStorageResponse](
+			httpClient,
+			baseURL+QuotaServiceGetWorkspaceStorageProcedure,
+			connect.WithSchema(quotaServiceMethods.ByName("GetWorkspaceStorage")),
+			connect.WithClientOptions(opts...),
+		),
 		getMyUsage: connect.NewClient[v1.GetMyUsageRequest, v1.GetMyUsageResponse](
 			httpClient,
 			baseURL+QuotaServiceGetMyUsageProcedure,
@@ -92,13 +104,19 @@ func NewQuotaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // quotaServiceClient implements QuotaServiceClient.
 type quotaServiceClient struct {
-	getWorkspaceUsage *connect.Client[v1.GetWorkspaceUsageRequest, v1.GetWorkspaceUsageResponse]
-	getMyUsage        *connect.Client[v1.GetMyUsageRequest, v1.GetMyUsageResponse]
+	getWorkspaceUsage   *connect.Client[v1.GetWorkspaceUsageRequest, v1.GetWorkspaceUsageResponse]
+	getWorkspaceStorage *connect.Client[v1.GetWorkspaceStorageRequest, v1.GetWorkspaceStorageResponse]
+	getMyUsage          *connect.Client[v1.GetMyUsageRequest, v1.GetMyUsageResponse]
 }
 
 // GetWorkspaceUsage calls agents.v1.QuotaService.GetWorkspaceUsage.
 func (c *quotaServiceClient) GetWorkspaceUsage(ctx context.Context, req *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error) {
 	return c.getWorkspaceUsage.CallUnary(ctx, req)
+}
+
+// GetWorkspaceStorage calls agents.v1.QuotaService.GetWorkspaceStorage.
+func (c *quotaServiceClient) GetWorkspaceStorage(ctx context.Context, req *connect.Request[v1.GetWorkspaceStorageRequest]) (*connect.Response[v1.GetWorkspaceStorageResponse], error) {
+	return c.getWorkspaceStorage.CallUnary(ctx, req)
 }
 
 // GetMyUsage calls agents.v1.QuotaService.GetMyUsage.
@@ -111,6 +129,9 @@ type QuotaServiceHandler interface {
 	// GetWorkspaceUsage returns every resource of the workspace in X-Workspace-ID.
 	// Every member may see it.
 	GetWorkspaceUsage(context.Context, *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error)
+	// GetWorkspaceStorage returns what takes the storage of the workspace in
+	// X-Workspace-ID.
+	GetWorkspaceStorage(context.Context, *connect.Request[v1.GetWorkspaceStorageRequest]) (*connect.Response[v1.GetWorkspaceStorageResponse], error)
 	// GetMyUsage returns what is limited per user, for the signed-in user. It
 	// needs no workspace.
 	GetMyUsage(context.Context, *connect.Request[v1.GetMyUsageRequest]) (*connect.Response[v1.GetMyUsageResponse], error)
@@ -129,6 +150,12 @@ func NewQuotaServiceHandler(svc QuotaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(quotaServiceMethods.ByName("GetWorkspaceUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	quotaServiceGetWorkspaceStorageHandler := connect.NewUnaryHandler(
+		QuotaServiceGetWorkspaceStorageProcedure,
+		svc.GetWorkspaceStorage,
+		connect.WithSchema(quotaServiceMethods.ByName("GetWorkspaceStorage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	quotaServiceGetMyUsageHandler := connect.NewUnaryHandler(
 		QuotaServiceGetMyUsageProcedure,
 		svc.GetMyUsage,
@@ -139,6 +166,8 @@ func NewQuotaServiceHandler(svc QuotaServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case QuotaServiceGetWorkspaceUsageProcedure:
 			quotaServiceGetWorkspaceUsageHandler.ServeHTTP(w, r)
+		case QuotaServiceGetWorkspaceStorageProcedure:
+			quotaServiceGetWorkspaceStorageHandler.ServeHTTP(w, r)
 		case QuotaServiceGetMyUsageProcedure:
 			quotaServiceGetMyUsageHandler.ServeHTTP(w, r)
 		default:
@@ -152,6 +181,10 @@ type UnimplementedQuotaServiceHandler struct{}
 
 func (UnimplementedQuotaServiceHandler) GetWorkspaceUsage(context.Context, *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.QuotaService.GetWorkspaceUsage is not implemented"))
+}
+
+func (UnimplementedQuotaServiceHandler) GetWorkspaceStorage(context.Context, *connect.Request[v1.GetWorkspaceStorageRequest]) (*connect.Response[v1.GetWorkspaceStorageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agents.v1.QuotaService.GetWorkspaceStorage is not implemented"))
 }
 
 func (UnimplementedQuotaServiceHandler) GetMyUsage(context.Context, *connect.Request[v1.GetMyUsageRequest]) (*connect.Response[v1.GetMyUsageResponse], error) {

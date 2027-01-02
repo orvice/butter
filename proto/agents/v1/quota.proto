@@ -27,6 +27,19 @@ enum QuotaResource {
   QUOTA_RESOURCE_AUTOMATIONS = 3;
   // Skills of a workspace.
   QUOTA_RESOURCE_SKILLS = 4;
+  // Agent runs of a workspace at the same time, over all entry points.
+  QUOTA_RESOURCE_CONCURRENT_RUNS = 5;
+  // Agent runs of a workspace that began in the last 24 hours. Each message, each
+  // answer to a paused workflow, each result of a frontend tool and each attempt of
+  // an automation's step is one; sub-agents are not. An answer to a paused workflow
+  // counts, but this limit does not refuse it. Requests at the same time can pass it
+  // together by as many as there are.
+  QUOTA_RESOURCE_RUNS_PER_DAY = 6;
+  // Bytes that a workspace stores: the kept versions of agent files, the files of
+  // Skills, and the images of sessions that are larger than 16 KiB. Images are
+  // checked before a run and stored during it, so this limit can be passed by up to
+  // 20 MiB for each run at the same time.
+  QUOTA_RESOURCE_STORAGE_BYTES = 7;
 }
 
 // QuotaLimit is the limit on one resource.
@@ -57,6 +70,9 @@ message QuotaUsage {
   QuotaLimitSource source = 2;
   // Can be more than the limit, if that was lowered.
   int64 used = 3;
+  // It cannot be found out at the moment how much is used. Then used is 0. Only
+  // QUOTA_RESOURCE_CONCURRENT_RUNS can be unknown, while Redis is out of reach.
+  bool used_unknown = 4;
 }
 
 // QuotaExceeded is the error detail of a request that a limit refused, with the
@@ -67,6 +83,9 @@ message QuotaExceeded {
   // How much was in use.
   int64 used = 2;
   int64 max = 3;
+  // For QUOTA_RESOURCE_STORAGE_BYTES, how much more the request needs, so used can
+  // be less than max. 0 for the others, which need one.
+  int64 requested = 4;
 }
 
 // QuotaService shows a workspace, and a user, what they use.
@@ -74,6 +93,10 @@ service QuotaService {
   // GetWorkspaceUsage returns every resource of the workspace in X-Workspace-ID.
   // Every member may see it.
   rpc GetWorkspaceUsage(GetWorkspaceUsageRequest) returns (GetWorkspaceUsageResponse);
+
+  // GetWorkspaceStorage returns what takes the storage of the workspace in
+  // X-Workspace-ID.
+  rpc GetWorkspaceStorage(GetWorkspaceStorageRequest) returns (GetWorkspaceStorageResponse);
 
   // GetMyUsage returns what is limited per user, for the signed-in user. It
   // needs no workspace.
@@ -84,6 +107,52 @@ message GetWorkspaceUsageRequest {}
 
 message GetWorkspaceUsageResponse {
   repeated QuotaUsage usage = 1;
+}
+
+message GetWorkspaceStorageRequest {}
+
+message GetWorkspaceStorageResponse {
+  StorageBreakdown breakdown = 1;
+  // The 20 sessions with the most image bytes, the largest first. Only those that
+  // the caller may read: owners and admins see all, members their own.
+  repeated SessionStorage sessions = 2;
+  // The 20 file spaces with the most bytes, the largest first.
+  repeated FileSpaceStorage file_spaces = 3;
+  // All Skills, the largest first.
+  repeated SkillStorage skills = 4;
+}
+
+// StorageBreakdown has the bytes of a workspace by what they are. Together they are
+// the usage of QUOTA_RESOURCE_STORAGE_BYTES.
+message StorageBreakdown {
+  // The current versions of agent files.
+  int64 agent_files = 1;
+  // The older versions that are kept.
+  int64 agent_file_versions = 2;
+  int64 skills = 3;
+  int64 session_images = 4;
+}
+
+message SessionStorage {
+  string app_name = 1;
+  string user_id = 2;
+  string session_id = 3;
+  string title = 4;
+  int64 bytes = 5;
+}
+
+message FileSpaceStorage {
+  string space_id = 1;
+  string name = 2;
+  // With the older versions.
+  int64 bytes = 3;
+  // Of these, those of older versions.
+  int64 version_bytes = 4;
+}
+
+message SkillStorage {
+  string name = 1;
+  int64 bytes = 2;
 }
 
 message GetMyUsageRequest {}

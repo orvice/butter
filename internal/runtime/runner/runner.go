@@ -32,6 +32,7 @@ import (
 	"go.orx.me/apps/butter/internal/modelgroup"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	"go.orx.me/apps/butter/internal/runtime/eventcommit"
 	"go.orx.me/apps/butter/internal/runtime/interrupt"
@@ -117,6 +118,7 @@ type Service struct {
 	// agent), whose nil owner can never fail Acquire.
 	admission *internalagent.Resources
 
+	gate        *admission.Gate
 	invRecorder InvocationRecorder
 
 	groupRuntime *groupSnapshotRuntime
@@ -176,6 +178,19 @@ func (s *Service) SetInvocationRecorder(rec InvocationRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.invRecorder = rec
+}
+
+// SetAdmission has every run ask gate before it starts. Without one all may.
+func (s *Service) SetAdmission(gate *admission.Gate) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gate = gate
+}
+
+func (s *Service) runGate() *admission.Gate {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gate
 }
 
 func (s *Service) recorder() InvocationRecorder {
@@ -1195,6 +1210,16 @@ func (s *Service) run(ctx context.Context, agentName string, parts []*genai.Part
 		return turn, fmt.Errorf("waiting for session turn: %w", err)
 	}
 	defer unlockSession()
+
+	// After the session's other turns, which do not run at the same time, and before
+	// anything is written: a run that is refused leaves no trace.
+	if admission.Claim(ctx) == nil {
+		place, err := s.runGate().Admit(ctx, ctxInfo.GetWorkspaceId(), func() bool { return s.answersInterrupt(ctx, agentName, parts, ctxInfo) })
+		if err != nil {
+			return turn, err
+		}
+		defer place.Release()
+	}
 
 	var inv *agentsv1.Invocation
 	if !invocationRecordingDisabled(ctx) {

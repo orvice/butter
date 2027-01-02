@@ -19,8 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	QuotaService_GetWorkspaceUsage_FullMethodName = "/agents.v1.QuotaService/GetWorkspaceUsage"
-	QuotaService_GetMyUsage_FullMethodName        = "/agents.v1.QuotaService/GetMyUsage"
+	QuotaService_GetWorkspaceUsage_FullMethodName   = "/agents.v1.QuotaService/GetWorkspaceUsage"
+	QuotaService_GetWorkspaceStorage_FullMethodName = "/agents.v1.QuotaService/GetWorkspaceStorage"
+	QuotaService_GetMyUsage_FullMethodName          = "/agents.v1.QuotaService/GetMyUsage"
 )
 
 // QuotaServiceClient is the client API for QuotaService service.
@@ -32,6 +33,9 @@ type QuotaServiceClient interface {
 	// GetWorkspaceUsage returns every resource of the workspace in X-Workspace-ID.
 	// Every member may see it.
 	GetWorkspaceUsage(ctx context.Context, in *GetWorkspaceUsageRequest, opts ...grpc.CallOption) (*GetWorkspaceUsageResponse, error)
+	// GetWorkspaceStorage returns what takes the storage of the workspace in
+	// X-Workspace-ID.
+	GetWorkspaceStorage(ctx context.Context, in *GetWorkspaceStorageRequest, opts ...grpc.CallOption) (*GetWorkspaceStorageResponse, error)
 	// GetMyUsage returns what is limited per user, for the signed-in user. It
 	// needs no workspace.
 	GetMyUsage(ctx context.Context, in *GetMyUsageRequest, opts ...grpc.CallOption) (*GetMyUsageResponse, error)
@@ -49,6 +53,16 @@ func (c *quotaServiceClient) GetWorkspaceUsage(ctx context.Context, in *GetWorks
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetWorkspaceUsageResponse)
 	err := c.cc.Invoke(ctx, QuotaService_GetWorkspaceUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *quotaServiceClient) GetWorkspaceStorage(ctx context.Context, in *GetWorkspaceStorageRequest, opts ...grpc.CallOption) (*GetWorkspaceStorageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWorkspaceStorageResponse)
+	err := c.cc.Invoke(ctx, QuotaService_GetWorkspaceStorage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +88,9 @@ type QuotaServiceServer interface {
 	// GetWorkspaceUsage returns every resource of the workspace in X-Workspace-ID.
 	// Every member may see it.
 	GetWorkspaceUsage(context.Context, *GetWorkspaceUsageRequest) (*GetWorkspaceUsageResponse, error)
+	// GetWorkspaceStorage returns what takes the storage of the workspace in
+	// X-Workspace-ID.
+	GetWorkspaceStorage(context.Context, *GetWorkspaceStorageRequest) (*GetWorkspaceStorageResponse, error)
 	// GetMyUsage returns what is limited per user, for the signed-in user. It
 	// needs no workspace.
 	GetMyUsage(context.Context, *GetMyUsageRequest) (*GetMyUsageResponse, error)
@@ -89,6 +106,9 @@ type UnimplementedQuotaServiceServer struct{}
 
 func (UnimplementedQuotaServiceServer) GetWorkspaceUsage(context.Context, *GetWorkspaceUsageRequest) (*GetWorkspaceUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetWorkspaceUsage not implemented")
+}
+func (UnimplementedQuotaServiceServer) GetWorkspaceStorage(context.Context, *GetWorkspaceStorageRequest) (*GetWorkspaceStorageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetWorkspaceStorage not implemented")
 }
 func (UnimplementedQuotaServiceServer) GetMyUsage(context.Context, *GetMyUsageRequest) (*GetMyUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetMyUsage not implemented")
@@ -132,6 +152,24 @@ func _QuotaService_GetWorkspaceUsage_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _QuotaService_GetWorkspaceStorage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWorkspaceStorageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QuotaServiceServer).GetWorkspaceStorage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: QuotaService_GetWorkspaceStorage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QuotaServiceServer).GetWorkspaceStorage(ctx, req.(*GetWorkspaceStorageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _QuotaService_GetMyUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetMyUsageRequest)
 	if err := dec(in); err != nil {
@@ -160,6 +198,10 @@ var QuotaService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetWorkspaceUsage",
 			Handler:    _QuotaService_GetWorkspaceUsage_Handler,
+		},
+		{
+			MethodName: "GetWorkspaceStorage",
+			Handler:    _QuotaService_GetWorkspaceStorage_Handler,
 		},
 		{
 			MethodName: "GetMyUsage",

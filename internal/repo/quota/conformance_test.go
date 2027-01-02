@@ -1,6 +1,7 @@
 package quota_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -47,6 +48,20 @@ func TestExceededError(t *testing.T) {
 		if got := (&quota.ExceededError{Resource: agentsv1.QuotaResource(resource)}).Error(); resource != 0 && strings.Contains(got, "QUOTA_RESOURCE") {
 			t.Errorf("%d has no name of its own: %s", resource, got)
 		}
+	}
+	storage := quota.Limit{Max: 1 << 30}
+	if err := storage.CheckMore(1<<30-1024, 1024); err != nil {
+		t.Errorf("what just fits is refused: %v", err)
+	}
+	if err := storage.CheckMore(2<<30, 0); err != nil {
+		t.Errorf("what needs nothing is refused: %v", err)
+	}
+	err = storage.CheckMore(1<<30-1000, 3<<20)
+	if err == nil || err.Error() != "limit reached: at most 1.0 GiB of storage per workspace; 1024.0 MiB are in use, and this needs 3.0 MiB" {
+		t.Errorf("CheckMore = %v", err)
+	}
+	if !quota.Exceeded(fmt.Errorf("saving: %w", err), agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES) || quota.Exceeded(err, agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS) {
+		t.Error("Exceeded takes one resource for another")
 	}
 	if err := (quota.Limit{Unlimited: true}).Check(agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS, 1<<40); err != nil {
 		t.Error(err)

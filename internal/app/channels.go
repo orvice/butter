@@ -56,6 +56,7 @@ import (
 	telegramprocessingrepo "go.orx.me/apps/butter/internal/repo/telegramprocessing"
 	telegramsettingrepo "go.orx.me/apps/butter/internal/repo/telegramsetting"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	internalautomation "go.orx.me/apps/butter/internal/runtime/automation"
 	"go.orx.me/apps/butter/internal/runtime/cursorbox"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
@@ -95,6 +96,7 @@ type BootstrapResult struct {
 	InvocationRepo         invocation.Repository
 	WorkspaceRepo          workspacerepo.Repository
 	QuotaRepo              quotarepo.Repository
+	Admission              *admission.Gate
 	MCPOAuthRepo           mcpoauthrepo.Repository
 	MCPGatewayRepo         mcpgatewayrepo.Repository
 	MCPOAuthSvc            *mcpoauth.Service
@@ -245,11 +247,16 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	// a no-op for workspaces without an enabled one.
 	memorySvc := mem0memory.New(memoryconn.NewResolver(st.memoryConfigRepo, secretbox.NewKeyring(st.cryptoKeyRepo)))
 
+	// What keeps workspaces to their limits on runs (ADR-0024). The entry points that
+	// ask before the runner does use the same one.
+	gate := admission.New(st.quotaRepo, st.invRepo, admission.NewRedis(rdb, admission.DefaultTTL))
+
 	// Build runner service.
 	logger.Info("building runner service", "agent_count", len(cfg.Agents))
 	runnerSvc, err := runner.NewServiceWithMCPHTTPClientFactory(ctx, cfg.Agents, cfg.ModelProviders, cfg.ModelGroups, cfg.MCPServerConfigs, cfg.RemoteAgents, daemonRegistry, st.sessions, memorySvc, artifactSvc, st.fileRepo, cfg.AgentFiles.EffectiveMaxFileBytes(), st.skillRepo, pluginConfig, mcpAuthResolver, boxBuilders)
 	if err == nil {
 		runnerSvc.SetInvocationRecorder(st.invRepo)
+		runnerSvc.SetAdmission(gate)
 		runnerSvc.SetMemoryHooks(memoryhook.New(memorySvc, st.sessions))
 	}
 	if err != nil {
@@ -405,6 +412,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		InvocationRepo:         st.invRepo,
 		WorkspaceRepo:          st.wsRepo,
 		QuotaRepo:              st.quotaRepo,
+		Admission:              gate,
 		MCPOAuthRepo:           st.oauthRepo,
 		MCPGatewayRepo:         st.mcpGatewayRepo,
 		MCPOAuthSvc:            oauthSvc,

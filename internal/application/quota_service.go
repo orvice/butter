@@ -30,14 +30,14 @@ func quotaExceeded(err error) *connect.Error {
 		return nil
 	}
 	cerr := connect.NewError(connect.CodeResourceExhausted, errors.New(exceeded.Error()))
-	if detail, err := connect.NewErrorDetail(&agentsv1.QuotaExceeded{Resource: exceeded.Resource, Used: exceeded.Used, Max: exceeded.Max}); err == nil {
+	if detail, err := connect.NewErrorDetail(&agentsv1.QuotaExceeded{Resource: exceeded.Resource, Used: exceeded.Used, Max: exceeded.Max, Requested: exceeded.Requested}); err == nil {
 		cerr.AddDetail(detail)
 	}
 	return cerr
 }
 
 // CountByWorkspace counts something in every workspace, or in one if workspaceID
-// is not empty.
+// is not empty. The error quota.ErrUnknown leaves out only this usage.
 type CountByWorkspace func(ctx context.Context, workspaceID string) (map[string]int64, error)
 
 // QuotaServiceServer implements QuotaService, for users, and QuotaAdminService,
@@ -135,7 +135,8 @@ func (s *QuotaServiceServer) usage(workspaceID string, global, own quota.Limits,
 		if !ok {
 			source, limit = agentsv1.QuotaLimitSource_QUOTA_LIMIT_SOURCE_GLOBAL, orUnlimited(global, resource)
 		}
-		out = append(out, &agentsv1.QuotaUsage{Limit: limitToProto(resource, limit), Source: source, Used: used[resource][workspaceID]})
+		counted, known := used[resource]
+		out = append(out, &agentsv1.QuotaUsage{Limit: limitToProto(resource, limit), Source: source, Used: counted[workspaceID], UsedUnknown: !known})
 	}
 	return out
 }
@@ -147,11 +148,16 @@ func orUnlimited(limits quota.Limits, resource agentsv1.QuotaResource) quota.Lim
 	return quota.Limit{Unlimited: true}
 }
 
-// used counts everything that is limited per workspace.
+// used counts everything that is limited per workspace. What cannot be counted at
+// the moment is missing.
 func (s *QuotaServiceServer) used(ctx context.Context, workspaceID string) (map[agentsv1.QuotaResource]map[string]int64, error) {
 	out := map[agentsv1.QuotaResource]map[string]int64{}
 	for resource, count := range s.counts {
 		n, err := count(ctx, workspaceID)
+		if errors.Is(err, quota.ErrUnknown) {
+			log.FromContext(ctx).Warn("a usage is not known at the moment", "resource", resource.String(), "err", err)
+			continue
+		}
 		if err != nil {
 			return nil, connectx.InternalWith(err)
 		}
@@ -189,6 +195,10 @@ func (s *QuotaServiceServer) GetWorkspaceUsage(ctx context.Context, _ *connect.R
 		return nil, err
 	}
 	return connect.NewResponse(&agentsv1.GetWorkspaceUsageResponse{Usage: usage}), nil
+}
+
+func (s *QuotaServiceServer) GetWorkspaceStorage(context.Context, *connect.Request[agentsv1.GetWorkspaceStorageRequest]) (*connect.Response[agentsv1.GetWorkspaceStorageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not implemented yet"))
 }
 
 func (s *QuotaServiceServer) GetMyUsage(ctx context.Context, _ *connect.Request[agentsv1.GetMyUsageRequest]) (*connect.Response[agentsv1.GetMyUsageResponse], error) {

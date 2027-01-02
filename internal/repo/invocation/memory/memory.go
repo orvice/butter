@@ -189,6 +189,19 @@ func (s *Store) CountByTimeRange(_ context.Context, start, end time.Time) (int64
 	return total, failed, nil
 }
 
+func (s *Store) CountStartedSince(_ context.Context, workspaceID string, since time.Time) (map[string]int64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]int64{}
+	for _, inv := range s.byID {
+		id := inv.GetWorkspaceId()
+		if (workspaceID == "" || workspaceID == id) && inv.GetStartedAt() != nil && inv.GetStartedAt().AsTime().After(since) {
+			out[id]++
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) FindByRequestID(_ context.Context, workspaceID, requestID string) (*agentsv1.Invocation, error) {
 	if requestID == "" {
 		return nil, invocation.ErrNotFound

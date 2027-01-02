@@ -220,6 +220,8 @@ func (m *QuotaUsage) validate(all bool) error {
 
 	// no validation rules for Used
 
+	// no validation rules for UsedUnknown
+
 	if len(errors) > 0 {
 		return QuotaUsageMultiError(errors)
 	}
@@ -324,6 +326,8 @@ func (m *QuotaExceeded) validate(all bool) error {
 	// no validation rules for Used
 
 	// no validation rules for Max
+
+	// no validation rules for Requested
 
 	if len(errors) > 0 {
 		return QuotaExceededMultiError(errors)
@@ -640,6 +644,771 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = GetWorkspaceUsageResponseValidationError{}
+
+// Validate checks the field values on GetWorkspaceStorageRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetWorkspaceStorageRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetWorkspaceStorageRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetWorkspaceStorageRequestMultiError, or nil if none found.
+func (m *GetWorkspaceStorageRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetWorkspaceStorageRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return GetWorkspaceStorageRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetWorkspaceStorageRequestMultiError is an error wrapping multiple
+// validation errors returned by GetWorkspaceStorageRequest.ValidateAll() if
+// the designated constraints aren't met.
+type GetWorkspaceStorageRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetWorkspaceStorageRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetWorkspaceStorageRequestMultiError) AllErrors() []error { return m }
+
+// GetWorkspaceStorageRequestValidationError is the validation error returned
+// by GetWorkspaceStorageRequest.Validate if the designated constraints aren't met.
+type GetWorkspaceStorageRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetWorkspaceStorageRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetWorkspaceStorageRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetWorkspaceStorageRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetWorkspaceStorageRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetWorkspaceStorageRequestValidationError) ErrorName() string {
+	return "GetWorkspaceStorageRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetWorkspaceStorageRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetWorkspaceStorageRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetWorkspaceStorageRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetWorkspaceStorageRequestValidationError{}
+
+// Validate checks the field values on GetWorkspaceStorageResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetWorkspaceStorageResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetWorkspaceStorageResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetWorkspaceStorageResponseMultiError, or nil if none found.
+func (m *GetWorkspaceStorageResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetWorkspaceStorageResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetBreakdown()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetWorkspaceStorageResponseValidationError{
+					field:  "Breakdown",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetWorkspaceStorageResponseValidationError{
+					field:  "Breakdown",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetBreakdown()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetWorkspaceStorageResponseValidationError{
+				field:  "Breakdown",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	for idx, item := range m.GetSessions() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetWorkspaceStorageResponseValidationError{
+						field:  fmt.Sprintf("Sessions[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetWorkspaceStorageResponseValidationError{
+						field:  fmt.Sprintf("Sessions[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetWorkspaceStorageResponseValidationError{
+					field:  fmt.Sprintf("Sessions[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetFileSpaces() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetWorkspaceStorageResponseValidationError{
+						field:  fmt.Sprintf("FileSpaces[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetWorkspaceStorageResponseValidationError{
+						field:  fmt.Sprintf("FileSpaces[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetWorkspaceStorageResponseValidationError{
+					field:  fmt.Sprintf("FileSpaces[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetSkills() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetWorkspaceStorageResponseValidationError{
+						field:  fmt.Sprintf("Skills[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetWorkspaceStorageResponseValidationError{
+						field:  fmt.Sprintf("Skills[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetWorkspaceStorageResponseValidationError{
+					field:  fmt.Sprintf("Skills[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return GetWorkspaceStorageResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetWorkspaceStorageResponseMultiError is an error wrapping multiple
+// validation errors returned by GetWorkspaceStorageResponse.ValidateAll() if
+// the designated constraints aren't met.
+type GetWorkspaceStorageResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetWorkspaceStorageResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetWorkspaceStorageResponseMultiError) AllErrors() []error { return m }
+
+// GetWorkspaceStorageResponseValidationError is the validation error returned
+// by GetWorkspaceStorageResponse.Validate if the designated constraints
+// aren't met.
+type GetWorkspaceStorageResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetWorkspaceStorageResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetWorkspaceStorageResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetWorkspaceStorageResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetWorkspaceStorageResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetWorkspaceStorageResponseValidationError) ErrorName() string {
+	return "GetWorkspaceStorageResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetWorkspaceStorageResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetWorkspaceStorageResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetWorkspaceStorageResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetWorkspaceStorageResponseValidationError{}
+
+// Validate checks the field values on StorageBreakdown with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *StorageBreakdown) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on StorageBreakdown with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// StorageBreakdownMultiError, or nil if none found.
+func (m *StorageBreakdown) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StorageBreakdown) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for AgentFiles
+
+	// no validation rules for AgentFileVersions
+
+	// no validation rules for Skills
+
+	// no validation rules for SessionImages
+
+	if len(errors) > 0 {
+		return StorageBreakdownMultiError(errors)
+	}
+
+	return nil
+}
+
+// StorageBreakdownMultiError is an error wrapping multiple validation errors
+// returned by StorageBreakdown.ValidateAll() if the designated constraints
+// aren't met.
+type StorageBreakdownMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StorageBreakdownMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StorageBreakdownMultiError) AllErrors() []error { return m }
+
+// StorageBreakdownValidationError is the validation error returned by
+// StorageBreakdown.Validate if the designated constraints aren't met.
+type StorageBreakdownValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StorageBreakdownValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StorageBreakdownValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StorageBreakdownValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StorageBreakdownValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StorageBreakdownValidationError) ErrorName() string { return "StorageBreakdownValidationError" }
+
+// Error satisfies the builtin error interface
+func (e StorageBreakdownValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStorageBreakdown.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StorageBreakdownValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StorageBreakdownValidationError{}
+
+// Validate checks the field values on SessionStorage with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *SessionStorage) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on SessionStorage with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in SessionStorageMultiError,
+// or nil if none found.
+func (m *SessionStorage) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *SessionStorage) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for AppName
+
+	// no validation rules for UserId
+
+	// no validation rules for SessionId
+
+	// no validation rules for Title
+
+	// no validation rules for Bytes
+
+	if len(errors) > 0 {
+		return SessionStorageMultiError(errors)
+	}
+
+	return nil
+}
+
+// SessionStorageMultiError is an error wrapping multiple validation errors
+// returned by SessionStorage.ValidateAll() if the designated constraints
+// aren't met.
+type SessionStorageMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m SessionStorageMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m SessionStorageMultiError) AllErrors() []error { return m }
+
+// SessionStorageValidationError is the validation error returned by
+// SessionStorage.Validate if the designated constraints aren't met.
+type SessionStorageValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e SessionStorageValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e SessionStorageValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e SessionStorageValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e SessionStorageValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e SessionStorageValidationError) ErrorName() string { return "SessionStorageValidationError" }
+
+// Error satisfies the builtin error interface
+func (e SessionStorageValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sSessionStorage.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = SessionStorageValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = SessionStorageValidationError{}
+
+// Validate checks the field values on FileSpaceStorage with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *FileSpaceStorage) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on FileSpaceStorage with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// FileSpaceStorageMultiError, or nil if none found.
+func (m *FileSpaceStorage) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *FileSpaceStorage) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for SpaceId
+
+	// no validation rules for Name
+
+	// no validation rules for Bytes
+
+	// no validation rules for VersionBytes
+
+	if len(errors) > 0 {
+		return FileSpaceStorageMultiError(errors)
+	}
+
+	return nil
+}
+
+// FileSpaceStorageMultiError is an error wrapping multiple validation errors
+// returned by FileSpaceStorage.ValidateAll() if the designated constraints
+// aren't met.
+type FileSpaceStorageMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m FileSpaceStorageMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m FileSpaceStorageMultiError) AllErrors() []error { return m }
+
+// FileSpaceStorageValidationError is the validation error returned by
+// FileSpaceStorage.Validate if the designated constraints aren't met.
+type FileSpaceStorageValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e FileSpaceStorageValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e FileSpaceStorageValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e FileSpaceStorageValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e FileSpaceStorageValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e FileSpaceStorageValidationError) ErrorName() string { return "FileSpaceStorageValidationError" }
+
+// Error satisfies the builtin error interface
+func (e FileSpaceStorageValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sFileSpaceStorage.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = FileSpaceStorageValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = FileSpaceStorageValidationError{}
+
+// Validate checks the field values on SkillStorage with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *SkillStorage) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on SkillStorage with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in SkillStorageMultiError, or
+// nil if none found.
+func (m *SkillStorage) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *SkillStorage) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	// no validation rules for Bytes
+
+	if len(errors) > 0 {
+		return SkillStorageMultiError(errors)
+	}
+
+	return nil
+}
+
+// SkillStorageMultiError is an error wrapping multiple validation errors
+// returned by SkillStorage.ValidateAll() if the designated constraints aren't met.
+type SkillStorageMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m SkillStorageMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m SkillStorageMultiError) AllErrors() []error { return m }
+
+// SkillStorageValidationError is the validation error returned by
+// SkillStorage.Validate if the designated constraints aren't met.
+type SkillStorageValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e SkillStorageValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e SkillStorageValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e SkillStorageValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e SkillStorageValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e SkillStorageValidationError) ErrorName() string { return "SkillStorageValidationError" }
+
+// Error satisfies the builtin error interface
+func (e SkillStorageValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sSkillStorage.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = SkillStorageValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = SkillStorageValidationError{}
 
 // Validate checks the field values on GetMyUsageRequest with the rules defined
 // in the proto definition for this message. If any rules are violated, the

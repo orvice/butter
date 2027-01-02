@@ -25,6 +25,7 @@ import (
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	"go.orx.me/apps/butter/internal/repo/workspace"
+	"go.orx.me/apps/butter/internal/runtime/admission"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
 	linearruntime "go.orx.me/apps/butter/internal/runtime/linear"
 	"go.orx.me/apps/butter/internal/runtime/mem0memory"
@@ -256,6 +257,23 @@ func (h *Handlers) workspaceRepoFromHolder() workspace.Repository {
 	}
 	repo, _ := v.(workspace.Repository)
 	return repo
+}
+
+// runningIn counts the runs that go on now in one workspace, or in all if workspaceID
+// is empty.
+func runningIn(ctx context.Context, gate *admission.Gate, workspaces workspace.Repository, workspaceID string) (map[string]int64, error) {
+	ids := []string{workspaceID}
+	if workspaceID == "" {
+		all, err := workspaces.ListWorkspaces(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ids = ids[:0]
+		for _, ws := range all {
+			ids = append(ids, ws.GetId())
+		}
+	}
+	return gate.Running(ctx, ids)
 }
 
 // Wire connects the bootstrap result to the handlers.
@@ -711,6 +729,12 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS:      h.configStore.CountAgents,
 			agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS: result.AutomationDefRepo.Count,
 			agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS:      result.SkillRepo.Count,
+			agentsv1.QuotaResource_QUOTA_RESOURCE_CONCURRENT_RUNS: func(ctx context.Context, workspaceID string) (map[string]int64, error) {
+				return runningIn(ctx, result.Admission, result.WorkspaceRepo, workspaceID)
+			},
+			agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY: func(ctx context.Context, workspaceID string) (map[string]int64, error) {
+				return result.InvocationRepo.CountStartedSince(ctx, workspaceID, time.Now().Add(-admission.Window))
+			},
 		})
 	}
 	if result.AgentOperationRepo != nil {

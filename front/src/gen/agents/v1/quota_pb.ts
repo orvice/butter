@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agents/v1/quota.proto.
  */
 export const file_agents_v1_quota: GenFile = /*@__PURE__*/
-  fileDesc("ChVhZ2VudHMvdjEvcXVvdGEucHJvdG8SCWFnZW50cy52MSJlCgpRdW90YUxpbWl0EioKCHJlc291cmNlGAEgASgOMhguYWdlbnRzLnYxLlF1b3RhUmVzb3VyY2USDQoDbWF4GAIgASgDSAASEwoJdW5saW1pdGVkGAMgASgISABCBwoFbGltaXQibQoKUXVvdGFVc2FnZRIkCgVsaW1pdBgBIAEoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0EisKBnNvdXJjZRgCIAEoDjIbLmFnZW50cy52MS5RdW90YUxpbWl0U291cmNlEgwKBHVzZWQYAyABKAMiVgoNUXVvdGFFeGNlZWRlZBIqCghyZXNvdXJjZRgBIAEoDjIYLmFnZW50cy52MS5RdW90YVJlc291cmNlEgwKBHVzZWQYAiABKAMSCwoDbWF4GAMgASgDIhoKGEdldFdvcmtzcGFjZVVzYWdlUmVxdWVzdCJBChlHZXRXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlEiQKBXVzYWdlGAEgAygLMhUuYWdlbnRzLnYxLlF1b3RhVXNhZ2UiEwoRR2V0TXlVc2FnZVJlcXVlc3QiOgoSR2V0TXlVc2FnZVJlc3BvbnNlEiQKBXVzYWdlGAEgAygLMhUuYWdlbnRzLnYxLlF1b3RhVXNhZ2UiFwoVR2V0UXVvdGFMaW1pdHNSZXF1ZXN0Ij8KFkdldFF1b3RhTGltaXRzUmVzcG9uc2USJQoGbGltaXRzGAEgAygLMhUuYWdlbnRzLnYxLlF1b3RhTGltaXQiSwoYVXBkYXRlUXVvdGFMaW1pdHNSZXF1ZXN0Ei8KBmxpbWl0cxgBIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0Qgj6QgWSAQIIASJCChlVcGRhdGVRdW90YUxpbWl0c1Jlc3BvbnNlEiUKBmxpbWl0cxgBIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0IpoBCiFVcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0c1JlcXVlc3QSHQoMd29ya3NwYWNlX2lkGAEgASgJQgf6QgRyAhABEiUKBmxpbWl0cxgCIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0Ei8KDWZvbGxvd19nbG9iYWwYAyADKA4yGC5hZ2VudHMudjEuUXVvdGFSZXNvdXJjZSJSCiJVcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0c1Jlc3BvbnNlEiwKCXdvcmtzcGFjZRgBIAEoCzIZLmFnZW50cy52MS5Xb3Jrc3BhY2VVc2FnZSJ8Cg5Xb3Jrc3BhY2VVc2FnZRIUCgx3b3Jrc3BhY2VfaWQYASABKAkSFgoOd29ya3NwYWNlX25hbWUYAiABKAkSFgoOd29ya3NwYWNlX3NsdWcYAyABKAkSJAoFdXNhZ2UYBCADKAsyFS5hZ2VudHMudjEuUXVvdGFVc2FnZSJyChlMaXN0V29ya3NwYWNlVXNhZ2VSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEi4KD3Byb3Bvc2VkX2xpbWl0cxgDIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0ImQKGkxpc3RXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlEi0KCndvcmtzcGFjZXMYASADKAsyGS5hZ2VudHMudjEuV29ya3NwYWNlVXNhZ2USFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKq0BCg1RdW90YVJlc291cmNlEh4KGlFVT1RBX1JFU09VUkNFX1VOU1BFQ0lGSUVEEAASJgoiUVVPVEFfUkVTT1VSQ0VfV09SS1NQQUNFU19QRVJfVVNFUhABEhkKFVFVT1RBX1JFU09VUkNFX0FHRU5UUxACEh4KGlFVT1RBX1JFU09VUkNFX0FVVE9NQVRJT05TEAMSGQoVUVVPVEFfUkVTT1VSQ0VfU0tJTExTEAQqdwoQUXVvdGFMaW1pdFNvdXJjZRIiCh5RVU9UQV9MSU1JVF9TT1VSQ0VfVU5TUEVDSUZJRUQQABIdChlRVU9UQV9MSU1JVF9TT1VSQ0VfR0xPQkFMEAESIAocUVVPVEFfTElNSVRfU09VUkNFX1dPUktTUEFDRRACMrkBCgxRdW90YVNlcnZpY2USXgoRR2V0V29ya3NwYWNlVXNhZ2USIy5hZ2VudHMudjEuR2V0V29ya3NwYWNlVXNhZ2VSZXF1ZXN0GiQuYWdlbnRzLnYxLkdldFdvcmtzcGFjZVVzYWdlUmVzcG9uc2USSQoKR2V0TXlVc2FnZRIcLmFnZW50cy52MS5HZXRNeVVzYWdlUmVxdWVzdBodLmFnZW50cy52MS5HZXRNeVVzYWdlUmVzcG9uc2UyqAMKEVF1b3RhQWRtaW5TZXJ2aWNlElUKDkdldFF1b3RhTGltaXRzEiAuYWdlbnRzLnYxLkdldFF1b3RhTGltaXRzUmVxdWVzdBohLmFnZW50cy52MS5HZXRRdW90YUxpbWl0c1Jlc3BvbnNlEl4KEVVwZGF0ZVF1b3RhTGltaXRzEiMuYWdlbnRzLnYxLlVwZGF0ZVF1b3RhTGltaXRzUmVxdWVzdBokLmFnZW50cy52MS5VcGRhdGVRdW90YUxpbWl0c1Jlc3BvbnNlEnkKGlVwZGF0ZVdvcmtzcGFjZVF1b3RhTGltaXRzEiwuYWdlbnRzLnYxLlVwZGF0ZVdvcmtzcGFjZVF1b3RhTGltaXRzUmVxdWVzdBotLmFnZW50cy52MS5VcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0c1Jlc3BvbnNlEmEKEkxpc3RXb3Jrc3BhY2VVc2FnZRIkLmFnZW50cy52MS5MaXN0V29ya3NwYWNlVXNhZ2VSZXF1ZXN0GiUuYWdlbnRzLnYxLkxpc3RXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlQjRaMmdvLm9yeC5tZS9hcHBzL2J1dHRlci9wa2cvcHJvdG8vYWdlbnRzL3YxO2FnZW50c3YxYgZwcm90bzM", [file_validate_validate]);
+  fileDesc("ChVhZ2VudHMvdjEvcXVvdGEucHJvdG8SCWFnZW50cy52MSJlCgpRdW90YUxpbWl0EioKCHJlc291cmNlGAEgASgOMhguYWdlbnRzLnYxLlF1b3RhUmVzb3VyY2USDQoDbWF4GAIgASgDSAASEwoJdW5saW1pdGVkGAMgASgISABCBwoFbGltaXQigwEKClF1b3RhVXNhZ2USJAoFbGltaXQYASABKAsyFS5hZ2VudHMudjEuUXVvdGFMaW1pdBIrCgZzb3VyY2UYAiABKA4yGy5hZ2VudHMudjEuUXVvdGFMaW1pdFNvdXJjZRIMCgR1c2VkGAMgASgDEhQKDHVzZWRfdW5rbm93bhgEIAEoCCJpCg1RdW90YUV4Y2VlZGVkEioKCHJlc291cmNlGAEgASgOMhguYWdlbnRzLnYxLlF1b3RhUmVzb3VyY2USDAoEdXNlZBgCIAEoAxILCgNtYXgYAyABKAMSEQoJcmVxdWVzdGVkGAQgASgDIhoKGEdldFdvcmtzcGFjZVVzYWdlUmVxdWVzdCJBChlHZXRXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlEiQKBXVzYWdlGAEgAygLMhUuYWdlbnRzLnYxLlF1b3RhVXNhZ2UiHAoaR2V0V29ya3NwYWNlU3RvcmFnZVJlcXVlc3Qi1QEKG0dldFdvcmtzcGFjZVN0b3JhZ2VSZXNwb25zZRIuCglicmVha2Rvd24YASABKAsyGy5hZ2VudHMudjEuU3RvcmFnZUJyZWFrZG93bhIrCghzZXNzaW9ucxgCIAMoCzIZLmFnZW50cy52MS5TZXNzaW9uU3RvcmFnZRIwCgtmaWxlX3NwYWNlcxgDIAMoCzIbLmFnZW50cy52MS5GaWxlU3BhY2VTdG9yYWdlEicKBnNraWxscxgEIAMoCzIXLmFnZW50cy52MS5Ta2lsbFN0b3JhZ2UibAoQU3RvcmFnZUJyZWFrZG93bhITCgthZ2VudF9maWxlcxgBIAEoAxIbChNhZ2VudF9maWxlX3ZlcnNpb25zGAIgASgDEg4KBnNraWxscxgDIAEoAxIWCg5zZXNzaW9uX2ltYWdlcxgEIAEoAyJlCg5TZXNzaW9uU3RvcmFnZRIQCghhcHBfbmFtZRgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEhIKCnNlc3Npb25faWQYAyABKAkSDQoFdGl0bGUYBCABKAkSDQoFYnl0ZXMYBSABKAMiWAoQRmlsZVNwYWNlU3RvcmFnZRIQCghzcGFjZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWJ5dGVzGAMgASgDEhUKDXZlcnNpb25fYnl0ZXMYBCABKAMiKwoMU2tpbGxTdG9yYWdlEgwKBG5hbWUYASABKAkSDQoFYnl0ZXMYAiABKAMiEwoRR2V0TXlVc2FnZVJlcXVlc3QiOgoSR2V0TXlVc2FnZVJlc3BvbnNlEiQKBXVzYWdlGAEgAygLMhUuYWdlbnRzLnYxLlF1b3RhVXNhZ2UiFwoVR2V0UXVvdGFMaW1pdHNSZXF1ZXN0Ij8KFkdldFF1b3RhTGltaXRzUmVzcG9uc2USJQoGbGltaXRzGAEgAygLMhUuYWdlbnRzLnYxLlF1b3RhTGltaXQiSwoYVXBkYXRlUXVvdGFMaW1pdHNSZXF1ZXN0Ei8KBmxpbWl0cxgBIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0Qgj6QgWSAQIIASJCChlVcGRhdGVRdW90YUxpbWl0c1Jlc3BvbnNlEiUKBmxpbWl0cxgBIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0IpoBCiFVcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0c1JlcXVlc3QSHQoMd29ya3NwYWNlX2lkGAEgASgJQgf6QgRyAhABEiUKBmxpbWl0cxgCIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0Ei8KDWZvbGxvd19nbG9iYWwYAyADKA4yGC5hZ2VudHMudjEuUXVvdGFSZXNvdXJjZSJSCiJVcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0c1Jlc3BvbnNlEiwKCXdvcmtzcGFjZRgBIAEoCzIZLmFnZW50cy52MS5Xb3Jrc3BhY2VVc2FnZSJ8Cg5Xb3Jrc3BhY2VVc2FnZRIUCgx3b3Jrc3BhY2VfaWQYASABKAkSFgoOd29ya3NwYWNlX25hbWUYAiABKAkSFgoOd29ya3NwYWNlX3NsdWcYAyABKAkSJAoFdXNhZ2UYBCADKAsyFS5hZ2VudHMudjEuUXVvdGFVc2FnZSJyChlMaXN0V29ya3NwYWNlVXNhZ2VSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEi4KD3Byb3Bvc2VkX2xpbWl0cxgDIAMoCzIVLmFnZW50cy52MS5RdW90YUxpbWl0ImQKGkxpc3RXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlEi0KCndvcmtzcGFjZXMYASADKAsyGS5hZ2VudHMudjEuV29ya3NwYWNlVXNhZ2USFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKpQCCg1RdW90YVJlc291cmNlEh4KGlFVT1RBX1JFU09VUkNFX1VOU1BFQ0lGSUVEEAASJgoiUVVPVEFfUkVTT1VSQ0VfV09SS1NQQUNFU19QRVJfVVNFUhABEhkKFVFVT1RBX1JFU09VUkNFX0FHRU5UUxACEh4KGlFVT1RBX1JFU09VUkNFX0FVVE9NQVRJT05TEAMSGQoVUVVPVEFfUkVTT1VSQ0VfU0tJTExTEAQSIgoeUVVPVEFfUkVTT1VSQ0VfQ09OQ1VSUkVOVF9SVU5TEAUSHwobUVVPVEFfUkVTT1VSQ0VfUlVOU19QRVJfREFZEAYSIAocUVVPVEFfUkVTT1VSQ0VfU1RPUkFHRV9CWVRFUxAHKncKEFF1b3RhTGltaXRTb3VyY2USIgoeUVVPVEFfTElNSVRfU09VUkNFX1VOU1BFQ0lGSUVEEAASHQoZUVVPVEFfTElNSVRfU09VUkNFX0dMT0JBTBABEiAKHFFVT1RBX0xJTUlUX1NPVVJDRV9XT1JLU1BBQ0UQAjKfAgoMUXVvdGFTZXJ2aWNlEl4KEUdldFdvcmtzcGFjZVVzYWdlEiMuYWdlbnRzLnYxLkdldFdvcmtzcGFjZVVzYWdlUmVxdWVzdBokLmFnZW50cy52MS5HZXRXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlEmQKE0dldFdvcmtzcGFjZVN0b3JhZ2USJS5hZ2VudHMudjEuR2V0V29ya3NwYWNlU3RvcmFnZVJlcXVlc3QaJi5hZ2VudHMudjEuR2V0V29ya3NwYWNlU3RvcmFnZVJlc3BvbnNlEkkKCkdldE15VXNhZ2USHC5hZ2VudHMudjEuR2V0TXlVc2FnZVJlcXVlc3QaHS5hZ2VudHMudjEuR2V0TXlVc2FnZVJlc3BvbnNlMqgDChFRdW90YUFkbWluU2VydmljZRJVCg5HZXRRdW90YUxpbWl0cxIgLmFnZW50cy52MS5HZXRRdW90YUxpbWl0c1JlcXVlc3QaIS5hZ2VudHMudjEuR2V0UXVvdGFMaW1pdHNSZXNwb25zZRJeChFVcGRhdGVRdW90YUxpbWl0cxIjLmFnZW50cy52MS5VcGRhdGVRdW90YUxpbWl0c1JlcXVlc3QaJC5hZ2VudHMudjEuVXBkYXRlUXVvdGFMaW1pdHNSZXNwb25zZRJ5ChpVcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0cxIsLmFnZW50cy52MS5VcGRhdGVXb3Jrc3BhY2VRdW90YUxpbWl0c1JlcXVlc3QaLS5hZ2VudHMudjEuVXBkYXRlV29ya3NwYWNlUXVvdGFMaW1pdHNSZXNwb25zZRJhChJMaXN0V29ya3NwYWNlVXNhZ2USJC5hZ2VudHMudjEuTGlzdFdvcmtzcGFjZVVzYWdlUmVxdWVzdBolLmFnZW50cy52MS5MaXN0V29ya3NwYWNlVXNhZ2VSZXNwb25zZUI0WjJnby5vcngubWUvYXBwcy9idXR0ZXIvcGtnL3Byb3RvL2FnZW50cy92MTthZ2VudHN2MWIGcHJvdG8z", [file_validate_validate]);
 
 /**
  * QuotaLimit is the limit on one resource.
@@ -79,6 +79,14 @@ export type QuotaUsage = Message<"agents.v1.QuotaUsage"> & {
    * @generated from field: int64 used = 3;
    */
   used: bigint;
+
+  /**
+   * It cannot be found out at the moment how much is used. Then used is 0. Only
+   * QUOTA_RESOURCE_CONCURRENT_RUNS can be unknown, while Redis is out of reach.
+   *
+   * @generated from field: bool used_unknown = 4;
+   */
+  usedUnknown: boolean;
 };
 
 /**
@@ -112,6 +120,14 @@ export type QuotaExceeded = Message<"agents.v1.QuotaExceeded"> & {
    * @generated from field: int64 max = 3;
    */
   max: bigint;
+
+  /**
+   * For QUOTA_RESOURCE_STORAGE_BYTES, how much more the request needs, so used can
+   * be less than max. 0 for the others, which need one.
+   *
+   * @generated from field: int64 requested = 4;
+   */
+  requested: bigint;
 };
 
 /**
@@ -152,6 +168,192 @@ export const GetWorkspaceUsageResponseSchema: GenMessage<GetWorkspaceUsageRespon
   messageDesc(file_agents_v1_quota, 4);
 
 /**
+ * @generated from message agents.v1.GetWorkspaceStorageRequest
+ */
+export type GetWorkspaceStorageRequest = Message<"agents.v1.GetWorkspaceStorageRequest"> & {
+};
+
+/**
+ * Describes the message agents.v1.GetWorkspaceStorageRequest.
+ * Use `create(GetWorkspaceStorageRequestSchema)` to create a new message.
+ */
+export const GetWorkspaceStorageRequestSchema: GenMessage<GetWorkspaceStorageRequest> = /*@__PURE__*/
+  messageDesc(file_agents_v1_quota, 5);
+
+/**
+ * @generated from message agents.v1.GetWorkspaceStorageResponse
+ */
+export type GetWorkspaceStorageResponse = Message<"agents.v1.GetWorkspaceStorageResponse"> & {
+  /**
+   * @generated from field: agents.v1.StorageBreakdown breakdown = 1;
+   */
+  breakdown?: StorageBreakdown;
+
+  /**
+   * The 20 sessions with the most image bytes, the largest first. Only those that
+   * the caller may read: owners and admins see all, members their own.
+   *
+   * @generated from field: repeated agents.v1.SessionStorage sessions = 2;
+   */
+  sessions: SessionStorage[];
+
+  /**
+   * The 20 file spaces with the most bytes, the largest first.
+   *
+   * @generated from field: repeated agents.v1.FileSpaceStorage file_spaces = 3;
+   */
+  fileSpaces: FileSpaceStorage[];
+
+  /**
+   * All Skills, the largest first.
+   *
+   * @generated from field: repeated agents.v1.SkillStorage skills = 4;
+   */
+  skills: SkillStorage[];
+};
+
+/**
+ * Describes the message agents.v1.GetWorkspaceStorageResponse.
+ * Use `create(GetWorkspaceStorageResponseSchema)` to create a new message.
+ */
+export const GetWorkspaceStorageResponseSchema: GenMessage<GetWorkspaceStorageResponse> = /*@__PURE__*/
+  messageDesc(file_agents_v1_quota, 6);
+
+/**
+ * StorageBreakdown has the bytes of a workspace by what they are. Together they are
+ * the usage of QUOTA_RESOURCE_STORAGE_BYTES.
+ *
+ * @generated from message agents.v1.StorageBreakdown
+ */
+export type StorageBreakdown = Message<"agents.v1.StorageBreakdown"> & {
+  /**
+   * The current versions of agent files.
+   *
+   * @generated from field: int64 agent_files = 1;
+   */
+  agentFiles: bigint;
+
+  /**
+   * The older versions that are kept.
+   *
+   * @generated from field: int64 agent_file_versions = 2;
+   */
+  agentFileVersions: bigint;
+
+  /**
+   * @generated from field: int64 skills = 3;
+   */
+  skills: bigint;
+
+  /**
+   * @generated from field: int64 session_images = 4;
+   */
+  sessionImages: bigint;
+};
+
+/**
+ * Describes the message agents.v1.StorageBreakdown.
+ * Use `create(StorageBreakdownSchema)` to create a new message.
+ */
+export const StorageBreakdownSchema: GenMessage<StorageBreakdown> = /*@__PURE__*/
+  messageDesc(file_agents_v1_quota, 7);
+
+/**
+ * @generated from message agents.v1.SessionStorage
+ */
+export type SessionStorage = Message<"agents.v1.SessionStorage"> & {
+  /**
+   * @generated from field: string app_name = 1;
+   */
+  appName: string;
+
+  /**
+   * @generated from field: string user_id = 2;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: string session_id = 3;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * @generated from field: int64 bytes = 5;
+   */
+  bytes: bigint;
+};
+
+/**
+ * Describes the message agents.v1.SessionStorage.
+ * Use `create(SessionStorageSchema)` to create a new message.
+ */
+export const SessionStorageSchema: GenMessage<SessionStorage> = /*@__PURE__*/
+  messageDesc(file_agents_v1_quota, 8);
+
+/**
+ * @generated from message agents.v1.FileSpaceStorage
+ */
+export type FileSpaceStorage = Message<"agents.v1.FileSpaceStorage"> & {
+  /**
+   * @generated from field: string space_id = 1;
+   */
+  spaceId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * With the older versions.
+   *
+   * @generated from field: int64 bytes = 3;
+   */
+  bytes: bigint;
+
+  /**
+   * Of these, those of older versions.
+   *
+   * @generated from field: int64 version_bytes = 4;
+   */
+  versionBytes: bigint;
+};
+
+/**
+ * Describes the message agents.v1.FileSpaceStorage.
+ * Use `create(FileSpaceStorageSchema)` to create a new message.
+ */
+export const FileSpaceStorageSchema: GenMessage<FileSpaceStorage> = /*@__PURE__*/
+  messageDesc(file_agents_v1_quota, 9);
+
+/**
+ * @generated from message agents.v1.SkillStorage
+ */
+export type SkillStorage = Message<"agents.v1.SkillStorage"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int64 bytes = 2;
+   */
+  bytes: bigint;
+};
+
+/**
+ * Describes the message agents.v1.SkillStorage.
+ * Use `create(SkillStorageSchema)` to create a new message.
+ */
+export const SkillStorageSchema: GenMessage<SkillStorage> = /*@__PURE__*/
+  messageDesc(file_agents_v1_quota, 10);
+
+/**
  * @generated from message agents.v1.GetMyUsageRequest
  */
 export type GetMyUsageRequest = Message<"agents.v1.GetMyUsageRequest"> & {
@@ -162,7 +364,7 @@ export type GetMyUsageRequest = Message<"agents.v1.GetMyUsageRequest"> & {
  * Use `create(GetMyUsageRequestSchema)` to create a new message.
  */
 export const GetMyUsageRequestSchema: GenMessage<GetMyUsageRequest> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 5);
+  messageDesc(file_agents_v1_quota, 11);
 
 /**
  * @generated from message agents.v1.GetMyUsageResponse
@@ -179,7 +381,7 @@ export type GetMyUsageResponse = Message<"agents.v1.GetMyUsageResponse"> & {
  * Use `create(GetMyUsageResponseSchema)` to create a new message.
  */
 export const GetMyUsageResponseSchema: GenMessage<GetMyUsageResponse> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 6);
+  messageDesc(file_agents_v1_quota, 12);
 
 /**
  * @generated from message agents.v1.GetQuotaLimitsRequest
@@ -192,7 +394,7 @@ export type GetQuotaLimitsRequest = Message<"agents.v1.GetQuotaLimitsRequest"> &
  * Use `create(GetQuotaLimitsRequestSchema)` to create a new message.
  */
 export const GetQuotaLimitsRequestSchema: GenMessage<GetQuotaLimitsRequest> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 7);
+  messageDesc(file_agents_v1_quota, 13);
 
 /**
  * @generated from message agents.v1.GetQuotaLimitsResponse
@@ -209,7 +411,7 @@ export type GetQuotaLimitsResponse = Message<"agents.v1.GetQuotaLimitsResponse">
  * Use `create(GetQuotaLimitsResponseSchema)` to create a new message.
  */
 export const GetQuotaLimitsResponseSchema: GenMessage<GetQuotaLimitsResponse> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 8);
+  messageDesc(file_agents_v1_quota, 14);
 
 /**
  * @generated from message agents.v1.UpdateQuotaLimitsRequest
@@ -228,7 +430,7 @@ export type UpdateQuotaLimitsRequest = Message<"agents.v1.UpdateQuotaLimitsReque
  * Use `create(UpdateQuotaLimitsRequestSchema)` to create a new message.
  */
 export const UpdateQuotaLimitsRequestSchema: GenMessage<UpdateQuotaLimitsRequest> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 9);
+  messageDesc(file_agents_v1_quota, 15);
 
 /**
  * @generated from message agents.v1.UpdateQuotaLimitsResponse
@@ -247,7 +449,7 @@ export type UpdateQuotaLimitsResponse = Message<"agents.v1.UpdateQuotaLimitsResp
  * Use `create(UpdateQuotaLimitsResponseSchema)` to create a new message.
  */
 export const UpdateQuotaLimitsResponseSchema: GenMessage<UpdateQuotaLimitsResponse> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 10);
+  messageDesc(file_agents_v1_quota, 16);
 
 /**
  * @generated from message agents.v1.UpdateWorkspaceQuotaLimitsRequest
@@ -278,7 +480,7 @@ export type UpdateWorkspaceQuotaLimitsRequest = Message<"agents.v1.UpdateWorkspa
  * Use `create(UpdateWorkspaceQuotaLimitsRequestSchema)` to create a new message.
  */
 export const UpdateWorkspaceQuotaLimitsRequestSchema: GenMessage<UpdateWorkspaceQuotaLimitsRequest> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 11);
+  messageDesc(file_agents_v1_quota, 17);
 
 /**
  * @generated from message agents.v1.UpdateWorkspaceQuotaLimitsResponse
@@ -295,7 +497,7 @@ export type UpdateWorkspaceQuotaLimitsResponse = Message<"agents.v1.UpdateWorksp
  * Use `create(UpdateWorkspaceQuotaLimitsResponseSchema)` to create a new message.
  */
 export const UpdateWorkspaceQuotaLimitsResponseSchema: GenMessage<UpdateWorkspaceQuotaLimitsResponse> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 12);
+  messageDesc(file_agents_v1_quota, 18);
 
 /**
  * WorkspaceUsage is what one workspace uses.
@@ -329,7 +531,7 @@ export type WorkspaceUsage = Message<"agents.v1.WorkspaceUsage"> & {
  * Use `create(WorkspaceUsageSchema)` to create a new message.
  */
 export const WorkspaceUsageSchema: GenMessage<WorkspaceUsage> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 13);
+  messageDesc(file_agents_v1_quota, 19);
 
 /**
  * @generated from message agents.v1.ListWorkspaceUsageRequest
@@ -363,7 +565,7 @@ export type ListWorkspaceUsageRequest = Message<"agents.v1.ListWorkspaceUsageReq
  * Use `create(ListWorkspaceUsageRequestSchema)` to create a new message.
  */
 export const ListWorkspaceUsageRequestSchema: GenMessage<ListWorkspaceUsageRequest> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 14);
+  messageDesc(file_agents_v1_quota, 20);
 
 /**
  * @generated from message agents.v1.ListWorkspaceUsageResponse
@@ -385,7 +587,7 @@ export type ListWorkspaceUsageResponse = Message<"agents.v1.ListWorkspaceUsageRe
  * Use `create(ListWorkspaceUsageResponseSchema)` to create a new message.
  */
 export const ListWorkspaceUsageResponseSchema: GenMessage<ListWorkspaceUsageResponse> = /*@__PURE__*/
-  messageDesc(file_agents_v1_quota, 15);
+  messageDesc(file_agents_v1_quota, 21);
 
 /**
  * QuotaResource is what a limit is for.
@@ -427,6 +629,34 @@ export enum QuotaResource {
    * @generated from enum value: QUOTA_RESOURCE_SKILLS = 4;
    */
   SKILLS = 4,
+
+  /**
+   * Agent runs of a workspace at the same time, over all entry points.
+   *
+   * @generated from enum value: QUOTA_RESOURCE_CONCURRENT_RUNS = 5;
+   */
+  CONCURRENT_RUNS = 5,
+
+  /**
+   * Agent runs of a workspace that began in the last 24 hours. Each message, each
+   * answer to a paused workflow, each result of a frontend tool and each attempt of
+   * an automation's step is one; sub-agents are not. An answer to a paused workflow
+   * counts, but this limit does not refuse it. Requests at the same time can pass it
+   * together by as many as there are.
+   *
+   * @generated from enum value: QUOTA_RESOURCE_RUNS_PER_DAY = 6;
+   */
+  RUNS_PER_DAY = 6,
+
+  /**
+   * Bytes that a workspace stores: the kept versions of agent files, the files of
+   * Skills, and the images of sessions that are larger than 16 KiB. Images are
+   * checked before a run and stored during it, so this limit can be passed by up to
+   * 20 MiB for each run at the same time.
+   *
+   * @generated from enum value: QUOTA_RESOURCE_STORAGE_BYTES = 7;
+   */
+  STORAGE_BYTES = 7,
 }
 
 /**
@@ -483,6 +713,17 @@ export const QuotaService: GenService<{
     methodKind: "unary";
     input: typeof GetWorkspaceUsageRequestSchema;
     output: typeof GetWorkspaceUsageResponseSchema;
+  },
+  /**
+   * GetWorkspaceStorage returns what takes the storage of the workspace in
+   * X-Workspace-ID.
+   *
+   * @generated from rpc agents.v1.QuotaService.GetWorkspaceStorage
+   */
+  getWorkspaceStorage: {
+    methodKind: "unary";
+    input: typeof GetWorkspaceStorageRequestSchema;
+    output: typeof GetWorkspaceStorageResponseSchema;
   },
   /**
    * GetMyUsage returns what is limited per user, for the signed-in user. It

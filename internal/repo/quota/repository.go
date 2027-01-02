@@ -29,6 +29,15 @@ func (l Limit) Check(resource agentsv1.QuotaResource, used int64) error {
 	return &ExceededError{Resource: resource, Used: used, Max: l.Max}
 }
 
+// CheckMore refuses needed more bytes when used are stored. Nothing is refused that
+// needs no more.
+func (l Limit) CheckMore(used, needed int64) error {
+	if l.Unlimited || needed <= 0 || used+needed <= l.Max {
+		return nil
+	}
+	return &ExceededError{Resource: agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES, Used: used, Max: l.Max, Requested: needed}
+}
+
 // Limits are limits by what they are for. What is missing is not set.
 type Limits map[agentsv1.QuotaResource]Limit
 
@@ -36,7 +45,18 @@ type Limits map[agentsv1.QuotaResource]Limit
 type ExceededError struct {
 	Resource  agentsv1.QuotaResource
 	Used, Max int64
+	Requested int64 // bytes of storage; 0 for what is counted
 }
+
+// Exceeded reports whether a limit on resource refused err's request.
+func Exceeded(err error, resource agentsv1.QuotaResource) bool {
+	var exceeded *ExceededError
+	return errors.As(err, &exceeded) && exceeded.Resource == resource
+}
+
+// ErrUnknown is the error of a count that is out of reach while everything else
+// works.
+var ErrUnknown = errors.New("the usage is not known at the moment")
 
 // names complete "at most 50 …".
 var names = map[agentsv1.QuotaResource]string{
@@ -44,14 +64,33 @@ var names = map[agentsv1.QuotaResource]string{
 	agentsv1.QuotaResource_QUOTA_RESOURCE_AGENTS:              "agents per workspace",
 	agentsv1.QuotaResource_QUOTA_RESOURCE_AUTOMATIONS:         "automations per workspace",
 	agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS:              "skills per workspace",
+	agentsv1.QuotaResource_QUOTA_RESOURCE_CONCURRENT_RUNS:     "agent runs at the same time per workspace",
+	agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY:        "agent runs in 24 hours per workspace",
 }
 
 func (e *ExceededError) Error() string {
+	if e.Resource == agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES {
+		return fmt.Sprintf("limit reached: at most %s of storage per workspace; %s are in use, and this needs %s", size(e.Max), size(e.Used), size(e.Requested))
+	}
 	name, ok := names[e.Resource]
 	if !ok {
 		name = e.Resource.String()
 	}
 	return fmt.Sprintf("limit reached: at most %d %s, and %d are in use", e.Max, name, e.Used)
+}
+
+func size(bytes int64) string {
+	n, unit := float64(bytes), "bytes"
+	for _, larger := range []string{"KiB", "MiB", "GiB", "TiB"} {
+		if n < 1024 {
+			break
+		}
+		n, unit = n/1024, larger
+	}
+	if unit == "bytes" {
+		return fmt.Sprintf("%d bytes", bytes)
+	}
+	return fmt.Sprintf("%.1f %s", n, unit)
 }
 
 // ErrNegative is a limit below zero.

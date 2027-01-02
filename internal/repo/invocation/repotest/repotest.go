@@ -511,6 +511,22 @@ func runLookups(t *testing.T, factory Factory) {
 		if err != nil || total != 3 || failures != 1 {
 			t.Errorf("CountByTimeRange = %d, %d, %v, want 3 with 1 failed", total, failures, err)
 		}
+		// This one does not include its start: inv-4 on.
+		all, err := repo.CountStartedSince(t.Context(), "", now.Add(3*time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sum int64
+		for id, n := range all {
+			sum += n
+			if one, err := repo.CountStartedSince(t.Context(), id, now.Add(3*time.Minute)); err != nil || len(one) != 1 || one[id] != n {
+				t.Errorf("CountStartedSince(%s) = %v, %v, want %d", id, one, err, n)
+			}
+		}
+		later, _, err := repo.CountByTimeRange(t.Context(), now.Add(3*time.Minute+time.Millisecond), now.Add(time.Hour))
+		if err != nil || sum != later || len(all) < 2 {
+			t.Errorf("CountStartedSince = %v, want %d together (%v)", all, later, err)
+		}
 	})
 }
 
