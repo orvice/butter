@@ -218,6 +218,10 @@ Response (200):
 }
 ```
 
+Anybody can open an avatar, so the picture is stored without its metadata, such as
+where a photo was taken; `size` is that of the stored picture. Avatars uploaded
+before January 2027 are not changed: upload them again to remove it.
+
 Store the returned `url` on the user / agent record via the
 [Auth/Agent services](api.md) — for user avatars call
 `AuthService.UpdateProfile` with the `avatar_url` field; for agents put
@@ -246,7 +250,7 @@ General-purpose static asset upload. Multipart form:
 | `content_type` | no       | Override the Content-Type. Defaults to the form part's type or `application/octet-stream`. |
 
 Returns the same shape as `/avatar`. Asset is placed at
-`<key_prefix>/static/<name>`.
+`<key_prefix>/static/<name>`. The file is stored as it is, metadata included.
 
 ## 7. Storing avatar URLs
 

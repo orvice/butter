@@ -18,6 +18,7 @@ import (
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/imagemeta"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	"go.orx.me/apps/butter/internal/repo/avatar"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -156,6 +157,8 @@ func (s *UploadService) UploadAvatar(ctx context.Context, owner avatar.Owner, ow
 	if err != nil {
 		return nil, err
 	}
+	// Anybody can open an avatar, and a photo can say where it was taken.
+	buf = imagemeta.Strip(buf)
 
 	key := s.buildAvatarKey(cfg, ownerKind, ownerID, ext)
 	if owner == (avatar.Owner{}) {
