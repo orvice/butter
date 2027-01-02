@@ -75,16 +75,13 @@ func (f telegramPiFactory) ClientFor(context.Context, string, string) (piv1conne
 	return f.client, nil
 }
 
-// This crosses the whole in-process exit path: a topic update is admitted,
-// its photo is downloaded, the real runner and pibox bridge call PiService,
-// and the answer arrives as a new message in the originating topic.
-func TestPiAgentAnswersInTelegramTopicWithContinuityAndPhoto(t *testing.T) {
-	piClient := &telegramPiClient{}
-	sessions := adksession.InMemoryService()
+// piRunner builds the real runner with one Pi Agent backed by client.
+func piRunner(t *testing.T, client *telegramPiClient, agentID string) *runner.Service {
+	t.Helper()
 	agents, err := runner.NewServiceWithMCPHTTPClientFactory(
 		t.Context(), []agentsv1.Agent{{
 			Name:        "pi-coder",
-			AgentId:     "pi-coder",
+			AgentId:     agentID,
 			WorkspaceId: "ws-a",
 			Type:        agentsv1.AgentType_AGENT_TYPE_PI,
 			Config: &agentsv1.AgentConfig{Pi: &agentsv1.PiAgentConfig{
@@ -92,19 +89,26 @@ func TestPiAgentAnswersInTelegramTopicWithContinuityAndPhoto(t *testing.T) {
 				WorkingDir:  "projects/demo",
 			}},
 		}}, nil, nil, nil, nil, nil,
-		sessions, nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil,
-		&internalagent.BoxAgentBuilders{Pi: pibox.AgentBuilder(telegramPiFactory{client: piClient})},
+		adksession.InMemoryService(), nil, nil, nil, 0, nil, adkrunner.PluginConfig{}, nil,
+		&internalagent.BoxAgentBuilders{Pi: pibox.AgentBuilder(telegramPiFactory{client: client})},
 	)
 	if err != nil {
 		t.Fatalf("build runner: %v", err)
 	}
+	return agents
+}
 
+// This crosses the whole in-process exit path: a topic update is admitted,
+// its photo is downloaded, the real runner and pibox bridge call PiService,
+// and the answer arrives as a new message in the originating topic.
+func TestPiAgentAnswersInTelegramTopicWithContinuityAndPhoto(t *testing.T) {
+	piClient := &telegramPiClient{}
 	fx := newOrchestratorFixture(t, func(config *agentsv1.TelegramDestinationConfig) {
 		config.AgentId = "pi-coder"
 		config.Model = "butter-override"
 		config.SelectableModels = []string{"butter-override"}
 	})
-	fx.orchestrator.runner = agents
+	fx.orchestrator.runner = piRunner(t, piClient, "pi-coder")
 	fileClient := &fakeFileClient{
 		file: telegramapi.File{
 			FileID: "large", FilePath: "photos/file_1.png", FileSize: int64(len(pngBytes)),

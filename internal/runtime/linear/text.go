@@ -1,12 +1,14 @@
 package linear
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"go.orx.me/apps/butter/internal/redact"
+	"go.orx.me/apps/butter/internal/repo/quota"
 )
 
 const (
@@ -90,6 +92,17 @@ func boundParameter(parameter string) string {
 		return ""
 	}
 	return truncateRunes(strings.Join(strings.Fields(redact.Text(parameter)), " "), maxParameterRunes)
+}
+
+// refusal is what to answer when err says that a limit of the workspace is reached,
+// and empty for any other error. The Agent has not run then: the limits are checked
+// before it starts, and what its tools run into goes to the model.
+func refusal(err error) string {
+	exceeded, ok := errors.AsType[*quota.ExceededError](err)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("Not run — %s. Try again when there is room.", exceeded)
 }
 
 func sanitizeError(err error) string {

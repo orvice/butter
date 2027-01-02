@@ -362,6 +362,10 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 		parts = built
 		return nil
 	})
+	if reason := refusal(partsErr); reason != "" {
+		logger.Info("a limit kept a telegram message from running", "err", partsErr)
+		return o.answer(ctx, event, decision, record, leaseToken, reason)
+	}
 	if partsErr != nil {
 		// A photo that cannot be fetched must not reach the Agent as a
 		// caption alone: the Agent would answer confidently about an image it
@@ -406,6 +410,10 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 	// Destination policy every member of the chat holds it: each member's
 	// own session document joins one shared conversation.
 	turn, err := o.runner.RunTurnSSE(sessionshare.Allow(ctx), agentName, parts, decision.Model, ctxInfo, nil, nil)
+	if reason := refusal(err); reason != "" {
+		logger.Info("a limit kept a telegram message from running", "err", err)
+		return o.answer(ctx, event, decision, record, leaseToken, reason)
+	}
 	if err != nil {
 		// Report the failure in the originating topic rather than leaving the
 		// user waiting on silence, and mark the record uncertain: an
@@ -419,6 +427,12 @@ func (o *Orchestrator) runAgent(ctx context.Context, event *telegramqueue.Event,
 		output = "(the agent produced no output)"
 	}
 
+	return o.answer(ctx, event, decision, record, leaseToken, output)
+}
+
+// answer completes the record with the reply to its message: what the agent said, or
+// why it did not run.
+func (o *Orchestrator) answer(ctx context.Context, event *telegramqueue.Event, decision Interaction, record *agentsv1.TelegramProcessingRecord, leaseToken, output string) error {
 	// Persist the complete response before delivery starts. A delivery
 	// failure then resends text that already exists rather than re-running
 	// the agent to reproduce it.
