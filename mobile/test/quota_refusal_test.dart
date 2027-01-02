@@ -107,6 +107,8 @@ void main() {
     );
     expect(automations.unconfirmed, isFalse);
 
+    // The only limit that refuses it: with too many runs at the same time the
+    // server accepts the run, which then waits for a place.
     server.exhausted['RunAutomationNow'] = refusedBody(
       QuotaResource.QUOTA_RESOURCE_RUNS_PER_DAY,
       max: 500,

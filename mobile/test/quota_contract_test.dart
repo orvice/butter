@@ -183,6 +183,39 @@ void main() {
         expect(sessions.replyBlocked, isFalse);
       });
 
+      test('an automation run now without a run left', () async {
+        await client.selectWorkspace(spent);
+        final automations = client.automations!;
+        expect(
+          await automations.create(
+            Automation(
+              name: 'ask',
+              enabled: true,
+              trigger: AutomationTrigger(
+                type: AutomationTriggerType.AUTOMATION_TRIGGER_TYPE_MANUAL,
+              ),
+              steps: [
+                AutomationStep(
+                  name: 'run',
+                  type: AutomationStepType.AUTOMATION_STEP_TYPE_INVOKE_AGENT,
+                  invokeAgent: AutomationInvokeAgentStep(
+                    agentId: 'spender',
+                    input: 'hello',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          isTrue,
+          reason: automations.writeError,
+        );
+        expect(await automations.runNow('ask'), isFalse);
+        expect(automations.runError, startsWith(noRuns));
+        expect(automations.runBlocked, isFalse);
+        await automations.loadRuns('ask');
+        expect(automations.runs, isEmpty);
+      });
+
       test('a file that has no room, and one that has', () async {
         await client.selectWorkspace(spent);
         final files = client.fileSpaces!;
