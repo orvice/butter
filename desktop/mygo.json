@@ -1,0 +1,13 @@
+{
+  "name": "Butter Desktop",
+  "identifier": "dev.orvice.butterDesktop",
+  "version": "0.1.0",
+  "main": "./cmd/butter-desktop",
+  "out": "build",
+  "macos": {
+    "minimumSystemVersion": "13.0",
+    "infoPlist": {
+      "CFBundleDevelopmentRegion": "zh-Hans"
+    }
+  }
+}

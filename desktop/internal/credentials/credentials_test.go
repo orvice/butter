@@ -63,20 +63,3 @@ func TestUnsupportedStore(t *testing.T) {
 		t.Fatalf("NewSystem fallback is %T, want Unsupported", s)
 	}
 }
-
-func TestReadToken(t *testing.T) {
-	s := NewMemory()
-	if _, err := ReadToken(s, "k"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("err = %v, want ErrNotFound kept through the wrapper", err)
-	}
-	if err := s.Set("k", []byte("tok")); err != nil {
-		t.Fatal(err)
-	}
-	tok, err := ReadToken(s, "k")
-	if err != nil {
-		t.Fatalf("ReadToken: %v", err)
-	}
-	if tok != "tok" {
-		t.Fatalf("token = %q", tok)
-	}
-}

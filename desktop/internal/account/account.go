@@ -9,6 +9,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -32,6 +33,18 @@ var (
 	// ErrStale reports a result from a context the user has left; the
 	// caller should ignore it rather than show it.
 	ErrStale = errors.New("account: the server or account changed meanwhile")
+	// ErrNoWorkspaceList reports a sign-in that worked, but whose
+	// workspaces could not be read: the session is stored, and Restore
+	// completes it.
+	ErrNoWorkspaceList = errors.New("account: signed in, but the workspaces could not be read")
+)
+
+// The Manager sets the time limits of its requests itself: before some of
+// them it reads the Keychain, which can wait for the user, and that must not
+// use up the time of the request.
+const (
+	signInTimeout  = 45 * time.Second
+	signOutTimeout = 15 * time.Second
 )
 
 // API is the subset of authapi.Client the manager needs; tests replace it.
@@ -59,12 +72,22 @@ type Manager struct {
 	store credentials.Store
 	dial  func(apiBase string) API
 
+	// storeMu is held over every change of the stored token together with
+	// the change of context it belongs to, so that neither can come between
+	// the two. The Keychain can block on a prompt, so mu, which the main
+	// thread takes, is never held over it. Lock storeMu before mu.
+	storeMu sync.Mutex
+
 	mu         sync.Mutex
 	server     endpoint.Server
 	hasServer  bool
 	token      string
 	state      State
+	preferred  string
 	generation uint64
+
+	// revokes counts the sessions being ended in the background.
+	revokes sync.WaitGroup
 }
 
 // New returns a manager that keeps tokens in store and builds an API per
@@ -76,21 +99,45 @@ func New(store credentials.Store, dial func(apiBase string) API) *Manager {
 	return &Manager{store: store, dial: dial}
 }
 
-// UseServer switches to raw, clearing the previous server's stored token
-// first. Switching to the current server keeps everything.
+// PreferWorkspace names the workspace to select at the next sign-in or
+// restore, if the account can still reach it. It holds for the current
+// server, or for the first one chosen.
+func (m *Manager) PreferWorkspace(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.preferred = id
+}
+
+// PreferredWorkspace returns what PreferWorkspace or the last selection set.
+func (m *Manager) PreferredWorkspace() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.preferred
+}
+
+// UseServer switches to raw. The previous server's token is deleted first,
+// and its session ended in the background. Switching to the current server
+// keeps everything.
 func (m *Manager) UseServer(raw string) (State, error) {
 	srv, err := endpoint.Parse(raw)
 	if err != nil {
 		return State{}, err
 	}
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+
 	m.mu.Lock()
-	prev, had := m.server, m.hasServer
+	prev, had, token := m.server, m.hasServer, m.token
 	m.mu.Unlock()
 	if had && prev.String() == srv.String() {
 		return m.Snapshot(), nil
 	}
 	if had {
-		if err := m.store.Delete(tokenKey(prev)); err != nil && !errors.Is(err, credentials.ErrNotFound) {
+		key := tokenKey(prev)
+		if stored, err := m.read(key); err == nil {
+			token = stored.Token
+		}
+		if err := m.remove(key); err != nil {
 			// Refuse the switch: carrying on would leave a token for the
 			// old server behind while the window claims to be elsewhere.
 			return State{}, fmt.Errorf("account: clear the previous server's session: %w", err)
@@ -100,134 +147,175 @@ func (m *Manager) UseServer(raw string) (State, error) {
 	m.server, m.hasServer = srv, true
 	m.token = ""
 	m.state = State{Server: srv.String()}
+	if had {
+		m.preferred = ""
+	}
 	m.generation++
 	m.mu.Unlock()
+	if had {
+		m.revoke(m.dial(prev.APIBase()), token)
+	}
 	return m.Snapshot(), nil
 }
 
 // SignIn logs in on the current server. A password is used for this call
-// only and never stored.
+// only and never stored. With ErrNoWorkspaceList the returned state is that
+// of a stored session without its workspaces.
 func (m *Manager) SignIn(ctx context.Context, username, password string) (State, error) {
 	srv, gen, api, ok := m.context()
 	if !ok {
 		return State{}, ErrNoServer
 	}
+	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
+	defer cancel()
 	sess, err := api.Login(ctx, strings.TrimSpace(username), password)
 	if err != nil {
 		return State{}, err
 	}
+	var listErr error
 	if len(sess.Workspaces) == 0 {
-		// A global admin with no explicit memberships gets none from Login;
-		// ListWorkspaces is the authority for what they may pick.
-		if list, err := api.Workspaces(ctx, sess.Token); err == nil {
-			sess.Workspaces = list
-		}
+		// Login leaves the list empty when the server could not read it.
+		sess.Workspaces, listErr = api.Workspaces(ctx, sess.Token)
+	}
+
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	if !m.current(gen) {
+		m.revoke(api, sess.Token)
+		return State{}, ErrStale
 	}
 	key := tokenKey(srv)
-	if err := m.store.Set(key, []byte(sess.Token)); err != nil {
+	// A restore that failed leaves a stored session that is not in memory.
+	replaced, _ := m.read(key)
+	if err := m.write(key, session{Token: sess.Token, ExpiresAt: sess.ExpiresAt}); err != nil {
 		m.revoke(api, sess.Token)
 		return State{}, fmt.Errorf("account: store the session token: %w", err)
 	}
 
 	m.mu.Lock()
-	if m.generation != gen {
-		m.mu.Unlock()
-		_ = m.store.Delete(key)
-		m.revoke(api, sess.Token)
-		return State{}, ErrStale
-	}
-	prev := m.token
 	m.token = sess.Token
 	m.state = State{
-		Server:     srv.String(),
-		User:       sess.User,
-		Workspaces: sess.Workspaces,
-		ExpiresAt:  sess.ExpiresAt,
+		Server:      srv.String(),
+		User:        sess.User,
+		Workspaces:  sess.Workspaces,
+		WorkspaceID: m.pick(sess.Workspaces),
+		ExpiresAt:   sess.ExpiresAt,
 	}
-	if len(sess.Workspaces) == 1 {
-		m.state.WorkspaceID = sess.Workspaces[0].ID
-	}
+	// A restore that is still running must not undo this sign-in.
+	m.generation++
 	out := m.state
 	m.mu.Unlock()
 
-	if prev != "" && prev != sess.Token {
-		m.revoke(api, prev)
+	if replaced.Token != sess.Token {
+		m.revoke(api, replaced.Token)
+	}
+	if listErr != nil {
+		return out, fmt.Errorf("%w: %w", ErrNoWorkspaceList, listErr)
 	}
 	return out, nil
 }
 
 // Restore signs in again from the stored token of the current server. It
-// reports ErrNoSession when there is none.
+// reports ErrNoSession when there is none. Only a server that refuses the
+// token makes it forget the token; after any other failure it can be
+// called again.
 func (m *Manager) Restore(ctx context.Context) (State, error) {
 	srv, gen, api, ok := m.context()
 	if !ok {
 		return State{}, ErrNoServer
 	}
-	key := tokenKey(srv)
-	raw, err := m.store.Get(key)
+	m.storeMu.Lock()
+	stored, err := m.read(tokenKey(srv))
+	m.storeMu.Unlock()
 	switch {
 	case errors.Is(err, credentials.ErrNotFound):
 		return State{}, ErrNoSession
 	case err != nil:
 		return State{}, fmt.Errorf("account: read the session token: %w", err)
 	}
-	token := string(raw)
 
-	user, err := api.Me(ctx, token)
+	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
+	defer cancel()
+	user, err := api.Me(ctx, stored.Token)
 	if err != nil {
-		if authapi.Is(err, authapi.KindSessionExpired) {
-			_ = m.store.Delete(key)
-			m.forget(gen)
-		}
-		return State{}, err
+		return State{}, m.refused(gen, srv, err)
 	}
-	workspaces, err := api.Workspaces(ctx, token)
+	workspaces, err := api.Workspaces(ctx, stored.Token)
 	if err != nil {
-		return State{}, err
+		return State{}, m.refused(gen, srv, err)
 	}
 
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.generation != gen {
-		m.mu.Unlock()
 		return State{}, ErrStale
 	}
-	m.token = token
+	m.token = stored.Token
 	m.state = State{
-		Server:     srv.String(),
-		User:       user,
-		Workspaces: workspaces,
+		Server:      srv.String(),
+		User:        user,
+		Workspaces:  workspaces,
+		WorkspaceID: m.pick(workspaces),
+		ExpiresAt:   stored.ExpiresAt,
 	}
-	m.mu.Unlock()
-	return m.Snapshot(), nil
+	return m.state, nil
 }
 
-// SignOut revokes the session on the server when it can, forgets it
-// locally either way, and keeps the server address.
-func (m *Manager) SignOut(ctx context.Context) error {
-	srv, gen, api, ok := m.context()
+// refused forgets the session of srv if err says that the server no longer
+// accepts it, and returns err.
+func (m *Manager) refused(gen uint64, srv endpoint.Server, err error) error {
+	if !authapi.Is(err, authapi.KindSessionExpired) {
+		return err
+	}
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	if !m.current(gen) {
+		return ErrStale
+	}
+	// A token that stays behind is refused again at the next start.
+	_ = m.remove(tokenKey(srv))
+	m.forget()
+	return err
+}
+
+// SignOut forgets the session on this machine and then ends it on the
+// server. An error means that the token could not be deleted here: the
+// account is still signed in and its session untouched. revoked reports
+// whether the server ended the session; if not, it lasts until it expires.
+func (m *Manager) SignOut(ctx context.Context) (revoked bool, err error) {
+	api, token, err := m.signOutHere()
+	if err != nil {
+		return false, err
+	}
+	if token == "" {
+		return true, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, signOutTimeout)
+	defer cancel()
+	return api.Logout(ctx, token) == nil, nil
+}
+
+// signOutHere returns the token it forgot and the API of its server.
+func (m *Manager) signOutHere() (API, string, error) {
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	// Under storeMu, so that server and token belong together.
+	srv, _, api, ok := m.context()
 	if !ok {
-		return ErrNoServer
+		return nil, "", ErrNoServer
 	}
 	key := tokenKey(srv)
-	raw, err := m.store.Get(key)
-	token := ""
-	switch {
-	case errors.Is(err, credentials.ErrNotFound):
-	case err != nil:
-		return fmt.Errorf("account: read the session token: %w", err)
-	default:
-		token = string(raw)
+	token, held := m.Token()
+	if !held {
+		if stored, err := m.read(key); err == nil {
+			token = stored.Token
+		}
 	}
-	if token != "" {
-		// Best effort: a server that cannot be reached must not keep the
-		// user signed in on this machine.
-		_ = api.Logout(ctx, token)
+	if err := m.remove(key); err != nil {
+		return nil, "", fmt.Errorf("account: forget the session token: %w", err)
 	}
-	if err := m.store.Delete(key); err != nil && !errors.Is(err, credentials.ErrNotFound) {
-		return fmt.Errorf("account: forget the session token: %w", err)
-	}
-	m.forget(gen)
-	return nil
+	m.forget()
+	return api, token, nil
 }
 
 // SelectWorkspace sets the workspace later calls address.
@@ -250,6 +338,7 @@ func (m *Manager) SelectWorkspace(id string) (State, error) {
 		}
 	}
 	m.state.WorkspaceID = id
+	m.preferred = id
 	return m.state, nil
 }
 
@@ -281,15 +370,6 @@ func (m *Manager) Token() (string, bool) {
 	return m.token, m.token != ""
 }
 
-// Expired reports whether the session's own expiry has passed. The server
-// stays the authority; this only lets the interface warn before a call
-// fails.
-func (m *Manager) Expired(now time.Time) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return !m.state.ExpiresAt.IsZero() && !now.Before(m.state.ExpiresAt)
-}
-
 func (m *Manager) context() (endpoint.Server, uint64, API, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -299,23 +379,81 @@ func (m *Manager) context() (endpoint.Server, uint64, API, bool) {
 	return m.server, m.generation, m.dial(m.server.APIBase()), true
 }
 
-func (m *Manager) forget(gen uint64) {
+func (m *Manager) current(gen uint64) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.generation != gen {
-		return
-	}
-	m.token = ""
-	m.state = State{Server: m.state.Server}
+	return m.generation == gen
 }
 
+func (m *Manager) forget() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.token = ""
+	m.state = State{Server: m.state.Server}
+	m.generation++
+}
+
+// pick chooses among list: the preferred workspace, or the only one. The
+// caller holds mu.
+func (m *Manager) pick(list []authapi.Workspace) string {
+	for _, w := range list {
+		if w.ID == m.preferred {
+			return w.ID
+		}
+	}
+	if len(list) == 1 {
+		return list[0].ID
+	}
+	return ""
+}
+
+// revoke ends a session nobody uses any more. It does not wait: the server
+// may be one that cannot be reached.
 func (m *Manager) revoke(api API, token string) {
-	if api == nil || token == "" {
+	if token == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	_ = api.Logout(ctx, token)
+	m.revokes.Go(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = api.Logout(ctx, token)
+	})
+}
+
+// session is what the credential store holds. The expiry is kept with the
+// token because the server tells it only at sign-in.
+type session struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at,omitzero"`
+}
+
+// read returns the session under key. One that cannot be understood counts
+// as absent.
+func (m *Manager) read(key string) (session, error) {
+	raw, err := m.store.Get(key)
+	if err != nil {
+		return session{}, err
+	}
+	var s session
+	if json.Unmarshal(raw, &s) != nil || s.Token == "" {
+		return session{}, credentials.ErrNotFound
+	}
+	return s, nil
+}
+
+func (m *Manager) write(key string, s session) error {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return m.store.Set(key, raw)
+}
+
+func (m *Manager) remove(key string) error {
+	if err := m.store.Delete(key); err != nil && !errors.Is(err, credentials.ErrNotFound) {
+		return err
+	}
+	return nil
 }
 
 // tokenKey scopes a stored token to its server, so one server's session is

@@ -2,9 +2,12 @@ package authapi
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/url"
 
 	"connectrpc.com/connect"
 )
@@ -33,6 +36,14 @@ const (
 	KindServer
 	// KindCanceled is a request the caller abandoned.
 	KindCanceled
+	// KindTimeout is a request that got no answer in time.
+	KindTimeout
+	// KindCertificate is a server whose TLS certificate is not trusted.
+	KindCertificate
+	// KindRedirected is a server that points to another address.
+	KindRedirected
+	// KindNotButter is an answer that is not from Butter's API.
+	KindNotButter
 )
 
 // Error is a classified failure of one call.
@@ -72,6 +83,14 @@ func (e *Error) Message() string {
 		return "服务器返回错误，请稍后再试"
 	case KindCanceled:
 		return "已取消"
+	case KindTimeout:
+		return "服务器没有及时响应，请检查网络后重试"
+	case KindCertificate:
+		return "服务器的证书不受信任，没有建立连接"
+	case KindRedirected:
+		return "服务器跳转到了另一个地址，请直接填写最终的地址"
+	case KindNotButter:
+		return "无法识别服务器的响应，请检查这个地址是不是 Butter 服务器"
 	default:
 		return "操作失败，请重试"
 	}
@@ -92,67 +111,80 @@ func Is(err error, kind Kind) bool { return KindOf(err) == kind }
 type authMode uint8
 
 const (
-	// callUnauthenticated reads CodeUnauthenticated as a rejected password:
-	// Login is the call that has no token yet.
-	callUnauthenticated authMode = iota
-	// callExpired reads CodeUnauthenticated as a session the server no
-	// longer accepts.
-	callExpired
+	// callLogin has no token yet: CodeUnauthenticated is a rejected
+	// password and CodePermissionDenied a disabled account.
+	callLogin authMode = iota
+	// callSession carries a token: CodeUnauthenticated is a session the
+	// server no longer accepts, a disabled account's included.
+	callSession
 )
 
 func classify(op string, err error, mode authMode) error {
 	if err == nil {
 		return nil
 	}
-	kind := KindUnknown
-	switch connect.CodeOf(err) {
+	return &Error{Kind: kindOf(err, mode), Op: op, Err: err}
+}
+
+func kindOf(err error, mode authMode) Kind {
+	// What went wrong on the way comes first: connect gives such errors a
+	// code of its own choice.
+	var certErr *tls.CertificateVerificationError
+	switch {
+	case errors.Is(err, errRedirected):
+		return KindRedirected
+	case errors.As(err, &certErr):
+		return KindCertificate
+	case errors.Is(err, context.Canceled):
+		return KindCanceled
+	case errors.Is(err, context.DeadlineExceeded), connect.CodeOf(err) == connect.CodeDeadlineExceeded:
+		return KindTimeout
+	case isTransport(err):
+		return KindNetwork
+	}
+
+	// The middleware in front of the services answers a bad session with a
+	// plain 401, so this one counts without being a Connect error.
+	code := connect.CodeOf(err)
+	if mode == callSession && code == connect.CodeUnauthenticated {
+		return KindSessionExpired
+	}
+	if !connect.IsWireError(err) {
+		// Not an answer of Butter's services: a proxy in front of it, or
+		// another website.
+		switch code {
+		case connect.CodeUnknown, connect.CodeUnimplemented, connect.CodeInternal:
+			return KindNotButter
+		default:
+			return KindServer
+		}
+	}
+
+	switch code {
 	case connect.CodeUnauthenticated:
-		if mode == callUnauthenticated {
-			kind = KindInvalidCredentials
-		} else {
-			kind = KindSessionExpired
-		}
+		return KindInvalidCredentials
 	case connect.CodePermissionDenied:
-		if mode == callUnauthenticated {
-			kind = KindUserDisabled
-		} else {
-			kind = KindForbidden
+		if mode == callLogin {
+			return KindUserDisabled
 		}
+		return KindForbidden
 	case connect.CodeInvalidArgument:
-		kind = KindInvalidInput
+		return KindInvalidInput
 	case connect.CodeFailedPrecondition:
-		kind = KindStoreUnavailable
-	case connect.CodeUnavailable, connect.CodeDeadlineExceeded:
-		kind = KindNetwork
+		return KindStoreUnavailable
 	case connect.CodeCanceled:
-		kind = KindCanceled
-	case connect.CodeInternal, connect.CodeResourceExhausted, connect.CodeAborted,
-		connect.CodeNotFound, connect.CodeAlreadyExists, connect.CodeOutOfRange,
-		connect.CodeUnimplemented, connect.CodeDataLoss:
-		kind = KindServer
+		return KindCanceled
+	case connect.CodeUnknown:
+		return KindUnknown
+	default:
+		return KindServer
 	}
-	// A context that ended is the caller's, never the server's, even when
-	// the transport reports it as a plain error.
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return &Error{Kind: KindCanceled, Op: op, Err: err}
-	}
-	// A transport failure can surface as CodeUnknown; only call it network
-	// trouble when it really is one.
-	if kind == KindNetwork && !isTransport(err) {
-		kind = KindServer
-	}
-	return &Error{Kind: kind, Op: op, Err: err}
 }
 
 func isTransport(err error) bool {
+	// Everything http.Client.Do returns is a *url.Error; an answer that
+	// arrived never is, but it can break off.
+	var urlErr *url.Error
 	var netErr net.Error
-	if errors.As(err, &netErr) {
-		return true
-	}
-	var opErr *net.OpError
-	if errors.As(err, &opErr) {
-		return true
-	}
-	var dnsErr *net.DNSError
-	return errors.As(err, &dnsErr)
+	return errors.As(err, &urlErr) || errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF)
 }

@@ -5,7 +5,6 @@ package credentials
 
 import (
 	"errors"
-	"fmt"
 	"sync"
 )
 
@@ -90,13 +89,3 @@ func (Unsupported) Set(string, []byte) error { return ErrUnsupported }
 
 // Delete implements Store.
 func (Unsupported) Delete(string) error { return ErrUnsupported }
-
-// ReadToken is the Get-and-classify step every caller of a token store
-// needs: ErrNotFound and ErrUnsupported stay distinguishable.
-func ReadToken(s Store, key string) (string, error) {
-	v, err := s.Get(key)
-	if err != nil {
-		return "", fmt.Errorf("credentials: read %q: %w", key, err)
-	}
-	return string(v), nil
-}

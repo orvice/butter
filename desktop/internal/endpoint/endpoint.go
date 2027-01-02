@@ -1,7 +1,8 @@
 // Package endpoint normalizes the server address a user types into the
 // client: the scheme defaults to https, a trailing slash is dropped, and
 // anything a ConnectRPC base URL cannot carry (user info, query, fragment)
-// is rejected instead of silently ignored.
+// is rejected instead of silently ignored. Plain http is for a server on
+// this machine only, because the password and the token travel in it.
 package endpoint
 
 import (
@@ -9,12 +10,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strings"
 )
 
-// ErrInvalid reports an address the client cannot use.
-var ErrInvalid = errors.New("endpoint: invalid server address")
+var (
+	// ErrInvalid reports an address the client cannot use.
+	ErrInvalid = errors.New("endpoint: invalid server address")
+	// ErrInsecure reports an http address of another machine.
+	ErrInsecure = errors.New("endpoint: http is only accepted for this machine")
+)
 
 // Server is a normalized Butter server address.
 type Server struct {
@@ -49,12 +55,27 @@ func Parse(raw string) (Server, error) {
 	if u.RawQuery != "" || u.Fragment != "" {
 		return Server{}, fmt.Errorf("%w: query and fragment are not part of a server address", ErrInvalid)
 	}
-	if u.Path == "/" {
-		u.Path = ""
+	if u.Scheme == "http" && !isLoopback(u.Hostname()) {
+		return Server{}, ErrInsecure
+	}
+	// One server has one spelling, so that its token is found again.
+	u.Host = strings.ToLower(u.Host)
+	if (u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
+		u.Host = strings.TrimSuffix(u.Host, ":"+u.Port())
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
 	u.RawPath = ""
+	u.ForceQuery = false // a bare "?" at the end
 	return Server{base: *u}, nil
+}
+
+func isLoopback(host string) bool {
+	host = strings.ToLower(host)
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
 }
 
 // Valid reports whether s came from Parse.

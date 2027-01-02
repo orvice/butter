@@ -3,8 +3,12 @@ package authapi
 import (
 	"context"
 	"errors"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -211,5 +215,113 @@ func TestLogoutToleratesExpiredToken(t *testing.T) {
 	})
 	if err := New(base, nil).Logout(context.Background(), "gone"); err != nil {
 		t.Fatalf("Logout: %v", err)
+	}
+}
+
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	for _, status := range []int{301, 302, 303, 307, 308} {
+		var reached atomic.Int32
+		target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+		defer target.Close()
+		// The same host name on another port: net/http would keep the
+		// Authorization header.
+		first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL+r.URL.Path, status)
+		}))
+		defer first.Close()
+
+		c := New(first.URL, nil)
+		_, loginErr := c.Login(context.Background(), "lion", "secret")
+		_, meErr := c.Me(context.Background(), "tok")
+		_, listErr := c.Workspaces(context.Background(), "tok")
+		logoutErr := c.Logout(context.Background(), "tok")
+		for call, err := range map[string]error{"login": loginErr, "me": meErr, "workspaces": listErr, "logout": logoutErr} {
+			if !Is(err, KindRedirected) {
+				t.Errorf("%d %s: kind = %v (err %v), want redirected", status, call, KindOf(err), err)
+			}
+		}
+		if n := reached.Load(); n != 0 {
+			t.Errorf("%d: %d requests reached the other address", status, n)
+		}
+	}
+}
+
+func TestFailuresOnTheWay(t *testing.T) {
+	answer := func(status int, contentType, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}
+	}
+	for _, tc := range []struct {
+		name      string
+		handler   http.HandlerFunc
+		login, me Kind
+	}{
+		{"another website", answer(200, "text/html", "<html>"), KindNotButter, KindNotButter},
+		{"no such page", answer(404, "text/html", "<html>"), KindNotButter, KindNotButter},
+		{"empty JSON", answer(200, "application/json", "{}"), KindNotButter, KindNotButter},
+		{"a proxy refuses", answer(403, "text/html", "<html>"), KindServer, KindServer},
+		{"a proxy has no backend", answer(502, "text/html", "<html>"), KindServer, KindServer},
+		{"a proxy wants its own sign-in", answer(401, "text/html", "<html>"), KindServer, KindSessionExpired},
+		// What Butter's AuthMiddleware sends.
+		{"plain 401", answer(401, "application/json", `{"error":"unauthorized"}`), KindInvalidCredentials, KindSessionExpired},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(tc.handler)
+			defer srv.Close()
+			c := New(srv.URL, nil)
+			if _, err := c.Login(context.Background(), "lion", "secret"); KindOf(err) != tc.login {
+				t.Errorf("login: kind = %v (err %v), want %v", KindOf(err), err, tc.login)
+			}
+			if _, err := c.Me(context.Background(), "tok"); KindOf(err) != tc.me {
+				t.Errorf("me: kind = %v (err %v), want %v", KindOf(err), err, tc.me)
+			}
+		})
+	}
+}
+
+func TestTimeoutIsNotACancellation(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer srv.Close()
+	defer close(release)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := New(srv.URL, nil).Me(ctx, "tok"); !Is(err, KindTimeout) {
+		t.Errorf("deadline of the context: kind = %v (err %v)", KindOf(err), err)
+	}
+
+	hc := NewHTTPClient()
+	hc.Timeout = 50 * time.Millisecond
+	if _, err := New(srv.URL, hc).Me(context.Background(), "tok"); !Is(err, KindTimeout) {
+		t.Errorf("timeout of the client: kind = %v (err %v)", KindOf(err), err)
+	}
+
+	ctx, cancel = context.WithCancel(context.Background())
+	cancel()
+	if _, err := New(srv.URL, nil).Me(ctx, "tok"); !Is(err, KindCanceled) {
+		t.Errorf("canceled: kind = %v (err %v)", KindOf(err), err)
+	}
+}
+
+func TestUntrustedCertificate(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0) // the failed handshake
+	srv.StartTLS()
+	defer srv.Close()
+	if _, err := New(srv.URL, nil).Login(context.Background(), "lion", "secret"); !Is(err, KindCertificate) {
+		t.Fatalf("kind = %v (err %v), want certificate", KindOf(err), err)
+	}
+}
+
+func TestMessagesDoNotRepeatTheError(t *testing.T) {
+	for k := KindUnknown; k <= KindNotButter; k++ {
+		msg := (&Error{Kind: k, Op: "op", Err: errors.New("secret detail")}).Message()
+		if msg == "" || strings.Contains(msg, "secret detail") {
+			t.Errorf("kind %v: message %q", k, msg)
+		}
 	}
 }

@@ -9,9 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"go.orx.me/apps/butter/desktop/internal/account"
@@ -28,6 +28,9 @@ type Phase int
 const (
 	// PhaseLoading restores a stored session.
 	PhaseLoading Phase = iota
+	// PhaseRestoreFailed has a stored session it could not check, as when
+	// the server is out of reach, and offers to try again.
+	PhaseRestoreFailed
 	// PhaseSignedOut asks for a server and credentials.
 	PhaseSignedOut
 	// PhaseChooseWorkspace asks which workspace to use.
@@ -54,17 +57,20 @@ type App struct {
 	m         *account.Manager
 	prefsPath string
 
-	win  *mygo.Window
-	opts Options
+	win *mygo.Window
+	// post runs fn on the main thread; nil uses the window's Update.
+	post func(fn func())
 
-	phase    Phase
-	server   string
-	username string
-	password string
-	state    account.State
-	busy     bool
-	errText  string
-	notice   string
+	phase    *ui.Signal[Phase]
+	server   *ui.Signal[string]
+	username *ui.Signal[string]
+	password *ui.Signal[string]
+	state    *ui.Signal[account.State]
+	busy     *ui.Signal[bool]
+	errText  *ui.Signal[string]
+	notice   *ui.Signal[string]
+
+	serverField, passwordField ui.Element
 }
 
 // New returns an app for opts.
@@ -72,14 +78,19 @@ func New(opts Options) *App {
 	if opts.Store == nil {
 		opts.Store = credentials.NewSystem("go.orx.me/apps/butter/desktop")
 	}
+	m := account.New(opts.Store, opts.Dial)
+	m.PreferWorkspace(opts.Prefs.WorkspaceID)
 	return &App{
-		m:         account.New(opts.Store, opts.Dial),
+		m:         m,
 		prefsPath: opts.PrefsPath,
-		opts:      opts,
-		phase:     PhaseSignedOut,
-		server:    opts.Prefs.Server,
-		username:  opts.Prefs.Username,
-		state:     account.State{Server: opts.Prefs.Server},
+		phase:     ui.NewSignal(PhaseSignedOut),
+		server:    ui.NewSignal(opts.Prefs.Server),
+		username:  ui.NewSignal(opts.Prefs.Username),
+		password:  ui.NewSignal(""),
+		busy:      ui.NewSignal(false),
+		errText:   ui.NewSignal(""),
+		notice:    ui.NewSignal(""),
+		state:     ui.NewSignalFunc(account.State{Server: opts.Prefs.Server}, nil),
 	}
 }
 
@@ -98,37 +109,37 @@ func (a *App) Start() {
 // restore signs in again from the Keychain, if the previous run left a
 // session there.
 func (a *App) restore() {
-	server := a.server
-	if server == "" {
+	server := a.server.Peek()
+	if server == "" || a.busy.Peek() {
 		return
 	}
-	a.busy = true
+	a.busy.Set(true)
+	a.errText.Set("")
+	a.notice.Set("")
+	a.phase.Set(PhaseLoading)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
 		if _, err := a.m.UseServer(server); err != nil {
 			a.update(func() {
-				a.busy = false
-				a.errText = message(err)
+				a.busy.Set(false)
+				a.phase.Set(PhaseSignedOut)
+				a.errText.Set(message(err))
 			})
 			return
 		}
-		st, err := a.m.Restore(ctx)
+		st, err := a.m.Restore(context.Background())
 		a.update(func() {
-			a.busy = false
+			a.busy.Set(false)
 			switch {
 			case err == nil:
 				a.apply(st)
-			case errors.Is(err, account.ErrNoSession):
-				a.phase = PhaseSignedOut
-			case authapi.Is(err, authapi.KindSessionExpired):
-				a.phase = PhaseSignedOut
-				a.errText = "登录已过期，请重新登录"
-			case errors.Is(err, account.ErrStale):
-				a.phase = PhaseSignedOut
+			case errors.Is(err, account.ErrNoSession), errors.Is(err, account.ErrStale):
+				a.phase.Set(PhaseSignedOut)
+			case authapi.Is(err, authapi.KindSessionExpired), errors.Is(err, credentials.ErrUnsupported):
+				a.phase.Set(PhaseSignedOut)
+				a.errText.Set(message(err))
 			default:
-				a.phase = PhaseSignedOut
-				a.errText = message(err)
+				a.phase.Set(PhaseRestoreFailed)
+				a.errText.Set(message(err))
 			}
 		})
 	}()
@@ -136,58 +147,65 @@ func (a *App) restore() {
 
 // login runs in the background; the result is applied on the main thread.
 func (a *App) login() {
-	if a.busy {
+	if a.busy.Peek() {
 		return
 	}
-	server, username, password := a.server, a.username, a.password
-	a.busy = true
-	a.errText = ""
-	a.notice = ""
+	server, username, password := a.server.Peek(), a.username.Peek(), a.password.Peek()
+	a.busy.Set(true)
+	a.errText.Set("")
+	a.notice.Set("")
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-		defer cancel()
 		if _, err := a.m.UseServer(server); err != nil {
 			a.update(func() {
-				a.busy = false
-				a.errText = message(err)
+				a.busy.Set(false)
+				a.errText.Set(message(err))
+				a.serverField.Focus()
 			})
 			return
 		}
-		st, err := a.m.SignIn(ctx, username, password)
+		st, err := a.m.SignIn(context.Background(), username, password)
 		a.update(func() {
-			a.busy = false
-			a.password = ""
-			if err != nil {
-				if errors.Is(err, account.ErrStale) {
-					a.errText = "服务器已切换，请重新登录"
-					return
-				}
-				a.errText = message(err)
-				return
+			a.busy.Set(false)
+			a.password.Set("")
+			switch {
+			case err == nil:
+				a.apply(st)
+			case errors.Is(err, account.ErrNoWorkspaceList):
+				// Signed in: the next start can restore it, and so can a retry.
+				a.savePrefs(prefs.Data{Server: st.Server, Username: st.User.Username, WorkspaceID: a.m.PreferredWorkspace()})
+				a.phase.Set(PhaseRestoreFailed)
+				a.errText.Set(message(err))
+			default:
+				a.errText.Set(message(err))
+				// The fields were disabled meanwhile, which took the focus.
+				a.passwordField.Focus()
 			}
-			a.apply(st)
 		})
 	}()
 }
 
-// signOut forgets the session here and revokes it on the server when it can.
+// signOut forgets the session here and ends it on the server when it can.
 func (a *App) signOut() {
-	if a.busy {
+	if a.busy.Peek() {
 		return
 	}
-	a.busy = true
-	a.errText = ""
+	a.busy.Set(true)
+	a.errText.Set("")
+	a.notice.Set("")
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		err := a.m.SignOut(ctx)
+		revoked, err := a.m.SignOut(context.Background())
 		a.update(func() {
-			a.busy = false
-			a.state = account.State{Server: a.server}
-			a.phase = PhaseSignedOut
-			a.notice = "已退出登录"
+			a.busy.Set(false)
 			if err != nil {
-				a.notice = "已在本地退出；服务端会话未能撤销"
+				a.errText.Set("无法删除钥匙串里的登录信息，你仍处于登录状态，请重试")
+				return
+			}
+			a.state.Set(account.State{Server: a.server.Peek()})
+			a.phase.Set(PhaseSignedOut)
+			if revoked {
+				a.notice.Set("已退出登录")
+			} else {
+				a.notice.Set("已在本机退出，但没能通知服务器；那边的会话到期前仍然有效")
 			}
 		})
 	}()
@@ -197,88 +215,93 @@ func (a *App) signOut() {
 func (a *App) selectWorkspace(id string) {
 	st, err := a.m.SelectWorkspace(id)
 	if err != nil {
-		a.errText = message(err)
+		a.errText.Set(message(err))
 		return
 	}
-	a.errText = ""
+	a.errText.Set("")
 	a.apply(st)
 }
 
 func (a *App) apply(st account.State) {
-	a.state = st
-	a.errText = ""
+	a.state.Set(st)
+	a.errText.Set("")
+	a.notice.Set("")
 	switch {
 	case !st.SignedIn():
-		a.phase = PhaseSignedOut
+		a.phase.Set(PhaseSignedOut)
 	case st.WorkspaceID == "" && len(st.Workspaces) > 0:
-		a.phase = PhaseChooseWorkspace
+		a.phase.Set(PhaseChooseWorkspace)
 	case st.WorkspaceID == "":
-		a.phase = PhaseSignedIn
-		a.notice = "该账号没有可访问的工作区"
+		a.phase.Set(PhaseSignedIn)
+		a.notice.Set("该账号没有可访问的工作区")
 	default:
-		a.phase = PhaseSignedIn
+		a.phase.Set(PhaseSignedIn)
 	}
-	a.savePrefs()
+	a.savePrefs(prefs.Data{Server: st.Server, Username: st.User.Username, WorkspaceID: st.WorkspaceID})
 }
 
-func (a *App) savePrefs() {
+func (a *App) savePrefs(d prefs.Data) {
 	if a.prefsPath == "" {
 		return
 	}
-	err := prefs.Save(a.prefsPath, prefs.Data{
-		Server:      a.state.Server,
-		Username:    a.state.User.Username,
-		WorkspaceID: a.state.WorkspaceID,
-	})
-	if err != nil {
-		a.notice = "偏好设置未能保存"
+	if err := prefs.Save(a.prefsPath, d); err != nil {
+		a.notice.Set("偏好设置未能保存")
 	}
 }
 
 func (a *App) update(fn func()) {
-	if a.win == nil {
-		fn()
+	if a.post != nil {
+		a.post(fn)
 		return
 	}
 	a.win.Update(fn)
 }
 
-func (a *App) view(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Padding(24).Gap(12).Children(func() {
-		ui.Text(c, "Butter Desktop").FontSize(20).Bold()
-		ui.Text(c, a.subtitle()).FontSize(12).TextColor(t.TextMuted)
+func (a *App) view() {
+	small := s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	fine := s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	// A global admin can have more workspaces than fit.
+	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(24), s.Gap(12)).Children(func() {
+		ui.Text("Butter Desktop").Style(s.FontSize(20), s.FontWeight(s.Bold))
+		ui.Text(a.subtitle).Style(small)
 
-		switch a.phase {
-		case PhaseLoading:
-			ui.Text(c, "正在恢复会话…")
-		case PhaseSignedOut:
-			a.viewSignedOut(c)
-		case PhaseChooseWorkspace:
-			a.viewWorkspaces(c)
-		case PhaseSignedIn:
-			a.viewSignedIn(c)
-		}
+		ui.DynamicOn(a.phase.Get, func(p Phase) {
+			switch p {
+			case PhaseLoading:
+				ui.Text("正在恢复会话…")
+			case PhaseRestoreFailed:
+				a.viewRestoreFailed(small)
+			case PhaseSignedOut:
+				a.viewSignedOut(fine)
+			case PhaseChooseWorkspace:
+				a.viewWorkspaces()
+			case PhaseSignedIn:
+				a.viewSignedIn(small, fine)
+			}
+		})
 
-		if a.errText != "" {
-			ui.Text(c, a.errText).FontSize(12).TextColor(t.Danger)
-		}
-		if a.notice != "" {
-			ui.Text(c, a.notice).FontSize(12).TextColor(t.TextMuted)
-		}
-		ui.Text(c, version.String()).FontSize(11).TextColor(t.TextMuted)
+		ui.Show(func() bool { return a.errText.Get() != "" }, func() {
+			ui.Text(a.errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger))
+		})
+		ui.Show(func() bool { return a.notice.Get() != "" }, func() {
+			ui.Text(a.notice).Style(small)
+		})
+		ui.Text(version.String(mygo.App.Version())).Style(fine)
 	})
 }
 
+// subtitle follows the phase and the account.
 func (a *App) subtitle() string {
-	switch a.phase {
+	switch a.phase.Get() {
 	case PhaseLoading:
 		return "正在连接"
+	case PhaseRestoreFailed:
+		return "没能完成登录"
 	case PhaseChooseWorkspace:
 		return "选择工作区"
 	case PhaseSignedIn:
-		if a.state.User.Username != "" {
-			return a.state.User.Username
+		if name := a.state.Get().User.Username; name != "" {
+			return name
 		}
 		return "已登录"
 	default:
@@ -286,91 +309,113 @@ func (a *App) subtitle() string {
 	}
 }
 
-func (a *App) viewSignedOut(c *ui.Context) {
-	ui.Column(c).Gap(10).Children(func() {
-		ui.TextInput(c, &a.server).
+func (a *App) viewRestoreFailed(small s.Attr) {
+	ui.Column().Style(s.Gap(10)).Children(func() {
+		ui.Textf("服务器：%s", a.server.Peek()).Style(small)
+		ui.Text("登录信息还保存在钥匙串里，可以直接重试。").Style(small)
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.PrimaryButton("重试").OnClick(a.restore)
+			ui.Button("重新登录或更换服务器").OnClick(func() {
+				a.errText.Set("")
+				a.phase.Set(PhaseSignedOut)
+			})
+		})
+	})
+}
+
+func (a *App) viewSignedOut(fine s.Attr) {
+	known := a.username.Peek() != ""
+	ui.Column().Style(s.Gap(10)).Children(func() {
+		ui.TextInput(a.server).
+			Ref(&a.serverField).
 			Placeholder("https://butter.example.com").
 			Label("服务器地址").
-			Width(360).
+			Style(s.Width(360)).
 			Disabled(a.busy)
-		if ui.TextInput(c, &a.username).
+		username := ui.TextInput(a.username).
 			Placeholder("用户名").
+			OnSubmit(a.login).
 			Label("用户名").
-			Width(360).
-			AutoFocus().
-			Disabled(a.busy).
-			Submitted() {
-			a.login()
-		}
-		if ui.TextInput(c, &a.password).
+			Style(s.Width(360)).
+			Disabled(a.busy)
+		password := ui.TextInput(a.password).
 			Placeholder("密码").
+			Password(true).
+			OnSubmit(a.login).
 			Label("密码").
-			Password().
-			Width(360).
-			Disabled(a.busy).
-			Submitted() {
-			a.login()
+			Ref(&a.passwordField).
+			Style(s.Width(360)).
+			Disabled(a.busy)
+		if known {
+			password.AutoFocus()
+		} else {
+			username.AutoFocus()
 		}
-		ui.Row(c).Gap(8).Children(func() {
-			ui.PrimaryButton(c, "登录").Disabled(a.busy).OnClick(a.login)
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.PrimaryButton("登录").Disabled(a.busy).OnClick(a.login)
 		})
-		ui.Text(c, "密码只用于这一次登录，不会保存在本机；会话 token 存在系统钥匙串里。").
-			FontSize(11).
-			TextColor(c.Theme().TextMuted)
+		ui.Text("密码只用于这一次登录，不会保存在本机；会话 token 存在系统钥匙串里。").Style(fine)
+		ui.Text("只用 GitHub 或 Google 登录的账号没有密码，需要先请管理员设置一个。").Style(fine)
 	})
 }
 
-func (a *App) viewWorkspaces(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, "该账号可以访问多个工作区，请选择一个：").FontSize(12)
-		for _, w := range a.state.Workspaces {
-			ws := w
-			label := ws.Name
-			if ws.Slug != "" && ws.Slug != ws.Name {
-				label = fmt.Sprintf("%s（%s）", ws.Name, ws.Slug)
+func (a *App) viewWorkspaces() {
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		ui.Text("该账号可以访问多个工作区，请选择一个：").Style(s.FontSize(12))
+		ui.For(func() []authapi.Workspace { return a.state.Get().Workspaces },
+			func(w authapi.Workspace) string { return w.ID },
+			func(w authapi.Workspace) {
+				label := w.Name
+				if w.Slug != "" && w.Slug != w.Name {
+					label = fmt.Sprintf("%s（%s）", w.Name, w.Slug)
+				}
+				ui.Button(label).Disabled(a.busy).OnClick(func() { a.selectWorkspace(w.ID) })
+			})
+		ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
+	})
+}
+
+func (a *App) viewSignedIn(small, fine s.Attr) {
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		// Made anew as the account changes: it is a handful of texts.
+		ui.Dynamic(func() {
+			st := a.state.Get()
+			name := st.User.DisplayName
+			if name == "" {
+				name = st.User.Username
 			}
-			ui.Button(c.Key(ws.ID), label).OnClick(func() { a.selectWorkspace(ws.ID) })
-		}
-		ui.Button(c, "退出登录").OnClick(a.signOut)
-	})
-}
-
-func (a *App) viewSignedIn(c *ui.Context) {
-	t := c.Theme()
-	name := a.state.User.DisplayName
-	if name == "" {
-		name = a.state.User.Username
-	}
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Textf(c, "已登录：%s", name)
-		ui.Textf(c, "服务器：%s", a.state.Server).FontSize(12).TextColor(t.TextMuted)
-		if ws := a.workspaceLabel(); ws != "" {
-			ui.Textf(c, "工作区：%s", ws).FontSize(12).TextColor(t.TextMuted)
-		}
-		if !a.state.ExpiresAt.IsZero() {
-			ui.Textf(c, "会话到期：%s", a.state.ExpiresAt.Local().Format("2006-01-02 15:04")).
-				FontSize(12).
-				TextColor(t.TextMuted)
-		}
-		ui.Text(c, "聊天功能在下一个里程碑接入；当前版本只验证登录与会话恢复。").
-			FontSize(11).
-			TextColor(t.TextMuted)
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Button(c, "退出登录").Disabled(a.busy).OnClick(a.signOut)
+			ui.Textf("已登录：%s", name)
+			ui.Textf("服务器：%s", st.Server).Style(small)
+			if ws := workspaceLabel(st); ws != "" {
+				ui.Textf("工作区：%s", ws).Style(small)
+			}
+			if !st.ExpiresAt.IsZero() {
+				ui.Textf("会话到期：%s", st.ExpiresAt.Local().Format("2006-01-02 15:04")).Style(small)
+			}
+		})
+		ui.Text("聊天功能在下一个里程碑接入；当前版本只验证登录与会话恢复。").Style(fine)
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.Show(func() bool { return len(a.state.Get().Workspaces) > 1 }, func() {
+				ui.Button("切换工作区").Disabled(a.busy).OnClick(func() {
+					a.errText.Set("")
+					a.phase.Set(PhaseChooseWorkspace)
+				})
+			})
+			ui.Button("退出登录").Disabled(a.busy).OnClick(a.signOut)
 		})
 	})
 }
 
-func (a *App) workspaceLabel() string {
-	for _, w := range a.state.Workspaces {
-		if w.ID == a.state.WorkspaceID {
+func workspaceLabel(st account.State) string {
+	for _, w := range st.Workspaces {
+		if w.ID == st.WorkspaceID {
 			if w.Name != "" {
 				return w.Name
 			}
 			return w.Slug
 		}
 	}
-	return a.state.WorkspaceID
+	return st.WorkspaceID
 }
 
 // message turns a failure into text for the window, without server
@@ -381,8 +426,12 @@ func message(err error) string {
 		return apiErr.Message()
 	}
 	switch {
+	case errors.Is(err, endpoint.ErrInsecure):
+		return "请使用 https 地址；http 只能用于本机的服务器"
 	case errors.Is(err, endpoint.ErrInvalid):
 		return "服务器地址无效，例如 https://butter.example.com"
+	case errors.Is(err, account.ErrStale):
+		return "服务器已切换，请重新登录"
 	case errors.Is(err, account.ErrNoServer):
 		return "请先填写服务器地址"
 	case errors.Is(err, account.ErrNoSession):

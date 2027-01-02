@@ -8,6 +8,7 @@ package authapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -46,11 +47,27 @@ type Client struct {
 	ws   agentsv1connect.WorkspaceServiceClient
 }
 
+// errRedirected is how NewHTTPClient ends a request that was redirected.
+var errRedirected = errors.New("authapi: the server redirects to another address")
+
+// NewHTTPClient returns the client for every request that carries a
+// password or a token. It follows no redirect: net/http would send the
+// password on with a 307 or 308, and the token to another port or from
+// https to http on the same host. Butter's API never redirects.
+func NewHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errRedirected
+		},
+	}
+}
+
 // New builds a client for apiBase, for example
-// "https://butter.example.com/api". A nil httpClient uses a 30s timeout.
+// "https://butter.example.com/api". A nil httpClient uses NewHTTPClient.
 func New(apiBase string, httpClient connect.HTTPClient) *Client {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
+		httpClient = NewHTTPClient()
 	}
 	return &Client{
 		auth: agentsv1connect.NewAuthServiceClient(httpClient, apiBase),
@@ -71,9 +88,12 @@ func (c *Client) Login(ctx context.Context, username, password string) (Session,
 		Password: password,
 	}))
 	if err != nil {
-		return Session{}, classify("login", err, callUnauthenticated)
+		return Session{}, classify("login", err, callLogin)
 	}
 	msg := res.Msg
+	if msg.GetToken() == "" {
+		return Session{}, &Error{Kind: KindNotButter, Op: "login", Err: errors.New("the answer has no token")}
+	}
 	s := Session{
 		Token:      msg.GetToken(),
 		User:       user(msg.GetUser()),
@@ -91,7 +111,7 @@ func (c *Client) Me(ctx context.Context, token string) (User, error) {
 	req.Header().Set(TokenHeader, Bearer(token))
 	res, err := c.auth.Me(ctx, req)
 	if err != nil {
-		return User{}, classify("me", err, callExpired)
+		return User{}, classify("me", err, callSession)
 	}
 	return user(res.Msg.GetUser()), nil
 }
@@ -103,7 +123,7 @@ func (c *Client) Workspaces(ctx context.Context, token string) ([]Workspace, err
 	req.Header().Set(TokenHeader, Bearer(token))
 	res, err := c.ws.ListWorkspaces(ctx, req)
 	if err != nil {
-		return nil, classify("list workspaces", err, callExpired)
+		return nil, classify("list workspaces", err, callSession)
 	}
 	return workspaces(res.Msg.GetWorkspaces()), nil
 }
@@ -114,7 +134,7 @@ func (c *Client) Logout(ctx context.Context, token string) error {
 	req := connect.NewRequest(&agentsv1.LogoutRequest{})
 	req.Header().Set(TokenHeader, Bearer(token))
 	if _, err := c.auth.Logout(ctx, req); err != nil {
-		classified := classify("logout", err, callExpired)
+		classified := classify("logout", err, callSession)
 		if KindOf(classified) == KindSessionExpired {
 			return nil
 		}

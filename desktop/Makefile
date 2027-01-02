@@ -1,4 +1,4 @@
-.PHONY: test vet vet-darwin build run tidy
+.PHONY: test vet vet-darwin build run app tidy
 
 test:
 	go test ./...
@@ -15,6 +15,11 @@ build:
 
 run:
 	go run ./cmd/butter-desktop
+
+# build/darwin-<arch>/Butter Desktop.app, signed ad hoc: it opens on this Mac
+# only. Developer ID, notarization and the disk image belong to M3.
+app:
+	go tool mygo build -skip-dmg -skip-notarize
 
 tidy:
 	go mod tidy

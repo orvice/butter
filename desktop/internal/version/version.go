@@ -4,19 +4,19 @@ package version
 import (
 	"fmt"
 	"runtime/debug"
-	"strings"
 )
 
-// Version is set by the release build.
-var Version = "0.1.0-dev"
-
-// String is Version plus the short VCS revision, when the build has one.
-func String() string {
+// String is the packaged app's version (mygo.json) plus the short VCS
+// revision, when the build has one. A plain binary has no version.
+func String(packaged string) string {
+	if packaged == "" {
+		packaged = "dev"
+	}
 	rev := revision()
 	if rev == "" {
-		return Version
+		return packaged
 	}
-	return fmt.Sprintf("%s (%s)", Version, rev)
+	return fmt.Sprintf("%s (%s)", packaged, rev)
 }
 
 func revision() string {
@@ -25,16 +25,9 @@ func revision() string {
 		return ""
 	}
 	for _, s := range info.Settings {
-		if s.Key != "vcs.revision" {
-			continue
+		if s.Key == "vcs.revision" {
+			return s.Value[:min(len(s.Value), 7)]
 		}
-		if len(s.Value) > 7 {
-			return s.Value[:7]
-		}
-		return s.Value
 	}
 	return ""
 }
-
-// IsDev reports a build that is not a tagged release.
-func IsDev() bool { return strings.Contains(Version, "-dev") }

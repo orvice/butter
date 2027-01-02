@@ -1,6 +1,6 @@
 # 项目目录结构文档
 
-更新时间：2026-10-06
+更新时间：2027-01-02
 
 ```text
 butter/
@@ -12,6 +12,11 @@ butter/
 │       ├── connector.go
 │       └── executor/
 ├── config/
+├── desktop/                     # macOS client (MyGo), a Go module of its own
+│   ├── cmd/butter-desktop/
+│   ├── internal/                # app, account, authapi, credentials, endpoint, prefs, version
+│   ├── resources/icon.png
+│   └── mygo.json                # name, identifier, version, packaging
 ├── docs/
 │   ├── agents/              # issue tracker, triage labels, domain-doc notes for agent skills
 │   ├── api.md
@@ -20,6 +25,7 @@ butter/
 │   ├── daemon.md
 │   ├── dashboard-api-gap.md
 │   ├── design-daemon-agent.md
+│   ├── desktop-macos-phase1.md
 │   ├── design-dashboard-chat-async.md
 │   ├── postgres.md
 │   ├── prd-workspace-agent-git-content.md
@@ -268,6 +274,8 @@ butter/
 │       ├── docker-publish.yml   # backend image → ghcr.io/<owner>/<repo>
 │       ├── daemon-publish.yml   # daemon image → ghcr.io/<owner>/<repo>-daemon
 │       ├── front-publish.yml    # frontend image → ghcr.io/<owner>/<repo>-front
+│       ├── desktop.yml          # macOS client: vet + tests on Linux
+│       ├── desktop-macos.yml    # macOS client: window tests + .app, by hand only
 │       ├── mobile.yml           # Flutter app checks + Android debug build
 │       ├── mobile-contract.yml  # Flutter client against the Go handlers
 │       ├── mobile-ios.yml       # iOS simulator build, by hand only
@@ -293,6 +301,7 @@ butter/
 ## 目录说明
 
 - `cmd/`：进程入口。`butter` 是服务端；`butter-daemon` 是通过 `/api` ConnectRPC 反连服务端的 daemon client（自报 version / os / executors）。
+- `desktop/`：macOS 原生客户端（BUTTER-49）。独立的 Go module，通过 `replace` 引用根 module 的 `pkg/proto`；根 module 的依赖升级后要在这里运行 `go mod tidy`。详见 `desktop/README.md`。
 - `internal/app/`：应用装配与初始化（路由、运行时、配置仓库、渠道、系统 Agent、token / workspace 仓库选择、初始 admin 与 default workspace bootstrap、Langfuse host 透传）。
 - `internal/application/`：RPC 服务实现（Agent/lifecycle、AgentFile、Skill、MCPServer、GlobalMCPServer、MCPGateway、ModelProvider、NotifyGroup、RemoteAgent、legacy Channel、Telegram、Linear、Session、Automation、Dashboard、Daemon、APIToken、Auth、Workspace、GitHost、ButterBox、WorkspaceRepoBinding）。每个服务一个 `*_service.go`，方法签名是原生 ConnectRPC 形式 `(ctx, *connect.Request[Req]) (*connect.Response[Res], error)`，直接满足 `agentsv1connect.XxxServiceHandler` 接口，由 `routes.go` 通过 `agentsv1connect.NewXxxServiceHandler(svc, ...)` 挂载。错误用 `connect.NewError` 或 `connectx` helper 构造。
 - `internal/transport/connectx/`：ConnectRPC 共享 plumbing。`RequiredArgument` / `InvalidArgument` / `NotFound` / `Internal` / `InternalWith` 是 `connect.Error` 的常用构造短手；`HandlerOptions()` 含 snake_case JSON codec（`UseProtoNames=true`）供 curl/非浏览器调用；dashboard 浏览器默认 binary protobuf（`front/src/api/transport.ts`）。
