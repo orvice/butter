@@ -10,15 +10,12 @@ export function ThreadSkeleton({ className }: { className?: string }) {
       aria-label='Loading conversation'
       className={cn('space-y-6 py-8', className)}
     >
-      <div className='flex gap-3'>
-        <Skeleton className='size-8 shrink-0 rounded-md' />
-        <div className='w-full max-w-xl space-y-2'>
-          <Skeleton className='h-3 w-28' />
-          <Skeleton className='h-4 w-full' />
-          <Skeleton className='h-4 w-4/5' />
-        </div>
+      <div className='max-w-xl space-y-2'>
+        <Skeleton className='h-3 w-28' />
+        <Skeleton className='h-4 w-full' />
+        <Skeleton className='h-4 w-4/5' />
       </div>
-      <Skeleton className='ml-auto h-14 w-1/2 max-w-md rounded-lg' />
+      <Skeleton className='ml-auto h-14 w-1/2 max-w-md rounded-2xl rounded-br-sm' />
     </div>
   )
 }
@@ -42,7 +39,9 @@ export function AgentHero({
       )}
     >
       <AgentAvatar name={name ?? '?'} iconUrl={iconUrl} size='lg' />
-      <h2 className='mt-3 text-lg font-semibold'>{name ?? 'Unknown agent'}</h2>
+      <h2 className='mt-4 text-2xl font-semibold tracking-tight'>
+        {name ?? 'Unknown agent'}
+      </h2>
       <p className='mt-1 max-w-sm text-sm text-pretty text-muted-foreground'>
         Send a message below to start the conversation.
       </p>

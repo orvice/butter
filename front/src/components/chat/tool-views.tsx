@@ -39,12 +39,12 @@ export function ToolCallView({
       open={open}
       onOpenChange={setOpen}
       data-tool-call={toolName}
-      className='group/tool my-2 max-w-[72ch] overflow-hidden rounded-md border border-border/60 bg-muted/20'
+      className='group/tool my-1.5 max-w-[72ch] overflow-hidden rounded-xl transition-colors data-[state=open]:bg-muted/40'
     >
       <CollapsibleTrigger
         aria-labelledby={nameId}
         aria-describedby={state === 'idle' ? undefined : stateId}
-        className='flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/45'
+        className='-ms-2 flex max-w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors group-data-[state=open]/tool:ms-0 group-data-[state=open]/tool:w-full hover:bg-muted/60'
       >
         <Wrench
           aria-hidden
@@ -59,10 +59,10 @@ export function ToolCallView({
         <ToolCallStateLabel id={stateId} state={state} />
         <ChevronDown
           aria-hidden
-          className='ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/tool:rotate-180'
+          className='size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/tool:ml-auto group-data-[state=open]/tool:rotate-180'
         />
       </CollapsibleTrigger>
-      <CollapsibleContent className='space-y-2 border-t border-border/60 px-2.5 py-2'>
+      <CollapsibleContent className='space-y-2 px-2.5 pt-1 pb-2.5'>
         {showArgs && <ToolCallSection label='Arguments' value={args} />}
         {showResult && <ToolCallSection label='Result' value={result} />}
         {!showArgs && !showResult && (
@@ -109,7 +109,7 @@ function ToolCallSection({ label, value }: { label: string; value: unknown }) {
   return (
     <div>
       <div className='mb-1 text-[0.68rem] text-muted-foreground'>{label}</div>
-      <pre className='max-h-64 scrollbar-thin overflow-auto rounded bg-muted/55 p-2 font-mono text-xs leading-5'>
+      <pre className='max-h-64 scrollbar-thin overflow-auto rounded-lg bg-background/60 p-2.5 font-mono text-xs leading-5'>
         {formatJson(value)}
       </pre>
     </div>
@@ -134,9 +134,9 @@ export function HumanInputToolView({
   return (
     <div
       className={cn(
-        'my-2 max-w-[72ch] rounded-lg border px-3.5 py-3 text-sm',
+        'my-2 max-w-[72ch] rounded-2xl border px-3.5 py-3 text-sm',
         waiting
-          ? 'border-amber-500/35 bg-amber-500/5'
+          ? 'border-signal/35 bg-signal/8'
           : 'border-border/70 bg-muted/30'
       )}
     >

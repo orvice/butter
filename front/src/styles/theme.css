@@ -51,6 +51,9 @@
   --danger-foreground: oklch(0.39 0.158 27);
   --danger-muted: oklch(0.95 0.024 25);
 
+  /* Chat's one accent: the dial's needle and the composer's signal bars. */
+  --signal: oklch(0.68 0.15 70);
+
   --shadow-card-token:
     0 0 0 1px oklch(0 0 0 / 0.055),
     0 1px 2px -1px oklch(0 0 0 / 0.08),
@@ -102,6 +105,8 @@
   --danger: oklch(0.68 0.19 25);
   --danger-foreground: oklch(0.87 0.069 25);
   --danger-muted: oklch(0.29 0.07 25);
+
+  --signal: oklch(0.86 0.12 85);
 
   --shadow-card-token: 0 0 0 1px oklch(1 0 0 / 0.08);
   --shadow-card-hover-token: 0 0 0 1px oklch(1 0 0 / 0.13);
@@ -161,6 +166,7 @@
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
   --color-danger-muted: var(--danger-muted);
+  --color-signal: var(--signal);
   --shadow-card: var(--shadow-card-token);
   --shadow-card-hover: var(--shadow-card-hover-token);
   --shadow-dropdown: var(--shadow-dropdown-token);

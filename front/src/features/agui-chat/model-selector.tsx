@@ -2,24 +2,13 @@ import { useMemo } from 'react'
 import type { Agent, ModelProvider } from '@/types/api'
 import { useModelGroups } from '@/api/model-groups'
 import { useModelProviders } from '@/api/model-providers'
-import { Badge } from '@/components/ui/badge'
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  CHAT_AGENT_DEFAULT_VALUE,
   chatModelRefSelectOptions,
-  chatSelectValue,
   modelOptionsFromProviders,
-  storedRefFromChatSelect,
   type WorkspaceModelRefOption,
 } from '@/features/model-groups/model-ref-options'
+import type { DialOption } from './dial-options'
+import { DialPicker } from './dial-picker'
 
 export function supportsChatModelOverride(agent: Agent | null | undefined) {
   return (
@@ -39,38 +28,43 @@ export function chatModelOptions(providers: ModelProvider[] = []) {
   }))
 }
 
-function ChatModelOptionItem({ option }: { option: WorkspaceModelRefOption }) {
-  if (option.kind === 'group') {
-    return (
-      <SelectItem
-        key={option.value}
-        value={option.value}
-        disabled={option.unavailable}
-      >
-        <span className='flex items-center gap-2'>
-          {option.label}
-          <Badge variant='secondary' className='text-[10px]'>
-            Group
-          </Badge>
-          {option.unavailable && (
-            <span className='text-muted-foreground'>(unavailable)</span>
-          )}
-        </span>
-      </SelectItem>
-    )
+// modelDialOptions are what the model dial offers: the agent's own model,
+// the model groups, then the models, those of a provider next to each other.
+function modelDialOptions(
+  catalog: ReturnType<typeof chatModelRefSelectOptions>
+): DialOption[] {
+  const option = (o: WorkspaceModelRefOption): DialOption => {
+    const note = o.unavailable ? ' (unavailable)' : ''
+    const isGroup = o.kind === 'group'
+    return {
+      value: o.value,
+      label: o.label,
+      name: isGroup
+        ? `${o.label} Group${note}`
+        : `${o.label}${o.provider ? ` · ${o.provider}` : ''}${note}`,
+      detail: (isGroup ? 'Model group' : (o.provider ?? 'Model')) + note,
+      group: isGroup ? 'Groups' : o.provider,
+      disabled: o.unavailable,
+    }
   }
-  return (
-    <SelectItem
-      key={option.value}
-      value={chatSelectValue(option.value)}
-      disabled={option.unavailable}
-    >
-      {option.label} · {option.provider}
-      {option.unavailable && ' (unavailable)'}
-    </SelectItem>
+  const byProvider = [...catalog.models].sort((a, b) =>
+    (a.provider ?? '').localeCompare(b.provider ?? '')
   )
+  return [
+    {
+      value: '',
+      label: 'Default model',
+      name: 'Agent default model',
+      detail: 'The model the agent is set up with',
+    },
+    ...(catalog.unavailable ? [option(catalog.unavailable)] : []),
+    ...catalog.groups.map(option),
+    ...byProvider.map(option),
+  ]
 }
 
+// ChatModelSelector picks the model the next runs use: the agent's own (the
+// empty value), or a model or model group of the workspace instead of it.
 export function ChatModelSelector({
   value,
   onChange,
@@ -83,58 +77,29 @@ export function ChatModelSelector({
   const { data: providersData, isLoading, isError } = useModelProviders()
   const { data: groupsData, isLoading: groupsLoading } = useModelGroups()
 
-  const catalog = useMemo(
+  const options = useMemo(
     () =>
-      chatModelRefSelectOptions(
-        providersData?.model_providers,
-        groupsData?.model_groups,
-        value
+      modelDialOptions(
+        chatModelRefSelectOptions(
+          providersData?.model_providers,
+          groupsData?.model_groups,
+          value
+        )
       ),
     [providersData?.model_providers, groupsData?.model_groups, value]
   )
 
   return (
-    <Select
-      value={chatSelectValue(value)}
-      onValueChange={(next) => {
-        if (next) onChange(storedRefFromChatSelect(next))
-      }}
+    <DialPicker
+      label='Chat model'
+      listLabel='Models'
+      noun='models'
+      triggerRole='combobox'
+      options={options}
+      value={value.trim()}
+      onPick={onChange}
+      placeholder='Default model'
       disabled={disabled || isLoading || isError || groupsLoading}
-    >
-      <SelectTrigger aria-label='Chat model' className='w-64'>
-        <SelectValue
-          placeholder={isLoading ? 'Loading models…' : 'Agent default model'}
-        />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={CHAT_AGENT_DEFAULT_VALUE}>
-          Agent default model
-        </SelectItem>
-        {catalog.unavailable && (
-          <SelectItem
-            value={chatSelectValue(catalog.unavailable.value)}
-            disabled
-          >
-            {catalog.unavailable.label} (unavailable)
-          </SelectItem>
-        )}
-        {catalog.groups.length > 0 && (
-          <SelectGroup>
-            <SelectLabel>Model groups</SelectLabel>
-            {catalog.groups.map((option) => (
-              <ChatModelOptionItem key={option.value} option={option} />
-            ))}
-          </SelectGroup>
-        )}
-        {catalog.models.length > 0 && (
-          <SelectGroup>
-            <SelectLabel>Models</SelectLabel>
-            {catalog.models.map((option) => (
-              <ChatModelOptionItem key={option.value} option={option} />
-            ))}
-          </SelectGroup>
-        )}
-      </SelectContent>
-    </Select>
+    />
   )
 }

@@ -45,7 +45,7 @@ const notFound = (page: Page) => page.getByText('Thread not found.')
 
 const pickAgent = async (page: Page, query: string, name: string) => {
   await page.getByTestId('agent-selector-trigger').click()
-  await page.getByRole('textbox', { name: 'Search agents' }).fill(query)
+  await page.getByRole('combobox', { name: 'Search agents' }).fill(query)
   await page.getByRole('option', { name: new RegExp(name) }).click()
 }
 

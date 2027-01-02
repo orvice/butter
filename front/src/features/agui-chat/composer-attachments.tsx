@@ -39,16 +39,10 @@ function ComposerImage({ attachment }: { attachment: Attachment }) {
 
 // AttachImagesButton opens the file picker of the thread's composer. The
 // composer also takes images pasted into it or dropped on the chat.
-export function AttachImagesButton({
-  className,
-  disabled,
-}: {
-  className?: string
-  disabled?: boolean
-}) {
+export function AttachImagesButton({ disabled }: { disabled?: boolean }) {
   return (
     <ComposerPrimitive.AddAttachment asChild disabled={disabled}>
-      <AttachButton className={className} />
+      <AttachButton />
     </ComposerPrimitive.AddAttachment>
   )
 }
@@ -59,7 +53,7 @@ export function ImageThumb({ src, name }: { src?: string; name: string }) {
       src={src}
       alt={name}
       title={name}
-      className='size-14 rounded-md object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10'
+      className='size-14 rounded-lg object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10'
     />
   )
 }
@@ -84,19 +78,13 @@ export function RemoveImageButton({
   )
 }
 
-export function AttachButton({
-  className,
-  ...props
-}: ComponentProps<'button'>) {
+export function AttachButton(props: ComponentProps<'button'>) {
   return (
     <button
       type='button'
       aria-label='Attach images'
       title='Attach images'
-      className={cn(
-        'inline-flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:active:scale-100',
-        className
-      )}
+      className='inline-flex size-8 shrink-0 touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:active:scale-100 pointer-coarse:size-10'
       {...props}
     >
       <Paperclip className='size-4' />

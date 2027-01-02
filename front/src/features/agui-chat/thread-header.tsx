@@ -10,7 +10,7 @@ import { AgentAvatar } from '@/components/butter/primitives'
 import { InlineTitleInput } from '@/components/inline-title-input'
 
 const ICON_BUTTON =
-  'inline-flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] hover:bg-muted hover:text-foreground active:scale-[0.96] motion-reduce:active:scale-100'
+  'inline-flex size-8 shrink-0 touch-manipulation items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] hover:bg-muted hover:text-foreground active:scale-[0.96] motion-reduce:active:scale-100'
 
 // ThreadHeader names the open thread and the agent it runs with: the title
 // (the agent's name until the thread has one), renamed in place, and a menu
@@ -33,7 +33,7 @@ export function ThreadHeader({
   const [editing, setEditing] = useState(false)
 
   return (
-    <header className='flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background/95 px-2.5 sm:px-4'>
+    <header className='flex h-14 shrink-0 items-center justify-between gap-2 px-2.5 sm:px-4'>
       <div className='flex min-w-0 flex-1 items-center gap-2.5'>
         <AgentAvatar name={agentName} iconUrl={agentIconUrl} size='sm' />
         <span className='flex max-w-md min-w-0 flex-1 flex-col'>
@@ -62,7 +62,7 @@ export function ThreadHeader({
           )}
           <span
             title={threadId}
-            className='truncate font-mono text-[0.65rem] leading-tight text-muted-foreground/80'
+            className='truncate text-xs leading-tight text-muted-foreground'
           >
             {agentName}
             <span className='hidden sm:inline'> / {threadId.slice(0, 8)}</span>

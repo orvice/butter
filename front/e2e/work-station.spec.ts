@@ -340,7 +340,7 @@ test('asks an agent about an item, which goes along as it is shown', async ({ pa
   expect(decodeURIComponent(page.url())).not.toContain('Fix')
   await expect(about.getByRole('link', { name: 'org/repo #1 Fix the queue' })).toHaveAttribute('href', '/work-station?item=item1')
   await page.getByRole('button', { name: 'Choose an agent' }).click()
-  await page.getByRole('option', { name: /Streamer/ }).or(page.getByRole('button', { name: /^Streamer/ })).first().click()
+  await page.getByRole('option', { name: /Streamer/ }).click()
   await expect(page).toHaveURL(/agent=streamer-id/)
   await expect(page).toHaveURL(/work_item=item1/)
 
