@@ -76,11 +76,8 @@ Future<({ClientContext client, TestServer server})> _open(
     await client.setServer(server.url);
     await client.login('alice', 'password');
     await client.selectWorkspace('alpha');
-    for (
-      var i = 0;
-      i < 200 && client.ops!.attention.length < runs.length;
-      i++
-    ) {
+    bool loaded() => client.ops!.attention.length >= runs.length;
+    for (var i = 0; i < 200 && !loaded(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
   });
@@ -105,17 +102,13 @@ void main() {
   });
 
   test('only the latest finished run of an automation tells how it stands', () {
-    expect(
-      needs([_run('2', 'a', _ok), _run('1', 'a', _failed)]),
-      isEmpty,
-      reason: 'it works again',
-    );
-    expect(needs([_run('2', 'a', _running), _run('1', 'a', _failed)]), [
-      '1',
-    ], reason: 'the new run has not ended');
-    expect(needs([_run('2', 'a', _failed), _run('1', 'a', _failed)]), [
-      '2',
-    ], reason: 'once for each automation');
+    final before = _run('1', 'a', _failed);
+    final fixed = needs([_run('2', 'a', _ok), before]);
+    expect(fixed, isEmpty, reason: 'it works again');
+    final trying = needs([_run('2', 'a', _running), before]);
+    expect(trying, ['1'], reason: 'the new run has not ended');
+    final again = needs([_run('2', 'a', _failed), before]);
+    expect(again, ['2'], reason: 'once for each automation');
   });
 
   test('an old failure is history, an old question is not', () {
