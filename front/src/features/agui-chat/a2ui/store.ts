@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { ReactComponentImplementation } from '@a2ui/react/v0_9'
 import { MessageProcessor, type ActionPayload } from '@a2ui/web_core/v0_9'
+import { runRefused } from '../errors'
 import { butterCatalog } from './catalog'
 import { formValues, validateForm } from './form'
 import {
@@ -287,6 +288,12 @@ export class A2UIStore {
       // The server may have consumed the answer before the run failed; its
       // answered marker wins over the error.
       if (!current || current.formStatus === 'answered') return
+      // The run's notice says which limit refused it. The form is as open as
+      // it was.
+      if (runRefused(err)) {
+        this.put({ ...current, formStatus: 'pending' })
+        return
+      }
       const httpErr = err as HttpError
       const message =
         httpErr?.payload?.error ??

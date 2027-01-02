@@ -8,6 +8,7 @@ import {
   lastRunOfRunError,
   lastRunOfStop,
   recordedText,
+  refusedInput,
   restoreInput,
   runInput,
   runningInput,
@@ -179,6 +180,36 @@ describe('runningInput', () => {
         })
       )
     ).toEqual(NO_INPUT)
+  })
+})
+
+describe('refusedInput', () => {
+  const messages = [user([text('It is 2.4.1'), image()])]
+
+  it('is the turn the run sent, like that of any other run', () => {
+    const turn = {
+      text: 'It is 2.4.1',
+      images: [{ mimeType: 'image/png', data: PNG }],
+    }
+    expect(refusedInput({ messages })).toEqual(turn)
+    const resume = [{ status: 'cancelled' }]
+    expect(refusedInput({ messages, resume })).toEqual(turn)
+  })
+
+  it('is the text that answered a question', () => {
+    const resume = [
+      { status: 'resolved', payload: '2.4.1' },
+      { status: 'cancelled' },
+    ]
+    expect(refusedInput({ messages, resume })).toEqual({
+      text: '2.4.1',
+      images: [],
+    })
+  })
+
+  it('is nothing for a form, which still holds what was entered', () => {
+    const resume = [{ status: 'resolved', payload: { butterForm: {} } }]
+    expect(refusedInput({ messages, resume })).toEqual(NO_INPUT)
   })
 })
 
