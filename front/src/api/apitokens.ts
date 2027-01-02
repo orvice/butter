@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { APITokenKind, APITokenService, type APIToken as PbAPIToken } from "@/gen/agents/v1/api_token_pb";
 import type { APIToken } from "@/types/api";
 import { tsToISO } from "./_proto-bridge";
@@ -61,8 +61,8 @@ async function revokeAPIToken(id: string): Promise<{ token: APIToken }> {
   return { token: toAPIToken(res.token) };
 }
 
-export function useAPITokens() {
-  return useQuery({ queryKey: ["api-tokens"], queryFn: listAPITokens });
+export function useAPITokens(meta?: QueryMeta) {
+  return useQuery({ meta, queryKey: ["api-tokens"], queryFn: listAPITokens });
 }
 
 export function useCreateAPIToken() {

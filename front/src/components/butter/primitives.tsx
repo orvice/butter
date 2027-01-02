@@ -1,15 +1,8 @@
 import { cn } from "@/lib/utils";
-import {
-  CircleCheck,
-  CircleDashed,
-  CircleDot,
-  CircleSlash,
-  Loader2,
-  TriangleAlert,
-} from "lucide-react";
+import { Signal, type SignalState } from "@/components/chat/motion";
 import type { ReactNode } from "react";
 
-/* ----------------------------- Status badge ----------------------------- */
+/* --------------------------------- Status -------------------------------- */
 
 export type RunStatus =
   | "running"
@@ -19,84 +12,50 @@ export type RunStatus =
   | "disabled"
   | "never";
 
-const statusConfig: Record<
-  RunStatus,
-  { label: string; className: string; icon: ReactNode }
-> = {
-  running: {
-    label: "Running",
-    className: "bg-running-muted text-running-foreground",
-    icon: <Loader2 className="size-3 animate-spin" />,
-  },
-  success: {
-    label: "Success",
-    className: "bg-success-muted text-success-foreground",
-    icon: <CircleCheck className="size-3" />,
-  },
-  failed: {
-    label: "Failed",
-    className: "bg-danger-muted text-danger-foreground",
-    icon: <TriangleAlert className="size-3" />,
-  },
-  waiting: {
-    label: "Waiting for input",
-    className: "bg-warning-muted text-warning-foreground",
-    icon: <CircleDot className="size-3" />,
-  },
-  disabled: {
-    label: "Disabled",
-    className: "bg-muted text-muted-foreground",
-    icon: <CircleSlash className="size-3" />,
-  },
-  never: {
-    label: "Never run",
-    className: "bg-muted text-muted-foreground",
-    icon: <CircleDashed className="size-3" />,
-  },
+const statusConfig: Record<RunStatus, { label: string; signal: SignalState }> = {
+  running: { label: "Running", signal: "running" },
+  success: { label: "Success", signal: "done" },
+  failed: { label: "Failed", signal: "failed" },
+  waiting: { label: "Waiting for input", signal: "waiting" },
+  disabled: { label: "Disabled", signal: "off" },
+  never: { label: "Never run", signal: "off" },
 };
 
+// StatusBadge says how something stands: the signal in the colour of its
+// state, and a word for it. Every list uses it, so that a state looks the same
+// everywhere.
 export function StatusBadge({
   status,
   label,
+  title,
   className,
 }: {
   status: RunStatus;
   label?: string;
+  title?: string;
   className?: string;
 }) {
   const cfg = statusConfig[status];
   return (
     <span
+      title={title}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium",
-        cfg.className,
+        "inline-flex min-w-0 items-center gap-2 text-[0.8rem] whitespace-nowrap",
         className,
       )}
     >
-      {cfg.icon}
-      <span>{label ?? cfg.label}</span>
+      <Signal state={cfg.signal} />
+      <span className="truncate">{label ?? cfg.label}</span>
     </span>
   );
 }
 
-export function StatusDot({ status }: { status: RunStatus }) {
-  const color: Record<RunStatus, string> = {
-    running: "bg-running",
-    success: "bg-success",
-    failed: "bg-danger",
-    waiting: "bg-warning",
-    disabled: "bg-muted-foreground/50",
-    never: "bg-muted-foreground/40",
-  };
+// StatusPending stands in for a state that is still being asked for.
+export function StatusPending() {
   return (
-    <span className="inline-flex size-2 items-center justify-center">
-      <span
-        className={cn(
-          "size-2 rounded-full",
-          color[status],
-          status === "running" && "animate-blink",
-        )}
-      />
+    <span className="text-[0.8rem] text-muted-foreground">
+      <span aria-hidden>…</span>
+      <span className="sr-only">Checking</span>
     </span>
   );
 }

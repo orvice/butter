@@ -15,6 +15,7 @@ import {
 } from '@/api/telegram'
 import { TelegramReceiveMode } from '@/gen/agents/v1/telegram_pb'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { StatusBadge } from '@/components/butter/primitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -365,9 +366,7 @@ export function TelegramChannelDetail() {
                           <Badge variant='outline'>Outbound</Badge>
                         )}
                         {destination.verification?.verified && (
-                          <Badge className='bg-success-muted text-success-foreground'>
-                            Verified
-                          </Badge>
+                          <StatusBadge status='success' label='Verified' />
                         )}
                       </div>
                       <AddressLabel destination={destination} />

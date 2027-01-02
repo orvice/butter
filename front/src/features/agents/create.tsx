@@ -265,7 +265,7 @@ export function AgentCreate() {
                   <FormMessage />
                 </FormItem>
               )} />
-              <div className='flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-700 dark:text-amber-400'>
+              <div className='flex items-start gap-2 rounded-md border border-warning/40 bg-warning-muted p-3 text-xs leading-relaxed text-warning-foreground'>
                 <TriangleAlert className='mt-0.5 size-4 shrink-0' />
                 <span>
                   The Agent ID is <strong>immutable</strong> — once assigned it can never be changed or

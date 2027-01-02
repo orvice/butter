@@ -8,19 +8,12 @@ import type {
 import {
   Bot,
   ArchiveRestore,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  Fingerprint,
   ListTodo,
-  LoaderCircle,
-  MessageSquarePlus,
   MoreVertical,
   Pencil,
   Play,
   Plus,
   RefreshCw,
-  Search,
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -34,7 +27,6 @@ import {
 } from '@/api/agents'
 import { AGENT_TYPE_LABELS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -54,18 +46,29 @@ import {
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
 import {
-  AgentAvatar,
-  StatusBadge,
-  type RunStatus,
-} from '@/components/butter/primitives'
+  ListTools,
+  SearchField,
+  Segmented,
+  type SegmentOption,
+} from '@/components/butter/list-tools'
+import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { AgentAvatar, StatusBadge } from '@/components/butter/primitives'
+import { Rows } from '@/components/butter/rows'
 import { DeleteDialog } from '@/components/delete-dialog'
+import { EmptyState } from '@/components/empty-state'
 import { RequestError } from '@/components/request-error'
 import { agentIconUrl } from './icon-utils'
 
 type RuntimeState = 'running' | 'idle' | 'failed'
 type RuntimeFilter = 'all' | RuntimeState
+
+const FILTERS: readonly SegmentOption<RuntimeFilter>[] = [
+  { value: 'all', label: 'All' },
+  { value: 'running', label: 'Working' },
+  { value: 'idle', label: 'Idle' },
+  { value: 'failed', label: 'Failed' },
+]
 
 function runtimeStatusOf(rt?: AgentRuntimeStatus): RuntimeState {
   switch (rt?.state) {
@@ -78,72 +81,58 @@ function runtimeStatusOf(rt?: AgentRuntimeStatus): RuntimeState {
   }
 }
 
-const RUNTIME_TO_BADGE: Record<
-  RuntimeState,
-  { status: RunStatus; label: string }
-> = {
-  running: { status: 'running', label: 'Running' },
-  idle: { status: 'success', label: 'Available' },
-  failed: { status: 'failed', label: 'Failed' },
-}
-
 const ACTIVE_LIFECYCLES = new Set<AgentLifecycleStatus | undefined>([
   undefined,
   'AGENT_LIFECYCLE_STATUS_UNSPECIFIED',
   'AGENT_LIFECYCLE_STATUS_ACTIVE',
 ])
 
-const LIFECYCLE_BADGES: Record<
-  AgentLifecycleStatus,
-  { label: string; icon: typeof CircleCheck; className: string }
-> = {
-  AGENT_LIFECYCLE_STATUS_UNSPECIFIED: {
-    label: 'Legacy',
-    icon: CircleDashed,
-    className: 'border-border bg-muted text-muted-foreground',
-  },
-  AGENT_LIFECYCLE_STATUS_ACTIVE: {
-    label: 'Active',
-    icon: CircleCheck,
-    className:
-      'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  },
-  AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED: {
-    label: 'Migration required',
-    icon: CircleAlert,
-    className:
-      'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  },
-  AGENT_LIFECYCLE_STATUS_DELETING: {
-    label: 'Deleting',
-    icon: LoaderCircle,
-    className: 'border-border bg-muted text-muted-foreground',
-  },
-  AGENT_LIFECYCLE_STATUS_DELETED: {
-    label: 'Deleted',
-    icon: CircleDashed,
-    className: 'border-border bg-muted text-muted-foreground',
-  },
-}
-
 function isRunnable(agent: Agent): boolean {
   return ACTIVE_LIFECYCLES.has(agent.lifecycle_status)
 }
 
-function LifecycleBadge({ agent }: { agent: Agent }) {
-  const lifecycle =
-    agent.lifecycle_status ?? 'AGENT_LIFECYCLE_STATUS_UNSPECIFIED'
-  const config = LIFECYCLE_BADGES[lifecycle]
-  const Icon = config.icon
-  const isTransitioning = lifecycle === 'AGENT_LIFECYCLE_STATUS_DELETING'
-  return (
-    <Badge variant='outline' className={config.className}>
-      <Icon
-        className={cn('size-3', isTransitioning && 'motion-safe:animate-spin')}
-      />
-      {config.label}
-    </Badge>
-  )
+// AgentState is what an agent does, or what its last run came to. One that
+// cannot run says why instead.
+function AgentState({
+  agent,
+  runtime,
+}: {
+  agent: Agent
+  runtime?: AgentRuntimeStatus
+}) {
+  switch (agent.lifecycle_status) {
+    case 'AGENT_LIFECYCLE_STATUS_DELETED':
+      return <StatusBadge status='disabled' label='Deleted' />
+    case 'AGENT_LIFECYCLE_STATUS_DELETING':
+      return <StatusBadge status='running' label='Deleting' />
+    case 'AGENT_LIFECYCLE_STATUS_MIGRATION_REQUIRED':
+      return <StatusBadge status='waiting' label='Migration required' />
+  }
+  const lastRun = timeAgo(runtime?.last_run_at)
+  const inFlight = runtime?.in_flight ?? 0
+  switch (runtimeStatusOf(runtime)) {
+    case 'running':
+      return (
+        <StatusBadge
+          status='running'
+          label={inFlight > 1 ? `Working on ${inFlight} runs` : 'Working'}
+        />
+      )
+    case 'failed':
+      return (
+        <StatusBadge
+          status='failed'
+          label={lastRun ? `Failed ${lastRun}` : 'Failed'}
+        />
+      )
+    default:
+      return (
+        <StatusBadge
+          status='never'
+          label={lastRun ? `Ran ${lastRun}` : 'Not run yet'}
+        />
+      )
+  }
 }
 
 function timeAgo(ts?: string): string | null {
@@ -155,7 +144,7 @@ function timeAgo(ts?: string): string | null {
   return `${Math.floor(d / 86_400_000)}d ago`
 }
 
-function AgentCard({
+function AgentRow({
   agent,
   runtime,
   onDelete,
@@ -171,147 +160,115 @@ function AgentCard({
   restoring: boolean
 }) {
   const navigate = useNavigate()
-  const status = runtimeStatusOf(runtime)
-  const badge = RUNTIME_TO_BADGE[status]
-  const lastRun = timeAgo(runtime?.last_run_at)
   const runnable = isRunnable(agent)
   const deleted = agent.lifecycle_status === 'AGENT_LIFECYCLE_STATUS_DELETED'
+  // The protocols that API tokens may run the agent over.
+  const access = [
+    agent.enable_a2a ? ['A2A'] : [],
+    agent.enable_openai_api ? ['OpenAI API'] : [],
+    agent.enable_agui ? ['AG-UI'] : [],
+  ].flat()
 
   return (
-    <div className='group relative flex flex-col rounded-lg border border-transparent bg-card p-4 shadow-card transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-ring/40 hover:shadow-card-hover'>
-      <div className='flex items-start gap-3'>
-        <AgentAvatar
-          name={agent.name}
-          iconUrl={agentIconUrl(agent)}
-          size='lg'
-        />
-        <div className='min-w-0 flex-1'>
-          <h3 className='truncate text-sm font-semibold'>{agent.name}</h3>
-          <p className='mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground'>
+    <li>
+      <div className='group grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40 lg:grid-cols-[2rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,11rem)_auto]'>
+        <AgentAvatar name={agent.name} iconUrl={agentIconUrl(agent)} />
+        <div className='min-w-0'>
+          <h3 className='truncate text-sm font-medium'>{agent.name}</h3>
+          <p className='truncate text-[0.8rem] text-muted-foreground'>
             {agent.description || 'No description.'}
           </p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className='rounded-md p-1.5 text-muted-foreground hover:bg-muted'
-            aria-label={`Open actions for ${agent.name}`}
-          >
-            <MoreVertical className='size-4' />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' sideOffset={6}>
-            {runnable && (
-              <>
-                <DropdownMenuItem
-                  onClick={() =>
-                    navigate({
-                      to: '/agents/$name/edit',
-                      params: { name: agent.agent_id ?? '' },
-                    })
-                  }
-                >
-                  <Pencil /> Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onRun}>
-                  <Play /> Run once
-                </DropdownMenuItem>
-              </>
-            )}
-            {deleted && (
-              <DropdownMenuItem disabled={restoring} onClick={onRestore}>
-                <ArchiveRestore /> Restore agent
-              </DropdownMenuItem>
-            )}
-            {!runnable && (
-              <DropdownMenuItem asChild>
-                <Link to='/operations'>
-                  <ListTodo /> View operations
-                </Link>
-              </DropdownMenuItem>
-            )}
-            {runnable && <DropdownMenuSeparator />}
-            {runnable && (
-              <DropdownMenuItem variant='destructive' onClick={onDelete}>
-                <Trash2 /> Delete
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      <div className='mt-3 flex items-center gap-2 text-xs'>
-        <LifecycleBadge agent={agent} />
-        {runnable && <StatusBadge status={badge.status} label={badge.label} />}
-        {runnable && (runtime?.in_flight ?? 0) > 0 && (
-          <span className='text-muted-foreground'>
-            ×{runtime!.in_flight} in flight
-          </span>
-        )}
-      </div>
-
-      <div className='mt-3 flex flex-wrap gap-1'>
-        <span className='rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[0.7rem] text-muted-foreground'>
-          {AGENT_TYPE_LABELS[agent.type ?? 'AGENT_TYPE_UNSPECIFIED']}
-        </span>
-        <span className='inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[0.7rem] text-muted-foreground'>
-          <Fingerprint className='size-3' />
-          {agent.agent_id}
-        </span>
-        {agent.enable_a2a && (
-          <span className='rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[0.7rem] text-muted-foreground'>
-            A2A
-          </span>
-        )}
-        {agent.enable_openai_api && (
-          <span className='rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[0.7rem] text-muted-foreground'>
-            OpenAI API
-          </span>
-        )}
-        {agent.enable_agui && (
-          <span
-            className='rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[0.7rem] text-muted-foreground'
-            title='Programmatic AG-UI access: API tokens can run this agent on the AG-UI endpoint'
-          >
-            AG-UI
-          </span>
-        )}
-      </div>
-
-      <div className='mt-3 flex items-center justify-between border-t border-border pt-3'>
-        <span className='text-xs text-muted-foreground'>
-          {runnable
-            ? lastRun
-              ? `Last run ${lastRun}`
-              : 'Not run yet'
-            : deleted
-              ? 'Content and Agent ID retained'
-              : 'Open operations for details'}
-        </span>
-        {runnable ? (
-          <Button size='sm' asChild>
-            <Link
-              to='/chat'
-              search={{ agent: agent.agent_id }}
+        <div className='min-w-0 text-xs text-muted-foreground max-lg:hidden'>
+          <p className='flex gap-2.5 truncate'>
+            <span>
+              {AGENT_TYPE_LABELS[agent.type ?? 'AGENT_TYPE_UNSPECIFIED']}
+            </span>
+            {access.map((name) => (
+              <span
+                key={name}
+                title={`API tokens can run this agent over ${name}`}
+              >
+                {name}
+              </span>
+            ))}
+          </p>
+          <p className='mt-0.5 truncate font-mono'>{agent.agent_id}</p>
+        </div>
+        <div className='max-lg:order-last max-lg:col-start-2'>
+          <AgentState agent={agent} runtime={runtime} />
+        </div>
+        <div className='flex items-center justify-end gap-1'>
+          {runnable ? (
+            <Button
+              size='sm'
+              variant='secondary'
+              // With a mouse it shows in the row that is pointed at.
+              className='transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-fine:lg:opacity-0'
+              asChild
             >
-              <MessageSquarePlus />
-              Start chat
-            </Link>
-          </Button>
-        ) : deleted ? (
-          <Button size='sm' disabled={restoring} onClick={onRestore}>
-            <ArchiveRestore
-              className={cn('size-4', restoring && 'motion-safe:animate-spin')}
-            />
-            {restoring ? 'Restoring...' : 'Restore agent'}
-          </Button>
-        ) : (
-          <Button size='sm' variant='outline' asChild>
-            <Link to='/operations'>
-              <ListTodo /> View operations
-            </Link>
-          </Button>
-        )}
+              <Link to='/chat' search={{ agent: agent.agent_id }}>
+                Start chat
+              </Link>
+            </Button>
+          ) : deleted ? (
+            <Button
+              size='sm'
+              variant='secondary'
+              disabled={restoring}
+              onClick={onRestore}
+            >
+              {restoring ? 'Restoring...' : 'Restore agent'}
+            </Button>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className='inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+              aria-label={`Open actions for ${agent.name}`}
+            >
+              <MoreVertical className='size-4' />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' sideOffset={6}>
+              {runnable && (
+                <>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      navigate({
+                        to: '/agents/$name/edit',
+                        params: { name: agent.agent_id ?? '' },
+                      })
+                    }
+                  >
+                    <Pencil /> Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onRun}>
+                    <Play /> Run once
+                  </DropdownMenuItem>
+                </>
+              )}
+              {deleted && (
+                <DropdownMenuItem disabled={restoring} onClick={onRestore}>
+                  <ArchiveRestore /> Restore agent
+                </DropdownMenuItem>
+              )}
+              {!runnable && (
+                <DropdownMenuItem asChild>
+                  <Link to='/operations'>
+                    <ListTodo /> View operations
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {runnable && <DropdownMenuSeparator />}
+              {runnable && (
+                <DropdownMenuItem variant='destructive' onClick={onDelete}>
+                  <Trash2 /> Delete
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
-    </div>
+    </li>
   )
 }
 
@@ -362,13 +319,6 @@ export function AgentList() {
     [agents, query, filter, runtimeMap]
   )
 
-  const filters: { key: RuntimeFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'running', label: 'Running' },
-    { key: 'idle', label: 'Idle' },
-    { key: 'failed', label: 'Failed' },
-  ]
-
   return (
     <Page>
       <PageHeader
@@ -405,67 +355,49 @@ export function AgentList() {
       />
       <PageScroll>
         {isLoading ? (
-          <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+          <div className='space-y-2'>
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className='h-48' />
+              <Skeleton key={i} className='h-14 rounded-xl' />
             ))}
           </div>
         ) : agents.length === 0 ? (
-          <div className='mx-auto max-w-md rounded-lg border border-dashed border-border bg-card/40 px-6 py-14 text-center'>
-            <div className='mx-auto flex size-11 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
-              <Bot className='size-5' />
-            </div>
-            <h2 className='mt-4 text-base font-semibold'>No agents yet</h2>
-            <p className='mx-auto mt-1 max-w-xs text-sm text-pretty text-muted-foreground'>
-              Agents are configurable assistants with their own model, tools,
-              and instructions. Create one to start chatting and automating.
-            </p>
-            <Button className='mt-5' asChild>
-              <Link to='/agents/create'>
-                <Plus />
-                Create your first Agent
-              </Link>
-            </Button>
-          </div>
+          <EmptyState
+            icon={<Bot />}
+            title='No agents yet'
+            description='Agents are configurable assistants with their own model, tools, and instructions. Create one to start chatting and automating.'
+            action={
+              <Button asChild>
+                <Link to='/agents/create'>
+                  <Plus />
+                  Create your first Agent
+                </Link>
+              </Button>
+            }
+          />
         ) : (
           <>
-            <div className='mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-              <div className='relative w-full sm:max-w-xs'>
-                <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder='Search agents'
-                  className='w-full rounded-md border border-border bg-card py-2 pr-3 pl-9 text-sm outline-none focus:border-ring'
-                />
-              </div>
-              <div className='flex flex-wrap items-center gap-1 rounded-md border border-border bg-card p-0.5'>
-                {filters.map((f) => (
-                  <button
-                    key={f.key}
-                    type='button'
-                    onClick={() => setFilter(f.key)}
-                    className={cn(
-                      'rounded px-2.5 py-1 text-xs font-medium transition-colors',
-                      filter === f.key
-                        ? 'bg-secondary text-secondary-foreground'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <ListTools>
+              <SearchField
+                value={query}
+                onValueChange={setQuery}
+                placeholder='Search agents'
+              />
+              <Segmented
+                label='State'
+                options={FILTERS}
+                value={filter}
+                onValueChange={setFilter}
+              />
+            </ListTools>
 
             {filtered.length === 0 ? (
               <p className='py-16 text-center text-sm text-muted-foreground'>
                 No agents match your filters.
               </p>
             ) : (
-              <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+              <Rows label='Agents'>
                 {filtered.map((a) => (
-                  <AgentCard
+                  <AgentRow
                     key={a.agent_id}
                     agent={a}
                     runtime={runtimeMap.get(a.agent_id ?? '')}
@@ -488,7 +420,7 @@ export function AgentList() {
                     }
                   />
                 ))}
-              </div>
+              </Rows>
             )}
           </>
         )}
@@ -498,7 +430,7 @@ export function AgentList() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title='Delete agent'
-        description={`Delete "${deleteTarget?.name}"? The agent will stop running, but its Agent ID and repository content will be retained for restoration.`}
+        description={`Delete "${deleteTarget?.name}"? The agent will stop running, but its Agent ID and configuration are kept, so that it can be restored.`}
         loading={deleteMutation.isPending}
         confirmLabel='Delete agent'
         onConfirm={() => {

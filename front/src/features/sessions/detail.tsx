@@ -68,7 +68,7 @@ function EventContent({ event }: { event: FullParsedEvent }) {
       ))}
       {event.functionCalls.map((call, i) => (
         <div key={i}>
-          <div className='mb-1 text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground'>
+          <div className='mb-1 text-xs text-muted-foreground'>
             Tool Call: {call.name}
           </div>
           <pre className='overflow-auto rounded bg-muted p-3 text-xs'>
@@ -78,7 +78,7 @@ function EventContent({ event }: { event: FullParsedEvent }) {
       ))}
       {event.functionResponses.map((resp, i) => (
         <div key={i}>
-          <div className='mb-1 text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground'>
+          <div className='mb-1 text-xs text-muted-foreground'>
             Tool Response: {resp.name}
           </div>
           <pre className='overflow-auto rounded bg-muted p-3 text-xs'>

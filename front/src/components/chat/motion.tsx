@@ -27,11 +27,13 @@ export function MorphText({
   )
 }
 
-export type SignalState = 'idle' | 'running' | 'waiting' | 'failed' | 'done'
+export type SignalState =
+  'idle' | 'running' | 'waiting' | 'failed' | 'done' | 'off'
 
 // Signal is the mark for what an agent does: nothing, working, or waiting for
-// an answer, and for how a run ended. It is decoration; the text next to it
-// says the same.
+// an answer, and for how a run ended. In a list, where the accent asks for a
+// person, nothing to say is off. It is decoration; the text next to it says
+// the same.
 export function Signal({
   state,
   className,

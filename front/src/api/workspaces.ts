@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { WorkspaceService, type Workspace, type WorkspaceMember } from "@/gen/agents/v1/workspace_pb";
 import { makeClient } from "./transport";
 
@@ -89,8 +89,9 @@ async function removeWorkspaceMemberRequest(input: RemoveWorkspaceMemberInput): 
   });
 }
 
-export function useWorkspaceMembers(workspaceId: string) {
+export function useWorkspaceMembers(workspaceId: string, meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: ["workspace-members", workspaceId],
     queryFn: () => listWorkspaceMembersRequest(workspaceId),
     enabled: !!workspaceId,

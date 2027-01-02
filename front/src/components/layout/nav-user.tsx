@@ -96,7 +96,7 @@ export function NavUser({ user }: NavUserProps) {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to='/manage' search={{ tab: 'preferences' }}>
+                  <Link to='/settings'>
                     <BadgeCheck />
                     Preferences
                   </Link>

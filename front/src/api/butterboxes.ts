@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   ButterBoxService,
   type ButterBox,
@@ -12,8 +12,9 @@ const client = makeClient(ButterBoxService)
 
 const BOXES_KEY = ['butterboxes'] as const
 
-export function useButterBoxes() {
+export function useButterBoxes(meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: BOXES_KEY,
     queryFn: async (): Promise<ButterBox[]> => {
       const res = await client.listButterBoxes({})

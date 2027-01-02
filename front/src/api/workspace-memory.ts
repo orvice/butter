@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from '@tanstack/react-query'
 import {
   WorkspaceMemoryConfigService,
   WorkspaceMemoryScope,
@@ -19,8 +19,9 @@ const MEMORY_CONFIG_KEY = ['workspace-memory-config'] as const
  * The workspace's mem0 connection (ADR-0013). Resolves to `null` when the
  * workspace has none — memory-enabled agents then run without memory.
  */
-export function useWorkspaceMemoryConfig() {
+export function useWorkspaceMemoryConfig(meta?: QueryMeta) {
   return useQuery({
+    meta,
     queryKey: MEMORY_CONFIG_KEY,
     queryFn: async (): Promise<WorkspaceMemoryConfig | null> => {
       const res = await client.getWorkspaceMemoryConfig({})

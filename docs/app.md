@@ -291,7 +291,7 @@ Telegram 由 **Telegram Channel**（一个 Bot 传输通道）和 **Telegram Des
 
 **建立流程**
 
-1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」填写
+1. 全局管理员在「Manage → Administration → Public endpoints」填写
    Public base URL（见 §11；Telegram 必须 https，也可以在 Telegram 卡片单独填一个）。每个 Channel 的回调地址由它和不可变的 Channel ID 派生。
 2. Workspace owner 提交 Bot Token 创建 Channel。Token 先经 `getMe` 校验才落库，
    Bot 身份从此**钉死**；轮换只接受同一个 Bot 的新 Token。Token 加密存储、只写不
@@ -339,7 +339,7 @@ app，固定路由到一个 Agent——它在 Linear 里的 app 用户就是这�
 
 **建立流程**
 
-1. 全局管理员在「Manage → Workspace → Administration → Public endpoints」填写
+1. 全局管理员在「Manage → Administration → Public endpoints」填写
    Public base URL（见 §11；也可以在 Linear 卡片单独填一个；本地开发可用 http://localhost）。每个 App 的 callback / webhook 地址由它和不可变的 App ID 派生。
 2. 在 Linear（Settings → API → OAuth applications）建 OAuth app，勾选 Agent session
    events。
@@ -414,7 +414,7 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
 
 **配置分两层：**
 
-- **Workspace Memory Config**：每个 workspace 最多一份，在 dashboard 的 **Manage → Workspace → Memory**（`/memory`）配置。
+- **Workspace Memory Config**：每个 workspace 最多一份，在 dashboard 的 **Manage → Memory**（`/memory`）配置。
   - 内容包括 mem0 服务端地址、启用开关和一个只写的 API key。API key 用数据库主密钥加密，任何接口都读不回来。
   - 成员可读；owner、admin 和全局管理员可以修改。
   - 保存一份启用的配置时会先探测一次：key 被拒绝就不保存；连不上时照样保存，同时给出警告。页面上也可以随时点"测试连接"。
@@ -498,11 +498,11 @@ Agent 可以跨会话记住事实、偏好和决定。行为参照 mem0 官方 C
     allow: ["10.1.0.0/16", "192.168.1.5", "mem0.internal", "*.svc.cluster.local"]
   ```
   检查发生在每次建立连接时，所以域名解析变化、重定向、Agent Card 或 OAuth 元数据里给出的地址同样受限。部署在使用 fake-IP 的透明代理（如 Clash）之后时，所有域名都会解析成内网段，需要放行该网段（通常是 `198.18.0.0/15`）。
-- **登录设置**（ADR-0025）：全局管理员在「Manage → Workspace → Administration → Sign-in」（`/admin/sign-in`）设置谁可以通过 OAuth 注册、一次登录的有效时长，以及 GitHub / Google 登录。
+- **登录设置**（ADR-0025）：全局管理员在「Manage → Administration → Sign-in」（`/admin/sign-in`）设置谁可以通过 OAuth 注册、一次登录的有效时长，以及 GitHub / Google 登录。
   - 每一项都是先看这里设置的值，没有设置才用 YAML 的 `auth.oauth_signup_emails` / `auth.session_ttl` / `auth.oauth_providers`；页面会显示 YAML 里的值，并可随时退回。名单设为空表示谁都不能注册，与“没有设置”不同。
   - 修改从下一次登录起在所有 Pod 生效，不用重启。已登录的人保留原来的有效期。
   - 一个登录方式一旦在这里保存，就整体替代 YAML 里的同名配置，关闭时也不会退回 YAML。client secret 加密保存，只写不读；只改其他字段时可以留空，换 client ID 时必须重新填写。
-- **公网地址**（ADR-0025）：全局管理员在「Manage → Workspace → Administration → Public endpoints」（`/admin/endpoints`）设置 Public base URL 和 Dashboard base URL（https、不带路径；本地开发可用 http://localhost）。
+- **公网地址**（ADR-0025）：全局管理员在「Manage → Administration → Public endpoints」（`/admin/endpoints`）设置 Public base URL 和 Dashboard base URL（https、不带路径；本地开发可用 http://localhost）。
   - Telegram、Linear、Plane 的回调，MCP Server 的 OAuth 回调都用 Public base URL；跳回 Dashboard 的链接用 Dashboard base URL。
   - 每个用途依次看：平台自己单独填的地址（只有 Telegram、Linear、Plane 有）、这里的统一地址、YAML（`mcp_oauth.callback_base_url`、`mcp_oauth.dashboard_base_url`）。页面列出每个用途现在用的地址和来源。
   - 升级后不设置就和原来一样。设置后不用重启，所有 Pod 从下一次使用起生效。

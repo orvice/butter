@@ -49,10 +49,10 @@ import {
 
 function ConditionIcon({ level }: { level: LinearAppCondition['level'] }) {
   if (level === 'enabled') {
-    return <CircleCheck className='mt-0.5 size-4 text-emerald-600' />
+    return <CircleCheck className='mt-0.5 size-4 text-success-foreground' />
   }
   if (level === 'inbound-disabled') {
-    return <CircleAlert className='mt-0.5 size-4 text-amber-600' />
+    return <CircleAlert className='mt-0.5 size-4 text-warning-foreground' />
   }
   return <CircleAlert className='mt-0.5 size-4 text-destructive' />
 }
@@ -78,7 +78,7 @@ function RecordRow({ diagnosis }: { diagnosis: RecordDiagnosis }) {
     diagnosis.tone === 'failed' || diagnosis.tone === 'uncertain'
       ? 'text-destructive'
       : diagnosis.tone === 'success'
-        ? 'text-emerald-700'
+        ? 'text-success-foreground'
         : 'text-muted-foreground'
   return (
     <li className='space-y-1 border-l-2 border-muted pl-3'>
@@ -142,7 +142,7 @@ function InstallationDiagnostic({
       )}
       {installation.scopes.length > 0 &&
         !installation.scopes.includes('read') && (
-          <p className='text-xs text-amber-700'>
+          <p className='text-xs text-warning-foreground'>
             This installation does not include Linear&apos;s read scope. The
             evidence here only reflects what Butter recorded; some Linear data
             cannot be read.
@@ -164,7 +164,7 @@ function InstallationDiagnostic({
           </p>
         ) : success ? (
           <div className='space-y-1' data-testid='linear-recent-success'>
-            <div className='flex items-center gap-2 font-medium text-emerald-700'>
+            <div className='flex items-center gap-2 font-medium text-success-foreground'>
               <CircleCheck className='size-4' />
               Recent successful run
             </div>
@@ -360,7 +360,7 @@ export function LinearDiagnosticsCard({
               .
             </div>
             {window.capped && (
-              <p className='text-amber-700'>
+              <p className='text-warning-foreground'>
                 The read window is full ({EVIDENCE_WINDOW_SIZE} records), so
                 older records are outside this evidence. A lack of success here
                 may only mean the evidence is out of range.
@@ -446,7 +446,7 @@ export function LinearRecordDiagnosis({
     diagnosis.tone === 'failed' || diagnosis.tone === 'uncertain'
       ? 'text-destructive'
       : diagnosis.tone === 'success'
-        ? 'text-emerald-700'
+        ? 'text-success-foreground'
         : ''
   return (
     <div

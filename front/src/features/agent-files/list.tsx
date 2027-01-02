@@ -337,7 +337,7 @@ export function AgentFilesPage() {
 
                 {searchQuery.trim() ? (
                   <div className="rounded-md border bg-muted/30 p-3">
-                    <div className="mb-2 text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground">
+                    <div className="mb-2 text-xs text-muted-foreground">
                       Search Results
                     </div>
                     {searchResults.length === 0 ? (

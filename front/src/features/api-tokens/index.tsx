@@ -11,6 +11,7 @@ import { BASE_URL } from "@/api/transport";
 import { useCanManageWorkspace } from "@/hooks/use-workspace-role";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { Page, PageHeader, PageScroll } from "@/components/butter/page-parts";
+import { StatusBadge } from "@/components/butter/primitives";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -161,9 +162,9 @@ export function APITokens() {
       header: "Status",
       cell: (t) =>
         t.revoked ? (
-          <Badge className="bg-danger-muted text-danger-foreground">Revoked</Badge>
+          <StatusBadge status="disabled" label="Revoked" />
         ) : (
-          <Badge className="bg-success-muted text-success-foreground">Active</Badge>
+          <StatusBadge status="success" label="Active" />
         ),
     },
     {

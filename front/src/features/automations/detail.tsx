@@ -159,7 +159,7 @@ function RunPanel({ run, defaultOpen = false }: { run: AutomationRun; defaultOpe
         onClick={() => setOpen((v) => !v)}
         className='flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-muted/40'
       >
-        <span className='text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground'>
+        <span className='text-xs text-muted-foreground'>
           Steps
         </span>
         <ChevronDown

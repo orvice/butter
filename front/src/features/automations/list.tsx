@@ -11,7 +11,9 @@ import {
   useUpdateAutomation,
 } from '@/api/automations'
 import { DeleteDialog } from '@/components/delete-dialog'
+import { ListTools, SearchField, Segmented } from '@/components/butter/list-tools'
 import { Page, PageHeader, PageScroll } from '@/components/butter/page-parts'
+import { EmptyState } from '@/components/empty-state'
 import { AgentAvatar, StatusBadge, type RunStatus } from '@/components/butter/primitives'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -46,7 +48,6 @@ import {
   Webhook,
   Workflow,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { automationRunStatus } from './run-status'
 import { describeTrigger, isSimpleJob } from './simple-job'
 
@@ -163,7 +164,7 @@ function AutomationRow({
       </div>
 
       <div className='min-w-0'>
-        <div className='mb-1 text-[0.68rem] font-medium uppercase text-muted-foreground xl:hidden'>
+        <div className='mb-1 text-xs text-muted-foreground xl:hidden'>
           Schedule
         </div>
         <div className='flex min-w-0 items-center gap-1.5 text-xs text-foreground'>
@@ -173,7 +174,7 @@ function AutomationRow({
       </div>
 
       <div className='min-w-0'>
-        <div className='mb-1 text-[0.68rem] font-medium uppercase text-muted-foreground xl:hidden'>
+        <div className='mb-1 text-xs text-muted-foreground xl:hidden'>
           Delivery
         </div>
         <div className='flex min-w-0 items-center gap-1.5 text-xs'>
@@ -183,14 +184,14 @@ function AutomationRow({
       </div>
 
       <div className='min-w-0'>
-        <div className='mb-1 text-[0.68rem] font-medium uppercase text-muted-foreground xl:hidden'>
+        <div className='mb-1 text-xs text-muted-foreground xl:hidden'>
           Last run
         </div>
         <div className='truncate text-xs text-muted-foreground'>{lastRunAgo ?? 'Not run'}</div>
       </div>
 
       <div className='min-w-0'>
-        <div className='mb-1 text-[0.68rem] font-medium uppercase text-muted-foreground xl:hidden'>
+        <div className='mb-1 text-xs text-muted-foreground xl:hidden'>
           Status
         </div>
         <StatusBadge status={status} className='max-w-full' />
@@ -357,8 +358,8 @@ export function AutomationListPage() {
       />
       <PageScroll className='max-w-6xl'>
         {isLoading ? (
-          <div className='overflow-hidden rounded-lg border border-border bg-card'>
-            <div className='hidden grid-cols-[minmax(190px,1.5fr)_minmax(100px,.72fr)_minmax(110px,.75fr)_90px_125px_190px] gap-4 border-b border-border bg-muted/35 px-5 py-2.5 xl:grid'>
+          <div className='overflow-hidden rounded-xl border bg-card'>
+            <div className='hidden grid-cols-[minmax(190px,1.5fr)_minmax(100px,.72fr)_minmax(110px,.75fr)_90px_125px_190px] gap-4 border-b px-5 py-2.5 xl:grid'>
               {Array.from({ length: 6 }).map((_, index) => (
                 <Skeleton key={index} className='h-3 w-16' />
               ))}
@@ -382,63 +383,41 @@ export function AutomationListPage() {
             ))}
           </div>
         ) : jobs.length === 0 ? (
-          <div className='mx-auto max-w-md rounded-lg border border-dashed border-border bg-card/40 px-6 py-14 text-center'>
-            <div className='mx-auto flex size-11 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
-              <Workflow className='size-5' />
-            </div>
-            <h2 className='mt-4 text-base font-semibold'>No automations yet</h2>
-            <p className='mx-auto mt-1 max-w-xs text-sm text-muted-foreground text-pretty'>
-              Automations run an agent on a schedule, or run several steps, and
-              deliver the result to a webhook, Telegram destination, or notify group.
-            </p>
-            <Button className='mt-5' asChild>
-              <Link to='/automations/create'>
-                <Plus />
-                Create your first Automation
-              </Link>
-            </Button>
-          </div>
+          <EmptyState
+            icon={<Workflow />}
+            title='No automations yet'
+            description='Automations run an agent on a schedule, or run several steps, and deliver the result to a webhook, Telegram destination, or notify group.'
+            action={
+              <Button asChild>
+                <Link to='/automations/create'>
+                  <Plus />
+                  Create your first Automation
+                </Link>
+              </Button>
+            }
+          />
         ) : (
           <>
-            <div className='mb-4 flex flex-col gap-2 rounded-lg border border-border bg-card p-2 lg:flex-row lg:items-center'>
-              <div className='relative w-full lg:max-w-[17rem] lg:shrink-0'>
-                <Search className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder='Search automations'
-                  className='h-9 w-full rounded-md border border-transparent bg-muted/55 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:bg-background'
-                />
-              </div>
-              <div className='flex flex-wrap items-center gap-1 lg:min-w-0'>
-                {filters.map((f) => (
-                  <button
-                    key={f.key}
-                    type='button'
-                    onClick={() => setFilter(f.key)}
-                    className={cn(
-                      'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
-                      filter === f.key
-                        ? 'bg-secondary text-secondary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                    )}
-                  >
-                    <span>{f.label}</span>
-                    <span
-                      className={cn(
-                        'tabular-nums text-[0.68rem]',
-                        filter === f.key ? 'text-secondary-foreground/70' : 'text-muted-foreground/70',
-                      )}
-                    >
-                      {statusCounts[f.key]}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <ListTools>
+              <SearchField
+                value={query}
+                onValueChange={setQuery}
+                placeholder='Search automations'
+              />
+              <Segmented
+                label='State'
+                options={filters.map((f) => ({
+                  value: f.key,
+                  label: f.label,
+                  count: statusCounts[f.key],
+                }))}
+                value={filter}
+                onValueChange={setFilter}
+              />
+            </ListTools>
 
-            <div className='overflow-hidden rounded-lg border border-border bg-card'>
-              <div className='hidden grid-cols-[minmax(190px,1.5fr)_minmax(100px,.72fr)_minmax(110px,.75fr)_90px_125px_190px] gap-4 border-b border-border bg-muted/35 px-5 py-2.5 text-[0.68rem] font-medium uppercase text-muted-foreground xl:grid'>
+            <div className='overflow-hidden rounded-xl border bg-card'>
+              <div className='hidden grid-cols-[minmax(190px,1.5fr)_minmax(100px,.72fr)_minmax(110px,.75fr)_90px_125px_190px] gap-4 border-b px-5 py-2.5 text-xs text-muted-foreground xl:grid'>
                 <span>Automation</span>
                 <span>Schedule</span>
                 <span>Delivery</span>

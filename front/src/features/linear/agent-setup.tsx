@@ -109,13 +109,13 @@ export function LinearAgentSetup() {
                 <button
                   key={label}
                   type='button'
-                  className={`rounded-md border p-3 text-left text-sm ${number === step ? 'border-primary bg-primary/5' : number < step ? 'border-emerald-500/40' : 'text-muted-foreground'}`}
+                  className={`rounded-md border p-3 text-left text-sm ${number === step ? 'border-primary bg-primary/5' : number < step ? 'border-success/40' : 'text-muted-foreground'}`}
                   onClick={() => number <= step && go(number, search.app)}
                   disabled={number > step}
                 >
                   <span className='flex items-center gap-2 font-medium'>
                     {number < step ? (
-                      <Check className='size-4 text-emerald-600' />
+                      <Check className='size-4 text-success-foreground' />
                     ) : (
                       <span className='flex size-4 items-center justify-center rounded-full border text-[10px]'>
                         {number}
@@ -304,7 +304,7 @@ function Prerequisite({ ok, text }: { ok: boolean; text: string }) {
   return (
     <div className='flex items-start gap-2 text-sm'>
       {ok ? (
-        <Check className='mt-0.5 size-4 text-emerald-600' />
+        <Check className='mt-0.5 size-4 text-success-foreground' />
       ) : (
         <CircleAlert className='mt-0.5 size-4 text-destructive' />
       )}

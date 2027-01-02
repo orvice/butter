@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import {
   BarkNotifyTargetSchema,
@@ -166,8 +166,8 @@ async function deleteNotifyGroup(name: string): Promise<void> {
   await client.deleteNotifyGroup({ name });
 }
 
-export function useNotifyGroups() {
-  return useQuery({ queryKey: ["notify-groups"], queryFn: listNotifyGroups });
+export function useNotifyGroups(meta?: QueryMeta) {
+  return useQuery({ meta, queryKey: ["notify-groups"], queryFn: listNotifyGroups });
 }
 
 export function useNotifyGroup(name: string) {

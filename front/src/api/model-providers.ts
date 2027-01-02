@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryMeta } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import { ModelProviderService } from "@/gen/agents/v1/agent_service_pb";
 import {
@@ -70,8 +70,8 @@ async function deleteModelProvider(name: string): Promise<void> {
   await client.deleteModelProvider({ name });
 }
 
-export function useModelProviders() {
-  return useQuery({ queryKey: ["model-providers"], queryFn: listModelProviders });
+export function useModelProviders(meta?: QueryMeta) {
+  return useQuery({ meta, queryKey: ["model-providers"], queryFn: listModelProviders });
 }
 
 export function useModelProvider(name: string) {

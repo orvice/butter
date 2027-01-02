@@ -1,7 +1,6 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
+import { PreferencesPage } from '@/features/preferences'
 
 export const Route = createFileRoute('/_authenticated/settings/')({
-  beforeLoad: () => {
-    throw redirect({ to: '/settings/appearance', replace: true })
-  },
+  component: PreferencesPage,
 })
