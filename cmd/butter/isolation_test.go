@@ -449,7 +449,7 @@ var openRoutes = map[string]string{
 	"GET /ping":                "says that the server is up",
 	"GET /status":              "says which database is in use, and tells only global admins more",
 	"POST /api/uploads/avatar": "of the caller",
-	"POST /api/uploads/avatar/:owner_kind/:owner_id":           "always stores a new file, which nothing refers to yet",
+	"POST /api/uploads/avatar/:owner_kind/:owner_id":           "stores a new file, and has only those deleted that the caller's own workspace does not show; see TestAvatarsAreBounded",
 	"POST /api/uploads/static":                                 "only for global admins",
 	"GET /api/mcp/oauth/callback":                              "takes the state of the flow a member began",
 	"ANY /api/workspaces/:workspace_id/mcp-gateway/:server_id": "takes only keys made for that workspace, with which TestMCPGateway tries others",
@@ -638,6 +638,7 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 		t.Fatalf("the chat with an image did not finish: %s", got)
 	}
 	p.ids["image thread"] = "image-of-alice"
+	p.mustAvatar(t, "/agent/the-agent")
 	p.ids["memory"] = "memory-of-alice"
 	create("WorkspaceMemoryConfigService/PutWorkspaceMemoryConfig")
 	p.ids["linear"] = at(t, create("LinearAppService/CreateLinearApp"), "app", "id")
@@ -789,6 +790,7 @@ func newScene(t *testing.T) *scene {
 		"outbound":  object{"allow": []string{"127.0.0.1"}},
 		"git":       object{"encryption_key": "0123456789abcdef0123456789abcdef", "reconcile_interval": "24h"},
 		"mcp_oauth": object{"encryption_key": "0123456789abcdef0123456789abcdef"},
+		"static":    object{"s3_bucket": "main", "key_prefix": "static"},
 	})
 	admin := launch(t, cfg)
 	admin.ready(t)

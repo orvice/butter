@@ -25,6 +25,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/automation"
 	"go.orx.me/apps/butter/internal/ent/automationrun"
 	"go.orx.me/apps/butter/internal/ent/automationsteprun"
+	"go.orx.me/apps/butter/internal/ent/avatar"
 	"go.orx.me/apps/butter/internal/ent/barkdestination"
 	"go.orx.me/apps/butter/internal/ent/butterbox"
 	"go.orx.me/apps/butter/internal/ent/configresource"
@@ -100,6 +101,8 @@ type Client struct {
 	AutomationRun *AutomationRunClient
 	// AutomationStepRun is the client for interacting with the AutomationStepRun builders.
 	AutomationStepRun *AutomationStepRunClient
+	// Avatar is the client for interacting with the Avatar builders.
+	Avatar *AvatarClient
 	// BarkDestination is the client for interacting with the BarkDestination builders.
 	BarkDestination *BarkDestinationClient
 	// ButterBox is the client for interacting with the ButterBox builders.
@@ -213,6 +216,7 @@ func (c *Client) init() {
 	c.Automation = NewAutomationClient(c.config)
 	c.AutomationRun = NewAutomationRunClient(c.config)
 	c.AutomationStepRun = NewAutomationStepRunClient(c.config)
+	c.Avatar = NewAvatarClient(c.config)
 	c.BarkDestination = NewBarkDestinationClient(c.config)
 	c.ButterBox = NewButterBoxClient(c.config)
 	c.ConfigResource = NewConfigResourceClient(c.config)
@@ -361,6 +365,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Automation:               NewAutomationClient(cfg),
 		AutomationRun:            NewAutomationRunClient(cfg),
 		AutomationStepRun:        NewAutomationStepRunClient(cfg),
+		Avatar:                   NewAvatarClient(cfg),
 		BarkDestination:          NewBarkDestinationClient(cfg),
 		ButterBox:                NewButterBoxClient(cfg),
 		ConfigResource:           NewConfigResourceClient(cfg),
@@ -436,6 +441,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Automation:               NewAutomationClient(cfg),
 		AutomationRun:            NewAutomationRunClient(cfg),
 		AutomationStepRun:        NewAutomationStepRunClient(cfg),
+		Avatar:                   NewAvatarClient(cfg),
 		BarkDestination:          NewBarkDestinationClient(cfg),
 		ButterBox:                NewButterBoxClient(cfg),
 		ConfigResource:           NewConfigResourceClient(cfg),
@@ -513,18 +519,19 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
 		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
-		c.AutomationStepRun, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.LinearProcessingRecord, c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey,
-		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
-		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
-		c.PlatformSetting, c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile,
-		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
-		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
-		c.TelegramProcessingRecord, c.User, c.WorkStationAccount, c.WorkStationBudget,
-		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
-		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.AutomationStepRun, c.Avatar, c.BarkDestination, c.ButterBox,
+		c.ConfigResource, c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp,
+		c.LinearInstallation, c.LinearProcessingRecord, c.LoginProvider,
+		c.MCPGatewayCall, c.MCPGatewayKey, c.MCPOAuthConnection, c.PlaneApp,
+		c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting,
+		c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
+		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
+		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
+		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
+		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Use(hooks...)
 	}
@@ -536,18 +543,19 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIToken, c.Agent, c.AgentContentSnapshot, c.AgentFile, c.AgentFileSpace,
 		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
-		c.AutomationStepRun, c.BarkDestination, c.ButterBox, c.ConfigResource,
-		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.LinearProcessingRecord, c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey,
-		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
-		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
-		c.PlatformSetting, c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile,
-		c.RepoCacheSnapshot, c.Session, c.SessionBlob, c.SessionEvent, c.Skill,
-		c.SkillResource, c.TelegramChannel, c.TelegramDestination,
-		c.TelegramProcessingRecord, c.User, c.WorkStationAccount, c.WorkStationBudget,
-		c.WorkStationConnection, c.WorkStationHost, c.WorkStationObservation,
-		c.WorkStationScope, c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion,
-		c.WorkspaceMember, c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
+		c.AutomationStepRun, c.Avatar, c.BarkDestination, c.ButterBox,
+		c.ConfigResource, c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp,
+		c.LinearInstallation, c.LinearProcessingRecord, c.LoginProvider,
+		c.MCPGatewayCall, c.MCPGatewayKey, c.MCPOAuthConnection, c.PlaneApp,
+		c.PlaneDelivery, c.PlaneDiagnostic, c.PlaneInstallation,
+		c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim, c.PlatformSetting,
+		c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile, c.RepoCacheSnapshot, c.Session,
+		c.SessionBlob, c.SessionEvent, c.Skill, c.SkillResource, c.TelegramChannel,
+		c.TelegramDestination, c.TelegramProcessingRecord, c.User,
+		c.WorkStationAccount, c.WorkStationBudget, c.WorkStationConnection,
+		c.WorkStationHost, c.WorkStationObservation, c.WorkStationScope,
+		c.WorkStationSnapshot, c.Workspace, c.WorkspaceDeletion, c.WorkspaceMember,
+		c.WorkspaceMemoryConfig, c.WorkspaceRepoBinding,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -576,6 +584,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AutomationRun.mutate(ctx, m)
 	case *AutomationStepRunMutation:
 		return c.AutomationStepRun.mutate(ctx, m)
+	case *AvatarMutation:
+		return c.Avatar.mutate(ctx, m)
 	case *BarkDestinationMutation:
 		return c.BarkDestination.mutate(ctx, m)
 	case *ButterBoxMutation:
@@ -2096,6 +2106,139 @@ func (c *AutomationStepRunClient) mutate(ctx context.Context, m *AutomationStepR
 		return (&AutomationStepRunDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AutomationStepRun mutation op: %q", m.Op())
+	}
+}
+
+// AvatarClient is a client for the Avatar schema.
+type AvatarClient struct {
+	config
+}
+
+// NewAvatarClient returns a client for the Avatar from the given config.
+func NewAvatarClient(c config) *AvatarClient {
+	return &AvatarClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `avatar.Hooks(f(g(h())))`.
+func (c *AvatarClient) Use(hooks ...Hook) {
+	c.hooks.Avatar = append(c.hooks.Avatar, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `avatar.Intercept(f(g(h())))`.
+func (c *AvatarClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Avatar = append(c.inters.Avatar, interceptors...)
+}
+
+// Create returns a builder for creating a Avatar entity.
+func (c *AvatarClient) Create() *AvatarCreate {
+	mutation := newAvatarMutation(c.config, OpCreate)
+	return &AvatarCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Avatar entities.
+func (c *AvatarClient) CreateBulk(builders ...*AvatarCreate) *AvatarCreateBulk {
+	return &AvatarCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AvatarClient) MapCreateBulk(slice any, setFunc func(*AvatarCreate, int)) *AvatarCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AvatarCreateBulk{err: fmt.Errorf("calling to AvatarClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AvatarCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AvatarCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Avatar.
+func (c *AvatarClient) Update() *AvatarUpdate {
+	mutation := newAvatarMutation(c.config, OpUpdate)
+	return &AvatarUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AvatarClient) UpdateOne(_m *Avatar) *AvatarUpdateOne {
+	mutation := newAvatarMutation(c.config, OpUpdateOne, withAvatar(_m))
+	return &AvatarUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AvatarClient) UpdateOneID(id string) *AvatarUpdateOne {
+	mutation := newAvatarMutation(c.config, OpUpdateOne, withAvatarID(id))
+	return &AvatarUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Avatar.
+func (c *AvatarClient) Delete() *AvatarDelete {
+	mutation := newAvatarMutation(c.config, OpDelete)
+	return &AvatarDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AvatarClient) DeleteOne(_m *Avatar) *AvatarDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AvatarClient) DeleteOneID(id string) *AvatarDeleteOne {
+	builder := c.Delete().Where(avatar.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AvatarDeleteOne{builder}
+}
+
+// Query returns a query builder for Avatar.
+func (c *AvatarClient) Query() *AvatarQuery {
+	return &AvatarQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAvatar},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Avatar entity by its id.
+func (c *AvatarClient) Get(ctx context.Context, id string) (*Avatar, error) {
+	return c.Query().Where(avatar.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AvatarClient) GetX(ctx context.Context, id string) *Avatar {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AvatarClient) Hooks() []Hook {
+	return c.hooks.Avatar
+}
+
+// Interceptors returns the client interceptors.
+func (c *AvatarClient) Interceptors() []Interceptor {
+	return c.inters.Avatar
+}
+
+func (c *AvatarClient) mutate(ctx context.Context, m *AvatarMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AvatarCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AvatarUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AvatarUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AvatarDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Avatar mutation op: %q", m.Op())
 	}
 }
 
@@ -8478,7 +8621,7 @@ type (
 	hooks struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
-		BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
+		Avatar, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
 		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
 		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
@@ -8493,7 +8636,7 @@ type (
 	inters struct {
 		APIToken, Agent, AgentContentSnapshot, AgentFile, AgentFileSpace,
 		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
-		BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
+		Avatar, BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
 		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
 		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,

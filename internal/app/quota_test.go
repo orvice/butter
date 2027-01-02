@@ -29,7 +29,7 @@ import (
 // agents the operations that go with them.
 func TestTheMemoryBackendKeepsToTheLimits(t *testing.T) {
 	_, handlers := SetupRoutes(&config.AppConfig{}, daemon.NewRegistry())
-	st := newMemoryStorage("owner")
+	st := newMemoryStorage("owner", nil)
 	handlers.Wire(&BootstrapResult{
 		QuotaRepo: st.quotaRepo, WorkspaceRepo: st.wsRepo, AutomationDefRepo: st.automationDefRepo,
 		SkillRepo: st.skillRepo, AgentOperationRepo: st.agentOpRepo,
@@ -89,7 +89,7 @@ func TestTheMemoryBackendKeepsToTheLimits(t *testing.T) {
 func TestStorageIsSharedByFilesSkillsAndImages(t *testing.T) {
 	const resource = agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES
 	for backend, open := range map[string]func(t *testing.T) *storage{
-		"Memory": func(*testing.T) *storage { return newMemoryStorage("owner") },
+		"Memory": func(*testing.T) *storage { return newMemoryStorage("owner", nil) },
 		"Postgres": func(t *testing.T) *storage {
 			client, _ := pgtest.New(t)
 			st, _ := newPostgresStorage(client, nil, "owner", &config.AppConfig{}, postgresContent{

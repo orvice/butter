@@ -7,6 +7,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
 	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
 	agentcontentmemory "go.orx.me/apps/butter/internal/repo/agentcontent/memory"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
@@ -19,6 +20,8 @@ import (
 	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
 	authsettingrepo "go.orx.me/apps/butter/internal/repo/authsetting"
 	authsettingmemory "go.orx.me/apps/butter/internal/repo/authsetting/memory"
+	avatarrepo "go.orx.me/apps/butter/internal/repo/avatar"
+	avatarmemory "go.orx.me/apps/butter/internal/repo/avatar/memory"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
 	barkmemory "go.orx.me/apps/butter/internal/repo/bark/memory"
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
@@ -97,6 +100,7 @@ type storage struct {
 	mcpGatewayRepo         mcpgatewayrepo.Repository
 	fileRepo               agentfile.Repository
 	skillRepo              skillrepo.Repository
+	avatarRepo             avatarrepo.Repository
 	oauthStateRepo         oauthstate.Repository
 	oauthHandoffRepo       oauthhandoff.Repository
 	gitHostRepo            githostrepo.Repository
@@ -133,7 +137,7 @@ type storage struct {
 	planeDiagnosticStore plane.DiagnosticStore
 
 	// eraseRows deletes what the database holds of a deleted workspace, except
-	// for what sessions, skillRepo and fileRepo hold. The memory backend has none.
+	// for what sessions, skillRepo, fileRepo and avatarRepo hold. The memory backend has none.
 	eraseRows func(ctx context.Context, workspaceID string) error
 
 	// probe is nil when the backend has no database.
@@ -150,12 +154,12 @@ func openStorage(ctx context.Context, cfg *config.AppConfig, owner string, rdb *
 		return nil, err
 	}
 	if backend == config.BackendMemory {
-		return newMemoryStorage(owner), nil
+		return newMemoryStorage(owner, avatarObjects(cfg)), nil
 	}
 	return openPostgresStorage(ctx, cfg, owner, rdb)
 }
 
-func newMemoryStorage(owner string) *storage {
+func newMemoryStorage(owner string, avatars objectstore.Store) *storage {
 	st := &storage{close: func(context.Context) error { return nil }}
 	limits := quotamemory.New()
 	st.quotaRepo = limits
@@ -177,6 +181,7 @@ func newMemoryStorage(owner string) *storage {
 	skills.SetLimits(limits)
 	skills.SetStorage(limits)
 	st.skillRepo = skills
+	st.avatarRepo = avatarmemory.New(avatars)
 	st.oauthStateRepo = oauthstatememory.New()
 	st.oauthHandoffRepo = oauthhandoffmemory.New()
 	st.gitHostRepo = githostmemory.New()

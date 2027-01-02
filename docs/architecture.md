@@ -703,7 +703,7 @@ RPC 修改配置后，service server 从 `ctx` 取 workspace id 后写入对应 
 
 **PostgreSQL** 保存重启后必须还在的数据。表结构在 `internal/ent/schema` 声明，迁移内嵌在程序里，启动时自动执行。查询用到的字段是列，其余部分整体存为一个 `json` 文档：
 
-- 会话：`adk_sessions` / `adk_events`；`adk_blobs` 记录会话图片在 S3 里的对象。会话 ID 按 workspace 区分。
+- 会话：`adk_sessions` / `adk_events`；`adk_blobs` 记录会话图片在 S3 里的对象。`avatars` 同样记录用户头像和 Agent 图标的对象。会话 ID 按 workspace 区分。
 - 身份与租户：`users`（bcrypt password hash 与全局角色）、`login_providers`（管理员设置的 OAuth 登录方式，client secret 加密存放在单独的列；注册名单和登录时长在 `platform_settings`）、`workspaces`、`workspace_members`、`api_tokens`（`secret_hash` + `prefix` + `kind` + `scopes` + optional `expires_at` / `daemon_runtime_id`）。`workspace_deletions` 记录最近删除的 workspace，供清理任务补删。
 - 配置：`agents`，以及 `config_resources`（按 `kind` 区分 MCP Server、Remote Agent、Daemon Runtime、模型、模型组、通知组和 legacy Channel）。
 - 内容的元数据：`skills` / `skill_resources`、`agent_file_spaces` / `agent_files` / `agent_file_versions`；正文在 S3。

@@ -1675,6 +1675,12 @@ Uploads an avatar for another owner. Admins may upload for any owner. Non-admin
 users may upload their own `user` avatar and may upload `agent` icons in their
 current workspace.
 
+The agent need not exist yet, so a client can upload the icon first and create the
+agent with the returned `url` in `metadata.icon_url`. Do that soon: of the icons that
+no agent of the workspace shows, only the 10 newest are kept, and of the pictures a
+user does not show as well. An icon is for the workspace it was uploaded in. See
+[storage.md](storage.md) §7.
+
 #### Upload static asset
 
 ```

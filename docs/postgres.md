@@ -23,7 +23,7 @@ Butter 把所有需要持久化的数据放进 PostgreSQL（`storage_backend: po
 
 - 直连 PostgreSQL，或使用**会话模式**的连接池。迁移和清理任务使用会话级 advisory lock，
   PgBouncer 的事务模式不支持。
-- S3 账号必须有删除权限，否则删除 Skill、Agent 文件或 workspace 会失败，过期会话的图片也清理不掉。
+- S3 账号必须有删除权限，否则删除 Skill、Agent 文件或 workspace 会失败，过期会话的图片和不再使用的头像也清理不掉。
 
 ## 2. 配置
 
@@ -157,6 +157,9 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 
 MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏后的参数最多占 4 KiB；过期时间在写入时就
 算好，修改保留天数只影响之后的记录。`mcp_gateway_keys` 保存 key 的哈希和可用范围，吊销或过期后也不会自动删除。
+
+用户头像和 Agent 图标在 `static.s3_bucket` 里，`avatars` 表为每个对象记一行。每次上传时，同一个 workspace（或用户）
+没有在用的只留最新 10 个，更早的由每分钟的清理任务删除；规则见 [storage.md](storage.md) §7。升级前的头像没有记录，不会被删除。
 
 不要给桶里的会话图片设置自动过期规则：仍在使用的会话可以比任何固定期限都老。
 

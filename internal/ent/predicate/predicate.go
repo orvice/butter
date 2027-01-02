@@ -36,6 +36,9 @@ type AutomationRun func(*sql.Selector)
 // AutomationStepRun is the predicate function for automationsteprun builders.
 type AutomationStepRun func(*sql.Selector)
 
+// Avatar is the predicate function for avatar builders.
+type Avatar func(*sql.Selector)
+
 // BarkDestination is the predicate function for barkdestination builders.
 type BarkDestination func(*sql.Selector)
 
