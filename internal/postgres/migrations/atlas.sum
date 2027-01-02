@@ -1,4 +1,4 @@
-h1:KBEM75k/YzOhMUJ/S2OVvt61R0hS2kVLwbatIduZkqI=
+h1:0xxIJWjZeUObyTs1Gw0ISiunyQ+UJpY+gJkOVZ10o6s=
 20261227125108_init.sql h1:y1XgOl0xiT8P+axNI0ofApEdvouIZPvNGZUfWweC038=
 20261227162606_accounts.sql h1:9Jwxfl87Wp3C5f4+DekRAIQuWocyip0PqEBW9Pcl7dY=
 20261227163931_runtime_config.sql h1:+N7Azj02Jy7Z3nVxcCEgecFyfCna2NzwedRh7A4weZc=
@@ -18,3 +18,4 @@ h1:KBEM75k/YzOhMUJ/S2OVvt61R0hS2kVLwbatIduZkqI=
 20270101143500_sealed_config_credentials.sql h1:zE18bqnIAOKK3csiPXqF5qB9MxWFNvtGS7XzTU+ywwg=
 20270101153502_mcp_gateway.sql h1:erKWinupiwfnS+Z0PrkuHt+CWnh2ZBKcTESxbQmq3Io=
 20270101162103_quotas.sql h1:DhStmxhj+F920GNplRCDKN7ZiCm8pFhSeP4KpxriPLQ=
+20270102004616_storage_quota.sql h1:JvBDgQDi4zNVDkuOErVc7dVoN7Lp5VDjmWDDbWkLteI=

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pressly/goose/v3"
+	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
@@ -111,5 +112,40 @@ func TestMigrationOfAgentOperations(t *testing.T) {
 	var found int
 	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM agent_operations WHERE agent_id = 'agent ' || operation_id`).Scan(&found); err != nil || found != 2 {
 		t.Errorf("%d operations know their agent, %v, want 2", found, err)
+	}
+}
+
+// The sizes of skills were only in their metadata, which can have anything in it.
+func TestMigrationOfSkillSizes(t *testing.T) {
+	db := pgtest.NewDB(t)
+	before, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := before.UpTo(t.Context(), 20270101162103); err != nil {
+		t.Fatal(err)
+	}
+	skill := &agentsv1.Skill{Name: "pdf", Description: "\x00 " + `"sizeBytes":"1"`, Metadata: map[string]string{"sizeBytes": "2"}, SizeBytes: 345}
+	resource := &agentsv1.SkillResource{Path: "a", ContentType: "\x00 " + `"sizeBytes":"1"`, SizeBytes: 6789}
+	empty := &agentsv1.SkillResource{Path: "b"}
+	insert := func(query string, m proto.Message) {
+		t.Helper()
+		spec, err := postgres.EncodeSpec(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(t.Context(), query, string(spec)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert(`INSERT INTO skills (workspace_id, name, spec, created_at) VALUES ('ws', 'pdf', $1, now())`, skill)
+	insert(`INSERT INTO skill_resources (skill_id, path, spec, created_at) SELECT id, 'a', $1, now() FROM skills`, resource)
+	insert(`INSERT INTO skill_resources (skill_id, path, spec, created_at) SELECT id, 'b', $1, now() FROM skills`, empty)
+	if err := postgres.Migrate(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	var sizes string
+	if err := db.QueryRowContext(t.Context(), `SELECT (SELECT size_bytes FROM skills) || ' ' || (SELECT string_agg(size_bytes::text, ' ' ORDER BY path) FROM skill_resources)`).Scan(&sizes); err != nil || sizes != "345 6789 0" {
+		t.Errorf("the sizes are %q, %v", sizes, err)
 	}
 }

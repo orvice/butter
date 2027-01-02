@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,10 +17,13 @@ import (
 	"go.orx.me/apps/butter/internal/objectstore"
 	pgplumbing "go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	"go.orx.me/apps/butter/internal/runtime/session/postgres"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/workspace"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 const retention = 90 * 24 * time.Hour
@@ -256,6 +260,63 @@ func TestAbandonedUploadsAreCleanedUp(t *testing.T) {
 		}
 		f.expect("afterwards", 1, 0, 0, 0)
 	})
+}
+
+func TestAGeneratedImageWithoutRoomIsNotUploaded(t *testing.T) {
+	ctx := workspace.WithID(t.Context(), "ws")
+	f := newFixture(t)
+	client := pgplumbing.NewClient(f.db)
+	limits := quotapostgres.New(client)
+	limit := func(most int64) {
+		t.Helper()
+		if _, err := limits.Change(ctx, "ws", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: {Max: most}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	used := func(want int64) {
+		t.Helper()
+		if got, err := limits.StorageUsed(ctx, "ws"); err != nil || got["ws"] != want {
+			t.Errorf("there are %v bytes in use, %v, want %d", got, err, want)
+		}
+	}
+	generated := func() *session.Event {
+		evt := image(100 << 10)
+		evt.Author = "agent"
+		return evt
+	}
+	sess := mustCreate(ctx, t, f.Store, "u", "s")
+	limit(100<<10 - 1)
+	f.append(sess, generated())
+	f.expect("when it is full", 1, 1, 0, 0)
+
+	// Another image takes the room while this one is uploaded.
+	limit(150 << 10)
+	f.objects.afterUpload = func() {
+		f.objects.afterUpload = nil
+		used(0) // an upload does not count
+		f.append(sess, generated())
+	}
+	f.append(sess, generated())
+	used(100 << 10)
+	f.expect("when the room went meanwhile", 1, 3, 2, 2)
+	f.outliveGrace()
+	if err := f.cleanup(retention); err != nil {
+		t.Fatal(err)
+	}
+	f.expect("after the cleanup", 1, 3, 1, 1)
+	notes := 0
+	resp, err := f.Get(ctx, &session.GetRequest{AppName: "app", UserID: "u", SessionID: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for evt := range resp.Session.Events().All() {
+		if strings.Contains(evt.Content.Parts[1].Text, "the storage of this workspace is full") {
+			notes++
+		}
+	}
+	if notes != 2 {
+		t.Errorf("%d events say that their image is not there, want 2", notes)
+	}
 }
 
 func TestLoadingWithoutAnImage(t *testing.T) {

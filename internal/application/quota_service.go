@@ -12,9 +12,12 @@ import (
 	"butterfly.orx.me/core/log"
 	"connectrpc.com/connect"
 
+	"go.orx.me/apps/butter/internal/repo/agentfile"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	"go.orx.me/apps/butter/internal/repo/quota"
+	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	workspacerepo "go.orx.me/apps/butter/internal/repo/workspace"
+	"go.orx.me/apps/butter/internal/runtime/sessionstore"
 	"go.orx.me/apps/butter/internal/transport/connectx"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 	"go.orx.me/apps/butter/pkg/proto/agents/v1/agentsv1connect"
@@ -47,6 +50,16 @@ type QuotaServiceServer struct {
 	limits     quota.Repository
 	workspaces workspacerepo.Repository
 	counts     map[agentsv1.QuotaResource]CountByWorkspace
+
+	files    agentfile.Repository
+	skills   skillrepo.Repository
+	images   SessionImages
+	sessions *SessionServiceServer
+}
+
+// SessionImages knows what the images of sessions take: a sessionstore.Store.
+type SessionImages interface {
+	ImageStorage(ctx context.Context, workspaceID string, reach sessionstore.Reach, limit int) (total int64, most []*agentsv1.SessionStorage, err error)
 }
 
 var (
@@ -59,6 +72,12 @@ func NewQuotaServiceServer() *QuotaServiceServer { return &QuotaServiceServer{} 
 // SetRepos wires the stores. counts has everything that is limited per workspace.
 func (s *QuotaServiceServer) SetRepos(limits quota.Repository, workspaces workspacerepo.Repository, counts map[agentsv1.QuotaResource]CountByWorkspace) {
 	s.limits, s.workspaces, s.counts = limits, workspaces, counts
+}
+
+// SetStorage wires what GetWorkspaceStorage breaks down. sessions decides which
+// sessions a caller gets to see.
+func (s *QuotaServiceServer) SetStorage(files agentfile.Repository, skills skillrepo.Repository, images SessionImages, sessions *SessionServiceServer) {
+	s.files, s.skills, s.images, s.sessions = files, skills, images, sessions
 }
 
 func (s *QuotaServiceServer) ready() error {
@@ -197,8 +216,42 @@ func (s *QuotaServiceServer) GetWorkspaceUsage(ctx context.Context, _ *connect.R
 	return connect.NewResponse(&agentsv1.GetWorkspaceUsageResponse{Usage: usage}), nil
 }
 
-func (s *QuotaServiceServer) GetWorkspaceStorage(context.Context, *connect.Request[agentsv1.GetWorkspaceStorageRequest]) (*connect.Response[agentsv1.GetWorkspaceStorageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not implemented yet"))
+// largestStorage is how many sessions and file spaces GetWorkspaceStorage lists.
+const largestStorage = 20
+
+func (s *QuotaServiceServer) GetWorkspaceStorage(ctx context.Context, _ *connect.Request[agentsv1.GetWorkspaceStorageRequest]) (*connect.Response[agentsv1.GetWorkspaceStorageResponse], error) {
+	if s.files == nil || s.skills == nil || s.images == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the storage is not available yet"))
+	}
+	workspaceID, err := requireWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := s.sessions.InvocationScope(ctx) // which is that of the sessions they ran in
+	if err != nil {
+		return nil, err
+	}
+	resp, breakdown := &agentsv1.GetWorkspaceStorageResponse{}, &agentsv1.StorageBreakdown{}
+	resp.Breakdown = breakdown
+	breakdown.SessionImages, resp.Sessions, err = s.images.ImageStorage(ctx, workspaceID, sessionstore.Reach{UserID: scope.userID, AppPrefixes: scope.appPrefixes}, largestStorage)
+	if err != nil {
+		return nil, connectx.InternalWith(err)
+	}
+	if resp.FileSpaces, err = s.files.StorageBySpace(ctx, workspaceID); err != nil {
+		return nil, connectx.InternalWith(err)
+	}
+	for _, space := range resp.FileSpaces {
+		breakdown.AgentFiles += space.GetBytes() - space.GetVersionBytes()
+		breakdown.AgentFileVersions += space.GetVersionBytes()
+	}
+	resp.FileSpaces = resp.FileSpaces[:min(largestStorage, len(resp.FileSpaces))]
+	if resp.Skills, err = s.skills.StorageBySkill(ctx, workspaceID); err != nil {
+		return nil, connectx.InternalWith(err)
+	}
+	for _, skill := range resp.Skills {
+		breakdown.Skills += skill.GetBytes()
+	}
+	return connect.NewResponse(resp), nil
 }
 
 func (s *QuotaServiceServer) GetMyUsage(ctx context.Context, _ *connect.Request[agentsv1.GetMyUsageRequest]) (*connect.Response[agentsv1.GetMyUsageResponse], error) {

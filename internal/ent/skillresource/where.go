@@ -65,6 +65,11 @@ func Path(v string) predicate.SkillResource {
 	return predicate.SkillResource(sql.FieldEQ(FieldPath, v))
 }
 
+// SizeBytes applies equality check predicate on the "size_bytes" field. It's identical to SizeBytesEQ.
+func SizeBytes(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldEQ(FieldSizeBytes, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.SkillResource {
 	return predicate.SkillResource(sql.FieldEQ(FieldCreatedAt, v))
@@ -153,6 +158,46 @@ func PathEqualFold(v string) predicate.SkillResource {
 // PathContainsFold applies the ContainsFold predicate on the "path" field.
 func PathContainsFold(v string) predicate.SkillResource {
 	return predicate.SkillResource(sql.FieldContainsFold(FieldPath, v))
+}
+
+// SizeBytesEQ applies the EQ predicate on the "size_bytes" field.
+func SizeBytesEQ(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldEQ(FieldSizeBytes, v))
+}
+
+// SizeBytesNEQ applies the NEQ predicate on the "size_bytes" field.
+func SizeBytesNEQ(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldNEQ(FieldSizeBytes, v))
+}
+
+// SizeBytesIn applies the In predicate on the "size_bytes" field.
+func SizeBytesIn(vs ...int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldIn(FieldSizeBytes, vs...))
+}
+
+// SizeBytesNotIn applies the NotIn predicate on the "size_bytes" field.
+func SizeBytesNotIn(vs ...int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldNotIn(FieldSizeBytes, vs...))
+}
+
+// SizeBytesGT applies the GT predicate on the "size_bytes" field.
+func SizeBytesGT(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldGT(FieldSizeBytes, v))
+}
+
+// SizeBytesGTE applies the GTE predicate on the "size_bytes" field.
+func SizeBytesGTE(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldGTE(FieldSizeBytes, v))
+}
+
+// SizeBytesLT applies the LT predicate on the "size_bytes" field.
+func SizeBytesLT(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldLT(FieldSizeBytes, v))
+}
+
+// SizeBytesLTE applies the LTE predicate on the "size_bytes" field.
+func SizeBytesLTE(v int64) predicate.SkillResource {
+	return predicate.SkillResource(sql.FieldLTE(FieldSizeBytes, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

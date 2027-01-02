@@ -145,6 +145,7 @@ var (
 	AgentFileVersionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "dropped", Type: field.TypeBool, Default: false},
 		{Name: "version", Type: field.TypeInt64},
 		{Name: "content_key", Type: field.TypeString},
 		{Name: "content_type", Type: field.TypeString},
@@ -159,7 +160,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "agent_file_versions_agent_files_versions",
-				Columns:    []*schema.Column{AgentFileVersionsColumns[6]},
+				Columns:    []*schema.Column{AgentFileVersionsColumns[7]},
 				RefColumns: []*schema.Column{AgentFilesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -168,7 +169,22 @@ var (
 			{
 				Name:    "agentfileversion_file_id_version",
 				Unique:  true,
-				Columns: []*schema.Column{AgentFileVersionsColumns[6], AgentFileVersionsColumns[2]},
+				Columns: []*schema.Column{AgentFileVersionsColumns[7], AgentFileVersionsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					IncludeColumns: []string{
+						AgentFileVersionsColumns[6].Name,
+
+						AgentFileVersionsColumns[2].Name,
+					},
+				},
+			},
+			{
+				Name:    "agentfileversion_dropped",
+				Unique:  false,
+				Columns: []*schema.Column{AgentFileVersionsColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "dropped",
+				},
 			},
 		},
 	}
@@ -1078,6 +1094,12 @@ var (
 				Name:    "sessionblob_workspace_id_app_name_session_id",
 				Unique:  false,
 				Columns: []*schema.Column{AdkBlobsColumns[1], AdkBlobsColumns[2], AdkBlobsColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					IncludeColumns: []string{
+						AdkBlobsColumns[4].Name,
+					},
+					Where: "delete_after IS NULL",
+				},
 			},
 			{
 				Name:    "sessionblob_delete_after",
@@ -1118,6 +1140,7 @@ var (
 		{Name: "workspace_id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString, Collation: "C"},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "size_bytes", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeTime},
 	}
 	// SkillsTable holds the schema information for the "skills" table.
@@ -1138,6 +1161,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "path", Type: field.TypeString, Collation: "C"},
 		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "size_bytes", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "skill_id", Type: field.TypeInt},
 	}
@@ -1149,7 +1173,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "skill_resources_skills_resources",
-				Columns:    []*schema.Column{SkillResourcesColumns[4]},
+				Columns:    []*schema.Column{SkillResourcesColumns[5]},
 				RefColumns: []*schema.Column{SkillsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1158,7 +1182,7 @@ var (
 			{
 				Name:    "skillresource_skill_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{SkillResourcesColumns[4], SkillResourcesColumns[1]},
+				Columns: []*schema.Column{SkillResourcesColumns[5], SkillResourcesColumns[1]},
 			},
 		},
 	}

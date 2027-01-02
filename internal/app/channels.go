@@ -140,6 +140,7 @@ type BootstrapResult struct {
 	SessionCounter        func(ctx context.Context) (int64, error)
 	SessionTitleStore     application.SessionTitleStore
 	SessionWSStore        application.WorkspaceSessionStore
+	SessionImages         application.SessionImages
 	SessionReadStore      application.SessionReadStore
 	ChatTitleModel        string
 }
@@ -393,6 +394,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		SessionSvc:             st.sessions,
 		SessionTitleStore:      sessionTitleStore{st.sessions},
 		SessionWSStore:         st.sessions,
+		SessionImages:          st.sessions,
 		SessionReadStore:       sessionReadStore{st.sessions},
 		AutomationEngine:       automationEngine,
 		AutomationScheduler:    automationScheduler,

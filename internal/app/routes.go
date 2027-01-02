@@ -735,7 +735,9 @@ func (h *Handlers) Wire(result *BootstrapResult) {
 			agentsv1.QuotaResource_QUOTA_RESOURCE_RUNS_PER_DAY: func(ctx context.Context, workspaceID string) (map[string]int64, error) {
 				return result.InvocationRepo.CountStartedSince(ctx, workspaceID, time.Now().Add(-admission.Window))
 			},
+			agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: result.QuotaRepo.StorageUsed,
 		})
+		h.quotaSvcServer.SetStorage(result.AgentFileRepo, result.SkillRepo, result.SessionImages, h.sessionSvcServer)
 	}
 	if result.AgentOperationRepo != nil {
 		h.agentSvcServer.SetOperationRepo(result.AgentOperationRepo)

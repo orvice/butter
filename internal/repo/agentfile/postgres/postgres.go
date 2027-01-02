@@ -20,6 +20,7 @@ import (
 	entversion "go.orx.me/apps/butter/internal/ent/agentfileversion"
 	"go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -247,7 +248,7 @@ func (s *Store) ReadFile(ctx context.Context, workspaceID, spaceID, p string, ve
 		return nil, "", err
 	}
 	if version != 0 && version != row.Version {
-		v, err := s.client.AgentFileVersion.Query().Where(entversion.FileID(row.ID), entversion.Version(version)).Only(ctx)
+		v, err := s.client.AgentFileVersion.Query().Where(entversion.FileID(row.ID), entversion.Version(version), entversion.Dropped(false)).Only(ctx)
 		if err != nil {
 			return nil, "", mapError("agent file version", workspaceID, fmt.Sprintf("%s:%s:%d", spaceID, row.Path, version), err)
 		}
@@ -258,6 +259,25 @@ func (s *Store) ReadFile(ctx context.Context, workspaceID, spaceID, p string, ve
 		return nil, "", err
 	}
 	return toFile(workspaceID, spaceID, row), content, nil
+}
+
+// dropVersions drops the versions of a file up to last and returns their size. The
+// janitor deletes their text.
+func dropVersions(ctx context.Context, tx *ent.Tx, fileID string, last int64) (int64, error) {
+	rows, err := tx.QueryContext(ctx, `WITH old AS (
+			UPDATE agent_file_versions SET dropped = true WHERE file_id = $1 AND version <= $2 AND NOT dropped RETURNING size_bytes
+		) SELECT COALESCE(sum(size_bytes), 0)::bigint FROM old`, fileID, last)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	var size int64
+	for rows.Next() {
+		if err := rows.Scan(&size); err != nil {
+			return 0, err
+		}
+	}
+	return size, rows.Err()
 }
 
 // WriteFile stores the text first, without holding a transaction open, and
@@ -305,6 +325,15 @@ func (s *Store) WriteFile(ctx context.Context, workspaceID, spaceID, p, content,
 			SetFileID(id).SetCreatedAt(now).
 			SetVersion(file.Version).SetContentKey(key).SetContentType(contentType).SetSizeBytes(size).
 			Exec(ctx); err != nil {
+			return err
+		}
+		var dropped int64
+		if file.Version > agentfile.VersionsKept {
+			if dropped, err = dropVersions(ctx, tx, id, file.Version-agentfile.VersionsKept); err != nil {
+				return err
+			}
+		}
+		if err := quotapostgres.CheckStorage(ctx, tx, workspaceID, size-dropped); err != nil {
 			return err
 		}
 		recorded = true
@@ -390,4 +419,25 @@ func (s *Store) SearchFiles(ctx context.Context, workspaceID, spaceID, query str
 		}
 	}
 	return out, nil
+}
+
+func (s *Store) StorageBySpace(ctx context.Context, workspaceID string) ([]*agentsv1.FileSpaceStorage, error) {
+	rows, err := s.client.QueryContext(ctx, `
+		SELECT s.public_id, s.name, sum(v.size_bytes)::bigint, COALESCE(sum(v.size_bytes) FILTER (WHERE v.version < f.version), 0)::bigint
+		FROM agent_file_spaces s JOIN agent_files f ON f.space_id = s.id JOIN agent_file_versions v ON v.file_id = f.id
+		WHERE s.workspace_id = $1 AND NOT v.dropped
+		GROUP BY s.id HAVING sum(v.size_bytes) > 0 ORDER BY 3 DESC, s.name`, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("add up agent files: %w", err)
+	}
+	defer rows.Close()
+	var out []*agentsv1.FileSpaceStorage
+	for rows.Next() {
+		space := &agentsv1.FileSpaceStorage{}
+		if err := rows.Scan(&space.SpaceId, &space.Name, &space.Bytes, &space.VersionBytes); err != nil {
+			return nil, fmt.Errorf("add up agent files: %w", err)
+		}
+		out = append(out, space)
+	}
+	return out, rows.Err()
 }

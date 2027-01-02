@@ -10,24 +10,66 @@ import (
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
+// Store also keeps count of what the memory stores of agent files, skills and
+// sessions hold, since their limit is on all of it together.
 type Store struct {
 	mu     sync.RWMutex
 	limits map[string]quota.Limits // by workspace
+	stored map[string]int64        // bytes, by workspace
 }
 
 var _ quota.Repository = (*Store)(nil)
 
-func New() *Store { return &Store{limits: map[string]quota.Limits{}} }
+func New() *Store { return &Store{limits: map[string]quota.Limits{}, stored: map[string]int64{}} }
 
 func (s *Store) Limit(_ context.Context, workspaceID string, resource agentsv1.QuotaResource) (quota.Limit, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.limit(workspaceID, resource), nil
+}
+
+func (s *Store) limit(workspaceID string, resource agentsv1.QuotaResource) quota.Limit {
 	for _, id := range []string{workspaceID, ""} {
 		if limit, ok := s.limits[id][resource]; ok {
-			return limit, nil
+			return limit
 		}
 	}
-	return quota.Limit{Unlimited: true}, nil
+	return quota.Limit{Unlimited: true}
+}
+
+// TakeStorage counts needed more bytes for the workspace, fewer if it is negative,
+// or returns an *quota.ExceededError. On a nil Store nothing is counted or limited,
+// nor is what no workspace has.
+func (s *Store) TakeStorage(workspaceID string, needed int64) error {
+	if s == nil || workspaceID == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.limit(workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES).CheckMore(s.stored[workspaceID], needed); err != nil {
+		return err
+	}
+	s.stored[workspaceID] += needed
+	return nil
+}
+
+// AddStorage is TakeStorage for what is stored whatever the limit.
+func (s *Store) AddStorage(workspaceID string, bytes int64) {
+	if s == nil || workspaceID == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stored[workspaceID] += bytes
+}
+
+func (s *Store) StorageUsed(_ context.Context, workspaceID string) (map[string]int64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if workspaceID != "" {
+		return map[string]int64{workspaceID: s.stored[workspaceID]}, nil
+	}
+	return maps.Clone(s.stored), nil
 }
 
 func (s *Store) Get(_ context.Context, workspaceID string) (quota.Limits, error) {

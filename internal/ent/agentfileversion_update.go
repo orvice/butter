@@ -28,6 +28,20 @@ func (_u *AgentFileVersionUpdate) Where(ps ...predicate.AgentFileVersion) *Agent
 	return _u
 }
 
+// SetDropped sets the "dropped" field.
+func (_u *AgentFileVersionUpdate) SetDropped(v bool) *AgentFileVersionUpdate {
+	_u.mutation.SetDropped(v)
+	return _u
+}
+
+// SetNillableDropped sets the "dropped" field if the given value is not nil.
+func (_u *AgentFileVersionUpdate) SetNillableDropped(v *bool) *AgentFileVersionUpdate {
+	if v != nil {
+		_u.SetDropped(*v)
+	}
+	return _u
+}
+
 // SetVersion sets the "version" field.
 func (_u *AgentFileVersionUpdate) SetVersion(v int64) *AgentFileVersionUpdate {
 	_u.mutation.ResetVersion()
@@ -156,6 +170,9 @@ func (_u *AgentFileVersionUpdate) sqlSave(ctx context.Context) (_node int, err e
 			}
 		}
 	}
+	if value, ok := _u.mutation.Dropped(); ok {
+		_spec.SetField(agentfileversion.FieldDropped, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(agentfileversion.FieldVersion, field.TypeInt64, value)
 	}
@@ -194,6 +211,20 @@ type AgentFileVersionUpdateOne struct {
 	hooks     []Hook
 	mutation  *AgentFileVersionMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetDropped sets the "dropped" field.
+func (_u *AgentFileVersionUpdateOne) SetDropped(v bool) *AgentFileVersionUpdateOne {
+	_u.mutation.SetDropped(v)
+	return _u
+}
+
+// SetNillableDropped sets the "dropped" field if the given value is not nil.
+func (_u *AgentFileVersionUpdateOne) SetNillableDropped(v *bool) *AgentFileVersionUpdateOne {
+	if v != nil {
+		_u.SetDropped(*v)
+	}
+	return _u
 }
 
 // SetVersion sets the "version" field.
@@ -353,6 +384,9 @@ func (_u *AgentFileVersionUpdateOne) sqlSave(ctx context.Context) (_node *AgentF
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Dropped(); ok {
+		_spec.SetField(agentfileversion.FieldDropped, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(agentfileversion.FieldVersion, field.TypeInt64, value)
