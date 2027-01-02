@@ -198,12 +198,13 @@ describe('refusedInput', () => {
 
   it('is the text that answered a question', () => {
     const resume = [
-      { status: 'resolved', payload: '2.4.1' },
+      { status: 'resolved', interruptId: 'int-1', payload: '2.4.1' },
       { status: 'cancelled' },
     ]
     expect(refusedInput({ messages, resume })).toEqual({
       text: '2.4.1',
       images: [],
+      interruptId: 'int-1',
     })
   })
 

@@ -134,6 +134,38 @@ test.describe('Chat runs that a limit refused', () => {
     ])
   })
 
+  // A message from the composer answers the oldest question, whichever the
+  // text was for.
+  test('an answer to another than the oldest question is not put into the composer', async ({
+    page,
+  }) => {
+    const other = { ...interrupt, id: 'int-2', message: 'Which city?' }
+    const fixture = await setup(
+      page,
+      [refusedRun(), refusedRun(), finished('r2', 'Noted.')],
+      { body: { ...pausedHistory.body, interrupts: [interrupt, other] } }
+    )
+    await open(page)
+    const city = page.getByRole('group', { name: 'Which city?' })
+    for (const ask of [city, question(page)]) {
+      await ask.getByRole('textbox').fill('Lisbon')
+      await ask.getByRole('button', { name: 'Answer' }).click()
+      await expect(notice(page)).toContainText('Lisbon')
+      await expect(city).toBeVisible()
+      await expect(question(page)).toBeVisible()
+      await expect(restoreButton(page)).toBeVisible({ visible: ask !== city })
+    }
+
+    await city.getByRole('textbox').fill('Lisbon')
+    await city.getByRole('button', { name: 'Answer' }).click()
+    await expect(page.getByText('Noted.')).toBeVisible()
+    expect(fixture.requests.map(({ resume }) => resume)).toMatchObject([
+      [{ interruptId: 'int-2', payload: 'Lisbon' }],
+      [{ interruptId: 'int-1', payload: 'Lisbon' }],
+      [{ interruptId: 'int-2', payload: 'Lisbon' }],
+    ])
+  })
+
   test('the same holds for a question of a run on this page, and an answer with an image', async ({
     page,
   }) => {

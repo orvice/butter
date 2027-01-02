@@ -25,6 +25,8 @@ import type {
 export interface TurnInput {
   text: string
   images: TurnImage[]
+  // interruptId is the question that the text answered with its own button.
+  interruptId?: string
 }
 
 // TurnImage is one image of a turn: its bytes in base64, as an image part's
@@ -80,11 +82,15 @@ export function runInput(run: {
 // A form still holds what was entered in it.
 export function refusedInput(run: {
   messages: readonly Message[]
-  resume?: ReadonlyArray<{ status: string; payload?: unknown }>
+  resume?: ReadonlyArray<{
+    status: string
+    interruptId?: string
+    payload?: unknown
+  }>
 }): TurnInput {
   const answer = run.resume?.find((entry) => entry.status === 'resolved')
   return typeof answer?.payload === 'string'
-    ? { text: answer.payload, images: [] }
+    ? { text: answer.payload, images: [], interruptId: answer.interruptId }
     : runInput(run)
 }
 
