@@ -63,6 +63,8 @@ import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { agentIconUrl } from '@/features/agents/icon-utils'
+import { AboutWorkItem } from '@/features/work-station/about-work-item'
+import { useWorkItem } from '@/features/work-station/use-work-item'
 import { ButterAGUIAgent } from './a2ui/agent'
 import { readableReply, submissionPayload } from './a2ui/form'
 import { EVENT_NAME, envelopeOp, isA2UIEventValue } from './a2ui/protocol'
@@ -141,7 +143,8 @@ interface StartedThread {
 // AGUIChatPage is Chat, the dashboard's chat, at /chat: it runs on the AG-UI
 // endpoint. The URL is its source of truth: ?thread=<id> opens that thread
 // with the agent its binding names; without it the page is a new-chat draft,
-// whose agent ?agent=<agent_id> preselects. The first message of a draft
+// whose agent ?agent=<agent_id> preselects, and whose first message is about
+// the Work Station item ?work_item=<id> names. The first message of a draft
 // starts a thread and puts it in the URL.
 export function AGUIChatPage() {
   const search = useSearch({ from: '/_authenticated/chat' })
@@ -170,8 +173,13 @@ export function AGUIChatPage() {
     const id = agent.agent_id
     if (!id || !selectedWorkspaceId) return
     rememberLastAgent(selectedWorkspaceId, id)
-    void navigate({ to: '/chat', search: { agent: id }, replace: true })
+    void navigate({
+      to: '/chat',
+      search: { agent: id, work_item: search.work_item },
+      replace: true,
+    })
   }
+  const workItem = useWorkItem(threadId ? undefined : search.work_item)
 
   // The thread the URL names: read by its address, which is authoritative,
   // with the thread list's copy standing in until then. Threads started here
@@ -265,11 +273,18 @@ export function AGUIChatPage() {
       selectedWorkspaceId &&
       previous !== selectedWorkspaceId &&
       workspaces.some((w) => w.id === previous) &&
-      (search.thread || search.agent)
+      (search.thread || search.agent || search.work_item)
     ) {
       void navigate({ to: '/chat', search: {}, replace: true })
     }
-  }, [selectedWorkspaceId, workspaces, search.thread, search.agent, navigate])
+  }, [
+    selectedWorkspaceId,
+    workspaces,
+    search.thread,
+    search.agent,
+    search.work_item,
+    navigate,
+  ])
 
   // The first message of a draft names a new thread and moves the page to
   // it; the thread's runtime sends the message.
@@ -283,7 +298,11 @@ export function AGUIChatPage() {
         workspaceId: selectedWorkspaceId,
         userId,
         agentId,
-        firstMessage: message,
+        firstMessage: {
+          ...message,
+          // The work item comes first, see itemMessage.
+          text: [workItem.message, message.text].filter(Boolean).join('\n\n'),
+        },
       },
     }))
     void navigate({ to: '/chat', search: { thread: id }, replace: true })
@@ -327,6 +346,21 @@ export function AGUIChatPage() {
       <DraftView
         agent={draft}
         agentSelector={<AgentSelector selected={draft} onPick={pickAgent} />}
+        about={
+          search.work_item && (
+            <AboutWorkItem
+              workItem={workItem}
+              onRemove={() =>
+                void navigate({
+                  to: '/chat',
+                  search: { agent: search.agent },
+                  replace: true,
+                })
+              }
+            />
+          )
+        }
+        aboutReady={!!workItem.message}
         onSend={startThread}
       />
     )

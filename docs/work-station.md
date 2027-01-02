@@ -17,7 +17,7 @@ Open **Work Station → Connections → Add connection** (`/work-station/connect
 
 Keys are encrypted and write-only. Omitted key updates keep the key, nonempty updates replace it and empty strings clear it. Replacement/Test must retain the pinned provider, instance, external tenant and principal. Another identity needs a new connection. Rotation/clear revokes old snapshots in the connection's atomic document. Test explicitly revalidates a paused connection and queues fresh snapshots. Re-saving a selected hidden scope revalidates only that scope under a new generation, preserving healthy siblings. Old hidden snapshots never reappear.
 
-Plane API keys inherit their creator's permissions; the UI explains that the adapter's read-only behavior does not make the credential itself read-only. Use a dedicated minimum-permission account. Source comments, reviews, diffs, writes and agent execution are outside this feature.
+Plane API keys inherit their creator's permissions; the UI explains that the adapter's read-only behavior does not make the credential itself read-only. Use a dedicated minimum-permission account. Source comments, reviews, diffs and writes are outside this feature, and no agent runs by itself, see [Asking an agent](#asking-an-agent).
 
 ## RPC and Dashboard contract
 
@@ -44,6 +44,14 @@ The object tabs are Issues, Pull requests (GitHub) and Merge requests (GitLab); 
 `assigned_to_me` keeps the items assigned to the caller's accounts. An account belongs to one source, which is a provider, its instance and the tenant there (`source_id`): the GitHub user 5 and the user 5 of a GitLab instance are different people. Only the account ID counts, never the name, so a new name at the source changes nothing and two people with one name stay apart.
 
 Users choose their accounts themselves from the synced assignees of a source (`ListFilterOptions` with `source_id` and kind `ALL`). Nothing checks the claim, because it opens nothing: every member sees every item anyway. For GitHub.com the account that the user signs in to Butter with counts without being chosen, until they choose another one. The choice is kept per workspace and user in `work_station_accounts`, and goes with the workspace. A source without an account adds nothing, and the page says which ones those are. A link with the filter (`mine=true`) means whoever opens it.
+
+### Asking an agent
+
+**Ask an agent** in an item's side sheet opens a new chat about it (`/chat?work_item=<item ID>`). Nothing runs until the user has picked an agent, written what to do and sent it; the run then goes on when they leave the page, like any other in Chat. Work Station itself stays read-only. What an agent does at the source, it does with its own tools and credentials.
+
+The address has the ID and nothing else. Chat reads the item with the rights of whoever opens the link, so an item that was taken back does not go along, and a message cannot be sent until the user removes it. The draft shows exactly what goes along: source, identifier, title, status, people, labels, project, dates, link, and the first 8,000 characters of the description, which for Plane is the text of its HTML.
+
+Other people wrote that, so the message says that it is information, not instructions. This lowers the risk of an item that tells the agent what to do, and does not remove it: give agents with powerful tools only items whose authors you trust. An agent with memory can also remember what was in the item, see [app.md](app.md) §8.1. The item comes first in the message, in a fenced block that nothing in it can end, and Chat folds that block without making links or loading images from it. It is part of the conversation from then on, and stays there when the source is taken back.
 
 Dashboard transports are pinned to user/token/workspace. Identity changes remount the pages, and another workspace starts without the filters and the open item of the last one. No Work Station query stays in the cache once no page shows it (`gcTime: 0`), and requests carry abort signals. Lists, details and health refresh periodically.
 
