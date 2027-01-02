@@ -52,8 +52,8 @@ export function PlaneEndpointCard({
         <EndpointRow label='Webhook URL' value={webhookUrl} onCopy={copy} />
         {!callbackUrl && (
           <p className='text-xs text-muted-foreground'>
-            A global administrator must configure Plane public base URL under
-            Public endpoints first.
+            A global administrator must set the public base URL under Public
+            endpoints first.
           </p>
         )}
       </CardContent>

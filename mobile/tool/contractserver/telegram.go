@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/application"
+	"go.orx.me/apps/butter/internal/publicurl"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
@@ -78,7 +79,7 @@ func registerTelegramFixture(
 	channels.SetWorkspaceRepo(wsRepo)
 	channels.SetKeyring(keyring)
 	channels.SetBotFactory(bots.Factory())
-	channels.SetSettingsRepo(settings)
+	channels.SetBaseURL(publicurl.New(publicurl.Stores{Telegram: settings}).Telegram)
 	channels.SetQueueProbe(contractQueueProbe{})
 
 	destinations := application.NewTelegramDestinationServiceServer(repo)

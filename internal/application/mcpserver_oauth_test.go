@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"go.orx.me/apps/butter/internal/mcpoauth"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/config/memory"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	mcpoauthmemory "go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
@@ -43,13 +44,20 @@ func TestMCPServerServiceServer_OAuthValidation(t *testing.T) {
 	}
 }
 
+// oauthService is one that can complete a flow.
+func oauthService(connections mcpoauthrepo.Repository) *mcpoauth.Service {
+	svc := mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), func() mcpoauth.Config {
+		return mcpoauth.Config{EncryptionKey: "0123456789abcdef0123456789abcdef"}
+	})
+	svc.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
+	return svc
+}
+
 func TestMCPServerServiceServer_OAuthStatusAndDisconnect(t *testing.T) {
 	store := memory.New()
 	svc := NewMCPServerServiceServer(store)
 	oauthRepo := mcpoauthmemory.New()
-	svc.SetOAuthService(mcpoauth.NewService(oauthRepo, mcpoauth.NewMemoryFlowStore(), func() mcpoauth.Config {
-		return mcpoauth.Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: "0123456789abcdef0123456789abcdef"}
-	}))
+	svc.SetOAuthService(oauthService(oauthRepo))
 	_, err := svc.CreateMCPServer(testCtx(), connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: &agentsv1.MCPServer{
 		Id:        "oauth-http",
 		Name:      "OAuth HTTP",
@@ -258,9 +266,7 @@ func TestTheEndOfAnAuthorization(t *testing.T) {
 		for _, callback := range []bool{false, true} {
 			t.Run(fmt.Sprint(name, ", callback: ", callback), func(t *testing.T) {
 				svc, connections := NewMCPServerServiceServer(memory.New()), mcpoauthmemory.New()
-				svc.SetOAuthService(mcpoauth.NewService(connections, mcpoauth.NewMemoryFlowStore(), func() mcpoauth.Config {
-					return mcpoauth.Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: "0123456789abcdef0123456789abcdef"}
-				}))
+				svc.SetOAuthService(oauthService(connections))
 				srv := testMCPServer("srv", "srv")
 				srv.Auth = oauthAuth("https://issuer.example.com/authorize", token.URL)
 				if _, err := svc.CreateMCPServer(testCtx(), connect.NewRequest(&agentsv1.CreateMCPServerRequest{McpServer: srv})); err != nil {

@@ -149,7 +149,7 @@ class _PlatformUrlBanner extends StatelessWidget {
             linear.platformSettingsDenied
                 ? 'The public Linear base URL is configured by a platform administrator. '
                       'Until it is set, callback and webhook URLs on each App stay empty and inbound cannot be enabled.'
-                : 'The Linear public base URL is not configured yet. Ask a platform administrator to set it in the Web console.',
+                : 'No public base URL is configured yet. Ask a platform administrator to set it in the Web console.',
           ),
         ),
       );

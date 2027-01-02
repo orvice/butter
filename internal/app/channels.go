@@ -32,6 +32,7 @@ import (
 	butterboxrepo "go.orx.me/apps/butter/internal/repo/butterbox"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	cryptokeyrepo "go.orx.me/apps/butter/internal/repo/cryptokey"
+	deploymentsettingrepo "go.orx.me/apps/butter/internal/repo/deploymentsetting"
 	githostrepo "go.orx.me/apps/butter/internal/repo/githost"
 	"go.orx.me/apps/butter/internal/repo/invocation"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
@@ -94,6 +95,7 @@ type BootstrapResult struct {
 	OAuthStateRepo         oauthstate.Repository
 	OAuthHandoffRepo       oauthhandoff.Repository
 	AuthSettingRepo        authsettingrepo.Repository
+	DeploymentSettingRepo  deploymentsettingrepo.Repository
 	LoginProviderRepo      loginproviderrepo.Repository
 	APITokenRepo           apitoken.Repository
 	InvocationRepo         invocation.Repository
@@ -213,8 +215,6 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 	oauthKeyring := secretbox.NewKeyring(st.cryptoKeyRepo)
 	oauthConfigProvider := func() mcpoauth.Config {
 		return mcpoauth.Config{
-			CallbackBaseURL:   cfg.MCPOAuth.CallbackBaseURL,
-			DashboardBaseURL:  cfg.MCPOAuth.DashboardBaseURL,
 			EncryptionKey:     cfg.MCPOAuth.EncryptionKey,
 			Keyring:           oauthKeyring,
 			AllowInsecureHTTP: cfg.MCPOAuth.AllowInsecureHTTP,
@@ -413,6 +413,7 @@ func StartChannels(ctx context.Context, cfg *config.AppConfig, agentRepo configr
 		OAuthStateRepo:         st.oauthStateRepo,
 		OAuthHandoffRepo:       st.oauthHandoffRepo,
 		AuthSettingRepo:        st.authSettingRepo,
+		DeploymentSettingRepo:  st.deploymentSettingRepo,
 		LoginProviderRepo:      st.loginProviderRepo,
 		APITokenRepo:           st.tokenRepo,
 		InvocationRepo:         st.invRepo,

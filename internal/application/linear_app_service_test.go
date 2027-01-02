@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.orx.me/apps/butter/internal/linearapi/lineartest"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	configmemory "go.orx.me/apps/butter/internal/repo/config/memory"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
@@ -87,7 +88,7 @@ func newLinearFixture(t *testing.T) *linearFixture {
 	apps.SetWorkspaceRepo(wsRepo)
 	apps.SetAgentRepo(configStore)
 	apps.SetKeyring(secretbox.NewKeyring(cryptokeymemory.New()))
-	apps.SetSettingsRepo(settings)
+	apps.SetBaseURL(publicurl.New(publicurl.Stores{Linear: settings}).Linear)
 	queue := &stubQueueProbe{available: true}
 	apps.SetQueueProbe(queue)
 	return &linearFixture{

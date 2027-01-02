@@ -22,11 +22,11 @@ import (
 func TestMCPCredentialsStayWithTheirServer(t *testing.T) {
 	admin := launch(t, configure(t, s3fake.New(t).URL(), object{
 		"outbound": object{"allow": []string{"127.0.0.1"}},
-		// Without an encryption_key, the master key of the database seals the tokens.
-		"mcp_oauth": object{"callback_base_url": "http://localhost", "allow_insecure_http": true},
 	}))
 	admin.ready(t)
 	admin.login(t)
+	// Nothing else is needed for OAuth, and nothing in the configuration file.
+	admin.must(t, "DeploymentAdminService/UpdateDeploymentSettings", `{"settings":{"public_base_url":"http://localhost"}}`)
 	model := openaifake.New(t)
 	answer(model, "fine")
 	alice, bob := newParty(t, admin, "alice"), newParty(t, admin, "bob")

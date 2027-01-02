@@ -11,6 +11,7 @@ import {
   type TelegramProcessingStatus,
   type TelegramSettings,
 } from '@/gen/agents/v1/telegram_pb'
+import { DEPLOYMENT_SETTINGS_KEY } from './deployment-settings'
 import { makeClient } from './transport'
 
 const channelClient = makeClient(TelegramChannelService)
@@ -47,6 +48,7 @@ export function useUpdateTelegramSettings() {
       return res.settings
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: DEPLOYMENT_SETTINGS_KEY })
       qc.invalidateQueries({ queryKey: SETTINGS_KEY })
       // The derived callback URL on every channel status depends on this.
       qc.invalidateQueries({ queryKey: CHANNELS_KEY })

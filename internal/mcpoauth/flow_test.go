@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
 	"go.orx.me/apps/butter/internal/repo/redisonce"
 	"go.orx.me/apps/butter/internal/repo/redisonce/oncetest"
@@ -41,9 +42,9 @@ func newFlowFixture(t *testing.T) *flowFixture {
 
 // pod returns the service of one process.
 func (f *flowFixture) pod(flows FlowStore) *Service {
-	return NewService(f.store, flows, func() Config {
-		return Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: testKey}
-	})
+	s := NewService(f.store, flows, func() Config { return Config{EncryptionKey: testKey} })
+	s.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
+	return s
 }
 
 // start begins an authorization and returns its ID and state.
@@ -188,9 +189,49 @@ func TestAnOutageIsNotAnInvalidState(t *testing.T) {
 // A misconfigured server is not contacted, so no client is registered in vain.
 func TestStartNeedsTheEncryptionKey(t *testing.T) {
 	f := newFlowFixture(t)
-	s := NewService(f.store, NewMemoryFlowStore(), func() Config { return Config{CallbackBaseURL: "http://127.0.0.1:8080"} })
+	s := NewService(f.store, NewMemoryFlowStore(), func() Config { return Config{} })
+	s.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
 	srv := &agentsv1.MCPServer{Id: "srv", Url: f.server.URL, Auth: &agentsv1.MCPServerAuth{Type: agentsv1.MCPServerAuthType_MCP_SERVER_AUTH_TYPE_OAUTH2}}
 	if _, err := s.Start(t.Context(), "ws", "user", srv, ""); err == nil || len(f.exchanges) > 0 {
 		t.Errorf("Start: %v after %d requests", err, len(f.exchanges))
+	}
+}
+
+// The addresses are asked for when a flow starts: an admin may have set them
+// after the process did.
+func TestStartUsesTheAddressesOfTheMoment(t *testing.T) {
+	f := newFlowFixture(t)
+	s := f.pod(NewMemoryFlowStore())
+	srv := oauthServer("srv", f.server.URL+"/authorize", f.server.URL+"/token")
+	start := func(callback, dashboard publicurl.Lookup) (string, string, error) {
+		s.SetBaseURLs(callback, dashboard)
+		started, err := s.Start(t.Context(), "ws", "user", srv, "https://evil.example/")
+		if err != nil {
+			return "", "", err
+		}
+		authorize, err := url.Parse(started.AuthorizationURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done, err := s.CompleteByState(t.Context(), authorize.Query().Get("state"), "code")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return authorize.Query().Get("redirect_uri"), done.ReturnURL, nil
+	}
+	for _, host := range []string{"a", "b"} {
+		redirect, back, err := start(publicurl.Fixed("https://"+host+".example"), publicurl.Fixed("https://dash-"+host+".example"))
+		if err != nil || redirect != "https://"+host+".example"+CallbackPath || back != "https://dash-"+host+".example/mcp-servers" {
+			t.Errorf("%s: redirect_uri %q, back to %q, %v", host, redirect, back, err)
+		}
+	}
+	down := func(context.Context) (string, error) { return "", errors.New("the database is down") }
+	for name, lookups := range map[string][2]publicurl.Lookup{
+		"no address": {publicurl.Fixed(""), publicurl.Fixed("")}, "no callback lookup": {nil, nil},
+		"callback down": {down, publicurl.Fixed("")}, "dashboard down": {publicurl.Fixed("https://a.example"), down},
+	} {
+		if _, _, err := start(lookups[0], lookups[1]); err == nil {
+			t.Errorf("%s: a flow started", name)
+		}
 	}
 }

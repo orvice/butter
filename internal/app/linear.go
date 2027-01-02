@@ -4,16 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 
 	"butterfly.orx.me/core/log"
-	"go.orx.me/apps/butter/internal/config"
 	"go.orx.me/apps/butter/internal/linearapi"
-	"go.orx.me/apps/butter/internal/repo/linearsetting"
+	"go.orx.me/apps/butter/internal/publicurl"
 	linearruntime "go.orx.me/apps/butter/internal/runtime/linear"
 	"go.orx.me/apps/butter/internal/runtime/linearconn"
 	"go.orx.me/apps/butter/internal/runtime/sessionguard"
@@ -79,7 +77,7 @@ func (h *Handlers) wireLinearRuntime(result *BootstrapResult, keyring *secretbox
 	// Turns in one Linear Agent Session are serialized across Pods, and a
 	// message sent mid-turn queues behind it (ADR-0015 §6).
 	orchestrator.SetSessionCoordinator(linearruntime.NewRedisCoordinator(result.Redis, instanceID, linearSessionLeaseTTL))
-	orchestrator.SetExternalBaseURL(linearExternalBaseURL(h.cfg, result.LinearSettingRepo))
+	orchestrator.SetExternalBaseURL(linearExternalBaseURL(h.publicURLs))
 	if result.LinearProcessingRepo != nil {
 		orchestrator.SetProcessingRepo(result.LinearProcessingRepo)
 		if h.linearProcSvcServer != nil {
@@ -95,23 +93,18 @@ func (h *Handlers) wireLinearRuntime(result *BootstrapResult, keyring *secretbox
 }
 
 // linearExternalBaseURL is where links back to the dashboard point: the
-// configured dashboard, or else the Linear public base URL, which serves the
+// dashboard, or else where Linear reaches this deployment, which serves the
 // dashboard when both share an origin.
-func linearExternalBaseURL(cfg *config.AppConfig, settings linearsetting.Repository) func(context.Context) string {
+func linearExternalBaseURL(urls *publicurl.URLs) func(context.Context) string {
 	return func(ctx context.Context) string {
-		if cfg != nil {
-			if base := strings.TrimSpace(cfg.MCPOAuth.DashboardBaseURL); base != "" {
-				return base
-			}
+		base, err := urls.Dashboard(ctx)
+		if err == nil && base == "" {
+			base, err = urls.Linear(ctx)
 		}
-		if settings == nil {
-			return ""
-		}
-		stored, err := settings.Get(ctx)
 		if err != nil {
-			return ""
+			log.FromContext(ctx).Warn("no link to the dashboard: could not read its address", "err", err)
 		}
-		return stored.GetPublicBaseUrl()
+		return base
 	}
 }
 

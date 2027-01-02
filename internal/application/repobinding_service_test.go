@@ -25,6 +25,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/agentcontent"
 	"go.orx.me/apps/butter/internal/gitprovider"
+	"go.orx.me/apps/butter/internal/publicurl"
 	agentcontentrepo "go.orx.me/apps/butter/internal/repo/agentcontent"
 	agentcontentmemory "go.orx.me/apps/butter/internal/repo/agentcontent/memory"
 	"go.orx.me/apps/butter/internal/repo/auth"
@@ -1673,9 +1674,36 @@ func TestPublishInvalidKeepsLastGood(t *testing.T) {
 
 // ── Webhook tests (issue #216) ──────────────────────────────────────────
 
+// The secret is shown once. So nothing is replaced if the rest of the answer
+// cannot be given.
+func TestConfigureWebhookSecretWithoutAnAddress(t *testing.T) {
+	fx, _ := newPublicationFixture(t)
+	putBinding(t, fx, ownerCtx())
+	setCredential(t, fx, ownerCtx())
+	configure := func(baseURL publicurl.Lookup) (*agentsv1.ConfigureWebhookSecretResponse, error) {
+		fx.svc.SetWebhookBaseURL(baseURL)
+		res, err := fx.svc.ConfigureWebhookSecret(ownerCtx(), connect.NewRequest(&agentsv1.ConfigureWebhookSecretRequest{}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	first, err := configure(publicurl.Fixed(""))
+	if err != nil || first.GetCallbackUrl() != "/api/webhooks/repository/ws-a" {
+		t.Fatalf("without an address: %v, %v", first, err)
+	}
+	if _, err := configure(func(context.Context) (string, error) { return "", errors.New("the database is down") }); err == nil {
+		t.Fatal("no error though the address cannot be read")
+	}
+	ok, err := fx.svc.VerifyWebhookSignature(t.Context(), "ws-a", strings.NewReader("{}"), "", first.GetWebhookSecret())
+	if err != nil || !ok {
+		t.Errorf("the secret from before no longer works: %v, %v", ok, err)
+	}
+}
+
 func TestConfigureWebhookSecret(t *testing.T) {
 	fx, _ := newPublicationFixture(t)
-	fx.svc.SetWebhookBaseURL(func() string { return "https://butter.example.com" })
+	fx.svc.SetWebhookBaseURL(publicurl.Fixed("https://butter.example.com"))
 	putBinding(t, fx, ownerCtx())
 	setCredential(t, fx, ownerCtx())
 

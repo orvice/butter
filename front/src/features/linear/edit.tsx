@@ -124,13 +124,13 @@ export function LinearAppEdit() {
                 id='linear-callback-url'
                 label='Callback URL'
                 value={app.callbackUrl}
-                emptyHint='Set the Linear public base URL first'
+                emptyHint='Set the public base URL first'
               />
               <CopyField
                 id='linear-webhook-url'
                 label='Webhook URL'
                 value={app.webhookUrl}
-                emptyHint='Set the Linear public base URL first'
+                emptyHint='Set the public base URL first'
               />
             </CardContent>
           </Card>

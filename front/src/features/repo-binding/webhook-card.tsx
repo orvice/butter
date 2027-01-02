@@ -61,7 +61,7 @@ export function WebhookCard({ binding }: { binding: WorkspaceRepoBinding }) {
   const hostName = host?.name || 'the Git host'
   const form = hostForm(host)
   const generated = configure.data
-  // Without git.webhook_base_url the server knows only the path.
+  // Without a public base URL the server knows only the path.
   const hasAddress = /^https?:/.test(generated?.callbackUrl ?? '')
 
   function generate() {
@@ -178,7 +178,7 @@ export function WebhookCard({ binding }: { binding: WorkspaceRepoBinding }) {
                   <AlertDescription>
                     Butter does not know its public address, so this is the one
                     of this page. If {hostName} cannot reach it, ask a platform
-                    administrator to set git.webhook_base_url.
+                    administrator to set the public base URL.
                   </AlertDescription>
                 </Alert>
               )}

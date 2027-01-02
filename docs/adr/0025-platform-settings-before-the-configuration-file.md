@@ -63,5 +63,33 @@ sign-in lasts, and the OAuth providers (`AuthAdminService`, `/admin/sign-in`).
 - During a rolling update, Pods of the version before know only the file.
 - An admin cannot lock all admins out with this: accounts with the role `admin` have a
   password, and that way to sign in cannot be turned off.
-- Other settings for the whole deployment can follow the same rules, such as its public
-  addresses and how long data is kept.
+- Other settings for the whole deployment can follow the same rules, such as how long
+  data is kept.
+
+## Amendment: public addresses (2027-01-02)
+
+The address at which others reach Butter was in up to five places: a setting each for
+Telegram, Linear and Plane, and `mcp_oauth.callback_base_url` and `git.webhook_base_url`
+in the file. `DeploymentAdminService` (`/admin/endpoints`) has it once, and the one of the
+dashboard. The rules above apply, with these additions:
+
+- **Four sources instead of three.** The settings of Telegram, Linear and Plane stay, as
+  exceptions, and come first. What had an address keeps it, and a platform behind another
+  host still can have one.
+- **The file's addresses stay where they were.** Telegram, Linear and Plane had none in the
+  file. If they fell back to `mcp_oauth.callback_base_url` now, an upgrade would start to
+  register webhooks that nobody asked for.
+- **Empty means unset.** An address that is empty says nothing, unlike an empty list. So one
+  platform cannot be told to have no address while there is a common one. Before, clearing
+  Telegram's stopped the webhooks of all bots; now inbound is turned off on the channel.
+- **An address that cannot work does not count.** Telegram delivers only to https, so a
+  common address with http, as in development, leaves Telegram without one.
+- **Read at every use**, by `internal/publicurl`. If the database does not answer, a flow
+  does not start, rather than send an authorization code to an address that may be out of
+  date. Only the page that a browser is sent to at the end falls back to a relative one.
+- **The API says which address is in use for what**, and where it comes from, since with
+  four sources an admin could not tell from the fields alone.
+
+What is registered elsewhere does not follow: the callback and webhook addresses at Linear
+and Plane, webhooks at Git hosts, and OAuth clients that were made by hand for MCP servers.
+Only Telegram is told by Butter, within a minute.

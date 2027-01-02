@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"go.orx.me/apps/butter/internal/publicurl"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	telegramrepo "go.orx.me/apps/butter/internal/repo/telegram"
 	telegrammemory "go.orx.me/apps/butter/internal/repo/telegram/memory"
@@ -106,7 +107,7 @@ func newReconcilerFixture(t *testing.T, inbound bool, baseURL string) *reconcile
 
 	client := &fakeWebhookClient{}
 	leader := &fakeLeader{held: true}
-	reconciler := NewReconciler(repo, settings, keyring,
+	reconciler := NewReconciler(repo, publicurl.New(publicurl.Stores{Telegram: settings}).Telegram, keyring,
 		func(string) telegramapi.WebhookClient { return client }, leader, time.Minute)
 	return &reconcilerFixture{
 		reconciler: reconciler, repo: repo, settings: settings, client: client, leader: leader,

@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go.orx.me/apps/butter/internal/mcpoauth"
+	"go.orx.me/apps/butter/internal/publicurl"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -41,7 +42,7 @@ func callMCPOAuthCallback(t *testing.T, completer MCPOAuthCompleter, dashboard, 
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewMCPOAuthCallbackHandler(completer, func() string { return dashboard }).Register(r)
+	NewMCPOAuthCallbackHandler(completer, publicurl.Fixed(dashboard)).Register(r)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, mcpoauth.CallbackPath+"?"+query, nil))
 	loc, err := url.Parse(rec.Header().Get("Location"))
@@ -71,7 +72,7 @@ func TestMCPOAuthCallbackReportsSuccessWithServerID(t *testing.T) {
 
 func TestMCPOAuthCallbackWithoutReturnURLUsesTheDashboardFallback(t *testing.T) {
 	completer := &fakeMCPOAuthCompleter{status: &agentsv1.MCPOAuthConnectionStatus{ServerId: "srv-1"}}
-	loc, _ := callMCPOAuthCallback(t, completer, "https://dash.example/", "state=s&code=c")
+	loc, _ := callMCPOAuthCallback(t, completer, "https://dash.example", "state=s&code=c")
 	if loc.String() != "https://dash.example/mcp-servers?mcp_oauth=success&server_id=srv-1" {
 		t.Fatalf("Location = %s", loc)
 	}

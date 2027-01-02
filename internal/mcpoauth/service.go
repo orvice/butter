@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"go.orx.me/apps/butter/internal/netguard"
+	"go.orx.me/apps/butter/internal/publicurl"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	"go.orx.me/apps/butter/internal/secretbox"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -28,8 +29,6 @@ const (
 )
 
 type Config struct {
-	CallbackBaseURL  string
-	DashboardBaseURL string
 	// EncryptionKey seals what is stored. Without it, Keyring does.
 	EncryptionKey     string
 	Keyring           *secretbox.Keyring
@@ -39,9 +38,13 @@ type Config struct {
 type ConfigProvider func() Config
 
 type Service struct {
-	repo    repo.Repository
-	flows   FlowStore
-	config  ConfigProvider
+	repo   repo.Repository
+	flows  FlowStore
+	config ConfigProvider
+	// callback is where authorization servers send the browser, and dashboard
+	// where it may go from there.
+	callback, dashboard publicurl.Lookup
+
 	client  *http.Client
 	flowTTL time.Duration
 	now     func() time.Time
@@ -68,6 +71,12 @@ func NewService(connectionRepo repo.Repository, flows FlowStore, config ConfigPr
 	}
 }
 
+// SetBaseURLs wires where authorization servers send the browser, and where the
+// dashboard is. Without the first, no flow can start.
+func (s *Service) SetBaseURLs(callback, dashboard publicurl.Lookup) {
+	s.callback, s.dashboard = callback, dashboard
+}
+
 func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *agentsv1.MCPServer, returnURL string) (*StartResult, error) {
 	if s == nil || s.repo == nil || s.flows == nil {
 		return nil, fmt.Errorf("mcp oauth service is not configured")
@@ -82,7 +91,15 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 		return nil, fmt.Errorf("mcp server is not configured for oauth2")
 	}
 	cfg := s.currentConfig()
-	redirectURI, err := callbackURL(cfg)
+	callback, err := lookUp(ctx, s.callback)
+	if err != nil {
+		return nil, err
+	}
+	redirectURI, err := callbackURL(callback, cfg.AllowInsecureHTTP)
+	if err != nil {
+		return nil, err
+	}
+	dashboard, err := lookUp(ctx, s.dashboard)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +144,7 @@ func (s *Service) Start(ctx context.Context, workspaceID, userID string, srv *ag
 		UserID:        userID,
 		ServerID:      srv.GetId(),
 		ServerAddress: netguard.AddressOf(srv.GetUrl()).String(),
-		ReturnURL:     sanitizeReturnURL(returnURL, cfg),
+		ReturnURL:     sanitizeReturnURL(returnURL, dashboard),
 		RedirectURI:   redirectURI,
 		ClientID:      clientID,
 		ClientSecret:  clientSecret,
@@ -420,46 +437,47 @@ func (s *Service) currentConfig() Config {
 	return s.config()
 }
 
-func callbackURL(cfg Config) (string, error) {
-	base := strings.TrimRight(strings.TrimSpace(cfg.CallbackBaseURL), "/")
+func lookUp(ctx context.Context, baseURL publicurl.Lookup) (string, error) {
+	if baseURL == nil {
+		return "", nil
+	}
+	return baseURL(ctx)
+}
+
+func callbackURL(base string, allowInsecureHTTP bool) (string, error) {
 	if base == "" {
-		return "", fmt.Errorf("mcp oauth callback_base_url is required")
+		return "", fmt.Errorf("the public address of this server is not known: an administrator has to set the public base URL, or mcp_oauth.callback_base_url")
 	}
 	raw := base + CallbackPath
-	if err := validateEndpointURL(raw, cfg.AllowInsecureHTTP); err != nil {
-		return "", fmt.Errorf("callback_base_url: %w", err)
+	if err := validateEndpointURL(raw, allowInsecureHTTP); err != nil {
+		return "", fmt.Errorf("the public address of this server (callback_base_url): %w", err)
 	}
 	return raw, nil
 }
 
-func sanitizeReturnURL(returnURL string, cfg Config) string {
+func sanitizeReturnURL(returnURL, dashboard string) string {
 	returnURL = strings.TrimSpace(returnURL)
 	if returnURL != "" {
 		if u, err := url.Parse(returnURL); err == nil {
 			if isSafeRelativeReturnURL(u) {
 				return returnURL
 			}
-			if isDashboardReturnURL(u, cfg) {
+			if isDashboardReturnURL(u, dashboard) {
 				return returnURL
 			}
 		}
 	}
-	dashboard := strings.TrimSpace(cfg.DashboardBaseURL)
-	if dashboard != "" {
-		return strings.TrimRight(dashboard, "/") + "/mcp-servers"
-	}
-	return "/mcp-servers"
+	return dashboard + "/mcp-servers"
 }
 
 func isSafeRelativeReturnURL(u *url.URL) bool {
 	return u.Scheme == "" && u.Host == "" && strings.HasPrefix(u.Path, "/")
 }
 
-func isDashboardReturnURL(u *url.URL, cfg Config) bool {
+func isDashboardReturnURL(u *url.URL, dashboard string) bool {
 	if u.Scheme == "" || u.Host == "" {
 		return false
 	}
-	dashboard := strings.TrimSpace(cfg.DashboardBaseURL)
 	if dashboard == "" {
 		return false
 	}

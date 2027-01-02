@@ -2863,6 +2863,8 @@ func (m *GetLinearSettingsResponse) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for EffectiveBaseUrl
+
 	if len(errors) > 0 {
 		return GetLinearSettingsResponseMultiError(errors)
 	}

@@ -15,6 +15,7 @@ import (
 
 	"butterfly.orx.me/core/log"
 	"go.orx.me/apps/butter/internal/linearapi"
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	linearrepo "go.orx.me/apps/butter/internal/repo/linear"
 	"go.orx.me/apps/butter/internal/repo/linearstate"
@@ -58,7 +59,7 @@ func (s *LinearAppServiceServer) SetClock(now func() time.Time) {
 
 // SetDashboardBaseURL wires the dashboard's origin, which is both an allowed
 // return origin and the base of the fallback redirect.
-func (s *LinearAppServiceServer) SetDashboardBaseURL(provider func() string) {
+func (s *LinearAppServiceServer) SetDashboardBaseURL(provider publicurl.Lookup) {
 	s.dashboardBaseURL = provider
 }
 
@@ -76,11 +77,22 @@ func (s *LinearAppServiceServer) linearClient() *linearapi.Client {
 	return s.linear
 }
 
-func (s *LinearAppServiceServer) dashboardBase() string {
-	if s.dashboardBaseURL == nil {
+func (s *LinearAppServiceServer) dashboardBase(ctx context.Context) string {
+	return dashboardBase(ctx, s.dashboardBaseURL)
+}
+
+// dashboardBase returns where the dashboard is, or "" if that is not known or
+// cannot be read: a browser is then sent to a path of the server it is at.
+func dashboardBase(ctx context.Context, dashboardBaseURL publicurl.Lookup) string {
+	if dashboardBaseURL == nil {
 		return ""
 	}
-	return strings.TrimRight(strings.TrimSpace(s.dashboardBaseURL()), "/")
+	base, err := dashboardBaseURL(ctx)
+	if err != nil {
+		log.FromContext(ctx).Warn("could not read the dashboard base URL", "err", err)
+		return ""
+	}
+	return base
 }
 
 // decryptLinear decrypts one stored credential.
@@ -138,7 +150,7 @@ func (s *LinearAppServiceServer) BeginLinearInstall(ctx context.Context, req *co
 		AppID:       app.GetId(),
 		UserID:      userID,
 		RedirectURI: redirectURI,
-		ReturnURL:   s.sanitizeInstallReturnURL(req.Msg.GetReturnUrl(), baseURL, app.GetId()),
+		ReturnURL:   s.sanitizeInstallReturnURL(ctx, req.Msg.GetReturnUrl(), baseURL, app.GetId()),
 		CreatedAt:   now,
 		ExpiresAt:   now.Add(linearInstallStateTTL),
 	}); err != nil {
@@ -159,19 +171,19 @@ func (s *LinearAppServiceServer) BeginLinearInstall(ctx context.Context, req *co
 func (s *LinearAppServiceServer) CompleteLinearInstall(ctx context.Context, state, code, linearError string) string {
 	logger := log.FromContext(ctx)
 	if s.states == nil || s.repo == nil {
-		return s.installRedirect("", "error", linearInstallStateInvalid, "")
+		return s.installRedirect(ctx, "", "error", linearInstallStateInvalid, "")
 	}
 	entry, err := s.states.Consume(ctx, state, s.now())
 	if err != nil {
 		if !errors.Is(err, linearstate.ErrNotFound) {
 			logger.Error("could not consume linear install state", "err", err)
 		}
-		return s.installRedirect("", "error", linearInstallStateInvalid, "")
+		return s.installRedirect(ctx, "", "error", linearInstallStateInvalid, "")
 	}
 	fail := func(reason string, err error) string {
 		logger.Warn("linear install failed", "workspace_id", entry.WorkspaceID, "app_id", entry.AppID,
 			"reason", reason, "err", err)
-		return s.installRedirect(entry.ReturnURL, "error", reason, "")
+		return s.installRedirect(ctx, entry.ReturnURL, "error", reason, "")
 	}
 	if strings.TrimSpace(linearError) != "" {
 		return fail(linearInstallDenied, errors.New(linearError))
@@ -227,14 +239,14 @@ func (s *LinearAppServiceServer) CompleteLinearInstall(ctx context.Context, stat
 		"workspace_id", entry.WorkspaceID, "app_id", app.GetId(), "installation_id", stored.GetId(),
 		"organization_id", stored.GetOrganizationId(), "app_user_id", stored.GetAppUserId(),
 		"user_id", entry.UserID)
-	return s.installRedirect(entry.ReturnURL, "success", "", stored.GetId())
+	return s.installRedirect(ctx, entry.ReturnURL, "success", "", stored.GetId())
 }
 
 // installRedirect appends the outcome to the return URL, falling back to
 // the Linear Apps page when there is none.
-func (s *LinearAppServiceServer) installRedirect(returnURL, outcome, reason, installationID string) string {
+func (s *LinearAppServiceServer) installRedirect(ctx context.Context, returnURL, outcome, reason, installationID string) string {
 	if returnURL == "" {
-		returnURL = s.dashboardBase() + "/linear-apps"
+		returnURL = s.dashboardBase(ctx) + "/linear-apps"
 	}
 	u, err := url.Parse(returnURL)
 	if err != nil {
@@ -255,8 +267,9 @@ func (s *LinearAppServiceServer) installRedirect(returnURL, outcome, reason, ins
 // sanitizeInstallReturnURL accepts a relative path, or an absolute URL on
 // the Linear base URL's or the dashboard's origin. Anything else — an open
 // redirect in waiting — falls back to the App's page.
-func (s *LinearAppServiceServer) sanitizeInstallReturnURL(raw, baseURL, appID string) string {
-	fallback := s.dashboardBase() + "/linear-apps/" + appID + "/edit"
+func (s *LinearAppServiceServer) sanitizeInstallReturnURL(ctx context.Context, raw, baseURL, appID string) string {
+	dashboard := s.dashboardBase(ctx)
+	fallback := dashboard + "/linear-apps/" + appID + "/edit"
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return fallback
@@ -271,7 +284,7 @@ func (s *LinearAppServiceServer) sanitizeInstallReturnURL(raw, baseURL, appID st
 		}
 		return fallback
 	}
-	for _, origin := range []string{baseURL, s.dashboardBase()} {
+	for _, origin := range []string{baseURL, dashboard} {
 		if sameOrigin(u, origin) {
 			return raw
 		}

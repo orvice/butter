@@ -11,6 +11,7 @@ import {
   useDeleteLoginProvider,
   usePutLoginProvider,
 } from '@/api/auth-settings'
+import { isPublicUrl } from '@/lib/public-url'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -62,16 +63,6 @@ const identifier = {
   spellCheck: false,
 }
 
-/** As the server has it: https, or http for this machine. */
-function isRedirectUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false
-  const { protocol, hostname } = new URL(value)
-  return (
-    protocol === 'https:' ||
-    (protocol === 'http:' && /^(localhost|127\..*|\[::1\])$/.test(hostname))
-  )
-}
-
 // What is not enabled need not be complete.
 function schemaFor(provider: LoginProvider) {
   return z
@@ -93,7 +84,7 @@ function schemaFor(provider: LoginProvider) {
         else if (v.clientId !== provider.clientId)
           issue('clientSecret', 'Enter the secret of the new client ID.')
       }
-      if ((v.enabled || v.redirectUrl) && !isRedirectUrl(v.redirectUrl))
+      if ((v.enabled || v.redirectUrl) && !isPublicUrl(v.redirectUrl))
         issue(
           'redirectUrl',
           'Enter an https URL. Plain http works only for localhost.'

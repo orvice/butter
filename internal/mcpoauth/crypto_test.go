@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"go.orx.me/apps/butter/internal/publicurl"
 	"go.orx.me/apps/butter/internal/repo/cryptokey"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
@@ -26,9 +27,11 @@ func TestWithoutAConfiguredKey(t *testing.T) {
 	masterKeys := cryptokeymemory.New()
 	flows := &recorder{FlowStore: NewMemoryFlowStore()}
 	pod := func() (*Service, *Resolver) {
-		cfg := Config{CallbackBaseURL: "http://127.0.0.1:8080", Keyring: secretbox.NewKeyring(masterKeys)}
+		cfg := Config{Keyring: secretbox.NewKeyring(masterKeys)}
 		config := func() Config { return cfg }
-		return NewService(f.store, flows, config), NewResolver(f.store, config)
+		s := NewService(f.store, flows, config)
+		s.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
+		return s, NewResolver(f.store, config)
 	}
 	first, _ := pod()
 	_, state := f.start(first)
@@ -124,9 +127,11 @@ func TestTheConfiguredKeyComesAndGoes(t *testing.T) {
 func TestAConfiguredKeyThatIsNotValid(t *testing.T) {
 	f := newResolverFixture(t)
 	f.connect("access-1", "refresh-1", time.Hour)
-	cfg := Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: "too short", Keyring: secretbox.NewKeyring(cryptokeymemory.New())}
+	cfg := Config{EncryptionKey: "too short", Keyring: secretbox.NewKeyring(cryptokeymemory.New())}
 	config := func() Config { return cfg }
-	_, err := NewService(f.store, NewMemoryFlowStore(), config).Start(t.Context(), "ws", "user", oauthServer("srv", f.server.URL, f.server.URL), "")
+	s := NewService(f.store, NewMemoryFlowStore(), config)
+	s.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
+	_, err := s.Start(t.Context(), "ws", "user", oauthServer("srv", f.server.URL, f.server.URL), "")
 	if err == nil || !strings.Contains(err.Error(), "mcp_oauth.encryption_key") || strings.Contains(err.Error(), "too short") {
 		t.Errorf("Start: %v", err)
 	}
