@@ -14,7 +14,7 @@ import (
 )
 
 func TestRows(t *testing.T) {
-	rows := Rows(&chat.Conversation{
+	rows := new(Layout).Rows(&chat.Conversation{
 		Messages: []chat.Message{
 			{ID: "a", Role: chat.RoleUser, Parts: []chat.Part{chat.Text("# not a title\n- a"), chat.Image{}}},
 			{ID: "b", Role: chat.RoleAssistant, Parts: []chat.Part{chat.Text("# Title\n\ntext"), &chat.ToolCall{Name: "search"}}, Surfaces: []a2ui.Surface{{ID: "f", Form: &a2ui.Form{}}, {ID: "s1"}}},
@@ -23,8 +23,7 @@ func TestRows(t *testing.T) {
 		Questions:   []chat.Question{{ID: "q", Text: "Which?"}},
 		SurfacesErr: errors.New("x"),
 		LastRun:     &chat.LastRun{},
-		Running:     &chat.Run{},
-	})
+	}, "now")
 	var kinds []Kind
 	keys := map[string]bool{}
 	for _, r := range rows {
@@ -38,11 +37,100 @@ func TestRows(t *testing.T) {
 	if !slices.Equal(kinds, want) {
 		t.Errorf("rows %v, want %v", kinds, want)
 	}
-	if !rows[0].User || rows[3].User || rows[1].Text != "# not a title\n- a" || rows[6].Text != "# Title" || rows[11].Text != "Which?" {
+	if !rows[0].User || rows[3].User || rows[1].Text != "# not a title\n- a" || rows[6].Text != "# Title" || rows[11].Text != "Which?" || rows[11].ID != "q" || rows[14].Text != "now" {
 		t.Errorf("rows %+v", rows)
 	}
 	if rows[5].Surface.ID != "s1" || rows[8].Surface.ID != "f" || rows[10].Surface.ID != "s2" {
 		t.Error("the cards are mixed up")
+	}
+}
+
+// A live reply is shown in the order in which it came, and its blocks keep
+// their keys when the server has it with its text in one piece.
+func TestALiveReply(t *testing.T) {
+	line := func(rows []Row) string {
+		var out []string
+		for _, r := range rows {
+			at := r.Key
+			if r.Kind == Markdown {
+				at += "=" + r.Text
+			}
+			out = append(out, at)
+		}
+		return strings.Join(out, "; ")
+	}
+	tool := &chat.ToolCall{ID: "c"}
+	cards := []a2ui.Surface{{ID: "f", Form: &a2ui.Form{}}, {ID: "s"}, {ID: "old"}}
+	live := chat.Message{ID: "h", Key: "r", Role: chat.RoleAssistant, Live: true, Surfaces: cards,
+		Parts: []chat.Part{chat.Text("# A\n\nb"), tool, chat.Place("s"), chat.Text("c"), tool, chat.Place("f"), chat.Place("gone")}}
+	rows := Rows(&chat.Conversation{Messages: []chat.Message{live}})
+	if got, want := line(rows), "message r; surface old; message r.text.0=# A; message r.text.1=b; message r.tool.c.0; surface s; message r.text.2=c; message r.tool.c.1; surface f"; got != want {
+		t.Errorf("live\n got %s\nwant %s", got, want)
+	}
+	stored := live
+	stored.Live, stored.Parts = false, []chat.Part{chat.Text("# A\n\nb\n\nc"), tool, tool}
+	if got, want := line(Rows(&chat.Conversation{Messages: []chat.Message{stored}})), "message r; message r.tool.c.0; message r.tool.c.1; surface s; surface old; message r.text.0=# A; message r.text.1=b; message r.text.2=c; surface f"; got != want {
+		t.Errorf("stored\n got %s\nwant %s", got, want)
+	}
+
+	// The list keeps the row of a text that grows, and no other.
+	a, b := rows[2], rows[2]
+	b.Text, b.Definitions = "# A longer", "[x]: y"
+	if !a.Equal(b) {
+		t.Error("a growing block is made anew")
+	}
+	if b.Live = false; a.Equal(b) {
+		t.Error("a block that grows no more is not made anew")
+	}
+	if b.Live, b.Images = true, []Link{{URL: "u"}}; a.Equal(b) {
+		t.Error("a new picture is not shown")
+	}
+	if rows := Rows(&chat.Conversation{Messages: []chat.Message{{ID: "u", Unsaved: true, Live: true, Parts: []chat.Part{chat.Text("x")}}}}); rows[0].Kind != Unsaved {
+		t.Errorf("rows %+v", rows)
+	}
+}
+
+// sample has every kind of block, and is about as dense as a reply can be.
+func sample(size int) string {
+	const one = "## Title %d\n\nSome **bold** text with `code`, a [link](https://example.com) and 中文。\n\n- one\n- two\n  - deeper\n\n```go\nfunc main() {\n\n\tprintln(\"x\")\n}\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n> a quote\n> of two lines\n\n1. first\n\n   more\n2. second\n\n"
+	var b strings.Builder
+	for i := 0; b.Len() < size; i++ {
+		fmt.Fprintf(&b, one, i)
+	}
+	return b.String()
+}
+
+// While a reply grows, what came before its last blocks must not move.
+func TestAGrowingReplyStaysInPlace(t *testing.T) {
+	src := sample(3000)
+	l := new(Layout)
+	var before []Row
+	for end := 1; end <= len(src); end++ {
+		rows := l.Rows(&chat.Conversation{Messages: []chat.Message{{ID: "m", Live: true, Parts: []chat.Part{chat.Text(src[:end])}}}}, "")
+		if len(rows) < len(before)-2 {
+			t.Fatalf("after %q: %d rows were %d", src[max(0, end-20):end], len(rows), len(before))
+		}
+		for i := range min(len(rows), len(before)) - 3 {
+			if rows[i].Key != before[i].Key || rows[i].Source() != before[i].Source() {
+				t.Fatalf("after %q: row %d of %d changed from %q to %q", src[max(0, end-20):end], i, len(rows), before[i].Source(), rows[i].Source())
+			}
+		}
+		before = rows
+	}
+	if len(before) < 40 {
+		t.Errorf("only %d rows", len(before))
+	}
+}
+
+func BenchmarkAGrowingReply(b *testing.B) {
+	for _, size := range []int{2 << 10, 25 << 10, 250 << 10} {
+		src := sample(size)
+		b.Run(fmt.Sprint(size>>10, "KB"), func(b *testing.B) {
+			l := new(Layout)
+			for i := 0; b.Loop(); i++ {
+				l.Rows(&chat.Conversation{Messages: []chat.Message{{ID: "m", Live: true, Parts: []chat.Part{chat.Text(src[:size-i%100])}}}}, "")
+			}
+		})
 	}
 }
 

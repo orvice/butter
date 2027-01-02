@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -88,7 +89,7 @@ func sessionOf(id, agent, title string, at int64) *agentsv1.SessionInfo {
 	return &agentsv1.SessionInfo{SessionId: "agui-" + id, AppName: "agui", Title: title, State: state, LastUpdateTime: timestamppb.New(time.Unix(at, 0))}
 }
 
-func TestThreads(t *testing.T) {
+func TestList(t *testing.T) {
 	running := sessionOf("t3", "gone", "", 5)
 	running.LatestInvocationStatus = agentsv1.InvocationStatus_INVOCATION_STATUS_RUNNING
 	otherWorkspace := sessionOf("t4", "a1", "other workspace", 9)
@@ -111,12 +112,15 @@ func TestThreads(t *testing.T) {
 	mux.Handle("/api"+path, http.StripPrefix("/api", h))
 	path, h = agentsv1connect.NewAgentServiceHandler(fakeAgents{})
 	mux.Handle("/api"+path, http.StripPrefix("/api", h))
-	got, err := serve(t, mux).Threads(t.Context())
+	got, err := serve(t, mux).List(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+	if want := []Agent{{"a1", "Helper"}}; !slices.Equal(got.Agents, want) { // not the deleted one
+		t.Errorf("agents %+v", got.Agents)
+	}
 	var lines []string
-	for _, th := range got {
+	for _, th := range got.Threads {
 		lines = append(lines, fmt.Sprintf("%s %s %q %q %v %v", th.ID, th.AgentID, th.AgentName, th.Title, th.AgentGone, th.Running))
 	}
 	want := `t1 a1 "Helper" "Plan" false false
@@ -132,11 +136,11 @@ t3 gone "" "" true true`
 	}
 }
 
-func TestThreadsReportsAFailure(t *testing.T) {
+func TestListReportsAFailure(t *testing.T) {
 	mux := http.NewServeMux()
 	path, h := agentsv1connect.NewAgentServiceHandler(fakeAgents{err: connect.NewError(connect.CodeUnavailable, nil)})
 	mux.Handle("/api"+path, http.StripPrefix("/api", h))
-	if got, err := serve(t, mux).Threads(t.Context()); !authapi.Is(err, authapi.KindUnavailable) {
+	if got, err := serve(t, mux).List(t.Context()); !authapi.Is(err, authapi.KindUnavailable) {
 		t.Errorf("got %v, %v", got, err)
 	}
 }
@@ -425,40 +429,5 @@ func TestAttachWithoutARun(t *testing.T) {
 		if s != nil || (err == nil) != (status == 204) || authapi.KindOf(err) != kind {
 			t.Errorf("%d: %v, %v", status, s, err)
 		}
-	}
-}
-
-func TestFollowKnowsTheEnd(t *testing.T) {
-	for name, tt := range map[string]struct {
-		h    http.Handler
-		want bool
-	}{
-		"finished":   {stream(`{"type":"RUN_STARTED"}`, `{"type":"RUN_FINISHED"}`), true},
-		"failed":     {stream(`{"type":"RUN_ERROR"}`), true},
-		"fallback":   {stream(`{"type":"RUN_STARTED"}`, `{"type":"CUSTOM","name":"butter.fallback"}`), false},
-		"broken off": {stream(`{"type":"RUN_STARTED"}`), false},
-		"none":       {http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }), false},
-	} {
-		if got := serve(t, tt.h).follow(t.Context(), thread); got != tt.want {
-			t.Errorf("%s: %v", name, got)
-		}
-	}
-}
-
-func TestWaitForRun(t *testing.T) {
-	// It returns with the end of the run, and does not wait on.
-	begin := time.Now()
-	if err := serve(t, stream(`{"type":"RUN_STARTED"}`, `{"type":"RUN_FINISHED"}`)).WaitForRun(t.Context(), thread, 0); err != nil || time.Since(begin) > pause(0)/2 {
-		t.Errorf("%v after %v", err, time.Since(begin))
-	}
-	for attempt, want := range []time.Duration{1, 2, 4, 5, 5} {
-		if got := pause(attempt); got != want*time.Second {
-			t.Errorf("pause %d: %v", attempt, got)
-		}
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if err := serve(t, stream()).WaitForRun(ctx, thread, 3); err == nil {
-		t.Error("goes on waiting for a conversation that was left")
 	}
 }

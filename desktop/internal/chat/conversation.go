@@ -24,7 +24,9 @@ const (
 	RoleAssistant Role = "assistant"
 )
 
-// Conversation is what the server has of one thread.
+// Conversation is one thread as it is shown. It begins as what the server
+// has, and a run adds to it: each step returns a new one and leaves the one
+// before as it was.
 type Conversation struct {
 	Messages []Message
 	// Questions are what the agent waits to have answered, the oldest
@@ -37,8 +39,24 @@ type Conversation struct {
 	// Running is the run that is going on. The messages then end with the
 	// turn it answers.
 	Running *Run
+	// Attachable is whether that holds: only the cards may have named the
+	// run, which then began after the messages were read.
+	Attachable bool
 	// LastRun is how the last run ended, if it failed or was stopped.
 	LastRun *LastRun
+
+	// turns are all messages, also those with nothing to show.
+	turns []Message
+	// asks are all open questions, also those of the forms.
+	asks []Question
+	// places has the message of each surface.
+	places map[string]string
+	store  *a2ui.Store
+}
+
+// Blank returns a conversation that has not begun.
+func Blank() *Conversation {
+	return &Conversation{places: map[string]string{}, store: a2ui.NewStore()}
 }
 
 // Empty reports whether there is nothing to show.
@@ -47,15 +65,54 @@ func (c *Conversation) Empty() bool {
 		c.SurfacesErr == nil && c.Running == nil && c.LastRun == nil
 }
 
+// Oldest is the question that a plain message answers.
+func (c *Conversation) Oldest() (Question, bool) {
+	if len(c.asks) == 0 {
+		return Question{}, false
+	}
+	return c.question(c.asks[0]), true
+}
+
+// question is q as the agent asks it. That of a form comes with
+// instructions for those who cannot see the form.
+func (c *Conversation) question(q Question) Question {
+	for _, s := range c.store.Surfaces() {
+		if s.Form != nil && s.Form.InterruptID == q.ID {
+			q.Text = s.Form.Question
+			if q.Text == "" {
+				q.Text = s.Form.Title
+			}
+		}
+	}
+	return q
+}
+
 // Message is one turn.
 type Message struct {
-	ID       string
-	Role     Role
+	ID   string
+	Role Role
+	// Key names the message in the window, where that is not its ID: one
+	// that was sent or streamed here gets another ID from the server.
+	Key string
+	// Live is whether Parts came from a run that was followed here. They
+	// are then in the order in which they came.
+	Live bool
+	// Unsaved is a reply, or the end of one, that broke off, so that the
+	// server does not have it.
+	Unsaved  bool
 	Parts    []Part
 	Surfaces []a2ui.Surface
 }
 
-// Part is a piece of a message: Text, Image or *ToolCall.
+// Name is the message's name in the window.
+func (m *Message) Name() string {
+	if m.Key != "" {
+		return m.Key
+	}
+	return m.ID
+}
+
+// Part is a piece of a message: Text, Image, *ToolCall or Place.
 type Part interface{ part() }
 
 // Text is text: Markdown in a reply, and as it was typed in a user's turn.
@@ -76,6 +133,10 @@ type ToolCall struct {
 	State        ToolState
 }
 
+// Place is where in a live reply the surface with this ID came.
+type Place string
+
+func (Place) part()     {}
 func (Text) part()      {}
 func (Image) part()     {}
 func (*ToolCall) part() {}
@@ -86,8 +147,12 @@ type ToolState int
 const (
 	// ToolWaiting is a call whose result somebody still has to give.
 	ToolWaiting ToolState = iota
+	// ToolCalling is a call that the agent waits for.
+	ToolCalling
 	ToolDone
 	ToolFailed
+	// ToolLost is a call whose run ended before its result came.
+	ToolLost
 )
 
 // Question is an open question of the agent.
@@ -111,6 +176,25 @@ type LastRun struct {
 	Input string
 }
 
+// Parse makes a conversation of the two answers of the server.
+func Parse(messages, ui []byte) (*Conversation, error) {
+	h, err := parseHistory(messages)
+	if err != nil {
+		return nil, err
+	}
+	surfaces, running, err := parseUI(ui)
+	return h.with(surfaces, running, err), nil
+}
+
+// with returns the conversation of h and what came with it.
+func (h *history) with(surfaces *a2ui.Store, running *Run, surfacesErr error) *Conversation {
+	c := h.conversation(surfaces, surfacesErr)
+	if c.Attachable = c.Running != nil; !c.Attachable {
+		c.Running = running
+	}
+	return c
+}
+
 // Read returns conversation t. The server answers for a conversation that
 // it does not have, or that expired, as for an empty one.
 //
@@ -123,7 +207,7 @@ func (c *Client) Read(ctx context.Context, t Thread) (*Conversation, error) {
 		var (
 			history     *history
 			historyErr  error
-			surfaces    []a2ui.Surface
+			surfaces    *a2ui.Store
 			running     *Run
 			surfacesErr error
 			both        sync.WaitGroup
@@ -150,11 +234,7 @@ func (c *Client) Read(ctx context.Context, t Thread) (*Conversation, error) {
 			return nil, historyErr
 		}
 		if surfacesErr != nil || attempt == attempts || history.agrees(surfaces, running) {
-			conv := history.conversation(surfaces, surfacesErr)
-			if conv.Running == nil {
-				conv.Running = running
-			}
-			return conv, nil
+			return history.with(surfaces, running, surfacesErr), nil
 		}
 		select {
 		case <-ctx.Done():
@@ -220,7 +300,7 @@ func parseHistory(raw []byte) (*history, error) {
 	return h, nil
 }
 
-func parseUI(raw []byte) ([]a2ui.Surface, *Run, error) {
+func parseUI(raw []byte) (*a2ui.Store, *Run, error) {
 	var head struct {
 		Running *Run `json:"running"`
 	}
@@ -233,12 +313,12 @@ func parseUI(raw []byte) ([]a2ui.Surface, *Run, error) {
 
 // agrees reports whether the two answers are of the same moment, as far as
 // they tell.
-func (h *history) agrees(surfaces []a2ui.Surface, running *Run) bool {
+func (h *history) agrees(surfaces *a2ui.Store, running *Run) bool {
 	if (h.Running == nil) != (running == nil) || (running != nil && *running != *h.Running) {
 		return false
 	}
 	have := map[string]bool{}
-	for _, s := range surfaces {
+	for _, s := range surfaces.Surfaces() {
 		have[s.ID] = true
 	}
 	for _, p := range h.Surfaces {
@@ -249,14 +329,16 @@ func (h *history) agrees(surfaces []a2ui.Surface, running *Run) bool {
 	return true
 }
 
-func (h *history) conversation(surfaces []a2ui.Surface, surfacesErr error) *Conversation {
-	c := &Conversation{Running: h.Running, SurfacesErr: surfacesErr}
+func (h *history) conversation(surfaces *a2ui.Store, surfacesErr error) *Conversation {
+	c := &Conversation{Running: h.Running, SurfacesErr: surfacesErr, store: surfaces, places: map[string]string{}}
+	if c.store == nil {
+		c.store = a2ui.NewStore()
+	}
 	// The calls without a result so far, by ID. Some models count their
 	// calls anew in each answer, so that an ID comes again, in a later
 	// message and also within one, which holds all the steps of a run. The
 	// results come in the order of the calls.
 	calls := map[string][]*ToolCall{}
-	at := map[string]int{}
 	for _, m := range h.Messages {
 		msg := Message{ID: m.ID, Role: Role(m.Role)}
 		switch msg.Role {
@@ -284,38 +366,54 @@ func (h *history) conversation(surfaces []a2ui.Surface, surfacesErr error) *Conv
 		default: // one that this client does not know
 			continue
 		}
-		at[m.ID] = len(c.Messages)
-		c.Messages = append(c.Messages, msg)
+		c.turns = append(c.turns, msg)
 	}
 
-	place := map[string]string{}
+	// The history says where a surface belongs: the message ID in the
+	// snapshot is that of the live run, which the history renames.
 	for _, p := range h.Surfaces {
-		place[p.SurfaceID] = p.MessageID
+		c.places[p.SurfaceID] = p.MessageID
 	}
+	for _, q := range h.Interrupts {
+		c.asks = append(c.asks, Question{ID: q.ID, Text: q.Message})
+	}
+	if h.LastRun != nil {
+		c.LastRun = &LastRun{Stopped: h.LastRun.Status == "cancelled", Error: h.LastRun.Error, Input: h.LastRun.Input}
+	}
+	c.arrange()
+	return c
+}
+
+// arrange puts the surfaces and the questions where they are shown.
+func (c *Conversation) arrange() {
+	turns := slices.Clone(c.turns)
+	at := map[string]int{}
+	for i := range turns {
+		turns[i].Surfaces = nil
+		at[turns[i].ID] = i
+	}
+	c.Loose, c.Questions = nil, nil
 	asked := map[string]bool{}
-	for _, s := range surfaces {
+	for _, s := range c.store.Surfaces() {
 		if s.Form != nil {
 			asked[s.Form.InterruptID] = true
 		}
-		// The history says where a surface belongs: the message ID in the
-		// snapshot is that of the live run, which the history renames.
-		if i, ok := at[place[s.ID]]; ok {
-			c.Messages[i].Surfaces = append(c.Messages[i].Surfaces, s)
+		if i, ok := at[c.places[s.ID]]; ok {
+			turns[i].Surfaces = append(turns[i].Surfaces, s)
 		} else {
 			c.Loose = append(c.Loose, s)
 		}
 	}
-	for _, q := range h.Interrupts {
+	for _, q := range c.asks {
 		if !asked[q.ID] {
-			c.Questions = append(c.Questions, Question{ID: q.ID, Text: q.Message})
+			c.Questions = append(c.Questions, q)
 		}
 	}
-	// What is left of a message that only held what could not be read.
-	c.Messages = slices.DeleteFunc(c.Messages, func(m Message) bool { return len(m.Parts) == 0 && len(m.Surfaces) == 0 })
-	if h.LastRun != nil {
-		c.LastRun = &LastRun{Stopped: h.LastRun.Status == "cancelled", Error: h.LastRun.Error, Input: h.LastRun.Input}
-	}
-	return c
+	// What is left of a message that only held what could not be read, or
+	// what is gone.
+	c.Messages = slices.DeleteFunc(turns, func(m Message) bool {
+		return len(m.Surfaces) == 0 && !slices.ContainsFunc(m.Parts, func(p Part) bool { _, place := p.(Place); return !place })
+	})
 }
 
 // text is the content of a message that has only text.

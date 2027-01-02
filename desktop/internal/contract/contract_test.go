@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -34,7 +33,7 @@ func kinds(c *chat.Conversation) string {
 	names := map[transcript.Kind]string{
 		transcript.Author: "author", transcript.UserText: "user", transcript.Markdown: "markdown", transcript.Picture: "picture",
 		transcript.Tool: "tool", transcript.Surface: "surface", transcript.Earlier: "earlier", transcript.Question: "question",
-		transcript.CardsFailed: "cards-failed", transcript.LastRun: "last-run", transcript.Running: "running",
+		transcript.CardsFailed: "cards-failed", transcript.LastRun: "last-run", transcript.Unsaved: "unsaved",
 	}
 	var out []string
 	for _, r := range transcript.Rows(c) {
@@ -126,7 +125,7 @@ func TestReadWhatOtherClientsWrote(t *testing.T) {
 		c := read("approval", "form")
 		shows(c, "author user author markdown surface")
 		f := c.Messages[1].Surfaces[0].Form
-		if f == nil || f.Question != "Deploy this draft?" || len(f.Fields) != 1 || f.Fields[0].Label != "Environment" || f.Fields[0].Options[1].Label != "Staging" {
+		if f == nil || f.Question != "Deploy this draft?" || len(f.Fields) != 2 || f.Fields[0].Label != "Environment" || f.Fields[0].Options[1].Label != "Staging" || !f.CanFill() {
 			t.Errorf("form %+v", f)
 		}
 	})
@@ -136,7 +135,10 @@ func TestReadWhatOtherClientsWrote(t *testing.T) {
 		held := s.start("slow", "stopped", "take your time")
 		defer held.Close()
 		c := read("slow", "stopped")
-		shows(c, "author user running")
+		shows(c, "author user")
+		if !c.Attachable {
+			t.Error("the messages do not name the run")
+		}
 
 		th := chat.Thread{ID: "stopped", AgentID: "slow"}
 		stream, err := client.Attach(t.Context(), th)
@@ -147,8 +149,6 @@ func TestReadWhatOtherClientsWrote(t *testing.T) {
 		if ev, err := stream.Next(); err != nil || ev.Type != "RUN_STARTED" || !strings.Contains(string(ev.Raw), c.Running.RunID) {
 			t.Fatalf("the first event is %s, %v", ev.Raw, err)
 		}
-		waited := make(chan error, 1)
-		go func() { waited <- client.WaitForRun(t.Context(), th, 0) }()
 		s.do(http.MethodPost, "/api/agui/slow/threads/stopped/stop", nil, http.StatusAccepted).Close()
 		var last chat.Event
 		for {
@@ -163,14 +163,6 @@ func TestReadWhatOtherClientsWrote(t *testing.T) {
 		}
 		if !last.Ends() || last.Type != "RUN_ERROR" {
 			t.Errorf("the last event is %s", last.Raw)
-		}
-		select {
-		case err := <-waited:
-			if err != nil {
-				t.Errorf("waiting: %v", err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("still waits for a run that ended")
 		}
 		c = read("slow", "stopped")
 		shows(c, "author user last-run")
@@ -196,9 +188,18 @@ func TestReadWhatOtherClientsWrote(t *testing.T) {
 		if _, err := s.agents.DeleteAgent(t.Context(), connect.NewRequest(&agentsv1.DeleteAgentRequest{AgentId: "filer"})); err != nil {
 			t.Fatal(err)
 		}
-		threads, err := client.Threads(t.Context())
+		list, err := client.List(t.Context())
 		if err != nil {
 			t.Fatal(err)
+		}
+		threads := list.Threads
+		var agents []string
+		for _, a := range list.Agents {
+			agents = append(agents, a.ID)
+		}
+		slices.Sort(agents)
+		if want := []string{"approval", "approval-draft", "slow", "talker"}; !slices.Equal(agents, want) { // not the deleted one
+			t.Errorf("agents %q", agents)
 		}
 		var got []string
 		for i, th := range threads {
@@ -239,7 +240,7 @@ func TestReadWhatOtherClientsWrote(t *testing.T) {
 		if !expired || m.SignedIn() || access.Current() {
 			t.Error("the client still counts as signed in")
 		}
-		if _, err := client.Threads(t.Context()); !errors.Is(err, account.ErrStale) {
+		if _, err := client.List(t.Context()); !errors.Is(err, account.ErrStale) {
 			t.Errorf("a request after that: %v", err)
 		}
 	})

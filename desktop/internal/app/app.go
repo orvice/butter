@@ -1,8 +1,8 @@
 //go:build darwin
 
-// Package app is the MyGo window: sign in, choose a workspace, read its
-// conversations. It holds no transport of its own; everything goes through
-// account.Manager and, once signed in, chat.Client.
+// Package app is the MyGo window: sign in, choose a workspace, and talk to
+// its agents. It holds no transport of its own; everything goes through
+// account.Manager and, once signed in, chat.Client and live.Session.
 package app
 
 import (
@@ -88,6 +88,11 @@ type App struct {
 	// opened is the conversation last open in each workspace, so that
 	// signing in again returns to it.
 	opened map[string]string
+	// drafts are what was written and not sent, by place and conversation.
+	// They outlive a session that expires, since they name its account.
+	drafts map[string]*draft
+	// pick asks the user for pictures.
+	pick func() ([]string, error)
 
 	settings     *ui.Signal[bool]
 	theme        *ui.Signal[int]
@@ -112,6 +117,7 @@ func New(opts Options) *App {
 		setTheme:     setTheme,
 		chats:        ui.NewSignal[*chats](nil),
 		opened:       map[string]string{},
+		drafts:       map[string]*draft{},
 		settings:     ui.NewSignal(false),
 		theme:        ui.NewSignal(max(0, slices.Index(themes, opts.Prefs.Theme))),
 		sidebarWidth: ui.NewSignal(width),
@@ -125,6 +131,7 @@ func New(opts Options) *App {
 		notice:   ui.NewSignal(""),
 		state:    ui.NewSignalFunc(account.State{Server: opts.Prefs.Server}, nil),
 	}
+	a.pick = a.pickPictures
 	m.OnExpired(func() { a.update(a.expired) })
 	return a
 }
@@ -279,6 +286,7 @@ func (a *App) signOut() {
 			}
 			a.closeChats()
 			clear(a.opened)
+			clear(a.drafts)
 			a.settings.Set(false)
 			a.errText.Set("") // of a session that expired meanwhile
 			a.state.Set(account.State{Server: a.server.Peek()})

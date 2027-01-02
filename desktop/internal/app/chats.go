@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -33,6 +34,7 @@ type chats struct {
 	api    *chat.Client
 
 	threads  *ui.Signal[[]chat.Thread]
+	agents   *ui.Signal[[]chat.Agent]
 	loading  *ui.Signal[bool]
 	loaded   *ui.Signal[bool]
 	errText  *ui.Signal[string]
@@ -51,6 +53,7 @@ func newChats(a *App, access *account.Access) *chats {
 	return &chats{
 		a: a, access: access, api: chat.New(access),
 		threads:  ui.NewSignalFunc(nil, slices.Equal[[]chat.Thread]),
+		agents:   ui.NewSignalFunc(nil, slices.Equal[[]chat.Agent]),
 		loading:  ui.NewSignal(false),
 		loaded:   ui.NewSignal(false),
 		errText:  ui.NewSignal(""),
@@ -64,7 +67,7 @@ func newChats(a *App, access *account.Access) *chats {
 func (c *chats) close() {
 	c.stop()
 	if v := c.open.Peek(); v != nil {
-		v.stop()
+		v.session.Close()
 	}
 }
 
@@ -77,7 +80,7 @@ func (c *chats) place() string {
 func (c *chats) refresh() {
 	c.list()
 	if v := c.open.Peek(); v != nil {
-		v.load()
+		v.session.Refresh()
 	}
 }
 
@@ -88,7 +91,7 @@ func (c *chats) list() {
 	c.refreshed = time.Now().Round(0)
 	c.loading.Set(true)
 	go func() {
-		threads, err := c.api.Threads(ctx)
+		list, err := c.api.List(ctx)
 		c.a.update(func() {
 			if ctx.Err() != nil || !c.access.Current() {
 				return
@@ -100,16 +103,24 @@ func (c *chats) list() {
 				return
 			}
 			c.errText.Set("")
+			threads := list.Threads
 			c.threads.Set(threads)
+			c.agents.Set(list.Agents)
 			if !c.loaded.Peek() {
 				c.loaded.Set(true)
-				c.selected.Set(c.a.opened[c.place()])
+				if c.open.Peek() == nil {
+					c.selected.Set(c.a.opened[c.place()])
+				}
 			}
 			if v := c.open.Peek(); v != nil {
 				if i := c.index(v.thread.ID); i >= 0 {
 					v.thread = threads[i]
 					v.title.Set(title(threads[i]))
 					v.agent.Set(agentLabel(threads[i]))
+					v.gone.Set(threads[i].AgentGone)
+					c.selected.Set(v.thread.ID) // a new one is listed now
+				} else if v.fresh.Peek() && v.thread.AgentID == "" {
+					v.choose(c.likely())
 				}
 			}
 		})
@@ -121,24 +132,70 @@ func (c *chats) index(id string) int {
 }
 
 // show opens conversation id. Arrow keys pass through many on their way, so
-// what the one before was reading is given up.
+// the one before is given up: what runs in it goes on without the window.
 func (c *chats) show(id string) {
 	v := c.open.Peek()
-	if v != nil && v.thread.ID == id {
+	if v != nil && (v.thread.ID == id || id == "" && !v.listed()) {
 		return
-	}
-	if v != nil {
-		v.stop()
 	}
 	i := c.index(id)
 	if i < 0 {
-		c.open.Set(nil)
+		c.openThis(nil)
 		return
 	}
 	c.a.opened[c.place()] = id
-	v = newConversation(c, c.threads.Peek()[i])
+	c.openThis(c.newConversation(c.threads.Peek()[i], c.a.draft(c.draftKey(id)), false))
+}
+
+// listed reports whether the conversation is in the list. A new one is not.
+func (v *conversation) listed() bool { return v.c.index(v.thread.ID) >= 0 }
+
+func (c *chats) openThis(v *conversation) {
+	if was := c.open.Peek(); was != nil {
+		was.session.Close()
+	}
 	c.open.Set(v)
-	v.load()
+}
+
+func (c *chats) draftKey(id string) string { return c.place() + " " + id }
+
+// compose opens a conversation that has not begun, or goes back to it.
+func (c *chats) compose() {
+	if v := c.open.Peek(); v != nil && v.fresh.Peek() {
+		v.composer.Focus()
+		return
+	}
+	t := chat.Thread{ID: uuid.New().String()}
+	c.openThis(c.newConversation(t, c.a.draft(c.draftKey("")), true))
+	c.open.Peek().choose(c.likely())
+	c.selected.Set("")
+}
+
+// likely is the agent that a new conversation is probably with: the one
+// used last, or the only one.
+func (c *chats) likely() string {
+	agents := c.agents.Peek()
+	for _, t := range c.threads.Peek() {
+		if slices.ContainsFunc(agents, func(a chat.Agent) bool { return a.ID == t.AgentID }) {
+			return t.AgentID
+		}
+	}
+	if len(agents) == 1 {
+		return agents[0].ID
+	}
+	return ""
+}
+
+// began is called once the server has a new conversation: its draft is its
+// own from now on.
+func (c *chats) began(v *conversation) {
+	if key := c.draftKey(""); c.a.drafts[key] == v.draft {
+		delete(c.a.drafts, key)
+	}
+	c.a.drafts[c.draftKey(v.thread.ID)] = v.draft
+	if c.open.Peek() == v {
+		c.a.opened[c.place()] = v.thread.ID
+	}
 }
 
 // shown is the list as the search field leaves it.
@@ -167,6 +224,7 @@ func title(t chat.Thread) string {
 
 func (c *chats) view() {
 	ui.Shortcut(ui.Cmd, ui.KeyR, c.refresh)
+	ui.Shortcut(ui.Cmd, ui.KeyN, c.compose)
 	ui.Watch(c.selected.Get, func(id, _ string) { c.show(id) })
 	ctx, cancel := ui.Current(), func() {}
 	onChange(c.a.sidebarWidth.Get, func(w float32) {
@@ -181,7 +239,7 @@ func (c *chats) view() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.DynamicOn(c.open.Get, func(v *conversation) {
 				if v == nil {
-					placeholder("选择左侧的一个对话", "这个版本只能查看已有的对话；发消息请先用网页版。")
+					placeholder("选择左侧的一个对话，或开始一个新对话", "")
 					return
 				}
 				v.view()
@@ -205,6 +263,7 @@ func (c *chats) viewSidebar() {
 					})
 				}
 			})
+			ui.PrimaryButton("新对话").Tooltip("⌘N").Style(s.Width(s.Fill)).OnClick(c.compose)
 			ui.SearchField(c.query).Placeholder("搜索对话").Label("搜索对话")
 		})
 		ui.Show(func() bool { return c.errText.Get() != "" }, func() {
@@ -236,7 +295,7 @@ func (c *chats) viewSidebar() {
 				case "no match":
 					placeholder("没有匹配的对话", "")
 				case "empty":
-					placeholder("还没有对话", "在网页版里开始一个对话后，它会出现在这里。")
+					placeholder("还没有对话", "点“新对话”开始第一个。")
 				}
 			})
 		})

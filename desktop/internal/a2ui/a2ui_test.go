@@ -23,7 +23,7 @@ func parse(t *testing.T, surfaces ...string) []Surface {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return got
+	return got.Surfaces()
 }
 
 func TestEveryComponentAndBoundValues(t *testing.T) {
@@ -119,10 +119,10 @@ func TestABrokenSurfaceStaysAlone(t *testing.T) {
 
 func TestForm(t *testing.T) {
 	got := parse(t, `{"surfaceId":"f","kind":"form","revision":1,"fallback":"Which?","form":{"interruptId":"i1","token":"t","revision":1,
-		"title":"Deploy","question":"Which?","fields":[{"name":"env","label":"Environment","type":"SINGLE_CHOICE","required":true,"options":[{"value":"p","label":"Production"}]}]},
+		"title":"Deploy","question":"Which?","fields":[{"name":"env","label":"Environment","type":"single_choice","required":true,"options":[{"value":"p","label":"Production"}]}]},
 		"envelopes":[{"version":"v0.9.1","updateComponents":{"components":[{"id":"root","component":"Card","child":"b"},{"id":"b","component":"Button","child":"t"}]}}]}`)
 	f := got[0].Form
-	if got[0].Err != nil || f == nil || f.InterruptID != "i1" || f.Question != "Which?" || len(f.Fields) != 1 || f.Fields[0].Options[0].Label != "Production" {
+	if got[0].Err != nil || f == nil || f.InterruptID != "i1" || f.Token != "t" || f.Revision != 1 || !f.CanFill() || f.Question != "Which?" || len(f.Fields) != 1 || f.Fields[0].Options[0].Label != "Production" {
 		t.Errorf("got %+v, form %+v", got[0], f)
 	}
 }
