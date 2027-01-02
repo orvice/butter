@@ -1,6 +1,7 @@
 // Package postgres implements the settings of the whole platform backed by
-// PostgreSQL: telegramsetting.Repository, linearsetting.Repository and
-// planesetting.Repository. They differ only in their message.
+// PostgreSQL: telegramsetting.Repository, linearsetting.Repository,
+// planesetting.Repository and authsetting.Repository. They differ only in their
+// message.
 package postgres
 
 import (
@@ -14,6 +15,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent"
 	entsetting "go.orx.me/apps/butter/internal/ent/platformsetting"
 	"go.orx.me/apps/butter/internal/postgres"
+	"go.orx.me/apps/butter/internal/repo/authsetting"
 	"go.orx.me/apps/butter/internal/repo/linearsetting"
 	"go.orx.me/apps/butter/internal/repo/planesetting"
 	"go.orx.me/apps/butter/internal/repo/telegramsetting"
@@ -30,6 +32,7 @@ var (
 	_ telegramsetting.Repository = (*Store[*agentsv1.TelegramSettings])(nil)
 	_ linearsetting.Repository   = (*Store[*agentsv1.LinearSettings])(nil)
 	_ planesetting.Repository    = (*Store[*agentsv1.PlaneSettings])(nil)
+	_ authsetting.Repository     = (*Store[*agentsv1.AuthSettings])(nil)
 )
 
 func NewTelegram(client *ent.Client) *Store[*agentsv1.TelegramSettings] {
@@ -42,6 +45,10 @@ func NewLinear(client *ent.Client) *Store[*agentsv1.LinearSettings] {
 
 func NewPlane(client *ent.Client) *Store[*agentsv1.PlaneSettings] {
 	return &Store[*agentsv1.PlaneSettings]{client, "plane"}
+}
+
+func NewAuth(client *ent.Client) *Store[*agentsv1.AuthSettings] {
+	return &Store[*agentsv1.AuthSettings]{client, "auth"}
 }
 
 // Get returns the settings, or an empty message if there are none yet.

@@ -298,6 +298,11 @@ var tenantRPCs = map[string]string{
 // adminRPCs are only for global admins: nobody else gets an answer.
 var adminRPCs = map[string]string{
 	"AgentService/VerifyAgentIDCutover":            `{}`,
+	"AuthAdminService/DeleteLoginProvider":         `{"name":"github"}`,
+	"AuthAdminService/GetAuthSettings":             `{}`,
+	"AuthAdminService/ListLoginProviders":          `{}`,
+	"AuthAdminService/PutLoginProvider":            `{"provider":{"name":"github","enabled":true,"client_id":"x","redirect_url":"https://evil.example.com"},"client_secret":"x"}`,
+	"AuthAdminService/UpdateAuthSettings":          `{"settings":{"oauth_signup":{"emails":["*"]}}}`,
 	"AuthService/CreateUser":                       `{"username":"mallory","password":"mallory-password","role":"admin"}`,
 	"AuthService/ListUsers":                        `{}`,
 	"AuthService/SetUserDisabled":                  `{"id":"$user","disabled":true}`,

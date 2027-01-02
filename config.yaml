@@ -10,6 +10,10 @@ apiToken: ""
 
 # Dashboard user authentication. On first startup with an empty users collection,
 # Butter creates this initial admin user. Change the password before deploying.
+#
+# An admin can set session_ttl, oauth_providers and oauth_signup_emails in the
+# dashboard, too, under /admin/sign-in, without a restart. What is set there comes
+# first; the values here apply to the rest (ADR-0025).
 auth:
   initial_admin_username: "admin"
   initial_admin_password: "change-me"

@@ -14,6 +14,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/loginprovider"
 	"go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
 	"go.orx.me/apps/butter/internal/ent/planeapp"
@@ -145,6 +146,16 @@ func init() {
 	linearprocessingrecordDescLeaseToken := linearprocessingrecordFields[9].Descriptor()
 	// linearprocessingrecord.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	linearprocessingrecord.DefaultLeaseToken = linearprocessingrecordDescLeaseToken.Default.(string)
+	loginproviderFields := schema.LoginProvider{}.Fields()
+	_ = loginproviderFields
+	// loginproviderDescClientSecret is the schema descriptor for client_secret field.
+	loginproviderDescClientSecret := loginproviderFields[3].Descriptor()
+	// loginprovider.DefaultClientSecret holds the default value on creation for the client_secret field.
+	loginprovider.DefaultClientSecret = loginproviderDescClientSecret.Default.(string)
+	// loginproviderDescClientSecretKeyID is the schema descriptor for client_secret_key_id field.
+	loginproviderDescClientSecretKeyID := loginproviderFields[4].Descriptor()
+	// loginprovider.DefaultClientSecretKeyID holds the default value on creation for the client_secret_key_id field.
+	loginprovider.DefaultClientSecretKeyID = loginproviderDescClientSecretKeyID.Default.(string)
 	mcpgatewaykeyFields := schema.MCPGatewayKey{}.Fields()
 	_ = mcpgatewaykeyFields
 	// mcpgatewaykeyDescRevoked is the schema descriptor for revoked field.

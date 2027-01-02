@@ -34,6 +34,7 @@ import (
 	"go.orx.me/apps/butter/internal/ent/linearapp"
 	"go.orx.me/apps/butter/internal/ent/linearinstallation"
 	"go.orx.me/apps/butter/internal/ent/linearprocessingrecord"
+	"go.orx.me/apps/butter/internal/ent/loginprovider"
 	"go.orx.me/apps/butter/internal/ent/mcpgatewaycall"
 	"go.orx.me/apps/butter/internal/ent/mcpgatewaykey"
 	"go.orx.me/apps/butter/internal/ent/mcpoauthconnection"
@@ -117,6 +118,8 @@ type Client struct {
 	LinearInstallation *LinearInstallationClient
 	// LinearProcessingRecord is the client for interacting with the LinearProcessingRecord builders.
 	LinearProcessingRecord *LinearProcessingRecordClient
+	// LoginProvider is the client for interacting with the LoginProvider builders.
+	LoginProvider *LoginProviderClient
 	// MCPGatewayCall is the client for interacting with the MCPGatewayCall builders.
 	MCPGatewayCall *MCPGatewayCallClient
 	// MCPGatewayKey is the client for interacting with the MCPGatewayKey builders.
@@ -219,6 +222,7 @@ func (c *Client) init() {
 	c.LinearApp = NewLinearAppClient(c.config)
 	c.LinearInstallation = NewLinearInstallationClient(c.config)
 	c.LinearProcessingRecord = NewLinearProcessingRecordClient(c.config)
+	c.LoginProvider = NewLoginProviderClient(c.config)
 	c.MCPGatewayCall = NewMCPGatewayCallClient(c.config)
 	c.MCPGatewayKey = NewMCPGatewayKeyClient(c.config)
 	c.MCPOAuthConnection = NewMCPOAuthConnectionClient(c.config)
@@ -366,6 +370,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LinearApp:                NewLinearAppClient(cfg),
 		LinearInstallation:       NewLinearInstallationClient(cfg),
 		LinearProcessingRecord:   NewLinearProcessingRecordClient(cfg),
+		LoginProvider:            NewLoginProviderClient(cfg),
 		MCPGatewayCall:           NewMCPGatewayCallClient(cfg),
 		MCPGatewayKey:            NewMCPGatewayKeyClient(cfg),
 		MCPOAuthConnection:       NewMCPOAuthConnectionClient(cfg),
@@ -440,6 +445,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LinearApp:                NewLinearAppClient(cfg),
 		LinearInstallation:       NewLinearInstallationClient(cfg),
 		LinearProcessingRecord:   NewLinearProcessingRecordClient(cfg),
+		LoginProvider:            NewLoginProviderClient(cfg),
 		MCPGatewayCall:           NewMCPGatewayCallClient(cfg),
 		MCPGatewayKey:            NewMCPGatewayKeyClient(cfg),
 		MCPOAuthConnection:       NewMCPOAuthConnectionClient(cfg),
@@ -509,7 +515,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
 		c.AutomationStepRun, c.BarkDestination, c.ButterBox, c.ConfigResource,
 		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.LinearProcessingRecord, c.MCPGatewayCall, c.MCPGatewayKey,
+		c.LinearProcessingRecord, c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey,
 		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
 		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
 		c.PlatformSetting, c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile,
@@ -532,7 +538,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AgentFileVersion, c.AgentOperation, c.Automation, c.AutomationRun,
 		c.AutomationStepRun, c.BarkDestination, c.ButterBox, c.ConfigResource,
 		c.CryptoMasterKey, c.GitHost, c.Invocation, c.LinearApp, c.LinearInstallation,
-		c.LinearProcessingRecord, c.MCPGatewayCall, c.MCPGatewayKey,
+		c.LinearProcessingRecord, c.LoginProvider, c.MCPGatewayCall, c.MCPGatewayKey,
 		c.MCPOAuthConnection, c.PlaneApp, c.PlaneDelivery, c.PlaneDiagnostic,
 		c.PlaneInstallation, c.PlaneProcessingRecord, c.PlaneProgress, c.PlaneRunClaim,
 		c.PlatformSetting, c.PurgedAgentID, c.QuotaLimit, c.RepoCacheFile,
@@ -588,6 +594,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LinearInstallation.mutate(ctx, m)
 	case *LinearProcessingRecordMutation:
 		return c.LinearProcessingRecord.mutate(ctx, m)
+	case *LoginProviderMutation:
+		return c.LoginProvider.mutate(ctx, m)
 	case *MCPGatewayCallMutation:
 		return c.MCPGatewayCall.mutate(ctx, m)
 	case *MCPGatewayKeyMutation:
@@ -3317,6 +3325,139 @@ func (c *LinearProcessingRecordClient) mutate(ctx context.Context, m *LinearProc
 		return (&LinearProcessingRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LinearProcessingRecord mutation op: %q", m.Op())
+	}
+}
+
+// LoginProviderClient is a client for the LoginProvider schema.
+type LoginProviderClient struct {
+	config
+}
+
+// NewLoginProviderClient returns a client for the LoginProvider from the given config.
+func NewLoginProviderClient(c config) *LoginProviderClient {
+	return &LoginProviderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `loginprovider.Hooks(f(g(h())))`.
+func (c *LoginProviderClient) Use(hooks ...Hook) {
+	c.hooks.LoginProvider = append(c.hooks.LoginProvider, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `loginprovider.Intercept(f(g(h())))`.
+func (c *LoginProviderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LoginProvider = append(c.inters.LoginProvider, interceptors...)
+}
+
+// Create returns a builder for creating a LoginProvider entity.
+func (c *LoginProviderClient) Create() *LoginProviderCreate {
+	mutation := newLoginProviderMutation(c.config, OpCreate)
+	return &LoginProviderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LoginProvider entities.
+func (c *LoginProviderClient) CreateBulk(builders ...*LoginProviderCreate) *LoginProviderCreateBulk {
+	return &LoginProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LoginProviderClient) MapCreateBulk(slice any, setFunc func(*LoginProviderCreate, int)) *LoginProviderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LoginProviderCreateBulk{err: fmt.Errorf("calling to LoginProviderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LoginProviderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LoginProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LoginProvider.
+func (c *LoginProviderClient) Update() *LoginProviderUpdate {
+	mutation := newLoginProviderMutation(c.config, OpUpdate)
+	return &LoginProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LoginProviderClient) UpdateOne(_m *LoginProvider) *LoginProviderUpdateOne {
+	mutation := newLoginProviderMutation(c.config, OpUpdateOne, withLoginProvider(_m))
+	return &LoginProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LoginProviderClient) UpdateOneID(id string) *LoginProviderUpdateOne {
+	mutation := newLoginProviderMutation(c.config, OpUpdateOne, withLoginProviderID(id))
+	return &LoginProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LoginProvider.
+func (c *LoginProviderClient) Delete() *LoginProviderDelete {
+	mutation := newLoginProviderMutation(c.config, OpDelete)
+	return &LoginProviderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LoginProviderClient) DeleteOne(_m *LoginProvider) *LoginProviderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LoginProviderClient) DeleteOneID(id string) *LoginProviderDeleteOne {
+	builder := c.Delete().Where(loginprovider.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LoginProviderDeleteOne{builder}
+}
+
+// Query returns a query builder for LoginProvider.
+func (c *LoginProviderClient) Query() *LoginProviderQuery {
+	return &LoginProviderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLoginProvider},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LoginProvider entity by its id.
+func (c *LoginProviderClient) Get(ctx context.Context, id string) (*LoginProvider, error) {
+	return c.Query().Where(loginprovider.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LoginProviderClient) GetX(ctx context.Context, id string) *LoginProvider {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LoginProviderClient) Hooks() []Hook {
+	return c.hooks.LoginProvider
+}
+
+// Interceptors returns the client interceptors.
+func (c *LoginProviderClient) Interceptors() []Interceptor {
+	return c.inters.LoginProvider
+}
+
+func (c *LoginProviderClient) mutate(ctx context.Context, m *LoginProviderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LoginProviderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LoginProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LoginProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LoginProviderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LoginProvider mutation op: %q", m.Op())
 	}
 }
 
@@ -8339,14 +8480,14 @@ type (
 		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
 		BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
-		MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp, PlaneDelivery,
-		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
-		PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit, RepoCacheFile,
-		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		TelegramChannel, TelegramDestination, TelegramProcessingRecord, User,
-		WorkStationAccount, WorkStationBudget, WorkStationConnection, WorkStationHost,
-		WorkStationObservation, WorkStationScope, WorkStationSnapshot, Workspace,
-		WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
+		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
+		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
+		PlaneProgress, PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit,
+		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
+		SkillResource, TelegramChannel, TelegramDestination, TelegramProcessingRecord,
+		User, WorkStationAccount, WorkStationBudget, WorkStationConnection,
+		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
+		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
 		WorkspaceRepoBinding []ent.Hook
 	}
 	inters struct {
@@ -8354,14 +8495,14 @@ type (
 		AgentFileVersion, AgentOperation, Automation, AutomationRun, AutomationStepRun,
 		BarkDestination, ButterBox, ConfigResource, CryptoMasterKey, GitHost,
 		Invocation, LinearApp, LinearInstallation, LinearProcessingRecord,
-		MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp, PlaneDelivery,
-		PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord, PlaneProgress,
-		PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit, RepoCacheFile,
-		RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill, SkillResource,
-		TelegramChannel, TelegramDestination, TelegramProcessingRecord, User,
-		WorkStationAccount, WorkStationBudget, WorkStationConnection, WorkStationHost,
-		WorkStationObservation, WorkStationScope, WorkStationSnapshot, Workspace,
-		WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
+		LoginProvider, MCPGatewayCall, MCPGatewayKey, MCPOAuthConnection, PlaneApp,
+		PlaneDelivery, PlaneDiagnostic, PlaneInstallation, PlaneProcessingRecord,
+		PlaneProgress, PlaneRunClaim, PlatformSetting, PurgedAgentID, QuotaLimit,
+		RepoCacheFile, RepoCacheSnapshot, Session, SessionBlob, SessionEvent, Skill,
+		SkillResource, TelegramChannel, TelegramDestination, TelegramProcessingRecord,
+		User, WorkStationAccount, WorkStationBudget, WorkStationConnection,
+		WorkStationHost, WorkStationObservation, WorkStationScope, WorkStationSnapshot,
+		Workspace, WorkspaceDeletion, WorkspaceMember, WorkspaceMemoryConfig,
 		WorkspaceRepoBinding []ent.Interceptor
 	}
 )

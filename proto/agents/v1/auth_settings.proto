@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+package agents.v1;
+
+import "google/protobuf/timestamp.proto";
+import "validate/validate.proto";
+
+option go_package = "go.orx.me/apps/butter/pkg/proto/agents/v1;agentsv1";
+
+// =============================================================================
+// AuthAdminService manages how people sign in to this deployment (ADR-0025).
+//
+// Everything here can also be in the `auth` section of the configuration file.
+// What a global administrator sets through this service comes first; where they
+// set nothing, the configuration file applies. Changes hold from the next
+// sign-in on, at every Pod, without a restart. Global administrators only.
+// =============================================================================
+service AuthAdminService {
+  // GetAuthSettings returns what is set here, and what the configuration file
+  // says for the rest.
+  rpc GetAuthSettings(GetAuthSettingsRequest) returns (GetAuthSettingsResponse);
+
+  // UpdateAuthSettings replaces what is set here. A field that is left out goes
+  // back to the configuration file.
+  rpc UpdateAuthSettings(UpdateAuthSettingsRequest) returns (UpdateAuthSettingsResponse);
+
+  // ListLoginProviders returns every OAuth provider that people can sign in
+  // through, those that are not set up included.
+  rpc ListLoginProviders(ListLoginProvidersRequest) returns (ListLoginProvidersResponse);
+
+  // PutLoginProvider sets up one provider. It takes the place of the whole entry
+  // in the configuration file, also when it is not enabled.
+  rpc PutLoginProvider(PutLoginProviderRequest) returns (PutLoginProviderResponse);
+
+  // DeleteLoginProvider removes what PutLoginProvider stored, with its client
+  // secret. The entry in the configuration file applies again, if there is one.
+  rpc DeleteLoginProvider(DeleteLoginProviderRequest) returns (DeleteLoginProviderResponse);
+}
+
+// AuthSettings are the settings for all ways to sign in.
+message AuthSettings {
+  // Who may create an account by signing in through an OAuth provider. Unset
+  // means auth.oauth_signup_emails; set but empty means nobody.
+  OAuthSignupList oauth_signup = 1;
+
+  // How long a sign-in lasts, from 300 (5 minutes) to 31536000 (365 days).
+  // Unset means auth.session_ttl. Sign-ins from before a change keep the time
+  // they were given.
+  optional int32 session_ttl_seconds = 2;
+
+  // Output only.
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+// OAuthSignupList says who may create an account.
+message OAuthSignupList {
+  // Each is an address ("ann@example.com"), a domain ("@example.com"), or "*"
+  // for anyone with an account at the provider. They are compared with the
+  // addresses that the provider has verified.
+  repeated string emails = 1;
+}
+
+message GetAuthSettingsRequest {}
+
+message GetAuthSettingsResponse {
+  // What is set through this service.
+  AuthSettings settings = 1;
+
+  // What applies where `settings` has nothing: the configuration file, or what
+  // Butter does without it. Both fields are always set.
+  AuthSettings defaults = 2;
+}
+
+message UpdateAuthSettingsRequest {
+  AuthSettings settings = 1;
+}
+
+message UpdateAuthSettingsResponse {
+  AuthSettings settings = 1;
+  AuthSettings defaults = 2;
+}
+
+// LoginProviderSource says where the setup of a provider comes from.
+enum LoginProviderSource {
+  // It is not set up.
+  LOGIN_PROVIDER_SOURCE_UNSPECIFIED = 0;
+  // auth.oauth_providers of the configuration file.
+  LOGIN_PROVIDER_SOURCE_CONFIGURATION = 1;
+  // PutLoginProvider.
+  LOGIN_PROVIDER_SOURCE_ADMIN = 2;
+}
+
+// LoginProvider is an OAuth provider that people sign in through. Its client
+// secret is not part of it: it is stored encrypted and never returned.
+message LoginProvider {
+  // "github" or "google".
+  string name = 1;
+
+  // Whether people can sign in through it.
+  bool enabled = 2;
+
+  string client_id = 3;
+
+  // Where the provider sends people back to, as registered there:
+  // <dashboard>/auth/oauth/callback/<name>. https, or http for localhost.
+  string redirect_url = 4;
+
+  // Empty means those Butter needs.
+  repeated string scopes = 5;
+
+  // The name on the sign-in page. Empty means the provider's own.
+  string display_name = 6;
+
+  // Output only.
+  bool client_secret_set = 7;
+
+  // Output only.
+  LoginProviderSource source = 8;
+
+  // Output only. Unset unless source is ADMIN.
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message ListLoginProvidersRequest {}
+
+message ListLoginProvidersResponse {
+  repeated LoginProvider providers = 1;
+}
+
+message PutLoginProviderRequest {
+  LoginProvider provider = 1 [(validate.rules).message.required = true];
+
+  // Write-only. Absent keeps the secret that is in use, which is only possible
+  // with the same client_id.
+  optional string client_secret = 2;
+}
+
+message PutLoginProviderResponse {
+  LoginProvider provider = 1;
+}
+
+message DeleteLoginProviderRequest {
+  string name = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeleteLoginProviderResponse {
+  // The provider as the configuration file has it.
+  LoginProvider provider = 1;
+}

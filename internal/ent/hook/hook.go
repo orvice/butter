@@ -237,6 +237,18 @@ func (f LinearProcessingRecordFunc) Mutate(ctx context.Context, m ent.Mutation) 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinearProcessingRecordMutation", m)
 }
 
+// The LoginProviderFunc type is an adapter to allow the use of ordinary
+// function as LoginProvider mutator.
+type LoginProviderFunc func(context.Context, *ent.LoginProviderMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LoginProviderFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LoginProviderMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LoginProviderMutation", m)
+}
+
 // The MCPGatewayCallFunc type is an adapter to allow the use of ordinary
 // function as MCPGatewayCall mutator.
 type MCPGatewayCallFunc func(context.Context, *ent.MCPGatewayCallMutation) (ent.Value, error)
