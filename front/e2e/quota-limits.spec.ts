@@ -144,7 +144,12 @@ test('asks before a limit goes below what workspaces use, and names all of them'
         [Resource.STORAGE_BYTES]: 700 * MIB,
       }),
       ...many,
-      workspace('Own', { [Resource.AGENTS]: 90 }, { [Resource.AGENTS]: 100 }),
+      // Uses more storage, and more agents, but those by its own limit.
+      workspace(
+        'Own',
+        { [Resource.AGENTS]: 90, [Resource.STORAGE_BYTES]: GIB },
+        { [Resource.AGENTS]: 100 }
+      ),
     ],
   })
   const form = globalForm(page)
@@ -178,7 +183,10 @@ test('asks before a limit goes below what workspaces use, and names all of them'
   const storage = warning(page).getByRole('list', {
     name: 'Workspaces over the limit: Storage',
   })
-  await expect(storage.getByRole('listitem')).toHaveText(['Acme acme700 MiB'])
+  await expect(storage.getByRole('listitem')).toHaveText([
+    'Acme acme700 MiB',
+    'Own own1 GiB',
+  ])
   await expect(warning(page)).toContainText('Storage: 512 MiB (was Unlimited)')
   await expect(warning(page)).toContainText(
     'no more files and images can be saved. Files that exist may not be changeable either'
