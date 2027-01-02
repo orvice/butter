@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"google.golang.org/genai"
+
+	"go.orx.me/apps/butter/internal/imagemeta"
 )
 
 const (
@@ -64,6 +66,8 @@ func (t *Turn) AddText(text string) error {
 
 // AddImage adds an inline image part. The checks run in a fixed order: the
 // image count, then the format, then the image's size, then the turn's total.
+// They count the image as it was sent; the turn carries it without its metadata,
+// such as where a photo was taken.
 func (t *Turn) AddImage(mimeType string, data []byte) error {
 	if t.images >= MaxImages {
 		return fmt.Errorf("too many images; maximum is %d per request", MaxImages)
@@ -80,7 +84,7 @@ func (t *Turn) AddImage(mimeType string, data []byte) error {
 	}
 	t.images++
 	t.total = total
-	t.parts = append(t.parts, genai.NewPartFromBytes(data, mimeType))
+	t.parts = append(t.parts, genai.NewPartFromBytes(imagemeta.Strip(data), mimeType))
 	return nil
 }
 

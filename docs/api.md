@@ -1093,6 +1093,15 @@ The limits are the ones [`StreamAgent`](#streamagent) applies to `parts`:
 - a text part, string content included, is at most 1 MiB;
 - a message is at most 20 MiB, its text plus its decoded image bytes.
 
+<a id="image-metadata"></a>
+**Image metadata is removed.** Before an image reaches an agent, a model or the
+history, the server takes out what the file says about its making: GPS position,
+time, camera, comments, XMP. This holds for images over AG-UI, `InputPart` and
+Telegram, and for avatars. The pixels are not encoded again, and orientation,
+color profile and animation stay. So an image read back from the history can be a
+little smaller than the one that was sent. The limits count the image as sent.
+Images stored before this was added (January 2027) are not changed.
+
 A message that breaks a limit is a `400` before the stream opens, and nothing
 runs. These parts are a `400` too:
 
@@ -1651,7 +1660,9 @@ Multipart form:
 | `file` | yes | Avatar image bytes |
 | `content_type` | no | Overrides the form part content type; must be PNG, JPEG, GIF, or WebP |
 
-Uploads an avatar for the authenticated user and returns:
+Uploads an avatar for the authenticated user. The stored picture has no metadata,
+such as a GPS position ([details](#image-metadata)), so `size` can be smaller than
+the file. Returns:
 
 ```json
 {
@@ -2567,6 +2578,7 @@ Validation happens in the application layer; violations abort the stream with
 - `mime_type` must be one of `image/jpeg`, `image/png`, `image/gif`, `image/webp`.
 - A single image is capped at 10 MiB; a request carries at most 10 images.
 - The combined payload of all parts (text + image bytes) is capped at 20 MiB.
+- The server removes the metadata of an image, such as its GPS position ([details](#image-metadata)).
 
 Image-only requests (no text part) are accepted.
 

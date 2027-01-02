@@ -234,13 +234,14 @@ Agents → **Chat** opens the thread list; a thread is one AG-UI conversation (`
 | History / restore | `GET …/threads/:thread_id/messages` (bounded read), images restored as attachments | `history_test`, `chat_widget_test` |
 | Thread list, search, pagination, rename | `SessionService.ListSessions` (`appName=agui`, Workspace-scoped; unbound sessions are never listed) and `UpdateSessionTitle` | `threads_test`, `chat_threads_context_test`, `chat_widget_test` |
 | Images | jpeg/png/gif/webp, ≤10 MiB each, ≤10 per message, request ≤32 MiB, checked before reading and before sending | `run_request_test`, `chat_widget_test` |
-| Markdown, code copy, tables, tool status/results, Agent name and avatar | rendered locally; remote images are never fetched | `chat_widget_test` |
+| Markdown, code copy, tables, tool status/results | rendered locally; an image a message names is never fetched | `chat_widget_test` |
+| Agent name and icon in replies, the thread list and the Agent picker | `Agent.metadata` `icon_url`, else `avatar_url`, as in Web | `agent_avatar_test`, `chat_widget_test` |
 
 Delivery rules: the SSE parser accepts arbitrary UTF-8 chunking, LF/CRLF/CR, multi-line `data:`, comments (heartbeats) and a bounded event size. A POST is **never** retried. A request that was refused (400 `thread_unbound`, 403, 404, 409, 413, 503) or never connected returns the turn to the composer; one whose outcome is unknown shows an `unconfirmed` notice and is not resent. A dropped stream shows "connection lost — the run may still be going" with a manual **Refresh** (one history read); it is never shown as a Stop. Leaving the page, suspending the app, or changing identity/Workspace only detaches (closes that run's socket).
 
 `test/chat_contract_test.dart` (via `tool/contract.sh`) drives `ClientContext` against the production AG-UI handler, runner, `SessionServiceServer` and detached-run machinery in `tool/contractserver/chat.go`; only the model (a loopback OpenAI-compatible echo) and persistence are replaced. It covers a detached two-send conversation and history in a fresh session, Markdown, an image round trip, server-normalized rename, Workspace isolation, and the `thread_unbound` / `run_exists` refusals, at root and `/butter`. `contract.sh` runs `flutter test` without `--no-pub`; on a Flutter SDK other than the pinned one it re-resolves `pubspec.lock`, so restore it with `git checkout` before committing.
 
-Scope notes: tool-role results only answer client-declared frontend tools, and this App declares none, so a run request carries exactly one user message. An Agent shows its name and an initial, not its configured avatar image, so chat fetches no remote image.
+Scope notes: tool-role results only answer client-declared frontend tools, and this App declares none, so a run request carries exactly one user message. An Agent's icon is the only remote image that chat fetches. Its address is part of the Agent's configuration, never text that a model wrote; it has to be an absolute `https` address (`http` in debug builds), and the request carries no token, Workspace or cookie. As in Web, the host of that address sees the device's IP address. While it loads, when it fails and when there is none, the initial of the name shows.
 
 ## A2UI result cards and Human Input (#462)
 

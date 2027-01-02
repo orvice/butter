@@ -114,6 +114,7 @@ butter/
 │   │   └── provider/            # dashboard sign-in OAuth providers (GitHub, Google)
 │   ├── eventqueue/              # protocol-neutral Redis Streams hand-off (Telegram + Linear)
 │   ├── linearapi/               # Linear OAuth + GraphQL client; lineartest/ fake
+│   ├── imagemeta/               # removes GPS position and other metadata from pictures, pixels unchanged
 │   ├── redact/                  # best-effort credential redaction for outgoing text and logged tool arguments
 │   ├── mcpgateway/              # MCP Gateway: passes requests of MCP clients on to a workspace's servers (ADR-0023)
 │   ├── mcphttp/                 # The HTTP client for MCP servers: credentials go to the server's address only

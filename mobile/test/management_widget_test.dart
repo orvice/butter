@@ -191,10 +191,13 @@ void main() {
       await tester.runAsync(() => client.setServer(server.url));
       await tester.runAsync(() => client.login('alice', 'password'));
       await tester.pumpAndSettle();
-      expect(
-        tester.getSemantics(find.byTooltip('My profile')).label,
-        contains('My profile'),
-      );
+      // Once, as the tooltip: with a label on the icon as well, VoiceOver
+      // reads the name of the button twice.
+      for (final name in ['Appearance and display', 'My profile', 'Sign out']) {
+        final button = tester.getSemantics(find.byTooltip(name));
+        expect(button.tooltip, name);
+        expect(button.label, isEmpty);
+      }
       await tester.tap(find.byTooltip('My profile'));
       await tester.pumpAndSettle();
       expect(find.text('Username: alice'), findsOneWidget);

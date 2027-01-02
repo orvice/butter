@@ -133,10 +133,7 @@ class RemoteAgentListPage extends StatelessWidget {
                 ),
                 trailing: IconButton(
                   tooltip: 'Probe ${agent.name}',
-                  icon: Icon(
-                    Icons.network_check,
-                    semanticLabel: 'Probe ${agent.name}',
-                  ),
+                  icon: const Icon(Icons.network_check),
                   onPressed:
                       remote.probes[agent.id]?.kind == RemoteProbeKind.probing
                       ? null

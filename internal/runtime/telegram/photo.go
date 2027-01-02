@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/genai"
 
+	"go.orx.me/apps/butter/internal/imagemeta"
 	"go.orx.me/apps/butter/internal/telegramapi"
 )
 
@@ -73,7 +74,7 @@ func DownloadPhoto(ctx context.Context, client telegramapi.FileClient, photo tel
 	if !slices.Contains(supportedImageMIMEs, mime) {
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedImage, mime)
 	}
-	return genai.NewPartFromBytes(data, mime), nil
+	return genai.NewPartFromBytes(imagemeta.Strip(data), mime), nil
 }
 
 // detectImageMIME resolves the content type, preferring the file extension

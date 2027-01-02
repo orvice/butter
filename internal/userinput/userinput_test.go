@@ -9,7 +9,7 @@ import (
 )
 
 // A turn keeps its parts in the order they were added: text as text, images
-// as inline data with their bytes and type unchanged.
+// as inline data with their type.
 func TestTurn_KeepsPartsInOrder(t *testing.T) {
 	png := []byte{0x89, 'P', 'N', 'G'}
 	jpeg := []byte{0xff, 0xd8, 0xff}
@@ -40,6 +40,22 @@ func TestTurn_KeepsPartsInOrder(t *testing.T) {
 		got := parts[i].InlineData
 		if got == nil || got.MIMEType != want.mime || !bytes.Equal(got.Data, want.data) {
 			t.Errorf("part %d = %+v, want %s bytes", i, parts[i], want.mime)
+		}
+	}
+}
+
+// A photo says where it was taken. Neither the agent nor the history of the
+// conversation gets that, whatever type the client calls the photo.
+func TestTurn_RemovesWhereAPhotoWasTaken(t *testing.T) {
+	plain := "\xff\xd8\xff\xda\x00\x02pixels\xff\xd9"
+	photo := "\xff\xd8\xff\xe1\x00\x0fExif\x00\x00 52.3 N" + plain[2:]
+	for _, mime := range []string{"image/jpeg", "image/png"} {
+		var turn userinput.Turn
+		if err := turn.AddImage(mime, []byte(photo)); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(turn.Parts()[0].InlineData.Data); got != plain {
+			t.Errorf("%s: %q", mime, got)
 		}
 	}
 }

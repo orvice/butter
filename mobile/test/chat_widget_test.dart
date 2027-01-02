@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:butter_mobile/app/butter_app.dart';
 import 'package:butter_mobile/app/client_context.dart';
+import 'package:butter_mobile/features/chat/agent_avatar.dart';
+import 'package:butter_mobile/features/chat/message_view.dart';
+import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_service.pb.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -245,6 +248,63 @@ void main() {
       isEmpty,
     );
   });
+
+  chatTest(
+    'the agent is shown with its configured icon; an image a reply names is never fetched',
+    (tester) async {
+      final asked = <String>[];
+      HttpOverrides.global = null;
+      final host = (await tester.runAsync(
+        () => HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+      ))!;
+      addTearDown(() => host.close(force: true));
+      host.listen((request) async {
+        asked.add(request.uri.path);
+        request.response.headers.contentType = ContentType('image', 'png');
+        request.response.add(png);
+        await request.response.close();
+      });
+      final url = 'http://127.0.0.1:${host.port}';
+      final c = await openApp(
+        tester,
+        seed: (chat) => chat.sessions.add(
+          session('t1', title: 'Budget plan', agent: 'shared'),
+        ),
+      );
+      c.server.agentReply = (ws, _) async => ListAgentsResponse(
+        agents: [
+          Agent(
+            agentId: 'shared',
+            name: 'shared agent',
+            metadata: {'icon_url': '$url/icon.png'}.entries,
+          ),
+        ],
+      );
+      await tester.runAsync(c.client.refreshAgents);
+      await reply(tester, c, 'Look: ![secret]($url/leak.png?q=secret)');
+
+      Finder icons() => find.byWidgetPredicate(
+        (w) => w is AgentAvatar && w.icon.toString() == '$url/icon.png',
+      );
+      await openChatList(tester, c);
+      expect(icons(), findsOneWidget, reason: 'thread list');
+      await tester.tap(find.byKey(const Key('new-chat')));
+      await tester.pumpAndSettle();
+      expect(icons(), findsNWidgets(2), reason: 'agent picker');
+      await tester.tap(find.text('shared agent').last);
+      await tester.pumpAndSettle();
+      await typeAndSend(tester, 'show me');
+      await settleUntil(tester, () => idle(c) && asked.isNotEmpty);
+      await frames(tester);
+      expect(
+        find.descendant(of: find.byType(MessageView), matching: icons()),
+        findsOneWidget,
+        reason: 'reply',
+      );
+      expect(find.text('[image: secret]'), findsOneWidget);
+      expect(asked.toSet(), {'/icon.png'});
+    },
+  );
 
   chatTest(
     'a tool call shows its status and, when opened, its arguments and result',

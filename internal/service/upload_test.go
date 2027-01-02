@@ -180,6 +180,24 @@ func TestUploadAvatarKeepsThoseInUse(t *testing.T) {
 	}
 }
 
+// An avatar is a public object, so it must not say where the photo was taken.
+func TestUploadAvatarRemovesWhereThePhotoWasTaken(t *testing.T) {
+	t.Parallel()
+	objects := objectstore.NewMemory()
+	known := &directory{users: map[string]*agentsv1.User{"ann": {}}}
+	s := NewUploadService(config.StaticConfig{S3Bucket: "assets"})
+	s.SetAvatars(avatarmemory.New(objects), known, known)
+	plain := "\xff\xd8\xff\xda\x00\x02pixels\xff\xd9"
+	photo := "\xff\xd8\xff\xe1\x00\x0fExif\x00\x00 52.3 N" + plain[2:]
+	res, err := s.UploadAvatar(t.Context(), avatar.Owner{UserID: "ann"}, "user", "ann", "image/jpeg", strings.NewReader(photo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := objects.Get(t.Context(), res.Key); err != nil || string(data) != plain || res.Size != int64(len(plain)) {
+		t.Errorf("stored %q, size %d, %v", data, res.Size, err)
+	}
+}
+
 func TestSanitizePathComponent(t *testing.T) {
 	t.Parallel()
 	if got := sanitizePathComponent("foo/bar baz"); got != "foo_bar_baz" {

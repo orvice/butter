@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/client_context.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent.pb.dart';
+import 'agent_avatar.dart';
 import 'chat_controller.dart';
 import 'chat_model.dart';
 import 'image_chooser.dart';
@@ -140,6 +141,12 @@ class _ThreadListPageState extends State<ThreadListPage> {
                           ),
                         for (final row in rows)
                           ListTile(
+                            leading: AgentAvatar(
+                              name: row.agent == null
+                                  ? ''
+                                  : agentLabel(row.agent!),
+                              icon: agentIconUri(row.agent),
+                            ),
                             title: Text(
                               row.title,
                               maxLines: 1,
@@ -198,6 +205,10 @@ class _AgentPicker extends StatelessWidget {
           ),
         for (final agent in agents)
           ListTile(
+            leading: AgentAvatar(
+              name: agentLabel(agent),
+              icon: agentIconUri(agent),
+            ),
             title: Text(agentLabel(agent)),
             subtitle: agent.description.isEmpty
                 ? null
@@ -420,6 +431,7 @@ class _ChatPageState extends State<ChatPage> {
       builder: (context, _) {
         final agent = chat.agent;
         final name = agent == null ? 'Agent' : agentLabel(agent);
+        final icon = agentIconUri(agent);
         final live = chat.liveReply;
         final items = <ChatMessage>[?live, ...chat.messages.reversed];
         final surfaceLocked = chat.phase != ChatPhase.idle || chat.isPolling;
@@ -463,6 +475,7 @@ class _ChatPageState extends State<ChatPage> {
                                     chat: chat,
                                     message: items[index],
                                     agentName: name,
+                                    agentIcon: icon,
                                     locked: surfaceLocked,
                                   ),
                                 );

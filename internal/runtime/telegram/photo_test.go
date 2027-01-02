@@ -76,6 +76,14 @@ func TestDownloadPhotoProducesAnImagePart(t *testing.T) {
 	if part.InlineData == nil || part.InlineData.MIMEType != "image/jpeg" {
 		t.Fatalf("part = %+v", part)
 	}
+
+	// Without where it was taken.
+	plain := "\xff\xd8\xff\xda\x00\x02pixels\xff\xd9"
+	client.data = []byte("\xff\xd8\xff\xe1\x00\x0fExif\x00\x00 52.3 N" + plain[2:])
+	part, err = DownloadPhoto(t.Context(), client, telegramapi.PhotoSize{FileID: "f", FileSize: 1024})
+	if err != nil || string(part.InlineData.Data) != plain {
+		t.Fatalf("part = %+v, %v", part, err)
+	}
 }
 
 // Telegram reports the size in the update, so an oversized photo is refused
