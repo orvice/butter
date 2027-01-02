@@ -327,11 +327,13 @@ class CreateAPITokenRequest extends $pb.GeneratedMessage {
   factory CreateAPITokenRequest({
     $core.String? name,
     $core.bool? mcpAutomationEditor,
+    $core.bool? mcpAgentEditor,
   }) {
     final result = CreateAPITokenRequest._();
     if (name != null) result.name = name;
     if (mcpAutomationEditor != null)
       result.mcpAutomationEditor = mcpAutomationEditor;
+    if (mcpAgentEditor != null) result.mcpAgentEditor = mcpAgentEditor;
     return result;
   }
 
@@ -350,6 +352,7 @@ class CreateAPITokenRequest extends $pb.GeneratedMessage {
       createEmptyInstance: CreateAPITokenRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOB(2, _omitFieldNames ? '' : 'mcpAutomationEditor')
+    ..aOB(3, _omitFieldNames ? '' : 'mcpAgentEditor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -386,7 +389,8 @@ class CreateAPITokenRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearName() => $_clearField(1);
 
-  /// Restrict the token to Workspace MCP inventory and automation tools.
+  /// Restrict the token to Workspace MCP, and let it create, run and update
+  /// automations there.
   @$pb.TagNumber(2)
   $core.bool get mcpAutomationEditor => $_getBF(1);
   @$pb.TagNumber(2)
@@ -395,6 +399,17 @@ class CreateAPITokenRequest extends $pb.GeneratedMessage {
   $core.bool hasMcpAutomationEditor() => $_has(1);
   @$pb.TagNumber(2)
   void clearMcpAutomationEditor() => $_clearField(2);
+
+  /// Restrict the token to Workspace MCP, and let it update agents there. With
+  /// mcp_automation_editor as well, the token may do both.
+  @$pb.TagNumber(3)
+  $core.bool get mcpAgentEditor => $_getBF(2);
+  @$pb.TagNumber(3)
+  set mcpAgentEditor($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMcpAgentEditor() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMcpAgentEditor() => $_clearField(3);
 }
 
 class CreateAPITokenResponse extends $pb.GeneratedMessage {

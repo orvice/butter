@@ -180,6 +180,15 @@ Claude Code、Cursor 等客户端不必再各自保存每个 MCP 的真实 token
 - Butter 自己的 Agent 不经过 gateway，它们的 MCP 调用不在这份日志里。
 - Flutter App 没有 key 管理和日志页面。
 
+### 3.2 Workspace MCP（让外部客户端读写 Butter）
+
+`/api/workspaces/<workspace_id>/mcp` 把 workspace 本身作为一个 MCP Server 提供给 Claude Code 等客户端：可以查看 Agent、MCP Server、Automation 及其运行记录和 Agent 文件。写入需要专用 token，由 workspace owner 或全局管理员在 Dashboard 的 **API Tokens** 里勾选后生成，两项可以同时勾选：
+
+- **Allow editing automations through MCP**（`mcp:automations:write`）：创建、运行、修改 Automation。
+- **Allow editing agents through MCP**（`mcp:agents:write`）：用 `update_agent` 修改已有 Agent 的指令、模型、工具引用等配置，从下一轮对话起生效。校验与 Dashboard 相同；如果在读取之后有人保存过，会拒绝写入并要求重新读取；Agent 无法用新配置重建时自动回滚。
+
+`update_agent` 不能创建或删除 Agent，也不能修改内联 `mcp_servers`、`metadata` 和对外协议开关（A2A / OpenAI / AG-UI），这些请在 Dashboard 里改。Agent Content 由 Git 仓库管理的 workspace 里，描述和指令要在仓库里改。能改 Agent 的 token 可以让 Agent 使用 workspace 里的任何 MCP Server 和 Skill，请像 owner 权限一样保管。
+
 ## 4. Skills（技能）
 
 - **什么是 Skill**：workspace 级共享的能力包，遵循 agentskills.io 规范——一个 `SKILL.md`（frontmatter + 指令正文）加可选的资源文件（`references/`、`assets/`、`scripts/` 三类目录）。通过 `SkillService` CRUD 管理，内容存储遵循 ADR 0004（元数据入数据库、正文与资源入 ContentStore/S3）。

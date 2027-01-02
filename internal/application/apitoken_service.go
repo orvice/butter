@@ -73,17 +73,25 @@ func (s *APITokenServiceServer) CreateAPIToken(ctx context.Context, req *connect
 	if err != nil {
 		return nil, err
 	}
-	scopes := []string{"api:*"}
+	var scopes []string
 	if req.Msg.GetMcpAutomationEditor() {
+		scopes = append(scopes, apitoken.MCPAutomationWriteScope)
+	}
+	if req.Msg.GetMcpAgentEditor() {
+		scopes = append(scopes, apitoken.MCPAgentWriteScope)
+	}
+	if len(scopes) > 0 {
 		if _, ok := auth.UserFromContext(ctx); !ok {
-			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to create an MCP automation token"))
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to create an MCP editor token"))
 		}
 		if err := requireWorkspaceRole(ctx, s.wsRepo, wsID, "owner"); err != nil {
 			return nil, err
 		}
-		scopes = []string{apitoken.MCPAutomationWriteScope}
-	} else if err := requireWorkspaceManageRole(ctx, s.wsRepo, wsID, "api_token"); err != nil {
-		return nil, err
+	} else {
+		if err := requireWorkspaceManageRole(ctx, s.wsRepo, wsID, "api_token"); err != nil {
+			return nil, err
+		}
+		scopes = []string{"api:*"}
 	}
 	name := req.Msg.GetName()
 	if name == "" {

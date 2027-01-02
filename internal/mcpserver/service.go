@@ -31,6 +31,7 @@ type Service struct {
 	workspaceRepo workspacerepo.Repository
 	configRepo    configRepository
 	agentFileRepo agentfile.Repository
+	agents        agentService
 	automations   automationService
 }
 
@@ -70,12 +71,15 @@ func (s *Service) ServerForRequest(r *http.Request) *mcp.Server {
 		Name:    implementationName,
 		Version: implementationVersion,
 	}, nil)
-	editor := r != nil && auth.IsMCPAutomationEditor(r.Context())
-	s.registerTools(server, editor)
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	s.registerTools(server, auth.IsMCPAutomationEditor(ctx), auth.IsMCPAgentEditor(ctx))
 	return server
 }
 
-func (s *Service) registerTools(server *mcp.Server, editor bool) {
+func (s *Service) registerTools(server *mcp.Server, automationEditor, agentEditor bool) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "workspace_info",
 		Description: "Return the current Butter workspace summary.",
@@ -86,16 +90,20 @@ func (s *Service) registerTools(server *mcp.Server, editor bool) {
 	}, s.listAgents)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_agent",
-		Description: "Return one agent config from the current workspace.",
+		Description: "Return one agent config from the current workspace and its version.",
 	}, s.getAgent)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_mcp_servers",
 		Description: "List external MCP server configs in the current workspace without secrets: of each URL only the address, and of the headers the names.",
 	}, s.listMCPServers)
 	if s.automations != nil {
-		s.registerAutomationTools(server, editor)
+		s.registerAutomationTools(server, automationEditor)
 	}
-	if editor {
+	if agentEditor && s.agents != nil {
+		s.registerAgentEditTools(server)
+	}
+	// An editor token is for what its scopes name, and files are in none.
+	if automationEditor || agentEditor {
 		return
 	}
 	mcp.AddTool(server, &mcp.Tool{
@@ -212,33 +220,6 @@ func (s *Service) listAgents(ctx context.Context, _ *mcp.CallToolRequest, in lis
 		})
 	}
 	return nil, out, nil
-}
-
-type getAgentInput struct {
-	AgentID string `json:"agent_id" jsonschema:"the immutable agent_id"`
-}
-
-type getAgentOutput struct {
-	Agent map[string]any `json:"agent"`
-}
-
-func (s *Service) getAgent(ctx context.Context, _ *mcp.CallToolRequest, in getAgentInput) (*mcp.CallToolResult, getAgentOutput, error) {
-	if strings.TrimSpace(in.AgentID) == "" {
-		return nil, getAgentOutput{}, errors.New("agent_id is required")
-	}
-	repo, err := requireConfigRepo(s.configRepo)
-	if err != nil {
-		return nil, getAgentOutput{}, err
-	}
-	wsID, err := workspaceID(ctx)
-	if err != nil {
-		return nil, getAgentOutput{}, err
-	}
-	agent, err := repo.GetAgent(ctx, wsID, in.AgentID)
-	if err != nil {
-		return nil, getAgentOutput{}, fmt.Errorf("get agent: %w", err)
-	}
-	return nil, getAgentOutput{Agent: protoToMap(redactAgent(agent))}, nil
 }
 
 type listMCPServersInput struct{}

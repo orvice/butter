@@ -1686,7 +1686,8 @@ membership or global admin status.
 | Tool | Result |
 |------|--------|
 | `workspace_info` | Current workspace |
-| `list_agents`, `get_agent` | Configured agents and agent details |
+| `list_agents`, `get_agent` | Configured agents, and one agent with its `version`, its credentials redacted |
+| `update_agent` | Updated agent and new `version` (dedicated token required) |
 | `list_mcp_servers` | Configured external MCP servers with credentials redacted; `url` is the address only, without path and query |
 | `list_automations` | Names, enabled states, and trigger types of automation definitions |
 | `get_automation` | One automation definition and its opaque `version` |
@@ -1695,10 +1696,51 @@ membership or global admin status.
 | `run_automation` | Starts an automation now and returns the run to follow with `get_automation_run` (dedicated token required) |
 | `update_automation` | Updated definition and new `version` (dedicated token required) |
 
-A workspace owner or global admin can choose **Allow editing automations through MCP**
-when generating a token in Dashboard **API Tokens**. This issues a dedicated
-`mcp:automations:write` token for the tools above. General API tokens and
-signed-in users can use the read tools and the existing file tools.
+The tools that write take a dedicated token. A workspace owner or global admin gets
+one in Dashboard **API Tokens** by choosing one or both options:
+
+| Option | Scope | Tools |
+|--------|-------|-------|
+| **Allow editing automations through MCP** | `mcp:automations:write` | `create_automation`, `run_automation`, `update_automation` |
+| **Allow editing agents through MCP** | `mcp:agents:write` | `update_agent` |
+
+Such a token works only at this endpoint, and has no file tools. General API tokens
+and signed-in users can use the read tools and the existing file tools.
+
+#### Updating an agent
+
+Read the agent with `get_agent` and pass the returned version to `update_agent`:
+
+```json
+{
+  "agent_id": "planner",
+  "expected_version": "<version from get_agent>",
+  "changes": {
+    "description": "Plans the week",
+    "config": { "instruction": "You plan the week.", "mcp_server_ids": ["notion"] }
+  }
+}
+```
+
+`changes` accepts `display_name`, `description`, `labels`, `child_agent_ids`, and
+in `config` every field of [AgentConfig](#agentconfig-object) but `mcp_servers`.
+Each named field replaces that field as a whole, so send full lists and full nested
+objects. Fields that are not named are kept, also in `config`. `null` or an empty
+value clears a field.
+
+- The update is checked like one from the Dashboard and takes effect from the
+  agent's next turn. If the agent cannot be rebuilt with it, for example because it
+  names an MCP server that does not exist, nothing is changed.
+- If somebody saved the agent since it was read, the tool refuses: read it again
+  before retrying.
+- Inline `mcp_servers`, `metadata`, and the switches `enable_a2a`,
+  `enable_openai_api` and `enable_agui` are changed in the Dashboard. The first two
+  can hold credentials, which `get_agent` redacts; an update leaves them as they are.
+- In a workspace whose Agent Content comes from a Git repository, `description`,
+  `instruction` and `global_instruction` are refused and have to be changed there.
+- Agents cannot be created, deleted or restored here.
+
+#### Updating an automation
 
 For an update, first read the automation with `get_automation` and pass the
 returned version to `update_automation`:
@@ -5450,8 +5492,11 @@ POST /api/agents.v1.APITokenService/CreateAPIToken
 Creates a new token of the form `bt_<48 hex chars>`. The hash is stored; the secret is returned **once**.
 
 **Request:** `{ "name": "<label>" }`. A signed-in workspace owner or global
-admin can also set `"mcp_automation_editor": true` to issue a token for the
-[Workspace MCP endpoint](#workspace-mcp-endpoint).
+admin can also set `"mcp_automation_editor": true`, `"mcp_agent_editor": true` or
+both to issue a token that works only at the
+[Workspace MCP endpoint](#workspace-mcp-endpoint) and may edit automations or agents
+there. An older server ignores an option it does not know, so check the `scopes` of
+the returned token.
 
 **Response:**
 
@@ -5479,7 +5524,7 @@ POST /api/agents.v1.APITokenService/RevokeAPIToken
 | `prefix` | string | First 12 chars of the secret, for display only |
 | `workspace_id` | string | Workspace the token authenticates into |
 | `kind` | enum | `API_TOKEN_KIND_USER` or `API_TOKEN_KIND_DAEMON` |
-| `scopes` | string[] | `api:*` for general API tokens, `mcp:automations:write` for Workspace MCP automation editor tokens, or `daemon:connect` for daemon credentials |
+| `scopes` | string[] | `api:*` for general API tokens, `mcp:automations:write` and/or `mcp:agents:write` for Workspace MCP editor tokens, or `daemon:connect` for daemon credentials |
 | `expires_at` | timestamp | Optional expiry; empty means no expiry |
 | `daemon_runtime_id` | string | Set for daemon runtime tokens |
 | `created_at` | timestamp |  |
