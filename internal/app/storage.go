@@ -153,7 +153,9 @@ func newMemoryStorage(owner string) *storage {
 	st := &storage{close: func(context.Context) error { return nil }}
 	limits := quotamemory.New()
 	st.quotaRepo = limits
-	st.sessions = sessionmemory.New()
+	sessions := sessionmemory.New()
+	sessions.SetStorage(limits)
+	st.sessions = sessions
 	st.userRepo = authmemory.New()
 	st.tokenRepo = apitokenmemory.New()
 	st.invRepo = invocationmemory.New().WithOwner(owner)
@@ -162,9 +164,12 @@ func newMemoryStorage(owner string) *storage {
 	st.wsRepo = workspaces
 	st.oauthRepo = mcpoauthmemory.New()
 	st.mcpGatewayRepo = mcpgatewaymemory.New()
-	st.fileRepo = agentfilememory.New()
+	files := agentfilememory.New()
+	files.SetStorage(limits)
+	st.fileRepo = files
 	skills := skillmemory.New()
 	skills.SetLimits(limits)
+	skills.SetStorage(limits)
 	st.skillRepo = skills
 	st.oauthStateRepo = oauthstatememory.New()
 	st.oauthHandoffRepo = oauthhandoffmemory.New()

@@ -109,6 +109,8 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 	cryptoKeys := cryptokeypostgres.New(client)
 	workspaces := workspacepostgres.New(client)
 	configs := configpostgres.New(client, secretbox.NewKeyring(cryptoKeys))
+	files := agentfilepostgres.New(client, content.agentFiles)
+	skills := skillpostgres.New(client, content.skills)
 	st := &storage{
 		sessions:               sessions,
 		userRepo:               authpostgres.New(client),
@@ -119,8 +121,8 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		eraseRows:              workspaces.EraseWorkspace,
 		oauthRepo:              mcpoauthpostgres.New(client),
 		mcpGatewayRepo:         mcpgatewaypostgres.New(client),
-		fileRepo:               agentfilepostgres.New(client, content.agentFiles),
-		skillRepo:              skillpostgres.New(client, content.skills),
+		fileRepo:               files,
+		skillRepo:              skills,
 		oauthStateRepo:         oauthstateredis.New(rdb),
 		oauthHandoffRepo:       oauthhandoffredis.New(rdb),
 		gitHostRepo:            githostpostgres.New(client),
@@ -166,10 +168,12 @@ func newPostgresStorage(client *ent.Client, rdb *redis.Client, owner string, cfg
 		linearprocessingpostgres.CleanupTasks(),
 		automationpostgres.CleanupTasks(),
 		mcpoauthpostgres.CleanupTasks(),
+		files.CleanupTasks(),
 		[]postgres.CleanupTask{
 			workspaces.CleanupTask(st.eraseWorkspace),
 			configs.SealTask(),
 			configs.DeletedAgentsTask(),
+			skills.SizesTask(),
 		},
 	)
 }

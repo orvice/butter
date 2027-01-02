@@ -4,14 +4,21 @@
 // A file is overwritten in place, under a key made of its names. Every change
 // therefore locks its row first, moves the content, and commits last: changes to
 // one file take turns, and its metadata and content always come from the same one.
+//
+// Whether the storage has room is asked under a lock that all of a workspace share,
+// which nobody may hold during an upload. For a new file that comes after the upload:
+// if it is refused, its content is deleted. For a file that grows it would be too
+// late, as the old content is gone by then, so the room is taken first (overwrite).
 package postgres
 
 import (
 	"context"
+	stdsql "database/sql"
 	"errors"
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect/sql"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -63,8 +70,9 @@ func decodeSkill(row *ent.Skill) (*agentsv1.Skill, error) {
 	return sk, nil
 }
 
-func encodeSkill(sk *agentsv1.Skill, now time.Time) ([]byte, error) {
+func encodeSkill(sk *agentsv1.Skill, size int64, now time.Time) ([]byte, error) {
 	stored := proto.Clone(sk).(*agentsv1.Skill)
+	stored.SizeBytes = size
 	stored.WorkspaceId = ""
 	stored.CreatedAt = nil
 	stored.UpdatedAt = timestamppb.New(now)
@@ -115,17 +123,17 @@ func (s *Store) GetSkillMD(ctx context.Context, workspaceID, name string) (strin
 	return s.content.Get(ctx, skillrepo.ContentKey(workspaceID, name))
 }
 
-// Create uploads before it takes the lock of the limit, so that nobody who creates
+// Create uploads before it takes the locks of the limits, so that nobody who creates
 // a skill waits, with a database connection, for the upload of another.
 func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
-	now := postgres.Now()
-	spec, err := encodeSkill(sk, now)
+	now, size := postgres.Now(), int64(len(skillMD))
+	spec, err := encodeSkill(sk, size, now)
 	if err != nil {
 		return nil, err
 	}
 	var row *ent.Skill
 	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
-		if row, err = tx.Skill.Create().SetWorkspaceID(workspaceID).SetName(sk.GetName()).SetSpec(spec).SetCreatedAt(now).Save(ctx); err != nil {
+		if row, err = tx.Skill.Create().SetWorkspaceID(workspaceID).SetName(sk.GetName()).SetSpec(spec).SetSizeBytes(size).SetCreatedAt(now).Save(ctx); err != nil {
 			return err
 		}
 		const resource = agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS
@@ -133,17 +141,9 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 		if err := quotapostgres.Precheck(ctx, tx, workspaceID, resource, count); err != nil {
 			return err
 		}
-		key := skillrepo.ContentKey(workspaceID, sk.GetName())
-		if err := s.content.Put(ctx, key, skillMD); err != nil {
-			return err
-		}
-		err := quotapostgres.Check(ctx, tx, workspaceID, resource, workspaceID, count)
-		if exceeded := new(quota.ExceededError); errors.As(err, &exceeded) {
-			// Not after the transaction, nor if it has failed: another may have the
-			// name by then.
-			return errors.Join(err, s.content.Delete(ctx, []string{key}))
-		}
-		return err
+		return s.uploadNew(ctx, tx, workspaceID, skillrepo.ContentKey(workspaceID, sk.GetName()), skillMD, func() error {
+			return quotapostgres.Check(ctx, tx, workspaceID, resource, workspaceID, count)
+		})
 	})
 	if err != nil {
 		return nil, mapError(workspaceID, sk.GetName(), err)
@@ -151,17 +151,103 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 	return decodeSkill(row)
 }
 
+// uploadNew stores the content of a file whose row tx has just created, and then asks
+// whether it may stay: check, if there is one, and the limit on storage.
+func (s *Store) uploadNew(ctx context.Context, tx *ent.Tx, workspaceID, key, content string, check func() error) error {
+	size := int64(len(content))
+	if err := quotapostgres.PrecheckStorage(ctx, tx, workspaceID, size); err != nil {
+		return err
+	}
+	if err := s.content.Put(ctx, key, content); err != nil {
+		return err
+	}
+	var err error
+	if check != nil {
+		err = check()
+	}
+	if err == nil {
+		err = quotapostgres.CheckStorage(ctx, tx, workspaceID, size)
+	}
+	if exceeded := new(quota.ExceededError); errors.As(err, &exceeded) {
+		// Not after the transaction, nor if it has failed: another may have the
+		// name by then.
+		return errors.Join(err, s.content.Delete(ctx, []string{key}))
+	}
+	return err
+}
+
+// growing is the error of a transaction that would overwrite a file with more than
+// size_bytes of its row in table, which is the room it has.
+type growing struct {
+	table string
+	id    int
+	size  int64
+}
+
+func (g growing) Error() string {
+	return fmt.Sprintf("%s %d has less room than %d bytes", g.table, g.id, g.size)
+}
+
+// errMeanwhile is the error of a transaction that somebody else got in the way of.
+var errMeanwhile = errors.New("the file changed meanwhile")
+
+// overwrite runs change in a transaction. For a file that is growing it takes the
+// room, in a short transaction of its own, and runs change again. That holds the row
+// during the upload, so the room stays. Before, somebody else can have put the size of
+// theirs there, or the janitor that of the old content; then the room is taken again.
+//
+// Nobody gives back the room of an upload that failed: the janitor does that.
+func (s *Store) overwrite(ctx context.Context, workspaceID string, change func(tx *ent.Tx) error) error {
+	for {
+		err := postgres.WithTx(ctx, s.client, change)
+		var file growing
+		switch {
+		case errors.As(err, &file):
+			if err := s.takeRoom(ctx, workspaceID, file); err != nil {
+				return err
+			}
+		case !errors.Is(err, errMeanwhile):
+			return err
+		}
+	}
+}
+
+func (s *Store) takeRoom(ctx context.Context, workspaceID string, file growing) error {
+	return postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT size_bytes FROM `+file.table+` WHERE id = $1 FOR UPDATE`, file.id)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var room []int64
+		if err := sql.ScanSlice(rows, &room); err != nil {
+			return err
+		}
+		if len(room) == 0 || room[0] >= file.size { // it is deleted, or has the room now
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+file.table+` SET size_bytes = $2 WHERE id = $1`, file.id, file.size); err != nil {
+			return err
+		}
+		return quotapostgres.CheckStorage(ctx, tx, workspaceID, file.size-room[0])
+	})
+}
+
 func (s *Store) Update(ctx context.Context, workspaceID string, sk *agentsv1.Skill, skillMD string) (*agentsv1.Skill, error) {
-	spec, err := encodeSkill(sk, postgres.Now())
+	size := int64(len(skillMD))
+	spec, err := encodeSkill(sk, size, postgres.Now())
 	if err != nil {
 		return nil, err
 	}
 	var row *ent.Skill
-	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
-		if row, err = tx.Skill.Query().Where(entskill.WorkspaceID(workspaceID), entskill.Name(sk.GetName())).Only(ctx); err != nil {
+	err = s.overwrite(ctx, workspaceID, func(tx *ent.Tx) error {
+		if row, err = tx.Skill.Query().Where(entskill.WorkspaceID(workspaceID), entskill.Name(sk.GetName())).ForUpdate().Only(ctx); err != nil {
 			return err
 		}
-		if row, err = row.Update().SetSpec(spec).Save(ctx); err != nil {
+		if row.SizeBytes < size {
+			return growing{entskill.Table, row.ID, size}
+		}
+		if row, err = row.Update().SetSpec(spec).SetSizeBytes(size).Save(ctx); err != nil {
 			return err
 		}
 		return s.content.Put(ctx, skillrepo.ContentKey(workspaceID, sk.GetName()), skillMD)
@@ -201,6 +287,25 @@ func (s *Store) Delete(ctx context.Context, workspaceID, name string) error {
 
 func (s *Store) Count(ctx context.Context, workspaceID string) (map[string]int64, error) {
 	return postgres.CountByWorkspace(ctx, s.client, "skills", "true", workspaceID)
+}
+
+func (s *Store) StorageBySkill(ctx context.Context, workspaceID string) ([]*agentsv1.SkillStorage, error) {
+	rows, err := s.client.QueryContext(ctx, `
+		SELECT name, size_bytes + COALESCE((SELECT sum(r.size_bytes) FROM skill_resources r WHERE r.skill_id = s.id), 0)::bigint
+		FROM skills s WHERE workspace_id = $1 ORDER BY 2 DESC, name`, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("add up skills: %w", err)
+	}
+	defer rows.Close()
+	var out []*agentsv1.SkillStorage
+	for rows.Next() {
+		skill := &agentsv1.SkillStorage{}
+		if err := rows.Scan(&skill.Name, &skill.Bytes); err != nil {
+			return nil, fmt.Errorf("add up skills: %w", err)
+		}
+		out = append(out, skill)
+	}
+	return out, rows.Err()
 }
 
 func decodeResource(row *ent.SkillResource) (*agentsv1.SkillResource, error) {
@@ -253,35 +358,51 @@ func (s *Store) GetResource(ctx context.Context, workspaceID, skillName, path st
 }
 
 func (s *Store) PutResource(ctx context.Context, workspaceID, skillName string, resource *agentsv1.SkillResource, content []byte) (*agentsv1.SkillResource, error) {
-	now := postgres.Now()
+	now, size := postgres.Now(), int64(len(content))
 	path := resource.GetPath()
 	stored := proto.Clone(resource).(*agentsv1.SkillResource)
-	stored.SizeBytes = int64(len(content))
+	stored.SizeBytes = size
 	stored.CreatedAt = nil
 	stored.UpdatedAt = timestamppb.New(now)
 	spec, err := postgres.EncodeSpec(stored)
 	if err != nil {
 		return nil, fmt.Errorf("marshal skill resource %q: %w", path, err)
 	}
+	key := skillrepo.ResourceContentKey(workspaceID, skillName, path)
 	var row *ent.SkillResource
-	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+	err = s.overwrite(ctx, workspaceID, func(tx *ent.Tx) error {
 		// The lock keeps the skill from being deleted before the commit.
 		skill, err := find(ctx, tx.Skill.Query().ForShare(), workspaceID, skillName)
 		if err != nil {
 			return err
 		}
 		id, err := tx.SkillResource.Create().
-			SetSkillID(skill.ID).SetPath(path).SetSpec(spec).SetCreatedAt(now).
-			OnConflictColumns(entresource.FieldSkillID, entresource.FieldPath).
-			Update(func(u *ent.SkillResourceUpsert) { u.UpdateSpec() }).
+			SetSkillID(skill.ID).SetPath(path).SetSpec(spec).SetSizeBytes(size).SetCreatedAt(now).
+			OnConflictColumns(entresource.FieldSkillID, entresource.FieldPath).DoNothing().
 			ID(ctx)
+		if err == nil {
+			if row, err = tx.SkillResource.Get(ctx, id); err != nil {
+				return err
+			}
+			return s.uploadNew(ctx, tx, workspaceID, key, string(content), nil)
+		}
+		if !errors.Is(err, stdsql.ErrNoRows) {
+			return err
+		}
+		row, err = tx.SkillResource.Query().Where(entresource.SkillID(skill.ID), entresource.Path(path)).ForUpdate().Only(ctx)
+		if ent.IsNotFound(err) {
+			return errMeanwhile // deleted since
+		}
 		if err != nil {
 			return err
 		}
-		if row, err = tx.SkillResource.Get(ctx, id); err != nil {
+		if row.SizeBytes < size {
+			return growing{entresource.Table, row.ID, size}
+		}
+		if row, err = row.Update().SetSpec(spec).SetSizeBytes(size).Save(ctx); err != nil {
 			return err
 		}
-		return s.content.Put(ctx, skillrepo.ResourceContentKey(workspaceID, skillName, path), string(content))
+		return s.content.Put(ctx, key, string(content))
 	})
 	if err != nil {
 		return nil, mapResourceError(workspaceID, skillName, path, err)
@@ -306,4 +427,37 @@ func (s *Store) DeleteResource(ctx context.Context, workspaceID, skillName, path
 		return mapResourceError(workspaceID, skillName, path, err)
 	}
 	return nil
+}
+
+// sizeInSpec is the size that the metadata of a file says. Not with ->>, which fails
+// on a document with a \u0000 anywhere in it. It is the last match, as the metadata a
+// user gave a skill comes before it and can have a field of that name.
+const sizeInSpec = `COALESCE(substring(spec::text from '.*"sizeBytes":\s*"([0-9]+)"')::bigint, 0)`
+
+// sizeIsWrong first looks whether the metadata has the size, as it does in nearly every
+// row. That takes a fortieth of the time.
+const sizeIsWrong = `CASE WHEN strpos(replace(spec::text, '": "', '":"'), '"sizeBytes":"' || size_bytes || '"') > 0
+	THEN false ELSE size_bytes <> ` + sizeInSpec + ` END`
+
+// SizesTask has the janitor correct size_bytes where it is not the size of the stored
+// content: after an upload that failed once it had taken its room, and during an
+// upgrade, as a Pod of the earlier version does not write it. The rows of an upload
+// that goes on are locked and left alone.
+func (s *Store) SizesTask() postgres.CleanupTask {
+	return postgres.CleanupTask{Name: "sizes of skill files", Run: func(ctx context.Context, conn *stdsql.Conn) (int64, error) {
+		var total int64
+		for _, table := range []string{entskill.Table, entresource.Table} {
+			res, err := conn.ExecContext(ctx, `UPDATE `+table+` SET size_bytes = `+sizeInSpec+` WHERE id IN (
+				SELECT id FROM `+table+` WHERE `+sizeIsWrong+` FOR UPDATE SKIP LOCKED)`)
+			if err != nil {
+				return total, err
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return total, err
+			}
+			total += n
+		}
+		return total, nil
+	}}
 }

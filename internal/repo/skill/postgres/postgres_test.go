@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	pgplumbing "go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/repo/quota"
 	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
@@ -20,6 +23,13 @@ func TestConformance(t *testing.T) {
 	repotest.Run(t, func(t *testing.T) skillrepo.Repository {
 		client, _ := pgtest.New(t)
 		return postgres.New(client, skillrepo.NewMemoryContentStore())
+	})
+}
+
+func TestStorage(t *testing.T) {
+	repotest.RunStorage(t, func(t *testing.T) (skillrepo.Repository, quota.Repository) {
+		client, _ := pgtest.New(t)
+		return postgres.New(client, skillrepo.NewMemoryContentStore()), quotapostgres.New(client)
 	})
 }
 
@@ -285,5 +295,184 @@ func TestABrokenTransactionDeletesNoContent(t *testing.T) {
 	}
 	if _, err := s.GetSkillMD(t.Context(), "ws", "pdf"); err != nil {
 		t.Errorf("the other's content: %v", err)
+	}
+}
+
+// limited is a store with a limit on storage, and a skill "pdf" of 10 bytes with a
+// resource "assets/a" of 10.
+func limited(t *testing.T, most int64) (repotest.Skills, *meanwhile, func() error) {
+	t.Helper()
+	client, db := pgtest.New(t)
+	c := &meanwhile{contents: newContents()}
+	store := postgres.New(client, c)
+	s := repotest.Skills{Repository: store, T: t, Limits: quotapostgres.New(client)}
+	s.Limit(most)
+	s.Must(s.Add("pdf", 10))
+	s.Must(s.Put("pdf", "assets/a", 10))
+	return s, c, func() error {
+		_, err := pgplumbing.NewJanitor(db, store.SizesTask()).RunOnce(t.Context())
+		return err
+	}
+}
+
+// Everybody in the workspace would wait for the upload if it held their lock.
+func TestAnUploadHoldsUpNoOther(t *testing.T) {
+	for name, save := range map[string]func(s repotest.Skills) error{
+		"a growing skill":    func(s repotest.Skills) error { return s.Change("pdf", 50) },
+		"a growing resource": func(s repotest.Skills) error { return s.Put("pdf", "assets/a", 50) },
+		"a new skill":        func(s repotest.Skills) error { return s.Add("new", 40) },
+		"a new resource":     func(s repotest.Skills) error { return s.Put("pdf", "assets/new", 40) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, c, janitor := limited(t, 1000)
+			c.during = func() {
+				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+				defer cancel()
+				if _, err := s.Create(ctx, "ws", &agentsv1.Skill{Name: "other", Description: "5"}, "other"); err != nil {
+					t.Errorf("saving something else meanwhile: %v", err)
+				}
+				if err := janitor(); err != nil {
+					t.Error(err)
+				}
+			}
+			s.Must(save(s))
+			s.Used(60 + 5)
+			s.Sizes("other", 5, "", 0)
+		})
+	}
+}
+
+func TestTheRoomOfAGrowingFileIsTakenBeforeItsUpload(t *testing.T) {
+	s, c, janitor := limited(t, 100)
+	c.during = func() {
+		if err := janitor(); err != nil { // which leaves the room alone
+			t.Error(err)
+		}
+		s.Refused(s.Add("other", 21), 80, 100, 21)
+		s.Must(s.Add("other", 20))
+	}
+	s.Must(s.Put("pdf", "assets/a", 70))
+	s.Sizes("pdf", 10, "assets/a", 70)
+	s.Used(100)
+
+	// There is no going back after the old content is overwritten.
+	c.err = errors.New("object store down")
+	s.Refused(s.Put("pdf", "assets/a", 71), 100, 100, 1)
+	s.Refused(s.Change("pdf", 11), 100, 100, 1)
+}
+
+func TestAFailedUploadGivesItsRoomBack(t *testing.T) {
+	s, c, janitor := limited(t, 100)
+	c.err = errors.New("object store down")
+	for _, err := range []error{s.Change("pdf", 40), s.Put("pdf", "assets/a", 50)} {
+		if !errors.Is(err, c.err) {
+			t.Errorf("err = %v", err)
+		}
+	}
+	c.err = nil
+	s.Sizes("pdf", 10, "assets/a", 10)
+	s.Must(s.Put("pdf", "assets/a", 50)) // it has the room already
+	s.Must(janitor())
+	s.Used(60)
+	s.Must(s.Add("other", 40))
+}
+
+func TestARefusedResourceLeavesNoContent(t *testing.T) {
+	s, c, _ := limited(t, 100)
+	c.during = func() { s.Must(s.Add("other", 50)) } // has the room that was there before the upload
+	s.Refused(s.Put("pdf", "assets/new", 50), 70, 100, 50)
+	if key := skillrepo.ResourceContentKey("ws", "pdf", "assets/new"); c.keys[key] || len(c.keys) != 3 {
+		t.Errorf("there is the content of %v", c.keys)
+	}
+}
+
+// Files grow and shrink, come and go, and the janitor comes along at any time.
+func TestChangesAtOnceKeepToTheLimit(t *testing.T) {
+	const most = 200
+	s, _, janitor := limited(t, most)
+	done := make(chan struct{})
+	var others, writers sync.WaitGroup
+	others.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			if err := janitor(); err != nil {
+				t.Error(err)
+			}
+			if used, err := s.Limits.StorageUsed(t.Context(), "ws"); err != nil || used["ws"] > most {
+				t.Errorf("there are %v bytes in use, %v", used, err)
+			}
+		}
+	})
+	saved := atomic.Int32{}
+	for i := range 6 {
+		writers.Go(func() {
+			for n := range 15 {
+				size, path := (i*37+n*53)%120, fmt.Sprint("assets/", n%2)
+				var err error
+				switch {
+				case i == 5 && n%3 == 0:
+					err = s.DeleteResource(t.Context(), "ws", "pdf", path)
+				case i == 4:
+					err = s.Change("pdf", size)
+				default:
+					err = s.Put("pdf", path, size)
+				}
+				if err == nil {
+					saved.Add(1)
+				} else if !quota.Exceeded(err, agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES) && !errors.Is(err, skillrepo.ErrNotFound) {
+					t.Errorf("worker %d: %v", i, err)
+				}
+			}
+		})
+	}
+	writers.Wait()
+	close(done)
+	others.Wait()
+	if saved.Load() < 20 {
+		t.Errorf("only %d changes were saved", saved.Load())
+	}
+	s.Must(janitor())
+	md, err := s.GetSkillMD(t.Context(), "ws", "pdf")
+	s.Must(err)
+	stored := int64(len(md))
+	resources, err := s.ListResources(t.Context(), "ws", "pdf")
+	s.Must(err)
+	for _, r := range resources {
+		_, content, err := s.GetResource(t.Context(), "ws", "pdf", r.GetPath())
+		s.Must(err)
+		if r.GetSizeBytes() != int64(len(content)) {
+			t.Errorf("%v has %d bytes", r, len(content))
+		}
+		stored += int64(len(content))
+	}
+	s.Used(stored)
+}
+
+// A Pod of the earlier version writes no size_bytes. Its description can have
+// anything in it, and so can the metadata.
+func TestTheJanitorFillsInSizes(t *testing.T) {
+	client, db := pgtest.New(t)
+	store := postgres.New(client, newContents())
+	s := repotest.Skills{Repository: store, T: t, Limits: quotapostgres.New(client)}
+	_, err := s.Create(t.Context(), "ws", &agentsv1.Skill{Name: "pdf", Description: "\x00 \"sizeBytes\":\"9\"", Metadata: map[string]string{"sizeBytes": "8"}}, "seven b")
+	s.Must(err)
+	_, err = s.PutResource(t.Context(), "ws", "pdf", &agentsv1.SkillResource{Path: `assets/"sizeBytes":"9"`, ContentType: "\x00"}, []byte("five."))
+	s.Must(err)
+	s.Must(s.Put("pdf", "assets/empty", 0))
+	s.Used(12)
+	for _, size := range []int{0, 99} {
+		for _, table := range []string{"skills", "skill_resources"} {
+			if _, err := db.ExecContext(t.Context(), `UPDATE `+table+` SET size_bytes = $1`, size); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := pgplumbing.NewJanitor(db, store.SizesTask()).RunOnce(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		s.Used(12)
 	}
 }

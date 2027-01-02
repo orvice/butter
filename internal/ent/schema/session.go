@@ -97,7 +97,9 @@ func (SessionBlob) Fields() []ent.Field {
 
 func (SessionBlob) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("workspace_id", "app_name", "session_id"),
+		// What the usage of storage adds up.
+		index.Fields("workspace_id", "app_name", "session_id").
+			Annotations(entsql.IndexWhere("delete_after IS NULL"), entsql.IncludeColumns("size")),
 		index.Fields("delete_after").Annotations(entsql.IndexWhere("delete_after IS NOT NULL")),
 	}
 }

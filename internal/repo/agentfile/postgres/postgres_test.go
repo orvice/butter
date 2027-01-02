@@ -4,14 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
 
+	pgplumbing "go.orx.me/apps/butter/internal/postgres"
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	"go.orx.me/apps/butter/internal/repo/agentfile"
 	"go.orx.me/apps/butter/internal/repo/agentfile/postgres"
 	"go.orx.me/apps/butter/internal/repo/agentfile/repotest"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -19,6 +23,13 @@ func TestConformance(t *testing.T) {
 	repotest.Run(t, func(t *testing.T) agentfile.Repository {
 		client, _ := pgtest.New(t)
 		return postgres.New(client, agentfile.NewMemoryContentStore())
+	})
+}
+
+func TestStorage(t *testing.T) {
+	repotest.RunStorage(t, func(t *testing.T) (agentfile.Repository, quota.Repository) {
+		client, _ := pgtest.New(t)
+		return postgres.New(client, agentfile.NewMemoryContentStore()), quotapostgres.New(client)
 	})
 }
 
@@ -175,17 +186,105 @@ func TestAFailedWriteLeavesNoText(t *testing.T) {
 	}
 }
 
-// Writes and deletions of the same files at once must leave every version with
-// its text, and no text without a version.
+// cleanup makes one pass of the janitor.
+func cleanup(t *testing.T, s *postgres.Store, db *sql.DB) error {
+	t.Helper()
+	_, err := pgplumbing.NewJanitor(db, s.CleanupTasks()...).RunOnce(t.Context())
+	return err
+}
+
+func TestTheTextOfDroppedVersionsIsDeleted(t *testing.T) {
+	s, c, db := setup(t)
+	for range 21 {
+		write(t, s, "/a", "text")
+	}
+	c.deleteErr = errors.New("object store down")
+	if err := cleanup(t, s, db); !errors.Is(err, c.deleteErr) {
+		t.Errorf("the janitor says %v", err)
+	}
+	if extra, missing := c.orphans(t, db); len(c.keys) != 21 || len(extra)+len(missing) != 0 {
+		t.Errorf("while the object store is down there are %d texts, %d of them unknown, %d missing", len(c.keys), len(extra), len(missing))
+	}
+	c.deleteErr = nil
+	if err := cleanup(t, s, db); err != nil {
+		t.Fatal(err)
+	}
+	if extra, missing := c.orphans(t, db); len(c.keys) != 20 || len(extra)+len(missing) != 0 {
+		t.Errorf("afterwards there are %d texts, %d of them unknown, %d missing", len(c.keys), len(extra), len(missing))
+	}
+	if _, content, err := s.ReadFile(t.Context(), "ws", "docs", "/a", 2); err != nil || content != "text" {
+		t.Errorf("the oldest version left = %q, %v", content, err)
+	}
+
+	// The janitor has not been there yet when the file is deleted.
+	write(t, s, "/a", "text")
+	if err := s.DeleteFile(t.Context(), "ws", "docs", "/a"); err != nil || len(c.keys) != 0 {
+		t.Errorf("after DeleteFile there are %d texts, %v", len(c.keys), err)
+	}
+}
+
+// A file can have any number of versions from before they were limited.
+func TestOldVersionsAreDroppedAfterAnUpgrade(t *testing.T) {
+	s, c, db := setup(t)
+	write(t, s, "/old", "text")
+	write(t, s, "/young", "text")
+	const versions = 2600 // more than two batches
+	if _, err := db.ExecContext(t.Context(), `WITH old AS (UPDATE agent_files SET version = $1::int, content_key = 'v' || $1::int WHERE path = '/old' RETURNING id)
+		INSERT INTO agent_file_versions (file_id, created_at, version, content_key, content_type, size_bytes) SELECT id, now(), v, 'v' || v, '', 4 FROM old, generate_series(2, $1::int) v`, versions); err != nil {
+		t.Fatal(err)
+	}
+	for v := 2; v <= versions; v++ {
+		if err := c.Put(t.Context(), fmt.Sprint("v", v), "text", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cleanup(t, s, db); err != nil {
+		t.Fatal(err)
+	}
+	if extra, missing := c.orphans(t, db); len(c.keys) != 20+1 || len(extra)+len(missing) != 0 {
+		t.Errorf("there are %d texts, %d of them unknown, %d missing", len(c.keys), len(extra), len(missing))
+	}
+	for version, want := range map[int64]error{versions - 20: agentfile.ErrNotFound, versions - 19: nil, versions: nil} {
+		if _, _, err := s.ReadFile(t.Context(), "ws", "docs", "/old", version); !errors.Is(err, want) {
+			t.Errorf("version %d: %v, want %v", version, err, want)
+		}
+	}
+}
+
+func TestARefusedWriteLeavesNoText(t *testing.T) {
+	client, db := pgtest.New(t)
+	c := newContents()
+	s := postgres.New(client, c)
+	if _, err := s.CreateSpace(t.Context(), "ws", &agentsv1.AgentFileSpace{Id: "docs", Name: "Docs"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := quotapostgres.New(client).Change(t.Context(), "ws", quota.Limits{agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES: {Max: 5}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	write(t, s, "/a", "text")
+	var exceeded *quota.ExceededError
+	if _, err := s.WriteFile(t.Context(), "ws", "docs", "/a", "text", "", nil); !errors.As(err, &exceeded) {
+		t.Errorf("WriteFile = %v", err)
+	}
+	if extra, missing := c.orphans(t, db); len(c.keys) != 1 || len(extra)+len(missing) != 0 {
+		t.Errorf("there are %d texts, %d of them unknown, %d missing", len(c.keys), len(extra), len(missing))
+	}
+}
+
+// Writes and deletions of the same files at once, and the janitor, must leave every
+// version with its text, and no text without a version.
 func TestWritesAndDeletionsAtOnce(t *testing.T) {
 	s, c, db := setup(t)
 	var wg sync.WaitGroup
-	for i := range 6 {
+	for i := range 7 {
 		wg.Go(func() {
-			for range 15 {
+			for n := range 15 {
 				path := []string{"/a", "/b"}[i%2]
 				var err error
 				switch {
+				case i == 6:
+					err = cleanup(t, s, db)
+				case i >= 4 && n%5 > 0: // or no file would get to 20 versions
 				case i < 4:
 					_, err = s.WriteFile(t.Context(), "ws", "docs", path, "text", "", nil)
 				case i == 4:

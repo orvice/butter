@@ -1,8 +1,10 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/quota"
+	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
@@ -29,6 +32,7 @@ type Store struct {
 	skillMDs  map[string]map[string]string
 	resources map[string]map[string]map[string]resourceEntry // ws → skill → path
 	limits    quota.Source                                   // nil: nothing is limited
+	storage   *quotamemory.Store                             // nil, too
 }
 
 func New() *Store {
@@ -44,6 +48,13 @@ func (s *Store) SetLimits(limits quota.Source) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.limits = limits
+}
+
+// SetStorage has the store keep to the limit on storage that the stores have together.
+func (s *Store) SetStorage(storage *quotamemory.Store) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.storage = storage
 }
 
 func cloneSkill(sk *agentsv1.Skill) *agentsv1.Skill {
@@ -99,6 +110,9 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 	if err := quota.Check(ctx, s.limits, workspaceID, agentsv1.QuotaResource_QUOTA_RESOURCE_SKILLS, len(s.skills[workspaceID])); err != nil {
 		return nil, err
 	}
+	if err := s.storage.TakeStorage(workspaceID, int64(len(skillMD))); err != nil {
+		return nil, err
+	}
 	if s.skills[workspaceID] == nil {
 		s.skills[workspaceID] = make(map[string]*agentsv1.Skill)
 		s.skillMDs[workspaceID] = make(map[string]string)
@@ -106,6 +120,7 @@ func (s *Store) Create(ctx context.Context, workspaceID string, sk *agentsv1.Ski
 	stored := cloneSkill(sk)
 	now := timestamppb.New(time.Now().UTC())
 	stored.WorkspaceId = workspaceID
+	stored.SizeBytes = int64(len(skillMD))
 	stored.CreatedAt = now
 	stored.UpdatedAt = now
 	s.skills[workspaceID][stored.GetName()] = stored
@@ -120,8 +135,12 @@ func (s *Store) Update(_ context.Context, workspaceID string, sk *agentsv1.Skill
 	if !ok {
 		return nil, notFound(workspaceID, sk.GetName())
 	}
+	if err := s.storage.TakeStorage(workspaceID, int64(len(skillMD)-len(s.skillMDs[workspaceID][sk.GetName()]))); err != nil {
+		return nil, err
+	}
 	stored := cloneSkill(sk)
 	stored.WorkspaceId = workspaceID
+	stored.SizeBytes = int64(len(skillMD))
 	stored.CreatedAt = prev.GetCreatedAt()
 	stored.UpdatedAt = timestamppb.New(time.Now().UTC())
 	s.skills[workspaceID][stored.GetName()] = stored
@@ -135,10 +154,33 @@ func (s *Store) Delete(_ context.Context, workspaceID, name string) error {
 	if _, ok := s.skills[workspaceID][name]; !ok {
 		return notFound(workspaceID, name)
 	}
+	s.storage.AddStorage(workspaceID, -s.size(workspaceID, name))
 	delete(s.skills[workspaceID], name)
 	delete(s.skillMDs[workspaceID], name)
 	delete(s.resources[workspaceID], name)
 	return nil
+}
+
+// size is what a skill takes, with its resources.
+func (s *Store) size(workspaceID, name string) int64 {
+	n := int64(len(s.skillMDs[workspaceID][name]))
+	for _, resource := range s.resources[workspaceID][name] {
+		n += int64(len(resource.content))
+	}
+	return n
+}
+
+func (s *Store) StorageBySkill(_ context.Context, workspaceID string) ([]*agentsv1.SkillStorage, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []*agentsv1.SkillStorage
+	for name := range s.skills[workspaceID] {
+		out = append(out, &agentsv1.SkillStorage{Name: name, Bytes: s.size(workspaceID, name)})
+	}
+	slices.SortFunc(out, func(a, b *agentsv1.SkillStorage) int {
+		return cmp.Or(cmp.Compare(b.GetBytes(), a.GetBytes()), cmp.Compare(a.GetName(), b.GetName()))
+	})
+	return out, nil
 }
 
 func (s *Store) Count(_ context.Context, workspaceID string) (map[string]int64, error) {
@@ -197,6 +239,9 @@ func (s *Store) PutResource(_ context.Context, workspaceID, skillName string, re
 	if _, ok := s.skills[workspaceID][skillName]; !ok {
 		return nil, notFound(workspaceID, skillName)
 	}
+	if err := s.storage.TakeStorage(workspaceID, int64(len(content)-len(s.resources[workspaceID][skillName][resource.GetPath()].content))); err != nil {
+		return nil, err
+	}
 	if s.resources[workspaceID] == nil {
 		s.resources[workspaceID] = make(map[string]map[string]resourceEntry)
 	}
@@ -224,9 +269,11 @@ func (s *Store) DeleteResource(_ context.Context, workspaceID, skillName, path s
 	if _, ok := s.skills[workspaceID][skillName]; !ok {
 		return notFound(workspaceID, skillName)
 	}
-	if _, ok := s.resources[workspaceID][skillName][path]; !ok {
+	resource, ok := s.resources[workspaceID][skillName][path]
+	if !ok {
 		return resourceNotFound(workspaceID, skillName, path)
 	}
+	s.storage.AddStorage(workspaceID, -int64(len(resource.content)))
 	delete(s.resources[workspaceID][skillName], path)
 	return nil
 }

@@ -3856,6 +3856,7 @@ type AgentFileVersionMutation struct {
 	typ           string
 	id            *int
 	created_at    *time.Time
+	dropped       *bool
 	version       *int64
 	addversion    *int64
 	content_key   *string
@@ -4038,6 +4039,42 @@ func (m *AgentFileVersionMutation) OldCreatedAt(ctx context.Context) (v time.Tim
 // ResetCreatedAt resets all changes to the "created_at" field.
 func (m *AgentFileVersionMutation) ResetCreatedAt() {
 	m.created_at = nil
+}
+
+// SetDropped sets the "dropped" field.
+func (m *AgentFileVersionMutation) SetDropped(b bool) {
+	m.dropped = &b
+}
+
+// Dropped returns the value of the "dropped" field in the mutation.
+func (m *AgentFileVersionMutation) Dropped() (r bool, exists bool) {
+	v := m.dropped
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDropped returns the old "dropped" field's value of the AgentFileVersion entity.
+// If the AgentFileVersion object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentFileVersionMutation) OldDropped(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDropped is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDropped requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDropped: %w", err)
+	}
+	return oldValue.Dropped, nil
+}
+
+// ResetDropped resets all changes to the "dropped" field.
+func (m *AgentFileVersionMutation) ResetDropped() {
+	m.dropped = nil
 }
 
 // SetVersion sets the "version" field.
@@ -4285,12 +4322,15 @@ func (m *AgentFileVersionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AgentFileVersionMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.file != nil {
 		fields = append(fields, agentfileversion.FieldFileID)
 	}
 	if m.created_at != nil {
 		fields = append(fields, agentfileversion.FieldCreatedAt)
+	}
+	if m.dropped != nil {
+		fields = append(fields, agentfileversion.FieldDropped)
 	}
 	if m.version != nil {
 		fields = append(fields, agentfileversion.FieldVersion)
@@ -4316,6 +4356,8 @@ func (m *AgentFileVersionMutation) Field(name string) (ent.Value, bool) {
 		return m.FileID()
 	case agentfileversion.FieldCreatedAt:
 		return m.CreatedAt()
+	case agentfileversion.FieldDropped:
+		return m.Dropped()
 	case agentfileversion.FieldVersion:
 		return m.Version()
 	case agentfileversion.FieldContentKey:
@@ -4337,6 +4379,8 @@ func (m *AgentFileVersionMutation) OldField(ctx context.Context, name string) (e
 		return m.OldFileID(ctx)
 	case agentfileversion.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case agentfileversion.FieldDropped:
+		return m.OldDropped(ctx)
 	case agentfileversion.FieldVersion:
 		return m.OldVersion(ctx)
 	case agentfileversion.FieldContentKey:
@@ -4367,6 +4411,13 @@ func (m *AgentFileVersionMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCreatedAt(v)
+		return nil
+	case agentfileversion.FieldDropped:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDropped(v)
 		return nil
 	case agentfileversion.FieldVersion:
 		v, ok := value.(int64)
@@ -4477,6 +4528,9 @@ func (m *AgentFileVersionMutation) ResetField(name string) error {
 		return nil
 	case agentfileversion.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case agentfileversion.FieldDropped:
+		m.ResetDropped()
 		return nil
 	case agentfileversion.FieldVersion:
 		m.ResetVersion()
@@ -28061,6 +28115,8 @@ type SkillMutation struct {
 	name             *string
 	spec             *jsontext.Value
 	appendspec       jsontext.Value
+	size_bytes       *int64
+	addsize_bytes    *int64
 	created_at       *time.Time
 	clearedFields    map[string]struct{}
 	resources        map[int]struct{}
@@ -28292,6 +28348,62 @@ func (m *SkillMutation) ResetSpec() {
 	m.appendspec = nil
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (m *SkillMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *SkillMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the Skill entity.
+// If the Skill object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SkillMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *SkillMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *SkillMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *SkillMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *SkillMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -28416,7 +28528,7 @@ func (m *SkillMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SkillMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.workspace_id != nil {
 		fields = append(fields, skill.FieldWorkspaceID)
 	}
@@ -28425,6 +28537,9 @@ func (m *SkillMutation) Fields() []string {
 	}
 	if m.spec != nil {
 		fields = append(fields, skill.FieldSpec)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, skill.FieldSizeBytes)
 	}
 	if m.created_at != nil {
 		fields = append(fields, skill.FieldCreatedAt)
@@ -28443,6 +28558,8 @@ func (m *SkillMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case skill.FieldSpec:
 		return m.Spec()
+	case skill.FieldSizeBytes:
+		return m.SizeBytes()
 	case skill.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -28460,6 +28577,8 @@ func (m *SkillMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldName(ctx)
 	case skill.FieldSpec:
 		return m.OldSpec(ctx)
+	case skill.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
 	case skill.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -28492,6 +28611,13 @@ func (m *SkillMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSpec(v)
 		return nil
+	case skill.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
 	case skill.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -28506,13 +28632,21 @@ func (m *SkillMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *SkillMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addsize_bytes != nil {
+		fields = append(fields, skill.FieldSizeBytes)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *SkillMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case skill.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	}
 	return nil, false
 }
 
@@ -28521,6 +28655,13 @@ func (m *SkillMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *SkillMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case skill.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Skill numeric field %s", name)
 }
@@ -28556,6 +28697,9 @@ func (m *SkillMutation) ResetField(name string) error {
 		return nil
 	case skill.FieldSpec:
 		m.ResetSpec()
+		return nil
+	case skill.FieldSizeBytes:
+		m.ResetSizeBytes()
 		return nil
 	case skill.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -28657,6 +28801,8 @@ type SkillResourceMutation struct {
 	_path         *string
 	spec          *jsontext.Value
 	appendspec    jsontext.Value
+	size_bytes    *int64
+	addsize_bytes *int64
 	created_at    *time.Time
 	clearedFields map[string]struct{}
 	skill         *int
@@ -28887,6 +29033,62 @@ func (m *SkillResourceMutation) ResetSpec() {
 	m.appendspec = nil
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (m *SkillResourceMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *SkillResourceMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the SkillResource entity.
+// If the SkillResource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SkillResourceMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *SkillResourceMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *SkillResourceMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *SkillResourceMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *SkillResourceMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -28984,7 +29186,7 @@ func (m *SkillResourceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SkillResourceMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.skill != nil {
 		fields = append(fields, skillresource.FieldSkillID)
 	}
@@ -28993,6 +29195,9 @@ func (m *SkillResourceMutation) Fields() []string {
 	}
 	if m.spec != nil {
 		fields = append(fields, skillresource.FieldSpec)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, skillresource.FieldSizeBytes)
 	}
 	if m.created_at != nil {
 		fields = append(fields, skillresource.FieldCreatedAt)
@@ -29011,6 +29216,8 @@ func (m *SkillResourceMutation) Field(name string) (ent.Value, bool) {
 		return m.Path()
 	case skillresource.FieldSpec:
 		return m.Spec()
+	case skillresource.FieldSizeBytes:
+		return m.SizeBytes()
 	case skillresource.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -29028,6 +29235,8 @@ func (m *SkillResourceMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldPath(ctx)
 	case skillresource.FieldSpec:
 		return m.OldSpec(ctx)
+	case skillresource.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
 	case skillresource.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -29060,6 +29269,13 @@ func (m *SkillResourceMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSpec(v)
 		return nil
+	case skillresource.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
 	case skillresource.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -29075,6 +29291,9 @@ func (m *SkillResourceMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *SkillResourceMutation) AddedFields() []string {
 	var fields []string
+	if m.addsize_bytes != nil {
+		fields = append(fields, skillresource.FieldSizeBytes)
+	}
 	return fields
 }
 
@@ -29083,6 +29302,8 @@ func (m *SkillResourceMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *SkillResourceMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case skillresource.FieldSizeBytes:
+		return m.AddedSizeBytes()
 	}
 	return nil, false
 }
@@ -29092,6 +29313,13 @@ func (m *SkillResourceMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *SkillResourceMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case skillresource.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
 	}
 	return fmt.Errorf("unknown SkillResource numeric field %s", name)
 }
@@ -29127,6 +29355,9 @@ func (m *SkillResourceMutation) ResetField(name string) error {
 		return nil
 	case skillresource.FieldSpec:
 		m.ResetSpec()
+		return nil
+	case skillresource.FieldSizeBytes:
+		m.ResetSizeBytes()
 		return nil
 	case skillresource.FieldCreatedAt:
 		m.ResetCreatedAt()

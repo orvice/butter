@@ -104,9 +104,19 @@ type Source interface {
 	Limit(ctx context.Context, workspaceID string, resource agentsv1.QuotaResource) (Limit, error)
 }
 
+// Storage tells how much of the storage is in use, and how much there may be.
+type Storage interface {
+	Source
+	// StorageUsed returns the bytes that QUOTA_RESOURCE_STORAGE_BYTES counts, by
+	// workspace: the kept versions of agent files, the files of skills, and the
+	// large images of sessions. An empty workspaceID asks for every workspace.
+	// Those that store nothing are missing or have 0.
+	StorageUsed(ctx context.Context, workspaceID string) (map[string]int64, error)
+}
+
 // Repository stores the limits. An empty workspaceID stands for the global ones.
 type Repository interface {
-	Source
+	Storage
 	// Get returns the limits that are set there, and not what follows from them.
 	Get(ctx context.Context, workspaceID string) (Limits, error)
 	// List returns the limits of every workspace that has any, and the global

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"butterfly.orx.me/core/log"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"google.golang.org/adk/v2/session"
@@ -25,9 +26,13 @@ import (
 	entevent "go.orx.me/apps/butter/internal/ent/sessionevent"
 	"go.orx.me/apps/butter/internal/objectstore"
 	"go.orx.me/apps/butter/internal/postgres"
+	"go.orx.me/apps/butter/internal/repo/quota"
+	quotapostgres "go.orx.me/apps/butter/internal/repo/quota/postgres"
 	"go.orx.me/apps/butter/internal/runtime/sessionshare"
 	"go.orx.me/apps/butter/internal/runtime/sessionstore"
+	"go.orx.me/apps/butter/internal/storagequota"
 	"go.orx.me/apps/butter/internal/workspace"
+	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
 // Store implements sessionstore.Store backed by PostgreSQL.
@@ -35,6 +40,7 @@ type Store struct {
 	client  *ent.Client
 	objects objectstore.Store
 	cache   *blobCache
+	room    *storagequota.Checker
 }
 
 var _ sessionstore.Store = (*Store)(nil)
@@ -42,7 +48,7 @@ var _ sessionstore.Store = (*Store)(nil)
 // New returns a Store that keeps binary parts in objects. Nothing else may use
 // the same bucket and prefix.
 func New(client *ent.Client, objects objectstore.Store) *Store {
-	return &Store{client: client, objects: objects, cache: newBlobCache(cacheBytes)}
+	return &Store{client: client, objects: objects, cache: newBlobCache(cacheBytes), room: storagequota.New(quotapostgres.New(client))}
 }
 
 // lockConversation takes turns, until the end of the transaction, with others
@@ -323,8 +329,26 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 	if evt.ID == "" {
 		evt.ID = uuid.NewString()
 	}
-	stored, blobs := detachBlobs(evt)
-	encoded, err := json.Marshal(stored)
+	k := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
+	k.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
+	stored, large := sessionstore.Detach(evt)
+	err := s.append(ctx, k, stored, newBlobs(large), now)
+	if quota.Exceeded(err, agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES) {
+		log.FromContext(ctx).Info("generated images are not saved", "workspace_id", k.workspaceID, "app_name", k.appName, "session_id", k.sessionID, "err", err)
+		sessionstore.NotSaved(stored, large)
+		err = s.append(ctx, k, stored, nil, now)
+	}
+	if err != nil {
+		return k.error("appending an event to", err)
+	}
+	sessionstore.ApplyEvent(sess, evt, now)
+	return nil
+}
+
+// append stores an event, with its large parts apart. If those are generated and the
+// workspace has no room for them it returns an *quota.ExceededError.
+func (s *Store) append(ctx context.Context, k key, evt *session.Event, blobs []blob, now time.Time) error {
+	encoded, err := json.Marshal(evt)
 	if err != nil {
 		return fmt.Errorf("encoding event: %w", err)
 	}
@@ -332,14 +356,24 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 	if err != nil {
 		return err
 	}
-	k := keyOf(ctx, sess.AppName(), sess.UserID(), sess.ID())
-	k.workspaceID = sessionstore.WorkspaceOf(ctx, sess)
-	if len(blobs) > 0 {
-		if err := s.upload(ctx, k, blobs); err != nil {
-			return k.error("appending an event to", err)
+	var limited int64 // bytes that there has to be room for
+	if sessionstore.Generated(evt) {
+		for _, b := range blobs {
+			limited += int64(len(b.data))
 		}
 	}
-	err = postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
+	if limited > 0 {
+		// Without the lock, to upload nothing in vain.
+		if err := s.room.CheckSizes(ctx, k.workspaceID, limited); err != nil {
+			return err
+		}
+	}
+	if len(blobs) > 0 {
+		if err := s.upload(ctx, k, blobs); err != nil {
+			return err
+		}
+	}
+	return postgres.WithTx(ctx, s.client, func(tx *ent.Tx) error {
 		update := tx.Session.Update().Where(k.match()).SetLastUpdateTime(now)
 		if len(evt.Actions.StateDelta) > 0 {
 			update.Modify(func(u *sql.UpdateBuilder) {
@@ -368,13 +402,11 @@ func (s *Store) AppendEvent(ctx context.Context, sess session.Session, evt *sess
 			}
 			create.SetBlobs(refs)
 		}
-		return create.Exec(ctx)
+		if err := create.Exec(ctx); err != nil {
+			return err
+		}
+		return quotapostgres.CheckStorage(ctx, tx, k.workspaceID, limited)
 	})
-	if err != nil {
-		return k.error("appending an event to", err)
-	}
-	sessionstore.ApplyEvent(sess, evt, now)
-	return nil
 }
 
 func (s *Store) CountSessions(ctx context.Context) (int64, error) {

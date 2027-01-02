@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/repo/agentfile"
+	quotamemory "go.orx.me/apps/butter/internal/repo/quota/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -30,6 +32,14 @@ type Store struct {
 	spaces   map[string]map[string]*agentsv1.AgentFileSpace
 	files    map[string]map[string]map[string]*agentsv1.AgentFile
 	contents map[string]map[string]map[string][]fileVersion
+	storage  *quotamemory.Store // nil: nothing is limited
+}
+
+// SetStorage has the store keep to the limit on storage that the stores have together.
+func (s *Store) SetStorage(storage *quotamemory.Store) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.storage = storage
 }
 
 func New() *Store {
@@ -120,6 +130,9 @@ func (s *Store) DeleteSpace(_ context.Context, workspaceID, id string) error {
 	if _, ok := s.spaces[workspaceID][id]; !ok {
 		return notFound("agent file space", workspaceID, id)
 	}
+	for _, versions := range s.contents[workspaceID][id] {
+		s.storage.AddStorage(workspaceID, -sizeOf(versions))
+	}
 	delete(s.spaces[workspaceID], id)
 	delete(s.files[workspaceID], id)
 	delete(s.contents[workspaceID], id)
@@ -206,6 +219,11 @@ func (s *Store) WriteFile(_ context.Context, workspaceID, spaceID, p, content, c
 	if _, ok := s.spaces[workspaceID][spaceID]; !ok {
 		return nil, notFound("agent file space", workspaceID, spaceID)
 	}
+	versions := s.contents[workspaceID][spaceID][clean]
+	dropped := versions[:max(0, len(versions)+1-agentfile.VersionsKept)]
+	if err := s.storage.TakeStorage(workspaceID, int64(len(content))-sizeOf(dropped)); err != nil {
+		return nil, fmt.Errorf("agent file %q (workspace %q): %w", spaceID+":"+clean, workspaceID, err)
+	}
 	if s.files[workspaceID] == nil {
 		s.files[workspaceID] = make(map[string]map[string]*agentsv1.AgentFile)
 	}
@@ -240,7 +258,7 @@ func (s *Store) WriteFile(_ context.Context, workspaceID, spaceID, p, content, c
 	stored.Metadata = maps.Clone(metadata)
 	stored.UpdatedAt = now
 	s.files[workspaceID][spaceID][clean] = stored
-	s.contents[workspaceID][spaceID][clean] = append(s.contents[workspaceID][spaceID][clean], fileVersion{
+	s.contents[workspaceID][spaceID][clean] = append(slices.Clone(versions[len(dropped):]), fileVersion{
 		version:     version,
 		content:     content,
 		contentType: contentType,
@@ -258,6 +276,7 @@ func (s *Store) DeleteFile(_ context.Context, workspaceID, spaceID, p string) er
 	if _, ok := s.files[workspaceID][spaceID][clean]; !ok {
 		return notFound("agent file", workspaceID, spaceID+":"+clean)
 	}
+	s.storage.AddStorage(workspaceID, -sizeOf(s.contents[workspaceID][spaceID][clean]))
 	delete(s.files[workspaceID][spaceID], clean)
 	delete(s.contents[workspaceID][spaceID], clean)
 	return nil
@@ -292,6 +311,34 @@ func (s *Store) SearchFiles(_ context.Context, workspaceID, spaceID, query strin
 			break
 		}
 	}
+	return out, nil
+}
+
+func sizeOf(versions []fileVersion) int64 {
+	var n int64
+	for _, v := range versions {
+		n += int64(len(v.content))
+	}
+	return n
+}
+
+func (s *Store) StorageBySpace(_ context.Context, workspaceID string) ([]*agentsv1.FileSpaceStorage, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []*agentsv1.FileSpaceStorage
+	for id, files := range s.contents[workspaceID] {
+		storage := &agentsv1.FileSpaceStorage{SpaceId: id, Name: s.spaces[workspaceID][id].GetName()}
+		for _, versions := range files {
+			storage.Bytes += sizeOf(versions)
+			storage.VersionBytes += sizeOf(versions[:len(versions)-1])
+		}
+		if storage.Bytes > 0 {
+			out = append(out, storage)
+		}
+	}
+	slices.SortFunc(out, func(a, b *agentsv1.FileSpaceStorage) int {
+		return cmp.Or(cmp.Compare(b.GetBytes(), a.GetBytes()), cmp.Compare(a.GetName(), b.GetName()))
+	})
 	return out, nil
 }
 

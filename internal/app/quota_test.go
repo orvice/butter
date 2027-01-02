@@ -3,16 +3,25 @@ package app
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/adk/v2/session"
+	"google.golang.org/genai"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"go.orx.me/apps/butter/internal/config"
+	"go.orx.me/apps/butter/internal/objectstore"
+	"go.orx.me/apps/butter/internal/postgres/pgtest"
+	"go.orx.me/apps/butter/internal/repo/agentfile"
 	"go.orx.me/apps/butter/internal/repo/agentop"
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
 	"go.orx.me/apps/butter/internal/repo/quota"
+	skillrepo "go.orx.me/apps/butter/internal/repo/skill"
 	"go.orx.me/apps/butter/internal/runtime/daemon"
+	"go.orx.me/apps/butter/internal/storagequota"
+	"go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -72,5 +81,73 @@ func TestTheMemoryBackendKeepsToTheLimits(t *testing.T) {
 	}
 	if _, err := st.agentOpRepo.Get(ctx, "ws", "op"); !errors.Is(err, agentop.ErrNotFound) {
 		t.Errorf("the operation of the purged agent: %v", err)
+	}
+}
+
+// Agent files, skills and images have one limit together, and each store has to know
+// what is in the others.
+func TestStorageIsSharedByFilesSkillsAndImages(t *testing.T) {
+	const resource = agentsv1.QuotaResource_QUOTA_RESOURCE_STORAGE_BYTES
+	for backend, open := range map[string]func(t *testing.T) *storage{
+		"Memory": func(*testing.T) *storage { return newMemoryStorage("owner") },
+		"Postgres": func(t *testing.T) *storage {
+			client, _ := pgtest.New(t)
+			st, _ := newPostgresStorage(client, nil, "owner", &config.AppConfig{}, postgresContent{
+				sessions: objectstore.NewMemory(), skills: skillrepo.NewMemoryContentStore(), agentFiles: agentfile.NewMemoryContentStore(),
+			})
+			return st
+		},
+	} {
+		t.Run(backend, func(t *testing.T) {
+			const size = 20 << 10
+			st, ctx := open(t), workspace.WithID(t.Context(), "ws")
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := st.quotaRepo.Change(ctx, "", quota.Limits{resource: {Max: 3 * size}}, nil)
+			must(err)
+			content := strings.Repeat("x", size)
+			_, err = st.fileRepo.CreateSpace(ctx, "ws", &agentsv1.AgentFileSpace{Id: "docs", Name: "Docs"})
+			must(err)
+			created, err := st.sessions.Create(ctx, &session.CreateRequest{AppName: "api", UserID: "u", SessionID: "s"})
+			must(err)
+			draw := func(author string) error {
+				evt := session.NewEvent(ctx, "i")
+				evt.Author, evt.Content = author, genai.NewContentFromBytes([]byte(content), "image/png", genai.RoleModel)
+				return st.sessions.AppendEvent(ctx, created.Session, evt)
+			}
+			saves := map[string]func(name string) error{
+				"a file": func(name string) error {
+					_, err := st.fileRepo.WriteFile(ctx, "ws", "docs", name, content, "", nil)
+					return err
+				},
+				"a skill": func(name string) error {
+					_, err := st.skillRepo.Create(ctx, "ws", &agentsv1.Skill{Name: name}, content)
+					return err
+				},
+				"an image": func(string) error { return storagequota.New(st.quotaRepo).CheckSizes(ctx, "ws", size) },
+			}
+			must(saves["a file"]("one"))
+			must(saves["a skill"]("one"))
+			must(saves["an image"](""))
+			must(draw("user"))
+			for what, save := range saves {
+				var exceeded *quota.ExceededError
+				if err := save("two"); !errors.As(err, &exceeded) || *exceeded != (quota.ExceededError{Resource: resource, Used: 3 * size, Max: 3 * size, Requested: size}) {
+					t.Errorf("one more of %s: %v", what, err)
+				}
+			}
+			must(draw("agent")) // only a note of it is stored
+			if used, err := st.quotaRepo.StorageUsed(ctx, ""); err != nil || len(used) != 1 || used["ws"] != 3*size {
+				t.Errorf("StorageUsed = %v, %v", used, err)
+			}
+			must(st.eraseWorkspace(ctx, "ws"))
+			if used, err := st.quotaRepo.StorageUsed(ctx, "ws"); err != nil || used["ws"] != 0 {
+				t.Errorf("after the workspace is gone StorageUsed = %v, %v", used, err)
+			}
+		})
 	}
 }

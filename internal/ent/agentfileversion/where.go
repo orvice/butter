@@ -65,6 +65,11 @@ func CreatedAt(v time.Time) predicate.AgentFileVersion {
 	return predicate.AgentFileVersion(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// Dropped applies equality check predicate on the "dropped" field. It's identical to DroppedEQ.
+func Dropped(v bool) predicate.AgentFileVersion {
+	return predicate.AgentFileVersion(sql.FieldEQ(FieldDropped, v))
+}
+
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int64) predicate.AgentFileVersion {
 	return predicate.AgentFileVersion(sql.FieldEQ(FieldVersion, v))
@@ -188,6 +193,16 @@ func CreatedAtLT(v time.Time) predicate.AgentFileVersion {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.AgentFileVersion {
 	return predicate.AgentFileVersion(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// DroppedEQ applies the EQ predicate on the "dropped" field.
+func DroppedEQ(v bool) predicate.AgentFileVersion {
+	return predicate.AgentFileVersion(sql.FieldEQ(FieldDropped, v))
+}
+
+// DroppedNEQ applies the NEQ predicate on the "dropped" field.
+func DroppedNEQ(v bool) predicate.AgentFileVersion {
+	return predicate.AgentFileVersion(sql.FieldNEQ(FieldDropped, v))
 }
 
 // VersionEQ applies the EQ predicate on the "version" field.

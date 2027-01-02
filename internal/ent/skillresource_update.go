@@ -42,6 +42,27 @@ func (_u *SkillResourceUpdate) AppendSpec(v jsontext.Value) *SkillResourceUpdate
 	return _u
 }
 
+// SetSizeBytes sets the "size_bytes" field.
+func (_u *SkillResourceUpdate) SetSizeBytes(v int64) *SkillResourceUpdate {
+	_u.mutation.ResetSizeBytes()
+	_u.mutation.SetSizeBytes(v)
+	return _u
+}
+
+// SetNillableSizeBytes sets the "size_bytes" field if the given value is not nil.
+func (_u *SkillResourceUpdate) SetNillableSizeBytes(v *int64) *SkillResourceUpdate {
+	if v != nil {
+		_u.SetSizeBytes(*v)
+	}
+	return _u
+}
+
+// AddSizeBytes adds value to the "size_bytes" field.
+func (_u *SkillResourceUpdate) AddSizeBytes(v int64) *SkillResourceUpdate {
+	_u.mutation.AddSizeBytes(v)
+	return _u
+}
+
 // Mutation returns the SkillResourceMutation object of the builder.
 func (_u *SkillResourceUpdate) Mutation() *SkillResourceMutation {
 	return _u.mutation
@@ -108,6 +129,12 @@ func (_u *SkillResourceUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			sqljson.Append(u, skillresource.FieldSpec, value)
 		})
 	}
+	if value, ok := _u.mutation.SizeBytes(); ok {
+		_spec.SetField(skillresource.FieldSizeBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSizeBytes(); ok {
+		_spec.AddField(skillresource.FieldSizeBytes, field.TypeInt64, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -139,6 +166,27 @@ func (_u *SkillResourceUpdateOne) SetSpec(v jsontext.Value) *SkillResourceUpdate
 // AppendSpec appends value to the "spec" field.
 func (_u *SkillResourceUpdateOne) AppendSpec(v jsontext.Value) *SkillResourceUpdateOne {
 	_u.mutation.AppendSpec(v)
+	return _u
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (_u *SkillResourceUpdateOne) SetSizeBytes(v int64) *SkillResourceUpdateOne {
+	_u.mutation.ResetSizeBytes()
+	_u.mutation.SetSizeBytes(v)
+	return _u
+}
+
+// SetNillableSizeBytes sets the "size_bytes" field if the given value is not nil.
+func (_u *SkillResourceUpdateOne) SetNillableSizeBytes(v *int64) *SkillResourceUpdateOne {
+	if v != nil {
+		_u.SetSizeBytes(*v)
+	}
+	return _u
+}
+
+// AddSizeBytes adds value to the "size_bytes" field.
+func (_u *SkillResourceUpdateOne) AddSizeBytes(v int64) *SkillResourceUpdateOne {
+	_u.mutation.AddSizeBytes(v)
 	return _u
 }
 
@@ -237,6 +285,12 @@ func (_u *SkillResourceUpdateOne) sqlSave(ctx context.Context) (_node *SkillReso
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, skillresource.FieldSpec, value)
 		})
+	}
+	if value, ok := _u.mutation.SizeBytes(); ok {
+		_spec.SetField(skillresource.FieldSizeBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSizeBytes(); ok {
+		_spec.AddField(skillresource.FieldSizeBytes, field.TypeInt64, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &SkillResource{config: _u.config}
