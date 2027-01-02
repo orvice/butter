@@ -181,10 +181,7 @@ class ButterBoxListPage extends StatelessWidget {
                 ),
                 trailing: IconButton(
                   tooltip: 'Test connection to ${box.name}',
-                  icon: Icon(
-                    Icons.network_check,
-                    semanticLabel: 'Test connection to ${box.name}',
-                  ),
+                  icon: const Icon(Icons.network_check),
                   onPressed:
                       boxes.probes[box.id]?.state == BoxProbeState.probing
                       ? null

@@ -13,12 +13,14 @@ class ChatMessageBlock extends StatelessWidget {
     required this.chat,
     required this.message,
     required this.agentName,
+    this.agentIcon,
     this.locked = false,
   });
 
   final ChatController chat;
   final ChatMessage message;
   final String agentName;
+  final Uri? agentIcon;
   final bool locked;
 
   @override
@@ -27,7 +29,11 @@ class ChatMessageBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MessageView(message: message, agentName: agentName),
+        MessageView(
+          message: message,
+          agentName: agentName,
+          agentIcon: agentIcon,
+        ),
         for (final entry in surfaces)
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 4, right: 4),

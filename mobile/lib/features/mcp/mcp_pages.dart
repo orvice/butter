@@ -184,10 +184,7 @@ class McpListPage extends StatelessWidget {
                 ),
                 trailing: IconButton(
                   tooltip: 'Test connection to ${server.name}',
-                  icon: Icon(
-                    Icons.network_check,
-                    semanticLabel: 'Test connection to ${server.name}',
-                  ),
+                  icon: const Icon(Icons.network_check),
                   onPressed:
                       mcp.statuses[server.id]?.kind == McpStatusKind.probing
                       ? null

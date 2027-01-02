@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import 'agent_avatar.dart';
 import 'chat_model.dart';
 
 /// How much of a tool's arguments and result is drawn. The full text stays in
@@ -16,15 +17,17 @@ String _clip(String text, int limit) =>
     text.length <= limit ? text : '${text.substring(0, limit)}…';
 
 /// One message: a user turn (right) or the agent's reply (left, with the
-/// agent's name).
+/// agent's icon and name).
 class MessageView extends StatelessWidget {
   const MessageView({
     super.key,
     required this.message,
     required this.agentName,
+    this.agentIcon,
   });
   final ChatMessage message;
   final String agentName;
+  final Uri? agentIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -68,16 +71,10 @@ class MessageView extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ExcludeSemantics(
-                          child: CircleAvatar(
-                            radius: 10,
-                            child: Text(
-                              agentName.isEmpty
-                                  ? '?'
-                                  : agentName.characters.first.toUpperCase(),
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                          ),
+                        AgentAvatar(
+                          name: agentName,
+                          icon: agentIcon,
+                          radius: 10,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -112,6 +109,12 @@ class ChatMarkdown extends StatelessWidget {
     data: data,
     extensionSet: md.ExtensionSet.gitHubFlavored,
     builders: {'pre': CodeBlockBuilder()},
+    // The code block draws its own background; the default one would show
+    // behind its rounded corners and as strips above and below it.
+    styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+      codeblockDecoration: const BoxDecoration(),
+      codeblockPadding: EdgeInsets.zero,
+    ),
     imageBuilder: (uri, title, alt) => Text('[image: ${alt ?? uri}]'),
   );
 }

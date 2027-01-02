@@ -65,6 +65,20 @@ Per Spec §10 / #470, confirm before store or internal production rollout:
 
 - Dart format, analyzer, full unit/widget suite, Go-backed Connect contract tests, proto codegen drift, Android debug build; iOS simulator build in the manual macOS workflow (not executed on Linux agent).
 
+### Checked by hand on an iOS simulator (2027-01-02)
+
+iPhone 17 Pro, iOS 26.5, Xcode 27.3, Flutter 3.50.4 (not the 3.38.9 of CI), against `tool/contractserver`. Not a physical device, and not a deployed server.
+
+- Server address, password sign-in, Workspace choice; the session and the server address are there again after the App was ended and started.
+- Chat: a new thread, a Markdown reply, the Agent's icon, the history after a restart, dark appearance.
+- The system photo picker: a HEIC photo arrives as JPEG, is sent and shown.
+
+What this showed:
+
+- A simulator build with `--no-codesign` compiles but cannot sign in: without entitlements the Keychain refuses the App, which reports "Check your connection and secure storage". To run it, build without that flag; Xcode then signs for this Mac only and needs no account.
+- Flutter 3.50 raises the deployment target to iOS 15 and moves the plugins to Swift packages, which conflicts with the `Podfile` here. Upgrading Flutter needs that migration first, and it settles part of the minimum OS decision above.
+- A picked photo keeps its EXIF data, the GPS position included, and the App sends it as it is. The server removes it from chat images and avatars (`internal/imagemeta`), so the server has to have that version before the App is released.
+
 ### Not verified here (human / staging required)
 
 | Area | Why |

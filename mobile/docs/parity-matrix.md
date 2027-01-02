@@ -54,7 +54,7 @@ Legend:
 | Thread list/rename/delete | `SessionService` + AG-UI | Chat threads | `chat_threads_*`, `chat_widget_test` | OK |
 | Attach / Stop / fallback | AG-UI GET run, `/stop`, history | Chat reconnect | `chat_reconnect_test`, `chat_reconnect_contract_test` | OK in fixture; **GAP**: multi-Pod + Redis cross-client |
 | A2UI cards / Human Input | `butter.a2ui`, UI snapshot | Chat surfaces | `a2ui_*`, `a2ui_form_widget_test`, `run_fold_test` | OK in tests; **GAP**: device rendering/a11y; **GAP**: full AG-UI form POST round trip in contract fixture |
-| Agent avatar in chat | — | Initial letter only | — | **GAP**: Web shows configured avatar |
+| Agent icon in chat | `Agent.metadata` `icon_url` / `avatar_url` | Replies, thread list, Agent picker | `agent_avatar_test`, `chat_widget_test` | OK (absolute `https` only; the initial shows without one). Choosing an icon stays in Web |
 | Frontend tools | — | Not declared | `run_request_test` | N/A (by design) |
 
 ## Agents, workflow, lifecycle (#451–#452, #459)
@@ -132,7 +132,7 @@ Where a limit of the server refuses something, the App says in its own words whi
 
 1. **Cross-environment**: Web↔App on same thread with multi-Pod Redis (attach, Stop, fallback, form recovery, resend-only)—requires live deployment; not verified in CI.
 2. **Device-only**: secure storage, background/lock/kill, OAuth browser return, images, accessibility, iOS ATS with real HTTPS.
-3. **Chat**: remote Agent avatar image; optional camera entry undecided.
+3. **Chat**: optional camera entry undecided.
 4. **Avatar**: multipart to production object storage.
 5. **Automation**: non-manual/schedule triggers disabled in UI (server does not run them).
 6. **Daemon worker tokens**: member mint vs owner revoke asymmetry (server behavior, documented in README).

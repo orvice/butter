@@ -89,10 +89,7 @@ class _Home extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Appearance and display',
-            icon: const Icon(
-              Icons.palette,
-              semanticLabel: 'Appearance and display',
-            ),
+            icon: const Icon(Icons.palette),
             onPressed: preferences.busy
                 ? null
                 : () => Navigator.push<void>(
@@ -105,10 +102,7 @@ class _Home extends StatelessWidget {
           if (client.user != null)
             IconButton(
               tooltip: 'My profile',
-              icon: const Icon(
-                Icons.account_circle,
-                semanticLabel: 'My profile',
-              ),
+              icon: const Icon(Icons.account_circle),
               onPressed: client.busy
                   ? null
                   : () => openManagementPage(
@@ -120,7 +114,7 @@ class _Home extends StatelessWidget {
           if (client.address != null)
             IconButton(
               tooltip: 'Change server',
-              icon: const Icon(Icons.settings, semanticLabel: 'Change server'),
+              icon: const Icon(Icons.settings),
               onPressed: client.busy
                   ? null
                   : () async {
@@ -161,7 +155,7 @@ class _Home extends StatelessWidget {
           if (client.address != null)
             IconButton(
               tooltip: 'Sign out',
-              icon: const Icon(Icons.logout, semanticLabel: 'Sign out'),
+              icon: const Icon(Icons.logout),
               onPressed: client.busy ? null : client.logout,
             ),
         ],
@@ -491,10 +485,7 @@ class _Workspaces extends StatelessWidget {
           ),
           trailing: IconButton(
             tooltip: 'Manage ${workspace.name}',
-            icon: Icon(
-              Icons.manage_accounts,
-              semanticLabel: 'Manage ${workspace.name}',
-            ),
+            icon: const Icon(Icons.manage_accounts),
             onPressed: client.busy
                 ? null
                 : () => openWorkspaceDetails(context, client, workspace.id),
