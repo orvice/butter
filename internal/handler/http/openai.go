@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/genai"
 
 	configrepo "go.orx.me/apps/butter/internal/repo/config"
+	"go.orx.me/apps/butter/internal/repo/quota"
 	"go.orx.me/apps/butter/internal/runtime/runner"
 	wsctx "go.orx.me/apps/butter/internal/workspace"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -216,6 +218,9 @@ func (h *OpenAIHandler) validateAndPrepare(c *gin.Context) (*chatRunContext, boo
 
 func (h *OpenAIHandler) handleNonStream(c *gin.Context, rc *chatRunContext) {
 	output, err := rc.svc.Run(c.Request.Context(), rc.agent.GetName(), rc.parts, "", rc.ctxInfo, nil, nil)
+	if refuseOpenAIQuota(c, err) {
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, openaiError(err.Error(), "server_error"))
 		return
@@ -238,11 +243,6 @@ func (h *OpenAIHandler) handleNonStream(c *gin.Context, rc *chatRunContext) {
 }
 
 func (h *OpenAIHandler) handleStream(c *gin.Context, rc *chatRunContext) {
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Status(http.StatusOK)
-
 	completionID := "chatcmpl-" + uuid.NewString()
 	created := time.Now().Unix()
 	isFirst := true
@@ -261,6 +261,13 @@ func (h *OpenAIHandler) handleStream(c *gin.Context, rc *chatRunContext) {
 			}},
 		}
 		data, _ := json.Marshal(chunk)
+		if !c.Writer.Written() {
+			// Not earlier: a run that a limit refuses is no stream.
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+			c.Status(http.StatusOK)
+		}
 		c.Writer.WriteString("data: " + string(data) + "\n\n")
 		c.Writer.Flush()
 	}
@@ -294,9 +301,12 @@ func (h *OpenAIHandler) handleStream(c *gin.Context, rc *chatRunContext) {
 	}
 
 	output, err := rc.svc.RunSSE(c.Request.Context(), rc.agent.GetName(), rc.parts, "", rc.ctxInfo, onEvent, nil)
+	if refuseOpenAIQuota(c, err) {
+		return
+	}
 	if err != nil {
-		// If streaming hasn't started (no chunks sent), we could return JSON error,
-		// but headers are already committed. Write an SSE error event instead.
+		// A run that fails ends the stream with an error chunk, also when nothing
+		// was sent before.
 		writeChunk(streamDelta{}, "error")
 	} else {
 		if !wroteContent {
@@ -413,6 +423,27 @@ type openaiErrorResponse struct {
 type openaiErrorBody struct {
 	Message string `json:"message"`
 	Type    string `json:"type"`
+	Code    string `json:"code,omitempty"`
+}
+
+// openaiInsufficientQuota is the type and code of a run that a limit refused.
+// OpenAI uses it for what does not go away by trying again, unlike
+// rate_limit_exceeded, which clients repeat on their own.
+const openaiInsufficientQuota = "insufficient_quota"
+
+// refuseOpenAIQuota answers a run that a limit refused (ADR-0024) and reports
+// whether err is such a refusal. The runner refuses a run before its first
+// event, so nothing has been written, not even of a stream.
+func refuseOpenAIQuota(c *gin.Context, err error) bool {
+	exceeded, ok := errors.AsType[*quota.ExceededError](err)
+	if !ok {
+		return false
+	}
+	c.Header("x-should-retry", "false") // the official SDKs repeat a 429 otherwise
+	refusal := openaiError(exceeded.Error(), openaiInsufficientQuota)
+	refusal.Error.Code = openaiInsufficientQuota
+	c.JSON(http.StatusTooManyRequests, refusal)
+	return true
 }
 
 func openaiError(message, errType string) openaiErrorResponse {

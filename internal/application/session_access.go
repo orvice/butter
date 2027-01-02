@@ -376,10 +376,14 @@ func errSessionIDTaken() error {
 }
 
 // turnError maps a turn that failed to run: a session ID another user holds
-// is the caller's to fix, anything else is internal.
+// is the caller's to fix, a limit that refused the run is named, anything else
+// is internal.
 func turnError(err error) error {
 	if errors.Is(err, sessionshare.ErrIDTaken) {
 		return errSessionIDTaken()
+	}
+	if exceeded := quotaExceeded(err); exceeded != nil {
+		return exceeded
 	}
 	return connectx.InternalWith(err)
 }
