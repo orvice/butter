@@ -1,0 +1,54 @@
+name: Mobile contract
+
+# Runs the app's Connect client against the production Go handlers, so a change
+# of the backend alone can break it. Such changes are frequent and rarely do, so
+# they are checked once they are on main and not in their pull request. To check
+# one earlier: Actions > Mobile contract > Run workflow, or
+# `gh workflow run mobile-contract.yml --ref <branch>`.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'proto/**'
+      - 'buf*'
+      - '.github/workflows/mobile-contract.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'proto/**'
+      - 'buf*'
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/mobile-contract.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Mobile / contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: contract
+        run: bash tool/check.sh contract
