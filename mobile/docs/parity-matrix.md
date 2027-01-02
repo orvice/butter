@@ -107,10 +107,10 @@ Where a limit of the server refuses something, the App says in its own words whi
 | --- | --- | --- | --- | --- |
 | Create a Workspace | `CreateWorkspace` | Workspace picker | `quota_refusal_test` | OK |
 | Create or restore an Agent, retry its operation | `CreateAgent`, `RestoreAgent`, `RetryAgentOperation` | Agents hub, Agent detail | `quota_refusal_test`, `quota_contract_test` (create, restore) | OK |
-| Create an automation, run one now | `CreateAutomation`, `RunAutomationNow` | Automations | `quota_refusal_test`, `quota_contract_test` (create) | OK |
-| Save a file | `WriteAgentFile` | File spaces | `quota_refusal_test` | OK (sizes are readable) |
-| Reply to a session or a paused run | `ReplySession` | Sessions, Automations | `quota_refusal_test` (another reply can follow) | OK |
-| Chat message, Human Input form | `RUN_ERROR` or HTTP error with the code `quota_exceeded` | Chat | `quota_refusal_test`, `chat_widget_test`; `quota_test.go` pins the server's texts that tell which limit it was | OK (the input can be restored, a form keeps its answer); **GAP**: no contract test against a real run |
+| Create an automation, run one now | `CreateAutomation`, `RunAutomationNow` | Automations | `quota_refusal_test`, `quota_contract_test` | OK (only the limit of 24 hours refuses a run now; one that finds all places taken is accepted and waits) |
+| Save a file | `WriteAgentFile` | File spaces | `quota_refusal_test`, `quota_contract_test` | OK (sizes are readable) |
+| Reply to a session or a paused run | `ReplySession` | Sessions, Automations | `quota_refusal_test` (another reply can follow), `quota_contract_test` (session) | OK |
+| Chat message, Human Input form | `RUN_ERROR` or HTTP error with the code `quota_exceeded` | Chat | `quota_refusal_test`, `chat_widget_test`, `quota_contract_test` (message and image); `quota_test.go` pins the server's texts that tell which limit it was | OK (the input can be restored, a question stays shown, a form keeps its answer); **GAP**: no contract test for runs at the same time or for a refused answer |
 | Link to the usage page | — | — | — | N/A (no usage page in the App) |
 
 ## Telegram, Linear (#465–#466)

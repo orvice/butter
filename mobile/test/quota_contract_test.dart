@@ -1,8 +1,13 @@
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:butter_mobile/app/client_context.dart';
 import 'package:butter_mobile/core/quota_errors.dart';
+import 'package:butter_mobile/features/chat/chat_controller.dart';
+import 'package:butter_mobile/features/chat/run_request.dart';
+import 'package:butter_mobile/features/sessions/session_key.dart';
 import 'package:butter_mobile/gen/agents/v1/agent.pb.dart';
+import 'package:butter_mobile/gen/agents/v1/agent_file.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_service.connect.client.dart';
 import 'package:butter_mobile/gen/agents/v1/agent_service.pb.dart';
 import 'package:butter_mobile/gen/agents/v1/automation.pb.dart';
@@ -16,6 +21,11 @@ import 'support/memory_storage.dart';
 
 /// Has room for the Agent `shared` and no other, and for no automation.
 const workspace = 'quota';
+
+/// Has no Agent runs left for 24 hours, and stores at most 1 KiB.
+const spent = 'quota-spent';
+const noRuns =
+    'This Workspace has used up its Agent runs for 24 hours (limit: 0).';
 
 void main() {
   const server = String.fromEnvironment('BUTTER_TEST_SERVER');
@@ -36,6 +46,26 @@ void main() {
         await client.openWorkspace(workspace);
         expect(client.error, isNull);
       });
+
+      /// A new thread in [spent], after [text] was refused in it.
+      Future<ChatController> refusedChat(
+        String text, [
+        List<ChatImage> images = const [],
+      ]) async {
+        await client.selectWorkspace(spent);
+        final chat = client.chat!;
+        await chat.loadThreads();
+        chat.startThread(chat.agents.single);
+        await chat.send(text, images);
+        for (var i = 0; i < 500 && chat.phase != ChatPhase.idle; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(chat.sendError, isNull);
+        expect(chat.notice?.kind, NoticeKind.refused);
+        expect(chat.messages, isEmpty);
+        expect(chat.restorableInput?.text, text);
+        return chat;
+      }
 
       Agent draft(String id) => Agent(
         agentId: id,
@@ -110,6 +140,107 @@ void main() {
           ),
         );
         expect(automations.unconfirmed, isFalse);
+      });
+
+      test('a Chat message without a run left', () async {
+        final chat = await refusedChat('hi');
+        expect(chat.notice?.text, startsWith(noRuns));
+        await chat.loadThreads();
+        expect(chat.threads, isEmpty, reason: 'nothing of it is kept');
+      });
+
+      test('a Chat message with an image that has no room', () async {
+        final image = Uint8List(20 * 1024)
+          ..setAll(0, const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        final chat = await refusedChat('look', [
+          ChatImage.fromBytes('a.png', image),
+        ]);
+        expect(
+          chat.notice?.text,
+          allOf(
+            startsWith('This does not fit into the storage of this Workspace'),
+            contains('(limit: 1.0 KiB, in use: '),
+            contains('needed: 20.0 KiB)'),
+          ),
+        );
+        expect(chat.restorableInput?.images.single.bytes, image);
+      });
+
+      test('a reply to a session without a run left', () async {
+        await client.selectWorkspace(spent);
+        final sessions = client.sessions!;
+        final reply = await sessions.reply(
+          key: const SessionKey(
+            appName: 'web-chat',
+            userId: 'mobile-test',
+            sessionId: 'sess-spent',
+          ),
+          agentId: 'spender',
+          message: 'hello',
+        );
+        expect(reply.error, startsWith(noRuns));
+        expect(reply.unconfirmed, isFalse);
+        expect(sessions.replyBlocked, isFalse);
+      });
+
+      test('an automation run now without a run left', () async {
+        await client.selectWorkspace(spent);
+        final automations = client.automations!;
+        expect(
+          await automations.create(
+            Automation(
+              name: 'ask',
+              enabled: true,
+              trigger: AutomationTrigger(
+                type: AutomationTriggerType.AUTOMATION_TRIGGER_TYPE_MANUAL,
+              ),
+              steps: [
+                AutomationStep(
+                  name: 'run',
+                  type: AutomationStepType.AUTOMATION_STEP_TYPE_INVOKE_AGENT,
+                  invokeAgent: AutomationInvokeAgentStep(
+                    agentId: 'spender',
+                    input: 'hello',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          isTrue,
+          reason: automations.writeError,
+        );
+        expect(await automations.runNow('ask'), isFalse);
+        expect(automations.runError, startsWith(noRuns));
+        expect(automations.runBlocked, isFalse);
+        await automations.loadRuns('ask');
+        expect(automations.runs, isEmpty);
+      });
+
+      test('a file that has no room, and one that has', () async {
+        await client.selectWorkspace(spent);
+        final files = client.fileSpaces!;
+        expect(
+          await files.create(AgentFileSpace(id: 'docs', name: 'Docs')),
+          isTrue,
+          reason: files.writeError,
+        );
+        Future<AgentFile?> save(String content) => files.saveFile(
+          space: 'docs',
+          path: '/a.md',
+          content: content,
+          baseVersion: null,
+        );
+
+        expect(await save('x' * 2048), isNull);
+        expect(
+          files.writeError,
+          startsWith(
+            'This does not fit into the storage of this Workspace '
+            '(limit: 1.0 KiB, in use: 0 B, needed: 2.0 KiB).',
+          ),
+        );
+        expect(files.unconfirmed, isFalse);
+        expect((await save('hello'))?.path, '/a.md', reason: files.writeError);
       });
 
       test('the limit is told with either codec', () async {
