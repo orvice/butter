@@ -50,29 +50,40 @@ type Client struct {
 // errRedirected is how NewHTTPClient ends a request that was redirected.
 var errRedirected = errors.New("authapi: the server redirects to another address")
 
+// transport is that of every client here. Without the pings, requests would
+// go on over an HTTP/2 connection that died while the Mac slept or changed
+// its network, and fail one after the other, until the system gives it up.
+var transport = newTransport(15*time.Second, 10*time.Second)
+
+// newTransport pings a connection that was quiet for the time of idle, and
+// closes it without an answer within that of answer.
+func newTransport(idle, answer time.Duration) *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 30 * time.Second
+	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: idle, PingTimeout: answer}
+	return t
+}
+
 // NewHTTPClient returns the client for every request that carries a
 // password or a token. It follows no redirect: net/http would send the
 // password on with a 307 or 308, and the token to another port or from
 // https to http on the same host. Butter's API never redirects.
 func NewHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: 30 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errRedirected
-		},
-	}
+	c := NewStreamClient()
+	c.Timeout = 30 * time.Second
+	return c
 }
 
 // NewStreamClient returns NewHTTPClient without its time limit, which would
 // also cut short a stream or a long conversation. The server still has to
 // begin its answer in time; the rest is the caller's to limit.
 func NewStreamClient() *http.Client {
-	c := NewHTTPClient()
-	c.Timeout = 0
-	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.ResponseHeaderTimeout = 30 * time.Second
-	c.Transport = t
-	return c
+	return &http.Client{
+		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errRedirected
+		},
+	}
 }
 
 // New builds a client for apiBase, for example

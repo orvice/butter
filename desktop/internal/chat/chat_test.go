@@ -239,6 +239,17 @@ func TestResultsBelongToTheCallBefore(t *testing.T) {
 	}
 }
 
+// The steps of one run are one message, whose calls can share an ID too.
+func TestResultsComeInTheOrderOfTheCalls(t *testing.T) {
+	c := read(t, `{"messages":[{"id":"1","role":"assistant","toolCalls":[{"id":"c","function":{"name":"list"}},{"id":"c","function":{"name":"read"}}]},
+		{"role":"tool","toolCallId":"c","content":"LIST"},{"role":"tool","toolCallId":"c","content":"READ"},{"role":"tool","toolCallId":"c","content":"more"}]}`, noUI)
+	for i, want := range []string{"LIST", "READ"} {
+		if got := c.Messages[0].Parts[i].(*ToolCall); got.Result != want || got.State != ToolDone {
+			t.Errorf("call %d: %+v", i, got)
+		}
+	}
+}
+
 func TestAnEmptyConversation(t *testing.T) {
 	if c := read(t, `{"threadId":"t","messages":[],"interrupts":[],"surfaces":[]}`, noUI); !c.Empty() {
 		t.Errorf("got %+v", c)
@@ -306,6 +317,26 @@ func TestReadAgreesOnTheRun(t *testing.T) {
 	}
 }
 
+// A card that came between the two requests is read as well.
+func TestReadAgreesOnTheCards(t *testing.T) {
+	var asked atomic.Int32
+	c := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case !strings.HasSuffix(r.URL.Path, "/ui"):
+			_, _ = io.WriteString(w, `{"messages":[{"id":"1","role":"assistant"}],"surfaces":[{"surfaceId":"s","messageId":"1"}]}`)
+		case asked.Add(1) == 1:
+			_, _ = io.WriteString(w, noUI)
+		default:
+			_, _ = io.WriteString(w, `{"surfaces":[{"surfaceId":"s","fallback":"a card"}]}`)
+		}
+	}))
+	got, err := c.Read(t.Context(), thread)
+	if err != nil || len(got.Messages) != 1 || len(got.Messages[0].Surfaces) != 1 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
 // --- A run ------------------------------------------------------------------
 
 func stream(events ...string) http.Handler {
@@ -367,5 +398,23 @@ func TestFollowKnowsTheEnd(t *testing.T) {
 		if got := serve(t, tt.h).follow(t.Context(), thread); got != tt.want {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+func TestWaitForRun(t *testing.T) {
+	// It returns with the end of the run, and does not wait on.
+	begin := time.Now()
+	if err := serve(t, stream(`{"type":"RUN_STARTED"}`, `{"type":"RUN_FINISHED"}`)).WaitForRun(t.Context(), thread, 0); err != nil || time.Since(begin) > pause(0)/2 {
+		t.Errorf("%v after %v", err, time.Since(begin))
+	}
+	for attempt, want := range []time.Duration{1, 2, 4, 5, 5} {
+		if got := pause(attempt); got != want*time.Second {
+			t.Errorf("pause %d: %v", attempt, got)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := serve(t, stream()).WaitForRun(ctx, thread, 3); err == nil {
+		t.Error("goes on waiting for a conversation that was left")
 	}
 }

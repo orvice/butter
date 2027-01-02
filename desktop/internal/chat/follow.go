@@ -127,9 +127,13 @@ func (c *Client) WaitForRun(ctx context.Context, t Thread, attempt int) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(min(time.Second<<min(attempt, 3), 5*time.Second)):
+	case <-time.After(pause(attempt)):
 		return nil
 	}
+}
+
+func pause(attempt int) time.Duration {
+	return min(time.Second<<min(attempt, 3), 5*time.Second)
 }
 
 // follow reports whether it saw the run end.

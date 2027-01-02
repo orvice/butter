@@ -26,6 +26,7 @@ type fakeAPI struct {
 	mu         sync.Mutex
 	err        error
 	workspaces []authapi.Workspace
+	expires    time.Time
 	logouts    int
 }
 
@@ -39,7 +40,7 @@ func (f *fakeAPI) Login(_ context.Context, username, password string) (authapi.S
 	if password != "secret" {
 		return authapi.Session{}, &authapi.Error{Kind: authapi.KindInvalidCredentials, Op: "login", Err: errors.New("401")}
 	}
-	return authapi.Session{Token: "tok", User: authapi.User{ID: "u1", Username: username}, Workspaces: f.workspaces}, nil
+	return authapi.Session{Token: "tok", ExpiresAt: f.expires, User: authapi.User{ID: "u1", Username: username}, Workspaces: f.workspaces}, nil
 }
 
 func (f *fakeAPI) Me(context.Context, string) (authapi.User, error) {

@@ -7,12 +7,17 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -25,8 +30,13 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"go.orx.me/apps/butter/desktop/internal/a2ui"
+	"go.orx.me/apps/butter/desktop/internal/account"
+	"go.orx.me/apps/butter/desktop/internal/authapi"
+	"go.orx.me/apps/butter/desktop/internal/chat"
 	"go.orx.me/apps/butter/desktop/internal/credentials"
 	"go.orx.me/apps/butter/desktop/internal/prefs"
+	"go.orx.me/apps/butter/desktop/internal/transcript"
 )
 
 // server has conversations in workspace w1.
@@ -37,17 +47,20 @@ type server struct {
 
 	mu       sync.Mutex
 	threads  []string          // titles, the newest first; the ID is the title
+	titles   map[string]string // other titles, by ID
+	agent    *agentsv1.Agent
 	messages map[string]string // by thread
 	ui       map[string]string
 	status   int // for everything, when set
 	asked    []string
-	// gate holds back the messages of a thread until it is closed.
+	// gate holds back the messages of a thread, or "the list", until it is
+	// closed.
 	gate map[string]chan struct{}
 }
 
 func serve(t *testing.T) *server {
 	t.Helper()
-	s := &server{messages: map[string]string{}, ui: map[string]string{}, gate: map[string]chan struct{}{}}
+	s := &server{titles: map[string]string{}, agent: &agentsv1.Agent{AgentId: "helper", Name: "Helper"}, messages: map[string]string{}, ui: map[string]string{}, gate: map[string]chan struct{}{}}
 	mux := http.NewServeMux()
 	path, h := agentsv1connect.NewSessionServiceHandler(s)
 	mux.Handle("/api"+path, http.StripPrefix("/api", h))
@@ -69,6 +82,33 @@ func serve(t *testing.T) *server {
 	return s
 }
 
+// hold holds back what gate says for each of names, until release or the
+// end of the test.
+func (s *server) hold(t *testing.T, names ...string) (release func()) {
+	gate := make(chan struct{})
+	release = sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(release) // before that of the server, which waits for its requests
+	s.set(func() {
+		for _, name := range names {
+			s.gate[name] = gate
+		}
+	})
+	return release
+}
+
+// requests counts those whose path contains part.
+func (s *server) requests(part string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, r := range s.asked {
+		if strings.Contains(r, part) {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *server) set(change func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -76,18 +116,30 @@ func (s *server) set(change func()) {
 }
 
 func (s *server) ListAgents(context.Context, *connect.Request[agentsv1.ListAgentsRequest]) (*connect.Response[agentsv1.ListAgentsResponse], error) {
-	return connect.NewResponse(&agentsv1.ListAgentsResponse{Agents: []*agentsv1.Agent{{AgentId: "helper", Name: "Helper"}}}), nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return connect.NewResponse(&agentsv1.ListAgentsResponse{Agents: []*agentsv1.Agent{s.agent}}), nil
 }
 
 func (s *server) ListSessions(_ context.Context, r *connect.Request[agentsv1.ListSessionsRequest]) (*connect.Response[agentsv1.ListSessionsResponse], error) {
+	s.mu.Lock()
+	gate := s.gate["the list"]
+	s.mu.Unlock()
+	if gate != nil {
+		<-gate
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	res := &agentsv1.ListSessionsResponse{}
 	if r.Header().Get("X-Workspace-ID") == "w1" {
 		for i, title := range s.threads {
 			state, _ := structpb.NewStruct(map[string]any{"butter:a2ui:binding": fmt.Sprintf(`{"workspace_id":"w1","agent_id":"helper","thread_id":%q}`, title)})
+			id := title
+			if other, ok := s.titles[id]; ok {
+				title = other
+			}
 			res.Sessions = append(res.Sessions, &agentsv1.SessionInfo{
-				SessionId: "agui-" + title, AppName: "agui", Title: title, State: state,
+				SessionId: "agui-" + id, AppName: "agui", Title: title, State: state,
 				LastUpdateTime: timestamppb.New(time.Unix(int64(1e9-i), 0)),
 			})
 		}
@@ -116,6 +168,8 @@ func (s *server) thread(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case body == "":
 		w.WriteHeader(http.StatusServiceUnavailable)
+	case body == "404":
+		w.WriteHeader(http.StatusNotFound)
 	default:
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, body)
@@ -161,7 +215,7 @@ func TestOpenAConversation(t *testing.T) {
 	srv.messages["Plan"] = `{"messages":[
 		{"id":"1","role":"user","content":[{"type":"text","text":"# as typed"},{"type":"image","source":{"type":"data","value":"` + base64.StdEncoding.EncodeToString(pic.Bytes()) + `"}},
 			{"type":"image","source":{"type":"data","value":"` + base64.StdEncoding.EncodeToString(pic.Bytes()[:40]) + `"}}]},
-		{"id":"2","role":"assistant","content":"## Title\n\nsome **bold** text\n\n![chart](https://evil.example/p.png?d=KEY)","toolCalls":[
+		{"id":"2","role":"assistant","content":"## Title\n\nsome **bold** text\n\n![chart](` + srv.URL + `/leak.png?d=KEY)","toolCalls":[
 			{"id":"c1","function":{"name":"search","arguments":"{\"q\":\"butter\"}"}},
 			{"id":"c2","function":{"name":"lookup","arguments":"{}"}}]},
 		{"id":"3","role":"tool","toolCallId":"c1","content":"{\"hits\":3}"},
@@ -192,12 +246,13 @@ func TestOpenAConversation(t *testing.T) {
 	w.gone("Agent 在等待回答", "这部分内容无法显示", "hits")
 
 	// The address of a picture is shown, and nobody asks for it.
-	w.want("https://evil.example/p.png?d=KEY", "外部图片，没有自动加载")
-	if len(w.OpenedURLs()) != 0 {
-		t.Error("opened an address by itself")
+	w.want(srv.URL+"/leak.png?d=KEY", "外部图片，没有自动加载")
+	w.rest()
+	if len(w.OpenedURLs()) != 0 || srv.requests("leak.png") != 0 {
+		t.Error("asked for a picture by itself")
 	}
 	w.click("在浏览器中打开")
-	if got := w.OpenedURLs(); len(got) != 1 || got[0] != "https://evil.example/p.png?d=KEY" {
+	if got := w.OpenedURLs(); len(got) != 1 || got[0] != srv.URL+"/leak.png?d=KEY" {
 		t.Errorf("opened %q", got)
 	}
 
@@ -238,13 +293,17 @@ func TestReadingFails(t *testing.T) {
 	w.click("重新读取对话")
 	w.until("hello", "hi")
 
-	// A later failure keeps what is there.
-	srv.set(func() { srv.status = http.StatusBadGateway })
+	// A later failure keeps what is there, and is said all the same.
+	srv.set(func() { srv.messages["Plan"] = "" })
 	w.Key(ui.Cmd, ui.KeyR)
-	w.until("服务器暂时不可用")
+	w.until("重新读取对话")
 	w.want("hello")
 
-	srv.set(func() { srv.status = 0; srv.messages["Plan"] = said() })
+	srv.set(func() { srv.messages["Plan"] = "404" })
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("Agent 已删除或不可用")
+
+	srv.set(func() { srv.messages["Plan"] = said() })
 	w.Key(ui.Cmd, ui.KeyR)
 	w.until("这个对话没有内容")
 	srv.set(func() { srv.messages["Plan"], srv.ui["Plan"] = said("hello"), "oops" })
@@ -257,8 +316,7 @@ func TestALateAnswerIsDropped(t *testing.T) {
 	srv := serve(t)
 	srv.threads = []string{"Slow", "Fast"}
 	srv.messages["Slow"], srv.messages["Fast"] = said("slow text"), said("fast text")
-	slow := make(chan struct{})
-	srv.gate["Slow"] = slow
+	release := srv.hold(t, "Slow")
 	w := signIn(t, srv, Options{}, nil)
 	w.until("Slow")
 	w.click("Slow")
@@ -266,7 +324,7 @@ func TestALateAnswerIsDropped(t *testing.T) {
 	w.want("正在读取对话…")
 	w.click("Fast")
 	w.until("fast text")
-	close(slow)
+	release()
 	w.rest()
 	w.want("fast text")
 	w.gone("slow text")
@@ -385,5 +443,238 @@ func TestWhen(t *testing.T) {
 		if got := when(tt.at, now); got != tt.want {
 			t.Errorf("%v: %q, want %q", tt.at, got, tt.want)
 		}
+	}
+}
+
+// A reading that was given up says nothing, not even that.
+func TestReadingAgainWhileReading(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan"}
+	srv.messages["Plan"] = said("hello")
+	release := srv.hold(t, "Plan")
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.Frame()
+	releaseList := srv.hold(t, "the list")
+	w.Key(ui.Cmd, ui.KeyR)
+	w.Key(ui.Cmd, ui.KeyR)
+	w.rest()
+	w.want("正在读取对话…")
+	w.gone("已取消", "操作失败", "重新读取列表")
+	release()
+	releaseList()
+	w.until("hello")
+}
+
+func TestLeavingTheWorkspaceWhileReading(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan"}
+	srv.messages["Plan"] = said("hello")
+	release := srv.hold(t, "Plan")
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.Frame()
+	w.click("切换工作区")
+	w.Frame()
+	w.click("Team（team）")
+	release()
+	w.until("还没有对话")
+	w.rest()
+	w.gone("hello", "已取消", "操作失败")
+}
+
+// What agents write must not end the app: a panic stays in its row, its
+// card, or its conversation.
+func TestAPanicStaysWhereItIs(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan", "Other"}
+	srv.messages["Plan"], srv.messages["Other"] = said("hello"), said("fine")
+	was := layOut
+	t.Cleanup(func() { layOut = was })
+	layOut = func(c *chat.Conversation) []transcript.Row {
+		return append(was(c),
+			transcript.Row{Key: "no surface", Kind: transcript.Surface},
+			transcript.Row{Key: "no child", Kind: transcript.Surface, Surface: &a2ui.Surface{Fallback: "its text", Root: &a2ui.Node{Component: "Card", Children: []*a2ui.Node{nil}}}},
+			transcript.Row{Key: "last", Kind: transcript.UserText, Text: "after them"})
+	}
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.until("hello", "这部分内容无法显示", "这张卡片无法显示", "its text", "after them")
+
+	layOut = func(*chat.Conversation) []transcript.Row { panic("parser") }
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("这个对话的内容无法显示")
+	layOut = was
+	w.click("Other")
+	w.until("fine")
+}
+
+func TestAnIdleWindow(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan"}
+	api := &fakeAPI{workspaces: two, expires: time.Now().Add(-time.Second)}
+	w := signIn(t, srv, Options{}, api)
+	w.until("Plan")
+
+	// Coming back soon changes nothing; after a while it refreshes.
+	before := srv.requests("ListSessions")
+	w.app.returned()
+	w.rest()
+	if srv.requests("ListSessions") != before {
+		t.Error("refreshed at once")
+	}
+	srv.set(func() { srv.threads = []string{"Plan", "New"} })
+	w.app.chats.Peek().refreshed = time.Now().Add(-2 * time.Minute)
+	w.app.returned()
+	w.until("New")
+
+	// The server still accepts the session, and then it does not.
+	w.app.checkExpiry()
+	w.rest()
+	w.want("Plan")
+	api.fail(&authapi.Error{Kind: authapi.KindSessionExpired, Op: "me", Err: errors.New("401")})
+	w.app.checkExpiry()
+	w.until("登录已过期，请重新登录")
+
+	// Signing out at the same moment says only that.
+	w.app.state.Set(account.State{Server: srv.URL})
+	w.app.signOut()
+	w.app.errText.Set("登录已过期，请重新登录")
+	w.until("已退出登录")
+	w.gone("登录已过期")
+}
+
+// A failure while the window waits for a run does not end the waiting, and
+// the list is read again after the run.
+func TestWaitingGetsOverAFailure(t *testing.T) {
+	srv := serve(t)
+	srv.threads, srv.titles["Plan"] = []string{"Plan"}, ""
+	const run = `"running":{"runId":"r","invocationId":"i"}`
+	srv.messages["Plan"] = `{"messages":[{"id":"1","role":"user","content":"hello"}],` + run + `}`
+	srv.ui["Plan"] = `{"surfaces":[],` + run + `}`
+	w := signIn(t, srv, Options{}, nil)
+	w.until("未命名对话")
+	w.click("未命名对话")
+	w.until("正在回复，完成后会自动显示。")
+	lists := srv.requests("ListSessions")
+	srv.set(func() { srv.messages["Plan"] = "" })
+	for read := srv.requests("/messages"); srv.requests("/messages") == read; {
+		w.rest()
+	}
+	w.rest()
+	w.gone("服务器暂时不可用")
+	srv.set(func() { srv.messages["Plan"], srv.ui["Plan"] = said("hello", "done now"), "" })
+	w.until("done now")
+	w.rest()
+	if srv.requests("ListSessions") != lists+1 {
+		t.Error("the list was not read again after the run")
+	}
+	// The server makes the title after the run.
+	srv.set(func() { srv.titles["Plan"] = "Greetings" })
+	w.Advance(titleDelays[0])
+	w.until("Greetings")
+	w.gone("未命名对话")
+}
+
+func TestAnAgentChangesWhileItsConversationIsOpen(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan"}
+	srv.messages["Plan"] = said("hello", "hi")
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.until("hi")
+	srv.set(func() {
+		srv.agent = &agentsv1.Agent{AgentId: "helper", Name: "Renamed", LifecycleStatus: agentsv1.AgentLifecycleStatus_AGENT_LIFECYCLE_STATUS_DELETED}
+	})
+	w.Key(ui.Cmd, ui.KeyR)
+	w.until("Renamed（已删除）")
+	w.rest()
+	w.gone("Helper")
+}
+
+func TestOpeningAToolKeepsItInPlace(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan"}
+	srv.messages["Plan"] = `{"messages":[{"id":"1","role":"user","content":"` + strings.Repeat(`line\n`, 60) + `"},
+		{"id":"2","role":"assistant","toolCalls":[{"id":"c","function":{"name":"x","arguments":"{}"}}]},
+		{"role":"tool","toolCallId":"c","content":"` + strings.Repeat(`line\n`, 200) + `"}]}`
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.until("工具 x · 完成")
+	before, _ := w.Find("工具 x · 完成")
+	w.click("工具 x · 完成")
+	w.Advance(time.Second)
+	if after, ok := w.Find("工具 x · 完成"); !ok || after.Y != before.Y {
+		t.Errorf("it moved from %v to %v", before.Y, after.Y)
+	}
+}
+
+func TestTheSidebarKeepsItsWidth(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "desktop.json")
+	w := signIn(t, serve(t), Options{PrefsPath: path}, nil)
+	for i := range 20 {
+		w.app.sidebarWidth.Set(float32(300 + i))
+		w.Frame()
+	}
+	if saved, _ := prefs.Load(path); saved.SidebarWidth != 0 {
+		t.Error("saved while it is dragged")
+	}
+	w.Advance(time.Second)
+	if saved, _ := prefs.Load(path); saved.SidebarWidth != 319 {
+		t.Errorf("saved %v", saved.SidebarWidth)
+	}
+}
+
+func TestAPictureInsideTheReply(t *testing.T) {
+	srv := serve(t)
+	srv.threads = []string{"Plan"}
+	srv.messages["Plan"] = said("draw", "![plot](data:image/png;base64,"+strings.Repeat("QUJD", 10000)+")\n\ndone")
+	w := signIn(t, srv, Options{}, nil)
+	w.until("Plan")
+	w.click("Plan")
+	w.until("回复里内嵌的图片，这个版本不显示（image/png;base64，约 40 KB）", "done")
+	w.gone("QUJD")
+}
+
+func TestPicturesOfEveryFormat(t *testing.T) {
+	img := image.NewPaletted(image.Rect(0, 0, 2000, 1000), color.Palette{color.White})
+	var asPNG, asJPEG, asGIF bytes.Buffer
+	_ = png.Encode(&asPNG, img)
+	_ = jpeg.Encode(&asJPEG, img, nil)
+	_ = gif.Encode(&asGIF, img, nil)
+	asWebP, _ := base64.StdEncoding.DecodeString("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
+	for name, tt := range map[string]struct {
+		data   []byte
+		height float32
+	}{"png": {asPNG.Bytes(), 360}, "jpeg": {asJPEG.Bytes(), 360}, "gif": {asGIF.Bytes(), 360}, "webp": {asWebP, 1}} {
+		if h := pictureHeight(tt.data); h != tt.height {
+			t.Errorf("%s: %v high", name, h)
+		}
+		if _, err := decode(tt.data); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if h := pictureHeight([]byte("no picture")); h != 0 {
+		t.Errorf("no picture is %v high", h)
+	}
+}
+
+func TestPicturesAreBounded(t *testing.T) {
+	ps := pictures{}
+	first, _ := ps.get("first")
+	for i := range maxPictures - 1 {
+		ps.get(fmt.Sprint(i))
+	}
+	if again, isNew := ps.get("first"); again != first || isNew {
+		t.Error("one in use was dropped")
+	}
+	ps.get("one more")
+	if _, ok := ps["0"]; ok || len(ps) != maxPictures || ps["first"] != first {
+		t.Errorf("keeps %d pictures, the oldest %v", len(ps), ok)
 	}
 }

@@ -6,12 +6,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/gif" // for pictureHeight, as the two below
+	_ "image/jpeg"
+	_ "image/png"
 	"net/url"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
-	_ "golang.org/x/image/webp" // for ui.DecodeBitmapScaled
+	_ "golang.org/x/image/webp" // also for ui.DecodeBitmapScaled
 
 	"go.orx.me/apps/butter/desktop/internal/chat"
 	"go.orx.me/apps/butter/desktop/internal/transcript"
@@ -28,17 +33,18 @@ var (
 func (v *conversation) row(r transcript.Row, md *markdown.Options) {
 	switch r.Kind {
 	case transcript.Author:
-		name := agentLabel(v.thread)
-		if r.User {
-			name = "我"
-		}
-		ui.Text(name).Unselectable().Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 0))
+		ui.Text(func() string {
+			if r.User {
+				return "我"
+			}
+			return v.agent.Get()
+		}).Unselectable().Style(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.Padding(12, 0, 0))
 	case transcript.UserText:
 		ui.Column().Style(s.Padding(8, 12), s.Radius(8), s.Background(s.Palette.Surface)).Children(func() {
 			ui.Text(r.Text)
 		})
 	case transcript.Markdown:
-		markdown.View(r.Text, md)
+		markdown.View(r.Source(), md)
 		for _, l := range r.Images {
 			viewLink(l)
 		}
@@ -75,8 +81,13 @@ func (v *conversation) row(r transcript.Row, md *markdown.Options) {
 // reply could have put what it knows into the address (BUTTER-46).
 func viewLink(l transcript.Link) {
 	ui.Column().Style(box, s.Margin(4, 0)).Children(func() {
+		if kind, data, ok := strings.Cut(l.URL, ","); ok && strings.HasPrefix(strings.ToLower(kind), "data:") {
+			// The address is the picture itself, which can be megabytes.
+			ui.Textf("回复里内嵌的图片，这个版本不显示（%s，约 %d KB）", clip(kind[len("data:"):], 60), (len(data)+1023)/1024).Style(fine)
+			return
+		}
 		ui.Text("外部图片，没有自动加载").Style(fine)
-		ui.Text(l.URL).Style(mono)
+		ui.Text(clip(l.URL, 2000)).Style(mono)
 		if u, err := url.Parse(l.URL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 			return
 		}
@@ -178,28 +189,63 @@ func clip(text string, limit int) string {
 type picture struct {
 	image  *ui.Signal[ui.ImageSource]
 	failed *ui.Signal[bool]
+	used   int
 }
 
-// maxPictureSide bounds the decoded picture, which takes 4 bytes a pixel.
-const maxPictureSide = 1280
+// pictures keeps those shown last, by the key of their row: a row is made
+// anew each time it comes into view.
+type pictures map[string]*picture
+
+const (
+	// maxPictureSide bounds the decoded picture, which takes 4 bytes a pixel.
+	maxPictureSide = 1280
+	// maxPictures bounds how many of them are kept: up to 6.5 MB each.
+	maxPictures = 24
+	// maxPictureHeight is how high one is shown.
+	maxPictureHeight = 360
+)
+
+// get returns the picture of key, and whether it is a new one.
+func (ps pictures) get(key string) (p *picture, isNew bool) {
+	newest := 0
+	for _, p := range ps {
+		newest = max(newest, p.used)
+	}
+	p, ok := ps[key]
+	if !ok {
+		p = &picture{image: ui.NewSignal[ui.ImageSource](nil), failed: ui.NewSignal(false)}
+		ps[key] = p
+	}
+	p.used = newest + 1
+	if len(ps) > maxPictures {
+		// A row in view holds on to its own.
+		oldest := key
+		for k, p := range ps {
+			if p.used < ps[oldest].used {
+				oldest = k
+			}
+		}
+		delete(ps, oldest)
+	}
+	return p, !ok
+}
 
 func (v *conversation) viewPicture(r transcript.Row) {
-	p, ok := v.pictures[r.Key]
-	if !ok {
-		p = &picture{image: ui.NewSignal[ui.ImageSource](nil), failed: ui.NewSignal(len(r.Picture.Data) == 0)}
-		v.pictures[r.Key] = p
-		if !p.failed.Peek() {
-			go func() {
-				img, err := decode(r.Picture.Data)
-				v.c.a.update(func() {
-					if err != nil {
-						p.failed.Set(true)
-						return
-					}
-					p.image.Set(img)
-				})
-			}()
-		}
+	p, isNew := v.pictures.get(r.Key)
+	height := pictureHeight(r.Picture.Data)
+	if isNew && height == 0 {
+		p.failed = ui.NewSignal(true)
+	} else if isNew {
+		go func() {
+			img, err := decode(r.Picture.Data)
+			v.c.a.update(func() {
+				if err != nil {
+					p.failed.Set(true)
+					return
+				}
+				p.image.Set(img)
+			})
+		}()
 	}
 	ui.Show(p.failed, func() {
 		ui.Row().Style(box).Children(func() { ui.Text("图片无法显示").Style(small) })
@@ -207,12 +253,25 @@ func (v *conversation) viewPicture(r transcript.Row) {
 		ui.Show(func() bool { return p.image.Get() != nil }, func() {
 			ui.Row().Children(func() {
 				ui.Image(func() ui.ImageSource { return p.image.Get() }).Fit(ui.Contain).
-					Style(s.MaxWidth(s.Percent(100)), s.MaxHeight(360), s.Radius(8)).Label("用户发送的图片")
+					Style(s.MaxWidth(s.Percent(100)), s.MaxHeight(maxPictureHeight), s.Radius(8)).Label("用户发送的图片")
 			})
 		}, func() {
-			ui.Row().Style(s.Height(120), s.Align(s.Center)).Children(func() { ui.Spinner().Label("正在读取图片") })
+			// As high as the picture will be, so that the rest stays in place.
+			ui.Row().Style(s.Height(height), s.Align(s.Center)).Children(func() { ui.Spinner().Label("正在读取图片") })
 		})
 	})
+}
+
+// pictureHeight is about how high a picture is shown, from its header
+// alone, and 0 if it has none.
+func pictureHeight(data []byte) float32 {
+	c, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || c.Width <= 0 || c.Height <= 0 {
+		return 0
+	}
+	w, h := float32(c.Width), float32(c.Height)
+	h *= min(1, maxPictureSide/max(w, h))
+	return max(1, min(h, maxPictureHeight))
 }
 
 func decode(data []byte) (img ui.ImageSource, err error) {

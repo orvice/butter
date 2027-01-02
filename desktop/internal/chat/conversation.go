@@ -245,9 +245,11 @@ func (h *history) agrees(surfaces []a2ui.Surface, running *Run) bool {
 
 func (h *history) conversation(surfaces []a2ui.Surface, surfacesErr error) *Conversation {
 	c := &Conversation{Running: h.Running, SurfacesErr: surfacesErr}
-	// The calls without a result so far. Some models count their calls anew
-	// for each turn, so an ID can come again: a result is of the last one.
-	calls := map[string]*ToolCall{}
+	// The calls without a result so far, by ID. Some models count their
+	// calls anew in each answer, so that an ID comes again, in a later
+	// message and also within one, which holds all the steps of a run. The
+	// results come in the order of the calls.
+	calls := map[string][]*ToolCall{}
 	at := map[string]int{}
 	for _, m := range h.Messages {
 		msg := Message{ID: m.ID, Role: Role(m.Role)}
@@ -259,15 +261,18 @@ func (h *history) conversation(surfaces []a2ui.Surface, surfacesErr error) *Conv
 				msg.Parts = append(msg.Parts, Text(s))
 			}
 			for _, tc := range m.ToolCalls {
+				delete(calls, tc.ID) // one of an earlier message
+			}
+			for _, tc := range m.ToolCalls {
 				call := &ToolCall{ID: tc.ID, Name: tc.Function.Name, Args: tc.Function.Arguments}
-				calls[tc.ID] = call
+				calls[tc.ID] = append(calls[tc.ID], call)
 				msg.Parts = append(msg.Parts, call)
 			}
 		case "tool":
-			if call := calls[m.ToolCallID]; call != nil {
-				call.Result = text(m.Content)
-				call.State = resultState(call.Result)
-				delete(calls, m.ToolCallID)
+			if open := calls[m.ToolCallID]; len(open) > 0 {
+				open[0].Result = text(m.Content)
+				open[0].State = resultState(open[0].Result)
+				calls[m.ToolCallID] = open[1:]
 			}
 			continue
 		default: // one that this client does not know

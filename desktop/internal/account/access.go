@@ -21,7 +21,7 @@ var ErrNoWorkspace = errors.New("account: no workspace selected")
 const WorkspaceHeader = "X-Workspace-ID"
 
 // Access is the right to talk to one server as one account in one
-// workspace. Every request after signing in goes through one, so that all
+// workspace. Every request for its data goes through one, so that all
 // of them carry the token and the workspace and are treated alike when the
 // server refuses the token.
 //

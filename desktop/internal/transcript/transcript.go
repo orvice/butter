@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui/markdown/parser"
+	"golang.org/x/net/html"
 
 	"go.orx.me/apps/butter/desktop/internal/a2ui"
 	"go.orx.me/apps/butter/desktop/internal/chat"
@@ -54,6 +55,9 @@ type Row struct {
 	// User is whether an Author is the user.
 	User bool
 	Text string
+	// Definitions are those of the links in a Markdown block, as Markdown.
+	// They go before its Text, since one can be cut off in the middle.
+	Definitions string
 	// Images are the pictures a Markdown block links to. They are not
 	// loaded: their addresses can carry what the agent knows to somebody
 	// else.
@@ -82,12 +86,20 @@ func Rows(c *chat.Conversation) []Row {
 	}
 	surface := func(s a2ui.Surface) { add("surface "+s.ID, Row{Kind: Surface, Surface: &s}) }
 
-	for i, m := range c.Messages {
+	seen := map[string]int{}
+	for _, m := range c.Messages {
 		user := m.Role == chat.RoleUser
-		add(fmt.Sprintf("%d", i), Row{Kind: Author, User: user})
+		// Not its position, which changes when a message before it that has
+		// only cards is missing, because they could not be read.
+		id := m.ID
+		if n := seen[m.ID]; n > 0 {
+			id = fmt.Sprintf("%s#%d", m.ID, n)
+		}
+		seen[m.ID]++
+		add("message "+id, Row{Kind: Author, User: user})
 		var text []Row
 		for j, p := range m.Parts {
-			key := fmt.Sprintf("%d.%d", i, j)
+			key := fmt.Sprintf("message %s.%d", id, j)
 			switch p := p.(type) {
 			case chat.Text:
 				if user {
@@ -162,19 +174,16 @@ func pieces(text string, limit int) []string {
 	return append(out, text)
 }
 
-// blocks cuts Markdown into its blocks, each with what it needs of the
-// others: the definitions of its links.
+// blocks cuts Markdown into its blocks. Where one would not show as it does
+// in the whole, as with footnotes, src stays in one piece.
 func blocks(src string) []Row {
 	d := parser.Parse(src)
 	var out []Row
+	var tops []int // the block of each row in d
 	var definitions strings.Builder
 	at := 0
 	for i := range d.Children(0) {
 		b := d.Block(i)
-		if b.Kind == parser.FootnoteDefinition {
-			// Its references can be anywhere.
-			return []Row{{Text: src, Images: images(d, 0)}}
-		}
 		// Whole lines: a block starts after its indentation, and the end of
 		// a table can lie before its last "|".
 		start := max(at, strings.LastIndexByte(src[:b.Start], '\n')+1)
@@ -182,65 +191,161 @@ func blocks(src string) []Row {
 		if n := strings.IndexByte(src[b.End:], '\n'); n >= 0 {
 			end = b.End + n
 		}
-		// What no block holds is blank lines and definitions.
-		definitions.WriteString(src[at:start])
-		out = append(out, Row{Text: src[start:end], Images: images(d, i)})
+		// What no block holds is blank lines, definitions, and lines that
+		// belong to the block before, as the one under a heading.
+		rest, between := ownLines(src[at:start])
+		if len(out) > 0 {
+			out[len(out)-1].Text += rest
+		} else if rest != "" {
+			start = at
+		}
+		definitions.WriteString(between)
+		out, tops = append(out, Row{Text: src[start:end], Images: images(d, i)}), append(tops, i)
 		at = end
 	}
-	definitions.WriteString(src[at:])
 	if len(out) == 0 {
 		return []Row{{Text: src}}
 	}
-	if defs := strings.TrimSpace(definitions.String()); defs != "" {
-		for i := range out {
-			out[i].Text += "\n\n" + defs
+	rest, between := ownLines(src[at:])
+	out[len(out)-1].Text += rest
+	definitions.WriteString(between)
+
+	defs := strings.TrimSpace(definitions.String())
+	for i := range out {
+		if defs != "" && strings.Contains(out[i].Text, "[") {
+			out[i].Definitions = defs
+		}
+		alone := parser.Parse(out[i].Source())
+		if shape(alone, 0) != "root/"+shape(d, tops[i]) {
+			return []Row{{Text: src, Images: images(d, 0)}}
 		}
 	}
 	return out
 }
 
-// images returns the pictures in block i of d, each address once.
+// Source is the Markdown to show for the row.
+func (r Row) Source() string {
+	if r.Definitions == "" {
+		return r.Text
+	}
+	return r.Definitions + "\n\n" + r.Text
+}
+
+// ownLines splits what follows a block into the lines that still belong to
+// it and the rest: blank lines, and definitions, which begin with "[".
+func ownLines(text string) (own, rest string) {
+	at := 0
+	for {
+		begin := at
+		if begin < len(text) && text[begin] == '\n' {
+			begin++ // the end of the line before
+		}
+		end := len(text)
+		if n := strings.IndexByte(text[begin:], '\n'); n >= 0 {
+			end = begin + n
+		}
+		if line := strings.TrimSpace(text[begin:end]); line == "" || line[0] == '[' {
+			return text[:at], text[at:]
+		}
+		at = end
+	}
+}
+
+// shape names block i of d, what it contains, and its inlines, to compare how the same text is read in two documents.
+func shape(d *parser.Document, i int) string {
+	var b strings.Builder
+	for end := d.Block(i).Next; i < end; i++ {
+		b.WriteString(d.Block(i).Kind.String())
+		for _, in := range d.Inlines(i) {
+			fmt.Fprintf(&b, " %d%s", in.Kind, in.Dest)
+		}
+		if i+1 < end {
+			b.WriteByte('/')
+		}
+	}
+	return b.String()
+}
+
+// images returns the pictures in block i of d, each address once: those of
+// Markdown, and those of HTML within a text, which shows only their name.
 func images(d *parser.Document, i int) []Link {
 	var out []Link
 	seen := map[string]bool{}
+	add := func(alt, address string) {
+		if address != "" && !seen[address] {
+			seen[address] = true
+			out = append(out, Link{Alt: alt, URL: address})
+		}
+	}
 	for end := d.Block(i).Next; i < end; i++ {
 		in := d.Inlines(i)
 		for k := range in {
-			if in[k].Kind == parser.Image && !seen[in[k].Dest] {
-				seen[in[k].Dest] = true
-				out = append(out, Link{Alt: parser.PlainText(in[k+1 : in[k].Next]), URL: in[k].Dest})
+			switch in[k].Kind {
+			case parser.Image:
+				add(parser.PlainText(in[k+1:in[k].Next]), in[k].Dest)
+			case parser.HTML:
+				add(imageTag(in[k].Text))
 			}
 		}
 	}
 	return out
 }
 
-// Plain is the conversation as text to copy, the replies as Markdown. The
-// list cannot give it: what was never in view is not there to be selected.
-func Plain(rows []Row, agent string) string {
-	var b strings.Builder
-	for _, r := range rows {
-		var text string
-		switch r.Kind {
-		case Author:
-			text = "## " + agent
-			if r.User {
-				text = "## 我"
-			}
-		case UserText, Markdown:
-			text = r.Text
-		case Question:
-			text = "等待回答：" + r.Text
-		case Picture:
-			text = "［图片］"
-		case Tool:
-			text = "［工具：" + r.Tool.Name + "］"
-		case Surface:
-			text = r.Surface.Fallback
+func imageTag(tag string) (alt, src string) {
+	z := html.NewTokenizer(strings.NewReader(tag))
+	if kind := z.Next(); kind != html.StartTagToken && kind != html.SelfClosingTagToken {
+		return "", ""
+	}
+	token := z.Token()
+	if token.Data != "img" {
+		return "", ""
+	}
+	for _, a := range token.Attr {
+		switch a.Key {
+		case "alt":
+			alt = a.Val
+		case "src":
+			src = a.Val
 		}
-		if text = strings.TrimRight(text, "\n"); text != "" {
+	}
+	return alt, src
+}
+
+// Plain is a conversation as text to copy, the replies as Markdown. It is
+// made of what was said and not of the rows, which are cut for showing. The
+// list cannot give it: what was never in view is not there to be selected.
+func Plain(c *chat.Conversation, agent string) string {
+	var b strings.Builder
+	add := func(text string) {
+		if text = strings.Trim(text, "\r\n"); text != "" {
 			b.WriteString(text + "\n\n")
 		}
+	}
+	for _, m := range c.Messages {
+		author := agent
+		if m.Role == chat.RoleUser {
+			author = "我"
+		}
+		add("## " + author)
+		for _, p := range m.Parts {
+			switch p := p.(type) {
+			case chat.Text:
+				add(string(p))
+			case chat.Image:
+				add("［图片］")
+			case *chat.ToolCall:
+				add("［工具：" + p.Name + "］")
+			}
+		}
+		for _, s := range m.Surfaces {
+			add(s.Fallback)
+		}
+	}
+	for _, s := range c.Loose {
+		add(s.Fallback)
+	}
+	for _, q := range c.Questions {
+		add("等待回答：" + q.Text)
 	}
 	return strings.TrimSpace(b.String()) + "\n"
 }

@@ -25,11 +25,14 @@ type conversation struct {
 	thread chat.Thread
 
 	title   *ui.Signal[string]
+	agent   *ui.Signal[string]
 	loading *ui.Signal[bool]
 	// loaded is whether rows are what the server has.
 	loaded  *ui.Signal[bool]
 	errText *ui.Signal[string]
 	rows    *ui.Signal[[]transcript.Row]
+	// read is what rows show.
+	read *chat.Conversation
 
 	// stop ends the reading that is under way, and reading counts them, to
 	// tell its results from those of one before.
@@ -38,21 +41,23 @@ type conversation struct {
 	// folds and pictures outlive their row, which goes when it scrolls out
 	// of view.
 	folds    map[string]*ui.Signal[bool]
-	pictures map[string]*picture
+	pictures pictures
 	list     *ui.ListElement[transcript.Row, string]
+	ui       *ui.Context
 }
 
 func newConversation(c *chats, t chat.Thread) *conversation {
 	return &conversation{
 		c: c, thread: t,
 		title:    ui.NewSignal(title(t)),
+		agent:    ui.NewSignal(agentLabel(t)),
 		loading:  ui.NewSignal(false),
 		loaded:   ui.NewSignal(false),
 		errText:  ui.NewSignal(""),
 		rows:     ui.NewSignalFunc[[]transcript.Row](nil, nil),
 		stop:     func() {},
 		folds:    map[string]*ui.Signal[bool]{},
-		pictures: map[string]*picture{},
+		pictures: pictures{},
 	}
 }
 
@@ -68,9 +73,12 @@ func (v *conversation) load() {
 	api, thread := v.c.api, v.thread
 	go func() {
 		defer stop()
-		runID, attempt := "", 0
+		runID, attempt, failures := "", 0, 0
 		for {
 			conv, rows, err := read(ctx, api, thread)
+			if failures++; err == nil {
+				failures = 0
+			}
 			again := err != nil && runID != "" && passing(err)
 			if err == nil && conv.Running != nil {
 				again = true
@@ -89,13 +97,15 @@ func (v *conversation) load() {
 				switch {
 				case err == nil:
 					v.errText.Set("")
+					v.read = conv
 					v.rows.Set(rows)
 					v.loaded.Set(true)
-				case !again:
+				case !again || failures >= 3: // else it may be gone soon
 					v.errText.Set(v.failure(err))
 				}
 				if ended {
 					v.c.list() // its time, and maybe its title
+					v.awaitTitle(titleDelays)
 				}
 			})
 			if !again || api.WaitForRun(ctx, thread, attempt) != nil {
@@ -105,6 +115,27 @@ func (v *conversation) load() {
 		}
 	}()
 }
+
+// titleDelays are when the list is read again after the first run of a
+// conversation. The server gives it its title only then, and may ask a
+// model for it.
+var titleDelays = []time.Duration{3 * time.Second, 9 * time.Second}
+
+func (v *conversation) awaitTitle(delays []time.Duration) {
+	if len(delays) == 0 || v.ui == nil {
+		return
+	}
+	v.ui.After(delays[0], func() {
+		if v.thread.Title != "" || v.c.open.Peek() != v || !v.c.access.Current() {
+			return
+		}
+		v.c.list()
+		v.awaitTitle(delays[1:])
+	})
+}
+
+// layOut is replaced in tests.
+var layOut = transcript.Rows
 
 func read(ctx context.Context, api *chat.Client, t chat.Thread) (conv *chat.Conversation, rows []transcript.Row, err error) {
 	// What agents write must not be able to end the app.
@@ -116,7 +147,7 @@ func read(ctx context.Context, api *chat.Client, t chat.Thread) (conv *chat.Conv
 	if conv, err = api.Read(ctx, t); err != nil {
 		return nil, nil, err
 	}
-	return conv, transcript.Rows(conv), nil
+	return conv, layOut(conv), nil
 }
 
 // passing reports whether err may be gone at the next attempt.
@@ -136,10 +167,11 @@ func (v *conversation) failure(err error) string {
 }
 
 func (v *conversation) view() {
+	v.ui = ui.Current()
 	ui.Row().Style(s.Padding(12, 20), s.Gap(12), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(v.title).Style(s.FontSize(15), s.FontWeight(s.Semibold), oneLine)
-			ui.Text(agentLabel(v.thread)).Style(fine)
+			ui.Text(v.agent).Style(fine)
 		})
 		ui.Show(v.loading, func() { ui.Spinner().Label("正在读取对话") })
 		copied := ui.NewSignal(false)
@@ -150,7 +182,7 @@ func (v *conversation) view() {
 			return "复制全文"
 		}).Disabled(func() bool { return len(v.rows.Get()) == 0 }).OnClick(func() {
 			c := ui.Current()
-			c.WriteClipboard(transcript.Plain(v.rows.Peek(), agentLabel(v.thread)))
+			c.WriteClipboard(transcript.Plain(v.read, v.agent.Peek()))
 			copied.Set(true)
 			c.After(2*time.Second, func() { copied.Set(false) })
 		})

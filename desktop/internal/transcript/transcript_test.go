@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/ui/markdown/parser"
+
 	"go.orx.me/apps/butter/desktop/internal/a2ui"
 	"go.orx.me/apps/butter/desktop/internal/chat"
 )
@@ -14,8 +16,8 @@ import (
 func TestRows(t *testing.T) {
 	rows := Rows(&chat.Conversation{
 		Messages: []chat.Message{
-			{Role: chat.RoleUser, Parts: []chat.Part{chat.Text("# not a title\n- a"), chat.Image{}}},
-			{Role: chat.RoleAssistant, Parts: []chat.Part{chat.Text("# Title\n\ntext"), &chat.ToolCall{Name: "search"}}, Surfaces: []a2ui.Surface{{ID: "f", Form: &a2ui.Form{}}, {ID: "s1"}}},
+			{ID: "a", Role: chat.RoleUser, Parts: []chat.Part{chat.Text("# not a title\n- a"), chat.Image{}}},
+			{ID: "b", Role: chat.RoleAssistant, Parts: []chat.Part{chat.Text("# Title\n\ntext"), &chat.ToolCall{Name: "search"}}, Surfaces: []a2ui.Surface{{ID: "f", Form: &a2ui.Form{}}, {ID: "s1"}}},
 		},
 		Loose:       []a2ui.Surface{{ID: "s2"}},
 		Questions:   []chat.Question{{ID: "q", Text: "Which?"}},
@@ -47,7 +49,7 @@ func TestRows(t *testing.T) {
 func texts(rows []Row) []string {
 	var out []string
 	for _, r := range rows {
-		out = append(out, r.Text)
+		out = append(out, r.Source())
 	}
 	return out
 }
@@ -63,7 +65,11 @@ func TestBlocks(t *testing.T) {
 		"table":           {"| a | b |\n|---|---|\n| 1 | 2 |\n\nend", []string{"| a | b |\n|---|---|\n| 1 | 2 |", "end"}},
 		"list":            {"3. a\n\n   b\n4. c\n\nend", []string{"3. a\n\n   b\n4. c", "end"}},
 		"nothing between": {"# a\ntext\n> q", []string{"# a", "text", "> q"}},
-		"links defined":   {"see [x][1]\n\nmore\n\n[1]: https://a.example", []string{"see [x][1]\n\n[1]: https://a.example", "more\n\n[1]: https://a.example"}},
+		"links defined":   {"see [x][1]\n\nmore\n\n[1]: https://a.example", []string{"[1]: https://a.example\n\nsee [x][1]", "more"}},
+		"defined first":   {"[1]: https://a.example\nsee [x][1]\n\n```\n[cut off", []string{"[1]: https://a.example\n\nsee [x][1]", "[1]: https://a.example\n\n```\n[cut off"}},
+		"defined in list": {"- [x]: https://a.example\n\nsee [x]", []string{"- [x]: https://a.example\n\nsee [x]"}},
+		"underlined":      {"Title\n===\n\na\n\nb\n---\nc", []string{"Title\n===", "a", "b\n---", "c"}},
+		"quote":           {"> a\n>\n\nb", []string{"> a\n>", "b"}},
 		"footnotes":       {"a[^1]\n\nb\n\n[^1]: note", []string{"a[^1]\n\nb\n\n[^1]: note"}},
 		"empty":           {"", []string{""}},
 		"only blank":      {"\n\n", []string{"\n\n"}},
@@ -89,6 +95,10 @@ func TestImagesAreNamedAndNotLoaded(t *testing.T) {
 	var got []string
 	for _, r := range rows {
 		got = append(got, fmt.Sprint(r.Images))
+	}
+	html := blocks("a <img alt='four &amp; more' src=\"https://e.example/4.png\"> b <b>x</b> <img>")
+	if g := fmt.Sprint(html[0].Images); g != "[{four & more https://e.example/4.png}]" {
+		t.Errorf("HTML: %s", g)
 	}
 	want := []string{"[{one https://e.example/1.png?d=secret}]", "[{two http://e.example/2.png}]", "[{three https://e.example/3.png}]", "[]"}
 	if !slices.Equal(got, want) {
@@ -126,5 +136,60 @@ func TestEqual(t *testing.T) {
 	}
 	if a, b := Rows(c("1")), Rows(c("2")); a[1].Equal(b[1]) {
 		t.Error("a new result is not seen")
+	}
+}
+
+// The rows of a message keep their keys when one before it is missing, and
+// messages without an ID do not share one.
+func TestKeysBelongToTheirMessage(t *testing.T) {
+	msg := func(id string) chat.Message {
+		return chat.Message{ID: id, Role: chat.RoleUser, Parts: []chat.Part{chat.Image{}}}
+	}
+	all := Rows(&chat.Conversation{Messages: []chat.Message{msg("a"), msg("b"), msg(""), msg("")}})
+	less := Rows(&chat.Conversation{Messages: []chat.Message{msg("b")}})
+	if all[3].Key != less[1].Key {
+		t.Errorf("%q became %q", all[3].Key, less[1].Key)
+	}
+	seen := map[string]bool{}
+	for _, r := range all {
+		if seen[r.Key] {
+			t.Errorf("%q is there twice", r.Key)
+		}
+		seen[r.Key] = true
+	}
+}
+
+// Whatever is cut shows as it does in the whole.
+func FuzzBlocks(f *testing.F) {
+	for _, src := range []string{
+		"---\na: 1\n---\n\ntext", "a\n---\nb", "> a\n>\n> b\n\n- x\n\n  y\n\n1. z", "[a]: x\n[b]: y 'z'\n\n[a] [b]",
+		"<!-- a\n\nb", "$$\na\n\nb\n$$\nc", "\t\tcode\n\n\tmore\n\nend", "| a |\n|---|\n| [x] |\n\n[x]: y", "a[^1]\n\n[^1]: b", "a\r\n===\r\n\r\nb",
+	} {
+		f.Add(src)
+	}
+	f.Fuzz(func(t *testing.T, src string) {
+		rows := blocks(src)
+		if len(rows) == 1 {
+			return
+		}
+		got, want := "", shape(parser.Parse(src), 0)
+		for _, r := range rows {
+			got += strings.TrimPrefix(shape(parser.Parse(r.Source()), 0), "root")
+		}
+		if "root"+got != want {
+			t.Errorf("%q shows\n%s\nnot\n%s", src, got, want)
+		}
+	})
+}
+
+func TestPlainIsWhatWasSaid(t *testing.T) {
+	long := strings.Repeat("好", 3000) + "\n" + strings.Repeat("line\n", 2000) + "end"
+	reply := "See [docs][1].\n\nSecond.\n\n[1]: https://a.example"
+	got := Plain(&chat.Conversation{Messages: []chat.Message{
+		{Role: chat.RoleUser, Parts: []chat.Part{chat.Text(long), chat.Image{}}},
+		{Role: chat.RoleAssistant, Parts: []chat.Part{chat.Text(reply), &chat.ToolCall{Name: "search"}}, Surfaces: []a2ui.Surface{{Fallback: "A card"}}},
+	}}, "Helper")
+	if want := "## 我\n\n" + long + "\n\n［图片］\n\n## Helper\n\n" + reply + "\n\n［工具：search］\n\nA card\n"; got != want {
+		t.Errorf("got %q", got)
 	}
 }

@@ -148,11 +148,17 @@ func (a *App) Start() {
 	a.restore()
 	go func() {
 		for range time.Tick(time.Minute) {
-			if access, err := a.m.Access(); err == nil {
-				access.CheckExpiry(context.Background())
-			}
+			a.checkExpiry()
 		}
 	}()
+}
+
+// checkExpiry finds out about a session that ended while nothing was asked
+// of the server. It waits for the server.
+func (a *App) checkExpiry() {
+	if access, err := a.m.Access(); err == nil {
+		access.CheckExpiry(context.Background())
+	}
 }
 
 // returned brings the lists up to date when the user comes back to the
@@ -274,6 +280,7 @@ func (a *App) signOut() {
 			a.closeChats()
 			clear(a.opened)
 			a.settings.Set(false)
+			a.errText.Set("") // of a session that expired meanwhile
 			a.state.Set(account.State{Server: a.server.Peek()})
 			a.phase.Set(PhaseSignedOut)
 			if revoked {
@@ -361,7 +368,7 @@ func (a *App) update(fn func()) {
 }
 
 func (a *App) view() {
-	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.settings.Set(!a.settings.Peek()) })
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.settings.Set(true) })
 	ui.Watch(a.theme.Get, func(i, was int) {
 		a.setTheme(themes[i])
 		a.remember(func(d *prefs.Data) { d.Theme = themes[i] })

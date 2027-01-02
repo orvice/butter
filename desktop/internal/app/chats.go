@@ -41,7 +41,9 @@ type chats struct {
 	open     *ui.Signal[*conversation]
 
 	// stop ends the listing that is under way.
-	stop      context.CancelFunc
+	stop context.CancelFunc
+	// refreshed is when that began, without the monotonic reading, which
+	// stands still while the Mac sleeps.
 	refreshed time.Time
 }
 
@@ -83,7 +85,7 @@ func (c *chats) list() {
 	c.stop()
 	ctx, stop := context.WithCancel(context.Background())
 	c.stop = stop
-	c.refreshed = time.Now()
+	c.refreshed = time.Now().Round(0)
 	c.loading.Set(true)
 	go func() {
 		threads, err := c.api.Threads(ctx)
@@ -107,6 +109,7 @@ func (c *chats) list() {
 				if i := c.index(v.thread.ID); i >= 0 {
 					v.thread = threads[i]
 					v.title.Set(title(threads[i]))
+					v.agent.Set(agentLabel(threads[i]))
 				}
 			}
 		})
@@ -165,8 +168,14 @@ func title(t chat.Thread) string {
 func (c *chats) view() {
 	ui.Shortcut(ui.Cmd, ui.KeyR, c.refresh)
 	ui.Watch(c.selected.Get, func(id, _ string) { c.show(id) })
+	ctx, cancel := ui.Current(), func() {}
 	onChange(c.a.sidebarWidth.Get, func(w float32) {
-		c.a.remember(func(d *prefs.Data) { d.SidebarWidth = w })
+		// Once it stays: saving waits for the disk, and dragging changes the
+		// width with every move.
+		cancel()
+		cancel = ctx.After(500*time.Millisecond, func() {
+			c.a.remember(func(d *prefs.Data) { d.SidebarWidth = w })
+		})
 	})
 	ui.Split(c.a.sidebarWidth, c.viewSidebar, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {

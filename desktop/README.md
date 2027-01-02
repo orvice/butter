@@ -15,7 +15,7 @@ Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) �
 - **登录到期**：任何请求收到 401，或者到了到期时间后向服务器确认，就回到登录页。服务器地址、用户名和工作区都保留，重新登录后回到刚才的对话。
 - **对话列表**：当前工作区里自己的对话，最近用过的在前，可以搜索。没有绑定 Agent 的旧对话打不开，不显示；Agent 已删除的会标明。
 - **查看对话**：文字、图片、工具调用的参数和结果、结果卡片、等待填写的表单，以及上一次回复失败或被停止的原因。正在回复时会等它结束，再自动显示。
-- **外部图片不加载**：回复里的图片只显示完整地址，可以在浏览器中打开，因为地址可能带着 Agent 知道的内容（BUTTER-46）。用户自己发送的图片是服务器返回的数据，直接显示。
+- **外部图片不加载**：回复里的图片只显示完整地址，可以在浏览器中打开，因为地址可能带着 Agent 知道的内容（BUTTER-46）。直接内嵌在回复里的图片（`data:` 地址）只标出格式和大小。用户自己发送的图片是服务器返回的数据，直接显示。
 - **设置**（⌘,）：外观、服务器、账号和退出登录、版本。⌘R 刷新；离开窗口一分钟以上再回来时也会刷新。
 - **出错提示**按原因区分：密码错误、账号禁用、登录过期、超时、连不上、证书不受信任、地址不是 Butter 等。不自动重试。
 
@@ -41,7 +41,7 @@ make run    # 直接运行
 make app    # 打包成 build/darwin-<架构>/Butter Desktop.app
 ```
 
-`make app` 用 `go.mod` 里锁定的 MyGo CLI 打包，配置在 `mygo.json`。打出的应用是本机签名（ad hoc），只能在构建它的 Mac 上打开；Apple 芯片的版本约 28.5 MB。
+`make app` 用 `go.mod` 里锁定的 MyGo CLI 打包，配置在 `mygo.json`。打出的应用是本机签名（ad hoc），只能在构建它的 Mac 上打开。
 
 ## 测试
 
@@ -66,7 +66,7 @@ GOOS=darwin CGO_ENABLED=0 go vet ./...   # 在 Linux 上检查只有 macOS 才�
 ```text
 cmd/butter-desktop   main：读偏好、装配钥匙串、开窗口（macOS）
 internal/app         窗口：登录、对话列表、对话、设置（macOS）
-internal/account     服务器、账号、工作区和 token 的唯一持有者；Access 是登录后所有请求的出口
+internal/account     服务器、账号、工作区和 token 的唯一持有者；Access 是读取工作区数据的唯一出口
 internal/authapi     AuthService / WorkspaceService 客户端与错误分类
 internal/chat        读取对话：列表、历史、卡片、跟随正在进行的 run
 internal/a2ui        把 A2UI 消息变成可以直接绘制的卡片
@@ -81,7 +81,7 @@ internal/version     版本（mygo.json）与 VCS 修订
 
 约定：
 
-- 界面不直接发 HTTP。登录用 `authapi.NewHTTPClient`，登录后的请求都经过 `account.Access`：它加上 token 和工作区，只发往这台服务器的 API，不跟随重定向，收到 401 就清除登录。
+- 界面不直接发 HTTP。登录用 `authapi.NewHTTPClient`，工作区里的数据都经过 `account.Access` 请求：它加上 token 和工作区，只发往这台服务器的 API，不跟随重定向，收到 401 就清除登录。
 - 服务器、账号或工作区一变，旧的 `Access` 就失效，进行中的请求会中断。结果回到主线程后先检查 `Access.Current()` 再使用。
 - token 只由 `account.Manager` 持有。改动已存的 token 和切换上下文，要在同一把锁（`storeMu`）里完成。
 - 后台 goroutine 只通过 `App.update` 改界面状态。
