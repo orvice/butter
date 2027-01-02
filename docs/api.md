@@ -536,6 +536,7 @@ The header is required for most methods on these app-facing services:
 | `TelegramDestinationService` | Telegram addresses (chat + optional forum topic), policy, test send |
 | `TelegramAdminService` | Platform Telegram settings (webhook base URL); global admin only |
 | `TelegramProcessingService` | Telegram update processing records and reply resend |
+| `AuthAdminService` | How people sign in to the deployment: sign-up list, session time, OAuth providers; global admin only |
 | `LinearAppService` | Linear Apps (a Linear OAuth app routed to one Agent): CRUD, write-only secrets, install, installations |
 | `LinearAdminService` | Platform Linear settings (public base URL); global admin only |
 | `LinearProcessingService` | Linear delivery processing records and reply resend |
@@ -547,7 +548,7 @@ The header is required for most methods on these app-facing services:
 | `WorkspaceRepoBindingService` | Workspace Git repository binding and Agent Content |
 | `ButterBoxService` | Workspace ButterBoxes (pi / Cursor agent VMs): CRUD, write-only token, status, pi and Cursor model catalogs |
 
-The header is not required for `AuthService`, `WorkspaceService`,
+The header is not required for `AuthService`, `AuthAdminService`, `WorkspaceService`,
 or `DashboardService`. `SessionService` creates, reads, lists,
 and deletes sessions by workspace, `app_name`, `user_id` and `session_id`;
 without the header a caller reaches only their own sessions (see
@@ -2135,8 +2136,9 @@ Returns `permission_denied` when `current_password` is incorrect.
 POST /api/agents.v1.AuthService/ListOAuthProviders
 ```
 
-Public endpoint (no Bearer token required). Returns the OAuth providers
-configured on the server (e.g. `github`).
+Public endpoint (no Bearer token required). Returns the OAuth providers that
+people can sign in through now, by name. They come from `AuthAdminService` or
+the configuration file, so the answer can change while the server runs.
 
 **Request:** `{}`
 
@@ -2192,8 +2194,9 @@ Public endpoint. Exchanges the provider authorization code for a session, mirror
 For a state begun with `native`, the response carries **no session**: `token`
 is empty and `native_handoff.return_url` is set instead (next section).
 
-The first sign-in creates the account, if `auth.oauth_signup_emails` lets it.
-The list holds addresses (`ann@example.com`), domains (`@example.com`, without
+The first sign-in creates the account, if the sign-up list lets it: the one set with
+[`UpdateAuthSettings`](#authadminservice), or else `auth.oauth_signup_emails` of
+the configuration file. The list holds addresses (`ann@example.com`), domains (`@example.com`, without
 subdomains) or `*` for anyone, and is matched, ignoring case, against the
 addresses the provider has verified. GitHub lists those only for a token with
 the scope `user:email`. Anyone else gets `permission_denied`; with the default,
@@ -2257,6 +2260,73 @@ is refused at redeem. A web sign-in (no `native`) is unchanged.
 | `disabled` | bool | Whether login is disabled |
 | `created_at` | timestamp | RFC3339 timestamp |
 | `updated_at` | timestamp | RFC3339 timestamp |
+
+---
+
+### AuthAdminService
+
+How people sign in to the deployment ([ADR-0025](adr/0025-platform-settings-before-the-configuration-file.md)).
+For global admins and the root token only; others get `permission_denied`. No
+`X-Workspace-ID`. Everything here can also be in the `auth` section of the
+configuration file, which applies where nothing is set here. A change holds from the
+next sign-in on, at every Pod, without a restart. The dashboard has it at
+`/admin/sign-in`.
+
+#### GetAuthSettings / UpdateAuthSettings
+
+```
+POST /api/agents.v1.AuthAdminService/GetAuthSettings
+POST /api/agents.v1.AuthAdminService/UpdateAuthSettings
+```
+
+**Request:** `{}` / `{ "settings": AuthSettings }`
+
+**Response:** `{ "settings": AuthSettings, "defaults": AuthSettings }`. `settings` is
+what is set here; `defaults` is what applies for the fields it lacks.
+
+| AuthSettings | Type | Description |
+|-------|------|-------------|
+| `oauth_signup` | `{ "emails": string[] }` | Who may create an account by signing in through an OAuth provider: addresses, domains such as `@example.com`, or `*`. **Left out**, `auth.oauth_signup_emails` applies; with an **empty list**, nobody may |
+| `session_ttl_seconds` | int32 (optional) | How long a sign-in lasts: 300 to 31536000. Left out, `auth.session_ttl` applies. Sign-ins from before a change keep the time they were given |
+| `updated_at` | Timestamp | Output only |
+
+`UpdateAuthSettings` replaces all settings: read them first, and send back what should
+stay. Without `settings` it answers `invalid_argument`. Entries are stored in lower
+case; one that is no address, domain or `*` is refused, not skipped as in the
+configuration file.
+
+#### ListLoginProviders / PutLoginProvider / DeleteLoginProvider
+
+```
+POST /api/agents.v1.AuthAdminService/ListLoginProviders
+POST /api/agents.v1.AuthAdminService/PutLoginProvider
+POST /api/agents.v1.AuthAdminService/DeleteLoginProvider
+```
+
+`ListLoginProviders` always returns every provider Butter knows, `github` and
+`google`, those that are not set up included.
+
+| LoginProvider | Type | Description |
+|-------|------|-------------|
+| `name` | string | `github` or `google` |
+| `enabled` | bool | Whether people can sign in through it |
+| `client_id` | string | Required if enabled |
+| `redirect_url` | string | Required if enabled, and the same as registered at the provider: `<dashboard>/auth/oauth/callback/<name>`. `https`, or `http` for localhost |
+| `scopes` | string[] | Empty means those Butter needs |
+| `display_name` | string | The name on the sign-in page; empty means the provider's own |
+| `client_secret_set` | bool | Output only. The secret itself is never returned |
+| `source` | enum | Output only. `LOGIN_PROVIDER_SOURCE_UNSPECIFIED` (not set up), `…_CONFIGURATION`, `…_ADMIN` |
+| `updated_at` | Timestamp | Output only, for `…_ADMIN` |
+
+`PutLoginProvider` takes `{ "provider": LoginProvider, "client_secret"?: string }` and
+returns `{ "provider": LoginProvider }`. The entry replaces the whole one in the
+configuration file, also if it is not enabled. Without `client_secret`, the secret in
+use stays, the one of the configuration file included, provided that `client_id` is the
+same. Otherwise an enabled provider gets `invalid_argument`.
+
+`DeleteLoginProvider` takes `{ "name": string }`, deletes the entry with its secret, and
+returns the provider as the configuration file has it. `not_found` if nothing was set
+here.
 
 ---
 

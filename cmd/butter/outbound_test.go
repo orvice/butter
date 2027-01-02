@@ -50,7 +50,7 @@ var notFollowed = map[string][]string{
 		"TelegramChannelStatus.webhook_url", "WorkStationAccount.instance_url", "WorkStationConnection.instance_url", "WorkStationConnection.web_base_url", "WorkStationItem.url",
 	},
 	"the administrator's": {
-		"GitHost.api_base_url", "GitHost.web_base_url", "LinearSettings.public_base_url", "PlaneProviderProfile.api_base_url",
+		"GitHost.api_base_url", "GitHost.web_base_url", "LinearSettings.public_base_url", "LoginProvider.redirect_url", "PlaneProviderProfile.api_base_url",
 		"PlaneProviderProfile.oauth_base_url", "PlaneProviderProfile.web_base_url", "PlaneSettings.public_base_url",
 		"TelegramSettings.webhook_base_url", "WorkStationHost.api_base_url", "WorkStationHost.web_base_url",
 	},

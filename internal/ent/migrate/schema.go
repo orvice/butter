@@ -637,6 +637,20 @@ var (
 			},
 		},
 	}
+	// LoginProvidersColumns holds the columns for the "login_providers" table.
+	LoginProvidersColumns = []*schema.Column{
+		{Name: "name", Type: field.TypeString, Collation: "C"},
+		{Name: "spec", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "json"}},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "client_secret", Type: field.TypeString, Default: ""},
+		{Name: "client_secret_key_id", Type: field.TypeString, Default: ""},
+	}
+	// LoginProvidersTable holds the schema information for the "login_providers" table.
+	LoginProvidersTable = &schema.Table{
+		Name:       "login_providers",
+		Columns:    LoginProvidersColumns,
+		PrimaryKey: []*schema.Column{LoginProvidersColumns[0]},
+	}
 	// McpGatewayCallsColumns holds the columns for the "mcp_gateway_calls" table.
 	McpGatewayCallsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Collation: "C"},
@@ -1671,6 +1685,7 @@ var (
 		LinearAppsTable,
 		LinearInstallationsTable,
 		LinearProcessingRecordsTable,
+		LoginProvidersTable,
 		McpGatewayCallsTable,
 		McpGatewayKeysTable,
 		McpOauthConnectionsTable,
@@ -1774,6 +1789,9 @@ func init() {
 	}
 	LinearProcessingRecordsTable.Annotation = &entsql.Annotation{
 		Table: "linear_processing_records",
+	}
+	LoginProvidersTable.Annotation = &entsql.Annotation{
+		Table: "login_providers",
 	}
 	McpGatewayCallsTable.Annotation = &entsql.Annotation{
 		Table: "mcp_gateway_calls",

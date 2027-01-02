@@ -24,6 +24,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/application"
 	"go.orx.me/apps/butter/internal/auth/provider"
+	"go.orx.me/apps/butter/internal/auth/signin"
 	"go.orx.me/apps/butter/internal/config"
 	httpHandler "go.orx.me/apps/butter/internal/handler/http"
 	_ "go.orx.me/apps/butter/internal/netguard/allowloopback" // the servers of the fixture
@@ -265,11 +266,10 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	}
 	modelProviderSvc := application.NewModelProviderServiceServer(agentRepo)
 	modelProviderSvc.SetTelegramGuard(application.NewTelegramReferenceGuard(telegramRepo))
-	authSvc := application.NewAuthServiceServer(authRepo, time.Hour)
-	authSvc.SetWorkspaceRepo(wsRepo)
 	providers := provider.NewRegistry()
 	providers.Register(fakeProvider{})
-	authSvc.SetProviderRegistry(providers)
+	authSvc := application.NewAuthServiceServer(authRepo, &signin.Static{TTL: time.Hour, Registry: providers})
+	authSvc.SetWorkspaceRepo(wsRepo)
 	authSvc.SetOAuthStateRepo(oauthstatememory.New())
 	authSvc.SetOAuthHandoffRepo(oauthhandoffmemory.New())
 	authSvc.SetNativeReturnURIs([]string{nativeReturnURI})

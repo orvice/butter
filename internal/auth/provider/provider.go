@@ -7,6 +7,8 @@ package provider
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 )
 
 // ErrUnknownProvider is returned by Registry.Get when no provider is
@@ -81,13 +83,11 @@ func (r *Registry) Get(name string) (Provider, error) {
 	return p, nil
 }
 
-// List returns the registered providers in a deterministic order
-// (insertion-order is not preserved; callers that need stability should sort
-// the result themselves).
+// List returns the registered providers by name.
 func (r *Registry) List() []Provider {
 	out := make([]Provider, 0, len(r.providers))
-	for _, p := range r.providers {
-		out = append(out, p)
+	for _, name := range slices.Sorted(maps.Keys(r.providers)) {
+		out = append(out, r.providers[name])
 	}
 	return out
 }

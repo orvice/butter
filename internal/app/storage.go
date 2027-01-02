@@ -18,6 +18,8 @@ import (
 	apitokenmemory "go.orx.me/apps/butter/internal/repo/apitoken/memory"
 	"go.orx.me/apps/butter/internal/repo/auth"
 	authmemory "go.orx.me/apps/butter/internal/repo/auth/memory"
+	authsettingrepo "go.orx.me/apps/butter/internal/repo/authsetting"
+	authsettingmemory "go.orx.me/apps/butter/internal/repo/authsetting/memory"
 	avatarrepo "go.orx.me/apps/butter/internal/repo/avatar"
 	avatarmemory "go.orx.me/apps/butter/internal/repo/avatar/memory"
 	barkrepo "go.orx.me/apps/butter/internal/repo/bark"
@@ -38,6 +40,8 @@ import (
 	linearsettingmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
 	linearstaterepo "go.orx.me/apps/butter/internal/repo/linearstate"
 	linearstatememory "go.orx.me/apps/butter/internal/repo/linearstate/memory"
+	loginproviderrepo "go.orx.me/apps/butter/internal/repo/loginprovider"
+	loginprovidermemory "go.orx.me/apps/butter/internal/repo/loginprovider/memory"
 	mcpgatewayrepo "go.orx.me/apps/butter/internal/repo/mcpgateway"
 	mcpgatewaymemory "go.orx.me/apps/butter/internal/repo/mcpgateway/memory"
 	mcpoauthrepo "go.orx.me/apps/butter/internal/repo/mcpoauth"
@@ -110,6 +114,8 @@ type storage struct {
 	agentOpRepo            agentoprepo.Repository
 	telegramRepo           telegramrepo.Repository
 	cryptoKeyRepo          cryptokeyrepo.Repository
+	authSettingRepo        authsettingrepo.Repository
+	loginProviderRepo      loginproviderrepo.Repository
 	telegramSettingRepo    telegramsettingrepo.Repository
 	telegramProcessingRepo telegramprocessingrepo.Repository
 	linearRepo             linearrepo.Repository
@@ -189,6 +195,8 @@ func newMemoryStorage(owner string, avatars objectstore.Store) *storage {
 	st.agentOpRepo = agentopmemory.New()
 	st.telegramRepo = telegrammemory.New()
 	st.cryptoKeyRepo = cryptokeymemory.New()
+	st.authSettingRepo = authsettingmemory.New()
+	st.loginProviderRepo = loginprovidermemory.New()
 	st.telegramSettingRepo = telegramsettingmemory.New()
 	st.telegramProcessingRepo = telegramprocessingmemory.New()
 	st.linearRepo = linearmemory.New()
