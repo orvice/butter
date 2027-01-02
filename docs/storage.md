@@ -128,6 +128,12 @@ both metadata and contents are process-local.
 The S3 credentials must be allowed to delete objects. If S3 refuses, the
 deletion fails and the file stays. The same goes for the files of skills.
 
+Each file keeps its last 20 versions; the janitor deletes the objects of older ones.
+
+A global admin can limit how many bytes a workspace stores (`docs/api.md` § Quotas). That
+counts the kept versions of agent files, the files of Skills, and session images larger
+than 16 KiB, over all buckets together. Avatars, static files and artifacts do not count.
+
 Agent mount example (the runtime Agent configuration is persisted through
 `AgentService`; the top-level YAML `agents` block is not a configuration input):
 

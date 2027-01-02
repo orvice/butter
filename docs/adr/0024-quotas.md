@@ -104,6 +104,16 @@ Chat does, because a Detached Run has its own record before it reaches the runne
 OpenAI-compatible endpoint does, because a stream cannot become a 429; automations do,
 because nobody is waiting for them: they wait up to 10 minutes for a place.
 
+**A refused message is answered and not kept.** Each protocol says it in its own way:
+`resource_exhausted` with the detail over RPC; `RUN_ERROR` with `quota_exceeded` in
+AG-UI, so that clients show it in the conversation; HTTP 429 with `insufficient_quota` in
+the OpenAI-compatible API, as client libraries repeat `rate_limit_exceeded` on their own;
+-32029 in A2A. Telegram, Linear and Plane store the reason and send it like a reply. They
+mark a message as running before they ask the runner, and a failure after that is for a
+person to look at; this one is not, since the agent did not run. This rests on one rule: a
+`*quota.ExceededError` leaves the runner only when the run never began. What a tool runs
+into goes to the model.
+
 ### Storage
 
 **What counts is what is in S3 for a workspace**: the kept versions of agent files, the
@@ -118,6 +128,12 @@ storage is full.
 **Files are exact, images are not.** A file is stored by one request, which checks under
 the lock. An image comes with a message and is stored while the agent runs, so the
 message is checked before the run, and each run at the same time can add up to 20 MiB.
+
+**Nobody holds the lock of the workspace during an upload.** What is new is uploaded
+first and deleted again if it is refused. A Skill file is overwritten under a fixed key, so
+for one that grows the refusal has to come before: a short transaction raises its recorded
+size and checks that, and the upload goes on only while the size is still there. The
+janitor corrects what a failed upload leaves too high.
 
 **An image that the model makes is dropped when the storage is full**, and the history
 says so. Otherwise messages with only text would go on filling it.
@@ -147,5 +163,11 @@ says so. Otherwise messages with only text would go on filling it.
   as Pods of the earlier version go on writing without it for a while.
 - Who changed a limit is in the log of the program (`audit=quota_limit_update`, with
   the user, the resource, and the old and the new value), not in the dashboard.
+- With a limit on storage, saves in one workspace take turns for the time of one sum.
+- Versions beyond the last 20 are deleted after the upgrade, whether there is a limit or
+  not.
+- Automations that wait for a place have no order; each asks again every few seconds.
+- The app tells the limit of a refused Chat run from the text of the error, as `RUN_ERROR`
+  has no place for a detail. A contract test pins the text.
 - Text, calls through the MCP Gateway, and runs of global admins without a workspace are
   not limited.

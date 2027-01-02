@@ -129,6 +129,9 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 
 - `20270101162103_quotas` 给 `agents` 加了 `deleted_at`，启动时和每分钟的清理任务会补上旧数据。滚动升级期间，
   旧 Pod 不检查配额，也不会填这一列，最多一分钟后补上。升级前已有的 workspace 没有创建者，不占任何人的名额。
+- `20270102004616_storage_quota` 给 `skills` 和 `skill_resources` 加了 `size_bytes`，给 `agent_file_versions` 加了 `dropped`，
+  并重建了两个索引。滚动升级期间，旧 Pod 不检查存储上限，也不写 `size_bytes`，每分钟的清理任务会补上。
+  - **升级后每个 Agent 文件只保留最近 20 个版本**，更早的由清理任务分批永久删除，和有没有设置上限无关。
 
 ### 数据保留
 
@@ -142,11 +145,15 @@ MongoDB 的实现已经删除，也没有迁移工具：Butter 不读取、也�
 | Telegram、Linear 处理记录 | 30 天 | 固定 |
 | MCP Gateway 的调用记录（`mcp_gateway_calls`） | 30 天 | 每个 MCP Server 的 `gateway_log_retention_days`，1–365 天 |
 | 已删除的 Agent | 每个 workspace 最近删除的 50 个，更早的永久删除 | 固定 |
+| Agent 文件的版本 | 每个文件最近 20 个，更早的永久删除 | 固定 |
 
 已删除的 Agent 在下一次删除时就会清掉多出来的，每分钟的清理只处理升级前积累的，每次最多 500 个。永久删除后
 只在 `purged_agent_ids` 里留下 ID，用来在重新使用这个 ID 时提示；它的操作记录（`agent_operations`）一起删除。
 
-配额的上限在 `quota_limits` 表里，`workspace_id` 为空的是全局上限，`max` 为 NULL 表示不限。
+配额的上限在 `quota_limits` 表里，`workspace_id` 为空的是全局上限，`max` 为 NULL 表示不限。存储用量没有累计值，每次
+从索引里求和：实测一个有 10 万个文件版本和 6.5 万张图片的 workspace 约 40 ms。设置了存储上限后，每次保存都要求一次和。
+
+保存第 21 个版本时，最早的版本标记为 `dropped`，它的 S3 内容和这一行由每分钟的清理任务删除。
 
 MCP Gateway 有两张表。`mcp_gateway_calls` 每次工具调用一条，脱敏后的参数最多占 4 KiB；过期时间在写入时就
 算好，修改保留天数只影响之后的记录。`mcp_gateway_keys` 保存 key 的哈希和可用范围，吊销或过期后也不会自动删除。

@@ -339,6 +339,8 @@ Automation trigger
 
 Engine 使用 automation definition/run/step-run repositories 按 workspace 写入数据库。Automation 级 policy 提供 timeout、retry、concurrency 与 output truncation 行为；step policy 可覆盖 automation policy。v1 是线性顺序执行，默认首个失败 step 会停止后续 steps。
 
+调用 Agent 的步骤每次尝试前用 `Gate.Wait` 等一个运行名额，最多 10 分钟。等待不算进 step 和 run 的 timeout，被上限拒绝也不重试。等待用的是 run 自己的 context，停机、丢失 run lease 和 REPLACE 都能立刻结束它。
+
 ### Human Input 暂停与恢复（issue #176，ADR-0003）
 
 当某个 `INVOKE_AGENT` step 调用的 Workflow Agent 暂停在 Human Input Node 时，`RunTurnSSE` 返回的 `TurnResult.Pending` 非空。Engine 不把该 run 记为成功，而是写入 `AUTOMATION_RUN_STATUS_WAITING_INPUT`，并记录 per-run session 坐标（`automation:<name>` / `automation:<workspace>` / `automation:<run-id>`）与暂停 agent 的 `agent_id`（回复时凭该 `agent_id` 定位）。按 Option A，暂停即为该 pipeline 的终点——后续 steps 不再执行。
@@ -413,6 +415,10 @@ Topic 不能共享历史；切换 Agent 不能继承另一个 Agent 的上下文
 
 完整回复在投递**之前**持久化，因此投递失败的重试是「发送已有文本」，而不是「重新
 运行 Agent」。记录、输出与分段状态 30 天 TTL 过期。
+
+工作区达到上限时是例外（ADR-0024）：runner 或准备图片的步骤在 Agent 启动之前返回
+`*quota.ExceededError`。Agent 没有运行，所以不进死信：原因当作回复持久化并发出，记录以
+`SUCCEEDED` 结束，不重跑。Linear 相同，并去掉记录里的 invocation ID。
 
 ### 统一出站
 
@@ -603,6 +609,8 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 - `AgentService`：Agent 配置 CRUD（分页）+ `InvokeAgent` / `StreamAgent`（同步兼容）/ `GetAgentInvocation` / `CancelAgentInvocation` / `ReloadAgents` / `GetAgentRuntimeStatus` / `ListAgentRuntimeStatuses` / `ListAgentInvocations`，Agent lifecycle 的 `UpdateAgentConfiguration` / `RestoreAgent` / `GetAgentOperation` / `ListAgentOperations` / `RetryAgentOperation`，以及只读 cutover 校验 RPC `VerifyAgentIDCutover`（迁移期 RPC 已退役，恒返回 `Unimplemented`）。`SubmitAgentInvocation` / `WatchAgentInvocation` 已在 #410 移除（见上文 “已移除的异步 Invocation API”）。`GetAgentInvocation` 只按 ID 查询；Get/Cancel 同时校验 Workspace 与 private Session owner（旧聊天的 `web-chat` 记录仅提交者本人可见），`CancelAgentInvocation` 把 `agui-detached` 记录交给 AG-UI Stop，其余交给 runner。interactive RPC 以 `agent_id` 为**唯一引用**（必填，未知直接 NotFound，不回退 name）；runtime-status 查询仅接受 `agent_id`（携带 legacy `names` 过滤会被拒绝）；invocation 查询以 `agent_id` 为主，仅历史记录过滤仍兼容 `agent_name` 快照。
 - `MCPServerService`：共享 MCP server CRUD + `GetMCPServerStatus`（live probing）+ `ListMCPTools` + MCP OAuth2 流程（`StartMCPServerOAuth` / `CompleteMCPServerOAuth` / `GetMCPServerOAuthStatus` / `DisconnectMCPServerOAuth`）。所有返回 MCP server 的方法都把 header 的值和 `client_secret` 换成 `***`（`hideMCPCredentials`），不分角色；`UpdateMCPServerKeepingCredentials` 保留没有重新填写的凭据。
 - `QuotaService` / `QuotaAdminService`：用量与上限（ADR-0024）。上限在 `quota_limits` 表里；检查不在服务层，而在各个存储创建记录的那个事务里：先写入，再按 workspace（或用户）加 advisory lock，然后计数，超出就回滚。被拒绝时返回 `resource_exhausted` 和 `QuotaExceeded` 详情。
+  - **运行**：runner 在轮到会话之后、写任何记录之前询问 `internal/runtime/admission` 的 `Gate`。24 小时次数从 `invocations` 统计，同时运行数在 Redis 有序集合里，名额每 10 秒续期，30 秒过期。AG-UI 和自动化自己先询问，再用 `admission.With` 把名额交给 runner：前者因为 handler 在 runner 之前就写会话和记录，后者因为要等空位。
+  - **存储**：Agent 文件、Skill 和会话图片三个存储共用一个上限，各自在事务末尾调用 `quota/postgres.CheckStorage`，上传 S3 时不持有这把锁。用户的图片由 `internal/storagequota` 在运行前检查。
 - `MCPGatewayService`：MCP Gateway 的 key 与调用日志。成员可以列出 key，其余方法需要 owner、admin 或全局管理员。
 - `RemoteAgentService`：远程 agent CRUD + `GetRemoteAgentStatus`（A2A / Daemon / OpenCode HTTP live probing）。
 - `ChannelService`：**已废弃**的 generic `AgentChannel` 兼容 API，仅保留读取、状态查看和删除；创建/更新/重启/暂停/恢复均返回 `Unimplemented`。当前 Telegram 使用 `TelegramChannelService`、`TelegramDestinationService`、`TelegramAdminService` 与 `TelegramProcessingService`。

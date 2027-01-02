@@ -632,6 +632,9 @@ workspace, so the runner enforces the same boundary.
 - An agent in another workspace, a disabled agent and a missing agent are
   indistinguishable: the card route returns `404 agent not found`, and
   `POST` returns the JSON-RPC error `-32001 agent not found`.
+- When a [limit](#quotas) of the workspace refuses the run, the answer is the
+  JSON-RPC error `-32029` with the reason in `message`. The agent did not run. Other
+  failures of a run are `-32000`.
 
 #### Get Agent Card
 
@@ -783,6 +786,21 @@ per-node signal that could produce an honest step boundary.
 Once the stream opens the status is always `200`, so a mid-run failure arrives as
 a `RUN_ERROR` event rather than an HTTP error. Validation failures happen before
 the stream and return a normal status with `{"error": "…"}`.
+
+A run that a [limit](#quotas) of the workspace refuses is answered in a stream, too,
+with exactly two events, with and without `forwardedProps.butterRun`:
+
+```
+data: {"type":"RUN_STARTED","threadId":"t-1","runId":"run-1"}
+data: {"type":"RUN_ERROR","code":"quota_exceeded","message":"limit reached: at most 5 agent runs at the same time per workspace, and 5 are in use","runId":"run-1"}
+```
+
+Nothing ran and nothing is kept: no Invocation record, no Run Log to attach to, no
+`lastRun`, and no session for a new thread. Keep the input and let the user send it
+again; the same `runId` may be used. An answer to a paused workflow is not refused by the
+limit of 24 hours, but needs a place among the runs at the same time. The result of a
+frontend tool is an ordinary run; when it is refused the call stays open, and the result
+can be sent again.
 
 #### Sessions
 
@@ -2804,6 +2822,9 @@ Endpoints:
 | `DeleteAgentFile` | `POST /api/agents.v1.AgentFileService/DeleteAgentFile` |
 | `SearchAgentFiles` | `POST /api/agents.v1.AgentFileService/SearchAgentFiles` |
 
+Each file keeps its last 20 versions. Saving one more drops the oldest for good; reading
+that one answers `not_found`.
+
 #### AgentRuntimeStatus Object
 
 | Field | Type | Description |
@@ -4130,6 +4151,11 @@ API deliberately does not make (ADR-0009). `ResendTelegramReply` is refused
 when no complete output exists, and continues from unsent segments rather than
 restarting.
 
+A message that a [limit](#quotas) keeps from running is answered in its topic with the
+reason. Its record ends as `SUCCEEDED` with that answer as `output`: the Agent did not
+run, so nothing is uncertain. The message does not run later by itself, and no Invocation
+has the record's `invocation_id`.
+
 #### Telegram webhook callback
 
 ```
@@ -4227,6 +4253,11 @@ invocation ID, and has delivered its reply; anything else is reported as
 with Telegram there is **no rerun action**: `FAILED_UNCERTAIN` means the
 Agent may have run tools (ADR-0009). `ResendLinearReply` posts a persisted
 reply and never invokes the Agent.
+
+A message that a [limit](#quotas) keeps from running is answered in its agent session
+with an `error` activity. The record ends as `SUCCEEDED` with `output_type` `error` and
+without an `invocation_id`, and the message does not run later by itself. Follow-ups that
+are refused together share one answer.
 
 #### Linear webhook
 
@@ -4666,6 +4697,14 @@ auto-generation from overwriting user-chosen names.
 ---
 
 ### AutomationService
+
+A step that invokes an agent needs a place among the workspace's
+[runs at the same time](#quotas). When all are taken it waits for up to 10 minutes, and
+the run stays `RUNNING`; if there is still none, it ends as `FAILED` and says so in
+`error`. When the runs of 24 hours are used up it fails at once. Neither is retried under
+`policy.retry`, and both are delivered according to `notify_on`. Waiting counts for no
+`policy.timeout`. `attempt_count` of a step run has only the attempts that ran.
+`RunAutomationNow` accepts the run in any case; a refusal is in the run's record.
 
 Manages workspace-scoped automation workflows and is the **only** scheduled-job
 API (the former `CronJobService` and its `CronJob` / `CronExecution` messages
@@ -5740,6 +5779,11 @@ failed requests are not automatically replayed.
 
 ### Plane reply deliveries
 
+When a [limit](#quotas) keeps prompts from running, the discussion gets a `response`
+activity with the reason. The processing records are `FAILED` with the limit in
+`failure_reason`, and the answer is delivered, recovered and retried like any other.
+Other failures of a run are not posted to the discussion.
+
 Every reply to Plane is stored before it is sent, as a delivery with a status
 of its own. `PlaneAppService` shows the deliveries of the workspace in
 `X-Workspace-ID` to its owners and admins and to global admins:
@@ -5812,19 +5856,33 @@ if (exceeded) {
 ```
 
 It holds for `CreateWorkspace`, `CreateAgent`, `RestoreAgent`, `RetryAgentOperation`,
-`CreateAutomation` and `CreateSkill`. Over the workspace MCP server, `create_automation`
-fails with the message.
+`CreateAutomation` and `CreateSkill`; for runs, `InvokeAgent`, `StreamAgent` and
+`ReplySession`; for storage, `WriteAgentFile`, `CreateSkill`, `UpdateSkill` and
+`PutSkillResource`, and a message with images. Over the workspace MCP server,
+`create_automation` fails with the message. The OpenAI-compatible API answers HTTP 429
+with `x-should-retry: false` and type and code `insufficient_quota`, also to a request
+with `stream: true`.
+
+For storage, `requested` in the detail is how many more bytes the request needs, so `used`
+can be less than `max`. What needs no more than before is never refused: a file that has
+20 versions drops the oldest when it is saved, so it can still be made smaller when the
+storage is full. Images of a user are checked before the run and stored during it, so runs
+at the same time can pass the limit together, by at most 20 MiB each. Images that a model
+or a tool makes never pass it: without room the history has a note in their place, and the
+run goes on.
 
 #### QuotaService
 
 | RPC | Who | Returns |
 |------|------|------|
 | `GetWorkspaceUsage` | Members of the workspace in `X-Workspace-ID`, and its API tokens | `usage[]`, one for every resource that is limited per workspace |
+| `GetWorkspaceStorage` | As `GetWorkspaceUsage` | `breakdown` (`agent_files`, `agent_file_versions`, `skills`, `session_images`; together they are the usage), the 20 largest `sessions` by image bytes, the 20 largest `file_spaces`, and all `skills`. Members see only sessions that they can read |
 | `GetMyUsage` | Any signed-in user, without a workspace; `permission_denied` for tokens | `usage[]` for what is limited per user. Global admins see `unlimited` |
 
 `QuotaUsage` has the `limit` that holds, its `source` (`QUOTA_LIMIT_SOURCE_GLOBAL`, or
 `QUOTA_LIMIT_SOURCE_WORKSPACE` for one of the workspace's own) and `used`, which can be
-more than the limit:
+more than the limit. `used_unknown` says that it cannot be found out at the moment, which
+happens to the runs at the same time while Redis is out of reach:
 
 ```json
 {"usage": [{"limit": {"resource": "QUOTA_RESOURCE_AGENTS", "max": "50"}, "source": "QUOTA_LIMIT_SOURCE_GLOBAL", "used": "12"}]}

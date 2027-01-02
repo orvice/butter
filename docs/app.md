@@ -8,7 +8,11 @@ Butter 是基于 Butterfly 框架的 Agent 服务，核心使命是把多种入�
 
 - **Workspace 实体**：所有 Agent / Channel / MCP Server / Remote Agent / Model Provider / Notify Group / Agent File / Automation / API Token / Invocation / Automation Run / Workspace Memory Config 必须归属一个 workspace。`WorkspaceService` 暴露 workspace 与成员（`owner` / `admin` / `member`）的 CRUD。删除 workspace 会立即删掉其中的全部数据（包括 S3 里的内容）和凭证，无法恢复；只有 owner 和全局管理员可以删除，Dashboard 要求输入名称确认。mem0 里的记忆、Git 仓库里的内容等外部数据不受影响。
 - **加入 workspace**：任何登录用户都可以创建 workspace，API Token 不行（没有 workspace 时的引导页，或侧边栏切换菜单里的 New workspace），创建者为 `owner`。`owner` 按准确的用户名添加成员，对方的用户名显示在其 Profile 页；用户列表仍只对全局管理员开放。
-- **配额**（ADR-0024）：全局管理员可以限制每个用户创建的 workspace 数，以及每个 workspace 的 Agent、自动化和 Skill 数；默认都不限。分全局上限和单个 workspace 的上限，后者优先，改了马上生效。达到上限后只是不能新建（恢复已删除的 Agent 也算新建），已有内容不受影响。workspace 算在创建者头上，删除后还占名额 24 小时；别的 owner 把创建者移出或降级后不再占他的名额，自己退出或降级则仍占；全局管理员不受这一项限制。目前只有接口（`QuotaService`、`QuotaAdminService`），Dashboard 页面见 BUTTER-37。
+- **配额**（ADR-0024）：全局管理员可以限制每个用户创建的 workspace 数，以及每个 workspace 的 Agent、自动化和 Skill 数、同时运行数、24 小时内的运行次数和存储空间；默认都不限。分全局上限和单个 workspace 的上限，后者优先，改了马上生效。达到上限后只拒绝新的操作（恢复已删除的 Agent 也算新建），已有内容不受影响，正在运行的不会中断。workspace 算在创建者头上，删除后还占名额 24 小时；别的 owner 把创建者移出或降级后不再占他的名额，自己退出或降级则仍占；全局管理员不受这一项限制。
+  - **运行**：每条消息、每次回答暂停的流程、自动化步骤的每次尝试各算一次运行。次数用完后仍可以回答已经暂停的流程。同一个会话里排队的消息只占一个名额。Redis 连不上时不限制。
+  - **各入口**：Chat 在对话里说明原因并可以恢复输入；Telegram、Linear 和 Plane 在原对话里回复原因，消息不会排队也不会自动重跑；自动化在并发满时最多等 10 分钟，再记为失败。
+  - **存储空间**：计入 Agent 文件保留的版本（每个文件最近 20 个，更早的自动删除）、Skill 的文件和会话里超过 16 KiB 的图片，不计文字和头像。满了以后不能再保存文件和发送图片；模型和工具新生成的图片不再保存，历史里改为一句说明，对话照常进行。
+  - **Dashboard**：Manage → Usage（所有成员）看每一项的已用量、上限和存储明细，并可以在这里删除 Skill；Manage → Administration → Quotas（全局管理员）改全局上限和单个 workspace 的上限，调低前会列出已经超过的 workspace。手机 App 没有这两页，但被拒绝时会说明哪一项满了。
 - **请求级别 workspace 选择**：客户端通过 `X-Workspace-ID` HTTP 头选择活跃 workspace；`AuthMiddleware` 校验该用户是 workspace 成员（全局 `admin` 角色旁路）。workspace-scoped RPC 缺失 header 时返回 `failed_precondition`；`AuthService` / `WorkspaceService` / `DashboardService` 不需要该 header，`DaemonService` 的配置、credential 签发、在线 daemon / task 查询需要 workspace，daemon 原生 gRPC `Connect` 由 daemon credential 自带 workspace。`SessionService.ReplySession` 建议带 header 以便 runner 在正确 workspace 解析 agent。
 - **登录返回 workspace 列表**：`AuthService.Login` 在响应中带 `workspaces`，dashboard 登录后弹 workspace 选择器，把选中的 workspace 写入后续请求头。
 - **API token 自带 workspace**：`CreateAPIToken` 时记录创建上下文的 workspace；用 API token 鉴权时直接绑定到 token 的 workspace，忽略 header。
