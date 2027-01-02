@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/client_context.dart';
 import '../../core/config_resource_controller.dart';
 import '../../core/config_widgets.dart';
+import '../../core/format_bytes.dart';
 import '../../core/management_page.dart';
 import '../../gen/agents/v1/agent_file.pb.dart';
 import 'file_controller.dart';

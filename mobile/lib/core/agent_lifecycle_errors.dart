@@ -1,9 +1,12 @@
 import 'package:connectrpc/connect.dart';
 
 import '../gen/agents/v1/agent_operation.pbenum.dart';
+import 'quota_errors.dart';
 
 /// Safe explanations for Agent lifecycle and Git content RPC failures.
 String? describeAgentLifecycleFailure(Object failure) {
+  final quota = describeQuotaFailure(failure);
+  if (quota != null) return quota;
   if (failure is! ConnectException) return null;
   if (failure.code == Code.aborted) {
     return 'This Agent changed since it was read. Reload and compare before saving; nothing is automatically retried.';

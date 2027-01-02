@@ -217,6 +217,11 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	}
 	wsRepo := workspacememory.New()
 	agentRepo := configmemory.New()
+	limits, err := quotaLimits(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	agentRepo.SetLimits(limits)
 	for _, w := range fixtureWorkspaces {
 		if _, err := wsRepo.CreateWorkspace(ctx, &agentsv1.Workspace{Id: w.ID, Name: w.ID, Slug: w.ID}); err != nil {
 			return nil, nil, err
@@ -391,7 +396,7 @@ func newFixture(ctx context.Context) (http.Handler, *daemonFixture, error) {
 	}
 	agentSvc.SetRuntime(rt)
 	agentSvc.SetRunnerService(boxRunner)
-	if err := registerAutomationFixture(ctx, r, opts, agentRepo, boxRunner, chatSessions, telegramRepo); err != nil {
+	if err := registerAutomationFixture(ctx, r, opts, agentRepo, boxRunner, chatSessions, telegramRepo, limits); err != nil {
 		return nil, nil, err
 	}
 	if err := registerTelegramFixture(ctx, r, opts, wsRepo, agentRepo, telegramRepo); err != nil {

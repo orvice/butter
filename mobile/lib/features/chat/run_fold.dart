@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../core/quota_errors.dart';
 import '../../core/state_patch.dart';
 import '../a2ui/protocol.dart';
 import 'chat_model.dart';
@@ -154,11 +155,16 @@ class RunFold {
       case 'RUN_FINISHED':
         _outcome = _finished(event['outcome']);
       case 'RUN_ERROR':
-        final message = event['message'];
-        _outcome = RunOutcome(
-          event['code'] == 'stopped' ? RunEnd.stopped : RunEnd.error,
-          message: message is String ? _bounded(message) : null,
-        );
+        final raw = event['message'];
+        final message = raw is String ? _bounded(raw) : null;
+        _outcome = switch (event['code']) {
+          'stopped' => RunOutcome(RunEnd.stopped, message: message),
+          quotaExceededCode => RunOutcome(
+            RunEnd.refused,
+            message: describeQuotaText(message),
+          ),
+          _ => RunOutcome(RunEnd.error, message: message),
+        };
     }
   }
 

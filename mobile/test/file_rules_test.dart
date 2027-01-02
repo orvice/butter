@@ -1,3 +1,4 @@
+import 'package:butter_mobile/core/format_bytes.dart';
 import 'package:butter_mobile/features/files/file_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,5 +57,6 @@ void main() {
     expect(formatBytes(12), '12 B');
     expect(formatBytes(2048), '2.0 KiB');
     expect(formatBytes(3 * 1024 * 1024), '3.0 MiB');
+    expect(formatBytes(3 * 1024 * 1024 * 1024), '3.0 GiB');
   });
 }

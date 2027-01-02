@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/agui_api.dart';
 import '../../core/butter_api.dart';
 import '../../core/chat_errors.dart';
+import '../../core/quota_errors.dart';
 import '../../core/sse.dart';
 import '../../gen/agents/v1/agent.pb.dart';
 import '../../gen/agents/v1/agent_service.pb.dart';
@@ -40,6 +41,10 @@ enum NoticeKind {
   /// The run failed; the server said why.
   failed,
 
+  /// A limit of the server refused the run before it began, and nothing of it
+  /// is kept.
+  refused,
+
   /// A person (or the server) stopped the run. Not a failure.
   stopped,
 
@@ -59,6 +64,13 @@ enum NoticeKind {
   /// Another run holds the thread right now.
   running,
 }
+
+/// After these the sent turn can go back to the composer.
+const restorableNotices = {
+  NoticeKind.failed,
+  NoticeKind.refused,
+  NoticeKind.stopped,
+};
 
 @immutable
 final class ChatNotice {
@@ -84,7 +96,9 @@ class ChatController extends ChangeNotifier {
     this.pageSize = 50,
   }) : _api = api,
        _agui = agui,
-       _newId = newId;
+       _newId = newId {
+    surfaces.setSubmitter(_submitForm);
+  }
 
   final ButterApi _api;
   final AguiApi _agui;
@@ -395,9 +409,7 @@ class ChatController extends ChangeNotifier {
     stopError = null;
     _stopping = false;
     _effects.bind();
-    surfaces
-      ..setSubmitter(null)
-      ..clear();
+    surfaces.clear();
   }
 
   /// Opens a draft thread on [agent]. Nothing is sent, and no thread exists on
@@ -494,7 +506,6 @@ class ChatController extends ChangeNotifier {
   }
 
   void _restoreSurfaces(ThreadHistory history, UiSnapshot? snapshot) {
-    surfaces.setSubmitter(_canSubmitForms ? _submitForm : null);
     if (snapshot == null) return;
     final placed = history.surfaces
         .where((p) => p.messageId != null && p.messageId!.isNotEmpty)
@@ -502,21 +513,13 @@ class ChatController extends ChangeNotifier {
     surfaces.restore(snapshot, placed);
   }
 
-  bool get _canSubmitForms =>
-      _threadId != null &&
-      agent != null &&
-      phase == ChatPhase.idle &&
-      !opening &&
-      !_polling &&
-      notice?.kind != NoticeKind.running;
-
   Future<void> _submitForm(
     SurfaceEntry entry,
     Map<String, String> values,
   ) async {
     final form = entry.form;
     final thread = _threadId, agentId = _agentId;
-    if (form == null || thread == null || agentId == null) {
+    if (form == null || thread == null || agentId == null || !canSend) {
       throw FormSubmitError('Submitting is not available right now.');
     }
     final runId = _newId();
@@ -562,19 +565,19 @@ class ChatController extends ChangeNotifier {
     phase = ChatPhase.streaming;
     _runStream = opened;
     _bindRunEffects();
-    final ended = await _streamRun(
-      conv,
-      opened,
-      runId,
-      RunFold(_effects),
-      fromPost: true,
-    );
+    final fold = RunFold(_effects);
+    final ended = await _streamRun(conv, opened, runId, fold, fromPost: true);
     if (conv != _conv || _disposed) return;
+    if (fold.outcome case RunOutcome(end: RunEnd.refused, :final message?)) {
+      // The question is still open, so the form keeps the answer and says why.
+      notice = null;
+      _emit();
+      throw FormSubmitError(message);
+    }
     if (!ended) await _pollRunEnded(conv, partial: liveReply);
   }
 
   void _bindRunEffects() {
-    surfaces.setSubmitter(_canSubmitForms ? _submitForm : null);
     _effects.bind(
       onState: (state) {
         sharedState = state;
@@ -591,6 +594,7 @@ class ChatController extends ChangeNotifier {
   FormSubmitError _formErrorFromHttp(AguiHttpError failure) {
     final code = failure.code;
     final message =
+        describeQuotaFailure(failure) ??
         failure.message ??
         switch (code) {
           'form_answered' => 'This form was already submitted.',
@@ -909,6 +913,8 @@ class ChatController extends ChangeNotifier {
       if (ending != null) {
         notice = ending;
         _restorable = _restorableForOutcome(ending, fold);
+        // The server kept no turn of a refused run.
+        if (ending.kind == NoticeKind.refused) _messages.remove(_sentTurn);
       }
       _sentTurn = null;
       if (!completer.isCompleted) completer.complete(ended);
@@ -973,9 +979,7 @@ class ChatController extends ChangeNotifier {
 
   RestorableTurn? _restorableForOutcome(ChatNotice? ending, RunFold fold) {
     if (ending == null) return null;
-    if (ending.kind != NoticeKind.failed && ending.kind != NoticeKind.stopped) {
-      return null;
-    }
+    if (!restorableNotices.contains(ending.kind)) return null;
     return _sentTurn == null ? null : restorableFromUserTurn(_sentTurn!);
   }
 
@@ -1087,6 +1091,7 @@ class ChatController extends ChangeNotifier {
           ? 'The run failed.'
           : _bound(outcome.message!),
     ),
+    RunEnd.refused => ChatNotice(NoticeKind.refused, outcome.message!),
     RunEnd.stopped => const ChatNotice(
       NoticeKind.stopped,
       'The run was stopped.',
