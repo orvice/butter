@@ -62,8 +62,14 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 				WorkspaceID: w, ID: fmt.Sprintf("%s-conn-%d", w, c), Version: 1, Paused: r.IntN(8) == 0,
 				Credential: ws.Credential{Ciphertext: pick(r, "sealed", "sealed", "sealed", "sealed", "")}, Scopes: []ws.Scope{},
 			}
+			if c == 0 { // else chance can hide all of a workspace, and no query of it matches
+				record.Paused, record.Credential.Ciphertext = false, "sealed"
+			}
 			for n := range 4 {
 				scope := ws.Scope{ID: fmt.Sprint("scope-", n), Snapshot: pick(r, "current", "current", "current", ""), Hidden: r.IntN(8) == 0}
+				if c == 0 && n == 0 {
+					scope.Snapshot, scope.Hidden = "current", false
+				}
 				record.Scopes = append(record.Scopes, scope)
 				for _, token := range []string{"current", "superseded"} {
 					for item := range 30 {
@@ -100,13 +106,30 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 		must(t, repo.Stage(ctx, observations[w]))
 	}
 
+	// Most combinations of random filters match nothing, and two empty lists
+	// compare equal whatever a store does. So every other query is aimed: it
+	// leaves out each filter with which nothing would match any more, after a few
+	// other values for it.
+	const queries = 400
 	nonempty := 0
-	for range 400 {
-		w := pick(r, workspaces...)
+	for n := range queries {
+		w, aimed := pick(r, workspaces...), n%2 == 0
 		q := ws.Query{Now: now}
 		maybe := func(set func()) {
-			if r.IntN(4) == 0 {
+			if r.IntN(4) > 0 {
+				return
+			}
+			if !aimed {
 				set()
+				return
+			}
+			before := q
+			for range 5 {
+				set()
+				if len(ws.Project(records[w], slices.Clone(observations[w]), q)) > 0 {
+					return
+				}
+				q = before
 			}
 		}
 		maybe(func() { q.ConnectionID = records[w][r.IntN(5)].ID })
@@ -183,8 +206,8 @@ func RunReferenceQueries(t *testing.T, repo ws.Repository) {
 			}
 		}
 	}
-	if nonempty < 100 {
-		t.Errorf("only %d of 400 queries matched anything", nonempty)
+	if nonempty < queries/2 {
+		t.Errorf("only %d of %d queries matched anything", nonempty, queries)
 	}
 	if _, err := repo.Facets(ctx, "A", ws.Query{Now: now}, "secret", "", "", 1); err == nil {
 		t.Error("an unknown dimension was accepted")
