@@ -202,7 +202,8 @@ var tenantRPCs = map[string]string{
 	"PlaneAppService/RetryPlaneDelivery":         `{"key":"$plane_delivery","owner":"bot"}`,
 	"PlaneAppService/UpdatePlaneApp":             `{"app":{"id":"$plane","display_name":"$mark","agent_id":"$agent","workspace_id":"$workspace","revision":"1"}}`,
 
-	"QuotaService/GetWorkspaceUsage": `{}`,
+	"QuotaService/GetWorkspaceStorage": `{}`,
+	"QuotaService/GetWorkspaceUsage":   `{}`,
 
 	"RemoteAgentService/CreateRemoteAgent":    `{"remote_agent":{"id":"$remote","name":"$mark","protocol":"REMOTE_AGENT_PROTOCOL_A2A","url":"$nowhere","workspace_id":"$workspace"}}`,
 	"RemoteAgentService/DeleteRemoteAgent":    `{"id":"$remote"}`,
@@ -624,6 +625,11 @@ func (p *party) furnish(t *testing.T, admin *server, db *sql.DB) {
 	if got := p.send(t, http.MethodPost, p.expand(t, chat.path), p.expand(t, chat.body), "application/json"); !strings.Contains(got, "RUN_FINISHED") {
 		t.Fatalf("the chat did not finish: %s", got)
 	}
+	image := strings.Repeat("a", 40<<10)
+	if got := p.send(t, http.MethodPost, p.expand(t, chat.path), `{"threadId":"image-of-alice","runId":"r","tools":[],"context":[],"state":{},"forwardedProps":{},"messages":[{"id":"1","role":"user","content":[{"type":"text","text":"hi"},{"type":"image","source":{"type":"data","mimeType":"image/png","value":"`+image+`"}}]}]}`, "application/json"); !strings.Contains(got, "RUN_FINISHED") {
+		t.Fatalf("the chat with an image did not finish: %s", got)
+	}
+	p.ids["image thread"] = "image-of-alice"
 	p.ids["memory"] = "memory-of-alice"
 	create("WorkspaceMemoryConfigService/PutWorkspaceMemoryConfig")
 	p.ids["linear"] = at(t, create("LinearAppService/CreateLinearApp"), "app", "id")

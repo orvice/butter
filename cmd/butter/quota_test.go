@@ -86,11 +86,71 @@ func TestQuotasAcrossProcesses(t *testing.T) {
 	var got []string
 	for _, name := range []string{"QuotaService/GetMyUsage", "QuotaService/GetWorkspaceUsage"} {
 		for _, usage := range elsewhere.must(t, name, `{}`)["usage"].([]any) {
+			if _, ok := create[strings.TrimPrefix(at(t, usage, "limit", "resource"), "QUOTA_RESOURCE_")]; !ok {
+				continue
+			}
 			got = append(got, at(t, usage, "limit", "resource")+" "+at(t, usage, "used"))
 		}
 	}
 	want := []string{"QUOTA_RESOURCE_WORKSPACES_PER_USER 8", "QUOTA_RESOURCE_AGENTS 5", "QUOTA_RESOURCE_AUTOMATIONS 6", "QUOTA_RESOURCE_SKILLS 7"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the usage is %q, want %q", got, want)
+	}
+}
+
+// The limit on storage holds for saves through two processes at the same time, and
+// what is refused leaves nothing in S3.
+func TestStorageQuotaAcrossProcesses(t *testing.T) {
+	objects := s3fake.New(t)
+	cfg := configure(t, objects.URL(), nil)
+	first, second := launch(t, cfg), launch(t, cfg)
+	first.ready(t)
+	second.ready(t)
+	first.login(t)
+	user := newParty(t, first, "ann")
+	elsewhere := user.as(user.token, user.workspace)
+	elsewhere.url = second.url
+	servers := []*server{&user.server, elsewhere}
+	first.must(t, "QuotaAdminService/UpdateQuotaLimits", `{"limits":[{"resource":"QUOTA_RESOURCE_STORAGE_BYTES","max":1050}]}`)
+	user.must(t, "AgentFileService/CreateAgentFileSpace", `{"space":{"id":"docs","name":"Docs"}}`)
+
+	write := func(s *server, path string, size int) string {
+		return s.rpc(t, "AgentFileService/WriteAgentFile", fmt.Sprintf(`{"space_id":"docs","path":%q,"content":%q}`, path, strings.Repeat("x", size)))
+	}
+	answers := make(chan string)
+	for i := range 20 {
+		go func() { answers <- write(servers[i%2], fmt.Sprint(i), 100) }()
+	}
+	got := map[string]int{}
+	for range 20 {
+		answer := <-answers
+		got[answer[:3]]++
+		if strings.HasPrefix(answer, "429 ") && (!strings.Contains(answer, "agents.v1.QuotaExceeded") || !strings.Contains(answer, "1000 bytes are in use")) {
+			t.Errorf("an answer: %.300s", answer)
+		}
+	}
+	if got["200"] != 10 || got["429"] != 10 {
+		t.Errorf("there are the answers %v, want 10 of each", got)
+	}
+	if keys := objects.Keys("bucket", ""); len(keys) != 10 {
+		t.Errorf("there are %d objects in S3, want 10", len(keys))
+	}
+	storage := elsewhere.must(t, "QuotaService/GetWorkspaceStorage", `{}`)
+	if got := at(t, storage, "breakdown", "agent_files"); got != "1000" {
+		t.Errorf("the files have %s bytes", got)
+	}
+	user.must(t, "AgentFileService/DeleteAgentFileSpace", `{"id":"docs"}`)
+	user.must(t, "AgentFileService/CreateAgentFileSpace", `{"space":{"id":"docs","name":"Docs"}}`)
+	if got := write(elsewhere, "again", 1050); !strings.HasPrefix(got, "200 ") {
+		t.Errorf("after the deletion: %.300s", got)
+	}
+	used := ""
+	for _, usage := range elsewhere.must(t, "QuotaService/GetWorkspaceUsage", `{}`)["usage"].([]any) {
+		if at(t, usage, "limit", "resource") == "QUOTA_RESOURCE_STORAGE_BYTES" {
+			used = at(t, usage, "used")
+		}
+	}
+	if used != "1050" {
+		t.Errorf("%q bytes are in use", used)
 	}
 }
