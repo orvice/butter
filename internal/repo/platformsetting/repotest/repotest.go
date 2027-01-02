@@ -1,5 +1,5 @@
 // Package repotest is a conformance suite for the stores of platform settings:
-// telegramsetting, linearsetting, planesetting and authsetting.
+// telegramsetting, linearsetting, planesetting, authsetting and deploymentsetting.
 package repotest
 
 import (

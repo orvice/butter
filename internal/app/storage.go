@@ -28,6 +28,8 @@ import (
 	butterboxmemory "go.orx.me/apps/butter/internal/repo/butterbox/memory"
 	cryptokeyrepo "go.orx.me/apps/butter/internal/repo/cryptokey"
 	cryptokeymemory "go.orx.me/apps/butter/internal/repo/cryptokey/memory"
+	deploymentsettingrepo "go.orx.me/apps/butter/internal/repo/deploymentsetting"
+	deploymentsettingmemory "go.orx.me/apps/butter/internal/repo/deploymentsetting/memory"
 	githostrepo "go.orx.me/apps/butter/internal/repo/githost"
 	githostmemory "go.orx.me/apps/butter/internal/repo/githost/memory"
 	"go.orx.me/apps/butter/internal/repo/invocation"
@@ -115,6 +117,7 @@ type storage struct {
 	telegramRepo           telegramrepo.Repository
 	cryptoKeyRepo          cryptokeyrepo.Repository
 	authSettingRepo        authsettingrepo.Repository
+	deploymentSettingRepo  deploymentsettingrepo.Repository
 	loginProviderRepo      loginproviderrepo.Repository
 	telegramSettingRepo    telegramsettingrepo.Repository
 	telegramProcessingRepo telegramprocessingrepo.Repository
@@ -196,6 +199,7 @@ func newMemoryStorage(owner string, avatars objectstore.Store) *storage {
 	st.telegramRepo = telegrammemory.New()
 	st.cryptoKeyRepo = cryptokeymemory.New()
 	st.authSettingRepo = authsettingmemory.New()
+	st.deploymentSettingRepo = deploymentsettingmemory.New()
 	st.loginProviderRepo = loginprovidermemory.New()
 	st.telegramSettingRepo = telegramsettingmemory.New()
 	st.telegramProcessingRepo = telegramprocessingmemory.New()

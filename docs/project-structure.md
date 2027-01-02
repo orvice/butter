@@ -198,6 +198,7 @@ butter/
 │   │   │   └── repository.go
 │   │   ├── telegram/            # Telegram Channels + Destinations, credential seam
 │   │   ├── telegramprocessing/  # Telegram processing records (ADR-0009)
+│   │   ├── deploymentsetting/   # public and dashboard base URL of the deployment
 │   │   ├── telegramsetting/     # platform Telegram settings (Webhook base URL)
 │   │   ├── workspace/           # workspaces + workspace_members
 │   │   │   ├── memory/

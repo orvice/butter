@@ -629,6 +629,7 @@ RPC 服务位于 `internal/application`，挂载在 `/api`，使用 ConnectRPC�
 - `WorkspaceService`：workspace 与成员 CRUD（无需 `X-Workspace-ID`）。
 - `AuthService`：登录、OAuth 登录（原生 App 走 PKCE 绑定的一次性 handoff，`RedeemOAuthHandoff` 才签发会话，见 `docs/api.md` “Native App sign-in”；`internal/repo/oauthhandoff` 存哈希后的 handoff，2 分钟 TTL、单次消费）、当前用户、用户管理、资料更新与 `ChangePassword`。
 - `AuthAdminService`（全局管理员，无需 `X-Workspace-ID`）：登录设置（[ADR-0025](adr/0025-platform-settings-before-the-configuration-file.md)）。`internal/auth/signin` 的 `Settings` 把数据库里的设置和 YAML 的 `auth` 合在一起，`AuthService` 每次登录都通过它查询，不缓存，所以修改在所有 Pod 上从下一次登录起生效。数据库不可用时拒绝注册，不退回 YAML。
+- `DeploymentAdminService`（全局管理员，无需 `X-Workspace-ID`）：公网地址和 Dashboard 地址（ADR-0025）。`internal/publicurl` 的 `URLs` 按“平台单独的设置 → 统一设置 → YAML”的顺序给出每个用途的地址；Telegram 的 webhook 对账、Linear / Plane 的 App 与安装流程、MCP OAuth、仓库 webhook 都通过它的 `Lookup` 在使用时查询，不缓存。
 - `GitHostService` / `WorkspaceRepoBindingService`：Git endpoint allowlist、workspace repository binding、Agent Content onboarding/sync/publish/commit/rollback 和安全 detach。
 
 除 `/ping`、OPTIONS 预检、MCP OAuth 回调、Telegram webhook、MCP Gateway、daemon connector 方法以及 `AuthService.Login` / `ListOAuthProviders` / `BeginOAuthFlow` / `CompleteOAuthFlow` / `RedeemOAuthHandoff` 之外，所有 HTTP/RPC 请求经过 `AuthMiddleware`。Telegram webhook、MCP Gateway 和 daemon connector 会在各自 handler 内执行专用鉴权。`AuthMiddleware` 的步骤：

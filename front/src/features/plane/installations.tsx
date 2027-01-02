@@ -118,8 +118,8 @@ export function PlaneInstallationsCard({
           </p>
         ) : !canInstall ? (
           <p className='text-muted-foreground'>
-            Save the client secret and configure the Plane public base URL
-            before installing.
+            Save the client secret before installing. A platform administrator
+            has to set the public base URL.
           </p>
         ) : null}
         {isLoading ? (

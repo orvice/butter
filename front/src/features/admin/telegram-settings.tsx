@@ -51,9 +51,10 @@ export function TelegramWebhookBaseUrlCard() {
                 onChange={(e) => setBaseUrl(e.target.value)}
               />
               <p className='text-xs text-muted-foreground'>
-                Must be HTTPS with no path — Telegram only delivers over TLS, and each
-                channel's callback path is derived from its immutable ID. Leave empty
-                to stop registering webhooks.
+                Must be HTTPS with no path: Telegram only delivers over TLS, and
+                each channel's callback path is derived from its immutable ID.
+                Leave empty to use the public base URL. To stop the webhook of a
+                bot, turn off inbound on its channel.
               </p>
             </div>
             <div className='flex justify-end'>

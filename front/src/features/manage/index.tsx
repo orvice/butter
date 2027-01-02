@@ -282,7 +282,7 @@ const ADMIN_ITEMS: ManageItem[] = [
   {
     title: 'Public endpoints',
     description:
-      'Set the public base URL Telegram, Linear and Plane deliver callbacks to.',
+      'Set the address where Telegram, Linear, Plane, Git hosts and MCP sign-ins reach Butter.',
     to: '/admin/endpoints',
     icon: Globe,
   },

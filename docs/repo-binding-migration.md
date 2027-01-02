@@ -75,8 +75,9 @@ construction, and Active Revision publication all succeed.
 Optional. Without it, a push is synced at the next reconciliation (every 5
 minutes by default); with it, at once.
 
-1. A platform administrator sets `git.webhook_base_url` to the address at which
-   the Git host reaches Butter.
+1. A platform administrator sets the public base URL, at which the Git host
+   reaches Butter, under **Manage → Administration → Public endpoints**, or
+   `git.webhook_base_url` in the configuration file.
 2. A workspace owner or admin opens **Repository Binding** in the dashboard and
    chooses **Generate secret** on the Webhook card (`ConfigureWebhookSecret`).
    The dialog shows the address and the secret, and the secret only this once.

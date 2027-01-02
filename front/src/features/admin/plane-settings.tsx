@@ -58,11 +58,11 @@ export function PlaneSettingsCard() {
               <p className='text-xs text-muted-foreground'>
                 HTTPS with no path (plain HTTP only for localhost). Future
                 callback and webhook URLs derive from it and the App's immutable
-                ID.
+                ID. Leave empty to use the public base URL.
               </p>
             </div>
             {profile && (
-              <div className='flex items-center gap-2 text-sm'>
+              <div className='flex flex-wrap items-center gap-2 text-sm'>
                 <span className='text-muted-foreground'>Provider profile</span>
                 <Badge variant='outline' className='font-mono'>
                   {profile.name}

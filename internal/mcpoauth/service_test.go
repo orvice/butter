@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"go.orx.me/apps/butter/internal/publicurl"
 	repo "go.orx.me/apps/butter/internal/repo/mcpoauth"
 	"go.orx.me/apps/butter/internal/repo/mcpoauth/memory"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
@@ -45,8 +46,9 @@ func TestServiceStartAndCompleteStoresEncryptedConnection(t *testing.T) {
 
 	store := memory.New()
 	svc := NewService(store, NewMemoryFlowStore(), func() Config {
-		return Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: testKey}
+		return Config{EncryptionKey: testKey}
 	})
+	svc.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
 	srv := oauthServer("srv", authServer.URL+"/authorize", authServer.URL+"/token")
 	start, err := svc.Start(context.Background(), "ws-a", "user-a", srv, "http://dashboard.local/mcp-servers")
 	if err != nil {
@@ -98,8 +100,9 @@ func TestServiceRejectsInvalidStateAndCrossWorkspace(t *testing.T) {
 
 	store := memory.New()
 	svc := NewService(store, NewMemoryFlowStore(), func() Config {
-		return Config{CallbackBaseURL: "http://127.0.0.1:8080", EncryptionKey: testKey}
+		return Config{EncryptionKey: testKey}
 	})
+	svc.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
 	srv := oauthServer("srv", authServer.URL+"/authorize", authServer.URL)
 	start, err := svc.Start(context.Background(), "ws-a", "user-a", srv, "")
 	if err != nil {
@@ -130,8 +133,9 @@ func TestServiceMissingEncryptionKey(t *testing.T) {
 
 	store := memory.New()
 	svc := NewService(store, NewMemoryFlowStore(), func() Config {
-		return Config{CallbackBaseURL: "http://127.0.0.1:8080"}
+		return Config{}
 	})
+	svc.SetBaseURLs(publicurl.Fixed("http://127.0.0.1:8080"), publicurl.Fixed(""))
 	srv := oauthServer("srv", authServer.URL+"/authorize", authServer.URL)
 	if _, err := svc.Start(context.Background(), "ws-a", "user-a", srv, ""); err == nil {
 		t.Fatalf("expected missing encryption key error")
@@ -139,7 +143,6 @@ func TestServiceMissingEncryptionKey(t *testing.T) {
 }
 
 func TestSanitizeReturnURLRestrictsAbsoluteURLs(t *testing.T) {
-	cfg := Config{DashboardBaseURL: "https://dashboard.example/app"}
 	tests := []struct {
 		name string
 		in   string
@@ -168,7 +171,7 @@ func TestSanitizeReturnURLRestrictsAbsoluteURLs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := sanitizeReturnURL(tt.in, cfg); got != tt.want {
+			if got := sanitizeReturnURL(tt.in, "https://dashboard.example/app"); got != tt.want {
 				t.Fatalf("sanitizeReturnURL(%q) = %q, want %q", tt.in, got, tt.want)
 			}
 		})

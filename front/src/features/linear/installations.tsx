@@ -102,8 +102,8 @@ export function InstallationsCard({
       <CardContent className='space-y-3'>
         {!canInstall && (
           <p className='text-sm text-muted-foreground'>
-            Set the client secret and the Linear public base URL before
-            installing.
+            Set the client secret before installing. A platform administrator
+            has to set the public base URL.
           </p>
         )}
         {isLoading ? (

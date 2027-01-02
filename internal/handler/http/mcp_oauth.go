@@ -6,9 +6,11 @@ import (
 	"net/url"
 	"strings"
 
+	"butterfly.orx.me/core/log"
 	"github.com/gin-gonic/gin"
 
 	"go.orx.me/apps/butter/internal/mcpoauth"
+	"go.orx.me/apps/butter/internal/publicurl"
 	agentsv1 "go.orx.me/apps/butter/pkg/proto/agents/v1"
 )
 
@@ -29,17 +31,16 @@ type MCPOAuthCompleter interface {
 // server's OAuth status, never from this redirect.
 type MCPOAuthCallbackHandler struct {
 	completer MCPOAuthCompleter
-	// dashboardBaseURL reads `mcp_oauth.dashboard_base_url` on every request,
-	// as the config may be reloaded. The page it names is where the browser
-	// goes when the flow named no return URL (or the provider reported an
-	// error before the exchange).
-	dashboardBaseURL func() string
+	// dashboardBaseURL is asked on every request, since an admin can change it.
+	// The page it names is where the browser goes when the flow named no return
+	// URL (or the provider reported an error before the exchange).
+	dashboardBaseURL publicurl.Lookup
 }
 
-// NewMCPOAuthCallbackHandler returns the handler. dashboardBaseURL yields
-// `mcp_oauth.dashboard_base_url`; empty falls back to the relative
+// NewMCPOAuthCallbackHandler returns the handler. dashboardBaseURL yields where
+// the dashboard is (publicurl.URLs.Dashboard); empty falls back to the relative
 // `/mcp-servers` page.
-func NewMCPOAuthCallbackHandler(completer MCPOAuthCompleter, dashboardBaseURL func() string) *MCPOAuthCallbackHandler {
+func NewMCPOAuthCallbackHandler(completer MCPOAuthCompleter, dashboardBaseURL publicurl.Lookup) *MCPOAuthCallbackHandler {
 	return &MCPOAuthCallbackHandler{completer: completer, dashboardBaseURL: dashboardBaseURL}
 }
 
@@ -50,7 +51,11 @@ func (h *MCPOAuthCallbackHandler) Register(r *gin.Engine) {
 func (h *MCPOAuthCallbackHandler) Handle(c *gin.Context) {
 	status := "error"
 	serverID := ""
-	target := mcpOAuthFallback(h.dashboardBaseURL())
+	dashboard, err := h.dashboardBaseURL(c.Request.Context())
+	if err != nil {
+		log.FromContext(c.Request.Context()).Warn("could not read the dashboard base URL", "err", err)
+	}
+	target := dashboard + "/mcp-servers"
 	if oauthErr := strings.TrimSpace(c.Query("error")); oauthErr != "" {
 		c.Redirect(http.StatusFound, appendMCPOAuthParams(target, status, serverID))
 		return
@@ -66,14 +71,6 @@ func (h *MCPOAuthCallbackHandler) Handle(c *gin.Context) {
 		}
 	}
 	c.Redirect(http.StatusFound, appendMCPOAuthParams(target, status, serverID))
-}
-
-func mcpOAuthFallback(dashboardBaseURL string) string {
-	base := strings.TrimSpace(dashboardBaseURL)
-	if base == "" {
-		return "/mcp-servers"
-	}
-	return strings.TrimRight(base, "/") + "/mcp-servers"
 }
 
 func appendMCPOAuthParams(raw, status, serverID string) string {

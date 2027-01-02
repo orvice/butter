@@ -7,6 +7,7 @@ import (
 
 	"go.orx.me/apps/butter/internal/postgres/pgtest"
 	authmemory "go.orx.me/apps/butter/internal/repo/authsetting/memory"
+	deploymentmemory "go.orx.me/apps/butter/internal/repo/deploymentsetting/memory"
 	linearmemory "go.orx.me/apps/butter/internal/repo/linearsetting/memory"
 	planememory "go.orx.me/apps/butter/internal/repo/planesetting/memory"
 	"go.orx.me/apps/butter/internal/repo/platformsetting/postgres"
@@ -34,11 +35,16 @@ func auth(t *testing.T, repo repotest.Repository[*agentsv1.AuthSettings]) {
 		&agentsv1.AuthSettings{OauthSignup: &agentsv1.OAuthSignupList{Emails: []string{"@example.com"}}})
 }
 
+func deployment(t *testing.T, repo repotest.Repository[*agentsv1.DeploymentSettings]) {
+	repotest.Run(t, repo, &agentsv1.DeploymentSettings{PublicBaseUrl: "https://d", DashboardBaseUrl: "https://e"}, &agentsv1.DeploymentSettings{DashboardBaseUrl: "https://e2"})
+}
+
 func TestMemory(t *testing.T) {
 	telegram(t, telegrammemory.New())
 	linear(t, linearmemory.New())
 	plane(t, planememory.New())
 	auth(t, authmemory.New())
+	deployment(t, deploymentmemory.New())
 }
 
 // The backend keeps all settings in one table, so each must find it empty although
@@ -49,4 +55,5 @@ func TestPostgres(t *testing.T) {
 	linear(t, postgres.NewLinear(client))
 	plane(t, postgres.NewPlane(client))
 	auth(t, postgres.NewAuth(client))
+	deployment(t, postgres.NewDeployment(client))
 }

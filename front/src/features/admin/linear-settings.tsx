@@ -51,9 +51,9 @@ export function LinearPublicBaseUrlCard() {
                 onChange={(e) => setBaseUrl(e.target.value)}
               />
               <p className='text-xs text-muted-foreground'>
-                HTTPS with no path (plain HTTP only for localhost). Each
-                Linear App's callback and webhook URLs are derived from it
-                and the App's immutable ID.
+                HTTPS with no path (plain HTTP only for localhost). Each Linear
+                App's callback and webhook URLs are derived from it and the
+                App's immutable ID. Leave empty to use the public base URL.
               </p>
             </div>
             <div className='flex justify-end'>
