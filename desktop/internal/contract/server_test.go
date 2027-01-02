@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -30,7 +31,31 @@ const (
 	password = "contract-test-password"
 )
 
-// startServer builds and starts the server's fixture and returns its
+// binaries is where the fixture is built.
+var binaries string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "butter-contract")
+	if err != nil {
+		panic(err)
+	}
+	binaries = dir
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+// buildServer builds the fixture once for all tests: a signal to "go run"
+// would not reach the server.
+var buildServer = sync.OnceValues(func() (string, error) {
+	bin := filepath.Join(binaries, "contractserver")
+	if out, err := exec.Command("go", "build", "-C", "../../..", "-o", bin, "./mobile/tool/contractserver").CombinedOutput(); err != nil {
+		return "", fmt.Errorf("building the fixture: %w\n%s", err, out)
+	}
+	return bin, nil
+})
+
+// startServer starts the server's fixture for one test and returns its
 // address. It needs neither Redis nor PostgreSQL. With BUTTER_TEST_SERVER it
 // uses one that runs already, which is also a way to fill one for the app.
 func startServer(t *testing.T) string {
@@ -41,11 +66,10 @@ func startServer(t *testing.T) string {
 	if os.Getenv("BUTTER_CONTRACT") == "" {
 		t.Skip("run make contract")
 	}
-	// Built first: a signal to "go run" would not reach the server.
-	bin := filepath.Join(t.TempDir(), "contractserver")
-	build := exec.CommandContext(t.Context(), "go", "build", "-C", "../../..", "-o", bin, "./mobile/tool/contractserver")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building the fixture: %v\n%s", err, out)
+	t.Parallel()
+	bin, err := buildServer()
+	if err != nil {
+		t.Fatal(err)
 	}
 	var logs bytes.Buffer
 	cmd := exec.Command(bin)
@@ -158,6 +182,9 @@ func (s *seeder) formAgent(id string) {
 						Name: "env", Label: "Environment", Required: true,
 						Type:    agentsv1.HumanInputFormFieldType_HUMAN_INPUT_FORM_FIELD_TYPE_SINGLE_CHOICE,
 						Options: []*agentsv1.HumanInputFormOption{{Value: "prod", Label: "Production"}, {Value: "staging", Label: "Staging"}},
+					}, {
+						Name: "why", Label: "Reason", MaxLength: 5,
+						Type: agentsv1.HumanInputFormFieldType_HUMAN_INPUT_FORM_FIELD_TYPE_TEXT,
 					}}}},
 			},
 			Edges: []*agentsv1.WorkflowEdge{{From: "START", To: "draft"}, {From: "draft", To: "ask"}},

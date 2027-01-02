@@ -51,7 +51,7 @@ const queryClient = new QueryClient({
   // What was full has room again, or the user went on to something else.
   mutationCache: new MutationCache({ onSuccess: dismissQuotaToast }),
   queryCache: new QueryCache({
-    onError: (error) => {
+    onError: (error, query) => {
       if (error instanceof ConnectError) {
         if (error.code === Code.Unauthenticated) {
           toast.error('Session expired!')
@@ -59,7 +59,8 @@ const queryClient = new QueryClient({
           const redirect = `${router.history.location.href}`
           router.navigate({ to: '/sign-in', search: { redirect } })
         }
-        if (error.code === Code.Internal) {
+        // A quiet query shows its failure where its data would be.
+        if (error.code === Code.Internal && !query.meta?.quiet) {
           toast.error('Internal Server Error!')
           // Only navigate to error page in production to avoid disrupting HMR in development
           if (import.meta.env.PROD) {

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, useQueries, type QueryMeta } from "@tanstack/react-query";
 import { create } from "@bufbuild/protobuf";
 import {
   MCPServerAuthSchema,
@@ -258,8 +258,8 @@ async function listMCPTools(
   return { tools: res.tools.map(toolFromProto), errors: res.errors };
 }
 
-export function useMCPServers() {
-  return useQuery({ queryKey: ["mcp-servers"], queryFn: listMCPServers });
+export function useMCPServers(options: { enabled?: boolean; meta?: QueryMeta } = {}) {
+  return useQuery({ ...options, queryKey: ["mcp-servers"], queryFn: listMCPServers });
 }
 
 export function useMCPServer(id: string, workspaceId: string) {
@@ -298,6 +298,20 @@ export function useDeleteMCPServer() {
   return useMutation({
     mutationFn: deleteMCPServer,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["mcp-servers"] }),
+  });
+}
+
+/** The OAuth connection of each server that has one, by server ID. */
+export function useMCPServerOAuthStatuses(serverIds: readonly string[], meta?: QueryMeta) {
+  return useQueries({
+    queries: serverIds.map((serverId) => ({
+      queryKey: ["mcp-servers", serverId, "oauth"],
+      queryFn: () => getMCPServerOAuthStatus(serverId),
+      staleTime: 60_000,
+      meta,
+    })),
+    combine: (results) =>
+      new Map(serverIds.map((id, i) => [id, results[i].data?.status?.state] as const)),
   });
 }
 

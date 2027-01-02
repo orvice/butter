@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from 'lucide-react'
 import { useSearch } from '@/context/search-provider'
 import { useTheme } from '@/context/theme-provider'
+import { useAuth } from '@/hooks/use-auth'
 import {
   CommandDialog,
   CommandEmpty,
@@ -12,6 +13,12 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import {
+  ADMIN_ITEMS,
+  CONNECTION_SECTIONS,
+  MODEL_SECTIONS,
+  WORKSPACE_SECTION,
+} from '@/features/manage/items'
 import { sidebarData } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
 
@@ -19,6 +26,13 @@ export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
+  const { isAdmin } = useAuth()
+  const manage = [
+    ...CONNECTION_SECTIONS,
+    ...MODEL_SECTIONS,
+    WORKSPACE_SECTION,
+    ...(isAdmin ? [{ title: 'Administration', items: ADMIN_ITEMS }] : []),
+  ]
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -68,6 +82,20 @@ export function CommandMenu() {
                   </CommandItem>
                 ))
               })}
+            </CommandGroup>
+          ))}
+          {manage.map((section) => (
+            <CommandGroup key={section.title} heading={section.title}>
+              {section.items.map((item) => (
+                <CommandItem
+                  key={item.title}
+                  value={item.title}
+                  onSelect={() => runCommand(() => navigate({ to: item.to }))}
+                >
+                  <item.icon className='text-muted-foreground' />
+                  {item.title}
+                </CommandItem>
+              ))}
             </CommandGroup>
           ))}
           <CommandSeparator />

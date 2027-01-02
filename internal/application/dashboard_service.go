@@ -242,6 +242,8 @@ func invocationToActivity(inv *agentsv1.Invocation) *agentsv1.ActivityEvent {
 		if inv.GetError() != "" {
 			msg = inv.GetError()
 		}
+	case agentsv1.InvocationStatus_INVOCATION_STATUS_CANCELLED:
+		kind = "execution_cancelled"
 	}
 	return &agentsv1.ActivityEvent{
 		Id:        inv.GetId(),

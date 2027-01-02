@@ -23,7 +23,7 @@ func parse(t *testing.T, surfaces ...string) []Surface {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return got
+	return got.Surfaces()
 }
 
 func TestEveryComponentAndBoundValues(t *testing.T) {
@@ -92,10 +92,12 @@ func TestABrokenSurfaceStaysAlone(t *testing.T) {
 		"contains itself":   surface("x", `[{"id":"root","component":"Card","child":"root"}]`, ""),
 		"too deep":          surface("x", deep+`]`, ""),
 		"too many":          surface("x", wide+`,{"id":"c12","component":"Text","text":"x"}]`, ""),
-		"another version":   strings.ReplaceAll(surface("x", `[{"id":"root","component":"Text","text":"a"}]`, ""), "v0.9.1", "v2"),
-		"bad envelopes":     `{"surfaceId":"x","fallback":"as text","envelopes":[1]}`,
-		"bad shape":         `{"surfaceId":"x","fallback":"as text","envelopes":{}}`,
-		"nothing at all":    `{"surfaceId":"x","fallback":"as text"}`,
+		"too much text": surface("x", `[{"id":"root","component":"Column","children":[`+strings.Repeat(`"t",`, 99)+`"t"]},{"id":"t","component":"Text","text":{"path":"/"}}]`,
+			`{"a":"`+strings.Repeat("x", 20000)+`"}`),
+		"another version": strings.ReplaceAll(surface("x", `[{"id":"root","component":"Text","text":"a"}]`, ""), "v0.9.1", "v2"),
+		"bad envelopes":   `{"surfaceId":"x","fallback":"as text","envelopes":[1]}`,
+		"bad shape":       `{"surfaceId":"x","fallback":"as text","envelopes":{}}`,
+		"nothing at all":  `{"surfaceId":"x","fallback":"as text"}`,
 	}
 	good := surface("good", `[{"id":"root","component":"Text","text":"fine"}]`, "")
 	for name, bad := range broken {
@@ -119,10 +121,10 @@ func TestABrokenSurfaceStaysAlone(t *testing.T) {
 
 func TestForm(t *testing.T) {
 	got := parse(t, `{"surfaceId":"f","kind":"form","revision":1,"fallback":"Which?","form":{"interruptId":"i1","token":"t","revision":1,
-		"title":"Deploy","question":"Which?","fields":[{"name":"env","label":"Environment","type":"SINGLE_CHOICE","required":true,"options":[{"value":"p","label":"Production"}]}]},
+		"title":"Deploy","question":"Which?","fields":[{"name":"env","label":"Environment","type":"single_choice","required":true,"options":[{"value":"p","label":"Production"}]}]},
 		"envelopes":[{"version":"v0.9.1","updateComponents":{"components":[{"id":"root","component":"Card","child":"b"},{"id":"b","component":"Button","child":"t"}]}}]}`)
 	f := got[0].Form
-	if got[0].Err != nil || f == nil || f.InterruptID != "i1" || f.Question != "Which?" || len(f.Fields) != 1 || f.Fields[0].Options[0].Label != "Production" {
+	if got[0].Err != nil || f == nil || f.InterruptID != "i1" || f.Token != "t" || f.Revision != 1 || !f.CanFill() || f.Question != "Which?" || len(f.Fields) != 1 || f.Fields[0].Options[0].Label != "Production" {
 		t.Errorf("got %+v, form %+v", got[0], f)
 	}
 }

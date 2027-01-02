@@ -19,6 +19,7 @@ import (
 	_ "golang.org/x/image/webp" // also for ui.DecodeBitmapScaled
 
 	"go.orx.me/apps/butter/desktop/internal/chat"
+	"go.orx.me/apps/butter/desktop/internal/live"
 	"go.orx.me/apps/butter/desktop/internal/transcript"
 )
 
@@ -43,8 +44,15 @@ func (v *conversation) row(r transcript.Row, md *markdown.Options) {
 		ui.Column().Style(s.Padding(8, 12), s.Radius(8), s.Background(s.Palette.Surface)).Children(func() {
 			ui.Text(r.Text)
 		})
+	case transcript.Unsaved:
+		ui.Text("这部分回复没有保存到服务器，离开这个对话后就看不到了：").Style(small, s.Padding(12, 0, 0))
 	case transcript.Markdown:
-		markdown.View(r.Source(), md)
+		if r.Live {
+			// Half-written syntax is completed until the run ends.
+			markdown.Stream(signalOf(v.texts, r.Key), func() bool { return v.phase.Get() == live.Idle }, md)
+		} else {
+			markdown.View(r.Source(), md)
+		}
 		for _, l := range r.Images {
 			viewLink(l)
 		}
@@ -53,26 +61,22 @@ func (v *conversation) row(r transcript.Row, md *markdown.Options) {
 	case transcript.Tool:
 		v.viewTool(r.Key, r.Tool)
 	case transcript.Surface:
-		viewSurface(r.Surface)
+		v.viewSurface(r.Surface)
 	case transcript.Earlier:
 		ui.Text("这个对话之前的卡片").Style(small, s.Padding(12, 0, 0))
 	case transcript.Question:
-		ui.Column().Style(box).Children(func() {
-			ui.Text("Agent 在等待回答").Style(s.FontWeight(s.Semibold))
-			ui.Text(r.Text)
-			ui.Text("请在网页版里回答。").Style(fine)
-		})
+		v.viewQuestion(r)
 	case transcript.CardsFailed:
 		ui.Row().Style(box, s.Align(s.Center)).Children(func() {
 			ui.Text("这个对话的卡片和表单没能读取。").Style(small, s.Grow(1), s.MinWidth(0))
-			ui.Button("重试").Label("重新读取卡片").Disabled(v.loading).OnClick(v.load)
+			ui.Button("重试").Label("重新读取卡片").Disabled(v.loading).OnClick(func() { v.session.Refresh() })
 		})
 	case transcript.LastRun:
-		viewLastRun(r.LastRun)
+		v.viewLastRun(r)
 	case transcript.Running:
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(8, 0)).Children(func() {
-			ui.Spinner().Label("正在回复")
-			ui.Text("正在回复，完成后会自动显示。").Style(small)
+			ui.Spinner().Label(r.Text)
+			ui.Text(r.Text).Style(small)
 		})
 	}
 }
@@ -101,7 +105,8 @@ func viewLink(l transcript.Link) {
 	})
 }
 
-func viewLastRun(r *chat.LastRun) {
+func (v *conversation) viewLastRun(row transcript.Row) {
+	r := row.LastRun
 	ui.Column().Style(box).Children(func() {
 		if r.Stopped {
 			ui.Text("上一次回复被停止了").Style(s.FontWeight(s.Semibold))
@@ -113,6 +118,17 @@ func viewLastRun(r *chat.LastRun) {
 		}
 		if r.Input != "" {
 			ui.Textf("当时的消息：%s", clip(r.Input, 300)).Style(small)
+		}
+		if row.Restorable && !v.gone.Peek() {
+			ui.Text("再次发送会重新运行 Agent，它对外部系统做过的操作可能会重复。").Style(fine)
+			ui.Row().Children(func() {
+				ui.Button("恢复输入").Tooltip("会替换输入框里现有的内容").OnClick(func() {
+					if turn, ok := v.shown.Restorable(); ok {
+						v.draft.restore(v.c.a, turn)
+						v.focusComposer()
+					}
+				})
+			})
 		}
 	})
 }
@@ -131,6 +147,10 @@ func (v *conversation) viewTool(key string, t *chat.ToolCall) {
 		label += " · 失败"
 	case chat.ToolWaiting:
 		label += " · 等待结果"
+	case chat.ToolCalling:
+		label += " · 正在执行"
+	case chat.ToolLost:
+		label += " · 没有结果"
 	}
 	open := v.fold(key)
 	// Or the list would scroll to its end.
@@ -138,7 +158,7 @@ func (v *conversation) viewTool(key string, t *chat.ToolCall) {
 	fold := ui.Collapsible(label, open, func() {
 		ui.Column().Style(s.Padding(4, 0, 4, 16), s.Gap(8)).Children(func() {
 			viewToolText("参数", t.Args)
-			if t.State != chat.ToolWaiting {
+			if t.State == chat.ToolDone || t.State == chat.ToolFailed {
 				viewToolText("结果", t.Result)
 			}
 		})
@@ -237,7 +257,7 @@ func (v *conversation) viewPicture(r transcript.Row) {
 		p.failed = ui.NewSignal(true)
 	} else if isNew {
 		go func() {
-			img, err := decode(r.Picture.Data)
+			img, err := decode(r.Picture.Data, maxPictureSide)
 			v.c.a.update(func() {
 				if err != nil {
 					p.failed.Set(true)
@@ -274,13 +294,19 @@ func pictureHeight(data []byte) float32 {
 	return max(1, min(h, maxPictureHeight))
 }
 
-func decode(data []byte) (img ui.ImageSource, err error) {
+// decoding bounds how many pictures are decoded at the same time: a small
+// file can be a picture of hundreds of megabytes.
+var decoding = make(chan struct{}, 2)
+
+func decode(data []byte, side int) (img ui.ImageSource, err error) {
+	decoding <- struct{}{}
+	defer func() { <-decoding }()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("app: decode a picture: %v", r)
 		}
 	}()
-	b, err := ui.DecodeBitmapScaled(data, maxPictureSide)
+	b, err := ui.DecodeBitmapScaled(data, side)
 	if err != nil {
 		return nil, err
 	}

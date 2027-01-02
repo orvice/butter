@@ -2,7 +2,7 @@
 
 Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) 的原生 UI 绘制，不使用 WebView。范围与验收见 [`docs/desktop-macos-phase1.md`](../docs/desktop-macos-phase1.md)，调研见 [`docs/research/mygo-butter-desktop.md`](../docs/research/mygo-butter-desktop.md)，进度在 Plane 的 BUTTER-49。
 
-当前状态：**M1（只读查看已有的对话）**。发消息从 M2 开始。
+当前状态：**M2（完整聊天和 A2UI 表单）**。签名、公证和发布验收在 M3。
 
 ## 现在能做什么
 
@@ -14,7 +14,16 @@ Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) �
 - **更换服务器**：先删除旧服务器的 token，并在后台结束那边的会话。切换期间才返回的结果会被丢弃。
 - **登录到期**：任何请求收到 401，或者到了到期时间后向服务器确认，就回到登录页。服务器地址、用户名和工作区都保留，重新登录后回到刚才的对话。
 - **对话列表**：当前工作区里自己的对话，最近用过的在前，可以搜索。没有绑定 Agent 的旧对话打不开，不显示；Agent 已删除的会标明。
-- **查看对话**：文字、图片、工具调用的参数和结果、结果卡片、等待填写的表单，以及上一次回复失败或被停止的原因。正在回复时会等它结束，再自动显示。
+- **新对话**（⌘N）：选一个 Agent，写下第一条消息。默认选最近用过的 Agent；标题在第一次回复成功后由服务器生成。
+- **发消息**：文字和图片（PNG、JPEG、GIF、WebP；最多 10 张，单张 10 MB，合计 20 MB），图片可以选择、粘贴或拖进窗口。Return 发送，Shift+Return 换行；输入法组合时的 Return 不会发送。
+- **实时显示**：文字、工具调用和卡片按出现的顺序显示，结束后和服务器上的内容核对。回复属于服务器：离开对话、断网或退出应用都不会停止它，回来后自动接上；接不上时隔 1 到 5 秒读取一次，直到它结束。
+- **没有发出的新对话**：第一条消息没有送达，或不知道有没有送达时，这个对话留在侧栏里，标着"没有发出"或"没有确认"，写过的内容都在。送达后变成普通对话；内容清空后离开，它就消失。
+- **停止**（⌘.）：服务器确认后才显示"被停止了"。没写完的部分服务器不保存，只在离开这个对话之前看得到。几个 Agent 同时输出时，分不清哪部分没有保存，就不再显示。
+- **没有发出的消息**会回到输入框，并说明原因（例如超过配额、对话正忙、连不上）。如果不知道服务器有没有收到，应用不会自己重发，而是让用户选择"再发一次"：它沿用同一个 `runId`，服务器保证不会重复执行。
+- **失败或停止后**可以恢复当时的输入（包括图片），再次发送是新的运行。
+- **回答提问**：表单直接填写，错误标在对应的字段下；没有表单的提问用文字回答。有多个提问时可以逐个回答；直接发消息则回答最早的一个，输入框上方会注明是哪个。无法显示的表单改用文字回答。
+- **草稿**：没发送的文字、图片和表单内容跟着各自的对话，切换对话或登录到期都不会丢；退出登录时清除，不写入磁盘。
+- **查看对话**：文字、图片、工具调用的参数和结果、结果卡片、提问和表单，以及上一次回复失败或被停止的原因。
 - **外部图片不加载**：回复里的图片只显示完整地址，可以在浏览器中打开，因为地址可能带着 Agent 知道的内容（BUTTER-46）。直接内嵌在回复里的图片（`data:` 地址）只标出格式和大小。用户自己发送的图片是服务器返回的数据，直接显示。
 - **设置**（⌘,）：外观、服务器、账号和退出登录、版本。⌘R 刷新；离开窗口一分钟以上再回来时也会刷新。
 - **出错提示**按原因区分：密码错误、账号禁用、登录过期、超时、连不上、证书不受信任、地址不是 Butter 等。不自动重试。
@@ -25,8 +34,11 @@ Butter 的原生 macOS 客户端，用 [MyGo](https://github.com/egoist/mygo) �
 
 ## 还不做
 
-- 发消息、停止、边回复边显示、填写表单（M2）。
-- 图表卡片只列出数值，示意图只有文字（M2 再决定是否绘制）。
+- 选择模型：使用 Agent 自己的模型。重命名和删除对话：请用网页版。
+- 示意图卡片（`FluidAIWorkloads`）只有文字；图表卡片画成横条并标出数值。
+- 共享状态（`STATE_SNAPSHOT` / `STATE_DELTA`）不显示也不保存：桌面端没有用到它的地方，请求里总是 `state: null`。
+- 切换工作区会中断还没得到应答的发送，消息会回到那个工作区的草稿里。退出登录时，还没得到应答的消息和草稿一起丢弃。
+- 超过 50 KB 的单行文字不能粘贴：MyGo 排版一行的时间随长度平方增长，窗口会停住。
 - ⌘A 只能选中显示过的行，这是 MyGo 的限制；要全部内容请用"复制全文"。
 - Developer ID 签名、公证、DMG（M3）。
 - OAuth 登录、自动更新、Windows、Linux。只用 GitHub 或 Google 登录的账号没有密码，要先由管理员设置。
@@ -48,7 +60,7 @@ make app    # 打包成 build/darwin-<架构>/Butter Desktop.app
 ```bash
 cd desktop
 go test ./...
-make contract   # 用桌面端的代码读取生产版 handler 的数据，约 10 秒
+make contract   # 用桌面端的代码连接生产版 handler：读取、发送、断线、停止、表单，约 15 秒
 go vet ./...
 GOOS=darwin CGO_ENABLED=0 go vet ./...   # 在 Linux 上检查只有 macOS 才构建的窗口代码
 ```
@@ -57,7 +69,7 @@ GOOS=darwin CGO_ENABLED=0 go vet ./...   # 在 Linux 上检查只有 macOS 才�
 - 测试不使用真实的钥匙串。
 - `make contract` 会构建并启动 `mobile/tool/contractserver`，不需要 Redis 和 PostgreSQL。没有设置 `BUTTER_CONTRACT` 时，`go test ./...` 跳过它。
 - CI：`desktop.yml` 在 Linux 上检查和测试；`desktop-contract.yml` 运行 `make contract`，只改后端的提交在合并到 main 后才检查；`desktop-macos.yml` 在 macOS 上运行窗口测试并打包，只能手动触发，因为 macOS runner 经常不可用。
-- 连真实接口试用时，可以在仓库根目录运行 `go run ./mobile/tool/contractserver -addr 127.0.0.1:8765`。它用生产版的代码，数据只在内存里；账号见它的 `main.go`。再运行 `BUTTER_TEST_SERVER=http://127.0.0.1:8765 go test -count=1 ./internal/contract`，就会在工作区 `chat` 里写入各种对话。
+- 连真实接口试用时，可以在仓库根目录运行 `go run ./mobile/tool/contractserver -addr 127.0.0.1:8765`。它用生产版的代码，数据只在内存里；账号见它的 `main.go`。再运行 `BUTTER_TEST_SERVER=http://127.0.0.1:8765 go test -count=1 -run TestRead ./internal/contract`，就会在工作区 `chat` 里写入各种对话。
 
 根 module 升级依赖后，这里可能要运行 `go mod tidy`，CI 会检查。
 
@@ -65,11 +77,12 @@ GOOS=darwin CGO_ENABLED=0 go vet ./...   # 在 Linux 上检查只有 macOS 才�
 
 ```text
 cmd/butter-desktop   main：读偏好、装配钥匙串、开窗口（macOS）
-internal/app         窗口：登录、对话列表、对话、设置（macOS）
+internal/app         窗口：登录、对话列表、对话、输入框、表单、草稿、设置（macOS）
 internal/account     服务器、账号、工作区和 token 的唯一持有者；Access 是读取工作区数据的唯一出口
 internal/authapi     AuthService / WorkspaceService 客户端与错误分类
-internal/chat        读取对话：列表、历史、卡片、跟随正在进行的 run
-internal/a2ui        把 A2UI 消息变成可以直接绘制的卡片
+internal/live        一个打开的对话：发送、跟随 run、重新接上、轮询、停止
+internal/chat        对话的请求（每个只发一次），以及把 run 的事件折叠成回复
+internal/a2ui        保存卡片和表单的状态，变成可以直接绘制的内容；表单的校验规则
 internal/transcript  把对话排成列表的行，长回复按 Markdown 块拆开
 internal/sse         SSE 读取器
 internal/contract    用真实 handler 测试以上各层（只有测试）
@@ -85,4 +98,9 @@ internal/version     版本（mygo.json）与 VCS 修订
 - 服务器、账号或工作区一变，旧的 `Access` 就失效，进行中的请求会中断。结果回到主线程后先检查 `Access.Current()` 再使用。
 - token 只由 `account.Manager` 持有。改动已存的 token 和切换上下文，要在同一把锁（`storeMu`）里完成。
 - 后台 goroutine 只通过 `App.update` 改界面状态。
+- 发送、重试和等待只由 `live.Session` 决定。除非服务器明确说没有接受，一条消息绝不自动再发；需要再发时沿用同一个 `runId`。
+- `chat.Conversation` 不会被修改：每一步得到一个新的，所以后台可以继续折叠，窗口可以放心读取。
+- 实时回复的文字通过信号更新，行的 key 和内容不变，这样选中的文字和滚动位置才能保留。和服务器核对后，同一条消息沿用原来的 key。
+- 表单和回答的内容放在草稿里，不放在行里：行滚出屏幕后会重建。
+- 服务器拒绝运行时只给出英文原因，配额的数字由 `internal/app/draft.go` 从中读出；`mobile/tool/contractserver/quota_test.go` 固定了这些文字。
 - 每条消息行和每张卡片都包在 `ui.Errored` 里，一处显示失败不影响其他内容。

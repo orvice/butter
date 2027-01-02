@@ -3,6 +3,7 @@
 package app
 
 import (
+	"math"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -11,12 +12,12 @@ import (
 	"go.orx.me/apps/butter/desktop/internal/a2ui"
 )
 
-// viewSurface shows a card, or what a form asks. Its texts are plain text:
-// the catalog has no Markdown, links or pictures.
-func viewSurface(sf *a2ui.Surface) {
+// viewSurface shows a card or a form. Its texts are plain text: the catalog
+// has no Markdown, links or pictures.
+func (v *conversation) viewSurface(sf *a2ui.Surface) {
 	switch {
 	case sf.Form != nil:
-		viewForm(sf.Form)
+		v.viewForm(sf)
 	case sf.Root == nil:
 		viewFallback(sf)
 	default:
@@ -33,38 +34,6 @@ func viewFallback(sf *a2ui.Surface) {
 		if sf.Fallback != "" {
 			ui.Text(sf.Fallback)
 		}
-	})
-}
-
-// viewForm shows an open form without its inputs, which come with M2.
-func viewForm(f *a2ui.Form) {
-	ui.Column().Style(box, s.Gap(8)).Children(func() {
-		ui.Text("Agent 在等待填写表单").Style(fine)
-		if f.Title != "" {
-			ui.Text(f.Title).Style(s.FontWeight(s.Semibold))
-		}
-		if f.Question != "" {
-			ui.Text(f.Question)
-		}
-		for _, field := range f.Fields {
-			label := "· " + field.Label
-			if field.Required {
-				label += "（必填）"
-			}
-			for i, o := range field.Options {
-				if i == 0 {
-					label += "："
-				} else {
-					label += "、"
-				}
-				label += o.Label
-			}
-			ui.Text(label).Style(small)
-			if field.Hint != "" {
-				ui.Text(field.Hint).Style(fine, s.Padding(0, 0, 0, 10))
-			}
-		}
-		ui.Text("请在网页版里填写。").Style(fine)
 	})
 }
 
@@ -133,9 +102,10 @@ func viewNode(n *a2ui.Node) {
 		})
 	case "CodeBlock":
 		ui.Column().Style(box).Children(func() {
-			if n.Title != "" {
+			ui.Row().Style(s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 				ui.Text(n.Title).Style(fine)
-			}
+				ui.Button("复制").Label("复制代码").OnClick(func() { ui.Current().WriteClipboard(n.Text) })
+			})
 			ui.Text(n.Text).Style(mono)
 		})
 	case "HaloProgress":
@@ -150,24 +120,44 @@ func viewNode(n *a2ui.Node) {
 			})
 			ui.ProgressBar(float64(n.Percent) / 100).Label(name)
 		})
-	case "AnalyticsChart": // its values; whether to draw it is for M2
-		ui.Column().Style(s.Gap(4)).Children(func() {
-			if n.Title != "" {
-				ui.Text(n.Title).Style(small)
-			}
-			if len(n.Points) == 0 {
-				ui.Text("没有数据").Style(small)
-			}
-			for _, p := range n.Points {
-				ui.Row().Style(s.Gap(16), s.Justify(s.SpaceBetween)).Children(func() {
-					ui.Text(p.Label).Style(s.TextColor(s.Palette.TextMuted), s.MinWidth(0))
-					ui.Text(strconv.FormatFloat(p.Value, 'f', -1, 64))
-				})
-			}
-		})
+	case "AnalyticsChart":
+		viewChart(n)
 	case "FluidAIWorkloads":
 		ui.Text("［示意图：AI 工作负载］").Style(small)
 	default:
 		ui.Text(n.Label).Style(small)
 	}
+}
+
+// viewChart draws the values as bars. Each has its value as text, which is
+// also what a screen reader reads.
+func viewChart(n *a2ui.Node) {
+	longest := 0.0
+	for _, p := range n.Points {
+		longest = max(longest, math.Abs(p.Value))
+	}
+	ui.Column().Style(s.Gap(6)).Children(func() {
+		if n.Title != "" {
+			ui.Text(n.Title).Style(small)
+		}
+		if len(n.Points) == 0 {
+			ui.Text("没有数据").Style(small)
+		}
+		for _, p := range n.Points {
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Text(p.Label).Style(s.TextColor(s.Palette.TextMuted), s.Width(120), oneLine)
+				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Height(10)).Children(func() {
+					if longest == 0 {
+						return
+					}
+					color := s.Palette.Accent
+					if p.Value < 0 {
+						color = s.Palette.Danger
+					}
+					ui.Box().Style(s.Width(s.Percent(float32(math.Abs(p.Value)/longest*100))), s.Height(10), s.Radius(3), s.Background(color))
+				})
+				ui.Text(strconv.FormatFloat(p.Value, 'f', -1, 64)).Style(s.TextAlign(s.End), s.NoWrap(true))
+			})
+		}
+	})
 }

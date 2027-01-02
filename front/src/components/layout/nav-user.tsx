@@ -3,8 +3,10 @@ import {
   BadgeCheck,
   ChevronsUpDown,
   LogOut,
+  SunMoon,
   User as UserIcon,
 } from 'lucide-react'
+import { useTheme } from '@/context/theme-provider'
 import useDialogState from '@/hooks/use-dialog-state'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -13,7 +15,12 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -35,6 +42,7 @@ type NavUserProps = {
 export function NavUser({ user }: NavUserProps) {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useDialogState()
+  const { theme, setTheme } = useTheme()
 
   return (
     <>
@@ -93,6 +101,28 @@ export function NavUser({ user }: NavUserProps) {
                     Preferences
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <SunMoon />
+                    Theme
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={theme}
+                      onValueChange={(value) => setTheme(value as typeof theme)}
+                    >
+                      <DropdownMenuRadioItem value='light'>
+                        Light
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value='dark'>
+                        Dark
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value='system'>
+                        System
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem

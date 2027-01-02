@@ -85,6 +85,7 @@ func open(t *testing.T, opts Options, api *fakeAPI) *window {
 		a.view()
 	}, 1080, 720)
 	t.Cleanup(func() {
+		a.closeChats() // or the servers wait for the runs
 		if u := w.Untracked(); len(u) > 0 {
 			t.Errorf("untracked reads: %v", u)
 		}
