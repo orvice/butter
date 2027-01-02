@@ -44,7 +44,9 @@ export function RequestError({
   const notice = exceeded && describeExceeded(exceeded)
   return (
     <Alert variant='destructive'>
-      <AlertTitle>{notice?.title ?? title}</AlertTitle>
+      <AlertTitle className='line-clamp-none'>
+        {notice?.title ?? title}
+      </AlertTitle>
       <AlertDescription className='wrap-anywhere'>
         {notice?.text ?? ConnectError.from(error).rawMessage}
         {notice && linksToUsage && <UsageLink onClick={onLeave} />}

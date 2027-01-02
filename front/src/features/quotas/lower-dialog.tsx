@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { QuotaResource } from '@/gen/agents/v1/quota_pb'
 import { formatAmount, formatLimit, QUOTA_RESOURCES } from '@/lib/quota'
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -20,6 +21,8 @@ function consequence(resource: QuotaResource): string {
 
 interface LowerDialogProps {
   limits: LoweredLimit[]
+  /** The form that asks, which has the focus again afterwards. */
+  form: RefObject<HTMLFormElement | null>
   isSaving: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -28,6 +31,7 @@ interface LowerDialogProps {
 /** Shows before limits are lowered who already uses more than they allow. */
 export function LowerDialog({
   limits,
+  form,
   isSaving,
   onConfirm,
   onCancel,
@@ -36,6 +40,10 @@ export function LowerDialog({
     <ConfirmDialog
       open
       onOpenChange={(open) => !open && !isSaving && onCancel()}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
+        form.current?.focus({ preventScroll: true })
+      }}
       className='max-h-[calc(100dvh-2rem)] overflow-y-auto'
       title='Lower these limits?'
       desc={

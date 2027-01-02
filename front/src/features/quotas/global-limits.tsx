@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import {
   QuotaLimitSource,
   QuotaResource,
@@ -31,6 +31,7 @@ export function GlobalLimits({ limits }: { limits: QuotaLimit[] }) {
   const { draftFor, edit, reset, changes } = useLimitDrafts(current)
   const findOver = useFindWorkspacesOver()
   const update = useUpdateQuotaLimits()
+  const form = useRef<HTMLFormElement>(null)
   // What waits for a confirmation, as it lowers limits below what is in use.
   const [pending, setPending] = useState<{
     changes: LimitChange[]
@@ -87,7 +88,13 @@ export function GlobalLimits({ limits }: { limits: QuotaLimit[] }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} aria-label='Global limits'>
+        <form
+          ref={form}
+          tabIndex={-1}
+          onSubmit={handleSubmit}
+          aria-label='Global limits'
+          className='outline-none'
+        >
           <fieldset disabled={isBusy} className='min-w-0 divide-y'>
             {current.map(({ resource, limit }) => (
               <LimitField
@@ -137,6 +144,7 @@ export function GlobalLimits({ limits }: { limits: QuotaLimit[] }) {
       {pending && (
         <LowerDialog
           limits={pending.lowered}
+          form={form}
           isSaving={update.isPending}
           onConfirm={() => save(pending.changes)}
           onCancel={() => setPending(undefined)}

@@ -451,9 +451,16 @@ test('the limits can be changed with the keyboard alone', async ({ page }) => {
   await expect(
     warning(page).getByRole('button', { name: 'Cancel' })
   ).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(form).toBeFocused()
+  expect(state.updates).toEqual([])
+
+  await amount(form, 'Agents').press('Enter')
+  await expect(warning(page)).toBeVisible()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Limits saved')).toBeVisible()
+  await expect(form).toBeFocused()
   expect(state.updates).toEqual([{ [Resource.AGENTS]: 40 }])
 })
 

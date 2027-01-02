@@ -51,9 +51,8 @@ export function limitOfDraft(
 export function isChanged(
   resource: QuotaResource,
   before: OwnLimit,
-  draft: LimitDraft | undefined
+  draft: LimitDraft
 ): boolean {
-  if (!draft) return false
   // A size can be rounded in its draft, which is not a change.
   const shown = limitOfDraft(resource, draftOf(resource, before))
   const limit = limitOfDraft(resource, draft)

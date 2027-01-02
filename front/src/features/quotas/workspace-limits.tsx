@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import {
   QuotaLimitSource,
   type QuotaLimit,
@@ -194,6 +194,7 @@ function WorkspaceLimitsForm({
   }))
   const { draftFor, edit, changes } = useLimitDrafts(current)
   const update = useUpdateWorkspaceQuotaLimits()
+  const form = useRef<HTMLFormElement>(null)
   const [pending, setPending] = useState<LoweredLimit[]>()
 
   function handleSubmit(event: FormEvent) {
@@ -231,7 +232,12 @@ function WorkspaceLimitsForm({
     )
 
   return (
-    <form onSubmit={handleSubmit} className='min-w-0 space-y-5'>
+    <form
+      ref={form}
+      tabIndex={-1}
+      onSubmit={handleSubmit}
+      className='min-w-0 space-y-5 outline-none'
+    >
       <fieldset disabled={update.isPending} className='min-w-0 divide-y'>
         {current.map(({ resource, limit, global, usage }) => (
           <LimitField
@@ -270,6 +276,7 @@ function WorkspaceLimitsForm({
       {pending && (
         <LowerDialog
           limits={pending}
+          form={form}
           isSaving={update.isPending}
           onConfirm={save}
           onCancel={() => setPending(undefined)}

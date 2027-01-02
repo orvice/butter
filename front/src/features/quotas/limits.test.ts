@@ -53,7 +53,6 @@ describe('a draft of a limit', () => {
     const draft = draftOf(STORAGE_BYTES, before)
     // What the page rounds is not a change.
     expect(isChanged(STORAGE_BYTES, before, draft)).toBe(false)
-    expect(isChanged(STORAGE_BYTES, before, undefined)).toBe(false)
     expect(isChanged(STORAGE_BYTES, before, { ...draft, amount: '118' })).toBe(
       true
     )
