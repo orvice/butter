@@ -24,10 +24,22 @@ func revision() string {
 	if !ok {
 		return ""
 	}
-	for _, s := range info.Settings {
-		if s.Key == "vcs.revision" {
-			return s.Value[:min(len(s.Value), 7)]
+	return revisionOf(info.Settings)
+}
+
+// revisionOf has a "+" after the revision of files that were changed.
+func revisionOf(settings []debug.BuildSetting) string {
+	rev, changed := "", ""
+	for _, s := range settings {
+		switch {
+		case s.Key == "vcs.revision":
+			rev = s.Value[:min(len(s.Value), 7)]
+		case s.Key == "vcs.modified" && s.Value == "true":
+			changed = "+"
 		}
 	}
-	return ""
+	if rev == "" {
+		return ""
+	}
+	return rev + changed
 }

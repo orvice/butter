@@ -1,4 +1,4 @@
-.PHONY: test contract vet vet-darwin build run app tidy
+.PHONY: test contract vet vet-darwin build run app dmg release licenses tidy
 
 test:
 	go test ./...
@@ -22,9 +22,21 @@ run:
 	go run ./cmd/butter-desktop
 
 # build/darwin-<arch>/Butter Desktop.app, signed ad hoc: it opens on this Mac
-# only. Developer ID, notarization and the disk image belong to M3.
+# only.
 app:
 	go tool mygo build -skip-dmg -skip-notarize
+
+# The disk image as it is released, but signed ad hoc.
+dmg:
+	scripts/release.sh --unsigned
+
+# The release: signed and notarized. scripts/release.sh says what it needs.
+release:
+	scripts/release.sh
+
+# The licenses in resources/, after a change of the dependencies.
+licenses:
+	go test -count=1 ./internal/licenses -run TestTheLicensesShip -update
 
 tidy:
 	go mod tidy

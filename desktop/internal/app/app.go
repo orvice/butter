@@ -102,7 +102,7 @@ type App struct {
 	// flying are the turns on their way, by run. One that comes back is
 	// among them until it is in its draft again.
 	flying map[string]bool
-	host              host
+	host   host
 	// zoom is how much larger everything is than it was made.
 	zoom *ui.Signal[float32]
 	ui   *ui.Context
