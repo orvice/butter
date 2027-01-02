@@ -304,16 +304,22 @@ func TestRealClientsListAndCall(t *testing.T) {
 			if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "read" {
 				t.Fatalf("tools = %+v, %v, want read only", tools, err)
 			}
+			// Records are written after the answer and their times are cut to
+			// milliseconds: only waiting for each one keeps them in order.
+			w.recorded(t, 1)
 			result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "read", Arguments: map[string]any{"text": "hi"}})
 			if err != nil || result.IsError || result.Content[0].(*mcp.TextContent).Text != "read:hi" {
 				t.Fatalf("call = %+v, %v", result, err)
 			}
+			w.recorded(t, 2)
 			if result, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "read", Arguments: map[string]any{"text": "fail"}}); err != nil || !result.IsError {
 				t.Fatalf("failing call = %+v, %v", result, err)
 			}
+			w.recorded(t, 3)
 			if _, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "write", Arguments: map[string]any{"text": "hi"}}); err == nil {
 				t.Error("a tool that is not granted was called")
 			}
+			w.recorded(t, 4)
 			if _, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: "file:///secret"}); err == nil {
 				t.Error("a resource was read")
 			}
@@ -330,12 +336,8 @@ func TestRealClientsListAndCall(t *testing.T) {
 					t.Errorf("the server was asked for %s", body)
 				}
 			}
-			calls := w.recorded(t, 5)
-			slices.SortFunc(calls, func(a, b *agentsv1.MCPGatewayCall) int {
-				return a.GetStartedAt().AsTime().Compare(b.GetStartedAt().AsTime())
-			})
 			got := ""
-			for _, call := range calls {
+			for _, call := range w.recorded(t, 5) {
 				got += fmt.Sprintf("%s %s %d;", call.GetMethod(), call.GetTool(), call.GetResult())
 			}
 			if want := "tools/list  1;tools/call read 1;tools/call read 2;tools/call write 4;tools/call read 1;"; got != want {
